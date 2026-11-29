@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "2027 Printable Calendars | NOVÉA ODELIS",
   description:
-    "Discover beautiful 2027 printable calendars for your home, family, business and creative moments.",
+    "Beautiful 2027 printable calendars for your home, family, business and creative moments.",
 };
 
 const months = [
@@ -13,13 +13,6 @@ const months = [
 ];
 
 const collections = [
-  {
-    name: "Minimalist",
-    description: "Simple, elegant planning for everyday life.",
-    folder: "minimalist/",
-    suffix: "",
-    color: "#EADBC8",
-  },
   {
     name: "Botanical",
     description: "Bring a little nature into your daily planning.",
@@ -36,10 +29,17 @@ const collections = [
   },
   {
     name: "Family Organizer",
-    description: "Keep your busy family's days beautifully organized.",
+    description: "Keep your family's days beautifully organized.",
     folder: "",
     suffix: "_family",
     color: "#EDBC91",
+  },
+  {
+    name: "Minimalist",
+    description: "Simple, elegant planning for everyday life.",
+    folder: "minimalist/",
+    suffix: "",
+    color: "#EADBC8",
   },
   {
     name: "Small Business",
@@ -62,12 +62,14 @@ export default function Calendars() {
           NOVÉA ODELIS
           <span>PRINTABLES</span>
         </a>
+
         <p>Inspired by Life. Created with Love.</p>
 
         <nav aria-label="Main navigation">
           <a href="/">HOME</a>
           <a href="/coloring-pages">COLORING PAGES</a>
           <a href="/activity-center">ACTIVITY CENTER</a>
+          <a href="/calendars">CALENDARS</a>
           <a href="/free-printables">FREE PRINTABLES</a>
         </nav>
       </header>
@@ -79,32 +81,6 @@ export default function Calendars() {
           Find the perfect calendar for every chapter of your life.
         </p>
       </section>
-
-      <section className="free-calendar">
-        <img
-          src="/free-calendars/NOVEA_2027_Year_at_a_Glance_preview.png"
-          alt="2027 Year at a Glance printable calendar"
-        />
-        <div>
-          <span className="free-label">A GIFT FROM US ♡</span>
-          <h2>2027 Year at a Glance</h2>
-          <p>
-            Enjoy a free printable overview of the entire year.
-            Perfect for planning ahead and keeping important dates close.
-          </p>
-          <a
-            className="calendar-button"
-            href="/free-calendars/NOVEA_2027_Year_at_a_Glance.pdf"
-            download
-          >
-            Download Free Calendar
-          </a>
-        </div>
-      </section>
-
-      <h2 className="collections-heading">
-        Explore Our Calendar Collections
-      </h2>
 
       <div className="calendar-grid">
         {collections.map((collection) => (
@@ -121,7 +97,11 @@ export default function Calendars() {
             />
 
             <h2>{collection.name}</h2>
-            <p>{collection.description}</p>
+
+            <p className="card-description">
+              {collection.description}
+            </p>
+
             <p className="calendar-details">
               12 Months • January – December 2027
             </p>
@@ -160,6 +140,41 @@ export default function Calendars() {
             </p>
           </article>
         ))}
+
+        <article
+          className="calendar-card"
+          style={{ backgroundColor: "#D6B894" }}
+        >
+          <img
+            className="cover-preview"
+            src="/free-calendars/NOVEA_2027_Year_at_a_Glance_preview.png"
+            alt="2027 Year at a Glance calendar"
+          />
+
+          <h2>Year at a Glance</h2>
+
+          <p className="card-description">
+            A beautiful overview of your entire year.
+          </p>
+
+          <p className="calendar-details">
+            FREE PRINTABLE • 2027
+          </p>
+
+          <div>
+            <a
+              className="calendar-button"
+              href="/free-calendars/NOVEA_2027_Year_at_a_Glance.pdf"
+              download
+            >
+              Download Free Calendar
+            </a>
+          </div>
+
+          <p className="availability">
+            A little gift from us to you. ♡
+          </p>
+        </article>
       </div>
 
       <footer className="calendar-footer">
@@ -167,17 +182,21 @@ export default function Calendars() {
           NOVÉA ODELIS
           <span>PRINTABLES</span>
         </a>
+
         <p>Made with love & a little creativity. ♡</p>
+
         <nav aria-label="Website policies">
           <a href="/privacy-policy">Privacy Policy</a>
           <a href="/terms-of-use">Terms of Use</a>
           <a href="/refund-policy">Refund Policy</a>
         </nav>
+
         <p>
           <a href="mailto:noveaprintables@gmail.com">
             noveaprintables@gmail.com
           </a>
         </p>
+
         <small>
           © 2026 NOVÉA ODELIS PRINTABLES.
           ALL RIGHTS RESERVED.
@@ -185,7 +204,9 @@ export default function Calendars() {
       </footer>
 
       <style>{`
-        * { box-sizing: border-box; }
+        * {
+          box-sizing: border-box;
+        }
 
         body {
           margin: 0;
@@ -232,11 +253,22 @@ export default function Calendars() {
         }
 
         .calendar-logo span {
-          display: block;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 12px;
           font-family: Arial, sans-serif;
           font-size: .9rem;
           letter-spacing: .25em;
           margin-top: 10px;
+        }
+
+        .calendar-logo span::before,
+        .calendar-logo span::after {
+          content: '';
+          height: 1px;
+          width: 45px;
+          background: #652C46;
         }
 
         .calendar-header p {
@@ -262,9 +294,13 @@ export default function Calendars() {
           font-weight: 600;
         }
 
+        .calendar-header nav a:hover {
+          background: #DECBB3;
+        }
+
         .calendar-intro {
           text-align: center;
-          padding: 30px 20px;
+          padding: 28px 20px;
         }
 
         .calendar-page h1,
@@ -284,45 +320,6 @@ export default function Calendars() {
           margin: auto;
         }
 
-        .free-calendar {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          flex-wrap: wrap;
-          gap: 30px;
-          max-width: 1100px;
-          margin: 0 auto 35px;
-          padding: 25px;
-          background: #EADBC8;
-          border-radius: 16px;
-          width: 92%;
-        }
-
-        .free-calendar img {
-          width: 240px;
-          max-width: 100%;
-          border-radius: 6px;
-          box-shadow: 0 4px 15px #492D3520;
-        }
-
-        .free-calendar > div {
-          flex: 1;
-          min-width: min(280px, 100%);
-        }
-
-        .free-label {
-          font-size: .85rem;
-          font-weight: bold;
-          letter-spacing: 1px;
-          color: #652C46;
-        }
-
-        .collections-heading {
-          text-align: center;
-          padding: 0 16px;
-          font-size: 1.8rem;
-        }
-
         .calendar-grid {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -334,49 +331,71 @@ export default function Calendars() {
         }
 
         .calendar-card {
+          display: flex;
+          flex-direction: column;
           padding: 18px;
           border-radius: 14px;
           text-align: center;
           min-width: 0;
+          min-height: 520px;
         }
 
         .cover-preview {
+          display: block;
           width: 100%;
           height: 280px;
           object-fit: contain;
           background: #FFF7ED;
           border-radius: 8px;
-          padding: 8px;
+          padding: 10px;
         }
 
         .calendar-card h2 {
+          display: flex;
+          align-items: center;
+          justify-content: center;
           font-size: 1.5rem;
-          margin: 12px 0 6px;
+          line-height: 1.2;
+          min-height: 44px;
+          margin: 10px 0 4px;
         }
 
-        .calendar-card p {
-          margin: 8px 0;
+        .card-description {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          min-height: 52px;
+          font-size: .95rem;
+          line-height: 1.4;
+          margin: 0;
         }
 
         .calendar-details {
           font-size: .85rem;
           font-weight: bold;
+          min-height: 24px;
+          margin: 8px 0;
         }
 
         .calendar-page .calendar-button {
-          display: inline-block;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
           background: #652C46;
           color: #FFF7ED;
           border-radius: 25px;
-          padding: 12px 20px;
-          margin: 12px 0;
-          font-size: .95rem;
+          padding: 10px 16px;
+          margin: 6px auto;
+          width: 100%;
+          max-width: 245px;
+          min-height: 44px;
+          font-size: .9rem;
           font-weight: bold;
           cursor: pointer;
           text-align: center;
         }
 
-        .calendar-button:hover {
+        .calendar-page .calendar-button:hover {
           background: #492D35;
         }
 
@@ -415,6 +434,9 @@ export default function Calendars() {
         .availability {
           font-size: .8rem;
           color: #492D35;
+          margin: auto 0 0;
+          padding-top: 10px;
+          min-height: 34px;
         }
 
         .calendar-footer {
@@ -439,28 +461,46 @@ export default function Calendars() {
           outline-offset: 4px;
         }
 
+        @media (min-width: 901px) {
+          .calendar-card:not(:has(details[open])) {
+            height: 560px;
+          }
+        }
+
         @media (max-width: 900px) {
           .calendar-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
+          .calendar-card:not(:has(details[open])) {
+            height: 580px;
           }
         }
 
         @media (max-width: 600px) {
           .calendar-grid {
             grid-template-columns: 1fr;
+            gap: 16px;
           }
 
-          .free-calendar {
-            text-align: center;
+          .calendar-card:not(:has(details[open])) {
+            height: 560px;
           }
 
           .cover-preview {
-            height: 300px;
+            height: 280px;
           }
 
           .calendar-header nav a {
             font-size: .75rem;
             padding: 10px 12px;
+          }
+        }
+
+        @media (max-width: 360px) {
+          .calendar-card:not(:has(details[open])) {
+            height: auto;
+            min-height: 560px;
           }
         }
       `}</style>
