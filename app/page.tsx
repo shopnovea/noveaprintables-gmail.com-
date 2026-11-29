@@ -49,8 +49,8 @@ const products = [
     href: "/nature-coloring",
   },
   {
-    name: "2027 Calendars",
-    category: "2027 Calendars",
+    name: "Calendars",
+    category: "Calendars",
     price: "",
     emoji: "📅",
     color: "#EADBC8",
@@ -141,7 +141,7 @@ export default function Home() {
           <a href="#quick-bundle-heading">BUILD YOUR BUNDLE</a>
           <a href="/coloring-pages">COLORING PAGES</a>
           <a href="/activity-center">ACTIVITY CENTER</a>
-          <a href="/calendars">2027 CALENDARS</a>
+          <a href="/calendars">CALENDARS</a>
           <a href="/free-printables">FREE PRINTABLES</a>
           <a href="#about">ABOUT</a>
         </nav>
