@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Free Printables | NOVÉA ODELIS",
-  description: "Enjoy ten free printable coloring pages and activities for kids and adults. Download instantly with no payment or registration required.",
+  description:
+    "Discover free printable activities, calendars and coloring pages for kids and adults. Download instantly with no payment or registration required.",
 };
 
 const freebies = [
@@ -26,16 +27,10 @@ const activities = [
 
 const sections = [
   {
-    title: "🎨 Free Coloring Pages",
-    items: freebies.map(({ name, slug }) => ({
-      name,
-      slug,
-      preview: `/freebies/previews/${slug}_preview.jpg`,
-      pdf: `/freebies/downloads/${slug}.pdf`,
-    })),
-  },
-  {
-    title: "🧩 Free Activities",
+    title: "Free Activities",
+    emoji: "🧩",
+    color: "#C4ACD3",
+    description: "Fun little moments of learning and discovery.",
     items: activities.map(({ name, slug }) => ({
       name,
       slug,
@@ -43,55 +38,574 @@ const sections = [
       pdf: `/activities/${slug}.pdf`,
     })),
   },
+  {
+    title: "Free Calendars",
+    emoji: "📅",
+    color: "#EADBC8",
+    description: "A little planning for a beautiful year.",
+    items: [
+      {
+        name: "2027 Year at a Glance",
+        slug: "NOVEA_2027_Year_at_a_Glance",
+        preview: "/free-calendars/NOVEA_2027_Year_at_a_Glance_preview.png",
+        pdf: "/free-calendars/NOVEA_2027_Year_at_a_Glance.pdf",
+      },
+    ],
+  },
+  {
+    title: "Free Coloring Pages",
+    emoji: "🎨",
+    color: "#ADD4C6",
+    description: "Relax, imagine and add a little color to your day.",
+    items: freebies.map(({ name, slug }) => ({
+      name,
+      slug,
+      preview: `/freebies/previews/${slug}_preview.jpg`,
+      pdf: `/freebies/downloads/${slug}.pdf`,
+    })),
+  },
 ];
 
 export default function FreePrintablesPage() {
   return (
-    <main style={{ minHeight: "100vh", background: "#FFF7ED", color: "#492D35", fontFamily: "Arial, sans-serif", padding: "32px 5% 80px", textAlign: "center" }}>
-      <a href="/#shop" style={{ color: "#652C46" }}>← BACK TO SHOP</a>
+    <main className="free-page">
+      <div className="free-announcement">
+        A LITTLE HAPPINESS GOES A LONG WAY ✨
+      </div>
 
-      <header style={{ maxWidth: 760, margin: "32px auto", padding: "24px 16px", background: "#A0BBD3", borderRadius: 16 }}>
-        <p style={{ letterSpacing: 3, fontSize: 13, color: "#652C46" }}>NOVÉA ODELIS PRINTABLES</p>
-        <h1 style={{ fontFamily: "Georgia, serif", fontSize: "clamp(30px, 5vw, 44px)", fontWeight: "normal", color: "#652C46", margin: "16px 0" }}>Free Printables</h1>
-        <p style={{ lineHeight: 1.6 }}>A little creativity, on us. Choose a complimentary coloring page or activity, download, print and enjoy!</p>
-<p style={{ fontSize: 14 }}>No payment or registration required. Free downloads do not count toward your paid bundle. Your paid selections stay in your basket while you browse.</p>
+      <header className="free-header">
+        <a href="/" className="free-logo">
+          NOVÉA ODELIS
+          <span>PRINTABLES</span>
+        </a>
+
+        <p>Inspired by Life. Created with Love.</p>
+
+        <nav aria-label="Main navigation">
+          <a href="/">HOME</a>
+          <a href="/coloring-pages">COLORING PAGES</a>
+          <a href="/activity-center">ACTIVITY CENTER</a>
+          <a href="/calendars">CALENDARS</a>
+          <a href="/free-printables">FREE PRINTABLES</a>
+        </nav>
       </header>
 
-      {sections.map(section => (
-        <section key={section.title} aria-label={section.title} style={{ maxWidth: 1100, margin: "40px auto" }}>
-          <h2 style={{ fontFamily: "Georgia, serif", fontSize: 28, fontWeight: "normal", color: "#652C46" }}>
-            {section.title}
-          </h2>
+      <section className="free-intro">
+        <h1>Free Printables</h1>
+        <p>
+          A little happiness, a gift from us to you. ♡
+        </p>
+        <p>
+          Discover complimentary activities, calendars and
+          coloring pages. Download, print and enjoy!
+        </p>
+        <p className="free-note">
+          No payment or registration required.
+          Free downloads do not count toward your paid bundle.
+          Your paid selections stay in your basket while you browse.
+        </p>
+      </section>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 20 }}>
-            {section.items.map(({ name, slug, preview, pdf }) => (
-              <article key={slug} style={{ display: "flex", flexDirection: "column", padding: 16, border: "1px solid #D9C7A4", borderRadius: 14, background: "#F5EDE3" }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={preview} alt={`${name} preview`} loading="lazy" style={{ width: "100%", aspectRatio: "8.5 / 11", objectFit: "contain", background: "white" }} />
-                <h3 style={{ fontFamily: "Georgia, serif", fontSize: 22, color: "#652C46", margin: "16px 0 8px" }}>{name}</h3>
-                <p style={{ fontWeight: "bold", color: "#652C46", margin: "0 0 14px" }}>FREE · US Letter PDF</p>
-                <a href={pdf} download={`${slug}.pdf`} aria-label={`Download ${name} free PDF`} style={{ marginTop: "auto", display: "block", padding: "13px 10px", background: "#652C46", color: "#FFF7ED", borderRadius: 8, textDecoration: "none", fontWeight: "bold" }}>↓ Download PDF</a>
-              </article>
-            ))}
-          </div>
-        </section>
-      ))}
+      <div className="free-category-grid">
+        {sections.map((section) => (
+          <a
+            key={section.title}
+            href={`#${section.title.toLowerCase().replaceAll(" ", "-")}`}
+            className="free-category"
+            style={{ backgroundColor: section.color }}
+          >
+            <span className="free-emoji" aria-hidden="true">
+              {section.emoji}
+            </span>
 
-      <section style={{ margin: "40px auto 0", maxWidth: 700, lineHeight: 1.6 }}>
-        <h2 style={{ fontFamily: "Georgia, serif", color: "#652C46" }}>Ready for more creativity?</h2>
-        <p>Explore our coloring pages and Activity Center to create your own mix-and-match bundle.</p>
+            <h2>{section.title}</h2>
+            <p className="category-description">
+              {section.description}
+            </p>
 
-        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 12 }}>
-          <a href="/coloring-pages" style={{ padding: "14px 22px", background: "#A0BBD3", borderRadius: 8, color: "#492D35", textDecoration: "none", fontWeight: "bold" }}>Explore Coloring Pages →</a>
-          <a href="/activity-center" style={{ padding: "14px 22px", background: "#C4ACD3", borderRadius: 8, color: "#492D35", textDecoration: "none", fontWeight: "bold" }}>Explore Activity Center →</a>
+            <p className="free-count">
+              {section.items.length} free{" "}
+              {section.items.length === 1
+                ? "printable"
+                : "printables"}
+            </p>
+
+            <span className="free-button">
+              View Collection
+            </span>
+          </a>
+        ))}
+      </div>
+
+      <div className="free-collections">
+        {sections.map((section) => (
+          <section
+            key={section.title}
+            id={section.title.toLowerCase().replaceAll(" ", "-")}
+            className="free-collection"
+          >
+            <details open>
+              <summary
+                style={{ backgroundColor: section.color }}
+              >
+                {section.emoji} {section.title}
+              </summary>
+
+              <div className="free-product-grid">
+                {section.items.map(
+                  ({ name, slug, preview, pdf }) => (
+                    <article
+                      key={slug}
+                      className="free-product"
+                    >
+                      <a
+                        href={preview}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <img
+                          src={preview}
+                          alt={`${name} preview`}
+                          loading="lazy"
+                        />
+                      </a>
+
+                      <h3>{name}</h3>
+                      <p>FREE · US Letter PDF</p>
+
+                      <a
+                        className="free-button"
+                        href={pdf}
+                        download={`${slug}.pdf`}
+                        aria-label={`Download ${name} free PDF`}
+                      >
+                        ↓ Download PDF
+                      </a>
+                    </article>
+                  )
+                )}
+              </div>
+            </details>
+          </section>
+        ))}
+      </div>
+
+      <section className="free-more">
+        <h2>Ready for more creativity?</h2>
+        <p>
+          Discover our coloring pages, activities and
+          beautiful calendar collections.
+        </p>
+
+        <div className="free-more-links">
+          <a href="/coloring-pages"
+             style={{ backgroundColor: "#ADD4C6" }}>
+            Coloring Pages →
+          </a>
+
+          <a href="/activity-center"
+             style={{ backgroundColor: "#C4ACD3" }}>
+            Activity Center →
+          </a>
+
+          <a href="/calendars"
+             style={{ backgroundColor: "#EADBC8" }}>
+            Calendars →
+          </a>
         </div>
       </section>
 
-      <section style={{ background: "#EADBC8", borderRadius: 16, padding: 20, maxWidth: 700, margin: "32px auto", lineHeight: 1.7 }}>
-        <h2 style={{ fontFamily: "Georgia, serif", color: "#652C46" }}>♡ Made with Love</h2>
-        <p>All free printables are for personal use. Please do not resell, redistribute or upload the digital files elsewhere.</p>
-        <p>Thank you for supporting NOVÉA ODELIS PRINTABLES!</p>
+      <section className="free-love">
+        <h2>♡ Made with Love</h2>
+        <p>
+          All free printables are for personal use.
+          Please do not resell, redistribute or upload
+          the digital files elsewhere.
+        </p>
+        <p>
+          Thank you for supporting NOVÉA ODELIS PRINTABLES!
+        </p>
       </section>
+
+      <footer className="free-footer">
+        <a href="/" className="free-logo">
+          NOVÉA ODELIS
+          <span>PRINTABLES</span>
+        </a>
+
+        <p>Made with love & a little creativity. ♡</p>
+
+        <nav aria-label="Website policies">
+          <a href="/privacy-policy">Privacy Policy</a>
+          <a href="/terms-of-use">Terms of Use</a>
+          <a href="/refund-policy">Refund Policy</a>
+        </nav>
+
+        <p>
+          <a href="mailto:noveaprintables@gmail.com">
+            noveaprintables@gmail.com
+          </a>
+        </p>
+
+        <small>
+          © 2026 NOVÉA ODELIS PRINTABLES.
+          ALL RIGHTS RESERVED.
+        </small>
+      </footer>
+
+      <style>{`
+        * {
+          box-sizing: border-box;
+        }
+
+        body {
+          margin: 0;
+          background: #FFF7ED;
+        }
+
+        .free-page {
+          min-height: 100vh;
+          background: #FFF7ED;
+          color: #492D35;
+          font-family: Arial, sans-serif;
+          line-height: 1.6;
+          text-align: center;
+        }
+
+        .free-page a {
+          color: inherit;
+          text-decoration: none;
+        }
+
+        .free-announcement {
+          background: #EADBC8;
+          color: #652C46;
+          padding: 11px;
+          font-size: .875rem;
+          letter-spacing: 1px;
+        }
+
+        .free-header {
+          padding: 28px 16px 20px;
+          border-bottom: 1px solid #DCC9B3;
+        }
+
+        .free-page .free-logo {
+          display: inline-block;
+          font-family: Georgia, serif;
+          font-size: clamp(1.65rem, 5vw, 3.5rem);
+          font-weight: bold;
+          color: #652C46;
+          letter-spacing: .045em;
+          line-height: 1.2;
+        }
+
+        .free-logo span {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 12px;
+          font-family: Arial, sans-serif;
+          font-size: .9rem;
+          letter-spacing: .25em;
+          margin-top: 10px;
+        }
+
+        .free-logo span::before,
+        .free-logo span::after {
+          content: '';
+          height: 1px;
+          width: 45px;
+          background: #652C46;
+        }
+
+        .free-header p {
+          font-family: Georgia, serif;
+          font-style: italic;
+          color: #652C46;
+          margin: 12px 0;
+        }
+
+        .free-page nav {
+          display: flex;
+          justify-content: center;
+          flex-wrap: wrap;
+          gap: 10px;
+        }
+
+        .free-header nav a {
+          background: #EADBC8;
+          color: #652C46;
+          border-radius: 30px;
+          padding: 10px 18px;
+          font-size: .875rem;
+          font-weight: 600;
+        }
+
+        .free-header nav a:hover {
+          background: #DECBB3;
+        }
+
+        .free-page h1,
+        .free-page h2,
+        .free-page h3 {
+          font-family: Georgia, serif;
+          color: #652C46;
+          font-weight: normal;
+        }
+
+        .free-intro {
+          max-width: 760px;
+          margin: auto;
+          padding: 28px 20px;
+        }
+
+        .free-intro h1 {
+          font-size: clamp(1.8rem, 4vw, 2.8rem);
+          margin: 0 0 10px;
+        }
+
+        .free-intro p {
+          margin: 8px 0;
+        }
+
+        .free-note {
+          font-size: .875rem;
+        }
+
+        .free-category-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 20px;
+          max-width: 1100px;
+          margin: 0 auto 32px;
+          padding: 0 20px;
+        }
+
+        .free-category {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          padding: 20px 16px;
+          border-radius: 14px;
+          min-width: 0;
+          transition: transform .2s, box-shadow .2s;
+        }
+
+        .free-category:hover {
+          transform: translateY(-3px);
+          box-shadow: 0 8px 20px #492D3520;
+        }
+
+        .free-emoji {
+          font-size: 3.5rem;
+          line-height: 1.3;
+        }
+
+        .free-category h2 {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 1.5rem;
+          min-height: 48px;
+          margin: 8px 0;
+          line-height: 1.2;
+        }
+
+        .category-description {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          min-height: 52px;
+          margin: 0;
+          font-size: .95rem;
+        }
+
+        .free-count {
+          font-size: .875rem;
+          font-weight: bold;
+          margin: auto 0 10px;
+          padding-top: 10px;
+        }
+
+        .free-page .free-button {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          background: #652C46;
+          color: #FFF7ED;
+          border-radius: 25px;
+          padding: 10px 16px;
+          width: 100%;
+          max-width: 245px;
+          min-height: 44px;
+          font-size: .9rem;
+          font-weight: bold;
+          margin: 0 auto;
+        }
+
+        .free-button:hover {
+          background: #492D35;
+        }
+
+        .free-collections {
+          max-width: 1100px;
+          margin: auto;
+          padding: 0 20px;
+        }
+
+        .free-collection {
+          margin: 24px 0;
+          scroll-margin-top: 20px;
+        }
+
+        .free-collection summary {
+          cursor: pointer;
+          padding: 14px 20px;
+          border-radius: 12px;
+          font-family: Georgia, serif;
+          color: #652C46;
+          font-size: 1.5rem;
+          text-align: left;
+        }
+
+        .free-product-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 16px;
+          padding: 20px 0;
+        }
+
+        .free-product {
+          display: flex;
+          flex-direction: column;
+          padding: 16px;
+          border: 1px solid #D9C7A4;
+          border-radius: 14px;
+          background: #F5EDE3;
+          min-width: 0;
+        }
+
+        .free-product img {
+          display: block;
+          width: 100%;
+          height: 260px;
+          object-fit: contain;
+          background: white;
+          border-radius: 6px;
+        }
+
+        .free-product h3 {
+          font-size: 1.25rem;
+          margin: 12px 0 8px;
+        }
+
+        .free-product p {
+          font-size: .85rem;
+          font-weight: bold;
+          color: #652C46;
+          margin: 0 0 14px;
+        }
+
+        .free-product .free-button {
+          margin-top: auto;
+        }
+
+        .free-more,
+        .free-love {
+          max-width: 760px;
+          width: calc(100% - 40px);
+          margin: 28px auto;
+          padding: 20px;
+          border-radius: 16px;
+        }
+
+        .free-more-links {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 12px;
+        }
+
+        .free-more-links a {
+          padding: 12px 20px;
+          border-radius: 25px;
+          font-weight: bold;
+          font-size: .9rem;
+        }
+
+        .free-love {
+          background: #EADBC8;
+        }
+
+        .free-footer {
+          padding: 30px 20px;
+          border-top: 1px solid #DCC9B3;
+        }
+
+        .free-footer .free-logo {
+          font-size: 1.5rem;
+        }
+
+        .free-footer nav a {
+          text-decoration: underline;
+          font-size: .9rem;
+          padding: 8px;
+        }
+
+        .free-page a:focus-visible,
+        .free-page summary:focus-visible {
+          outline: 3px solid #652C46;
+          outline-offset: 4px;
+        }
+
+        @media (max-width: 750px) {
+          .free-product-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
+          .free-category-grid {
+            gap: 10px;
+          }
+
+          .free-category {
+            padding: 14px 8px;
+          }
+
+          .free-category h2 {
+            font-size: 1.1rem;
+          }
+
+          .free-emoji {
+            font-size: 2.5rem;
+          }
+        }
+
+        @media (max-width: 550px) {
+          .free-category-grid {
+            grid-template-columns: 1fr;
+          }
+
+          .free-category {
+            min-height: 245px;
+          }
+
+          .free-product-grid {
+            grid-template-columns: 1fr;
+          }
+
+          .free-header nav a {
+            font-size: .75rem;
+            padding: 10px 12px;
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .free-category {
+            transition: none;
+          }
+        }
+      `}</style>
     </main>
   );
 }
