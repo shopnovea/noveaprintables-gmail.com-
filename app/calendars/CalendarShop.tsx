@@ -139,6 +139,10 @@ export default function Calendars() {
         </nav>
       </header>
 
+      <div className="back-to-shop-row">
+        <button className="back-to-shop" type="button" disabled={checkingOut} onClick={() => { window.location.assign("/#shop"); }}>← Back to Shop</button>
+      </div>
+
       <section className="calendar-intro">
         <h1>2027 Printable Calendars</h1>
         <p>
@@ -393,6 +397,12 @@ export default function Calendars() {
           background: #652C46;
           color: #FFF7ED;
         }
+
+        .back-to-shop-row { max-width: 1100px; margin: 12px auto 0; padding: 0 12px; text-align: left; }
+        .back-to-shop { background: #EADBC8; color: #652C46; border: 0; border-radius: 30px; padding: 10px 18px; min-height: 44px; font-family: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; }
+        .back-to-shop:hover:not(:disabled) { background: #DECBB3; }
+        .back-to-shop:disabled { opacity: .5; cursor: not-allowed; }
+        .back-to-shop:focus-visible { outline: 3px solid #652C46; outline-offset: 4px; }
 
         .calendar-intro {
           text-align: center;
