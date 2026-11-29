@@ -1,4 +1,5 @@
 
+
 const products = [
   {
     name: "All Collections",
@@ -82,6 +83,7 @@ export default function Home() {
           <a href="/activity-center">ACTIVITY CENTER</a>
           <a href="/calendars">CALENDARS</a>
           <a href="/free-printables">FREE PRINTABLES</a>
+          <a href="/pricing">PRICING</a>
           <a href="#about">ABOUT</a>
         </nav>
       </header>
