@@ -76,10 +76,45 @@ export async function GET(request: NextRequest) {
     const count = selected.length;
     const expectedPrice = prices[count];
 
+    const subtotal = session.amount_subtotal;
+    const total = session.amount_total;
+    const discount =
+      session.total_details?.amount_discount ?? 0;
+
+    const validAmounts =
+      typeof subtotal === "number" &&
+      typeof total === "number" &&
+      Number.isInteger(subtotal) &&
+      Number.isInteger(total) &&
+      Number.isInteger(discount) &&
+      subtotal === expectedPrice &&
+      discount >= 0 &&
+      discount <= subtotal &&
+      total >= 0 &&
+      total === subtotal - discount &&
+      (session.total_details?.amount_tax ?? 0) === 0 &&
+      (session.total_details?.amount_shipping ?? 0) === 0;
+
+    const validPayment =
+      (
+        session.payment_status === "paid" &&
+        typeof total === "number" &&
+        total > 0
+      ) ||
+      (
+        (
+          session.payment_status === "paid" ||
+          session.payment_status === "no_payment_required"
+        ) &&
+        total === 0 &&
+        typeof subtotal === "number" &&
+        subtotal > 0 &&
+        discount === subtotal
+      );
+
     if (
       session.status !== "complete" ||
       session.mode !== "payment" ||
-      session.payment_status !== "paid" ||
       session.currency !== "usd" ||
       session.metadata?.product_id !== "calendar-bundle" ||
       session.metadata?.calendar_year !== "2027" ||
@@ -90,8 +125,8 @@ export async function GET(request: NextRequest) {
       !selected.every(id =>
         Object.prototype.hasOwnProperty.call(calendars, id)
       ) ||
-      session.amount_subtotal !== expectedPrice ||
-      session.amount_total !== expectedPrice
+      !validAmounts ||
+      !validPayment
     ) {
       return NextResponse.json(
         { error: "Payment not verified" },
