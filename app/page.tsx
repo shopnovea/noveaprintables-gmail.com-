@@ -707,6 +707,13 @@ export default function Home() {
         main .about .eyebrow { font-size: .75rem; margin: 0; }
         main .about h2 { font-size: clamp(1.35rem, 3vw, 1.75rem); margin: 5px 0; }
         main .about p { font-size: 1rem !important; line-height: 1.5; margin: 8px auto 0; max-width: 800px; }
+        @media (max-width: 600px) {
+          main .about { width: calc(100% - 24px); padding: 12px 14px; margin: 16px auto 0; }
+          main .about .eyebrow { font-size: .7rem !important; letter-spacing: .06em; }
+          main .about h2 { font-size: 1.2rem; line-height: 1.2; margin: 4px 0; }
+          main .about p { font-size: .875rem !important; line-height: 1.4 !important; margin: 5px auto 0 !important; }
+          main .about-heart { font-size: 1.25rem; line-height: 1.2; }
+        }
       `}</style>
     </main>
   );
