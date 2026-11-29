@@ -91,6 +91,10 @@ export default function FreePrintablesPage() {
         </nav>
       </header>
 
+      <div className="back-to-shop-row">
+        <a className="back-to-shop" href="/#shop">← Back to Shop</a>
+      </div>
+
       <section className="free-intro">
         <h1>Free Printables</h1>
         <p>
@@ -371,6 +375,10 @@ export default function FreePrintablesPage() {
           color: #652C46;
           font-weight: normal;
         }
+
+        .back-to-shop-row { max-width: 1100px; margin: 12px auto 0; padding: 0 12px; text-align: left; }
+        .free-page .back-to-shop { display: inline-flex; align-items: center; background: #EADBC8; color: #652C46; border-radius: 30px; padding: 10px 18px; min-height: 44px; font-family: inherit; font-size: .875rem; font-weight: 600; }
+        .free-page .back-to-shop:hover { background: #DECBB3; }
 
         .free-intro {
           max-width: 760px;
