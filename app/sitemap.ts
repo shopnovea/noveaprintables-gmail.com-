@@ -1,3 +1,4 @@
+
 import type { MetadataRoute } from "next";
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -26,6 +27,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/activity-center?collection=activity_brain_games",
     "/calendars",
     "/free-printables",
+    "/pricing",
     "/privacy-policy",
     "/terms-of-use",
     "/refund-policy",
