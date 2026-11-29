@@ -89,6 +89,38 @@ const bundles = [
 export default function Home() {
   return (
     <main id="home">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "ItemList",
+            "@id": "https://noveaodelis.com/#printable-bundles",
+            name: "Build Your Bundle",
+            itemListElement: bundles.map((bundle, index) => ({
+              "@type": "ListItem",
+              position: index + 1,
+              item: {
+                "@type": "Product",
+                name: bundle.name,
+                description: `Choose ${bundle.pages} digital printable coloring pages or activities in a customizable PDF bundle.`,
+                url: `https://noveaodelis.com/#bundle-choice-${bundle.pages}`,
+                brand: {
+                  "@type": "Brand",
+                  name: "NOVÉA ODELIS PRINTABLES",
+                },
+                offers: {
+                  "@type": "Offer",
+                  price: bundle.price.slice(1),
+                  priceCurrency: "USD",
+                  url: `https://noveaodelis.com/#bundle-choice-${bundle.pages}`,
+                  seller: { "@id": "https://noveaodelis.com/#organization" },
+                },
+              },
+            })),
+          }).replace(/</g, "\\u003c"),
+        }}
+      />
       <div className="announcement">
       A LITTLE HAPPINESS GOES A LONG WAY ✨
       </div>
