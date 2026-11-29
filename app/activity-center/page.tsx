@@ -397,6 +397,15 @@ const activityPictures = activityCards.flatMap(card => Array.from({ length: 20 }
 
 const basketPictures = [...allPictures, ...activityPictures];
 
+const selectionCatalog = [
+  ...[[pictures, "Ocean Friends"], [farmPictures, "Farm Friends"], [woodlandPictures, "Woodland Friends"], [christmasPictures, "Christmas"], [thanksgivingPictures, "Thanksgiving"], [cozyPictures, "Cozy Little Moments"], [flowersPictures, "Flowers & Butterflies"]].flatMap(([items, label]) => (items as typeof pictures).map(p => ({ ...p, collection: label as string }))),
+  ...Object.entries({ brain_games: "Brain Games", creative_activities: "Creative Activities", little_learners: "Little Learners", puzzles_and_mazes: "Puzzles & Mazes", seasonal_fun: "Seasonal Fun", word_fun: "Word Fun" }).flatMap(([key, label]) => Array.from({ length: 20 }, (_, i) => {
+    const number = String(i + 1).padStart(2, "0");
+    const id = `activity_${key}_${number}`;
+    return { id, name: `${label} — ${number}`, collection: label, image: `/activities/${id}_preview.jpg` };
+  })),
+];
+
 const bundles = [
   { count: 2, price: 149, label: "Mini Bundle", color: "#DDA078" },
   { count: 5, price: 299, label: "Little Bundle", color: "#83A69A" },
@@ -417,6 +426,8 @@ export default function ActivityCenter() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
+  const [viewSelections, setViewSelections] = useState(false);
+  const [showPictures, setShowPictures] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -550,7 +561,28 @@ export default function ActivityCenter() {
           <span>{remaining === 0 ? (bundleSize === 20 ? "Maximum reached" : "Ready to buy or keep adding") : `Choose ${remaining} more`}</span>
         </div>
         <button type="button" disabled={loading} onClick={() => { window.location.assign("/#shop"); }}>← Back to Shop</button>
-        <button type="button" disabled={!selected.length || loading} onClick={() => document.getElementById("basket")?.scrollIntoView({ block: "start" })}>Basket</button>
+        <button type="button" aria-expanded={viewSelections} aria-controls="selection-panel" disabled={loading || (!selected.length && !viewSelections)} onClick={() => setViewSelections(!viewSelections)}>{viewSelections ? "Hide" : "View"} ({selected.length})</button>
+        <button type="button" disabled={!selected.length || loading} onClick={() => { setViewSelections(false); requestAnimationFrame(() => document.getElementById("basket")?.scrollIntoView({ block: "start" })); }}>Basket</button>
+        {viewSelections && <section id="selection-panel" className="selection-panel" aria-label="My selections">
+          <div className="selection-heading"><strong>My Selections</strong><button type="button" onClick={() => setViewSelections(false)} aria-label="Close selections">✕</button></div>
+          <div className="selection-modes">
+            <button type="button" aria-pressed={!showPictures} onClick={() => setShowPictures(false)}>Title &amp; Collection</button>
+            <button type="button" aria-pressed={showPictures} onClick={() => setShowPictures(true)}>Pictures</button>
+          </div>
+          <div className="selection-list">
+            {!selected.length && <p>No printables selected yet.</p>}
+            {selected.map(id => {
+              const item = selectionCatalog.find(p => p.id === id);
+              return <div className="selection-item" key={id}>
+                {showPictures && item && <img src={encodeURI(item.image)} alt={`${item.name} preview`} loading="lazy" />}
+                <div className="selection-name"><strong>{item?.name ?? id}</strong><span>{item?.collection ?? "Printable"}</span></div>
+                <button type="button" disabled={loading} aria-label={`Remove ${item?.name ?? id}`} onClick={() => togglePicture(id)}>✕</button>
+              </div>;
+            })}
+          </div>
+          <button className="selection-continue" type="button" onClick={() => setViewSelections(false)}>Continue Shopping</button>
+        </section>}
+
         {notice && <span className="bundle-notice" role="status">{notice}</span>}
       </div>
       <p style={{ fontSize: "0.95rem", margin: "12px 0" }}>Mix &amp; match coloring pages and activities. Your selections stay in your basket.</p>
@@ -727,7 +759,23 @@ export default function ActivityCenter() {
         .bundle-picker span, .bundle-picker strong, .collection-grid span, .collection-grid strong { display: block; }
         .shopping-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; padding: 6px; background: #652C46; color: #FFF7ED; border-radius: 10px; max-width: 720px; margin: 0 auto; font-size: .9rem; }
         .shopping-bar button { background: #FFF7ED; color: #652C46; border: 0; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+        .selection-panel { flex: 1 0 100%; box-sizing: border-box; min-width: 0; background: #FFF7ED; color: #492D35; border-radius: 8px; padding: 8px; text-align: left; }
+        .selection-heading, .selection-modes, .selection-item { display: flex; align-items: center; gap: 8px; }
+        .selection-heading { justify-content: space-between; color: #652C46; }
+        .selection-modes button { flex: 1; background: #EADBC8; }
+        .selection-modes button[aria-pressed="true"] { background: #652C46; color: #FFF7ED; }
+        .selection-list { max-height: 32vh; max-height: 32dvh; overflow-y: auto; overscroll-behavior: contain; }
+        .selection-item { border-bottom: 1px solid #EADBC8; padding: 6px 0; }
+        .selection-item img { width: 76px; height: 96px; object-fit: contain; background: white; flex-shrink: 0; }
+        .selection-name { flex: 1; min-width: 0; line-height: 1.35; }
+        .selection-name span { display: block; font-size: .78rem; }
+        .selection-item button, .selection-heading button { flex-shrink: 0; min-width: 44px; }
+        .selection-panel .selection-continue { width: 100%; background: #EADBC8; margin-top: 6px; }
         .basket-status { display: flex; flex-direction: column; line-height: 1.25; text-align: left; flex: 1 1 120px; }
+        @media (max-width: 600px) {
+          .basket-status { flex: 1 0 100%; text-align: center; }
+          .shopping-bar > button { flex: 1 1 0; min-width: 0; padding: 4px; font-size: .8rem; }
+        }
         .basket-status span { font-size: .78rem; }
         .bundle-notice { flex-basis: 100%; font-size: .8rem; line-height: 1.3; }
         .shopping-bar button:disabled { opacity: .5; }
