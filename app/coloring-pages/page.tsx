@@ -773,6 +773,10 @@ export default function ColoringPages() {
         .selection-item button, .selection-heading button { flex-shrink: 0; min-width: 44px; }
         .selection-panel .selection-continue { width: 100%; background: #EADBC8; margin-top: 6px; }
         .basket-status { display: flex; flex-direction: column; line-height: 1.25; text-align: left; flex: 1 1 120px; }
+@media (max-width: 600px) {
+  .basket-status { flex: 1 0 100%; text-align: center; }
+  .shopping-bar > button { flex: 1 1 0; min-width: 0; padding: 4px; font-size: .8rem; }
+}
         .basket-status span { font-size: .78rem; }
         .bundle-notice { flex-basis: 100%; font-size: .8rem; line-height: 1.3; }
         .shopping-bar button:disabled { opacity: .5; }
