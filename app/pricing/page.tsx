@@ -330,7 +330,7 @@ export default function PricingPage() {
         }
 
         .calendar-pricing {
-          background: #DDE2B8;
+          background: #EADBC8;
         }
 
         .free-pricing {
