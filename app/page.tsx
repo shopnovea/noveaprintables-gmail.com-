@@ -1,5 +1,6 @@
 
 
+
 const products = [
   {
     name: "All Collections",
@@ -648,6 +649,7 @@ export default function Home() {
         .header nav { justify-content: center; gap: 10px; width: 100%; order: 3; }
         .header nav a { background: #EADBC8; color: #652C46; border-radius: 30px; padding: 10px 18px; text-align: center; min-height: 44px; font-size: .875rem; }
         .header nav a:hover { background: #DECBB3; }
+        main#home:has(#about:target) .header nav a[href="#about"] { background: #652C46; color: #FFF7ED; }
         .hero { background: #FFF7ED; }
         main h1, main h2, footer .logo { color: #652C46; }
         .primary-button { background: #652C46; }
