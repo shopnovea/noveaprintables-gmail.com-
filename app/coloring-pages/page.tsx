@@ -514,7 +514,21 @@ export default function ColoringPages() {
         lineHeight: 1.6,
       }}
     >
-      <h1 style={{ fontFamily: "Georgia, serif", fontSize: "clamp(24px, 5vw, 36px)", fontWeight: "normal", margin: "12px 0" }}>Build Your Bundle</h1>
+      <div className="shop-announcement">A LITTLE HAPPINESS GOES A LONG WAY ✨</div>
+      <header className="shop-header">
+        <a href="/" className="shop-logo">NOVÉA ODELIS<span>PRINTABLES</span></a>
+        <p>Inspired by Life. Created with Love.</p>
+        <nav aria-label="Main navigation">
+          <a href="/">HOME</a>
+          <a href="/coloring-pages" aria-current="page">COLORING PAGES</a>
+          <a href="/activity-center">ACTIVITY CENTER</a>
+          <a href="/calendars">CALENDARS</a>
+          <a href="/free-printables">FREE PRINTABLES</a>
+          <a href="/pricing">PRICING</a>
+        </nav>
+      </header>
+      <h1 className="shop-title">Coloring Pages</h1>
+      <h2 style={{ fontFamily: "Georgia, serif", fontSize: "clamp(24px, 5vw, 36px)", fontWeight: "normal", margin: "12px 0" }}>Build Your Bundle</h2>
       <section className="bundle-picker" aria-label="Choose your bundle">
         {bundles.map(item => (
           <button key={item.count} type="button" disabled={loading} aria-pressed={bundleSize === item.count} onClick={() => chooseBundle(item.count)} style={{ background: bundleSize === item.count ? "#652C46" : item.color, color: bundleSize === item.count ? "#FFF7ED" : "#492D35" }}>
@@ -753,6 +767,18 @@ export default function ColoringPages() {
       </p>
       <style jsx>{`
         .coloring-accessible { overflow-wrap: anywhere; }
+        .shop-announcement { margin: -16px -12px 0; background: #EADBC8; color: #652C46; padding: 11px; font-size: .875rem; letter-spacing: 1px; }
+        .shop-header { margin: 0 -12px; padding: 28px 16px 20px; border-bottom: 1px solid #DCC9B3; }
+        .coloring-accessible .shop-logo { display: inline-block; padding: 0; text-decoration: none; font-family: Georgia, serif; font-size: clamp(1.65rem, 5vw, 3.5rem); font-weight: bold; color: #652C46; letter-spacing: .045em; line-height: 1.2; }
+        .shop-logo span { display: flex; align-items: center; justify-content: center; gap: 12px; font-family: Arial, sans-serif; font-size: .9rem; letter-spacing: .25em; margin-top: 10px; }
+        .shop-logo span::before, .shop-logo span::after { content: ''; height: 1px; width: 45px; background: #652C46; }
+        .shop-header p { font-family: Georgia, serif; font-style: italic; color: #652C46; margin: 12px 0; font-size: 1rem; }
+        .shop-header nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
+        .coloring-accessible .shop-header nav a { background: #EADBC8; color: #652C46; border-radius: 30px; padding: 10px 18px; font-size: .875rem; font-weight: 600; text-decoration: none; }
+        .coloring-accessible .shop-header nav a:hover { background: #DECBB3; }
+        .coloring-accessible .shop-header nav a[aria-current="page"] { background: #652C46; color: #FFF7ED; }
+        .shop-title { font-family: Georgia, serif; font-weight: normal; color: #652C46; font-size: clamp(1.8rem, 4vw, 2.8rem); margin: 24px 0 8px; }
+        @media (max-width: 600px) { .coloring-accessible .shop-header nav a { font-size: .75rem; padding: 10px 12px; } }
         .bundle-picker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; max-width: 640px; margin: 8px auto 12px; }
         .bundle-picker button { min-width: 0; border: 0; border-radius: 8px; padding: 10px 2px; font-size: .85rem; cursor: pointer; }
         .bundle-picker .bundle-price { font-size: 1.2rem; }
