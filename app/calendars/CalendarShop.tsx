@@ -133,7 +133,7 @@ export default function Calendars() {
           <a href="/">HOME</a>
           <a href="/coloring-pages">COLORING PAGES</a>
           <a href="/activity-center">ACTIVITY CENTER</a>
-          <a href="/calendars">CALENDARS</a>
+          <a href="/calendars" aria-current="page">CALENDARS</a>
           <a href="/free-printables">FREE PRINTABLES</a>
           <a href="/pricing">PRICING</a>
         </nav>
@@ -387,6 +387,11 @@ export default function Calendars() {
 
         .calendar-header nav a:hover {
           background: #DECBB3;
+        }
+
+        .calendar-header nav a[aria-current="page"] {
+          background: #652C46;
+          color: #FFF7ED;
         }
 
         .calendar-intro {
