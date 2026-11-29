@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const months = [
   "January", "February", "March", "April",
@@ -57,6 +57,35 @@ export default function Calendars() {
   const [checkingOut, setCheckingOut] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
 
+  const [restored, setRestored] = useState(false);
+
+  useEffect(() => {
+    function restoreSelection() {
+      try {
+        const saved: unknown = JSON.parse(sessionStorage.getItem("novea-calendar-selection-2027") || "[]");
+        if (Array.isArray(saved)) {
+          const valid = saved.filter((name): name is string =>
+            typeof name === "string" && collections.some(item => item.name === name)
+          );
+          setSelected([...new Set(valid)].slice(0, 3));
+        }
+      } catch { /* Storage may be unavailable. */ }
+      setCheckingOut(false);
+      setRestored(true);
+    }
+    restoreSelection();
+    window.addEventListener("pageshow", restoreSelection);
+    return () => window.removeEventListener("pageshow", restoreSelection);
+  }, []);
+
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      sessionStorage.setItem("novea-calendar-selection-2027", JSON.stringify(selected));
+    } catch { /* Checkout remains available without storage. */ }
+  }, [selected, restored]);
+
+
   async function checkout() {
     if (checkingOut || selected.length < 1 || selected.length > 3) return;
     setCheckingOut(true);
@@ -76,6 +105,7 @@ export default function Calendars() {
       if (!response.ok || typeof data.url !== "string") {
         throw new Error(data.error || "Unable to start checkout. Please try again.");
       }
+      try { sessionStorage.setItem("novea-calendar-selection-2027", JSON.stringify(selected)); } catch {}
       window.location.assign(data.url);
     } catch (error) {
       setCheckoutError(error instanceof Error ? error.message : "Unable to start checkout. Please try again.");
@@ -132,7 +162,7 @@ export default function Calendars() {
         <div className="calendar-selection" aria-live="polite">
           <strong>{selected.length} of 3 calendars selected · ${(prices[selected.length] / 100).toFixed(2)}</strong>
           {selected.length > 0 && <p>{selected.join(" · ")}</p>}
-          <button type="button" className="calendar-button" disabled={selected.length === 0 || checkingOut} onClick={checkout}>
+          <button type="button" className="calendar-button" disabled={!restored || selected.length === 0 || checkingOut} onClick={checkout}>
             {checkingOut ? "Opening secure checkout..." : "Secure Checkout"}
           </button>
           <p>{selected.length === 0 ? "Select 1, 2, or 3 calendars to begin." : "Secure payment powered by Stripe."}</p>
@@ -193,7 +223,7 @@ export default function Calendars() {
               </div>
             </details>
 
-            <button type="button" className="calendar-button select-calendar" aria-pressed={selected.includes(collection.name)} disabled={checkingOut || (selected.length === 3 && !selected.includes(collection.name))} onClick={() => toggle(collection.name)}>
+            <button type="button" className="calendar-button select-calendar" aria-pressed={selected.includes(collection.name)} disabled={!restored || checkingOut || (selected.length === 3 && !selected.includes(collection.name))} onClick={() => toggle(collection.name)}>
               {selected.includes(collection.name) ? "✓ Selected — Remove" : "Select Calendar"}
             </button>
             <p className="availability">Full-year calendar · $1.99 individually</p>
@@ -385,7 +415,7 @@ export default function Calendars() {
         .price-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
         .price-grid > div { border-radius: 14px; padding: 16px 6px; display: flex; flex-direction: column; align-items: center; }
         .tier-price { font-family: Georgia, serif; color: #652C46; font-size: clamp(1.4rem, 4vw, 2.3rem); }
-        .calendar-selection { background: #F5EDE3; border-radius: 12px; padding: 14px; }
+        .calendar-selection { background: #F5EDE3; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
         .calendar-selection p { margin: 6px 0; font-size: .85rem; }
         .calendar-page button.calendar-button { border: 0; font-family: inherit; }
         .calendar-page button.calendar-button:disabled { opacity: .55; cursor: not-allowed; }
