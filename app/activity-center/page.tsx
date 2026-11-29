@@ -555,6 +555,9 @@ export default function ActivityCenter() {
           <a href="/pricing">PRICING</a>
         </nav>
       </header>
+      <div className="back-to-shop-row">
+        <button className="back-to-shop" type="button" disabled={loading} onClick={() => { window.location.assign("/#shop"); }}>← Back to Shop</button>
+      </div>
       <h1 className="shop-title">Activity Center</h1>
       <h2 style={{ fontFamily: "Georgia, serif", fontSize: "clamp(24px, 5vw, 36px)", fontWeight: "normal", margin: "12px 0" }}>Build Your Bundle</h2>
       <section className="bundle-picker" aria-label="Choose your bundle">
@@ -574,8 +577,6 @@ export default function ActivityCenter() {
           <span>{bundle.label} · {money(bundle.price)}</span>
           <span>{remaining === 0 ? (bundleSize === 20 ? "Maximum reached" : "Ready to buy or keep adding") : `Choose ${remaining} more`}</span>
         </div>
-        <button type="button" disabled={loading} onClick={() => { window.location.assign("/#shop"); }}>← Back to Shop</button>
-        <button type="button" disabled={loading} onClick={() => { window.location.assign("/pricing"); }}>Pricing</button>
         <button type="button" aria-expanded={viewSelections} aria-controls="selection-panel" disabled={loading || (!selected.length && !viewSelections)} onClick={() => setViewSelections(!viewSelections)}>{viewSelections ? "Hide" : "View"} ({selected.length})</button>
         <button type="button" disabled={!selected.length || loading} onClick={() => { setViewSelections(false); requestAnimationFrame(() => document.getElementById("basket")?.scrollIntoView({ block: "start" })); }}>Basket</button>
         {viewSelections && <section id="selection-panel" className="selection-panel" aria-label="My selections">
@@ -776,6 +777,10 @@ export default function ActivityCenter() {
         .coloring-accessible .shop-header nav a { background: #EADBC8; color: #652C46; border-radius: 30px; padding: 10px 18px; font-size: .875rem; font-weight: 600; text-decoration: none; }
         .coloring-accessible .shop-header nav a:hover { background: #DECBB3; }
         .coloring-accessible .shop-header nav a[aria-current="page"] { background: #652C46; color: #FFF7ED; }
+        .back-to-shop-row { max-width: 1100px; margin: 12px auto 0; text-align: left; }
+        .back-to-shop { background: #EADBC8; color: #652C46; border: 0; border-radius: 30px; padding: 10px 18px; font-size: .875rem; font-weight: 600; cursor: pointer; }
+        .back-to-shop:hover:not(:disabled) { background: #DECBB3; }
+        .back-to-shop:disabled { opacity: .5; cursor: not-allowed; }
         .shop-title { font-family: Georgia, serif; font-weight: normal; color: #652C46; font-size: clamp(1.8rem, 4vw, 2.8rem); margin: 24px 0 8px; }
         @media (max-width: 600px) { .coloring-accessible .shop-header nav a { font-size: .75rem; padding: 10px 12px; } }
         .bundle-picker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; max-width: 640px; margin: 8px auto 12px; }
