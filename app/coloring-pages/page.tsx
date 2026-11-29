@@ -376,8 +376,8 @@ const selectionCatalog = [
 ];
 
 const bundles = [
-  { count: 2, price: 149, label: "Mini Bundle", color: "#DDA078" },
-  { count: 5, price: 299, label: "Little Bundle", color: "#83A69A" },
+  { count: 2, price: 149, label: "Mini Bundle", color: "#EDBC91" },
+  { count: 5, price: 299, label: "Little Bundle", color: "#ADD4C6" },
   { count: 10, price: 499, label: "Happy Bundle", color: "#A0BBD3" },
   { count: 20, price: 799, label: "Mega Bundle", color: "#C4ACD3" },
 ];
