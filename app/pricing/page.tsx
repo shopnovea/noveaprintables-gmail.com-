@@ -334,7 +334,7 @@ export default function PricingPage() {
         }
 
         .free-pricing {
-          background: #D3C4BD;
+          background: #EADBC8;
         }
 
         .pricing-section h2 {
