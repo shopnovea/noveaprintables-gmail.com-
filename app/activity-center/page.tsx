@@ -407,8 +407,8 @@ const selectionCatalog = [
 ];
 
 const bundles = [
-  { count: 2, price: 149, label: "Mini Bundle", color: "#DDA078" },
-  { count: 5, price: 299, label: "Little Bundle", color: "#83A69A" },
+  { count: 2, price: 149, label: "Mini Bundle", color: "#EDBC91" },
+  { count: 5, price: 299, label: "Little Bundle", color: "#ADD4C6" },
   { count: 10, price: 499, label: "Happy Bundle", color: "#A0BBD3" },
   { count: 20, price: 799, label: "Mega Bundle", color: "#C4ACD3" },
 ];
@@ -561,6 +561,7 @@ export default function ActivityCenter() {
           <span>{remaining === 0 ? (bundleSize === 20 ? "Maximum reached" : "Ready to buy or keep adding") : `Choose ${remaining} more`}</span>
         </div>
         <button type="button" disabled={loading} onClick={() => { window.location.assign("/#shop"); }}>← Back to Shop</button>
+        <button type="button" disabled={loading} onClick={() => { window.location.assign("/pricing"); }}>Pricing</button>
         <button type="button" aria-expanded={viewSelections} aria-controls="selection-panel" disabled={loading || (!selected.length && !viewSelections)} onClick={() => setViewSelections(!viewSelections)}>{viewSelections ? "Hide" : "View"} ({selected.length})</button>
         <button type="button" disabled={!selected.length || loading} onClick={() => { setViewSelections(false); requestAnimationFrame(() => document.getElementById("basket")?.scrollIntoView({ block: "start" })); }}>Basket</button>
         {viewSelections && <section id="selection-panel" className="selection-panel" aria-label="My selections">
