@@ -86,7 +86,7 @@ export default function FreePrintablesPage() {
           <a href="/coloring-pages">COLORING PAGES</a>
           <a href="/activity-center">ACTIVITY CENTER</a>
           <a href="/calendars">CALENDARS</a>
-          <a href="/free-printables">FREE PRINTABLES</a>
+          <a href="/free-printables" aria-current="page">FREE PRINTABLES</a>
           <a href="/pricing">PRICING</a>
         </nav>
       </header>
@@ -357,6 +357,11 @@ export default function FreePrintablesPage() {
 
         .free-header nav a:hover {
           background: #DECBB3;
+        }
+
+        .free-header nav a[aria-current="page"] {
+          background: #652C46;
+          color: #FFF7ED;
         }
 
         .free-page h1,
