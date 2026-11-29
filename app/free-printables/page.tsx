@@ -87,6 +87,7 @@ export default function FreePrintablesPage() {
           <a href="/activity-center">ACTIVITY CENTER</a>
           <a href="/calendars">CALENDARS</a>
           <a href="/free-printables">FREE PRINTABLES</a>
+          <a href="/pricing">PRICING</a>
         </nav>
       </header>
 
