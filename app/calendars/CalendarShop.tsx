@@ -10,6 +10,7 @@ const months = [
 
 const collections = [
   {
+    id: "botanical",
     name: "Botanical",
     description: "Bring a little nature into your daily planning.",
     folder: "",
@@ -17,6 +18,7 @@ const collections = [
     color: "#ADD4C6",
   },
   {
+    id: "color-your-own",
     name: "Color Your Own",
     description: "A little creativity for every month of the year.",
     folder: "color-your-own/",
@@ -24,6 +26,7 @@ const collections = [
     color: "#C4ACD3",
   },
   {
+    id: "family",
     name: "Family Organizer",
     description: "Keep your family's days beautifully organized.",
     folder: "",
@@ -31,6 +34,7 @@ const collections = [
     color: "#EDBC91",
   },
   {
+    id: "minimalist",
     name: "Minimalist",
     description: "Simple, elegant planning for everyday life.",
     folder: "minimalist/",
@@ -38,6 +42,7 @@ const collections = [
     color: "#EADBC8",
   },
   {
+    id: "business",
     name: "Small Business",
     description: "Plan your goals, projects and business journey.",
     folder: "",
@@ -49,6 +54,34 @@ const collections = [
 export default function Calendars() {
   const [selected, setSelected] = useState<string[]>([]);
   const prices = [0, 199, 299, 358];
+  const [checkingOut, setCheckingOut] = useState(false);
+  const [checkoutError, setCheckoutError] = useState("");
+
+  async function checkout() {
+    if (checkingOut || selected.length < 1 || selected.length > 3) return;
+    setCheckingOut(true);
+    setCheckoutError("");
+    try {
+      const selectedCalendars = selected.map(name => {
+        const collection = collections.find(item => item.name === name);
+        if (!collection) throw new Error("Invalid calendar selection.");
+        return collection.id;
+      });
+      const response = await fetch("/api/calendar-checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ selectedCalendars }),
+      });
+      const data = await response.json();
+      if (!response.ok || typeof data.url !== "string") {
+        throw new Error(data.error || "Unable to start checkout. Please try again.");
+      }
+      window.location.assign(data.url);
+    } catch (error) {
+      setCheckoutError(error instanceof Error ? error.message : "Unable to start checkout. Please try again.");
+      setCheckingOut(false);
+    }
+  }
   const toggle = (name: string) => setSelected(old =>
     old.includes(name) ? old.filter(item => item !== name) : old.length < 3 ? [...old, name] : old
   );
@@ -99,8 +132,11 @@ export default function Calendars() {
         <div className="calendar-selection" aria-live="polite">
           <strong>{selected.length} of 3 calendars selected · ${(prices[selected.length] / 100).toFixed(2)}</strong>
           {selected.length > 0 && <p>{selected.join(" · ")}</p>}
-          <button className="calendar-button" disabled>Checkout coming soon</button>
-          <p>Purchasing is not yet available.</p>
+          <button type="button" className="calendar-button" disabled={selected.length === 0 || checkingOut} onClick={checkout}>
+            {checkingOut ? "Opening secure checkout..." : "Secure Checkout"}
+          </button>
+          <p>{selected.length === 0 ? "Select 1, 2, or 3 calendars to begin." : "Secure payment powered by Stripe."}</p>
+          {checkoutError && <p role="alert">{checkoutError}</p>}
         </div>
       </section>
 
@@ -157,7 +193,7 @@ export default function Calendars() {
               </div>
             </details>
 
-            <button type="button" className="calendar-button select-calendar" aria-pressed={selected.includes(collection.name)} disabled={selected.length === 3 && !selected.includes(collection.name)} onClick={() => toggle(collection.name)}>
+            <button type="button" className="calendar-button select-calendar" aria-pressed={selected.includes(collection.name)} disabled={checkingOut || (selected.length === 3 && !selected.includes(collection.name))} onClick={() => toggle(collection.name)}>
               {selected.includes(collection.name) ? "✓ Selected — Remove" : "Select Calendar"}
             </button>
             <p className="availability">Full-year calendar · $1.99 individually</p>
