@@ -11,8 +11,8 @@ export const metadata: Metadata = {
 };
 
 const bundles = [
-  { name: "Mini", pages: 2, price: "$1.49", color: "#DDA078" },
-  { name: "Little", pages: 5, price: "$2.99", color: "#83A69A" },
+  { name: "Mini", pages: 2, price: "$1.49", color: "#EDBC91" },
+  { name: "Little", pages: 5, price: "$2.99", color: "#ADD4C6" },
   { name: "Happy", pages: 10, price: "$4.99", color: "#A0BBD3" },
   { name: "Mega", pages: 20, price: "$7.99", color: "#C4ACD3" },
 ];
