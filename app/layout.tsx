@@ -1,6 +1,6 @@
 
 import type { Metadata } from "next";
-import { Analytics } from "@vercel/analytics/next";
+import SafeAnalytics from "./Analytics";
 import BackToTop from "./BackToTop";
 
 export const metadata: Metadata = {
@@ -28,7 +28,7 @@ export default function RootLayout({
       <body>
         {children}
         <BackToTop />
-        <Analytics />
+        <SafeAnalytics />
       </body>
     </html>
   );
