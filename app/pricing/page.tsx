@@ -1,4 +1,3 @@
-
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -50,6 +49,10 @@ export default function PricingPage() {
           <a href="/#about">ABOUT</a>
         </nav>
       </header>
+
+      <div className="back-to-shop-row">
+        <a className="back-to-shop" href="/#shop">← Back to Shop</a>
+      </div>
 
       <div className="pricing-content">
         <section className="pricing-intro">
@@ -291,6 +294,10 @@ export default function PricingPage() {
           background: #652C46;
           color: #FFF7ED;
         }
+
+        .back-to-shop-row { max-width: 1100px; margin: 12px auto 0; padding: 0 12px; text-align: left; }
+        .pricing-page .back-to-shop { display: inline-flex; align-items: center; background: #EADBC8; color: #652C46; border-radius: 30px; padding: 10px 18px; min-height: 44px; font-family: inherit; font-size: .875rem; font-weight: 600; }
+        .pricing-page .back-to-shop:hover { background: #DECBB3; }
 
         .pricing-content {
           max-width: 932px;
