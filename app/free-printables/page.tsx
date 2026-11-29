@@ -106,7 +106,7 @@ export default function FreePrintablesPage() {
         </p>
       </section>
 
-      <div className="free-category-grid">
+      <div className="free-category-grid" id="free-categories">
         {sections.map((section) => (
           <a
             key={section.title}
@@ -119,6 +119,7 @@ export default function FreePrintablesPage() {
             </span>
 
             <h2>{section.title}</h2>
+
             <p className="category-description">
               {section.description}
             </p>
@@ -144,48 +145,53 @@ export default function FreePrintablesPage() {
             id={section.title.toLowerCase().replaceAll(" ", "-")}
             className="free-collection"
           >
-            <details open>
-              <summary
-                style={{ backgroundColor: section.color }}
-              >
-                {section.emoji} {section.title}
-              </summary>
+            <h2>
+              {section.emoji} {section.title}
+            </h2>
 
-              <div className="free-product-grid">
-                {section.items.map(
-                  ({ name, slug, preview, pdf }) => (
-                    <article
-                      key={slug}
-                      className="free-product"
+            <div className="free-product-grid">
+              {section.items.map(
+                ({ name, slug, preview, pdf }) => (
+                  <article
+                    key={slug}
+                    className="free-product"
+                  >
+                    <a
+                      href={preview}
+                      target="_blank"
+                      rel="noopener noreferrer"
                     >
-                      <a
-                        href={preview}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <img
-                          src={preview}
-                          alt={`${name} preview`}
-                          loading="lazy"
-                        />
-                      </a>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={preview}
+                        alt={`${name} preview`}
+                        loading="lazy"
+                      />
+                    </a>
 
-                      <h3>{name}</h3>
-                      <p>FREE · US Letter PDF</p>
+                    <h3>{name}</h3>
 
-                      <a
-                        className="free-button"
-                        href={pdf}
-                        download={`${slug}.pdf`}
-                        aria-label={`Download ${name} free PDF`}
-                      >
-                        ↓ Download PDF
-                      </a>
-                    </article>
-                  )
-                )}
-              </div>
-            </details>
+                    <p>FREE · US Letter PDF</p>
+
+                    <a
+                      className="free-button"
+                      href={pdf}
+                      download={`${slug}.pdf`}
+                      aria-label={`Download ${name} free PDF`}
+                    >
+                      ↓ Download PDF
+                    </a>
+                  </article>
+                )
+              )}
+            </div>
+
+            <a
+              href="#free-categories"
+              className="free-back"
+            >
+              ← Back to Free Collections
+            </a>
           </section>
         ))}
       </div>
@@ -198,18 +204,24 @@ export default function FreePrintablesPage() {
         </p>
 
         <div className="free-more-links">
-          <a href="/coloring-pages"
-             style={{ backgroundColor: "#ADD4C6" }}>
+          <a
+            href="/coloring-pages"
+            style={{ backgroundColor: "#ADD4C6" }}
+          >
             Coloring Pages →
           </a>
 
-          <a href="/activity-center"
-             style={{ backgroundColor: "#C4ACD3" }}>
+          <a
+            href="/activity-center"
+            style={{ backgroundColor: "#C4ACD3" }}
+          >
             Activity Center →
           </a>
 
-          <a href="/calendars"
-             style={{ backgroundColor: "#EADBC8" }}>
+          <a
+            href="/calendars"
+            style={{ backgroundColor: "#EADBC8" }}
+          >
             Calendars →
           </a>
         </div>
@@ -380,6 +392,7 @@ export default function FreePrintablesPage() {
           max-width: 1100px;
           margin: 0 auto 32px;
           padding: 0 20px;
+          scroll-margin-top: 20px;
         }
 
         .free-category {
@@ -444,7 +457,7 @@ export default function FreePrintablesPage() {
           margin: 0 auto;
         }
 
-        .free-button:hover {
+        .free-page .free-button:hover {
           background: #492D35;
         }
 
@@ -455,18 +468,18 @@ export default function FreePrintablesPage() {
         }
 
         .free-collection {
+          display: none;
           margin: 24px 0;
           scroll-margin-top: 20px;
         }
 
-        .free-collection summary {
-          cursor: pointer;
-          padding: 14px 20px;
-          border-radius: 12px;
-          font-family: Georgia, serif;
-          color: #652C46;
-          font-size: 1.5rem;
-          text-align: left;
+        .free-collection:target {
+          display: block;
+        }
+
+        .free-collection h2 {
+          font-size: 1.8rem;
+          margin: 20px 0 8px;
         }
 
         .free-product-grid {
@@ -511,6 +524,17 @@ export default function FreePrintablesPage() {
           margin-top: auto;
         }
 
+        .free-page .free-back {
+          display: inline-block;
+          margin: 12px auto 20px;
+          padding: 12px 22px;
+          background: #EADBC8;
+          color: #652C46;
+          border-radius: 25px;
+          font-weight: bold;
+          font-size: .9rem;
+        }
+
         .free-more,
         .free-love {
           max-width: 760px;
@@ -553,8 +577,7 @@ export default function FreePrintablesPage() {
           padding: 8px;
         }
 
-        .free-page a:focus-visible,
-        .free-page summary:focus-visible {
+        .free-page a:focus-visible {
           outline: 3px solid #652C46;
           outline-offset: 4px;
         }
