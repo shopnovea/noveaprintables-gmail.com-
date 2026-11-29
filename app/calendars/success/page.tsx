@@ -41,6 +41,20 @@ function CalendarSuccess() {
 
         setCalendars(data.calendars);
         setAmountPaid(data.amount_paid);
+
+        try {
+          const clearedKey = `novea-calendar-completed-${sessionId}`;
+
+          if (!sessionStorage.getItem(clearedKey)) {
+            sessionStorage.removeItem(
+              "novea-calendar-selection-2027"
+            );
+            sessionStorage.setItem(clearedKey, "1");
+          }
+        } catch {
+          // Downloads remain available if browser storage is disabled.
+        }
+
       } catch (err) {
         setError(
           err instanceof Error
