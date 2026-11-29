@@ -66,69 +66,9 @@ const products = [
   },
 ];
 
-const bundles = [
-  {
-    name: "Mini Bundle",
-    pages: 2,
-    price: "$1.49",
-    color: "#DDA078",
-  },
-  {
-    name: "Little Bundle",
-    pages: 5,
-    price: "$2.99",
-    color: "#83A69A",
-  },
-  {
-    name: "Happy Bundle",
-    pages: 10,
-    price: "$4.99",
-    color: "#A0BBD3",
-  },
-  {
-    name: "Mega Bundle",
-    pages: 20,
-    price: "$7.99",
-    color: "#C4ACD3",
-    comingSoon: false,
-  },
-];
-
 export default function Home() {
   return (
     <main id="home">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "ItemList",
-            "@id": "https://noveaodelis.com/#printable-bundles",
-            name: "Build Your Bundle",
-            itemListElement: bundles.map((bundle, index) => ({
-              "@type": "ListItem",
-              position: index + 1,
-              item: {
-                "@type": "Product",
-                name: bundle.name,
-                description: `Choose ${bundle.pages} digital printable coloring pages or activities in a customizable PDF bundle.`,
-                url: `https://noveaodelis.com/#bundle-choice-${bundle.pages}`,
-                brand: {
-                  "@type": "Brand",
-                  name: "NOVÉA ODELIS PRINTABLES",
-                },
-                offers: {
-                  "@type": "Offer",
-                  price: bundle.price.slice(1),
-                  priceCurrency: "USD",
-                  url: `https://noveaodelis.com/#bundle-choice-${bundle.pages}`,
-                  seller: { "@id": "https://noveaodelis.com/#organization" },
-                },
-              },
-            })),
-          }).replace(/</g, "\\u003c"),
-        }}
-      />
       <div className="announcement">
       A LITTLE HAPPINESS GOES A LONG WAY ✨
       </div>
@@ -138,7 +78,6 @@ export default function Home() {
         <p className="brand-tagline">Inspired by Life. Created with Love.</p>
 
         <nav aria-label="Main navigation">
-          <a href="#quick-bundle-heading">BUILD YOUR BUNDLE</a>
           <a href="/coloring-pages">COLORING PAGES</a>
           <a href="/activity-center">ACTIVITY CENTER</a>
           <a href="/calendars">CALENDARS</a>
@@ -150,33 +89,11 @@ export default function Home() {
       <section className="hero">
         <div>
           <h1>Fill your world with <em>happiness.</em></h1>
-          <p>Creative coloring pages and activities for kids and adults. Download, print and enjoy!</p>
+          <p>Creative coloring pages, engaging activities and beautiful calendars for every chapter of life. Download, print and enjoy!</p>
         </div>
       </section>
 
       <section className="shop-section" id="shop">
-        <section className="quick-bundles" aria-labelledby="quick-bundle-heading">
-        <h2 id="quick-bundle-heading">Build Your Bundle</h2>
-        <p>Mix &amp; match coloring pages and activities</p>
-        <div className="quick-bundle-grid">
-          {bundles.map((bundle) => (
-            <a key={bundle.pages} href={`#bundle-choice-${bundle.pages}`} style={{ backgroundColor: bundle.color }} aria-label={`${bundle.name}, ${bundle.pages} pages, ${bundle.price}`}>
-              <span>{bundle.name.replace(" Bundle", "")}</span>
-              <small>{bundle.pages} pages</small>
-              <strong>{bundle.price}</strong>
-              <small>~{Math.round(Number(bundle.price.slice(1)) * 100 / bundle.pages)}¢/page</small>
-              <small className="value-label">{bundle.pages === 20 ? "Best Value" : " "}</small>
-            </a>
-          ))}
-        </div>
-        {bundles.map(bundle => (
-          <div key={bundle.pages} id={`bundle-choice-${bundle.pages}`} className="bundle-choice">
-            <p>Start your {bundle.name} — {bundle.pages} pages · {bundle.price}</p>
-            <a href={`/coloring-pages?bundle=${bundle.pages}`}>🎨 Coloring Pages</a>
-            <a href={`/activity-center?bundle=${bundle.pages}`}>🧩 Activity Center</a>
-          </div>
-        ))}
-      </section>
 
         <div className="product-grid">
           {products.map((product) => (
@@ -191,10 +108,6 @@ export default function Home() {
           ))}
         </div>
 
-        <section aria-labelledby="mix-match-heading" style={{ backgroundColor: "#D9C7A4", borderRadius: "16px", padding: "12px 16px", margin: "20px auto 0", maxWidth: "1200px", textAlign: "center", color: "#492D35", lineHeight: 1.7 }}>
-          <h2 id="mix-match-heading" style={{ fontSize: "1.25rem", color: "#652C46", margin: "0 0 4px" }}>♡ Mix &amp; Match Your Favorites!</h2>
-          <p style={{ fontSize: "1rem", margin: 0 }}>Create your own bundle of coloring pages and activities. Your selections stay in your basket as you shop.</p>
-        </section>
 
 
       </section>
@@ -738,7 +651,7 @@ export default function Home() {
         .primary-button { background: #652C46; }
         .benefits { background: #D6B894; }
         .bundle-section { background: #EADBC8; }
-        .about { background: #A0BBD3; padding: 32px 20px; }
+        .about { background: #BFD3E3; padding: 32px 20px; }
         main .about h2 { margin: 10px 0; line-height: 1.2; font-size: clamp(1.75rem, 4vw, 2.25rem); }
         main .about p { margin: 12px auto; max-width: 600px; }
         .about-heart { font-size: 1.75rem; }
