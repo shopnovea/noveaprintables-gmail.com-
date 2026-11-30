@@ -1,3 +1,4 @@
+
 import type { Metadata } from "next";
 import SafeAnalytics from "./Analytics";
 import BackToTop from "./BackToTop";
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
   verification: {
     other: {
       "msvalidate.01": "73B25D3FB831B001AA1E9718A3AC049F",
+      "p:domain_verify": "053cbc4e892aa60da2c44f62b2993c45",
     },
   },
 };
