@@ -15,9 +15,14 @@ const designs = [
 export default function GalleryPage() {
   return (
     <main className="studio-gallery">
-      <Link href="/creative-studio" className="back-link">
-        ← Back to Creative Studio
-      </Link>
+      <nav className="gallery-navigation" aria-label="Back navigation">
+        <Link href="/creative-studio" className="back-link">
+          ← Back to Creative Studio
+        </Link>
+        <Link href="/" className="back-link">
+          ← Back to Shop
+        </Link>
+      </nav>
 
       <header className="gallery-heading">
         <h1>Color a Design</h1>
@@ -50,12 +55,23 @@ export default function GalleryPage() {
           color: #652C46;
         }
 
+        .gallery-navigation {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 8px 24px;
+        }
+
         .back-link {
           color: #652C46;
           font-weight: 600;
           text-decoration: none;
           display: inline-block;
           padding: 12px 0;
+        }
+
+        .back-link:hover {
+          text-decoration: underline;
         }
 
         .gallery-heading {
@@ -147,6 +163,11 @@ export default function GalleryPage() {
           .color-button {
             padding: 10px 6px;
             font-size: 13px;
+          }
+
+          .gallery-navigation {
+            gap: 4px 16px;
+            font-size: 14px;
           }
         }
       `}</style>
