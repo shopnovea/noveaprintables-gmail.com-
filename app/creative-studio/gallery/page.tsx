@@ -1,0 +1,155 @@
+import Link from "next/link";
+
+export const metadata = {
+  title: "Color a Design | NOVÉA Creative Studio",
+  description: "Choose a free coloring design and bring it to life online.",
+};
+
+const designs = [
+  { name: "Butterfly Garden", id: "butterfly-garden" },
+  { name: "Christmas Magic", id: "christmas-magic" },
+  { name: "Cozy Winter Cottage", id: "cozy-winter-cottage" },
+  { name: "Woodland Fox", id: "woodland-fox" },
+];
+
+export default function GalleryPage() {
+  return (
+    <main className="studio-gallery">
+      <Link href="/creative-studio" className="back-link">
+        ← Back to Creative Studio
+      </Link>
+
+      <header className="gallery-heading">
+        <h1>Color a Design</h1>
+        <p>Choose a picture and bring it to life with your favorite colors.</p>
+        <p>Free to color. Make it yours.</p>
+      </header>
+
+      <section className="gallery-grid">
+        {designs.map((design) => (
+          <Link
+            key={design.id}
+            href={`/creative-studio/editor?design=${design.id}`}
+            className="design-card"
+          >
+            <img
+              src={`/freebies/downloads/${design.id}.png`}
+              alt={design.name}
+            />
+            <h2>{design.name}</h2>
+            <span className="color-button">Start Coloring</span>
+          </Link>
+        ))}
+      </section>
+
+      <style>{`
+        .studio-gallery {
+          max-width: 1200px;
+          margin: auto;
+          padding: 24px 20px 40px;
+          color: #652C46;
+        }
+
+        .back-link {
+          color: #652C46;
+          font-weight: 600;
+          text-decoration: none;
+          display: inline-block;
+          padding: 12px 0;
+        }
+
+        .gallery-heading {
+          text-align: center;
+          margin: 12px 0 28px;
+        }
+
+        .gallery-heading h1 {
+          font-family: Georgia, serif;
+          font-size: clamp(28px, 5vw, 40px);
+          margin: 8px 0;
+        }
+
+        .gallery-heading p {
+          margin: 6px 0;
+          line-height: 1.5;
+        }
+
+        .gallery-grid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 18px;
+        }
+
+        .design-card {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          background: #FFFFFF;
+          border: 1px solid #EADBC8;
+          border-radius: 14px;
+          padding: 14px;
+          text-align: center;
+          text-decoration: none;
+          color: #652C46;
+          transition: box-shadow .2s;
+        }
+
+        .design-card:hover {
+          box-shadow: 0 5px 18px #652C4622;
+        }
+
+        .design-card img {
+          width: 100%;
+          aspect-ratio: 3 / 4;
+          object-fit: contain;
+          background: white;
+        }
+
+        .design-card h2 {
+          font-family: Georgia, serif;
+          font-size: 19px;
+          margin: 14px 0;
+          flex: 1;
+        }
+
+        .color-button {
+          display: block;
+          background: #652C46;
+          color: #FFFFFF;
+          border-radius: 24px;
+          padding: 12px 16px;
+          font-weight: 600;
+          font-size: 14px;
+          width: 100%;
+          box-sizing: border-box;
+        }
+
+        @media (max-width: 800px) {
+          .gallery-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+          }
+        }
+
+        @media (max-width: 480px) {
+          .studio-gallery {
+            padding: 14px 12px 28px;
+          }
+
+          .design-card {
+            padding: 8px;
+          }
+
+          .design-card h2 {
+            font-size: 16px;
+          }
+
+          .color-button {
+            padding: 10px 6px;
+            font-size: 13px;
+          }
+        }
+      `}</style>
+    </main>
+  );
+}
