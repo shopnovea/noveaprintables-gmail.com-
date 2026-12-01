@@ -38,11 +38,26 @@ export default function StudioEditor() {
   const [background, setBackground] = useState("#FFFFFF");
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState("");
-    const [photo, setPhoto] = useState<HTMLImageElement | null>(null);
+  const [photo, setPhoto] = useState<HTMLImageElement | null>(null);
   const [photoSize, setPhotoSize] = useState(70);
   const [photoX, setPhotoX] = useState(50);
   const [photoY, setPhotoY] = useState(50);
   const [photoRotation, setPhotoRotation] = useState(0);
+
+  const previewRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = previewRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx || !photo) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const scale = Math.min(canvas.width / photo.width, canvas.height / photo.height) * photoSize / 100;
+    ctx.save();
+    ctx.translate(canvas.width * photoX / 100, canvas.height * photoY / 100);
+    ctx.rotate(photoRotation * Math.PI / 180);
+    ctx.drawImage(photo, -photo.width * scale / 2, -photo.height * scale / 2, photo.width * scale, photo.height * scale);
+    ctx.restore();
+  }, [photo, photoSize, photoX, photoY, photoRotation]);
 
   function placePhoto() {
     const canvas = canvasRef.current;
@@ -124,7 +139,7 @@ export default function StudioEditor() {
   }
 
   function startDrawing(e: PointerEvent<HTMLCanvasElement>) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || photo) return;
 
     const ctx = canvasRef.current?.getContext("2d");
     if (!ctx) return;
@@ -213,6 +228,7 @@ export default function StudioEditor() {
 
   function clearCanvas() {
     if (!window.confirm("Clear your entire artwork?")) return;
+    setPhoto(null);
 
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
@@ -243,34 +259,16 @@ export default function StudioEditor() {
     const image = new Image();
 
     image.onload = () => {
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext("2d");
-
-      if (canvas && ctx) {
-        const scale = Math.min(
-          canvas.width / image.width,
-          canvas.height / image.height
-        );
-
-        const width = image.width * scale;
-        const height = image.height * scale;
-
-        ctx.globalCompositeOperation = "source-over";
-
-        ctx.drawImage(
-          image,
-          (canvas.width - width) / 2,
-          (canvas.height - height) / 2,
-          width,
-          height
-        );
-
-        saveHistory();
-        setMessage("Your image has been added!");
-      }
-
+      setPhoto(image);
+      setPhotoSize(70);
+      setPhotoX(50);
+      setPhotoY(50);
+      setPhotoRotation(0);
+      setMessage("Adjust your photo before placing it.");
       URL.revokeObjectURL(url);
     };
+
+
 
     image.onerror = () => {
       URL.revokeObjectURL(url);
@@ -281,6 +279,7 @@ export default function StudioEditor() {
   }
 
   function downloadArtwork() {
+    if (photo) { setMessage("Place or cancel your photo before downloading."); return; }
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -400,6 +399,30 @@ export default function StudioEditor() {
               onChange={uploadImage}
               hidden
             />
+
+            {photo && (
+              <div style={{ background: "#F4EFE8", padding: "14px", borderRadius: "12px", marginTop: "16px" }}>
+                <h3>Adjust Your Photo</h3>
+                {[
+                  { label: "Photo size", value: photoSize, min: 10, max: 150, set: setPhotoSize, unit: "%" },
+                  { label: "Horizontal position", value: photoX, min: 0, max: 100, set: setPhotoX, unit: "%" },
+                  { label: "Vertical position", value: photoY, min: 0, max: 100, set: setPhotoY, unit: "%" },
+                  { label: "Rotation", value: photoRotation, min: -180, max: 180, set: setPhotoRotation, unit: "°" },
+                ].map((control) => (
+                  <label key={control.label} style={{ display: "block", marginBottom: "12px" }}>
+                    {control.label}: {control.value}{control.unit}
+                    <input type="range" min={control.min} max={control.max} value={control.value}
+                      onChange={(e) => control.set(Number(e.target.value))}
+                      style={{ width: "100%", accentColor: "#602840" }} />
+                  </label>
+                ))}
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                  <button style={buttonStyle} onClick={() => { setPhotoSize(70); setPhotoX(50); setPhotoY(50); setPhotoRotation(0); }}>Reset Photo</button>
+                  <button style={buttonStyle} onClick={() => { setPhoto(null); setMessage("Photo canceled."); }}>Cancel</button>
+                  <button style={{ ...buttonStyle, background: "#477D6A" }} onClick={placePhoto}>Place Photo</button>
+                </div>
+              </div>
+            )}
 
             <h3>Color Palette</h3>
 
@@ -536,6 +559,7 @@ export default function StudioEditor() {
               borderRadius: "16px",
               padding: "12px",
             }}>
+              <div style={{ position: "relative", overflow: "hidden", borderRadius: "6px" }}>
               <canvas
                 ref={canvasRef}
                 width={1200}
@@ -556,6 +580,8 @@ export default function StudioEditor() {
                   cursor: "crosshair",
                 }}
               />
+              {photo && <canvas ref={previewRef} width={1200} height={1200} aria-label="Photo preview" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }} />}
+              </div>
             </div>
 
             <div style={{
