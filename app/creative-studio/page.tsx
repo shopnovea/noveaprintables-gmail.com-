@@ -6,7 +6,7 @@ export const metadata = {
 };
 
 const options = [
-  { icon: "🎨", title: "Color a Design", description: "Bring a NOVÉA coloring design to life.", button: "Start Coloring", color: "#EADCE5", href: "/creative-studio/editor?design=butterfly-garden" },
+  { icon: "🎨", title: "Color a Design", description: "Bring a NOVÉA coloring design to life.", button: "Start Coloring", color: "#EADCE5", href: "/creative-studio/gallery" },
   { icon: "🖌️", title: "Create Your Own", description: "Start with a blank canvas and make something unique.", button: "Start Creating", color: "#BFD3E3", href: "/creative-studio/editor" },
   { icon: "📷", title: "Upload Your Own", description: "Personalize your favorite photo or original artwork.", button: "Upload Artwork", color: "#EEE5D8", href: "/creative-studio/editor" },
 ];
