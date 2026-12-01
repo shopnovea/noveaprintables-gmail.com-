@@ -38,7 +38,46 @@ export default function StudioEditor() {
   const [background, setBackground] = useState("#FFFFFF");
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState("");
+    const [photo, setPhoto] = useState<HTMLImageElement | null>(null);
+  const [photoSize, setPhotoSize] = useState(70);
+  const [photoX, setPhotoX] = useState(50);
+  const [photoY, setPhotoY] = useState(50);
+  const [photoRotation, setPhotoRotation] = useState(0);
 
+  function placePhoto() {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+
+    if (!canvas || !ctx || !photo) return;
+
+    const scale = Math.min(
+      canvas.width / photo.width,
+      canvas.height / photo.height
+    ) * (photoSize / 100);
+
+    const width = photo.width * scale;
+    const height = photo.height * scale;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.translate(
+      canvas.width * photoX / 100,
+      canvas.height * photoY / 100
+    );
+    ctx.rotate(photoRotation * Math.PI / 180);
+    ctx.drawImage(
+      photo,
+      -width / 2,
+      -height / 2,
+      width,
+      height
+    );
+    ctx.restore();
+
+    saveHistory();
+    setPhoto(null);
+    setMessage("Photo added to your artwork!");
+  }
   function saveHistory() {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
