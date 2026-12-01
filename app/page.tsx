@@ -84,6 +84,7 @@ export default function Home() {
           <a href="/activity-center">ACTIVITY CENTER</a>
           <a href="/calendars">CALENDARS</a>
           <a href="/free-printables">FREE PRINTABLES</a>
+          <a href="/creative-studio/editor">CREATIVE STUDIO</a>
           <a href="/pricing">PRICING</a>
           <a href="#about">ABOUT</a>
         </nav>
@@ -95,6 +96,19 @@ export default function Home() {
           <h1>Fill your world with <em>happiness.</em></h1>
           <p>Creative coloring pages, engaging activities and beautiful calendars for every chapter of life. Download, print and enjoy!</p>
         </div>
+      </section>
+
+      <section className="studio-feature" aria-labelledby="studio-title">
+        <span className="eyebrow">INTRODUCING</span>
+        <h2 id="studio-title">NOVÉA Creative Studio</h2>
+        <p className="studio-tagline">Imagine it. Create it. Make it yours.</p>
+        <div className="studio-grid">
+          <a className="studio-card" style={{ background: "#EADCE5" }} href="/creative-studio/editor?design=butterfly-garden"><span aria-hidden="true">🎨</span><h3>Color a Design</h3><p>Bring Butterfly Garden to life.</p></a>
+          <a className="studio-card" style={{ background: "#BFD3E3" }} href="/creative-studio/editor"><span aria-hidden="true">🖌️</span><h3>Create Your Own</h3><p>Start with a blank canvas.</p></a>
+          <a className="studio-card" style={{ background: "#EEE5D8" }} href="/creative-studio/editor"><span aria-hidden="true">🖼️</span><h3>Upload Your Own</h3><p>Add your favorite images using Photos &amp; Images.</p></a>
+        </div>
+        <a className="primary-button" href="/creative-studio/editor">Explore Creative Studio</a>
+        <p className="studio-note">Free to create. Endless possibilities.</p>
       </section>
 
       <section className="shop-section" id="shop">
@@ -724,6 +738,17 @@ export default function Home() {
         .pinterest-footer { font-weight: 600; }
         .pinterest-header:hover, .pinterest-footer:hover { background: #F5EDE3; }
         @media (max-width: 600px) { .pinterest-header { position: static; order: 2; } }
+        main .studio-feature { margin: 16px auto 24px; width: calc(100% - 32px); max-width: 1000px; padding: 24px 20px; text-align: center; background: #FCF5EB; border: 1px solid #EADBC8; border-radius: 16px; }
+        main .studio-feature h2 { font-size: clamp(1.6rem, 4vw, 2.4rem); margin: 4px 0; line-height: 1.2; }
+        main .studio-tagline { font-family: Georgia, serif; font-style: italic; margin: 6px 0 18px; color: #652C46; }
+        main .studio-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 auto 18px; }
+        main .studio-card { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; padding: 16px 10px; border-radius: 12px; color: #492D35; transition: box-shadow .2s; }
+        main .studio-card:hover { box-shadow: 0 0 0 2px #652C46; }
+        main .studio-card span { font-size: 2rem; }
+        main .studio-card h3 { font-family: Georgia, serif; font-size: 1.25rem; margin: 4px 0; }
+        main .studio-card p, main .studio-note { font-size: .9rem; line-height: 1.4; margin: 6px 0; }
+        main .studio-note { margin-top: 12px; }
+        @media (max-width: 600px) { main .studio-grid { grid-template-columns: 1fr; gap: 8px; } main .studio-feature { padding: 16px 12px; } main .studio-card { padding: 12px 8px; } }
       `}</style>
     </main>
   );
