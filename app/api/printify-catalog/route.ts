@@ -13,60 +13,40 @@ export async function GET() {
     );
   }
 
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    "Content-Type": "application/json",
-  };
-
-  const products = [
-    { id: 582, name: "Mouse Pad" },
-    { id: 608, name: "Mouse Pad (Rectangle)" },
-    { id: 895, name: "Rectangular Mouse Pad" },
-  ];
+  const blueprintId = 608;
+  const providerId = 28;
 
   try {
-    const results = await Promise.all(
-      products.map(async (product) => {
-        const response = await fetch(
-          `https://api.printify.com/v1/catalog/blueprints/${product.id}/print_providers.json`,
-          {
-            headers,
-            cache: "no-store",
-          }
-        );
-
-        if (!response.ok) {
-          return {
-            ...product,
-            error: "Unable to retrieve providers.",
-            status: response.status,
-          };
-        }
-
-        const providers = await response.json();
-
-        return {
-          ...product,
-          providers: providers.map(
-            (provider: {
-              id: number;
-              title: string;
-              location: unknown;
-            }) => ({
-              id: provider.id,
-              name: provider.title,
-              location: provider.location,
-            })
-          ),
-        };
-      })
+    const response = await fetch(
+      `https://api.printify.com/v1/catalog/blueprints/${blueprintId}/print_providers/${providerId}/variants.json`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        cache: "no-store",
+      }
     );
 
+    if (!response.ok) {
+      return NextResponse.json(
+        {
+          error: "Unable to retrieve product variants.",
+          status: response.status,
+        },
+        { status: 502 }
+      );
+    }
+
+    const data = await response.json();
+
     return NextResponse.json({
-      connected: results.every(
-        (result) => !("error" in result)
-      ),
-      products: results,
+      connected: true,
+      product: "Mouse Pad (Rectangle)",
+      blueprintId,
+      provider: "District Photo",
+      providerId,
+      variants: data.variants,
     });
   } catch {
     return NextResponse.json(
