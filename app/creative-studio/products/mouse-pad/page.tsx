@@ -71,6 +71,10 @@ export default function MousePadPage() {
 
   const active = objects.find((obj) => obj.id === selected);
 
+  const activeIndex = objects.findIndex(
+    (obj) => obj.id === selected
+  );
+
   useEffect(() => {
     return () => {
       imageUrls.current.forEach((url) =>
@@ -78,6 +82,11 @@ export default function MousePadPage() {
       );
     };
   }, []);
+
+  function selectObject(id: number) {
+    setSelected(id);
+    previewRef.current?.focus({ preventScroll: true });
+  }
 
   function updateObject(
     id: number,
@@ -102,15 +111,18 @@ export default function MousePadPage() {
     if (fileRef.current) {
       fileRef.current.value = "";
     }
+
+    previewRef.current?.focus({ preventScroll: true });
   }
 
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
-      const target = e.target as HTMLElement;
+      const target = e.target as HTMLElement | null;
 
       if (
-        target?.matches("input, textarea, select") ||
-        target?.isContentEditable
+        target?.closest(
+          "input, textarea, select, [contenteditable='true']"
+        )
       ) {
         return;
       }
@@ -185,7 +197,7 @@ export default function MousePadPage() {
       },
     ]);
 
-    setSelected(id);
+    selectObject(id);
 
     if (fileRef.current) {
       fileRef.current.value = "";
@@ -200,7 +212,7 @@ export default function MousePadPage() {
       {
         id,
         type: "text",
-        text: "Your Text Here",
+        text: "",
         x: 50,
         y: 50,
         scale: 7,
@@ -221,7 +233,6 @@ export default function MousePadPage() {
       ) as HTMLTextAreaElement | null;
 
       field?.focus();
-      field?.select();
     });
   }
 
@@ -235,7 +246,7 @@ export default function MousePadPage() {
 
     if (!previewRef.current) return;
 
-    setSelected(obj.id);
+    selectObject(obj.id);
 
     const bounds =
       previewRef.current.getBoundingClientRect();
@@ -364,13 +375,13 @@ export default function MousePadPage() {
         return previous;
       }
 
-      [result[index], result[next]] = [
-        result[next],
-        result[index],
-      ];
+      const [item] = result.splice(index, 1);
+      result.splice(next, 0, item);
 
       return result;
     });
+
+    previewRef.current?.focus({ preventScroll: true });
   }
 
   return (
@@ -402,6 +413,7 @@ export default function MousePadPage() {
                     x: 50,
                     y: 50,
                   });
+                  selectObject(active.id);
                 }
               }}
             >
@@ -415,10 +427,32 @@ export default function MousePadPage() {
                   updateObject(active.id, {
                     rotation: 0,
                   });
+                  selectObject(active.id);
                 }
               }}
             >
               Reset Rotation
+            </button>
+
+            <button
+              disabled={
+                !active ||
+                activeIndex === objects.length - 1
+              }
+              onClick={() => {
+                if (active) moveLayer(active.id, 1);
+              }}
+            >
+              Bring Forward
+            </button>
+
+            <button
+              disabled={!active || activeIndex <= 0}
+              onClick={() => {
+                if (active) moveLayer(active.id, -1);
+              }}
+            >
+              Send Backward
             </button>
 
             <button
@@ -434,9 +468,16 @@ export default function MousePadPage() {
 
           <div
             ref={previewRef}
+            tabIndex={0}
+            aria-label="Mouse pad design workspace"
             className="mouse-pad"
             style={{ background }}
-            onPointerDown={() => setSelected(null)}
+            onPointerDown={() => {
+              setSelected(null);
+              previewRef.current?.focus({
+                preventScroll: true,
+              });
+            }}
           >
             {objects.length === 0 && (
               <span className="placeholder">
@@ -444,7 +485,7 @@ export default function MousePadPage() {
               </span>
             )}
 
-            {objects.map((obj) => (
+            {objects.map((obj, index) => (
               <div
                 key={obj.id}
                 className={`design-object ${
@@ -455,6 +496,7 @@ export default function MousePadPage() {
                   selected === obj.id ? "active" : ""
                 }`}
                 style={{
+                  zIndex: index + 1,
                   left: `${obj.x}%`,
                   top: `${obj.y}%`,
                   transform: `translate(-50%, -50%) rotate(${obj.rotation}deg)`,
@@ -490,7 +532,13 @@ export default function MousePadPage() {
                     style={{ objectFit: obj.fit }}
                   />
                 ) : (
-                  <span>{obj.text || " "}</span>
+                  <span
+                    className={
+                      !obj.text ? "empty-text" : ""
+                    }
+                  >
+                    {obj.text || "\u00A0"}
+                  </span>
                 )}
 
                 {selected === obj.id && (
@@ -528,6 +576,11 @@ export default function MousePadPage() {
           <p className="note">
             Click an object to select it. Drag to move,
             use corners to resize and ↻ to rotate.
+          </p>
+
+          <p className="note">
+            Press Delete on your keyboard to remove a
+            selected object.
           </p>
 
           <p className="note">
@@ -577,14 +630,13 @@ export default function MousePadPage() {
                     />
 
                     <button
-                      onClick={() => setSelected(obj.id)}
+                      onClick={() => selectObject(obj.id)}
                     >
                       Photo {index + 1}
                     </button>
 
                     <button
                       className="danger"
-                      aria-label={`Delete photo ${index + 1}`}
                       onClick={() => deleteObject(obj.id)}
                     >
                       Delete
@@ -598,29 +650,31 @@ export default function MousePadPage() {
 
                   <div className="button-row">
                     <button
-                      onClick={() =>
+                      onClick={() => {
                         updateObject(active.id, {
                           fit: "cover",
                           scale: 100,
                           x: 50,
                           y: 50,
                           rotation: 0,
-                        })
-                      }
+                        });
+                        selectObject(active.id);
+                      }}
                     >
                       Fill Product
                     </button>
 
                     <button
-                      onClick={() =>
+                      onClick={() => {
                         updateObject(active.id, {
                           fit: "contain",
                           scale: 100,
                           x: 50,
                           y: 50,
                           rotation: 0,
-                        })
-                      }
+                        });
+                        selectObject(active.id);
+                      }}
                     >
                       Fit Artwork
                     </button>
@@ -646,7 +700,11 @@ export default function MousePadPage() {
                     }`}
                   >
                     <div className="card-heading">
-                      <strong>Text {index + 1}</strong>
+                      <button
+                        onClick={() => selectObject(obj.id)}
+                      >
+                        Text {index + 1}
+                      </button>
 
                       <button
                         className="danger"
@@ -662,8 +720,8 @@ export default function MousePadPage() {
                       id={`text-input-${obj.id}`}
                       rows={2}
                       maxLength={200}
-                      value={obj.text}
-                      placeholder="Enter your text"
+                      value={obj.text ?? ""}
+                      placeholder="Type your text here..."
                       onFocus={() =>
                         setSelected(obj.id)
                       }
@@ -707,11 +765,12 @@ export default function MousePadPage() {
                               obj.bold ? "selected" : ""
                             }
                             aria-pressed={obj.bold}
-                            onClick={() =>
+                            onClick={() => {
                               updateObject(obj.id, {
                                 bold: !obj.bold,
-                              })
-                            }
+                              });
+                              selectObject(obj.id);
+                            }}
                           >
                             <strong>B</strong>
                           </button>
@@ -723,11 +782,12 @@ export default function MousePadPage() {
                                 : ""
                             }
                             aria-pressed={obj.italic}
-                            onClick={() =>
+                            onClick={() => {
                               updateObject(obj.id, {
                                 italic: !obj.italic,
-                              })
-                            }
+                              });
+                              selectObject(obj.id);
+                            }}
                           >
                             <em>I</em>
                           </button>
@@ -821,29 +881,34 @@ export default function MousePadPage() {
             <summary>Object Layers</summary>
 
             <div className="tool-content">
-              <div className="button-row">
-                <button
-                  disabled={!active}
-                  onClick={() => {
-                    if (active) {
-                      moveLayer(active.id, 1);
-                    }
-                  }}
-                >
-                  Bring Forward
-                </button>
+              <p className="layer-note">
+                Front to back. Select any object below,
+                even if another object covers it.
+              </p>
 
+              {[...objects].reverse().map((obj) => (
                 <button
-                  disabled={!active}
-                  onClick={() => {
-                    if (active) {
-                      moveLayer(active.id, -1);
-                    }
-                  }}
+                  key={obj.id}
+                  className={`layer-row ${
+                    selected === obj.id
+                      ? "selected"
+                      : ""
+                  }`}
+                  onClick={() => selectObject(obj.id)}
                 >
-                  Send Backward
+                  {obj.type === "photo"
+                    ? `Photo ${
+                        objects
+                          .filter((item) => item.type === "photo")
+                          .findIndex((item) => item.id === obj.id) + 1
+                      }`
+                    : obj.text || "Empty text"}
                 </button>
-              </div>
+              ))}
+
+              {objects.length === 0 && (
+                <p className="note">No objects added.</p>
+              )}
             </div>
           </details>
 
@@ -941,11 +1006,18 @@ export default function MousePadPage() {
           border: 2px solid #555;
           box-shadow: 0 6px 12px #00000020;
           position: relative;
+          isolation: isolate;
           display: flex;
           align-items: center;
           justify-content: center;
           touch-action: none;
           box-sizing: border-box;
+          outline: none;
+        }
+
+        .mouse-pad:focus-visible {
+          outline: 2px solid #829caf;
+          outline-offset: 4px;
         }
 
         .placeholder {
@@ -978,8 +1050,15 @@ export default function MousePadPage() {
           white-space: pre-wrap;
           overflow-wrap: anywhere;
           max-width: 95%;
+          min-width: 28px;
+          min-height: 20px;
           line-height: 1.2;
           padding: 4px;
+        }
+
+        .empty-text {
+          display: inline-block;
+          min-width: 28px;
         }
 
         .active {
@@ -1171,6 +1250,20 @@ export default function MousePadPage() {
         .danger {
           color: #a13e3e;
           border-color: #e6cccc;
+        }
+
+        .layer-row {
+          display: block;
+          width: 100%;
+          text-align: left;
+          margin-bottom: 8px;
+          overflow-wrap: anywhere;
+        }
+
+        .layer-note {
+          font-size: 13px;
+          color: #777;
+          margin-bottom: 12px;
         }
 
         .swatch {
