@@ -5,73 +5,187 @@ import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import Link from "next/link";
 
-type TextLayer = {
+type DesignObject = {
   id: number;
-  text: string;
+  type: "photo" | "text";
+  src?: string;
+  text?: string;
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
   font: string;
-  size: number;
   color: string;
   bold: boolean;
   italic: boolean;
-  rotation: number;
-  x: number;
-  y: number;
+  fit: "cover" | "contain";
 };
 
+type DragState = {
+  id: number;
+  mode: "move" | "resize" | "rotate";
+  startX: number;
+  startY: number;
+  centerX: number;
+  centerY: number;
+  distance: number;
+  angle: number;
+  original: DesignObject;
+};
+
+const fonts = [
+  "Arial",
+  "Georgia",
+  "Times New Roman",
+  "Verdana",
+  "Trebuchet MS",
+  "Courier New",
+  "Impact",
+  "Comic Sans MS",
+  "Palatino Linotype",
+  "Brush Script MT",
+];
+
+const colors = [
+  "#ffffff",
+  "#FCF5EB",
+  "#BFD3E3",
+  "#EADCE5",
+  "#DCE5D5",
+  "#E8C9B5",
+  "#DCD4E8",
+  "#000000",
+];
+
 export default function MousePadPage() {
-  const [artwork, setArtwork] = useState("");
-  const [fit, setFit] = useState<"cover" | "contain">("cover");
+  const [objects, setObjects] = useState<DesignObject[]>([]);
+  const [selected, setSelected] = useState<number | null>(null);
   const [background, setBackground] = useState("#ffffff");
   const [error, setError] = useState("");
-  const [photoScale, setPhotoScale] = useState(100);
-  const [photoX, setPhotoX] = useState(50);
-  const [photoY, setPhotoY] = useState(50);
-  const [layers, setLayers] = useState<TextLayer[]>([]);
-  const [selected, setSelected] = useState<number | null>(null);
 
-  const fileRef = useRef<HTMLInputElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const nextId = useRef(1);
+  const drag = useRef<DragState | null>(null);
+  const imageUrls = useRef<string[]>([]);
 
-  const drag = useRef<{
-    type: "photo" | "text";
-    id?: number;
-    startX: number;
-    startY: number;
-    originalX: number;
-    originalY: number;
-  } | null>(null);
-
-  const activeText = layers.find((layer) => layer.id === selected);
+  const active = objects.find((obj) => obj.id === selected);
 
   useEffect(() => {
     return () => {
-      if (artwork) URL.revokeObjectURL(artwork);
+      imageUrls.current.forEach((url) =>
+        URL.revokeObjectURL(url)
+      );
     };
-  }, [artwork]);
+  }, []);
+
+  function updateObject(
+    id: number,
+    changes: Partial<DesignObject>
+  ) {
+    setObjects((previous) =>
+      previous.map((obj) =>
+        obj.id === id ? { ...obj, ...changes } : obj
+      )
+    );
+  }
+
+  function deleteObject(id: number) {
+    setObjects((previous) =>
+      previous.filter((obj) => obj.id !== id)
+    );
+
+    setSelected((previous) =>
+      previous === id ? null : previous
+    );
+
+    if (fileRef.current) {
+      fileRef.current.value = "";
+    }
+  }
+
+  useEffect(() => {
+    function handleKey(e: KeyboardEvent) {
+      const target = e.target as HTMLElement;
+
+      if (
+        target?.matches("input, textarea, select") ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+
+      if (
+        selected !== null &&
+        (e.key === "Delete" || e.key === "Backspace")
+      ) {
+        e.preventDefault();
+
+        setObjects((previous) =>
+          previous.filter((obj) => obj.id !== selected)
+        );
+
+        setSelected(null);
+
+        if (fileRef.current) {
+          fileRef.current.value = "";
+        }
+      }
+
+      if (e.key === "Escape") {
+        setSelected(null);
+      }
+    }
+
+    window.addEventListener("keydown", handleKey);
+
+    return () =>
+      window.removeEventListener("keydown", handleKey);
+  }, [selected]);
 
   function uploadArtwork(file?: File) {
     if (!file) return;
 
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+    if (
+      !["image/png", "image/jpeg", "image/webp"].includes(
+        file.type
+      )
+    ) {
       setError("Please select a PNG, JPG or WebP image.");
-      if (fileRef.current) fileRef.current.value = "";
+
+      if (fileRef.current) {
+        fileRef.current.value = "";
+      }
+
       return;
     }
 
     setError("");
-    setArtwork(URL.createObjectURL(file));
-    setPhotoScale(100);
-    setPhotoX(50);
-    setPhotoY(50);
-  }
 
-  function removeArtwork() {
-    setArtwork("");
-    setPhotoScale(100);
-    setPhotoX(50);
-    setPhotoY(50);
-    setError("");
+    const src = URL.createObjectURL(file);
+    imageUrls.current.push(src);
+
+    const id = nextId.current++;
+
+    setObjects((previous) => [
+      ...previous,
+      {
+        id,
+        type: "photo",
+        src,
+        x: 50,
+        y: 50,
+        scale: 80,
+        rotation: 0,
+        font: "Arial",
+        color: "#222222",
+        bold: false,
+        italic: false,
+        fit: "contain",
+      },
+    ]);
+
+    setSelected(id);
 
     if (fileRef.current) {
       fileRef.current.value = "";
@@ -81,61 +195,70 @@ export default function MousePadPage() {
   function addText() {
     const id = nextId.current++;
 
-    setLayers((previous) => [
+    setObjects((previous) => [
       ...previous,
       {
         id,
+        type: "text",
         text: "Your Text Here",
+        x: 50,
+        y: 50,
+        scale: 7,
+        rotation: 0,
         font: "Arial",
-        size: 7,
         color: "#222222",
         bold: false,
         italic: false,
-        rotation: 0,
-        x: 50,
-        y: 50,
+        fit: "contain",
       },
     ]);
 
     setSelected(id);
-  }
 
-  function updateText(changes: Partial<TextLayer>) {
-    setLayers((previous) =>
-      previous.map((layer) =>
-        layer.id === selected
-          ? { ...layer, ...changes }
-          : layer
-      )
-    );
-  }
+    requestAnimationFrame(() => {
+      const field = document.getElementById(
+        `text-input-${id}`
+      ) as HTMLTextAreaElement | null;
 
-  function removeText() {
-    setLayers((previous) =>
-      previous.filter((layer) => layer.id !== selected)
-    );
-    setSelected(null);
+      field?.focus();
+      field?.select();
+    });
   }
 
   function startDrag(
     e: PointerEvent<HTMLElement>,
-    type: "photo" | "text",
-    x: number,
-    y: number,
-    id?: number
+    obj: DesignObject,
+    mode: "move" | "resize" | "rotate"
   ) {
     e.preventDefault();
     e.stopPropagation();
 
-    setSelected(type === "text" ? id ?? null : null);
+    if (!previewRef.current) return;
+
+    setSelected(obj.id);
+
+    const bounds =
+      previewRef.current.getBoundingClientRect();
+
+    const centerX =
+      bounds.left + (obj.x / 100) * bounds.width;
+
+    const centerY =
+      bounds.top + (obj.y / 100) * bounds.height;
+
+    const dx = e.clientX - centerX;
+    const dy = e.clientY - centerY;
 
     drag.current = {
-      type,
-      id,
+      id: obj.id,
+      mode,
       startX: e.clientX,
       startY: e.clientY,
-      originalX: x,
-      originalY: y,
+      centerX,
+      centerY,
+      distance: Math.max(1, Math.hypot(dx, dy)),
+      angle: Math.atan2(dy, dx),
+      original: { ...obj },
     };
 
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -144,38 +267,65 @@ export default function MousePadPage() {
   function moveDrag(e: PointerEvent<HTMLElement>) {
     if (!drag.current || !previewRef.current) return;
 
-    const bounds = previewRef.current.getBoundingClientRect();
-    const current = drag.current;
+    const d = drag.current;
 
-    const x = Math.max(
-      0,
-      Math.min(
-        100,
-        current.originalX +
-          ((e.clientX - current.startX) / bounds.width) * 100
-      )
-    );
+    const bounds =
+      previewRef.current.getBoundingClientRect();
 
-    const y = Math.max(
-      0,
-      Math.min(
-        100,
-        current.originalY +
-          ((e.clientY - current.startY) / bounds.height) * 100
-      )
-    );
+    if (d.mode === "move") {
+      updateObject(d.id, {
+        x: Math.max(
+          0,
+          Math.min(
+            100,
+            d.original.x +
+              ((e.clientX - d.startX) / bounds.width) *
+                100
+          )
+        ),
+        y: Math.max(
+          0,
+          Math.min(
+            100,
+            d.original.y +
+              ((e.clientY - d.startY) / bounds.height) *
+                100
+          )
+        ),
+      });
+    }
 
-    if (current.type === "photo") {
-      setPhotoX(x);
-      setPhotoY(y);
-    } else {
-      setLayers((previous) =>
-        previous.map((layer) =>
-          layer.id === current.id
-            ? { ...layer, x, y }
-            : layer
-        )
+    if (d.mode === "resize") {
+      const distance = Math.hypot(
+        e.clientX - d.centerX,
+        e.clientY - d.centerY
       );
+
+      const scale =
+        d.original.scale * (distance / d.distance);
+
+      updateObject(d.id, {
+        scale: Math.max(
+          d.original.type === "text" ? 1 : 5,
+          Math.min(
+            d.original.type === "text" ? 40 : 300,
+            scale
+          )
+        ),
+      });
+    }
+
+    if (d.mode === "rotate") {
+      const angle = Math.atan2(
+        e.clientY - d.centerY,
+        e.clientX - d.centerX
+      );
+
+      updateObject(d.id, {
+        rotation:
+          d.original.rotation +
+          ((angle - d.angle) * 180) / Math.PI,
+      });
     }
   }
 
@@ -183,119 +333,201 @@ export default function MousePadPage() {
     drag.current = null;
   }
 
-  const fonts = [
-    "Arial",
-    "Georgia",
-    "Times New Roman",
-    "Verdana",
-    "Trebuchet MS",
-    "Courier New",
-    "Impact",
-    "Comic Sans MS",
-    "Palatino Linotype",
-    "Brush Script MT",
-  ];
+  function editText(id: number) {
+    setSelected(id);
 
-  const colors = [
-    "#ffffff",
-    "#FCF5EB",
-    "#BFD3E3",
-    "#EADCE5",
-    "#DCE5D5",
-    "#E8C9B5",
-    "#DCD4E8",
-    "#000000",
-  ];
+    requestAnimationFrame(() => {
+      const field = document.getElementById(
+        `text-input-${id}`
+      ) as HTMLTextAreaElement | null;
+
+      field?.focus();
+      field?.select();
+    });
+  }
+
+  function moveLayer(id: number, direction: number) {
+    setObjects((previous) => {
+      const result = [...previous];
+
+      const index = result.findIndex(
+        (obj) => obj.id === id
+      );
+
+      const next = index + direction;
+
+      if (
+        index < 0 ||
+        next < 0 ||
+        next >= result.length
+      ) {
+        return previous;
+      }
+
+      [result[index], result[next]] = [
+        result[next],
+        result[index],
+      ];
+
+      return result;
+    });
+  }
 
   return (
     <main className="keepsake-page">
-      <Link href="/creative-studio/products" className="back">
+      <Link
+        href="/creative-studio/products"
+        className="back"
+      >
         ← Back to Keepsake Products
       </Link>
 
       <h1>Personalized Mouse Pad</h1>
 
       <p className="intro">
-        Make it yours with photos, artwork, names and special messages.
+        Make it yours with photos, artwork, names and
+        special messages.
       </p>
 
       <div className="workspace">
         <section className="preview-section">
           <h2>Your Product Preview</h2>
 
+          <div className="preview-toolbar">
+            <button
+              disabled={!active}
+              onClick={() => {
+                if (active) {
+                  updateObject(active.id, {
+                    x: 50,
+                    y: 50,
+                  });
+                }
+              }}
+            >
+              Center
+            </button>
+
+            <button
+              disabled={!active}
+              onClick={() => {
+                if (active) {
+                  updateObject(active.id, {
+                    rotation: 0,
+                  });
+                }
+              }}
+            >
+              Reset Rotation
+            </button>
+
+            <button
+              className="danger"
+              disabled={!active}
+              onClick={() => {
+                if (active) deleteObject(active.id);
+              }}
+            >
+              Delete Selected
+            </button>
+          </div>
+
           <div
             ref={previewRef}
             className="mouse-pad"
             style={{ background }}
-            onClick={() => setSelected(null)}
+            onPointerDown={() => setSelected(null)}
           >
-            {!artwork && layers.length === 0 && (
+            {objects.length === 0 && (
               <span className="placeholder">
                 Your creation goes here
               </span>
             )}
 
-            {artwork && (
-              <img
-                src={artwork}
-                alt="Your uploaded artwork"
-                draggable={false}
-                className="artwork"
-                style={{
-                  objectFit: fit,
-                  width: `${photoScale}%`,
-                  height: `${photoScale}%`,
-                  left: `${photoX}%`,
-                  top: `${photoY}%`,
-                }}
-                onPointerDown={(e) =>
-                  startDrag(e, "photo", photoX, photoY)
-                }
-                onPointerMove={moveDrag}
-                onPointerUp={stopDrag}
-                onPointerCancel={stopDrag}
-              />
-            )}
-
-            {layers.map((layer) => (
+            {objects.map((obj) => (
               <div
-                key={layer.id}
-                className={
-                  selected === layer.id
-                    ? "text-layer active"
-                    : "text-layer"
-                }
+                key={obj.id}
+                className={`design-object ${
+                  obj.type === "photo"
+                    ? "photo-object"
+                    : "text-object"
+                } ${
+                  selected === obj.id ? "active" : ""
+                }`}
                 style={{
-                  left: `${layer.x}%`,
-                  top: `${layer.y}%`,
-                  fontFamily: layer.font,
-                  fontSize: `${layer.size}cqw`,
-                  color: layer.color,
-                  fontWeight: layer.bold ? 700 : 400,
-                  fontStyle: layer.italic ? "italic" : "normal",
-                  transform: `translate(-50%, -50%) rotate(${layer.rotation}deg)`,
+                  left: `${obj.x}%`,
+                  top: `${obj.y}%`,
+                  transform: `translate(-50%, -50%) rotate(${obj.rotation}deg)`,
+                  width:
+                    obj.type === "photo"
+                      ? `${obj.scale}%`
+                      : "max-content",
+                  fontSize: `${obj.scale}cqw`,
+                  fontFamily: obj.font,
+                  color: obj.color,
+                  fontWeight: obj.bold ? 700 : 400,
+                  fontStyle: obj.italic
+                    ? "italic"
+                    : "normal",
                 }}
-                onClick={(e) => e.stopPropagation()}
                 onPointerDown={(e) =>
-                  startDrag(
-                    e,
-                    "text",
-                    layer.x,
-                    layer.y,
-                    layer.id
-                  )
+                  startDrag(e, obj, "move")
                 }
                 onPointerMove={moveDrag}
                 onPointerUp={stopDrag}
                 onPointerCancel={stopDrag}
+                onDoubleClick={() => {
+                  if (obj.type === "text") {
+                    editText(obj.id);
+                  }
+                }}
               >
-                {layer.text || " "}
+                {obj.type === "photo" ? (
+                  <img
+                    src={obj.src}
+                    alt="Your uploaded artwork"
+                    draggable={false}
+                    style={{ objectFit: obj.fit }}
+                  />
+                ) : (
+                  <span>{obj.text || " "}</span>
+                )}
+
+                {selected === obj.id && (
+                  <>
+                    {["tl", "tr", "bl", "br"].map(
+                      (corner) => (
+                        <div
+                          key={corner}
+                          className={`handle ${corner}`}
+                          title="Drag to resize"
+                          onPointerDown={(e) =>
+                            startDrag(e, obj, "resize")
+                          }
+                        />
+                      )
+                    )}
+
+                    <div className="rotate-line" />
+
+                    <div
+                      className="rotate-handle"
+                      title="Drag to rotate"
+                      onPointerDown={(e) =>
+                        startDrag(e, obj, "rotate")
+                      }
+                    >
+                      ↻
+                    </div>
+                  </>
+                )}
               </div>
             ))}
           </div>
 
           <p className="note">
-            Drag your photo or text to reposition it.
+            Click an object to select it. Drag to move,
+            use corners to resize and ↻ to rotate.
           </p>
 
           <p className="note">
@@ -303,7 +535,8 @@ export default function MousePadPage() {
           </p>
 
           <p className="note">
-            Digital preview only. Final printed appearance may vary.
+            Digital preview only. Final printed appearance
+            may vary.
           </p>
         </section>
 
@@ -323,67 +556,77 @@ export default function MousePadPage() {
                 }
               />
 
-              {error && <p className="error">{error}</p>}
+              {error && (
+                <p className="error">{error}</p>
+              )}
 
-              <label>Artwork placement</label>
+              {objects
+                .filter((obj) => obj.type === "photo")
+                .map((obj, index) => (
+                  <div
+                    key={obj.id}
+                    className={`photo-row ${
+                      selected === obj.id
+                        ? "selected-card"
+                        : ""
+                    }`}
+                  >
+                    <img
+                      src={obj.src}
+                      alt={`Artwork ${index + 1}`}
+                    />
 
-              <div className="button-row">
-                <button
-                  className={fit === "cover" ? "selected" : ""}
-                  onClick={() => {
-                    setFit("cover");
-                    setPhotoScale(100);
-                    setPhotoX(50);
-                    setPhotoY(50);
-                  }}
-                >
-                  Fill Product
-                </button>
+                    <button
+                      onClick={() => setSelected(obj.id)}
+                    >
+                      Photo {index + 1}
+                    </button>
 
-                <button
-                  className={fit === "contain" ? "selected" : ""}
-                  onClick={() => {
-                    setFit("contain");
-                    setPhotoScale(100);
-                    setPhotoX(50);
-                    setPhotoY(50);
-                  }}
-                >
-                  Fit Artwork
-                </button>
-              </div>
+                    <button
+                      className="danger"
+                      aria-label={`Delete photo ${index + 1}`}
+                      onClick={() => deleteObject(obj.id)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                ))}
 
-              <label>Photo size: {photoScale}%</label>
+              {active?.type === "photo" && (
+                <>
+                  <label>Photo placement</label>
 
-              <input
-                type="range"
-                min="25"
-                max="250"
-                value={photoScale}
-                disabled={!artwork}
-                onChange={(e) =>
-                  setPhotoScale(Number(e.target.value))
-                }
-              />
+                  <div className="button-row">
+                    <button
+                      onClick={() =>
+                        updateObject(active.id, {
+                          fit: "cover",
+                          scale: 100,
+                          x: 50,
+                          y: 50,
+                          rotation: 0,
+                        })
+                      }
+                    >
+                      Fill Product
+                    </button>
 
-              <div className="button-row">
-                <button
-                  disabled={!artwork}
-                  onClick={() => {
-                    setPhotoX(50);
-                    setPhotoY(50);
-                  }}
-                >
-                  Center Photo
-                </button>
-
-                <button
-                  disabled={!artwork}
-                  onClick={removeArtwork}
-                >
-                  Remove Artwork
-                </button>
-              </div>
+                    <button
+                      onClick={() =>
+                        updateObject(active.id, {
+                          fit: "contain",
+                          scale: 100,
+                          x: 50,
+                          y: 50,
+                          rotation: 0,
+                        })
+                      }
+                    >
+                      Fit Artwork
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </details>
 
@@ -391,148 +634,150 @@ export default function MousePadPage() {
             <summary>Personalize Your Product</summary>
 
             <div className="tool-content">
+              {objects
+                .filter((obj) => obj.type === "text")
+                .map((obj, index) => (
+                  <div
+                    key={obj.id}
+                    className={`text-card ${
+                      selected === obj.id
+                        ? "selected-card"
+                        : ""
+                    }`}
+                  >
+                    <div className="card-heading">
+                      <strong>Text {index + 1}</strong>
+
+                      <button
+                        className="danger"
+                        onClick={() =>
+                          deleteObject(obj.id)
+                        }
+                      >
+                        Delete
+                      </button>
+                    </div>
+
+                    <textarea
+                      id={`text-input-${obj.id}`}
+                      rows={2}
+                      maxLength={200}
+                      value={obj.text}
+                      placeholder="Enter your text"
+                      onFocus={() =>
+                        setSelected(obj.id)
+                      }
+                      onChange={(e) =>
+                        updateObject(obj.id, {
+                          text: e.target.value,
+                        })
+                      }
+                    />
+
+                    {selected === obj.id && (
+                      <>
+                        <label>Font</label>
+
+                        <select
+                          value={obj.font}
+                          onChange={(e) =>
+                            updateObject(obj.id, {
+                              font: e.target.value,
+                            })
+                          }
+                        >
+                          {fonts.map((font) => (
+                            <option
+                              key={font}
+                              value={font}
+                              style={{
+                                fontFamily: font,
+                              }}
+                            >
+                              {font}
+                            </option>
+                          ))}
+                        </select>
+
+                        <label>Formatting</label>
+
+                        <div className="button-row">
+                          <button
+                            className={
+                              obj.bold ? "selected" : ""
+                            }
+                            aria-pressed={obj.bold}
+                            onClick={() =>
+                              updateObject(obj.id, {
+                                bold: !obj.bold,
+                              })
+                            }
+                          >
+                            <strong>B</strong>
+                          </button>
+
+                          <button
+                            className={
+                              obj.italic
+                                ? "selected"
+                                : ""
+                            }
+                            aria-pressed={obj.italic}
+                            onClick={() =>
+                              updateObject(obj.id, {
+                                italic: !obj.italic,
+                              })
+                            }
+                          >
+                            <em>I</em>
+                          </button>
+
+                          <input
+                            type="color"
+                            aria-label="Text color"
+                            value={obj.color}
+                            onChange={(e) =>
+                              updateObject(obj.id, {
+                                color: e.target.value,
+                              })
+                            }
+                          />
+                        </div>
+
+                        <label>Text Size</label>
+
+                        <input
+                          type="number"
+                          min="1"
+                          max="40"
+                          step="0.5"
+                          value={
+                            Math.round(obj.scale * 10) /
+                            10
+                          }
+                          onChange={(e) =>
+                            updateObject(obj.id, {
+                              scale: Math.max(
+                                1,
+                                Math.min(
+                                  40,
+                                  Number(e.target.value)
+                                )
+                              ),
+                            })
+                          }
+                        />
+                      </>
+                    )}
+                  </div>
+                ))}
+
               <button
                 className="primary"
                 onClick={addText}
               >
                 + Add Text
               </button>
-
-              {layers.length > 0 && (
-                <>
-                  <label>Select text to edit</label>
-
-                  <select
-                    value={selected ?? ""}
-                    onChange={(e) =>
-                      setSelected(
-                        e.target.value
-                          ? Number(e.target.value)
-                          : null
-                      )
-                    }
-                  >
-                    <option value="">Select text</option>
-
-                    {layers.map((layer) => (
-                      <option key={layer.id} value={layer.id}>
-                        {layer.text || "Empty text"}
-                      </option>
-                    ))}
-                  </select>
-                </>
-              )}
-
-              {activeText && (
-                <>
-                  <label>Your personal message</label>
-
-                  <textarea
-                    rows={3}
-                    maxLength={200}
-                    value={activeText.text}
-                    onChange={(e) =>
-                      updateText({ text: e.target.value })
-                    }
-                    placeholder="Enter a name, date or message"
-                  />
-
-                  <label>Font</label>
-
-                  <select
-                    value={activeText.font}
-                    onChange={(e) =>
-                      updateText({ font: e.target.value })
-                    }
-                  >
-                    {fonts.map((font) => (
-                      <option
-                        key={font}
-                        value={font}
-                        style={{ fontFamily: font }}
-                      >
-                        {font}
-                      </option>
-                    ))}
-                  </select>
-
-                  <label>Text formatting</label>
-
-                  <div className="button-row">
-                    <button
-                      className={activeText.bold ? "selected" : ""}
-                      onClick={() =>
-                        updateText({ bold: !activeText.bold })
-                      }
-                    >
-                      <strong>B</strong>
-                    </button>
-
-                    <button
-                      className={activeText.italic ? "selected" : ""}
-                      onClick={() =>
-                        updateText({ italic: !activeText.italic })
-                      }
-                    >
-                      <em>I</em>
-                    </button>
-
-                    <input
-                      type="color"
-                      aria-label="Text color"
-                      value={activeText.color}
-                      onChange={(e) =>
-                        updateText({ color: e.target.value })
-                      }
-                    />
-                  </div>
-
-                  <label>Text size</label>
-
-                  <input
-                    type="range"
-                    min="2"
-                    max="20"
-                    step="0.5"
-                    value={activeText.size}
-                    onChange={(e) =>
-                      updateText({
-                        size: Number(e.target.value),
-                      })
-                    }
-                  />
-
-                  <label>
-                    Rotation: {activeText.rotation}°
-                  </label>
-
-                  <input
-                    type="range"
-                    min="-180"
-                    max="180"
-                    value={activeText.rotation}
-                    onChange={(e) =>
-                      updateText({
-                        rotation: Number(e.target.value),
-                      })
-                    }
-                  />
-
-                  <div className="button-row">
-                    <button
-                      onClick={() =>
-                        updateText({ x: 50, y: 50 })
-                      }
-                    >
-                      Center Text
-                    </button>
-
-                    <button onClick={removeText}>
-                      Remove Text
-                    </button>
-                  </div>
-                </>
-              )}
             </div>
           </details>
 
@@ -554,7 +799,9 @@ export default function MousePadPage() {
                           ? "2px solid #555"
                           : "none",
                     }}
-                    onClick={() => setBackground(color)}
+                    onClick={() =>
+                      setBackground(color)
+                    }
                   />
                 ))}
 
@@ -566,6 +813,36 @@ export default function MousePadPage() {
                     setBackground(e.target.value)
                   }
                 />
+              </div>
+            </div>
+          </details>
+
+          <details>
+            <summary>Object Layers</summary>
+
+            <div className="tool-content">
+              <div className="button-row">
+                <button
+                  disabled={!active}
+                  onClick={() => {
+                    if (active) {
+                      moveLayer(active.id, 1);
+                    }
+                  }}
+                >
+                  Bring Forward
+                </button>
+
+                <button
+                  disabled={!active}
+                  onClick={() => {
+                    if (active) {
+                      moveLayer(active.id, -1);
+                    }
+                  }}
+                >
+                  Send Backward
+                </button>
               </div>
             </div>
           </details>
@@ -640,11 +917,19 @@ export default function MousePadPage() {
 
         h2 {
           font-size: 20px;
-          margin: 0 0 24px;
+          margin: 0 0 20px;
         }
 
         .preview-section h2 {
           text-align: center;
+        }
+
+        .preview-toolbar {
+          display: flex;
+          justify-content: center;
+          gap: 8px;
+          flex-wrap: wrap;
+          margin-bottom: 18px;
         }
 
         .mouse-pad {
@@ -669,33 +954,103 @@ export default function MousePadPage() {
           pointer-events: none;
         }
 
-        .artwork {
-          position: absolute;
-          transform: translate(-50%, -50%);
-          max-width: none;
-          max-height: none;
-          cursor: grab;
-          user-select: none;
-          touch-action: none;
-        }
-
-        .text-layer {
+        .design-object {
           position: absolute;
           cursor: move;
           user-select: none;
           touch-action: none;
+        }
+
+        .photo-object {
+          aspect-ratio: 9 / 8;
+        }
+
+        .photo-object img {
+          width: 100%;
+          height: 100%;
+          display: block;
+          pointer-events: none;
+          user-select: none;
+        }
+
+        .text-object {
           text-align: center;
           white-space: pre-wrap;
           overflow-wrap: anywhere;
-          width: max-content;
           max-width: 95%;
           line-height: 1.2;
-          padding: 3px;
+          padding: 4px;
         }
 
-        .text-layer.active {
-          outline: 2px dashed #ffffff;
-          box-shadow: 0 0 0 3px #333333;
+        .active {
+          outline: 2px solid #347caf;
+          box-shadow: 0 0 0 3px white;
+        }
+
+        .handle {
+          position: absolute;
+          width: 14px;
+          height: 14px;
+          background: white;
+          border: 2px solid #347caf;
+          border-radius: 3px;
+          touch-action: none;
+          z-index: 5;
+          box-sizing: border-box;
+        }
+
+        .tl {
+          top: -7px;
+          left: -7px;
+          cursor: nwse-resize;
+        }
+
+        .tr {
+          top: -7px;
+          right: -7px;
+          cursor: nesw-resize;
+        }
+
+        .bl {
+          bottom: -7px;
+          left: -7px;
+          cursor: nesw-resize;
+        }
+
+        .br {
+          bottom: -7px;
+          right: -7px;
+          cursor: nwse-resize;
+        }
+
+        .rotate-line {
+          position: absolute;
+          width: 2px;
+          height: 22px;
+          background: #347caf;
+          left: 50%;
+          top: -22px;
+          pointer-events: none;
+        }
+
+        .rotate-handle {
+          position: absolute;
+          top: -42px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 26px;
+          height: 26px;
+          border: 2px solid #347caf;
+          background: white;
+          color: #347caf;
+          border-radius: 50%;
+          font: bold 19px Arial;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: grab;
+          touch-action: none;
+          z-index: 6;
         }
 
         details {
@@ -720,11 +1075,10 @@ export default function MousePadPage() {
           display: block;
           font-weight: 600;
           font-size: 14px;
-          margin: 18px 0 10px;
+          margin: 16px 0 10px;
         }
 
         input[type="file"],
-        input[type="range"],
         select,
         textarea {
           width: 100%;
@@ -732,7 +1086,8 @@ export default function MousePadPage() {
         }
 
         select,
-        textarea {
+        textarea,
+        input[type="number"] {
           border: 1px solid #d7d0c8;
           border-radius: 8px;
           padding: 10px;
@@ -741,13 +1096,47 @@ export default function MousePadPage() {
           font-size: 14px;
         }
 
+        input[type="number"] {
+          width: 90px;
+        }
+
         textarea {
           resize: vertical;
         }
 
-        input[type="range"] {
-          accent-color: #829caf;
+        .text-card,
+        .photo-row {
+          border: 1px solid #e5ded5;
+          border-radius: 10px;
+          padding: 12px;
           margin-bottom: 12px;
+        }
+
+        .photo-row {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+          margin-top: 12px;
+        }
+
+        .photo-row img {
+          width: 42px;
+          height: 42px;
+          object-fit: cover;
+          border-radius: 5px;
+        }
+
+        .selected-card {
+          border-color: #829caf;
+          background: #f5f9fc;
+        }
+
+        .card-heading {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 10px;
         }
 
         .button-row,
@@ -761,10 +1150,11 @@ export default function MousePadPage() {
         button {
           border: 1px solid #d7d0c8;
           border-radius: 8px;
-          padding: 10px 14px;
+          padding: 9px 12px;
           background: white;
           color: #393531;
           cursor: pointer;
+          font-size: 13px;
         }
 
         .selected,
@@ -776,6 +1166,11 @@ export default function MousePadPage() {
         .primary {
           width: 100%;
           font-weight: 600;
+        }
+
+        .danger {
+          color: #a13e3e;
+          border-color: #e6cccc;
         }
 
         .swatch {
@@ -801,7 +1196,7 @@ export default function MousePadPage() {
         }
 
         button:disabled {
-          opacity: 0.6;
+          opacity: 0.5;
           cursor: not-allowed;
         }
 
@@ -837,6 +1232,11 @@ export default function MousePadPage() {
           .preview-section,
           .controls {
             padding: 18px;
+          }
+
+          .handle {
+            width: 18px;
+            height: 18px;
           }
         }
       `}</style>
