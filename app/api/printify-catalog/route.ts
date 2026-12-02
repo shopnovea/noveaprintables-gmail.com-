@@ -13,52 +13,60 @@ export async function GET() {
     );
   }
 
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    "Content-Type": "application/json",
+  };
+
+  const products = [
+    { id: 582, name: "Mouse Pad" },
+    { id: 608, name: "Mouse Pad (Rectangle)" },
+    { id: 895, name: "Rectangular Mouse Pad" },
+  ];
+
   try {
-    const response = await fetch(
-      "https://api.printify.com/v1/catalog/blueprints.json",
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        cache: "no-store",
-      }
+    const results = await Promise.all(
+      products.map(async (product) => {
+        const response = await fetch(
+          `https://api.printify.com/v1/catalog/blueprints/${product.id}/print_providers.json`,
+          {
+            headers,
+            cache: "no-store",
+          }
+        );
+
+        if (!response.ok) {
+          return {
+            ...product,
+            error: "Unable to retrieve providers.",
+            status: response.status,
+          };
+        }
+
+        const providers = await response.json();
+
+        return {
+          ...product,
+          providers: providers.map(
+            (provider: {
+              id: number;
+              title: string;
+              location: unknown;
+            }) => ({
+              id: provider.id,
+              name: provider.title,
+              location: provider.location,
+            })
+          ),
+        };
+      })
     );
 
-    if (!response.ok) {
-      return NextResponse.json(
-        {
-          error: "Unable to retrieve Printify catalog.",
-          status: response.status,
-        },
-        { status: 502 }
-      );
-    }
-
-    const catalog = await response.json();
-
-    const mousePads = catalog
-      .filter((product: { title: string }) =>
-        /mouse\s*pad/i.test(product.title)
-      )
-      .map((product: {
-        id: number;
-        title: string;
-        brand: string;
-        model: string;
-        images: string[];
-      }) => ({
-        id: product.id,
-        title: product.title,
-        brand: product.brand,
-        model: product.model,
-        images: product.images,
-      }));
-
     return NextResponse.json({
-      connected: true,
-      productsFound: mousePads.length,
-      products: mousePads,
+      connected: results.every(
+        (result) => !("error" in result)
+      ),
+      products: results,
     });
   } catch {
     return NextResponse.json(
