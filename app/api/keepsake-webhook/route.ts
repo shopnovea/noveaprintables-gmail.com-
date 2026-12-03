@@ -283,6 +283,13 @@ export async function POST(request: Request) {
         );
       }
 
+      if (!testMode) {
+        const saved = await admin.from("order_shipping")
+          .select("order_id").eq("order_id", existing.data.id).maybeSingle();
+        if (saved.error || !saved.data) {
+          return reply({ error: "Existing order requires shipping reconciliation." }, 503);
+        }
+      }
       return reply({
         received: true,
         alreadyRecorded: true,
@@ -342,26 +349,38 @@ export async function POST(request: Request) {
       );
     }
 
-    // Do not acknowledge unrecorded live payments until shipping storage is ready.
-    // A non-2xx response allows Stripe to retry and alerts operators to failure.
-    if (!testMode) {
-      console.error("Live keepsake payment requires order recording:", session.id);
-      return reply({ error: "Live order recording is not configured." }, 503);
+    // Support the shipping fields used by older and newer Stripe API versions.
+    const shippingSession = session as unknown as {
+      shipping_details?: { name?: string; address?: Stripe.Address } | null;
+      collected_information?: {
+        shipping_details?: { name?: string; address?: Stripe.Address } | null;
+      } | null;
+    };
+    const shipping = shippingSession.collected_information?.shipping_details
+      ?? shippingSession.shipping_details;
+    const address = shipping?.address;
+    const email = session.customer_details?.email;
+    const phone = session.customer_details?.phone;
+
+    if (!shipping?.name?.trim() || !email?.trim() ||
+        !address?.line1?.trim() || !address.city?.trim() ||
+        !address.state?.trim() || !address.postal_code?.trim() ||
+        address.country !== "US" || (!testMode && !phone?.trim())) {
+      return reply({ error: "Required shipping information is missing." }, 503);
     }
 
-    const { data: order, error: orderError } =
-      await admin
-        .from("orders")
-        .insert({
+    const { data: orderId, error: orderError } = await admin.rpc(
+      "record_keepsake_order",
+      {
+        p_order: {
           buyer_id: buyerId,
           seller_id: product.seller_id,
           product_id: PRODUCT_ID,
-          product_name: product.title,
+          product_name: config.name,
+          product_type: productType,
           quantity: config.quantity,
           item_price: config.priceCents / 100,
-          commission: 0,
           shipping_amount: config.shippingCents / 100,
-          status: "test_paid",
           stripe_session_id: session.id,
           stripe_payment_intent_id: paymentId,
           artwork_path: artworkPath,
@@ -369,10 +388,27 @@ export async function POST(request: Request) {
           approved_artwork_hash: verifiedHash,
           approval_version: config.approvalVersion,
           is_test: testMode,
-          updated_at: new Date().toISOString(),
-        })
-        .select("id")
-        .single();
+          printify_blueprint_id: config.blueprintId,
+          printify_provider_id: config.providerId,
+          printify_variant_id: config.variantId,
+          currency: config.currency,
+          amount_paid_cents: session.amount_total,
+          print_width: config.printWidth,
+          print_height: config.printHeight,
+        },
+        p_shipping: {
+          recipient_name: shipping.name,
+          email,
+          phone: phone ?? null,
+          address_line1: address.line1,
+          address_line2: address.line2 ?? null,
+          city: address.city,
+          state: address.state,
+          postal_code: address.postal_code,
+          country: address.country,
+        },
+      }
+    );
 
     if (orderError?.code === "23505") {
       const duplicate = await findExistingOrder();
@@ -382,6 +418,13 @@ export async function POST(request: Request) {
         duplicate.data &&
         orderMatches(duplicate.data)
       ) {
+        if (!testMode) {
+          const saved = await admin.from("order_shipping")
+            .select("order_id").eq("order_id", duplicate.data.id).maybeSingle();
+          if (saved.error || !saved.data) {
+            return reply({ error: "Existing order requires shipping reconciliation." }, 503);
+          }
+        }
         return reply({
           received: true,
           alreadyRecorded: true,
@@ -391,7 +434,7 @@ export async function POST(request: Request) {
       }
     }
 
-    if (orderError || !order) {
+    if (orderError || typeof orderId !== "string") {
       console.error(
         "Keepsake order recording failed:",
         orderError
@@ -406,7 +449,7 @@ export async function POST(request: Request) {
     return reply({
       received: true,
       orderRecorded: true,
-      orderId: order.id,
+      orderId,
       designApprovalVerified: true,
       fulfillmentEnabled: false,
     });
