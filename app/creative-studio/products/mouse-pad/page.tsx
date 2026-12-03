@@ -134,6 +134,7 @@ export default function MousePadPage() {
   const [message, setMessage] = useState("");
   const [testingCheckout, setTestingCheckout] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
+  const checkoutLock = useRef(false);
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const approved = approval !== null && approval.objects === objects && approval.background === background && approval.owner === accountEmail;
   useEffect(() => { setApproval(null); }, [objects, background, accountEmail]);
@@ -770,7 +771,7 @@ export default function MousePadPage() {
   }
 
   async function startTestCheckout() {
-    if (testingCheckout) return;
+    if (testingCheckout || checkoutLock.current) return;
     if (!approved) { setCheckoutError("Please confirm your finished design first."); return; }
     if (!objects.some(obj => obj.type === "photo" ? !!obj.src : !!obj.text?.trim())) {
       setCheckoutError("Please add artwork or text before checkout.");
@@ -780,8 +781,7 @@ export default function MousePadPage() {
       setCheckoutError("Please sign in through My Designs before test checkout.");
       return;
     }
-    const password = window.prompt("Enter your private mouse pad test password:");
-    if (!password) return;
+    checkoutLock.current = true;
     setTestingCheckout(true);
     setCheckoutError("");
     try {
@@ -798,18 +798,18 @@ export default function MousePadPage() {
       form.append("artwork", blob, "mouse-pad.png");
       const upload = await fetch("/api/artwork-upload", {
         method: "POST",
-        headers: { "x-test-password": password, Authorization: authorization },
+        headers: { Authorization: authorization },
         body: form,
         cache: "no-store",
       });
       const saved = await upload.json();
-      if (!upload.ok || saved.success !== true || saved.testMode !== true || typeof saved.artworkId !== "string") {
+      if (!upload.ok || saved.success !== true || saved.testMode !== true || typeof saved.artworkId !== "string" || typeof saved.artworkHash !== "string" || !/^[0-9a-f]{64}$/.test(saved.artworkHash)) {
         throw new Error(saved.error || "Unable to save artwork.");
       }
       const response = await fetch("/api/mouse-pad-test-checkout", {
         method: "POST",
-        headers: { "x-test-password": password, "Content-Type": "application/json", Authorization: authorization },
-        body: JSON.stringify({ artworkId: saved.artworkId }),
+        headers: { "Content-Type": "application/json", Authorization: authorization },
+        body: JSON.stringify({ artworkId: saved.artworkId, artworkHash: saved.artworkHash, designApproved: true, approvalVersion: "1" }),
         cache: "no-store",
       });
       const data = await response.json();
@@ -824,6 +824,7 @@ export default function MousePadPage() {
     } catch (err) {
       setCheckoutError(err instanceof Error ? err.message : "Test checkout failed.");
     } finally {
+      checkoutLock.current = false;
       setTestingCheckout(false);
     }
   }
@@ -865,7 +866,7 @@ export default function MousePadPage() {
   }
 
   return (
-    <main className="keepsake-page">
+    <main className="keepsake-page" inert={testingCheckout}>
       <Link
         href="/creative-studio/products"
         className="back"
