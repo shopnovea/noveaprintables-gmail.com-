@@ -18,10 +18,14 @@ export default function MyDesigns() {
   const [designs, setDesigns] = useState<Design[]>([]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [register, setRegister] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [emailSent, setEmailSent] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
 
   useEffect(() => {
     const { data: { subscription } } =
@@ -32,6 +36,17 @@ export default function MyDesigns() {
 
     return () => subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+
+    const timer = window.setTimeout(
+      () => setCooldown(c => Math.max(0, c - 1)),
+      1000
+    );
+
+    return () => window.clearTimeout(timer);
+  }, [cooldown]);
 
   useEffect(() => {
     setDesigns([]);
@@ -64,8 +79,22 @@ export default function MyDesigns() {
 
   async function authenticate(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
+
+    if (busy || cooldown > 0) return;
+
     setMessage("");
+
+    if (register && password.length < 8) {
+      setMessage("Your password must contain at least 8 characters.");
+      return;
+    }
+
+    if (register && password !== confirmPassword) {
+      setMessage("Your passwords do not match.");
+      return;
+    }
+
+    setBusy(true);
 
     try {
       if (register) {
@@ -80,11 +109,12 @@ export default function MyDesigns() {
 
         if (error) throw error;
 
-        setMessage(
-          data.session
-            ? "Your account is ready!"
-            : "Check your email to confirm your account."
-        );
+        if (data.session) {
+          setMessage("Your account is ready!");
+        } else {
+          setEmailSent(true);
+          setCooldown(60);
+        }
       } else {
         const { error } =
           await supabase.auth.signInWithPassword({
@@ -96,15 +126,42 @@ export default function MyDesigns() {
       }
 
       setPassword("");
+      setConfirmPassword("");
+      setShowPassword(false);
+
     } catch (error) {
-      setMessage(
+      const detail =
         error instanceof Error
           ? error.message
-          : "Unable to continue. Please try again."
-      );
+          : "Unable to continue. Please try again.";
+
+      if (/seconds|rate limit|too many requests/i.test(detail)) {
+        const seconds = detail.match(/(\d+)\s*seconds?/i);
+
+        setCooldown(seconds ? Number(seconds[1]) : 60);
+
+        setMessage(
+          "Please check your inbox for a confirmation email before trying again. For your security, another request may be temporarily unavailable."
+        );
+      } else if (/email not confirmed/i.test(detail)) {
+        setMessage(
+          "Please confirm your email address before signing in. Check your inbox and spam or junk folder."
+        );
+      } else {
+        setMessage(detail);
+      }
     } finally {
       setBusy(false);
     }
+  }
+
+  function switchMode() {
+    setRegister(!register);
+    setMessage("");
+    setPassword("");
+    setConfirmPassword("");
+    setEmailSent(false);
+    setShowPassword(false);
   }
 
   async function signOut() {
@@ -118,17 +175,10 @@ export default function MyDesigns() {
     setDesigns([]);
     setMessage("");
     setPassword("");
-  }
-
-  async function resetPassword() {
-    if (!email.trim()) {
-      setMessage("Enter your email address first.");
-      return;
-    }
-
-    setMessage(
-      "Password recovery will be available once the account recovery page is connected."
-    );
+    setConfirmPassword("");
+    setEmailSent(false);
+    setRegister(false);
+    setShowPassword(false);
   }
 
   async function deleteDesign(id: string) {
@@ -147,8 +197,8 @@ export default function MyDesigns() {
       return;
     }
 
-    setDesigns((previous) =>
-      previous.filter((design) => design.id !== id)
+    setDesigns(previous =>
+      previous.filter(design => design.id !== id)
     );
 
     setMessage("Design deleted.");
@@ -173,70 +223,198 @@ export default function MyDesigns() {
         ) : !user ? (
           <section className="account-card">
 
-            <h2>
-              {register ? "Create Your Account" : "Welcome Back"}
-            </h2>
+            {emailSent ? (
+              <div className="confirmation">
+                <div className="mail-icon">✉</div>
 
-            <p>
-              Sign in to access your personal collection.
-            </p>
+                <h2>Check Your Email</h2>
 
-            <form onSubmit={authenticate}>
+                <p>
+                  Your registration request has been received.
+                </p>
 
-              <label htmlFor="email">Email address</label>
-              <input
-                id="email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
+                <p>
+                  If confirmation is required, look for an
+                  email at:
+                </p>
 
-              <label htmlFor="password">Password</label>
-              <input
-                id="password"
-                type="password"
-                autoComplete={
-                  register ? "new-password" : "current-password"
-                }
-                minLength={register ? 8 : undefined}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
+                <p className="email-address">
+                  <strong>{email}</strong>
+                </p>
 
-              <button className="primary" disabled={busy}>
-                {busy
-                  ? "Please wait..."
-                  : register
-                    ? "Create Account"
-                    : "Sign In"}
-              </button>
+                <p>
+                  Click the confirmation link in your email
+                  to activate your account.
+                </p>
 
-            </form>
+                <p>
+                  Can't find it? Check your spam or junk folder.
+                </p>
 
-            {!register && (
-              <button
-                className="text-button"
-                onClick={resetPassword}
-              >
-                Forgot password?
-              </button>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    setEmailSent(false);
+                    setRegister(false);
+                    setMessage("");
+                  }}
+                >
+                  Return to Sign In
+                </button>
+              </div>
+            ) : (
+              <>
+                <h2>
+                  {register
+                    ? "Create Your Account"
+                    : "Welcome Back"}
+                </h2>
+
+                <p>
+                  {register
+                    ? "Save your creations and access them anytime."
+                    : "Sign in to access your personal collection."}
+                </p>
+
+                <form onSubmit={authenticate}>
+
+                  <label htmlFor="email">
+                    Email address
+                  </label>
+
+                  <input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    required
+                  />
+
+                  <label htmlFor="password">
+                    Password
+                  </label>
+
+                  <div className="password-field">
+                    <input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete={
+                        register
+                          ? "new-password"
+                          : "current-password"
+                      }
+                      minLength={register ? 8 : undefined}
+                      value={password}
+                      onChange={e => setPassword(e.target.value)}
+                      required
+                    />
+
+                    <button
+                      type="button"
+                      className="password-toggle"
+                      onClick={() => setShowPassword(!showPassword)}
+                    >
+                      {showPassword ? "Hide" : "Show"}
+                    </button>
+                  </div>
+
+                  {register && (
+                    <>
+                      <div className="password-help">
+                        <strong>Password requirements:</strong>
+
+                        <p>
+                          {password.length >= 8 ? "✓" : "○"}
+                          {" "}At least 8 characters
+                        </p>
+                      </div>
+
+                      <label htmlFor="confirm-password">
+                        Confirm password
+                      </label>
+
+                      <input
+                        id="confirm-password"
+                        type={showPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        value={confirmPassword}
+                        onChange={e =>
+                          setConfirmPassword(e.target.value)
+                        }
+                        required
+                      />
+
+                      {confirmPassword && (
+                        <p className="password-help">
+                          {password === confirmPassword
+                            ? "✓ Passwords match"
+                            : "Passwords do not match"}
+                        </p>
+                      )}
+                    </>
+                  )}
+
+                  <button
+                    className="primary"
+                    disabled={
+                      busy ||
+                      cooldown > 0 ||
+                      (register &&
+                        (password.length < 8 ||
+                         password !== confirmPassword))
+                    }
+                  >
+                    {busy
+                      ? "Please wait..."
+                      : cooldown > 0
+                        ? `Try again in ${cooldown}s`
+                        : register
+                          ? "Create Account"
+                          : "Sign In"}
+                  </button>
+
+                </form>
+
+                {register && (
+                  <div className="email-notice">
+                    <strong>✉ Email verification required</strong>
+
+                    <p>
+                      After creating your account, check
+                      your inbox for a confirmation email.
+                      Click the link to activate your account.
+                    </p>
+
+                    <p>
+                      Remember to check your spam or junk folder.
+                    </p>
+                  </div>
+                )}
+
+                {!register && (
+                  <p className="recovery-note">
+                    Password recovery coming soon.
+                  </p>
+                )}
+
+                <button
+                  className="text-button"
+                  onClick={switchMode}
+                  disabled={busy}
+                >
+                  {register
+                    ? "Already have an account? Sign in"
+                    : "New to NOVÉA? Create an account"}
+                </button>
+              </>
             )}
 
-            <button
-              className="text-button"
-              onClick={() => {
-                setRegister(!register);
-                setMessage("");
-                setPassword("");
-              }}
-            >
-              {register
-                ? "Already have an account? Sign in"
-                : "New to NOVÉA? Create an account"}
-            </button>
+            {message && (
+              <p className="message" role="status">
+                {message}
+              </p>
+            )}
 
           </section>
         ) : (
@@ -255,10 +433,7 @@ export default function MyDesigns() {
             <div className="section-heading">
               <h2>Your Saved Designs</h2>
 
-              <Link
-                href="/creative-studio"
-                className="primary"
-              >
+              <Link href="/creative-studio" className="primary">
                 + Create New Design
               </Link>
             </div>
@@ -267,21 +442,19 @@ export default function MyDesigns() {
               <section className="empty">
                 <h2>Your collection starts here</h2>
                 <p>No saved designs yet.</p>
+
                 <p>
                   Explore Creative Studio and create
                   something uniquely yours.
                 </p>
 
-                <Link
-                  href="/creative-studio"
-                  className="primary"
-                >
+                <Link href="/creative-studio" className="primary">
                   Explore Creative Studio
                 </Link>
               </section>
             ) : (
               <div className="design-grid">
-                {designs.map((design) => (
+                {designs.map(design => (
                   <article className="design-card" key={design.id}>
 
                     <div className="design-placeholder">
@@ -312,13 +485,13 @@ export default function MyDesigns() {
                 ))}
               </div>
             )}
-          </>
-        )}
 
-        {message && (
-          <p className="message" role="status">
-            {message}
-          </p>
+            {message && (
+              <p className="message" role="status">
+                {message}
+              </p>
+            )}
+          </>
         )}
 
       </div>
@@ -332,7 +505,7 @@ export default function MyDesigns() {
           font-family: Arial, sans-serif;
         }
 
-        .design-container {
+        .my-designs .design-container {
           max-width: 1100px;
           margin: auto;
         }
@@ -347,16 +520,16 @@ export default function MyDesigns() {
           margin: 12px 0;
         }
 
-        .brand {
+        .my-designs .brand {
           letter-spacing: 3px;
           font-size: 13px;
         }
 
-        .back {
+        .my-designs .back {
           color: #602840;
         }
 
-        .account-card {
+        .my-designs .account-card {
           max-width: 440px;
           margin: auto;
           background: white;
@@ -365,18 +538,18 @@ export default function MyDesigns() {
           border: 1px solid #E8DAC6;
         }
 
-        .account-card h2,
-        .account-card > p {
+        .my-designs .account-card h2,
+        .my-designs .account-card > p {
           text-align: center;
         }
 
-        .account-card label {
+        .my-designs .account-card label {
           display: block;
           margin: 18px 0 8px;
           font-weight: 600;
         }
 
-        .account-card input {
+        .my-designs .account-card input {
           width: 100%;
           box-sizing: border-box;
           padding: 13px;
@@ -386,8 +559,65 @@ export default function MyDesigns() {
           color: #602840;
         }
 
-        .primary,
-        .secondary {
+        .my-designs .password-field {
+          position: relative;
+        }
+
+        .my-designs .password-field input {
+          padding-right: 70px;
+        }
+
+        .my-designs .password-toggle {
+          position: absolute;
+          right: 10px;
+          top: 50%;
+          transform: translateY(-50%);
+          background: transparent;
+          border: 0;
+          color: #602840;
+          font-weight: 600;
+          cursor: pointer;
+          padding: 8px;
+        }
+
+        .my-designs .password-help {
+          font-size: 13px;
+          line-height: 1.6;
+          margin: 10px 0;
+        }
+
+        .my-designs .password-help p {
+          margin: 5px 0;
+        }
+
+        .my-designs .email-notice {
+          background: #BFD3E3;
+          padding: 16px;
+          border-radius: 12px;
+          margin-top: 20px;
+          font-size: 14px;
+          line-height: 1.6;
+        }
+
+        .my-designs .email-notice p {
+          margin: 8px 0 0;
+        }
+
+        .my-designs .confirmation {
+          text-align: center;
+          line-height: 1.7;
+        }
+
+        .my-designs .mail-icon {
+          font-size: 42px;
+        }
+
+        .my-designs .email-address {
+          overflow-wrap: anywhere;
+        }
+
+        .my-designs .primary,
+        .my-designs .secondary {
           display: inline-flex;
           align-items: center;
           justify-content: center;
@@ -401,24 +631,24 @@ export default function MyDesigns() {
           text-decoration: none;
         }
 
-        .primary {
+        .my-designs .primary {
           background: #602840;
           color: white;
           border: 0;
         }
 
-        .secondary {
+        .my-designs .secondary {
           background: white;
           color: #602840;
           border: 1px solid #602840;
         }
 
-        .account-card .primary {
+        .my-designs .account-card .primary {
           width: 100%;
           margin-top: 22px;
         }
 
-        .text-button {
+        .my-designs .text-button {
           display: block;
           margin: 18px auto 0;
           border: 0;
@@ -429,7 +659,13 @@ export default function MyDesigns() {
           font-size: 14px;
         }
 
-        .account-bar {
+        .my-designs .recovery-note {
+          font-size: 13px;
+          color: #806775;
+          text-align: center;
+        }
+
+        .my-designs .account-bar {
           display: flex;
           justify-content: space-between;
           align-items: center;
@@ -440,12 +676,12 @@ export default function MyDesigns() {
           border-radius: 16px;
         }
 
-        .account-bar p {
+        .my-designs .account-bar p {
           margin: 8px 0 0;
           overflow-wrap: anywhere;
         }
 
-        .section-heading {
+        .my-designs .section-heading {
           display: flex;
           justify-content: space-between;
           align-items: center;
@@ -454,32 +690,32 @@ export default function MyDesigns() {
           margin: 30px 0 15px;
         }
 
-        .empty {
+        .my-designs .empty {
           background: white;
           padding: 40px 20px;
           border-radius: 18px;
           text-align: center;
         }
 
-        .empty .primary {
+        .my-designs .empty .primary {
           margin-top: 12px;
         }
 
-        .design-grid {
+        .my-designs .design-grid {
           display: grid;
           grid-template-columns:
             repeat(auto-fit, minmax(220px, 1fr));
           gap: 20px;
         }
 
-        .design-card {
+        .my-designs .design-card {
           background: white;
           padding: 18px;
           border-radius: 16px;
           border: 1px solid #E8DAC6;
         }
 
-        .design-placeholder {
+        .my-designs .design-placeholder {
           background: #EADCE5;
           aspect-ratio: 1;
           display: grid;
@@ -487,21 +723,24 @@ export default function MyDesigns() {
           border-radius: 10px;
         }
 
-        .message {
+        .my-designs .message {
           max-width: 650px;
           margin: 20px auto;
           padding: 15px;
+          background: #F4EFE8;
+          border-radius: 10px;
           text-align: center;
           overflow-wrap: anywhere;
+          line-height: 1.6;
         }
 
-        .center {
+        .my-designs .center {
           text-align: center;
         }
 
         .my-designs button:disabled {
-          opacity: .6;
-          cursor: wait;
+          opacity: .5;
+          cursor: not-allowed;
         }
 
         @media (max-width: 600px) {
@@ -509,11 +748,11 @@ export default function MyDesigns() {
             font-size: 30px;
           }
 
-          .account-card {
+          .my-designs .account-card {
             padding: 22px;
           }
 
-          .section-heading .primary {
+          .my-designs .section-heading .primary {
             width: 100%;
           }
         }
