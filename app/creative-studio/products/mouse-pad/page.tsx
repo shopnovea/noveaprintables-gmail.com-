@@ -5,6 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import Link from "next/link";
 
+const PRINT_WIDTH = 2925;
+const PRINT_HEIGHT = 2502;
+const RATIO = PRINT_WIDTH / PRINT_HEIGHT;
+
 type DesignObject = {
   id: number;
   type: "photo" | "text";
@@ -57,11 +61,67 @@ const colors = [
   "#000000",
 ];
 
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () =>
+      reject(new Error("Unable to load artwork."));
+    image.src = src;
+  });
+}
+
+function wrapText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+) {
+  const lines: string[] = [];
+
+  for (const paragraph of text.split("\n")) {
+    let line = "";
+
+    for (const word of paragraph.split(" ")) {
+      const candidate = line ? `${line} ${word}` : word;
+
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        line = candidate;
+        continue;
+      }
+
+      if (line) {
+        lines.push(line);
+        line = "";
+      }
+
+      for (const character of word) {
+        const next = line + character;
+
+        if (
+          line &&
+          ctx.measureText(next).width > maxWidth
+        ) {
+          lines.push(line);
+          line = character;
+        } else {
+          line = next;
+        }
+      }
+    }
+
+    lines.push(line);
+  }
+
+  return lines;
+}
+
 export default function MousePadPage() {
   const [objects, setObjects] = useState<DesignObject[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [background, setBackground] = useState("#ffffff");
   const [error, setError] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [message, setMessage] = useState("");
 
   const previewRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -69,7 +129,9 @@ export default function MousePadPage() {
   const drag = useRef<DragState | null>(null);
   const imageUrls = useRef<string[]>([]);
 
-  const active = objects.find((obj) => obj.id === selected);
+  const active = objects.find(
+    (obj) => obj.id === selected
+  );
 
   const activeIndex = objects.findIndex(
     (obj) => obj.id === selected
@@ -85,7 +147,9 @@ export default function MousePadPage() {
 
   function selectObject(id: number) {
     setSelected(id);
-    previewRef.current?.focus({ preventScroll: true });
+    previewRef.current?.focus({
+      preventScroll: true,
+    });
   }
 
   function updateObject(
@@ -94,9 +158,12 @@ export default function MousePadPage() {
   ) {
     setObjects((previous) =>
       previous.map((obj) =>
-        obj.id === id ? { ...obj, ...changes } : obj
+        obj.id === id
+          ? { ...obj, ...changes }
+          : obj
       )
     );
+    setMessage("");
   }
 
   function deleteObject(id: number) {
@@ -108,11 +175,15 @@ export default function MousePadPage() {
       previous === id ? null : previous
     );
 
+    setMessage("");
+
     if (fileRef.current) {
       fileRef.current.value = "";
     }
 
-    previewRef.current?.focus({ preventScroll: true });
+    previewRef.current?.focus({
+      preventScroll: true,
+    });
   }
 
   useEffect(() => {
@@ -134,10 +205,13 @@ export default function MousePadPage() {
         e.preventDefault();
 
         setObjects((previous) =>
-          previous.filter((obj) => obj.id !== selected)
+          previous.filter(
+            (obj) => obj.id !== selected
+          )
         );
 
         setSelected(null);
+        setMessage("");
 
         if (fileRef.current) {
           fileRef.current.value = "";
@@ -164,15 +238,11 @@ export default function MousePadPage() {
       )
     ) {
       setError("Please select a PNG, JPG or WebP image.");
-
-      if (fileRef.current) {
-        fileRef.current.value = "";
-      }
-
       return;
     }
 
     setError("");
+    setMessage("");
 
     const src = URL.createObjectURL(file);
     imageUrls.current.push(src);
@@ -230,6 +300,7 @@ export default function MousePadPage() {
     ]);
 
     setSelected(id);
+    setMessage("");
 
     requestAnimationFrame(() => {
       const field = document.getElementById(
@@ -385,7 +456,175 @@ export default function MousePadPage() {
       return result;
     });
 
-    previewRef.current?.focus({ preventScroll: true });
+    setMessage("");
+
+    previewRef.current?.focus({
+      preventScroll: true,
+    });
+  }
+
+  async function generatePrintArtwork(): Promise<Blob> {
+    const canvas = document.createElement("canvas");
+
+    canvas.width = PRINT_WIDTH;
+    canvas.height = PRINT_HEIGHT;
+
+    const ctx = canvas.getContext("2d");
+
+    if (!ctx) {
+      throw new Error("Unable to create print artwork.");
+    }
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+
+    ctx.fillStyle = background;
+    ctx.fillRect(
+      0,
+      0,
+      PRINT_WIDTH,
+      PRINT_HEIGHT
+    );
+
+    await document.fonts.ready;
+
+    for (const obj of objects) {
+      const x = (obj.x / 100) * PRINT_WIDTH;
+      const y = (obj.y / 100) * PRINT_HEIGHT;
+
+      ctx.save();
+
+      ctx.translate(x, y);
+      ctx.rotate((obj.rotation * Math.PI) / 180);
+
+      if (obj.type === "photo" && obj.src) {
+        const image = await loadImage(obj.src);
+
+        const boxWidth =
+          (obj.scale / 100) * PRINT_WIDTH;
+
+        const boxHeight = boxWidth / RATIO;
+
+        const imageRatio =
+          obj.fit === "cover"
+            ? Math.max(
+                boxWidth / image.naturalWidth,
+                boxHeight / image.naturalHeight
+              )
+            : Math.min(
+                boxWidth / image.naturalWidth,
+                boxHeight / image.naturalHeight
+              );
+
+        const imageWidth =
+          image.naturalWidth * imageRatio;
+
+        const imageHeight =
+          image.naturalHeight * imageRatio;
+
+        ctx.beginPath();
+
+        ctx.rect(
+          -boxWidth / 2,
+          -boxHeight / 2,
+          boxWidth,
+          boxHeight
+        );
+
+        ctx.clip();
+
+        ctx.drawImage(
+          image,
+          -imageWidth / 2,
+          -imageHeight / 2,
+          imageWidth,
+          imageHeight
+        );
+      }
+
+      if (obj.type === "text" && obj.text) {
+        const fontSize =
+          (obj.scale / 100) * PRINT_WIDTH;
+
+        ctx.font =
+          `${obj.italic ? "italic " : ""}` +
+          `${obj.bold ? "bold " : ""}` +
+          `${fontSize}px "${obj.font}"`;
+
+        ctx.fillStyle = obj.color;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        const lines = wrapText(
+          ctx,
+          obj.text,
+          PRINT_WIDTH * 0.95
+        );
+
+        const lineHeight = fontSize * 1.2;
+
+        const startY =
+          -((lines.length - 1) * lineHeight) / 2;
+
+        lines.forEach((line, index) => {
+          ctx.fillText(
+            line,
+            0,
+            startY + index * lineHeight
+          );
+        });
+      }
+
+      ctx.restore();
+    }
+
+    return new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob) {
+          resolve(blob);
+        } else {
+          reject(
+            new Error("Unable to export your design.")
+          );
+        }
+      }, "image/png");
+    });
+  }
+
+  async function downloadDesign() {
+    setExporting(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const blob = await generatePrintArtwork();
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = "NOVEA-Mouse-Pad-Design.png";
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.setTimeout(() => {
+        URL.revokeObjectURL(url);
+      }, 30000);
+
+      setMessage(
+        "Your design is ready! 2925 × 2502 pixels."
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to download your design."
+      );
+    } finally {
+      setExporting(false);
+    }
   }
 
   return (
@@ -595,6 +834,28 @@ export default function MousePadPage() {
             Digital preview only. Final printed appearance
             may vary.
           </p>
+
+          <button
+            className="download"
+            disabled={exporting || objects.length === 0}
+            onClick={downloadDesign}
+          >
+            {exporting
+              ? "Preparing Your Design..."
+              : "Download My Design"}
+          </button>
+
+          {message && (
+            <p className="success" role="status">
+              {message}
+            </p>
+          )}
+
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
         </section>
 
         <section className="controls">
@@ -612,10 +873,6 @@ export default function MousePadPage() {
                   uploadArtwork(e.target.files?.[0])
                 }
               />
-
-              {error && (
-                <p className="error">{error}</p>
-              )}
 
               {objects
                 .filter((obj) => obj.type === "photo")
@@ -863,9 +1120,10 @@ export default function MousePadPage() {
                           ? "2px solid #555"
                           : "none",
                     }}
-                    onClick={() =>
-                      setBackground(color)
-                    }
+                    onClick={() => {
+                      setBackground(color);
+                      setMessage("");
+                    }}
                   />
                 ))}
 
@@ -873,9 +1131,10 @@ export default function MousePadPage() {
                   type="color"
                   aria-label="Custom background color"
                   value={background}
-                  onChange={(e) =>
-                    setBackground(e.target.value)
-                  }
+                  onChange={(e) => {
+                    setBackground(e.target.value);
+                    setMessage("");
+                  }}
                 />
               </div>
             </div>
@@ -927,12 +1186,18 @@ export default function MousePadPage() {
               <p>Size: 9 × 8 inches</p>
               <p>Shape: Rectangle</p>
               <p>Full-color printed surface</p>
+              <p>Artwork: 2925 × 2502 pixels</p>
             </div>
           </details>
 
           <button className="checkout" disabled>
             Ordering Coming Soon
           </button>
+
+          <p className="note">
+            Artwork stays on your device.
+            Download before leaving.
+          </p>
 
           <p className="note">
             No payment or order will be placed.
@@ -1007,11 +1272,11 @@ export default function MousePadPage() {
 
         .mouse-pad {
           width: 100%;
-          aspect-ratio: 9 / 8;
+          aspect-ratio: 2925 / 2502;
           container-type: inline-size;
           border-radius: 18px;
           overflow: hidden;
-          border: 2px solid #555;
+          outline: 2px solid #555;
           box-shadow: 0 6px 12px #00000020;
           position: relative;
           isolation: isolate;
@@ -1020,12 +1285,10 @@ export default function MousePadPage() {
           justify-content: center;
           touch-action: none;
           box-sizing: border-box;
-          outline: none;
         }
 
         .mouse-pad:focus-visible {
           outline: 2px solid #829caf;
-          outline-offset: 4px;
         }
 
         .placeholder {
@@ -1042,7 +1305,7 @@ export default function MousePadPage() {
         }
 
         .photo-object {
-          aspect-ratio: 9 / 8;
+          aspect-ratio: 2925 / 2502;
         }
 
         .photo-object img {
@@ -1061,7 +1324,6 @@ export default function MousePadPage() {
           min-width: 28px;
           min-height: 20px;
           line-height: 1.2;
-          padding: 4px;
         }
 
         .empty-text {
@@ -1289,6 +1551,15 @@ export default function MousePadPage() {
           cursor: pointer;
         }
 
+        .download {
+          background: #bfd3e3;
+          border-color: #8ca8bb;
+          width: 100%;
+          margin-top: 16px;
+          padding: 13px;
+          font-weight: 600;
+        }
+
         .checkout {
           background: #dce5d5;
           width: 100%;
@@ -1306,6 +1577,13 @@ export default function MousePadPage() {
           font-size: 13px;
           color: #777;
           margin-top: 16px;
+        }
+
+        .success {
+          text-align: center;
+          color: #42664a;
+          font-size: 14px;
+          margin-top: 12px;
         }
 
         .error {
