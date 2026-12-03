@@ -122,6 +122,8 @@ export default function MousePadPage() {
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
   const [message, setMessage] = useState("");
+  const [testingCheckout, setTestingCheckout] = useState(false);
+  const [checkoutError, setCheckoutError] = useState("");
 
   const previewRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -589,6 +591,33 @@ export default function MousePadPage() {
         }
       }, "image/png");
     });
+  }
+
+  async function startTestCheckout() {
+    const password = window.prompt("Enter your private mouse pad test password:");
+    if (!password) return;
+    setTestingCheckout(true);
+    setCheckoutError("");
+    try {
+      const response = await fetch("/api/mouse-pad-test-checkout", {
+        method: "POST",
+        headers: { "x-test-password": password },
+        cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok || data.testMode !== true || typeof data.url !== "string") {
+        throw new Error(data.error || "Test checkout failed.");
+      }
+      const url = new URL(data.url);
+      if (url.protocol !== "https:" || url.hostname !== "checkout.stripe.com") {
+        throw new Error("Unexpected checkout URL.");
+      }
+      window.location.assign(url.href);
+    } catch (err) {
+      setCheckoutError(err instanceof Error ? err.message : "Test checkout failed.");
+    } finally {
+      setTestingCheckout(false);
+    }
   }
 
   async function downloadDesign() {
@@ -1193,6 +1222,18 @@ export default function MousePadPage() {
           <button className="checkout" disabled>
             Ordering Coming Soon
           </button>
+
+          <p className="note"><strong>$14.99 — Free US shipping</strong></p>
+          <details>
+            <summary>Private owner testing</summary>
+            <div className="tool-content">
+              <p className="note">Sandbox only. Download your artwork before continuing. No artwork is submitted and no order is fulfilled.</p>
+              <button className="primary" disabled={testingCheckout} onClick={startTestCheckout}>
+                {testingCheckout ? "Opening Stripe..." : "Test Checkout"}
+              </button>
+              {checkoutError && <p className="error" role="alert">{checkoutError}</p>}
+            </div>
+          </details>
 
           <p className="note">
             Artwork stays on your device.
