@@ -15,10 +15,86 @@ type Health = {
   fulfillment: string;
 };
 
+type Shipping = {
+  recipient_name: string;
+  email: string;
+  phone: string | null;
+  address_line1: string;
+  address_line2: string | null;
+  city: string;
+  state: string;
+  postal_code: string;
+  country: string;
+};
+
+type Order = {
+  id: string;
+  product_name: string;
+  quantity: number;
+  item_price: number;
+  shipping_amount: number;
+  amount_paid_cents: number | null;
+  currency: string | null;
+  status: string;
+  is_test: boolean;
+  created_at: string;
+  design_approved_at: string | null;
+  fulfillment_status: string;
+  printify_order_id: string | null;
+  tracking_number: string | null;
+  shipping_carrier: string | null;
+  shipping: Shipping | null;
+};
+
+const buttonStyle = {
+  background: "#BFD3E3",
+  border: "none",
+  borderRadius: 10,
+  padding: "14px 22px",
+  cursor: "pointer",
+  fontWeight: "bold" as const,
+};
+
+const panelStyle = {
+  background: "#FFFFFF",
+  padding: 25,
+  borderRadius: 16,
+  marginTop: 25,
+  border: "1px solid #DDD5CC",
+};
+
+async function authorizedRequest(path: string) {
+  const { data } = await supabase.auth.getSession();
+
+  if (!data.session) {
+    throw new Error("Please sign in to your owner account.");
+  }
+
+  const response = await fetch(path, {
+    headers: {
+      Authorization: `Bearer ${data.session.access_token}`,
+    },
+    cache: "no-store",
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.error || "Request failed.");
+  }
+
+  return result;
+}
+
 export default function AdminPage() {
   const [health, setHealth] = useState<Health | null>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(false);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersLoaded, setOrdersLoaded] = useState(false);
   const [error, setError] = useState("");
+  const [ordersError, setOrdersError] = useState("");
+  const [filter, setFilter] = useState("all");
 
   async function checkConnection() {
     setLoading(true);
@@ -26,26 +102,9 @@ export default function AdminPage() {
     setHealth(null);
 
     try {
-      const { data } = await supabase.auth.getSession();
-
-      if (!data.session) {
-        throw new Error("Please sign in to your owner account.");
-      }
-
-      const response = await fetch("/api/keepsake-health", {
-        headers: {
-          Authorization: `Bearer ${data.session.access_token}`,
-        },
-        cache: "no-store",
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.error || "Connection failed.");
-      }
-
-      setHealth(result);
+      setHealth(
+        await authorizedRequest("/api/keepsake-health")
+      );
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Connection failed."
@@ -55,40 +114,53 @@ export default function AdminPage() {
     }
   }
 
+  async function loadOrders() {
+    setOrdersLoading(true);
+    setOrdersError("");
+    setOrders([]);
+    setOrdersLoaded(false);
+
+    try {
+      const result = await authorizedRequest("/api/admin/orders");
+      setOrders(result.orders || []);
+      setOrdersLoaded(true);
+    } catch (err) {
+      setOrdersError(
+        err instanceof Error ? err.message : "Unable to load orders."
+      );
+    } finally {
+      setOrdersLoading(false);
+    }
+  }
+
+  const visibleOrders = orders.filter((order) => {
+    if (filter === "test") return order.is_test;
+    if (filter === "live") return !order.is_test;
+    return true;
+  });
+
   return (
     <main style={{
       minHeight: "100vh",
       background: "#FCF5EB",
       padding: "40px 20px",
       color: "#493B43",
-      fontFamily: "Arial, sans-serif"
+      fontFamily: "Arial, sans-serif",
+      overflowWrap: "anywhere"
     }}>
-      <div style={{ maxWidth: 850, margin: "auto" }}>
+      <div style={{ maxWidth: 1000, margin: "auto" }}>
         <a href="/">← Back to Shop</a>
 
         <h1>NOVÉA Management</h1>
         <p>Private owner dashboard</p>
 
-        <section style={{
-          background: "#FFFFFF",
-          padding: 25,
-          borderRadius: 16,
-          marginTop: 25,
-          border: "1px solid #DDD5CC"
-        }}>
+        <section style={panelStyle}>
           <h2>Printify Connection</h2>
 
           <button
             onClick={checkConnection}
             disabled={loading}
-            style={{
-              background: "#BFD3E3",
-              border: "none",
-              borderRadius: 10,
-              padding: "14px 22px",
-              cursor: "pointer",
-              fontWeight: "bold"
-            }}
+            style={buttonStyle}
           >
             {loading ? "Checking..." : "Check Connection"}
           </button>
@@ -98,10 +170,7 @@ export default function AdminPage() {
           )}
 
           {health && (
-            <div style={{
-              marginTop: 20,
-              lineHeight: 1.9
-            }}>
+            <div style={{ marginTop: 20, lineHeight: 1.9 }}>
               <h3 style={{ color: "#426747" }}>
                 ✓ Printify Connected
               </h3>
@@ -120,18 +189,159 @@ export default function AdminPage() {
         </section>
 
         <section style={{
-          background: "#E0E6D9",
-          padding: 25,
-          borderRadius: 16,
-          marginTop: 20
+          ...panelStyle,
+          background: "#E0E6D9"
         }}>
           <h2>Order Management</h2>
-          <p>Coming soon</p>
-          <p>
-            Review paid orders, approve fulfillment
-            and monitor production and shipping.
-          </p>
+
+          <div style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 12,
+            alignItems: "center"
+          }}>
+            <button
+              onClick={loadOrders}
+              disabled={ordersLoading}
+              style={buttonStyle}
+            >
+              {ordersLoading ? "Loading..." : "Load Orders"}
+            </button>
+
+            <select
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              aria-label="Filter orders"
+              style={{
+                padding: 12,
+                borderRadius: 8,
+                border: "1px solid #B9B9B9"
+              }}
+            >
+              <option value="all">All Orders</option>
+              <option value="live">Live Orders</option>
+              <option value="test">Test Orders</option>
+            </select>
+          </div>
+
+          {ordersError && (
+            <p style={{ color: "#A33" }}>{ordersError}</p>
+          )}
+
+          {ordersLoaded && (
+            <>
+              <p>
+                Showing {visibleOrders.length} of {orders.length} loaded orders
+              </p>
+
+              {visibleOrders.length === 0 && (
+                <p>No orders found.</p>
+              )}
+
+              {visibleOrders.map((order) => {
+                const total =
+                  order.amount_paid_cents !== null
+                    ? order.amount_paid_cents / 100
+                    : Number(order.item_price) * order.quantity
+                      + Number(order.shipping_amount || 0);
+
+                return (
+                  <article key={order.id} style={{
+                    background: "#FFF",
+                    borderRadius: 12,
+                    padding: 20,
+                    marginTop: 15,
+                    lineHeight: 1.8
+                  }}>
+                    <div style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      flexWrap: "wrap",
+                      gap: 10
+                    }}>
+                      <strong>
+                        {order.product_name || "Keepsake Order"}
+                      </strong>
+
+                      <span style={{
+                        background: order.is_test
+                          ? "#EEE5D8"
+                          : "#E0E6D9",
+                        padding: "4px 12px",
+                        borderRadius: 20
+                      }}>
+                        {order.is_test ? "TEST ORDER" : "LIVE ORDER"}
+                      </span>
+                    </div>
+
+                    <p>
+                      {new Date(order.created_at).toLocaleString()}
+                    </p>
+
+                    <div>Order ID: {order.id}</div>
+                    <div>Quantity: {order.quantity}</div>
+                    <div>
+                      Amount paid: ${total.toFixed(2)}{" "}
+                      {(order.currency || "usd").toUpperCase()}
+                    </div>
+                    <div>Payment status: {order.status}</div>
+                    <div>
+                      Design approved: {order.design_approved_at ? "Yes" : "No"}
+                    </div>
+                    <div>
+                      Fulfillment: {order.fulfillment_status || "not_submitted"}
+                    </div>
+
+                    <hr />
+
+                    <strong>Shipping Information</strong>
+
+                    {order.shipping ? (
+                      <div>
+                        <div>{order.shipping.recipient_name}</div>
+                        <div>{order.shipping.address_line1}</div>
+                        {order.shipping.address_line2 && (
+                          <div>{order.shipping.address_line2}</div>
+                        )}
+                        <div>
+                          {order.shipping.city}, {order.shipping.state}{" "}
+                          {order.shipping.postal_code}
+                        </div>
+                        <div>{order.shipping.country}</div>
+                        <div>{order.shipping.email}</div>
+                        <div>{order.shipping.phone || "No phone recorded"}</div>
+                      </div>
+                    ) : (
+                      <p>No shipping record available.</p>
+                    )}
+
+                    <hr />
+
+                    <div>
+                      Printify order: {order.printify_order_id || "Not submitted"}
+                    </div>
+                    <div>
+                      Carrier: {order.shipping_carrier || "Pending"}
+                    </div>
+                    <div>
+                      Tracking: {order.tracking_number || "Pending"}
+                    </div>
+
+                    <p style={{ color: "#777", fontSize: 13 }}>
+                      {order.is_test
+                        ? "Test order — not eligible for production."
+                        : "Production submission is not connected yet."}
+                    </p>
+                  </article>
+                );
+              })}
+            </>
+          )}
         </section>
+
+        <p style={{ textAlign: "center", fontSize: 13 }}>
+          NOVÉA ODELIS · Owner Management
+        </p>
       </div>
     </main>
   );
