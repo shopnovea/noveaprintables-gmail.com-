@@ -1,0 +1,159 @@
+
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function reply(data: object, status = 200) {
+  return NextResponse.json(data, {
+    status,
+    headers: { "Cache-Control": "no-store" },
+  });
+}
+
+export async function GET(request: Request) {
+  try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    const owner = process.env.KEEPSAKE_OWNER_EMAIL
+      ?.trim()
+      .toLowerCase();
+
+    if (!url || !anonKey || !serviceKey || !owner) {
+      return reply(
+        { error: "Order management is not configured." },
+        503
+      );
+    }
+
+    const authorization =
+      request.headers.get("authorization") || "";
+
+    if (!authorization.startsWith("Bearer ")) {
+      return reply({ error: "Please sign in." }, 401);
+    }
+
+    const authClient = createClient(url, anonKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    });
+
+    const {
+      data: { user },
+      error: authError,
+    } = await authClient.auth.getUser(
+      authorization.slice(7).trim()
+    );
+
+    if (
+      authError ||
+      !user?.email_confirmed_at ||
+      user.email?.trim().toLowerCase() !== owner
+    ) {
+      return reply({ error: "Access denied." }, 403);
+    }
+
+    const admin = createClient(url, serviceKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    });
+
+    const { data: orders, error: ordersError } =
+      await admin
+        .from("orders")
+        .select(`
+          id,
+          product_name,
+          product_type,
+          quantity,
+          item_price,
+          shipping_amount,
+          amount_paid_cents,
+          currency,
+          status,
+          is_test,
+          created_at,
+          updated_at,
+          design_approved_at,
+          artwork_path,
+          fulfillment_status,
+          fulfillment_approved_at,
+          fulfillment_started_at,
+          fulfillment_submitted_at,
+          fulfillment_attempts,
+          printify_order_id,
+          tracking_number,
+          tracking_url,
+          shipping_carrier,
+          shipped_at,
+          delivered_at
+        `)
+        .not("stripe_session_id", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(100);
+
+    if (ordersError) {
+      throw ordersError;
+    }
+
+    const orderIds = (orders || []).map(
+      (order) => order.id
+    );
+
+    let shipping: Record<string, unknown>[] = [];
+
+    if (orderIds.length > 0) {
+      const { data, error } = await admin
+        .from("order_shipping")
+        .select(`
+          order_id,
+          recipient_name,
+          email,
+          phone,
+          address_line1,
+          address_line2,
+          city,
+          state,
+          postal_code,
+          country
+        `)
+        .in("order_id", orderIds);
+
+      if (error) {
+        throw error;
+      }
+
+      shipping = data || [];
+    }
+
+    const results = (orders || []).map((order) => ({
+      ...order,
+      shipping:
+        shipping.find(
+          (address) => address.order_id === order.id
+        ) || null,
+    }));
+
+    return reply({
+      success: true,
+      orders: results,
+      count: results.length,
+      readOnly: true,
+    });
+
+  } catch (error) {
+    console.error("Admin order retrieval failed:", error);
+
+    return reply(
+      { error: "Unable to retrieve orders." },
+      500
+    );
+  }
+}
