@@ -7,7 +7,11 @@ import { createClient } from "@supabase/supabase-js";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const PRODUCT_ID = "7967c4b3-75ce-47a5-b21d-263c6298d794";
+import { KEEPSAKE_PRODUCTS } from "../../../lib/keepsake-config";
+
+const productType = "mouse-pad";
+const config = KEEPSAKE_PRODUCTS[productType];
+const PRODUCT_ID = config.productId;
 
 function reply(data: object, status = 200) {
   return NextResponse.json(data, {
@@ -18,7 +22,6 @@ function reply(data: object, status = 200) {
 
 export async function POST(request: Request) {
   try {
-    const secretKey = process.env.STRIPE_TEST_SECRET_KEY;
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -28,14 +31,12 @@ export async function POST(request: Request) {
       .toLowerCase();
 
     if (
-      !secretKey?.startsWith("sk_test_") ||
       !supabaseUrl ||
       !anonKey ||
-      !serviceKey ||
-      !ownerEmail
+      !serviceKey
     ) {
       return reply(
-        { error: "Test verification is not configured." },
+        { error: "Order verification is not configured." },
         503
       );
     }
@@ -72,8 +73,7 @@ export async function POST(request: Request) {
     }
 
     if (
-      !user.email_confirmed_at ||
-      user.email?.trim().toLowerCase() !== ownerEmail
+      !user.email_confirmed_at || !user.email
     ) {
       return reply(
         { error: "Keepsake ordering is not available yet." },
@@ -89,15 +89,26 @@ export async function POST(request: Request) {
         : "";
 
     if (
-      !/^cs_test_[a-zA-Z0-9]+$/.test(sessionId) ||
+      !/^cs_(test|live)_[a-zA-Z0-9]+$/.test(sessionId) ||
       sessionId.length > 255
     ) {
       return reply(
-        { error: "Invalid test checkout session." },
+        { error: "Invalid checkout session." },
         400
       );
     }
 
+    // Verify existing payments independently of the new-order switch.
+    const testMode = sessionId.startsWith("cs_test_");
+    if (testMode && (!ownerEmail || user.email?.trim().toLowerCase() !== ownerEmail)) {
+      return reply({ error: "Test verification is restricted." }, 403);
+    }
+    const secretKey = testMode
+      ? process.env.STRIPE_TEST_SECRET_KEY
+      : process.env.STRIPE_SECRET_KEY;
+    if (!secretKey?.startsWith(testMode ? "sk_test_" : "sk_live_")) {
+      return reply({ error: "Payment verification is not configured." }, 503);
+    }
     const stripe = new Stripe(secretKey);
 
     const session =
@@ -112,19 +123,19 @@ export async function POST(request: Request) {
 
     if (
       !payment ||
-      session.livemode ||
-      payment.livemode !== false ||
+      session.livemode !== !testMode ||
+      payment.livemode !== !testMode ||
       session.mode !== "payment" ||
       session.status !== "complete" ||
       session.payment_status !== "paid" ||
       payment.status !== "succeeded" ||
-      session.amount_total !== 1499 ||
-      payment.amount_received !== 1499 ||
-      session.currency !== "usd" ||
-      payment.currency !== "usd"
+      session.amount_total !== config.priceCents * config.quantity + config.shippingCents ||
+      payment.amount_received !== config.priceCents * config.quantity + config.shippingCents ||
+      session.currency !== config.currency ||
+      payment.currency !== config.currency
     ) {
       return reply(
-        { error: "Test payment could not be verified." },
+        { error: "Payment could not be verified." },
         400
       );
     }
@@ -169,7 +180,7 @@ export async function POST(request: Request) {
 
     if (
       metadata.design_approved !== "true" ||
-      approvalVersion !== "1" ||
+      approvalVersion !== config.approvalVersion ||
       !/^[0-9a-f]{64}$/.test(approvedHash) ||
       !Number.isFinite(approvalTime) ||
       approvalTime > (session.created + 1) * 1000
@@ -181,7 +192,7 @@ export async function POST(request: Request) {
     }
 
     const artworkPath =
-      `test/mouse-pad/${user.id}/${artworkId}.png`;
+      `${testMode ? "test" : "live"}/${productType}/${user.id}/${artworkId}.png`;
 
     const admin = createClient(supabaseUrl, serviceKey, {
       auth: {
@@ -200,11 +211,10 @@ export async function POST(request: Request) {
     if (
       productError ||
       !product ||
-      product.status !== "draft" ||
-      Number(product.price) !== 14.99
+      !product.seller_id
     ) {
       return reply(
-        { error: "Test product could not be verified." },
+        { error: "Product could not be verified." },
         503
       );
     }
@@ -213,10 +223,10 @@ export async function POST(request: Request) {
       buyer_id: user.id,
       seller_id: product.seller_id,
       product_id: PRODUCT_ID,
-      product: "mouse-pad",
-      blueprint_id: "608",
-      provider_id: "28",
-      variant_id: "71923",
+      product: productType,
+      blueprint_id: String(config.blueprintId),
+      provider_id: String(config.providerId),
+      variant_id: String(config.variantId),
       artwork_id: artworkId,
       artwork_bucket: "customer-artwork",
       artwork_path: artworkPath,
@@ -224,9 +234,21 @@ export async function POST(request: Request) {
       design_approved_at: approvedAt,
       approved_artwork_hash: approvedHash,
       approval_version: approvalVersion,
-      test_order: "true",
+      test_order: String(testMode),
       fulfillment: "disabled",
     };
+
+    const modeMetadata = {
+      order_mode: testMode ? "test" : "live",
+      price_cents: String(config.priceCents),
+      shipping_cents: String(config.shippingCents),
+      quantity: String(config.quantity),
+      currency: config.currency,
+    };
+    if ((!testMode || Object.keys(modeMetadata).some(key => key in metadata || key in paymentMetadata)) &&
+        !Object.entries(modeMetadata).every(([key, value]) => metadata[key] === value && paymentMetadata[key] === value)) {
+      return reply({ error: "Order pricing information could not be verified." }, 400);
+    }
 
     const metadataMatches = Object.entries(
       requiredMetadata
@@ -264,7 +286,7 @@ export async function POST(request: Request) {
     }) {
       return (
         order.buyer_id === user!.id &&
-        order.is_test === true &&
+        order.is_test === testMode &&
         order.stripe_payment_intent_id === payment!.id &&
         order.artwork_path === artworkPath &&
         Date.parse(order.design_approved_at) === approvalTime &&
@@ -289,7 +311,7 @@ export async function POST(request: Request) {
 
       return reply({
         success: true,
-        testMode: true,
+        testMode,
         paymentVerified: true,
         designApprovalVerified: true,
         orderRecorded: true,
@@ -297,6 +319,10 @@ export async function POST(request: Request) {
         orderId: existing.data.id,
         fulfillmentEnabled: false,
       });
+    }
+
+    if (!testMode) {
+      return reply({ error: "Live order recording is not enabled yet." }, 503);
     }
 
     const artworkResponse = await fetch(
@@ -331,8 +357,8 @@ export async function POST(request: Request) {
       artwork.length <= 4 * 1024 * 1024 &&
       artwork.subarray(0, 8).equals(signature) &&
       artwork.toString("ascii", 12, 16) === "IHDR" &&
-      artwork.readUInt32BE(16) === 2925 &&
-      artwork.readUInt32BE(20) === 2502;
+      artwork.readUInt32BE(16) === config.printWidth &&
+      artwork.readUInt32BE(20) === config.printHeight;
 
     if (!artworkValid) {
       return reply(
@@ -352,7 +378,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // Record the verified sandbox order and design approval.
+    // Record the verified order and design approval.
     const { data: order, error: orderError } =
       await admin
         .from("orders")
@@ -361,18 +387,18 @@ export async function POST(request: Request) {
           seller_id: product.seller_id,
           product_id: PRODUCT_ID,
           product_name: product.title,
-          quantity: 1,
-          item_price: 14.99,
+          quantity: config.quantity,
+          item_price: config.priceCents / 100,
           commission: 0,
-          shipping_amount: 0,
-          status: "test_paid",
+          shipping_amount: config.shippingCents / 100,
+          status: testMode ? "test_paid" : "paid",
           stripe_session_id: session.id,
           stripe_payment_intent_id: payment.id,
           artwork_path: artworkPath,
           design_approved_at: approvedAt,
           approved_artwork_hash: verifiedHash,
           approval_version: approvalVersion,
-          is_test: true,
+          is_test: testMode,
           updated_at: new Date().toISOString(),
         })
         .select("id")
@@ -388,7 +414,7 @@ export async function POST(request: Request) {
       ) {
         return reply({
           success: true,
-          testMode: true,
+          testMode,
           paymentVerified: true,
           designApprovalVerified: true,
           orderRecorded: true,
@@ -400,7 +426,7 @@ export async function POST(request: Request) {
     }
 
     if (orderError || !order) {
-      console.error("Test order recording failed:", orderError);
+      console.error("Order recording failed:", orderError);
 
       return reply(
         { error: "Payment verified, but order recording failed." },
@@ -410,7 +436,7 @@ export async function POST(request: Request) {
 
     return reply({
       success: true,
-      testMode: true,
+      testMode,
       paymentVerified: true,
       artworkValid: true,
       designApprovalVerified: true,
@@ -418,16 +444,16 @@ export async function POST(request: Request) {
       orderRecorded: true,
       alreadyRecorded: false,
       orderId: order.id,
-      amountPaid: 1499,
-      currency: "usd",
+      amountPaid: session.amount_total,
+      currency: config.currency,
       fulfillmentEnabled: false,
     });
 
   } catch (error) {
-    console.error("Test order verification failed:", error);
+    console.error("Order verification failed:", error);
 
     return reply(
-      { error: "Unable to verify test order." },
+      { error: "Unable to verify order." },
       500
     );
   }
