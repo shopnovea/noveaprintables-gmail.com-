@@ -359,9 +359,17 @@ export default function MousePadPage() {
       inkCtx.drawImage(ink, 0, 0);
       const pixels = inkCtx.getImageData(0, 0, d.w, d.h).data;
       let hasInk = false;
-      for (let j=3; j<pixels.length; j+=4) { if (pixels[j]) { hasInk=true; break; } }
+      let solidInk = pixels[3] === 255;
+      for (let j=0; j<pixels.length; j+=4) {
+        if (pixels[j+3]) hasInk = true;
+        if (pixels[j] !== pixels[0] || pixels[j+1] !== pixels[1] || pixels[j+2] !== pixels[2] || pixels[j+3] !== 255) solidInk = false;
+      }
+      // A completely uniform opaque drawing on a blank studio canvas is a fill,
+      // not a photograph. Import it as the editable product background.
+      const useInkAsBackground = solidInk && !d.backImage && !d.items.some((i: {kind: string}) => i.kind === "photo");
+      const inkBackground = "#" + Array.from(pixels.slice(0, 3)).map(v => v.toString(16).padStart(2, "0")).join("");
       let drawn = false;
-      function addInk() { if (!drawn && hasInk) photo(d.ink, d.w/2, d.h/2, d.w, d.h); drawn = true; }
+      function addInk() { if (!drawn && hasInk && !useInkAsBackground) photo(d.ink, d.w/2, d.h/2, d.w, d.h); drawn = true; }
       for (const i of d.items) {
         if (!i.background) addInk();
         if (i.kind === "photo") {
@@ -379,7 +387,7 @@ export default function MousePadPage() {
       addInk();
       if (accountRef.current !== owner) return;
       if (objects.length && !window.confirm("Replace the current mouse pad design with this saved design?")) return;
-      setBackground(!d.transparent && /^#[0-9a-f]{6}$/i.test(d.bg) ? d.bg : "#ffffff");
+      setBackground(useInkAsBackground ? inkBackground : !d.transparent && /^#[0-9a-f]{6}$/i.test(d.bg) ? d.bg : "#ffffff");
       setObjects(layers);
       setSelected(null);
       setError(""); setMessage("Saved design imported as editable layers.");
