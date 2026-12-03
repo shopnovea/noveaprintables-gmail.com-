@@ -1,42 +1,51 @@
 
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
+import { timingSafeEqual } from "node:crypto";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function POST() {
+export async function POST(request: Request) {
   try {
-    // Only allow checkout in Vercel Preview.
-    if (process.env.VERCEL_ENV !== "preview") {
+    const secretKey = process.env.STRIPE_TEST_SECRET_KEY;
+    const testPassword = process.env.MOUSE_PAD_TEST_PASSWORD;
+
+    // Never allow a live Stripe key.
+    if (!secretKey || !secretKey.startsWith("sk_test_")) {
       return NextResponse.json(
-        { error: "Test checkout is disabled here." },
-        { status: 403 }
+        { error: "Stripe sandbox key is not configured." },
+        { status: 503 }
       );
     }
 
-    const secretKey = process.env.STRIPE_TEST_SECRET_KEY;
-
-    // Prevent accidental use of a live Stripe key.
-    if (!secretKey || !secretKey.startsWith("sk_test_")) {
+    // Keep checkout disabled until private access is configured.
+    if (!testPassword) {
       return NextResponse.json(
-        { error: "Stripe test key is not configured." },
-        { status: 500 }
+        { error: "Private test checkout is disabled." },
+        { status: 503 }
+      );
+    }
+
+    const suppliedPassword =
+      request.headers.get("x-test-password") || "";
+
+    const supplied = Buffer.from(suppliedPassword);
+    const expected = Buffer.from(testPassword);
+
+    if (
+      supplied.length !== expected.length ||
+      !timingSafeEqual(supplied, expected)
+    ) {
+      return NextResponse.json(
+        { error: "Unauthorized." },
+        { status: 401 }
       );
     }
 
     const stripe = new Stripe(secretKey);
 
-    const deploymentUrl = process.env.VERCEL_URL;
-
-    if (!deploymentUrl) {
-      return NextResponse.json(
-        { error: "Preview URL is unavailable." },
-        { status: 500 }
-      );
-    }
-
-    const baseUrl = `https://${deploymentUrl}`;
+    const baseUrl = "https://noveaodelis.com";
 
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
@@ -50,7 +59,7 @@ export async function POST() {
             product_data: {
               name: "NOVÉA Personalized Mouse Pad",
               description:
-                "9 × 8 inch personalized rectangular mouse pad. Free US shipping. TEST ORDER ONLY.",
+                "9 × 8 inch rectangular mouse pad. Free US shipping. TEST ORDER ONLY.",
             },
             unit_amount: 1499,
           },
