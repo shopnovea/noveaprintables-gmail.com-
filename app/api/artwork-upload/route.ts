@@ -1,6 +1,5 @@
 
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 
 export const runtime = "nodejs";
@@ -39,7 +38,6 @@ export async function POST(request: Request) {
     }
 
     const maxSize = 4 * 1024 * 1024;
-
     const contentLength = Number(
       request.headers.get("content-length")
     );
@@ -84,36 +82,51 @@ export async function POST(request: Request) {
       137, 80, 78, 71, 13, 10, 26, 10
     ]);
 
-    if (!buffer.subarray(0, 8).equals(pngSignature)) {
+    if (
+      buffer.length < 33 ||
+      !buffer.subarray(0, 8).equals(pngSignature) ||
+      buffer.toString("ascii", 12, 16) !== "IHDR"
+    ) {
       return NextResponse.json(
         { error: "Invalid PNG artwork." },
         { status: 400 }
       );
     }
 
-    const supabase = createClient(
-      supabaseUrl,
-      serviceKey,
-      {
-        auth: {
-          persistSession: false,
-          autoRefreshToken: false,
-        },
-      }
-    );
+    const width = buffer.readUInt32BE(16);
+    const height = buffer.readUInt32BE(20);
+
+    if (width !== 2925 || height !== 2502) {
+      return NextResponse.json(
+        { error: "Artwork must be 2925 × 2502 pixels." },
+        { status: 400 }
+      );
+    }
 
     const artworkId = randomUUID();
     const filePath = `test/mouse-pad/${artworkId}.png`;
 
-    const { error } = await supabase.storage
-      .from("customer-artwork")
-      .upload(filePath, buffer, {
-        contentType: "image/png",
-        upsert: false,
-      });
+    const uploadUrl =
+      `${supabaseUrl.replace(/\/$/, "")}` +
+      `/storage/v1/object/customer-artwork/${filePath}`;
 
-    if (error) {
-      console.error("Artwork storage failed:", error.message);
+    const response = await fetch(uploadUrl, {
+      method: "POST",
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        "Content-Type": "image/png",
+        "x-upsert": "false",
+      },
+      body: new Uint8Array(buffer),
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      console.error(
+        "Artwork storage failed:",
+        response.status
+      );
 
       return NextResponse.json(
         { error: "Unable to save artwork." },
@@ -126,6 +139,8 @@ export async function POST(request: Request) {
       testMode: true,
       artworkId,
       filePath,
+      width,
+      height,
     });
 
   } catch (error) {
