@@ -4,27 +4,56 @@ import Stripe from "stripe";
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
+import {
+  getKeepsakeMode,
+  getKeepsakeStripeKey,
+  KEEPSAKE_PRODUCTS,
+} from "../../../lib/keepsake-config";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
-    const secretKey = process.env.STRIPE_TEST_SECRET_KEY;
+    const orderMode = getKeepsakeMode();
+
+    if (orderMode === "disabled") {
+      return NextResponse.json(
+        { error: "Keepsake ordering is coming soon." },
+        { status: 503 }
+      );
+    }
+
+    // Temporary launch safeguard.
+    // Remove only after live checkout and fulfillment
+    // have been fully verified.
+    if (orderMode === "live") {
+      return NextResponse.json(
+        { error: "Live keepsake ordering is not open yet." },
+        { status: 503 }
+      );
+    }
+
+    const testMode = orderMode === "test";
+    const secretKey = getKeepsakeStripeKey();
+
+    const productType = "mouse-pad";
+    const config = KEEPSAKE_PRODUCTS[productType];
 
     const ownerEmail = process.env.KEEPSAKE_OWNER_EMAIL
       ?.trim()
       .toLowerCase();
 
-    if (!secretKey || !secretKey.startsWith("sk_test_")) {
+    if (!secretKey) {
       return NextResponse.json(
-        { error: "Stripe sandbox key is not configured." },
+        { error: "Payment processing is not configured." },
         { status: 503 }
       );
     }
 
-    if (!ownerEmail) {
+    if (testMode && !ownerEmail) {
       return NextResponse.json(
-        { error: "Keepsake checkout is disabled." },
+        { error: "Keepsake testing is disabled." },
         { status: 503 }
       );
     }
@@ -80,9 +109,16 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!user.email_confirmed_at || !user.email) {
+      return NextResponse.json(
+        { error: "Please confirm your email before ordering." },
+        { status: 403 }
+      );
+    }
+
     if (
-      !user.email_confirmed_at ||
-      user.email?.trim().toLowerCase() !== ownerEmail
+      testMode &&
+      user.email.trim().toLowerCase() !== ownerEmail
     ) {
       return NextResponse.json(
         { error: "Keepsake ordering is not available yet." },
@@ -97,7 +133,7 @@ export async function POST(request: Request) {
 
     if (
       body?.designApproved !== true ||
-      body?.approvalVersion !== "1"
+      body?.approvalVersion !== config.approvalVersion
     ) {
       return NextResponse.json(
         { error: "Please review and approve your design before checkout." },
@@ -152,30 +188,35 @@ export async function POST(request: Request) {
       );
     }
 
-    const productId =
-      "7967c4b3-75ce-47a5-b21d-263c6298d794";
-
     const { data: product, error: productError } =
       await admin
         .from("products")
         .select("id, seller_id, title, price, status")
-        .eq("id", productId)
+        .eq("id", config.productId)
         .single();
+
+    const validProductStatus = testMode
+      ? product?.status === "draft" ||
+        product?.status === "active"
+      : product?.status === "active";
 
     if (
       productError ||
       !product ||
-      product.status !== "draft" ||
-      Number(product.price) !== 14.99
+      !validProductStatus ||
+      Math.round(Number(product.price) * 100) !==
+        config.priceCents
     ) {
       return NextResponse.json(
-        { error: "Test product could not be verified." },
+        { error: "Product configuration could not be verified." },
         { status: 503 }
       );
     }
 
+    const storageMode = testMode ? "test" : "live";
+
     const filePath =
-      `test/mouse-pad/${user.id}/${artworkId}.png`;
+      `${storageMode}/${productType}/${user.id}/${artworkId}.png`;
 
     const artworkUrl =
       `${supabaseUrl.replace(/\/$/, "")}` +
@@ -210,8 +251,8 @@ export async function POST(request: Request) {
       artwork.length > 4 * 1024 * 1024 ||
       !artwork.subarray(0, 8).equals(pngSignature) ||
       artwork.toString("ascii", 12, 16) !== "IHDR" ||
-      artwork.readUInt32BE(16) !== 2925 ||
-      artwork.readUInt32BE(20) !== 2502
+      artwork.readUInt32BE(16) !== config.printWidth ||
+      artwork.readUInt32BE(20) !== config.printHeight
     ) {
       return NextResponse.json(
         { error: "Saved artwork is not valid for this product." },
@@ -239,20 +280,32 @@ export async function POST(request: Request) {
       buyer_id: user.id,
       seller_id: product.seller_id,
       product_id: product.id,
-      product: "mouse-pad",
-      blueprint_id: "608",
-      provider_id: "28",
-      variant_id: "71923",
+      product: productType,
+      blueprint_id: String(config.blueprintId),
+      provider_id: String(config.providerId),
+      variant_id: String(config.variantId),
       artwork_id: artworkId,
       artwork_bucket: "customer-artwork",
       artwork_path: filePath,
       design_approved: "true",
       design_approved_at: designApprovedAt,
       approved_artwork_hash: verifiedArtworkHash,
-      approval_version: "1",
-      test_order: "true",
+      approval_version: config.approvalVersion,
+      test_order: String(testMode),
       fulfillment: "disabled",
+      order_mode: orderMode,
+      price_cents: String(config.priceCents),
+      shipping_cents: String(config.shippingCents),
+      quantity: String(config.quantity),
+      currency: config.currency,
     };
+
+    const checkoutParameter = testMode
+      ? "test_checkout"
+      : "checkout";
+
+    const productUrl =
+      `${baseUrl}/creative-studio/products/${productType}`;
 
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
@@ -266,15 +319,16 @@ export async function POST(request: Request) {
       line_items: [
         {
           price_data: {
-            currency: "usd",
+            currency: config.currency,
             product_data: {
-              name: product.title,
-              description:
-                "9 × 8 inch rectangular mouse pad. Free US shipping. TEST ORDER ONLY.",
+              name: config.name,
+              description: testMode
+                ? "Personalized mouse pad. TEST ORDER ONLY."
+                : "Personalized 9 × 8 inch rectangular mouse pad.",
             },
-            unit_amount: 1499,
+            unit_amount: config.priceCents,
           },
-          quantity: 1,
+          quantity: config.quantity,
         },
       ],
 
@@ -286,10 +340,13 @@ export async function POST(request: Request) {
         {
           shipping_rate_data: {
             type: "fixed_amount",
-            display_name: "Free US Shipping",
+            display_name:
+              config.shippingCents === 0
+                ? "Free US Shipping"
+                : "US Shipping",
             fixed_amount: {
-              amount: 0,
-              currency: "usd",
+              amount: config.shippingCents,
+              currency: config.currency,
             },
           },
         },
@@ -302,15 +359,23 @@ export async function POST(request: Request) {
       },
 
       success_url:
-        `${baseUrl}/creative-studio/products/mouse-pad?test_checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+        `${productUrl}?${checkoutParameter}=success&session_id={CHECKOUT_SESSION_ID}`,
 
       cancel_url:
-        `${baseUrl}/creative-studio/products/mouse-pad?test_checkout=cancelled`,
+        `${productUrl}?${checkoutParameter}=cancelled`,
     });
+
+    if (!session.url) {
+      return NextResponse.json(
+        { error: "Checkout could not be opened." },
+        { status: 500 }
+      );
+    }
 
     return NextResponse.json({
       success: true,
-      testMode: true,
+      testMode,
+      orderMode,
       artworkId,
       designApprovedAt,
       artworkHash: verifiedArtworkHash,
@@ -318,10 +383,10 @@ export async function POST(request: Request) {
     });
 
   } catch (error) {
-    console.error("Mouse pad test checkout failed:", error);
+    console.error("Keepsake checkout failed:", error);
 
     return NextResponse.json(
-      { error: "Unable to create test checkout." },
+      { error: "Unable to create checkout." },
       { status: 500 }
     );
   }
