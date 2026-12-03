@@ -40,6 +40,7 @@ type Order = {
   created_at: string;
   design_approved_at: string | null;
   fulfillment_status: string;
+  fulfillment_approved_at: string | null;
   printify_order_id: string | null;
   tracking_number: string | null;
   shipping_carrier: string | null;
@@ -103,6 +104,34 @@ export default function AdminPage() {
   useEffect(() => {
     return () => { if (preview) URL.revokeObjectURL(preview.url); };
   }, [preview]);
+
+  const [approving, setApproving] = useState<string | null>(null);
+  const [approvalMessage, setApprovalMessage] = useState<{ orderId: string; message: string; error: boolean } | null>(null);
+
+  async function approveOrder(order: Order) {
+    if (approving || order.is_test || preview?.orderId !== order.id) return;
+    if (!window.confirm("Approve this reviewed artwork and shipping information for production? This records approval only and does not submit or charge the order.")) return;
+    setApproving(order.id);
+    setApprovalMessage(null);
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) throw new Error("Please sign in to your owner account.");
+      const response = await fetch("/api/admin/approve-order", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${data.session.access_token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: order.id, confirmed: true }),
+        cache: "no-store",
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success || !result.approvedAt) throw new Error(result.error || "Approval failed.");
+      setOrders(current => current.map(item => item.id === order.id ? { ...item, fulfillment_approved_at: result.approvedAt } : item));
+      setApprovalMessage({ orderId: order.id, message: "Production approval recorded. Nothing submitted to Printify.", error: false });
+    } catch (err) {
+      setApprovalMessage({ orderId: order.id, message: err instanceof Error ? err.message : "Approval failed.", error: true });
+    } finally {
+      setApproving(null);
+    }
+  }
 
   async function viewArtwork(orderId: string) {
     setPreview(null);
@@ -238,7 +267,7 @@ export default function AdminPage() {
           }}>
             <button
               onClick={loadOrders}
-              disabled={ordersLoading || previewLoading !== null}
+              disabled={ordersLoading || previewLoading !== null || approving !== null}
               style={buttonStyle}
             >
               {ordersLoading ? "Loading..." : "Load Orders"}
@@ -247,7 +276,7 @@ export default function AdminPage() {
             <select
               value={filter}
               onChange={(e) => { setPreview(null); setPreviewError(null); setFilter(e.target.value); }}
-              disabled={previewLoading !== null}
+              disabled={previewLoading !== null || approving !== null}
               aria-label="Filter orders"
               style={{
                 padding: 12,
@@ -334,7 +363,7 @@ export default function AdminPage() {
                     <strong>Approved Artwork</strong>
                     <div style={{ margin: "12px 0" }}>
                       <button style={buttonStyle}
-                        disabled={!order.design_approved_at || previewLoading !== null}
+                        disabled={!order.design_approved_at || previewLoading !== null || approving !== null}
                         onClick={() => viewArtwork(order.id)}>
                         {previewLoading === order.id ? "Loading artwork..." : "View Approved Artwork"}
                       </button>
@@ -374,6 +403,21 @@ export default function AdminPage() {
 
                     <hr />
 
+                    <strong>Production Approval</strong>
+                    {order.is_test ? (
+                      <p>Test order — production approval disabled.</p>
+                    ) : order.fulfillment_approved_at ? (
+                      <p style={{ color: "#426747" }}>Approved for production: {new Date(order.fulfillment_approved_at).toLocaleString()}</p>
+                    ) : (
+                      <div>
+                        <p>Review the approved artwork and shipping details before approving.</p>
+                        <button style={buttonStyle} disabled={approving !== null || ordersLoading || previewLoading !== null || preview?.orderId !== order.id || order.status !== "paid" || !order.shipping || !order.design_approved_at || order.fulfillment_status !== "not_submitted" || !!order.printify_order_id} onClick={() => approveOrder(order)}>
+                          {approving === order.id ? "Recording approval..." : "Approve for Production"}
+                        </button>
+                      </div>
+                    )}
+                    {approvalMessage?.orderId === order.id && <p role="status" style={{ color: approvalMessage.error ? "#A33" : "#426747" }}>{approvalMessage.message}</p>}
+                    <hr />
                     <div>
                       Printify order: {order.printify_order_id || "Not submitted"}
                     </div>
