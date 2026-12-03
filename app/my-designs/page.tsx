@@ -567,12 +567,14 @@ export default function MyDesigns() {
                 <p>{user.email}</p>
               </div>
 
-              <button
-                className="secondary"
-                onClick={signOut}
-              >
-                Sign Out
-              </button>
+              <div className="account-actions">
+                <Link href="/my-orders" className="primary">
+                  My Orders
+                </Link>
+                <button className="secondary" onClick={signOut}>
+                  Sign Out
+                </button>
+              </div>
 
             </section>
 
@@ -921,6 +923,13 @@ export default function MyDesigns() {
           background: #BFD3E3;
           padding: 18px 22px;
           border-radius: 14px;
+        }
+
+        .my-designs .account-actions {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 10px;
         }
 
         .my-designs .account-bar p {
