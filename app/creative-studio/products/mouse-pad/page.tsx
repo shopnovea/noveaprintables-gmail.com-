@@ -127,9 +127,17 @@ export default function MousePadPage() {
   const [checkoutError, setCheckoutError] = useState("");
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const [accountReady, setAccountReady] = useState(false);
+  const [accountId, setAccountId] = useState<string | null>(null);
+  const [savedDesigns, setSavedDesigns] = useState<{id: string; title: string; thumbnail: string | null}[]>([]);
+  const [designsLoading, setDesignsLoading] = useState(false);
+  const [designsError, setDesignsError] = useState("");
+  const [importing, setImporting] = useState(false);
+  const accountRef = useRef<string | null>(null);
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      accountRef.current = session?.user.id ?? null;
+      setAccountId(accountRef.current);
       setAccountEmail(session?.user.email ?? null);
       setAccountReady(true);
     });
@@ -241,6 +249,86 @@ export default function MousePadPage() {
     return () =>
       window.removeEventListener("keydown", handleKey);
   }, [selected]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setSavedDesigns([]);
+    setDesignsError("");
+    setDesignsLoading(!!accountId);
+    if (accountId) {
+      void (async () => {
+        try {
+          const { data, error } = await supabase.from("saved_designs")
+            .select("id,title,thumbnail:design_data->>thumbnail")
+            .eq("user_id", accountId).eq("product_type", "creative-studio")
+            .order("updated_at", { ascending: false });
+          if (error) throw error;
+          if (!cancelled) setSavedDesigns(data ?? []);
+        } catch {
+          if (!cancelled) setDesignsError("Unable to load saved designs. Refresh to try again.");
+        } finally {
+          if (!cancelled) setDesignsLoading(false);
+        }
+      })();
+    }
+    return () => { cancelled = true; };
+  }, [accountId]);
+
+  async function importSavedDesign(id: string) {
+    if (importing || !accountId) return;
+    const owner = accountId;
+    setImporting(true);
+    setDesignsError("");
+    try {
+      const { data, error } = await supabase.from("saved_designs")
+        .select("design_data").eq("id", id).eq("user_id", owner)
+        .eq("product_type", "creative-studio").single();
+      if (error || !data) throw new Error("Unable to open this design.");
+      const d = data.design_data;
+      if (!d || d.version !== 1 || !Array.isArray(d.items) || !Number.isInteger(d.w) || !Number.isInteger(d.h) || d.w < 1 || d.h < 1 || d.w > 1200 || d.h > 1200 || typeof d.ink !== "string") throw new Error("Unsupported saved design.");
+      await document.fonts.ready;
+      const out = document.createElement("canvas");
+      out.width = d.w; out.height = d.h;
+      const c = out.getContext("2d");
+      if (!c) throw new Error("Unable to render saved artwork.");
+      if (!d.transparent) { c.fillStyle = d.bg; c.fillRect(0, 0, d.w, d.h); }
+      if (d.backImage) {
+        const im = await loadImage(d.backImage);
+        const scale = Math.max(d.w / im.width, d.h / im.height);
+        c.drawImage(im, (d.w-im.width*scale)/2, (d.h-im.height*scale)/2, im.width*scale, im.height*scale);
+      }
+      const ink = await loadImage(d.ink);
+      let drawn = false;
+      for (const i of d.items) {
+        if (!i.background && !drawn) { c.drawImage(ink, 0, 0); drawn = true; }
+        c.save(); c.translate(i.x, i.y); c.rotate(i.angle * Math.PI / 180);
+        if (i.kind === "photo") {
+          const im = await loadImage(i.src);
+          c.scale(i.flipX ? -1 : 1, i.flipY ? -1 : 1);
+          c.drawImage(im, -i.w/2, -i.h/2, i.w, i.h);
+        } else {
+          c.fillStyle = i.color;
+          c.font = `${i.italic ? "italic " : ""}${i.bold ? "bold " : ""}${i.h*.8}px ${i.font}`;
+          c.textAlign = i.align || "center"; c.textBaseline = "middle";
+          const tx = i.align === "left" ? -i.w/2+4 : i.align === "right" ? i.w/2-4 : 0;
+          if (i.shadow) { c.shadowColor = "rgba(0,0,0,.55)"; c.shadowBlur = 5; c.shadowOffsetX = 4; c.shadowOffsetY = 4; }
+          if (i.outline) { c.strokeStyle = i.color.toLowerCase() === "#000000" ? "white" : "black"; c.lineWidth = 3; c.strokeText(i.text, tx, 0, i.w-8); }
+          c.fillText(i.text, tx, 0, i.w-8);
+        }
+        c.restore();
+      }
+      if (!drawn) c.drawImage(ink, 0, 0);
+      if (accountRef.current !== owner) return;
+      const src = out.toDataURL("image/png");
+      const objectId = nextId.current++;
+      const photo: DesignObject = { id: objectId, type: "photo", src, x: 50, y: 50, scale: 100, rotation: 0, font: "Arial", color: "#222222", bold: false, italic: false, fit: "contain" };
+      setObjects(previous => [photo, ...previous]);
+      selectObject(objectId);
+      setError(""); setMessage("Saved artwork added to your mouse pad.");
+    } catch (err) {
+      if (accountRef.current === owner) setDesignsError(err instanceof Error ? err.message : "Unable to import artwork.");
+    } finally { setImporting(false); }
+  }
 
   function uploadArtwork(file?: File) {
     if (!file) return;
@@ -933,6 +1021,30 @@ export default function MousePadPage() {
           <h2>Customize Your Mouse Pad</h2>
 
           <details open>
+            <summary>Choose from My Designs</summary>
+            <div className="tool-content">
+              {!accountReady ? <p>Checking account...</p> : !accountId ? (
+                <p><a href="/my-designs" target="_blank" rel="noopener noreferrer">Sign in / Create Account</a> to choose saved artwork.</p>
+              ) : designsLoading ? <p>Loading your designs...</p> : (
+                <>
+                  {savedDesigns.length === 0 && !designsError && <p>No saved designs yet. <a href="/my-designs" target="_blank" rel="noopener noreferrer">Open My Designs</a>.</p>}
+                  <div className="saved-grid">
+                    {savedDesigns.map(design => (
+                      <button key={design.id} className="saved-card" disabled={importing} onClick={() => importSavedDesign(design.id)}>
+                        {design.thumbnail && /^data:image\/(png|jpeg|webp);base64,/.test(design.thumbnail) ? <img src={design.thumbnail} alt="" /> : <span className="saved-placeholder">Saved artwork</span>}
+                        <strong>{design.title || "Untitled Design"}</strong>
+                        <span>Use this design</span>
+                      </button>
+                    ))}
+                  </div>
+                  {importing && <p role="status">Preparing your artwork...</p>}
+                </>
+              )}
+              {designsError && <p className="error" role="alert">{designsError}</p>}
+              <p className="note">Your original saved design stays unchanged.</p>
+            </div>
+          </details>
+          <details open>
             <summary>Upload Artwork or Photo</summary>
 
             <div className="tool-content">
@@ -1560,6 +1672,10 @@ export default function MousePadPage() {
           margin-top: 12px;
         }
 
+        .saved-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .saved-card { display: flex; flex-direction: column; gap: 8px; align-items: center; overflow-wrap: anywhere; min-width: 0; }
+        .saved-card img, .saved-placeholder { width: 100%; aspect-ratio: 1; object-fit: contain; background: #f7f3ee; border-radius: 6px; }
+        .saved-placeholder { display: grid; place-items: center; }
         .photo-row img {
           width: 42px;
           height: 42px;
