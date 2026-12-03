@@ -124,6 +124,17 @@ export default function MousePadPage() {
   const [message, setMessage] = useState("");
   const [testingCheckout, setTestingCheckout] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
+  const [verifying, setVerifying] = useState(false);
+  const [verifyError, setVerifyError] = useState("");
+  const [verifyResult, setVerifyResult] = useState<{
+    paymentVerified: boolean;
+    metadataMatches: boolean;
+    artworkExists: boolean;
+    artworkValid: boolean;
+    fulfillmentDisabled: boolean;
+    passed: boolean;
+  } | null>(null);
+
 
   const previewRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -639,6 +650,54 @@ export default function MousePadPage() {
       setCheckoutError(err instanceof Error ? err.message : "Test checkout failed.");
     } finally {
       setTestingCheckout(false);
+    }
+  }
+
+  async function verifyTestPayment() {
+    if (verifying) return;
+    const currentId = new URLSearchParams(window.location.search).get("session_id") || "";
+    const entered = window.prompt("Enter the Stripe test session ID or the full checkout return URL:", currentId);
+    if (!entered) return;
+    let sessionId = entered.trim();
+    if (sessionId.startsWith("https://")) {
+      try {
+        sessionId = new URL(sessionId).searchParams.get("session_id") || "";
+      } catch {
+        sessionId = "";
+      }
+    }
+    setVerifyResult(null);
+    setVerifyError("");
+    if (!/^cs_test_[A-Za-z0-9]+$/.test(sessionId)) {
+      setVerifyError("Enter a complete Stripe test session ID beginning with cs_test_.");
+      return;
+    }
+    const password = window.prompt("Enter your private mouse pad test password:");
+    if (!password) return;
+    setVerifying(true);
+    try {
+      const response = await fetch("/api/mouse-pad-test-verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-test-password": password },
+        body: JSON.stringify({ sessionId }),
+        cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok || data.testMode !== true) {
+        throw new Error(data.error || "Unable to verify test payment.");
+      }
+      setVerifyResult({
+        paymentVerified: data.paymentVerified === true,
+        metadataMatches: data.metadataMatches === true,
+        artworkExists: data.artworkExists === true,
+        artworkValid: data.artworkValid === true,
+        fulfillmentDisabled: data.fulfillmentEnabled === false,
+        passed: data.verificationPassed === true && data.paymentVerified === true && data.metadataMatches === true && data.artworkExists === true && data.artworkValid === true && data.fulfillmentEnabled === false,
+      });
+    } catch (err) {
+      setVerifyError(err instanceof Error ? err.message : "Unable to verify test payment.");
+    } finally {
+      setVerifying(false);
     }
   }
 
@@ -1254,6 +1313,23 @@ export default function MousePadPage() {
                 {testingCheckout ? "Saving Artwork / Opening Stripe..." : "Test Checkout"}
               </button>
               {checkoutError && <p className="error" role="alert">{checkoutError}</p>}
+              <button className="primary" style={{ marginTop: 12 }} disabled={verifying || testingCheckout} onClick={verifyTestPayment}>
+                {verifying ? "Verifying..." : "Verify Test Payment"}
+              </button>
+              {verifyError && <p className="error" role="alert">{verifyError}</p>}
+              {verifyResult && (
+                <div role="status" style={{ marginTop: 12, fontSize: 14 }}>
+                  <p className={verifyResult.passed ? "success" : "error"}>
+                    {verifyResult.passed ? "All verification checks passed." : "Verification incomplete. Review the checks below."}
+                  </p>
+                  <p>Payment verified: {verifyResult.paymentVerified ? "Yes" : "Not confirmed"}</p>
+                  <p>Metadata matches: {verifyResult.metadataMatches ? "Yes" : "Not confirmed"}</p>
+                  <p>Artwork exists: {verifyResult.artworkExists ? "Yes" : "Not confirmed"}</p>
+                  <p>Artwork dimensions and validation: {verifyResult.artworkValid ? "Passed" : "Not confirmed"}</p>
+                  <p>Fulfillment disabled: {verifyResult.fulfillmentDisabled ? "Yes" : "Not confirmed"}</p>
+                </div>
+              )}
+
             </div>
           </details>
 
