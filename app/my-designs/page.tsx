@@ -22,6 +22,8 @@ export default function MyDesigns() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [register, setRegister] = useState(false);
+  const [recover, setRecover] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
   const [loading, setLoading] = useState(true);
   const [designsLoading, setDesignsLoading] = useState(false);
   const [designsError, setDesignsError] = useState("");
@@ -173,6 +175,43 @@ export default function MyDesigns() {
     }
   }
 
+  async function requestReset(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy || cooldown > 0) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        email.trim(),
+        { redirectTo: "https://noveaodelis.com/reset-password" }
+      );
+      if (error) throw error;
+      setResetSent(true);
+      setCooldown(60);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "";
+      if (/seconds|rate limit|too many requests/i.test(detail)) {
+        const seconds = detail.match(/(\d+)\s*seconds?/i);
+        setCooldown(seconds ? Math.max(1, Number(seconds[1])) : 60);
+        setMessage("Please wait before requesting another email. Check your inbox and spam folder.");
+      } else {
+        setMessage("Unable to request a reset right now. Please try again later.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function returnToSignIn() {
+    setRecover(false);
+    setResetSent(false);
+    setRegister(false);
+    setMessage("");
+    setPassword("");
+    setConfirmPassword("");
+    setShowPassword(false);
+  }
+
   function switchMode() {
     setRegister(!register);
     setMessage("");
@@ -286,7 +325,31 @@ export default function MyDesigns() {
         ) : !user ? (
           <section className="account-card">
 
-            {emailSent ? (
+            {recover ? (
+              resetSent ? (
+                <div className="confirmation">
+                  <div className="mail-icon">✉</div>
+                  <h2>Check Your Email</h2>
+                  <p>If an account exists for this email address, you should receive a password reset link.</p>
+                  <p className="email-address"><strong>{email}</strong></p>
+                  <p>Follow the link to choose a new password. Check your spam or junk folder too.</p>
+                  <button className="primary" onClick={returnToSignIn}>Return to Sign In</button>
+                </div>
+              ) : (
+                <>
+                  <h2>Forgot Password?</h2>
+                  <p>Enter your account email address to request a password reset link.</p>
+                  <form onSubmit={requestReset}>
+                    <label htmlFor="reset-email">Email address</label>
+                    <input id="reset-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required disabled={busy} />
+                    <button className="primary" disabled={busy || cooldown > 0}>
+                      {busy ? "Sending..." : cooldown > 0 ? `Try again in ${cooldown}s` : "Send Reset Link"}
+                    </button>
+                  </form>
+                  <button className="text-button" onClick={returnToSignIn} disabled={busy}>Return to Sign In</button>
+                </>
+              )
+            ) : emailSent ? (
               <div className="confirmation">
 
                 <div className="mail-icon">✉</div>
@@ -385,6 +448,17 @@ export default function MyDesigns() {
 
                   </div>
 
+                  {!register && (
+                    <button type="button" className="text-button" disabled={busy} onClick={() => {
+                      setRecover(true);
+                      setResetSent(false);
+                      setMessage("");
+                      setPassword("");
+                      setConfirmPassword("");
+                      setShowPassword(false);
+                    }}>Forgot Password?</button>
+                  )}
+
                   {register && (
                     <>
                       <div className="password-help">
@@ -462,11 +536,6 @@ export default function MyDesigns() {
                   </div>
                 )}
 
-                {!register && (
-                  <p className="recovery-note">
-                    Password recovery coming soon.
-                  </p>
-                )}
 
                 <button
                   className="text-button"
