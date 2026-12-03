@@ -1,5 +1,7 @@
+"use client";
 
-
+import { useEffect, useState } from "react";
+import { supabase } from "../lib/supabase";
 
 const products = [
   { name: "Activity Center", category: "Activity Center", emoji: "🧩", color: "#C4ACD3", href: "/activity-center" },
@@ -10,6 +12,56 @@ const products = [
 ];
 
 export default function Home() {
+  const [accountLabel, setAccountLabel] = useState("SIGN IN");
+
+  useEffect(() => {
+    let active = true;
+    let revision = 0;
+    let timer: ReturnType<typeof setTimeout>;
+
+    const refreshAccount = async () => {
+      const current = ++revision;
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!active || current !== revision) return;
+      if (!session?.user) {
+        setAccountLabel("SIGN IN");
+        return;
+      }
+      setAccountLabel("MY ACCOUNT");
+      const { data, error } = await supabase
+        .from("saved_designs")
+        .select("id")
+        .eq("user_id", session.user.id)
+        .limit(1);
+      if (active && current === revision && !error && data?.length) {
+        setAccountLabel("MY DESIGNS");
+      }
+    };
+
+    const scheduleRefresh = () => {
+      ++revision;
+      clearTimeout(timer);
+      timer = setTimeout(() => { void refreshAccount(); }, 0);
+    };
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        if (!session) setAccountLabel("SIGN IN");
+        scheduleRefresh();
+      }
+    );
+    scheduleRefresh();
+    window.addEventListener("pageshow", scheduleRefresh);
+    window.addEventListener("focus", scheduleRefresh);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      subscription.unsubscribe();
+      window.removeEventListener("pageshow", scheduleRefresh);
+      window.removeEventListener("focus", scheduleRefresh);
+    };
+  }, []);
+
   return (
     <main id="home">
       <div className="announcement">
@@ -28,7 +80,7 @@ export default function Home() {
           <a href="/pricing">PRICING</a>
           <a href="#about">ABOUT</a>
           <a href="/free-printables">FREE PRINTABLES</a>
-          <a href="/my-designs">MY DESIGNS</a>
+          <a href="/my-designs">{accountLabel}</a>
         </nav>
         <a className="pinterest-header" href="https://www.pinterest.com/noveaodelis/" target="_blank" rel="noopener noreferrer" aria-label="Follow NOVÉA on Pinterest (opens in a new tab)"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0a12 12 0 0 0-4.37 23.18c-.06-.95-.01-2.09.24-3.12l1.54-6.51s-.38-.78-.38-1.93c0-1.81 1.05-3.16 2.35-3.16 1.11 0 1.65.83 1.65 1.83 0 1.11-.71 2.78-1.08 4.32-.31 1.29.65 2.35 1.92 2.35 2.3 0 4.07-2.43 4.07-5.93 0-3.1-2.23-5.27-5.42-5.27-3.69 0-5.85 2.77-5.85 5.63 0 1.12.43 2.32.97 2.97.11.13.12.24.09.37l-.36 1.47c-.06.24-.19.29-.44.17-1.64-.76-2.66-3.16-2.66-5.09 0-4.14 3.01-7.95 8.68-7.95 4.56 0 8.1 3.25 8.1 7.59 0 4.53-2.85 8.18-6.81 8.18-1.33 0-2.58-.69-3.01-1.5l-.82 3.11c-.3 1.14-1.11 2.57-1.65 3.44A12 12 0 1 0 12 0Z"/></svg> Pinterest</a>
       </header>
