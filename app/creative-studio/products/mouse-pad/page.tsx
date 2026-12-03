@@ -594,14 +594,36 @@ export default function MousePadPage() {
   }
 
   async function startTestCheckout() {
+    if (testingCheckout) return;
+    if (!objects.some(obj => obj.type === "photo" ? !!obj.src : !!obj.text?.trim())) {
+      setCheckoutError("Please add artwork or text before checkout.");
+      return;
+    }
     const password = window.prompt("Enter your private mouse pad test password:");
     if (!password) return;
     setTestingCheckout(true);
     setCheckoutError("");
     try {
-      const response = await fetch("/api/mouse-pad-test-checkout", {
+      const blob = await generatePrintArtwork();
+      if (blob.size > 4 * 1024 * 1024) {
+        throw new Error("Artwork exceeds the 4 MB testing limit. Try a simpler image.");
+      }
+      const form = new FormData();
+      form.append("artwork", blob, "mouse-pad.png");
+      const upload = await fetch("/api/artwork-upload", {
         method: "POST",
         headers: { "x-test-password": password },
+        body: form,
+        cache: "no-store",
+      });
+      const saved = await upload.json();
+      if (!upload.ok || saved.success !== true || saved.testMode !== true || typeof saved.artworkId !== "string") {
+        throw new Error(saved.error || "Unable to save artwork.");
+      }
+      const response = await fetch("/api/mouse-pad-test-checkout", {
+        method: "POST",
+        headers: { "x-test-password": password, "Content-Type": "application/json" },
+        body: JSON.stringify({ artworkId: saved.artworkId }),
         cache: "no-store",
       });
       const data = await response.json();
@@ -1227,21 +1249,21 @@ export default function MousePadPage() {
           <details>
             <summary>Private owner testing</summary>
             <div className="tool-content">
-              <p className="note">Sandbox only. Download your artwork before continuing. No artwork is submitted and no order is fulfilled.</p>
+              <p className="note">Sandbox only. Your print artwork is saved privately before checkout. Download a local copy before continuing. No order is fulfilled.</p>
               <button className="primary" disabled={testingCheckout} onClick={startTestCheckout}>
-                {testingCheckout ? "Opening Stripe..." : "Test Checkout"}
+                {testingCheckout ? "Saving Artwork / Opening Stripe..." : "Test Checkout"}
               </button>
               {checkoutError && <p className="error" role="alert">{checkoutError}</p>}
             </div>
           </details>
 
           <p className="note">
-            Artwork stays on your device.
+            Artwork stays on your device unless you use private test checkout.
             Download before leaving.
           </p>
 
           <p className="note">
-            No payment or order will be placed.
+            No real payment or production order will be placed.
           </p>
         </section>
       </div>
