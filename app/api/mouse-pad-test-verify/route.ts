@@ -1,6 +1,7 @@
 
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
+import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
@@ -22,11 +23,16 @@ export async function POST(request: Request) {
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
+    const ownerEmail = process.env.KEEPSAKE_OWNER_EMAIL
+      ?.trim()
+      .toLowerCase();
+
     if (
       !secretKey?.startsWith("sk_test_") ||
       !supabaseUrl ||
       !anonKey ||
-      !serviceKey
+      !serviceKey ||
+      !ownerEmail
     ) {
       return reply(
         { error: "Test verification is not configured." },
@@ -65,6 +71,16 @@ export async function POST(request: Request) {
       );
     }
 
+    if (
+      !user.email_confirmed_at ||
+      user.email?.trim().toLowerCase() !== ownerEmail
+    ) {
+      return reply(
+        { error: "Keepsake ordering is not available yet." },
+        403
+      );
+    }
+
     const body = await request.json().catch(() => null);
 
     const sessionId =
@@ -94,16 +110,14 @@ export async function POST(request: Request) {
         ? session.payment_intent
         : null;
 
-    const metadata = session.metadata || {};
-    const paymentMetadata = payment?.metadata || {};
-
     if (
+      !payment ||
       session.livemode ||
-      payment?.livemode !== false ||
+      payment.livemode !== false ||
       session.mode !== "payment" ||
       session.status !== "complete" ||
       session.payment_status !== "paid" ||
-      payment?.status !== "succeeded" ||
+      payment.status !== "succeeded" ||
       session.amount_total !== 1499 ||
       payment.amount_received !== 1499 ||
       session.currency !== "usd" ||
@@ -114,6 +128,9 @@ export async function POST(request: Request) {
         400
       );
     }
+
+    const metadata = session.metadata || {};
+    const paymentMetadata = payment.metadata || {};
 
     if (
       session.client_reference_id !== user.id ||
@@ -135,6 +152,30 @@ export async function POST(request: Request) {
     ) {
       return reply(
         { error: "Invalid artwork identifier." },
+        400
+      );
+    }
+
+    const approvedHash =
+      metadata.approved_artwork_hash || "";
+
+    const approvedAt =
+      metadata.design_approved_at || "";
+
+    const approvalVersion =
+      metadata.approval_version || "";
+
+    const approvalTime = Date.parse(approvedAt);
+
+    if (
+      metadata.design_approved !== "true" ||
+      approvalVersion !== "1" ||
+      !/^[0-9a-f]{64}$/.test(approvedHash) ||
+      !Number.isFinite(approvalTime) ||
+      approvalTime > (session.created + 1) * 1000
+    ) {
+      return reply(
+        { error: "Design approval could not be verified." },
         400
       );
     }
@@ -179,6 +220,10 @@ export async function POST(request: Request) {
       artwork_id: artworkId,
       artwork_bucket: "customer-artwork",
       artwork_path: artworkPath,
+      design_approved: "true",
+      design_approved_at: approvedAt,
+      approved_artwork_hash: approvedHash,
+      approval_version: approvalVersion,
       test_order: "true",
       fulfillment: "disabled",
     };
@@ -193,20 +238,39 @@ export async function POST(request: Request) {
 
     if (!metadataMatches) {
       return reply(
-        { error: "Order information could not be verified." },
+        { error: "Order approval information could not be verified." },
         400
       );
     }
 
-    // Return an existing order instead of creating a duplicate.
     async function findExistingOrder() {
       return admin
         .from("orders")
         .select(
-          "id,buyer_id,is_test,stripe_payment_intent_id"
+          "id,buyer_id,is_test,stripe_payment_intent_id,artwork_path,design_approved_at,approved_artwork_hash,approval_version"
         )
         .eq("stripe_session_id", sessionId)
         .maybeSingle();
+    }
+
+    function existingOrderMatches(order: {
+      buyer_id: string;
+      is_test: boolean;
+      stripe_payment_intent_id: string;
+      artwork_path: string;
+      design_approved_at: string;
+      approved_artwork_hash: string;
+      approval_version: string;
+    }) {
+      return (
+        order.buyer_id === user!.id &&
+        order.is_test === true &&
+        order.stripe_payment_intent_id === payment!.id &&
+        order.artwork_path === artworkPath &&
+        Date.parse(order.design_approved_at) === approvalTime &&
+        order.approved_artwork_hash === approvedHash &&
+        order.approval_version === approvalVersion
+      );
     }
 
     const existing = await findExistingOrder();
@@ -216,11 +280,7 @@ export async function POST(request: Request) {
     }
 
     if (existing.data) {
-      if (
-        existing.data.buyer_id !== user!.id ||
-        existing.data.is_test !== true ||
-        existing.data.stripe_payment_intent_id !== payment!.id
-      ) {
+      if (!existingOrderMatches(existing.data)) {
         return reply(
           { error: "Order verification conflict." },
           409
@@ -231,6 +291,7 @@ export async function POST(request: Request) {
         success: true,
         testMode: true,
         paymentVerified: true,
+        designApprovalVerified: true,
         orderRecorded: true,
         alreadyRecorded: true,
         orderId: existing.data.id,
@@ -238,7 +299,6 @@ export async function POST(request: Request) {
       });
     }
 
-    // Verify the customer's private print artwork.
     const artworkResponse = await fetch(
       `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/authenticated/customer-artwork/${artworkPath}`,
       {
@@ -281,7 +341,18 @@ export async function POST(request: Request) {
       );
     }
 
-    // Record a sandbox order only.
+    const verifiedHash = createHash("sha256")
+      .update(artwork)
+      .digest("hex");
+
+    if (verifiedHash !== approvedHash) {
+      return reply(
+        { error: "Saved artwork does not match the approved design." },
+        409
+      );
+    }
+
+    // Record the verified sandbox order and design approval.
     const { data: order, error: orderError } =
       await admin
         .from("orders")
@@ -298,27 +369,28 @@ export async function POST(request: Request) {
           stripe_session_id: session.id,
           stripe_payment_intent_id: payment.id,
           artwork_path: artworkPath,
+          design_approved_at: approvedAt,
+          approved_artwork_hash: verifiedHash,
+          approval_version: approvalVersion,
           is_test: true,
           updated_at: new Date().toISOString(),
         })
         .select("id")
         .single();
 
-    // Handle simultaneous verification requests safely.
     if (orderError?.code === "23505") {
       const duplicate = await findExistingOrder();
 
       if (
         !duplicate.error &&
         duplicate.data &&
-        duplicate.data.buyer_id === user.id &&
-        duplicate.data.is_test === true &&
-        duplicate.data.stripe_payment_intent_id === payment.id
+        existingOrderMatches(duplicate.data)
       ) {
         return reply({
           success: true,
           testMode: true,
           paymentVerified: true,
+          designApprovalVerified: true,
           orderRecorded: true,
           alreadyRecorded: true,
           orderId: duplicate.data.id,
@@ -341,6 +413,8 @@ export async function POST(request: Request) {
       testMode: true,
       paymentVerified: true,
       artworkValid: true,
+      designApprovalVerified: true,
+      designApprovedAt: approvedAt,
       orderRecorded: true,
       alreadyRecorded: false,
       orderId: order.id,
