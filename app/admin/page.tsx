@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "../../lib/supabase";
 
 type Health = {
@@ -96,6 +96,40 @@ export default function AdminPage() {
   const [ordersError, setOrdersError] = useState("");
   const [filter, setFilter] = useState("all");
 
+  const [preview, setPreview] = useState<{ orderId: string; url: string } | null>(null);
+  const [previewLoading, setPreviewLoading] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState<{ orderId: string; message: string } | null>(null);
+
+  useEffect(() => {
+    return () => { if (preview) URL.revokeObjectURL(preview.url); };
+  }, [preview]);
+
+  async function viewArtwork(orderId: string) {
+    setPreview(null);
+    setPreviewError(null);
+    setPreviewLoading(orderId);
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) throw new Error("Please sign in to your owner account.");
+      const response = await fetch(`/api/admin/artwork?orderId=${encodeURIComponent(orderId)}`, {
+        headers: { Authorization: `Bearer ${data.session.access_token}` },
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        throw new Error(result?.error || "Artwork could not be loaded.");
+      }
+      if (!response.headers.get("content-type")?.startsWith("image/png")) {
+        throw new Error("Unexpected artwork format.");
+      }
+      setPreview({ orderId, url: URL.createObjectURL(await response.blob()) });
+    } catch (err) {
+      setPreviewError({ orderId, message: err instanceof Error ? err.message : "Artwork could not be loaded." });
+    } finally {
+      setPreviewLoading(null);
+    }
+  }
+
   async function checkConnection() {
     setLoading(true);
     setError("");
@@ -115,6 +149,8 @@ export default function AdminPage() {
   }
 
   async function loadOrders() {
+    setPreview(null);
+    setPreviewError(null);
     setOrdersLoading(true);
     setOrdersError("");
     setOrders([]);
@@ -202,7 +238,7 @@ export default function AdminPage() {
           }}>
             <button
               onClick={loadOrders}
-              disabled={ordersLoading}
+              disabled={ordersLoading || previewLoading !== null}
               style={buttonStyle}
             >
               {ordersLoading ? "Loading..." : "Load Orders"}
@@ -210,7 +246,8 @@ export default function AdminPage() {
 
             <select
               value={filter}
-              onChange={(e) => setFilter(e.target.value)}
+              onChange={(e) => { setPreview(null); setPreviewError(null); setFilter(e.target.value); }}
+              disabled={previewLoading !== null}
               aria-label="Filter orders"
               style={{
                 padding: 12,
@@ -292,6 +329,26 @@ export default function AdminPage() {
                       Fulfillment: {order.fulfillment_status || "not_submitted"}
                     </div>
 
+                    <hr />
+
+                    <strong>Approved Artwork</strong>
+                    <div style={{ margin: "12px 0" }}>
+                      <button style={buttonStyle}
+                        disabled={!order.design_approved_at || previewLoading !== null}
+                        onClick={() => viewArtwork(order.id)}>
+                        {previewLoading === order.id ? "Loading artwork..." : "View Approved Artwork"}
+                      </button>
+                    </div>
+                    {previewError?.orderId === order.id && (
+                      <p role="alert" style={{ color: "#A33" }}>{previewError.message}</p>
+                    )}
+                    {preview?.orderId === order.id && (
+                      <div style={{ marginBottom: 16 }}>
+                        <p style={{ color: "#426747" }}>Artwork matches recorded customer approval.</p>
+                        <img src={preview.url} alt="Approved customer print artwork" style={{ display: "block", width: "100%", height: "auto", border: "1px solid #DDD5CC", borderRadius: 8 }} />
+                        <button style={{ ...buttonStyle, marginTop: 12 }} onClick={() => setPreview(null)}>Close Preview</button>
+                      </div>
+                    )}
                     <hr />
 
                     <strong>Shipping Information</strong>
