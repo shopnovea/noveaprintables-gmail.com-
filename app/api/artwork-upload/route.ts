@@ -1,6 +1,7 @@
 
 import { NextResponse } from "next/server";
 import { randomUUID, timingSafeEqual } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,11 +30,43 @@ export async function POST(request: Request) {
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-    if (!supabaseUrl || !serviceKey) {
+    if (!supabaseUrl || !serviceKey || !anonKey) {
       return NextResponse.json(
         { error: "Storage is not configured." },
         { status: 503 }
+      );
+    }
+
+    // Verify the signed-in customer.
+    const authorization = request.headers.get("authorization") || "";
+
+    if (!authorization.startsWith("Bearer ")) {
+      return NextResponse.json(
+        { error: "Please sign in before saving your artwork." },
+        { status: 401 }
+      );
+    }
+
+    const accessToken = authorization.slice(7).trim();
+
+    const authClient = createClient(supabaseUrl, anonKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    });
+
+    const {
+      data: { user },
+      error: authError,
+    } = await authClient.auth.getUser(accessToken);
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: "Your session has expired. Please sign in again." },
+        { status: 401 }
       );
     }
 
@@ -104,7 +137,10 @@ export async function POST(request: Request) {
     }
 
     const artworkId = randomUUID();
-    const filePath = `test/mouse-pad/${artworkId}.png`;
+
+    // Store artwork under the verified customer's account.
+    const filePath =
+      `test/mouse-pad/${user.id}/${artworkId}.png`;
 
     const uploadUrl =
       `${supabaseUrl.replace(/\/$/, "")}` +
