@@ -120,12 +120,16 @@ export default function MousePadPage() {
   const [objects, setObjects] = useState<DesignObject[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [background, setBackground] = useState("#ffffff");
+  const [approval, setApproval] = useState<{ objects: DesignObject[]; background: string; owner: string | null } | null>(null);
+  const hasArtwork = objects.some(obj => obj.type === "photo" ? !!obj.src : !!obj.text?.trim());
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
   const [message, setMessage] = useState("");
   const [testingCheckout, setTestingCheckout] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
+  const approved = approval !== null && approval.objects === objects && approval.background === background && approval.owner === accountEmail;
+  useEffect(() => { setApproval(null); }, [objects, background, accountEmail]);
   const [accountReady, setAccountReady] = useState(false);
   const [verification, setVerification] = useState<{kind: "pending" | "success" | "error" | "cancelled"; text: string} | null>(null);
   const [verificationAttempt, setVerificationAttempt] = useState(0);
@@ -733,6 +737,7 @@ export default function MousePadPage() {
 
   async function startTestCheckout() {
     if (testingCheckout) return;
+    if (!approved) { setCheckoutError("Please confirm your finished design first."); return; }
     if (!objects.some(obj => obj.type === "photo" ? !!obj.src : !!obj.text?.trim())) {
       setCheckoutError("Please add artwork or text before checkout.");
       return;
@@ -1421,6 +1426,16 @@ export default function MousePadPage() {
             </div>
           </details>
 
+          <section className="approval-panel">
+            <h2>Confirm Your Design</h2>
+            <p>Review the finished preview, including spelling, artwork placement, colors, image quality and product size.</p>
+            <label className="approval-label">
+              <input type="checkbox" checked={approved} disabled={!hasArtwork || testingCheckout || importing} onChange={e => setApproval(e.target.checked ? { objects, background, owner: accountEmail } : null)} />
+              <span>I have reviewed my design and confirm that everything is correct and ready for printing.</span>
+            </label>
+            <p className="note">Changes to your design require a new confirmation.</p>
+            {approved && <p className="success" role="status">Design confirmed.</p>}
+          </section>
           <button className="checkout" disabled>
             Ordering Coming Soon
           </button>
@@ -1437,8 +1452,8 @@ export default function MousePadPage() {
                 <a href="/my-designs" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account"}</a>
                 {!accountEmail && " (opens in a new tab so your artwork stays here)"}
               </p>
-              <button className="primary" disabled={testingCheckout || !accountReady || !accountEmail} onClick={startTestCheckout}>
-                {testingCheckout ? "Saving Artwork / Opening Stripe..." : "Test Checkout"}
+              <button className="primary" disabled={testingCheckout || importing || !accountReady || !accountEmail || !approved} onClick={startTestCheckout}>
+                {testingCheckout ? "Saving Artwork / Opening Stripe..." : "Confirm Design & Continue to Checkout"}
               </button>
               {checkoutError && <p className="error" role="alert">{checkoutError}</p>}
               <p className="note">Payment verification and order recording are being updated.</p>
@@ -1815,6 +1830,9 @@ export default function MousePadPage() {
           font-weight: 600;
         }
 
+        .approval-panel { border: 1px solid #d7d0c8; border-radius: 12px; padding: 16px; margin-top: 18px; background: #fcf5eb; }
+        .approval-label { display: flex; align-items: flex-start; gap: 10px; line-height: 1.5; }
+        .approval-label input { flex: 0 0 auto; margin-top: 4px; width: 18px; height: 18px; }
         .checkout {
           background: #dce5d5;
           width: 100%;
