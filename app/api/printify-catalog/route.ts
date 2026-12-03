@@ -9,20 +9,16 @@ export async function GET() {
   if (!token) {
     return NextResponse.json(
       { error: "Printify is not configured." },
-      { status: 500 }
+      { status: 503 }
     );
   }
 
-  const blueprintId = 608;
-  const providerId = 28;
-
   try {
     const response = await fetch(
-      `https://api.printify.com/v1/catalog/blueprints/${blueprintId}/print_providers/${providerId}/variants.json`,
+      "https://api.printify.com/v1/shops.json",
       {
         headers: {
           Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
         },
         cache: "no-store",
       }
@@ -30,23 +26,26 @@ export async function GET() {
 
     if (!response.ok) {
       return NextResponse.json(
-        {
-          error: "Unable to retrieve product variants.",
-          status: response.status,
-        },
+        { error: "Unable to retrieve stores." },
         { status: 502 }
       );
     }
 
-    const data = await response.json();
+    const stores = await response.json();
 
     return NextResponse.json({
       connected: true,
-      product: "Mouse Pad (Rectangle)",
-      blueprintId,
-      provider: "District Photo",
-      providerId,
-      variants: data.variants,
+      stores: stores.map(
+        (store: {
+          id: number;
+          title: string;
+          sales_channel: string;
+        }) => ({
+          id: store.id,
+          title: store.title,
+          salesChannel: store.sales_channel,
+        })
+      ),
     });
   } catch {
     return NextResponse.json(
