@@ -127,6 +127,45 @@ export default function MousePadPage() {
   const [checkoutError, setCheckoutError] = useState("");
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const [accountReady, setAccountReady] = useState(false);
+  const [verification, setVerification] = useState<{kind: "pending" | "success" | "error" | "cancelled"; text: string} | null>(null);
+  const [verificationAttempt, setVerificationAttempt] = useState(0);
+  useEffect(() => {
+    if (!accountReady) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("test_checkout") === "cancelled") {
+      setVerification({kind: "cancelled", text: "Test checkout cancelled. No order was recorded by this page."});
+      return;
+    }
+    if (params.get("test_checkout") !== "success") return;
+    const sessionId = params.get("session_id");
+    if (!sessionId) {
+      setVerification({kind: "error", text: "Missing test checkout session."});
+      return;
+    }
+    let cancelled = false;
+    setVerification({kind: "pending", text: "Verifying your sandbox payment..."});
+    void (async () => {
+      try {
+        const {data: {session}, error} = await supabase.auth.getSession();
+        if (error || !session?.access_token) throw new Error("Sign in to the same account through My Designs, then retry verification.");
+        const response = await fetch("/api/mouse-pad-test-verify", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", Authorization: `Bearer ${session.access_token}`},
+          body: JSON.stringify({sessionId}),
+          cache: "no-store",
+        });
+        const result = await response.json();
+        if (!response.ok || result.success !== true || result.testMode !== true || result.paymentVerified !== true || result.orderRecorded !== true || result.fulfillmentEnabled !== false) {
+          throw new Error(result.error || "Test order verification failed.");
+        }
+        if (!cancelled) setVerification({kind: "success", text: `Sandbox payment verified. Test order recorded: ${result.orderId}. No production order was placed.`});
+      } catch (err) {
+        if (!cancelled) setVerification({kind: "error", text: err instanceof Error ? err.message : "Unable to verify test order."});
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [accountReady, accountEmail, verificationAttempt]);
+
   const [accountId, setAccountId] = useState<string | null>(null);
   const [savedDesigns, setSavedDesigns] = useState<{id: string; title: string; thumbnail: string | null}[]>([]);
   const [designsLoading, setDesignsLoading] = useState(false);
@@ -796,6 +835,15 @@ export default function MousePadPage() {
       </Link>
 
       <h1>Personalized Mouse Pad</h1>
+      {verification && (
+        <section style={{maxWidth: 850, margin: "16px auto", padding: 20, background: "white", border: "1px solid #d7d0c8", borderRadius: 12, textAlign: "center"}}>
+          <strong>Sandbox Order Confirmation</strong>
+          <p role="status" className={verification.kind === "error" ? "error" : verification.kind === "success" ? "success" : "note"}>{verification.text}</p>
+          {verification.kind === "error" && <><p><a href="/my-designs" target="_blank" rel="noopener noreferrer">My Designs / Sign In</a></p><button onClick={() => setVerificationAttempt(n => n + 1)}>Retry Verification</button></>}
+          {verification.kind === "success" && <p className="note">Test orders are hidden from regular My Orders. No real charge or fulfillment.</p>}
+        </section>
+      )}
+
 
       <p className="intro">
         Make it yours with photos, artwork, names and
