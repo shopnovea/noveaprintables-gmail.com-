@@ -3,10 +3,25 @@ import "server-only";
 
 export type KeepsakeMode = "disabled" | "test" | "live";
 
+export type FulfillmentMode =
+  | "disabled"
+  | "manual"
+  | "automatic";
+
 export function getKeepsakeMode(): KeepsakeMode {
   const mode = process.env.KEEPSAKE_ORDER_MODE;
 
   if (mode === "test" || mode === "live") {
+    return mode;
+  }
+
+  return "disabled";
+}
+
+export function getFulfillmentMode(): FulfillmentMode {
+  const mode = process.env.keepsake_fulfillment_mode;
+
+  if (mode === "manual" || mode === "automatic") {
     return mode;
   }
 
