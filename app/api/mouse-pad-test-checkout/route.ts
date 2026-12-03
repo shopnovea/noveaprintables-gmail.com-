@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { timingSafeEqual } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,10 +26,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const suppliedPassword =
-      request.headers.get("x-test-password") || "";
+    const supplied = Buffer.from(
+      request.headers.get("x-test-password") || ""
+    );
 
-    const supplied = Buffer.from(suppliedPassword);
     const expected = Buffer.from(testPassword);
 
     if (
@@ -38,6 +39,107 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "Unauthorized." },
         { status: 401 }
+      );
+    }
+
+    const supabaseUrl =
+      process.env.NEXT_PUBLIC_SUPABASE_URL;
+
+    const serviceKey =
+      process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    const anonKey =
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    if (!supabaseUrl || !serviceKey || !anonKey) {
+      return NextResponse.json(
+        { error: "Customer storage is not configured." },
+        { status: 503 }
+      );
+    }
+
+    // Verify the signed-in customer.
+    const authorization =
+      request.headers.get("authorization") || "";
+
+    if (!authorization.startsWith("Bearer ")) {
+      return NextResponse.json(
+        { error: "Please sign in before checkout." },
+        { status: 401 }
+      );
+    }
+
+    const authClient = createClient(
+      supabaseUrl,
+      anonKey,
+      {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+        },
+      }
+    );
+
+    const {
+      data: { user },
+      error: authError,
+    } = await authClient.auth.getUser(
+      authorization.slice(7).trim()
+    );
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: "Your session has expired. Please sign in again." },
+        { status: 401 }
+      );
+    }
+
+    const admin = createClient(
+      supabaseUrl,
+      serviceKey,
+      {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+        },
+      }
+    );
+
+    // Confirm the customer has a database profile.
+    const { data: profile, error: profileError } =
+      await admin
+        .from("profiles")
+        .select("id")
+        .eq("id", user.id)
+        .single();
+
+    if (profileError || !profile) {
+      return NextResponse.json(
+        { error: "Customer profile could not be verified." },
+        { status: 400 }
+      );
+    }
+
+    // Retrieve the registered mouse pad product.
+    const productId =
+      "7967c4b3-75ce-47a5-b21d-263c6298d794";
+
+    const { data: product, error: productError } =
+      await admin
+        .from("products")
+        .select("id, seller_id, title, price, status")
+        .eq("id", productId)
+        .single();
+
+    if (
+      productError ||
+      !product ||
+      product.status !== "draft" ||
+      Number(product.price) !== 14.99
+    ) {
+      return NextResponse.json(
+        { error: "Test product could not be verified." },
+        { status: 503 }
       );
     }
 
@@ -56,21 +158,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const supabaseUrl =
-      process.env.NEXT_PUBLIC_SUPABASE_URL;
-
-    const serviceKey =
-      process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-    if (!supabaseUrl || !serviceKey) {
-      return NextResponse.json(
-        { error: "Artwork storage is not configured." },
-        { status: 503 }
-      );
-    }
-
+    // Only retrieve artwork belonging to this customer.
     const filePath =
-      `test/mouse-pad/${artworkId}.png`;
+      `test/mouse-pad/${user.id}/${artworkId}.png`;
 
     const artworkUrl =
       `${supabaseUrl.replace(/\/$/, "")}` +
@@ -115,10 +205,12 @@ export async function POST(request: Request) {
     }
 
     const stripe = new Stripe(secretKey);
-
     const baseUrl = "https://noveaodelis.com";
 
     const metadata = {
+      buyer_id: user.id,
+      seller_id: product.seller_id,
+      product_id: product.id,
       product: "mouse-pad",
       blueprint_id: "608",
       provider_id: "28",
@@ -135,14 +227,16 @@ export async function POST(request: Request) {
 
       payment_method_types: ["card"],
 
-      client_reference_id: artworkId,
+      customer_email: user.email,
+
+      client_reference_id: user.id,
 
       line_items: [
         {
           price_data: {
             currency: "usd",
             product_data: {
-              name: "NOVÉA Personalized Mouse Pad",
+              name: product.title,
               description:
                 "9 × 8 inch rectangular mouse pad. Free US shipping. TEST ORDER ONLY.",
             },
