@@ -1,4 +1,3 @@
-
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { createHash } from "node:crypto";
@@ -7,7 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const PRODUCT_ID = "7967c4b3-75ce-47a5-b21d-263c6298d794";
+import { KEEPSAKE_PRODUCTS } from "../../../lib/keepsake-config";
 
 function reply(data: object, status = 200) {
   return NextResponse.json(data, { status });
@@ -15,9 +14,6 @@ function reply(data: object, status = 200) {
 
 export async function POST(request: Request) {
   try {
-    const stripeKey = process.env.STRIPE_TEST_SECRET_KEY;
-    const webhookSecret =
-      process.env.KEEPSAKE_TEST_WEBHOOK_SECRET;
 
     const supabaseUrl =
       process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -26,8 +22,6 @@ export async function POST(request: Request) {
       process.env.SUPABASE_SERVICE_ROLE_KEY;
 
     if (
-      !stripeKey?.startsWith("sk_test_") ||
-      !webhookSecret ||
       !supabaseUrl ||
       !serviceKey
     ) {
@@ -36,8 +30,6 @@ export async function POST(request: Request) {
         503
       );
     }
-
-    const stripe = new Stripe(stripeKey);
 
     const signature =
       request.headers.get("stripe-signature");
@@ -51,27 +43,29 @@ export async function POST(request: Request) {
 
     const rawBody = await request.text();
 
-    let event: Stripe.Event;
-
-    try {
-      event = stripe.webhooks.constructEvent(
-        rawBody,
-        signature,
-        webhookSecret
-      );
-    } catch {
-      return reply(
-        { error: "Invalid webhook signature." },
-        400
-      );
+    // Select the environment by verified signature, not untrusted JSON.
+    const environments = [
+      { testMode: true, key: process.env.STRIPE_TEST_SECRET_KEY,
+        secret: process.env.KEEPSAKE_TEST_WEBHOOK_SECRET },
+      { testMode: false, key: process.env.STRIPE_SECRET_KEY,
+        secret: process.env.KEEPSAKE_LIVE_WEBHOOK_SECRET },
+    ];
+    let verified: { event: Stripe.Event; stripe: Stripe; testMode: boolean } | null = null;
+    let configured = false;
+    for (const env of environments) {
+      if (!env.key?.startsWith(env.testMode ? "sk_test_" : "sk_live_") ||
+          !env.secret?.startsWith("whsec_")) continue;
+      configured = true;
+      const client = new Stripe(env.key);
+      try {
+        const candidate = client.webhooks.constructEvent(rawBody, signature, env.secret);
+        if (candidate.livemode !== !env.testMode) continue;
+        verified = { event: candidate, stripe: client, testMode: env.testMode };
+        break;
+      } catch { /* Try the other configured signing secret. */ }
     }
-
-    if (event.livemode) {
-      return reply(
-        { error: "Live keepsake orders are disabled." },
-        400
-      );
-    }
+    if (!verified) return reply({ error: configured ? "Invalid webhook signature." : "Keepsake webhook is not configured." }, configured ? 400 : 503);
+    const { event, stripe, testMode } = verified;
 
     if (
       event.type !== "checkout.session.completed" &&
@@ -86,12 +80,13 @@ export async function POST(request: Request) {
     const eventSession =
       event.data.object as Stripe.Checkout.Session;
 
-    if (eventSession.metadata?.product !== "mouse-pad") {
-      return reply({
-        received: true,
-        ignored: true,
-      });
+    const requestedProduct = eventSession.metadata?.product || "";
+    if (!Object.prototype.hasOwnProperty.call(KEEPSAKE_PRODUCTS, requestedProduct)) {
+      return reply({ received: true, ignored: true });
     }
+    const productType = requestedProduct as keyof typeof KEEPSAKE_PRODUCTS;
+    const config = KEEPSAKE_PRODUCTS[productType];
+    const PRODUCT_ID = config.productId;
 
     const session =
       await stripe.checkout.sessions.retrieve(
@@ -116,16 +111,16 @@ export async function POST(request: Request) {
 
     if (
       !payment ||
-      session.livemode ||
-      payment.livemode ||
+      session.livemode !== !testMode ||
+      payment.livemode !== !testMode ||
       session.mode !== "payment" ||
       session.status !== "complete" ||
       session.payment_status !== "paid" ||
       payment.status !== "succeeded" ||
-      session.amount_total !== 1499 ||
-      payment.amount_received !== 1499 ||
-      session.currency !== "usd" ||
-      payment.currency !== "usd"
+      session.amount_total !== config.priceCents * config.quantity + config.shippingCents ||
+      payment.amount_received !== config.priceCents * config.quantity + config.shippingCents ||
+      session.currency !== config.currency ||
+      payment.currency !== config.currency
     ) {
       return reply(
         { error: "Payment verification failed." },
@@ -153,7 +148,7 @@ export async function POST(request: Request) {
       !uuidPattern.test(artworkId) ||
       session.client_reference_id !== buyerId ||
       metadata.design_approved !== "true" ||
-      metadata.approval_version !== "1" ||
+      metadata.approval_version !== config.approvalVersion ||
       !/^[0-9a-f]{64}$/.test(approvedHash) ||
       !Number.isFinite(approvalTime) ||
       approvalTime > (session.created + 1) * 1000
@@ -185,8 +180,7 @@ export async function POST(request: Request) {
     if (
       productError ||
       !product ||
-      product.status !== "draft" ||
-      Number(product.price) !== 14.99
+      !product.seller_id
     ) {
       return reply(
         { error: "Product verification failed." },
@@ -195,26 +189,38 @@ export async function POST(request: Request) {
     }
 
     const artworkPath =
-      `test/mouse-pad/${buyerId}/${artworkId}.png`;
+      `${testMode ? "test" : "live"}/${productType}/${buyerId}/${artworkId}.png`;
 
     const requiredMetadata = {
       buyer_id: buyerId,
       seller_id: product.seller_id,
       product_id: PRODUCT_ID,
-      product: "mouse-pad",
-      blueprint_id: "608",
-      provider_id: "28",
-      variant_id: "71923",
+      product: productType,
+      blueprint_id: String(config.blueprintId),
+      provider_id: String(config.providerId),
+      variant_id: String(config.variantId),
       artwork_id: artworkId,
       artwork_bucket: "customer-artwork",
       artwork_path: artworkPath,
       design_approved: "true",
       design_approved_at: approvedAt,
       approved_artwork_hash: approvedHash,
-      approval_version: "1",
-      test_order: "true",
+      approval_version: config.approvalVersion,
+      test_order: String(testMode),
       fulfillment: "disabled",
     };
+
+    const modeMetadata = {
+      order_mode: testMode ? "test" : "live",
+      price_cents: String(config.priceCents),
+      shipping_cents: String(config.shippingCents),
+      quantity: String(config.quantity),
+      currency: config.currency,
+    };
+    if ((!testMode || Object.keys(modeMetadata).some(key => key in metadata || key in paymentMetadata)) &&
+        !Object.entries(modeMetadata).every(([key, value]) => metadata[key] === value && paymentMetadata[key] === value)) {
+      return reply({ error: "Order pricing verification failed." }, 400);
+    }
 
     const metadataMatches = Object.entries(
       requiredMetadata
@@ -254,12 +260,12 @@ export async function POST(request: Request) {
     }) {
       return (
         order.buyer_id === buyerId &&
-        order.is_test === true &&
+        order.is_test === testMode &&
         order.stripe_payment_intent_id === paymentId &&
         order.artwork_path === artworkPath &&
         Date.parse(order.design_approved_at) === approvalTime &&
         order.approved_artwork_hash === approvedHash &&
-        order.approval_version === "1"
+        order.approval_version === config.approvalVersion
       );
     }
 
@@ -316,8 +322,8 @@ export async function POST(request: Request) {
       artwork.length > 4 * 1024 * 1024 ||
       !artwork.subarray(0, 8).equals(pngSignature) ||
       artwork.toString("ascii", 12, 16) !== "IHDR" ||
-      artwork.readUInt32BE(16) !== 2925 ||
-      artwork.readUInt32BE(20) !== 2502
+      artwork.readUInt32BE(16) !== config.printWidth ||
+      artwork.readUInt32BE(20) !== config.printHeight
     ) {
       return reply(
         { error: "Invalid print artwork." },
@@ -336,6 +342,13 @@ export async function POST(request: Request) {
       );
     }
 
+    // Do not acknowledge unrecorded live payments until shipping storage is ready.
+    // A non-2xx response allows Stripe to retry and alerts operators to failure.
+    if (!testMode) {
+      console.error("Live keepsake payment requires order recording:", session.id);
+      return reply({ error: "Live order recording is not configured." }, 503);
+    }
+
     const { data: order, error: orderError } =
       await admin
         .from("orders")
@@ -344,18 +357,18 @@ export async function POST(request: Request) {
           seller_id: product.seller_id,
           product_id: PRODUCT_ID,
           product_name: product.title,
-          quantity: 1,
-          item_price: 14.99,
+          quantity: config.quantity,
+          item_price: config.priceCents / 100,
           commission: 0,
-          shipping_amount: 0,
+          shipping_amount: config.shippingCents / 100,
           status: "test_paid",
           stripe_session_id: session.id,
           stripe_payment_intent_id: paymentId,
           artwork_path: artworkPath,
           design_approved_at: approvedAt,
           approved_artwork_hash: verifiedHash,
-          approval_version: "1",
-          is_test: true,
+          approval_version: config.approvalVersion,
+          is_test: testMode,
           updated_at: new Date().toISOString(),
         })
         .select("id")
