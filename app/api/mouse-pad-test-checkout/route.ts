@@ -332,6 +332,10 @@ export async function POST(request: Request) {
         },
       ],
 
+      phone_number_collection: {
+        enabled: true,
+      },
+
       shipping_address_collection: {
         allowed_countries: ["US"],
       },
