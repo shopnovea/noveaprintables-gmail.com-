@@ -1,7 +1,7 @@
 
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
-import { timingSafeEqual } from "node:crypto";
+import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
@@ -10,7 +10,10 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   try {
     const secretKey = process.env.STRIPE_TEST_SECRET_KEY;
-    const testPassword = process.env.MOUSE_PAD_TEST_PASSWORD;
+
+    const ownerEmail = process.env.KEEPSAKE_OWNER_EMAIL
+      ?.trim()
+      .toLowerCase();
 
     if (!secretKey || !secretKey.startsWith("sk_test_")) {
       return NextResponse.json(
@@ -19,26 +22,10 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!testPassword) {
+    if (!ownerEmail) {
       return NextResponse.json(
-        { error: "Private test checkout is disabled." },
+        { error: "Keepsake checkout is disabled." },
         { status: 503 }
-      );
-    }
-
-    const supplied = Buffer.from(
-      request.headers.get("x-test-password") || ""
-    );
-
-    const expected = Buffer.from(testPassword);
-
-    if (
-      supplied.length !== expected.length ||
-      !timingSafeEqual(supplied, expected)
-    ) {
-      return NextResponse.json(
-        { error: "Unauthorized." },
-        { status: 401 }
       );
     }
 
@@ -58,7 +45,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Verify the signed-in customer.
     const authorization =
       request.headers.get("authorization") || "";
 
@@ -94,6 +80,53 @@ export async function POST(request: Request) {
       );
     }
 
+    if (
+      !user.email_confirmed_at ||
+      user.email?.trim().toLowerCase() !== ownerEmail
+    ) {
+      return NextResponse.json(
+        { error: "Keepsake ordering is not available yet." },
+        { status: 403 }
+      );
+    }
+
+    const body = await request.json().catch(() => null);
+
+    const artworkId = body?.artworkId;
+    const approvedArtworkHash = body?.artworkHash;
+
+    if (
+      body?.designApproved !== true ||
+      body?.approvalVersion !== "1"
+    ) {
+      return NextResponse.json(
+        { error: "Please review and approve your design before checkout." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      typeof artworkId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        artworkId
+      )
+    ) {
+      return NextResponse.json(
+        { error: "A valid saved artwork is required." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      typeof approvedArtworkHash !== "string" ||
+      !/^[0-9a-f]{64}$/.test(approvedArtworkHash)
+    ) {
+      return NextResponse.json(
+        { error: "Artwork approval could not be verified." },
+        { status: 400 }
+      );
+    }
+
     const admin = createClient(
       supabaseUrl,
       serviceKey,
@@ -105,7 +138,6 @@ export async function POST(request: Request) {
       }
     );
 
-    // Confirm the customer has a database profile.
     const { data: profile, error: profileError } =
       await admin
         .from("profiles")
@@ -120,7 +152,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Retrieve the registered mouse pad product.
     const productId =
       "7967c4b3-75ce-47a5-b21d-263c6298d794";
 
@@ -143,22 +174,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json().catch(() => null);
-    const artworkId = body?.artworkId;
-
-    if (
-      typeof artworkId !== "string" ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-        artworkId
-      )
-    ) {
-      return NextResponse.json(
-        { error: "A valid saved artwork is required." },
-        { status: 400 }
-      );
-    }
-
-    // Only retrieve artwork belonging to this customer.
     const filePath =
       `test/mouse-pad/${user.id}/${artworkId}.png`;
 
@@ -204,6 +219,19 @@ export async function POST(request: Request) {
       );
     }
 
+    const verifiedArtworkHash = createHash("sha256")
+      .update(artwork)
+      .digest("hex");
+
+    if (verifiedArtworkHash !== approvedArtworkHash) {
+      return NextResponse.json(
+        { error: "Your artwork has changed. Please review and approve it again." },
+        { status: 409 }
+      );
+    }
+
+    const designApprovedAt = new Date().toISOString();
+
     const stripe = new Stripe(secretKey);
     const baseUrl = "https://noveaodelis.com";
 
@@ -218,6 +246,10 @@ export async function POST(request: Request) {
       artwork_id: artworkId,
       artwork_bucket: "customer-artwork",
       artwork_path: filePath,
+      design_approved: "true",
+      design_approved_at: designApprovedAt,
+      approved_artwork_hash: verifiedArtworkHash,
+      approval_version: "1",
       test_order: "true",
       fulfillment: "disabled",
     };
@@ -280,6 +312,8 @@ export async function POST(request: Request) {
       success: true,
       testMode: true,
       artworkId,
+      designApprovedAt,
+      artworkHash: verifiedArtworkHash,
       url: session.url,
     });
 
