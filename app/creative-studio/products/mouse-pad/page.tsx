@@ -364,7 +364,7 @@ export default function MousePadPage() {
       if (accountRef.current !== owner) return;
       const src = out.toDataURL("image/png");
       const objectId = nextId.current++;
-      const photo: DesignObject = { id: objectId, type: "photo", src, x: 50, y: 50, scale: 100, rotation: 0, font: "Arial", color: "#222222", bold: false, italic: false, fit: "contain" };
+      const photo: DesignObject = { id: objectId, type: "photo", src, x: 50, y: 50, scale: 100, rotation: 0, font: "Arial", color: "#222222", bold: false, italic: false, fit: "cover" };
       setObjects(previous => [photo, ...previous]);
       selectObject(objectId);
       setError(""); setMessage("Saved artwork added to your mouse pad.");
@@ -399,13 +399,13 @@ export default function MousePadPage() {
       src,
       x: 50,
       y: 50,
-      scale: 80,
+      scale: 100,
       rotation: 0,
       font: "Arial",
       color: "#222222",
       bold: false,
       italic: false,
-      fit: "contain",
+      fit: "cover",
     };
 
     setObjects((previous) => [
