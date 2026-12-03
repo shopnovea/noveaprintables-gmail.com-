@@ -1,6 +1,6 @@
 
 import { NextResponse } from "next/server";
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
@@ -8,23 +8,14 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
-    const password = process.env.MOUSE_PAD_TEST_PASSWORD;
-    const supplied = request.headers.get("x-test-password") || "";
+    const ownerEmail = process.env.KEEPSAKE_OWNER_EMAIL
+      ?.trim()
+      .toLowerCase();
 
-    if (!password) {
+    if (!ownerEmail) {
       return NextResponse.json(
-        { error: "Artwork testing is disabled." },
+        { error: "Keepsake testing is disabled." },
         { status: 503 }
-      );
-    }
-
-    const a = Buffer.from(supplied);
-    const b = Buffer.from(password);
-
-    if (a.length !== b.length || !timingSafeEqual(a, b)) {
-      return NextResponse.json(
-        { error: "Unauthorized." },
-        { status: 401 }
       );
     }
 
@@ -39,8 +30,8 @@ export async function POST(request: Request) {
       );
     }
 
-    // Verify the signed-in customer.
-    const authorization = request.headers.get("authorization") || "";
+    const authorization =
+      request.headers.get("authorization") || "";
 
     if (!authorization.startsWith("Bearer ")) {
       return NextResponse.json(
@@ -67,6 +58,16 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "Your session has expired. Please sign in again." },
         { status: 401 }
+      );
+    }
+
+    if (
+      !user.email_confirmed_at ||
+      user.email?.trim().toLowerCase() !== ownerEmail
+    ) {
+      return NextResponse.json(
+        { error: "Keepsake ordering is not available yet." },
+        { status: 403 }
       );
     }
 
@@ -138,7 +139,10 @@ export async function POST(request: Request) {
 
     const artworkId = randomUUID();
 
-    // Store artwork under the verified customer's account.
+    const artworkHash = createHash("sha256")
+      .update(buffer)
+      .digest("hex");
+
     const filePath =
       `test/mouse-pad/${user.id}/${artworkId}.png`;
 
@@ -174,6 +178,7 @@ export async function POST(request: Request) {
       success: true,
       testMode: true,
       artworkId,
+      artworkHash,
       filePath,
       width,
       height,
