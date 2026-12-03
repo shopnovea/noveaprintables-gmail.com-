@@ -24,6 +24,13 @@ type DesignObject = {
   bold: boolean;
   italic: boolean;
   fit: "cover" | "contain";
+  aspect?: number;
+  flipX?: boolean;
+  flipY?: boolean;
+  textWidthRatio?: number;
+  align?: "left" | "center" | "right";
+  outline?: boolean;
+  shadow?: boolean;
 };
 
 type DragState = {
@@ -330,44 +337,52 @@ export default function MousePadPage() {
       const d = data.design_data;
       if (!d || d.version !== 1 || !Array.isArray(d.items) || !Number.isInteger(d.w) || !Number.isInteger(d.h) || d.w < 1 || d.h < 1 || d.w > 1200 || d.h > 1200 || typeof d.ink !== "string") throw new Error("Unsupported saved design.");
       await document.fonts.ready;
-      const out = document.createElement("canvas");
-      out.width = d.w; out.height = d.h;
-      const c = out.getContext("2d");
-      if (!c) throw new Error("Unable to render saved artwork.");
-      if (!d.transparent) { c.fillStyle = d.bg; c.fillRect(0, 0, d.w, d.h); }
+      const factor = Math.max(PRINT_WIDTH / d.w, PRINT_HEIGHT / d.h);
+      const layers: DesignObject[] = [];
+      function photo(src: string, x: number, y: number, w: number, h: number, rotation = 0, flipX = false, flipY = false) {
+        layers.push({ id: nextId.current++, type: "photo", src,
+          x: 50 + (x-d.w/2)*factor/PRINT_WIDTH*100,
+          y: 50 + (y-d.h/2)*factor/PRINT_HEIGHT*100,
+          scale: w*factor/PRINT_WIDTH*100, aspect: w/h, rotation,
+          font: "Arial", color: "#222222", bold: false, italic: false, fit: "cover", flipX, flipY });
+      }
       if (d.backImage) {
         const im = await loadImage(d.backImage);
-        const scale = Math.max(d.w / im.width, d.h / im.height);
-        c.drawImage(im, (d.w-im.width*scale)/2, (d.h-im.height*scale)/2, im.width*scale, im.height*scale);
+        const k = Math.max(d.w/im.width, d.h/im.height);
+        photo(d.backImage, d.w/2, d.h/2, im.width*k, im.height*k);
       }
       const ink = await loadImage(d.ink);
+      const inkCanvas = document.createElement("canvas");
+      inkCanvas.width = d.w; inkCanvas.height = d.h;
+      const inkCtx = inkCanvas.getContext("2d");
+      if (!inkCtx) throw new Error("Unable to read drawing.");
+      inkCtx.drawImage(ink, 0, 0);
+      const pixels = inkCtx.getImageData(0, 0, d.w, d.h).data;
+      let hasInk = false;
+      for (let j=3; j<pixels.length; j+=4) { if (pixels[j]) { hasInk=true; break; } }
       let drawn = false;
+      function addInk() { if (!drawn && hasInk) photo(d.ink, d.w/2, d.h/2, d.w, d.h); drawn = true; }
       for (const i of d.items) {
-        if (!i.background && !drawn) { c.drawImage(ink, 0, 0); drawn = true; }
-        c.save(); c.translate(i.x, i.y); c.rotate(i.angle * Math.PI / 180);
+        if (!i.background) addInk();
         if (i.kind === "photo") {
-          const im = await loadImage(i.src);
-          c.scale(i.flipX ? -1 : 1, i.flipY ? -1 : 1);
-          c.drawImage(im, -i.w/2, -i.h/2, i.w, i.h);
-        } else {
-          c.fillStyle = i.color;
-          c.font = `${i.italic ? "italic " : ""}${i.bold ? "bold " : ""}${i.h*.8}px ${i.font}`;
-          c.textAlign = i.align || "center"; c.textBaseline = "middle";
-          const tx = i.align === "left" ? -i.w/2+4 : i.align === "right" ? i.w/2-4 : 0;
-          if (i.shadow) { c.shadowColor = "rgba(0,0,0,.55)"; c.shadowBlur = 5; c.shadowOffsetX = 4; c.shadowOffsetY = 4; }
-          if (i.outline) { c.strokeStyle = i.color.toLowerCase() === "#000000" ? "white" : "black"; c.lineWidth = 3; c.strokeText(i.text, tx, 0, i.w-8); }
-          c.fillText(i.text, tx, 0, i.w-8);
+          await loadImage(i.src);
+          photo(i.src, i.x, i.y, i.w, i.h, i.angle, !!i.flipX, !!i.flipY);
+        } else if (i.kind === "text") {
+          layers.push({ id: nextId.current++, type: "text", text: i.text,
+            x: 50+(i.x-d.w/2)*factor/PRINT_WIDTH*100,
+            y: 50+(i.y-d.h/2)*factor/PRINT_HEIGHT*100,
+            scale: i.h*.8*factor/PRINT_WIDTH*100, rotation: i.angle,
+            font: i.font, color: i.color, bold: !!i.bold, italic: !!i.italic,
+            fit: "contain", textWidthRatio: i.w/(i.h*.8), align: i.align || "center", outline: !!i.outline, shadow: !!i.shadow });
         }
-        c.restore();
       }
-      if (!drawn) c.drawImage(ink, 0, 0);
+      addInk();
       if (accountRef.current !== owner) return;
-      const src = out.toDataURL("image/png");
-      const objectId = nextId.current++;
-      const photo: DesignObject = { id: objectId, type: "photo", src, x: 50, y: 50, scale: 100, rotation: 0, font: "Arial", color: "#222222", bold: false, italic: false, fit: "cover" };
-      setObjects(previous => [photo, ...previous]);
-      selectObject(objectId);
-      setError(""); setMessage("Saved artwork added to your mouse pad.");
+      if (objects.length && !window.confirm("Replace the current mouse pad design with this saved design?")) return;
+      setBackground(!d.transparent && /^#[0-9a-f]{6}$/i.test(d.bg) ? d.bg : "#ffffff");
+      setObjects(layers);
+      setSelected(null);
+      setError(""); setMessage("Saved design imported as editable layers.");
     } catch (err) {
       if (accountRef.current === owner) setDesignsError(err instanceof Error ? err.message : "Unable to import artwork.");
     } finally { setImporting(false); }
@@ -647,7 +662,7 @@ export default function MousePadPage() {
         const boxWidth =
           (obj.scale / 100) * PRINT_WIDTH;
 
-        const boxHeight = boxWidth / RATIO;
+        const boxHeight = boxWidth / (obj.aspect || RATIO);
 
         const imageRatio =
           obj.fit === "cover"
@@ -677,6 +692,7 @@ export default function MousePadPage() {
 
         ctx.clip();
 
+        ctx.scale(obj.flipX ? -1 : 1, obj.flipY ? -1 : 1);
         ctx.drawImage(
           image,
           -imageWidth / 2,
@@ -699,6 +715,16 @@ export default function MousePadPage() {
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
 
+        if (obj.textWidthRatio) {
+          const width = fontSize * obj.textWidthRatio;
+          ctx.textAlign = obj.align || "center";
+          const tx = obj.align === "left" ? -width/2 : obj.align === "right" ? width/2 : 0;
+          if (obj.shadow) { ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = fontSize*.08; ctx.shadowOffsetX = fontSize*.06; ctx.shadowOffsetY = fontSize*.06; }
+          if (obj.outline) { ctx.strokeStyle = obj.color.toLowerCase() === "#000000" ? "white" : "black"; ctx.lineWidth = fontSize*.05; ctx.strokeText(obj.text, tx, 0, width); }
+          ctx.fillText(obj.text, tx, 0, width);
+          ctx.restore();
+          continue;
+        }
         const lines = wrapText(
           ctx,
           obj.text,
@@ -959,7 +985,11 @@ export default function MousePadPage() {
                     obj.type === "photo"
                       ? `${obj.scale}%`
                       : "max-content",
+                  aspectRatio: obj.type === "photo" ? (obj.aspect || RATIO) : undefined,
                   fontSize: `${obj.scale}cqw`,
+                  textAlign: obj.align || "center",
+                  textShadow: obj.shadow ? "0.06em 0.06em 0.08em #0008" : undefined,
+                  WebkitTextStroke: obj.outline ? `0.035em ${obj.color.toLowerCase() === "#000000" ? "white" : "black"}` : undefined,
                   fontFamily: obj.font,
                   color: obj.color,
                   fontWeight: obj.bold ? 700 : 400,
@@ -984,7 +1014,7 @@ export default function MousePadPage() {
                     src={obj.src}
                     alt="Your uploaded artwork"
                     draggable={false}
-                    style={{ objectFit: obj.fit }}
+                    style={{ objectFit: obj.fit, transform: `scale(${obj.flipX ? -1 : 1}, ${obj.flipY ? -1 : 1})` }}
                   />
                 ) : (
                   <span
@@ -1150,6 +1180,7 @@ export default function MousePadPage() {
                       onClick={() => {
                         updateObject(active.id, {
                           fit: "cover",
+                          aspect: RATIO,
                           scale: 100,
                           x: 50,
                           y: 50,
@@ -1165,6 +1196,7 @@ export default function MousePadPage() {
                       onClick={() => {
                         updateObject(active.id, {
                           fit: "contain",
+                          aspect: RATIO,
                           scale: 100,
                           x: 50,
                           y: 50,
