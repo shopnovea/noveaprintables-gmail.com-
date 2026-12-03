@@ -458,8 +458,21 @@ export default function MyDesigns() {
                   <article className="design-card" key={design.id}>
 
                     <div className="design-placeholder">
-                      Your Creation
-                    </div>
+  Your Creation
+</div>
+
+{design.product_type === "creative-studio" && (
+  <Link
+    href={`/creative-studio/editor?saved=${design.id}`}
+    className="primary"
+    style={{
+      width: "100%",
+      marginTop: 12
+    }}
+  >
+    Edit Design
+  </Link>
+)}
 
                     <h3>{design.title}</h3>
 
