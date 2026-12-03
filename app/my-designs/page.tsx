@@ -11,6 +11,7 @@ type Design = {
   title: string;
   product_type: string | null;
   updated_at: string;
+  thumbnail?: string | null;
 };
 
 export default function MyDesigns() {
@@ -22,10 +23,13 @@ export default function MyDesigns() {
   const [showPassword, setShowPassword] = useState(false);
   const [register, setRegister] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [designsLoading, setDesignsLoading] = useState(false);
+  const [designsError, setDesignsError] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [emailSent, setEmailSent] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const [deleting, setDeleting] = useState<string | null>(null);
 
   useEffect(() => {
     const { data: { subscription } } =
@@ -50,24 +54,36 @@ export default function MyDesigns() {
 
   useEffect(() => {
     setDesigns([]);
-    if (!user) return;
+    setDesignsError("");
+
+    if (!user) {
+      setDesignsLoading(false);
+      return;
+    }
 
     let active = true;
+    setDesignsLoading(true);
 
     async function loadDesigns() {
       const { data, error } = await supabase
         .from("saved_designs")
-        .select("id, title, product_type, updated_at")
+        .select(
+          "id, title, product_type, updated_at, thumbnail:design_data->>thumbnail"
+        )
         .eq("user_id", user!.id)
         .order("updated_at", { ascending: false });
 
       if (!active) return;
 
       if (error) {
-        setMessage(error.message);
+        setDesignsError(
+          "Unable to load your saved designs. Please refresh the page."
+        );
       } else {
-        setDesigns(data || []);
+        setDesigns((data || []) as Design[]);
       }
+
+      setDesignsLoading(false);
     }
 
     loadDesigns();
@@ -85,7 +101,9 @@ export default function MyDesigns() {
     setMessage("");
 
     if (register && password.length < 8) {
-      setMessage("Your password must contain at least 8 characters.");
+      setMessage(
+        "Your password must contain at least 8 characters."
+      );
       return;
     }
 
@@ -141,7 +159,7 @@ export default function MyDesigns() {
         setCooldown(seconds ? Number(seconds[1]) : 60);
 
         setMessage(
-          "Please check your inbox for a confirmation email before trying again. For your security, another request may be temporarily unavailable."
+          "Please wait before trying again. If you are creating an account, check your inbox for a confirmation email."
         );
       } else if (/email not confirmed/i.test(detail)) {
         setMessage(
@@ -182,26 +200,71 @@ export default function MyDesigns() {
   }
 
   async function deleteDesign(id: string) {
-    if (!user || !window.confirm("Delete this saved design?")) {
+    if (!user || deleting) return;
+
+    if (!window.confirm(
+      "Permanently delete this saved design?"
+    )) {
       return;
     }
 
-    const { error } = await supabase
-      .from("saved_designs")
-      .delete()
-      .eq("id", id)
-      .eq("user_id", user.id);
+    setDeleting(id);
+    setMessage("");
 
-    if (error) {
-      setMessage(error.message);
-      return;
+    try {
+      const { error } = await supabase
+        .from("saved_designs")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", user.id);
+
+      if (error) throw error;
+
+      setDesigns(previous =>
+        previous.filter(design => design.id !== id)
+      );
+
+      setMessage("Design deleted.");
+
+    } catch {
+      setMessage(
+        "Unable to delete this design. Please try again."
+      );
+    } finally {
+      setDeleting(null);
+    }
+  }
+
+  function categoryName(type: string | null) {
+    const names: Record<string, string> = {
+      "creative-studio": "Creative Studio",
+      "mouse-pad": "Mouse Pad",
+      "magnet": "Magnet",
+      "puzzle": "Puzzle",
+      "tote-bag": "Tote Bag",
+      "car-coaster": "Car Coaster",
+      "sticker": "Sticker",
+    };
+
+    return names[type || "creative-studio"] ||
+      type ||
+      "Creative Studio";
+  }
+
+  function editLink(design: Design) {
+    if (
+      !design.product_type ||
+      design.product_type === "creative-studio"
+    ) {
+      return `/creative-studio/editor?saved=${encodeURIComponent(design.id)}`;
     }
 
-    setDesigns(previous =>
-      previous.filter(design => design.id !== id)
-    );
+    return null;
+  }
 
-    setMessage("Design deleted.");
+  function validThumbnail(value?: string | null) {
+    return !!value &&
+      /^data:image\/(png|jpeg|webp);base64,/i.test(value);
   }
 
   return (
@@ -225,6 +288,7 @@ export default function MyDesigns() {
 
             {emailSent ? (
               <div className="confirmation">
+
                 <div className="mail-icon">✉</div>
 
                 <h2>Check Your Email</h2>
@@ -234,8 +298,7 @@ export default function MyDesigns() {
                 </p>
 
                 <p>
-                  If confirmation is required, look for an
-                  email at:
+                  Look for a confirmation email at:
                 </p>
 
                 <p className="email-address">
@@ -261,6 +324,7 @@ export default function MyDesigns() {
                 >
                   Return to Sign In
                 </button>
+
               </div>
             ) : (
               <>
@@ -296,6 +360,7 @@ export default function MyDesigns() {
                   </label>
 
                   <div className="password-field">
+
                     <input
                       id="password"
                       type={showPassword ? "text" : "password"}
@@ -317,6 +382,7 @@ export default function MyDesigns() {
                     >
                       {showPassword ? "Hide" : "Show"}
                     </button>
+
                   </div>
 
                   {register && (
@@ -378,7 +444,10 @@ export default function MyDesigns() {
 
                 {register && (
                   <div className="email-notice">
-                    <strong>✉ Email verification required</strong>
+
+                    <strong>
+                      ✉ Email verification required
+                    </strong>
 
                     <p>
                       After creating your account, check
@@ -389,6 +458,7 @@ export default function MyDesigns() {
                     <p>
                       Remember to check your spam or junk folder.
                     </p>
+
                   </div>
                 )}
 
@@ -420,27 +490,61 @@ export default function MyDesigns() {
         ) : (
           <>
             <section className="account-bar">
+
               <div>
-                <strong>Welcome to your creative space!</strong>
+                <strong>
+                  Welcome to your creative space!
+                </strong>
                 <p>{user.email}</p>
               </div>
 
-              <button className="secondary" onClick={signOut}>
+              <button
+                className="secondary"
+                onClick={signOut}
+              >
                 Sign Out
               </button>
+
             </section>
 
             <div className="section-heading">
-              <h2>Your Saved Designs</h2>
 
-              <Link href="/creative-studio" className="primary">
+              <div>
+                <h2>Your Saved Designs</h2>
+
+                {!designsLoading && !designsError && (
+                  <p className="design-count">
+                    {designs.length}
+                    {" "}
+                    {designs.length === 1
+                      ? "saved design"
+                      : "saved designs"}
+                  </p>
+                )}
+              </div>
+
+              <Link
+                href="/creative-studio"
+                className="primary"
+              >
                 + Create New Design
               </Link>
+
             </div>
 
-            {designs.length === 0 ? (
+            {designsLoading ? (
+              <p className="center">
+                Loading your saved designs...
+              </p>
+            ) : designsError ? (
+              <p className="message" role="alert">
+                {designsError}
+              </p>
+            ) : designs.length === 0 ? (
               <section className="empty">
+
                 <h2>Your collection starts here</h2>
+
                 <p>No saved designs yet.</p>
 
                 <p>
@@ -448,54 +552,114 @@ export default function MyDesigns() {
                   something uniquely yours.
                 </p>
 
-                <Link href="/creative-studio" className="primary">
+                <Link
+                  href="/creative-studio"
+                  className="primary"
+                >
                   Explore Creative Studio
                 </Link>
+
               </section>
             ) : (
               <div className="design-grid">
-                {designs.map(design => (
-                  <article className="design-card" key={design.id}>
 
-                    <div className="design-placeholder">
-  Your Creation
-</div>
+                {designs.map(design => {
+                  const href = editLink(design);
 
-{design.product_type === "creative-studio" && (
-  <Link
-    href={`/creative-studio/editor?saved=${design.id}`}
-    className="primary"
-    style={{
-      width: "100%",
-      marginTop: 12
-    }}
-  >
-    Edit Design
-  </Link>
-)}
+                  const preview = (
+                    <div className="design-preview">
 
-                    <h3>{design.title}</h3>
+                      {validThumbnail(design.thumbnail) ? (
+                        <img
+                          src={design.thumbnail!}
+                          alt={design.title}
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="preview-empty">
 
-                    <p>
-                      {design.product_type || "Creative Studio"}
-                    </p>
+                          <span className="preview-icon">
+                            ✎
+                          </span>
 
-                    <p>
-                      Updated{" "}
-                      {new Date(
-                        design.updated_at
-                      ).toLocaleDateString()}
-                    </p>
+                          <strong>
+                            Preview not yet available
+                          </strong>
 
-                    <button
-                      className="secondary"
-                      onClick={() => deleteDesign(design.id)}
+                          <span>
+                            {href
+                              ? "Open and save your design to create a preview."
+                              : "Artwork preview unavailable."}
+                          </span>
+
+                        </div>
+                      )}
+
+                    </div>
+                  );
+
+                  return (
+                    <article
+                      className="design-card"
+                      key={design.id}
                     >
-                      Delete Design
-                    </button>
 
-                  </article>
-                ))}
+                      {href ? (
+                        <Link
+                          href={href}
+                          className="preview-link"
+                          aria-label={`Edit ${design.title}`}
+                        >
+                          {preview}
+                        </Link>
+                      ) : preview}
+
+                      <div className="design-details">
+
+                        <h3>
+                          {design.title || "Untitled Design"}
+                        </h3>
+
+                        <p className="category">
+                          {categoryName(design.product_type)}
+                        </p>
+
+                        <p className="updated">
+                          Updated{" "}
+                          {new Date(
+                            design.updated_at
+                          ).toLocaleDateString()}
+                        </p>
+
+                      </div>
+
+                      <div className="design-actions">
+
+                        {href && (
+                          <Link
+                            href={href}
+                            className="primary"
+                          >
+                            Edit Design
+                          </Link>
+                        )}
+
+                        <button
+                          className="delete-button"
+                          disabled={deleting !== null}
+                          onClick={() => deleteDesign(design.id)}
+                        >
+                          {deleting === design.id
+                            ? "Deleting..."
+                            : "Delete"}
+                        </button>
+
+                      </div>
+
+                    </article>
+                  );
+                })}
+
               </div>
             )}
 
@@ -504,6 +668,7 @@ export default function MyDesigns() {
                 {message}
               </p>
             )}
+
           </>
         )}
 
@@ -525,7 +690,7 @@ export default function MyDesigns() {
 
         .my-designs header {
           text-align: center;
-          margin: 35px 0;
+          margin: 25px 0 30px;
         }
 
         .my-designs h1 {
@@ -634,8 +799,8 @@ export default function MyDesigns() {
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          border-radius: 12px;
-          padding: 12px 20px;
+          border-radius: 10px;
+          padding: 12px 18px;
           min-height: 44px;
           box-sizing: border-box;
           font-size: 15px;
@@ -685,12 +850,12 @@ export default function MyDesigns() {
           gap: 15px;
           flex-wrap: wrap;
           background: #BFD3E3;
-          padding: 22px;
-          border-radius: 16px;
+          padding: 18px 22px;
+          border-radius: 14px;
         }
 
         .my-designs .account-bar p {
-          margin: 8px 0 0;
+          margin: 6px 0 0;
           overflow-wrap: anywhere;
         }
 
@@ -700,7 +865,17 @@ export default function MyDesigns() {
           align-items: center;
           flex-wrap: wrap;
           gap: 15px;
-          margin: 30px 0 15px;
+          margin: 30px 0 20px;
+        }
+
+        .my-designs .section-heading h2 {
+          margin: 0 0 5px;
+        }
+
+        .my-designs .design-count {
+          font-size: 14px;
+          color: #806775;
+          margin: 0;
         }
 
         .my-designs .empty {
@@ -717,23 +892,113 @@ export default function MyDesigns() {
         .my-designs .design-grid {
           display: grid;
           grid-template-columns:
-            repeat(auto-fit, minmax(220px, 1fr));
+            repeat(3, minmax(0, 1fr));
           gap: 20px;
+          align-items: stretch;
         }
 
         .my-designs .design-card {
+          display: flex;
+          flex-direction: column;
+          min-width: 0;
           background: white;
-          padding: 18px;
-          border-radius: 16px;
+          padding: 14px;
+          border-radius: 14px;
           border: 1px solid #E8DAC6;
+          box-sizing: border-box;
         }
 
-        .my-designs .design-placeholder {
-          background: #EADCE5;
+        .my-designs .preview-link {
+          display: block;
+          text-decoration: none;
+          color: inherit;
+        }
+
+        .my-designs .design-preview {
+          background: #F4EFE8;
           aspect-ratio: 1;
-          display: grid;
-          place-items: center;
+          width: 100%;
+          max-height: 300px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: 9px;
+          overflow: hidden;
+        }
+
+        .my-designs .design-preview img {
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+          display: block;
+        }
+
+        .my-designs .preview-empty {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          text-align: center;
+          gap: 10px;
+          padding: 18px;
+          font-size: 13px;
+          color: #806775;
+          line-height: 1.5;
+        }
+
+        .my-designs .preview-icon {
+          font-size: 34px;
+          color: #602840;
+        }
+
+        .my-designs .design-details {
+          flex: 1;
+          padding: 4px 2px;
+        }
+
+        .my-designs .design-details h3 {
+          font-size: 19px;
+          margin: 12px 0 7px;
+          overflow-wrap: anywhere;
+        }
+
+        .my-designs .category {
+          font-size: 14px;
+          margin: 5px 0;
+        }
+
+        .my-designs .updated {
+          font-size: 12px;
+          color: #806775;
+          margin: 7px 0 14px;
+        }
+
+        .my-designs .design-actions {
+          display: flex;
+          gap: 8px;
+          align-items: stretch;
+          margin-top: auto;
+        }
+
+        .my-designs .design-actions .primary {
+          flex: 1;
+          font-size: 14px;
+          padding: 10px 12px;
+        }
+
+        .my-designs .delete-button {
+          background: white;
+          color: #602840;
+          border: 1px solid #D6C7BC;
           border-radius: 10px;
+          padding: 10px 14px;
+          min-height: 44px;
+          font-size: 13px;
+          cursor: pointer;
+        }
+
+        .my-designs .delete-button:hover {
+          background: #F4EFE8;
         }
 
         .my-designs .message {
@@ -756,6 +1021,19 @@ export default function MyDesigns() {
           cursor: not-allowed;
         }
 
+        .my-designs button:focus-visible,
+        .my-designs a:focus-visible {
+          outline: 3px solid #BFD3E3;
+          outline-offset: 3px;
+        }
+
+        @media (max-width: 850px) {
+          .my-designs .design-grid {
+            grid-template-columns:
+              repeat(2, minmax(0, 1fr));
+          }
+        }
+
         @media (max-width: 600px) {
           .my-designs h1 {
             font-size: 30px;
@@ -767,6 +1045,18 @@ export default function MyDesigns() {
 
           .my-designs .section-heading .primary {
             width: 100%;
+          }
+        }
+
+        @media (max-width: 480px) {
+          .my-designs .design-grid {
+            grid-template-columns: minmax(0, 1fr);
+          }
+
+          .my-designs .design-card {
+            width: 100%;
+            max-width: 350px;
+            margin-inline: auto;
           }
         }
       `}</style>
