@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import Link from "next/link";
+import { supabase } from "../../../../lib/supabase";
 
 const PRINT_WIDTH = 2925;
 const PRINT_HEIGHT = 2502;
@@ -124,17 +125,16 @@ export default function MousePadPage() {
   const [message, setMessage] = useState("");
   const [testingCheckout, setTestingCheckout] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
-  const [verifying, setVerifying] = useState(false);
-  const [verifyError, setVerifyError] = useState("");
-  const [verifyResult, setVerifyResult] = useState<{
-    paymentVerified: boolean;
-    metadataMatches: boolean;
-    artworkExists: boolean;
-    artworkValid: boolean;
-    fulfillmentDisabled: boolean;
-    passed: boolean;
-  } | null>(null);
+  const [accountEmail, setAccountEmail] = useState<string | null>(null);
+  const [accountReady, setAccountReady] = useState(false);
 
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAccountEmail(session?.user.email ?? null);
+      setAccountReady(true);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
 
   const previewRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -610,11 +610,20 @@ export default function MousePadPage() {
       setCheckoutError("Please add artwork or text before checkout.");
       return;
     }
+    if (!accountEmail) {
+      setCheckoutError("Please sign in through My Designs before test checkout.");
+      return;
+    }
     const password = window.prompt("Enter your private mouse pad test password:");
     if (!password) return;
     setTestingCheckout(true);
     setCheckoutError("");
     try {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !session?.access_token) {
+        throw new Error("Please sign in through My Designs and try again.");
+      }
+      const authorization = `Bearer ${session.access_token}`;
       const blob = await generatePrintArtwork();
       if (blob.size > 4 * 1024 * 1024) {
         throw new Error("Artwork exceeds the 4 MB testing limit. Try a simpler image.");
@@ -623,7 +632,7 @@ export default function MousePadPage() {
       form.append("artwork", blob, "mouse-pad.png");
       const upload = await fetch("/api/artwork-upload", {
         method: "POST",
-        headers: { "x-test-password": password },
+        headers: { "x-test-password": password, Authorization: authorization },
         body: form,
         cache: "no-store",
       });
@@ -633,7 +642,7 @@ export default function MousePadPage() {
       }
       const response = await fetch("/api/mouse-pad-test-checkout", {
         method: "POST",
-        headers: { "x-test-password": password, "Content-Type": "application/json" },
+        headers: { "x-test-password": password, "Content-Type": "application/json", Authorization: authorization },
         body: JSON.stringify({ artworkId: saved.artworkId }),
         cache: "no-store",
       });
@@ -650,54 +659,6 @@ export default function MousePadPage() {
       setCheckoutError(err instanceof Error ? err.message : "Test checkout failed.");
     } finally {
       setTestingCheckout(false);
-    }
-  }
-
-  async function verifyTestPayment() {
-    if (verifying) return;
-    const currentId = new URLSearchParams(window.location.search).get("session_id") || "";
-    const entered = window.prompt("Enter the Stripe test session ID or the full checkout return URL:", currentId);
-    if (!entered) return;
-    let sessionId = entered.trim();
-    if (sessionId.startsWith("https://")) {
-      try {
-        sessionId = new URL(sessionId).searchParams.get("session_id") || "";
-      } catch {
-        sessionId = "";
-      }
-    }
-    setVerifyResult(null);
-    setVerifyError("");
-    if (!/^cs_test_[A-Za-z0-9]+$/.test(sessionId)) {
-      setVerifyError("Enter a complete Stripe test session ID beginning with cs_test_.");
-      return;
-    }
-    const password = window.prompt("Enter your private mouse pad test password:");
-    if (!password) return;
-    setVerifying(true);
-    try {
-      const response = await fetch("/api/mouse-pad-test-verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-test-password": password },
-        body: JSON.stringify({ sessionId }),
-        cache: "no-store",
-      });
-      const data = await response.json();
-      if (!response.ok || data.testMode !== true) {
-        throw new Error(data.error || "Unable to verify test payment.");
-      }
-      setVerifyResult({
-        paymentVerified: data.paymentVerified === true,
-        metadataMatches: data.metadataMatches === true,
-        artworkExists: data.artworkExists === true,
-        artworkValid: data.artworkValid === true,
-        fulfillmentDisabled: data.fulfillmentEnabled === false,
-        passed: data.verificationPassed === true && data.paymentVerified === true && data.metadataMatches === true && data.artworkExists === true && data.artworkValid === true && data.fulfillmentEnabled === false,
-      });
-    } catch (err) {
-      setVerifyError(err instanceof Error ? err.message : "Unable to verify test payment.");
-    } finally {
-      setVerifying(false);
     }
   }
 
@@ -1309,27 +1270,18 @@ export default function MousePadPage() {
             <summary>Private owner testing</summary>
             <div className="tool-content">
               <p className="note">Sandbox only. Your print artwork is saved privately before checkout. Download a local copy before continuing. No order is fulfilled.</p>
-              <button className="primary" disabled={testingCheckout} onClick={startTestCheckout}>
+              <p className="note" role="status">
+                {!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to connect artwork to your account."}
+              </p>
+              <p className="note">
+                <a href="/my-designs" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account"}</a>
+                {!accountEmail && " (opens in a new tab so your artwork stays here)"}
+              </p>
+              <button className="primary" disabled={testingCheckout || !accountReady || !accountEmail} onClick={startTestCheckout}>
                 {testingCheckout ? "Saving Artwork / Opening Stripe..." : "Test Checkout"}
               </button>
               {checkoutError && <p className="error" role="alert">{checkoutError}</p>}
-              <button className="primary" style={{ marginTop: 12 }} disabled={verifying || testingCheckout} onClick={verifyTestPayment}>
-                {verifying ? "Verifying..." : "Verify Test Payment"}
-              </button>
-              {verifyError && <p className="error" role="alert">{verifyError}</p>}
-              {verifyResult && (
-                <div role="status" style={{ marginTop: 12, fontSize: 14 }}>
-                  <p className={verifyResult.passed ? "success" : "error"}>
-                    {verifyResult.passed ? "All verification checks passed." : "Verification incomplete. Review the checks below."}
-                  </p>
-                  <p>Payment verified: {verifyResult.paymentVerified ? "Yes" : "Not confirmed"}</p>
-                  <p>Metadata matches: {verifyResult.metadataMatches ? "Yes" : "Not confirmed"}</p>
-                  <p>Artwork exists: {verifyResult.artworkExists ? "Yes" : "Not confirmed"}</p>
-                  <p>Artwork dimensions and validation: {verifyResult.artworkValid ? "Passed" : "Not confirmed"}</p>
-                  <p>Fulfillment disabled: {verifyResult.fulfillmentDisabled ? "Yes" : "Not confirmed"}</p>
-                </div>
-              )}
-
+              <p className="note">Payment verification and order recording are being updated.</p>
             </div>
           </details>
 
