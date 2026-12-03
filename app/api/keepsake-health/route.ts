@@ -14,6 +14,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  let stage = "Configuration";
+
   try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -61,7 +63,11 @@ export async function GET(request: Request) {
       );
     }
 
+    stage = "Printify configuration";
+
     const { shopId } = getPrintifyConfig();
+
+    stage = "Store access";
 
     const shops = await printifyRequest<
       { id: number; title: string }[]
@@ -72,12 +78,19 @@ export async function GET(request: Request) {
     );
 
     if (!shop) {
-      throw new Error("Configured store not found.");
+      return NextResponse.json(
+        { error: "Configured Printify store not found." },
+        { status: 502 }
+      );
     }
+
+    stage = "Order access";
 
     await printifyRequest(
       `/shops/${shopId}/orders.json?limit=1`
     );
+
+    stage = "Artwork access";
 
     await printifyRequest(
       "/uploads.json?limit=1"
@@ -99,10 +112,21 @@ export async function GET(request: Request) {
         headers: { "Cache-Control": "no-store" },
       }
     );
-  } catch {
+  } catch (error) {
+    const message =
+      error instanceof Error &&
+      /^Printify request failed: \d{3}$/.test(error.message)
+        ? error.message
+        : "Configuration or connection failed.";
+
     return NextResponse.json(
-      { error: "Connection verification failed." },
-      { status: 502 }
+      {
+        error: `${stage}: ${message}`,
+      },
+      {
+        status: 502,
+        headers: { "Cache-Control": "no-store" },
+      }
     );
   }
 }
