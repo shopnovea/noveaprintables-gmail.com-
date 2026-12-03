@@ -3,25 +3,54 @@ import { NextResponse } from "next/server";
 import { randomUUID, createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
+import {
+  getKeepsakeMode,
+  KEEPSAKE_PRODUCTS,
+} from "../../../lib/keepsake-config";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
+    const orderMode = getKeepsakeMode();
+
+    if (orderMode === "disabled") {
+      return NextResponse.json(
+        { error: "Keepsake ordering is coming soon." },
+        { status: 503 }
+      );
+    }
+
+    // Temporary launch safeguard.
+    if (orderMode === "live") {
+      return NextResponse.json(
+        { error: "Live keepsake ordering is not open yet." },
+        { status: 503 }
+      );
+    }
+
+    const testMode = orderMode === "test";
+
     const ownerEmail = process.env.KEEPSAKE_OWNER_EMAIL
       ?.trim()
       .toLowerCase();
 
-    if (!ownerEmail) {
+    if (testMode && !ownerEmail) {
       return NextResponse.json(
         { error: "Keepsake testing is disabled." },
         { status: 503 }
       );
     }
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const supabaseUrl =
+      process.env.NEXT_PUBLIC_SUPABASE_URL;
+
+    const serviceKey =
+      process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    const anonKey =
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
     if (!supabaseUrl || !serviceKey || !anonKey) {
       return NextResponse.json(
@@ -42,12 +71,16 @@ export async function POST(request: Request) {
 
     const accessToken = authorization.slice(7).trim();
 
-    const authClient = createClient(supabaseUrl, anonKey, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-      },
-    });
+    const authClient = createClient(
+      supabaseUrl,
+      anonKey,
+      {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+        },
+      }
+    );
 
     const {
       data: { user },
@@ -61,9 +94,16 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!user.email_confirmed_at || !user.email) {
+      return NextResponse.json(
+        { error: "Please confirm your email before ordering." },
+        { status: 403 }
+      );
+    }
+
     if (
-      !user.email_confirmed_at ||
-      user.email?.trim().toLowerCase() !== ownerEmail
+      testMode &&
+      user.email.trim().toLowerCase() !== ownerEmail
     ) {
       return NextResponse.json(
         { error: "Keepsake ordering is not available yet." },
@@ -72,6 +112,7 @@ export async function POST(request: Request) {
     }
 
     const maxSize = 4 * 1024 * 1024;
+
     const contentLength = Number(
       request.headers.get("content-length")
     );
@@ -87,6 +128,30 @@ export async function POST(request: Request) {
     }
 
     const formData = await request.formData();
+
+    // Default preserves compatibility with
+    // the existing mouse pad customizer.
+    const requestedProduct =
+      formData.get("productType") ?? "mouse-pad";
+
+    if (
+      typeof requestedProduct !== "string" ||
+      !Object.prototype.hasOwnProperty.call(
+        KEEPSAKE_PRODUCTS,
+        requestedProduct
+      )
+    ) {
+      return NextResponse.json(
+        { error: "Invalid keepsake product." },
+        { status: 400 }
+      );
+    }
+
+    const productType =
+      requestedProduct as keyof typeof KEEPSAKE_PRODUCTS;
+
+    const config = KEEPSAKE_PRODUCTS[productType];
+
     const file = formData.get("artwork");
 
     if (!(file instanceof File)) {
@@ -110,7 +175,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const buffer = Buffer.from(await file.arrayBuffer());
+    const buffer = Buffer.from(
+      await file.arrayBuffer()
+    );
 
     const pngSignature = Buffer.from([
       137, 80, 78, 71, 13, 10, 26, 10
@@ -130,9 +197,15 @@ export async function POST(request: Request) {
     const width = buffer.readUInt32BE(16);
     const height = buffer.readUInt32BE(20);
 
-    if (width !== 2925 || height !== 2502) {
+    if (
+      width !== config.printWidth ||
+      height !== config.printHeight
+    ) {
       return NextResponse.json(
-        { error: "Artwork must be 2925 × 2502 pixels." },
+        {
+          error:
+            `Artwork must be ${config.printWidth} × ${config.printHeight} pixels.`,
+        },
         { status: 400 }
       );
     }
@@ -143,8 +216,10 @@ export async function POST(request: Request) {
       .update(buffer)
       .digest("hex");
 
+    const storageMode = testMode ? "test" : "live";
+
     const filePath =
-      `test/mouse-pad/${user.id}/${artworkId}.png`;
+      `${storageMode}/${productType}/${user.id}/${artworkId}.png`;
 
     const uploadUrl =
       `${supabaseUrl.replace(/\/$/, "")}` +
@@ -176,7 +251,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      testMode: true,
+      testMode,
+      orderMode,
+      productType,
       artworkId,
       artworkHash,
       filePath,
