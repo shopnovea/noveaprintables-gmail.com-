@@ -1,0 +1,788 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { supabase } from "../../lib/supabase";
+import type { User } from "@supabase/supabase-js";
+
+type Order = {
+  id: string;
+  product_name: string | null;
+  quantity: number | null;
+  item_price: number;
+  shipping_amount: number | null;
+  status: string;
+  tracking_number: string | null;
+  tracking_url: string | null;
+  shipping_carrier: string | null;
+  created_at: string | null;
+};
+
+export default function MyOrders() {
+  const [user, setUser] = useState<User | null>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const { data: { subscription } } =
+      supabase.auth.onAuthStateChange((_event, session) => {
+        setUser(session?.user ?? null);
+        setLoading(false);
+      });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    setOrders([]);
+    setError("");
+
+    if (!user) {
+      setOrdersLoading(false);
+      return;
+    }
+
+    let active = true;
+    setOrdersLoading(true);
+
+    async function loadOrders() {
+      try {
+        const { data, error } = await supabase
+          .from("orders")
+          .select(`
+            id,
+            product_name,
+            quantity,
+            item_price,
+            shipping_amount,
+            status,
+            tracking_number,
+            tracking_url,
+            shipping_carrier,
+            created_at
+          `)
+          .eq("buyer_id", user!.id)
+          .eq("is_test", false)
+          .order("created_at", { ascending: false });
+
+        if (!active) return;
+
+        if (error) throw error;
+
+        setOrders((data || []) as Order[]);
+
+      } catch {
+        if (active) {
+          setError(
+            "Unable to load your orders. Please refresh the page and try again."
+          );
+        }
+      } finally {
+        if (active) setOrdersLoading(false);
+      }
+    }
+
+    loadOrders();
+
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  function money(amount: number) {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+    }).format(amount);
+  }
+
+  function orderStatus(status: string) {
+    const labels: Record<string, string> = {
+      pending: "Pending",
+      paid: "Payment Received",
+      confirmed: "Order Confirmed",
+      processing: "Processing",
+      in_production: "In Production",
+      shipped: "Shipped",
+      delivered: "Delivered",
+      cancelled: "Cancelled",
+      canceled: "Cancelled",
+      refunded: "Refunded",
+      failed: "Order Issue",
+      completed: "Completed",
+    };
+
+    return labels[status.toLowerCase()] ||
+      status.replace(/_/g, " ");
+  }
+
+  function statusClass(status: string) {
+    const value = status.toLowerCase();
+
+    if (["delivered", "completed"].includes(value)) {
+      return "status-green";
+    }
+
+    if (["shipped", "paid", "confirmed"].includes(value)) {
+      return "status-blue";
+    }
+
+    if (
+      ["cancelled", "canceled", "failed", "refunded"]
+        .includes(value)
+    ) {
+      return "status-rose";
+    }
+
+    return "status-neutral";
+  }
+
+  function safeTrackingUrl(value: string | null) {
+    if (!value) return null;
+
+    try {
+      const url = new URL(value);
+
+      return url.protocol === "https:"
+        ? url.href
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  return (
+    <main className="my-orders">
+
+      <div className="orders-container">
+
+        <nav className="top-links">
+
+          <Link href="/">
+            ← Back to Shop
+          </Link>
+
+          <Link href="/my-designs">
+            My Designs
+          </Link>
+
+        </nav>
+
+        <header>
+
+          <p className="brand">NOVÉA ODELIS</p>
+
+          <h1>My Orders</h1>
+
+          <p>
+            Your creations. Your keepsakes. Your orders.
+          </p>
+
+        </header>
+
+        {loading ? (
+          <p className="center">
+            Loading your account...
+          </p>
+
+        ) : !user ? (
+
+          <section className="empty-card">
+
+            <div className="large-icon">📦</div>
+
+            <h2>Welcome to My Orders</h2>
+
+            <p>
+              Sign in to view your order history,
+              order status and shipping information.
+            </p>
+
+            <p>
+              Use the same account you use for My Designs.
+            </p>
+
+            <Link href="/my-designs" className="primary">
+              Sign In or Create an Account
+            </Link>
+
+          </section>
+
+        ) : (
+
+          <>
+
+            <section className="account-bar">
+
+              <div>
+
+                <strong>
+                  Your NOVÉA account
+                </strong>
+
+                <p>{user.email}</p>
+
+              </div>
+
+              <Link
+                href="/my-designs"
+                className="secondary"
+              >
+                My Designs
+              </Link>
+
+            </section>
+
+            <div className="section-heading">
+
+              <div>
+
+                <h2>Your Order History</h2>
+
+                {!ordersLoading && !error && (
+                  <p>
+                    {orders.length}{" "}
+                    {orders.length === 1
+                      ? "order"
+                      : "orders"}
+                  </p>
+                )}
+
+              </div>
+
+              <Link
+                href="/creative-studio/products"
+                className="primary"
+              >
+                Explore Keepsakes
+              </Link>
+
+            </div>
+
+            {ordersLoading ? (
+
+              <p className="center">
+                Loading your orders...
+              </p>
+
+            ) : error ? (
+
+              <section className="empty-card">
+
+                <p role="alert">{error}</p>
+
+                <button
+                  className="primary"
+                  onClick={() => window.location.reload()}
+                >
+                  Try Again
+                </button>
+
+              </section>
+
+            ) : orders.length === 0 ? (
+
+              <section className="empty-card">
+
+                <div className="large-icon">📦</div>
+
+                <h2>No Orders Yet</h2>
+
+                <p>
+                  Your future purchases will appear here.
+                </p>
+
+                <p>
+                  Turn your creativity into something
+                  special with NOVÉA.
+                </p>
+
+                <Link
+                  href="/creative-studio"
+                  className="primary"
+                >
+                  Explore Creative Studio
+                </Link>
+
+              </section>
+
+            ) : (
+
+              <div className="order-list">
+
+                {orders.map(order => {
+
+                  const trackingLink =
+                    safeTrackingUrl(order.tracking_url);
+
+                  const subtotal =
+                    Number(order.item_price || 0) *
+                    Number(order.quantity ?? 1);
+
+                  const shipping =
+                    Number(order.shipping_amount || 0);
+
+                  return (
+
+                    <article
+                      key={order.id}
+                      className="order-card"
+                    >
+
+                      <div className="order-header">
+
+                        <div>
+
+                          <p className="small-label">
+                            ORDER REFERENCE
+                          </p>
+
+                          <strong>
+                            #{order.id.toUpperCase()}
+                          </strong>
+
+                          <p className="order-date">
+                            {order.created_at
+                              ? new Date(
+                                  order.created_at
+                                ).toLocaleDateString(
+                                  "en-US",
+                                  {
+                                    month: "long",
+                                    day: "numeric",
+                                    year: "numeric",
+                                  }
+                                )
+                              : "Date unavailable"}
+                          </p>
+
+                        </div>
+
+                        <span
+                          className={
+                            "status " +
+                            statusClass(order.status)
+                          }
+                        >
+                          {orderStatus(order.status)}
+                        </span>
+
+                      </div>
+
+                      <div className="product-row">
+
+                        <div className="product-icon">
+                          🎁
+                        </div>
+
+                        <div className="product-details">
+
+                          <h3>
+                            {order.product_name ||
+                              "NOVÉA Product"}
+                          </h3>
+
+                          <p>
+                            Quantity: {order.quantity ?? 1}
+                          </p>
+
+                        </div>
+
+                        <strong>
+                          {money(subtotal)}
+                        </strong>
+
+                      </div>
+
+                      <div className="price-summary">
+
+                        <div>
+                          <span>Subtotal</span>
+                          <span>{money(subtotal)}</span>
+                        </div>
+
+                        <div>
+                          <span>Shipping</span>
+                          <span>
+                            {shipping === 0
+                              ? "Free"
+                              : money(shipping)}
+                          </span>
+                        </div>
+
+                        <div className="total">
+                          <strong>Order subtotal + shipping</strong>
+                          <strong>
+                            {money(subtotal + shipping)}
+                          </strong>
+                        </div>
+
+                      </div>
+
+                      <div className="shipping-box">
+
+                        <h3>Shipping & Tracking</h3>
+
+                        {order.shipping_carrier && (
+                          <p>
+                            <strong>Carrier:</strong>{" "}
+                            {order.shipping_carrier}
+                          </p>
+                        )}
+
+                        {order.tracking_number && (
+                          <p>
+                            <strong>Tracking number:</strong>{" "}
+                            {order.tracking_number}
+                          </p>
+                        )}
+
+                        {trackingLink ? (
+
+                          <a
+                            href={trackingLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="secondary"
+                          >
+                            Track Package
+                          </a>
+
+                        ) : !order.tracking_number ? (
+
+                          <p>
+                            Tracking information is not
+                            available yet.
+                          </p>
+
+                        ) : null}
+
+                      </div>
+
+                    </article>
+
+                  );
+                })}
+
+              </div>
+
+            )}
+
+          </>
+
+        )}
+
+        <p className="tagline">
+          Created by you. Made for you. ♡
+        </p>
+
+      </div>
+
+      <style>{`
+
+        .my-orders {
+          min-height: 85vh;
+          background: #FCF5EB;
+          color: #602840;
+          padding: 28px 20px 60px;
+          font-family: Arial, sans-serif;
+        }
+
+        .my-orders .orders-container {
+          max-width: 1100px;
+          margin: auto;
+        }
+
+        .my-orders .top-links {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 15px;
+        }
+
+        .my-orders .top-links a {
+          color: #602840;
+          font-weight: 600;
+          text-decoration: none;
+        }
+
+        .my-orders header {
+          text-align: center;
+          margin: 25px 0 30px;
+        }
+
+        .my-orders .brand {
+          font-size: 13px;
+          letter-spacing: 3px;
+        }
+
+        .my-orders h1 {
+          font-size: clamp(30px, 5vw, 38px);
+          margin: 12px 0;
+        }
+
+        .my-orders h2 {
+          margin-top: 0;
+        }
+
+        .my-orders .primary,
+        .my-orders .secondary {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-height: 44px;
+          padding: 12px 18px;
+          border-radius: 10px;
+          box-sizing: border-box;
+          font-size: 15px;
+          font-weight: 600;
+          text-decoration: none;
+          cursor: pointer;
+        }
+
+        .my-orders .primary {
+          background: #602840;
+          color: white;
+          border: 0;
+        }
+
+        .my-orders .secondary {
+          background: white;
+          color: #602840;
+          border: 1px solid #602840;
+        }
+
+        .my-orders .account-bar {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 15px;
+          background: #BFD3E3;
+          padding: 18px 22px;
+          border-radius: 14px;
+        }
+
+        .my-orders .account-bar p {
+          margin: 6px 0 0;
+          overflow-wrap: anywhere;
+        }
+
+        .my-orders .section-heading {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 15px;
+          margin: 30px 0 20px;
+        }
+
+        .my-orders .section-heading h2 {
+          margin: 0 0 5px;
+        }
+
+        .my-orders .section-heading p {
+          font-size: 14px;
+          color: #806775;
+          margin: 0;
+        }
+
+        .my-orders .empty-card {
+          background: white;
+          border: 1px solid #E8DAC6;
+          border-radius: 18px;
+          padding: 40px 24px;
+          text-align: center;
+          line-height: 1.7;
+        }
+
+        .my-orders .empty-card .primary {
+          margin-top: 15px;
+        }
+
+        .my-orders .large-icon {
+          font-size: 46px;
+          margin-bottom: 15px;
+        }
+
+        .my-orders .order-list {
+          display: grid;
+          gap: 22px;
+        }
+
+        .my-orders .order-card {
+          background: white;
+          border: 1px solid #E8DAC6;
+          border-radius: 16px;
+          padding: 22px;
+          overflow: hidden;
+        }
+
+        .my-orders .order-header {
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 12px;
+          padding-bottom: 18px;
+          border-bottom: 1px solid #E8DAC6;
+          overflow-wrap: anywhere;
+        }
+
+        .my-orders .small-label {
+          font-size: 11px;
+          letter-spacing: 1px;
+          margin: 0 0 6px;
+        }
+
+        .my-orders .order-date {
+          font-size: 13px;
+          color: #806775;
+          margin: 7px 0 0;
+        }
+
+        .my-orders .status {
+          display: inline-block;
+          padding: 8px 13px;
+          border-radius: 20px;
+          font-size: 13px;
+          font-weight: 600;
+        }
+
+        .my-orders .status-green {
+          background: #E0E6D9;
+        }
+
+        .my-orders .status-blue {
+          background: #BFD3E3;
+        }
+
+        .my-orders .status-rose {
+          background: #EADCE5;
+        }
+
+        .my-orders .status-neutral {
+          background: #EEE5D8;
+        }
+
+        .my-orders .product-row {
+          display: flex;
+          align-items: center;
+          gap: 15px;
+          padding: 20px 0;
+        }
+
+        .my-orders .product-icon {
+          display: grid;
+          place-items: center;
+          width: 65px;
+          height: 65px;
+          flex-shrink: 0;
+          background: #F4EFE8;
+          border-radius: 10px;
+          font-size: 30px;
+        }
+
+        .my-orders .product-details {
+          flex: 1;
+          min-width: 0;
+        }
+
+        .my-orders .product-details h3 {
+          margin: 0 0 7px;
+          overflow-wrap: anywhere;
+        }
+
+        .my-orders .product-details p {
+          margin: 0;
+          font-size: 14px;
+        }
+
+        .my-orders .price-summary {
+          background: #F4EFE8;
+          border-radius: 10px;
+          padding: 16px;
+        }
+
+        .my-orders .price-summary > div {
+          display: flex;
+          justify-content: space-between;
+          gap: 12px;
+          margin: 7px 0;
+        }
+
+        .my-orders .total {
+          border-top: 1px solid #D6C7BC;
+          padding-top: 12px;
+          font-size: 16px;
+        }
+
+        .my-orders .shipping-box {
+          margin-top: 20px;
+          background: #FCF5EB;
+          border-radius: 10px;
+          padding: 16px;
+          overflow-wrap: anywhere;
+        }
+
+        .my-orders .shipping-box h3 {
+          font-size: 16px;
+          margin: 0 0 10px;
+        }
+
+        .my-orders .shipping-box p {
+          font-size: 14px;
+          line-height: 1.6;
+        }
+
+        .my-orders .center {
+          text-align: center;
+        }
+
+        .my-orders .tagline {
+          text-align: center;
+          font-family: Georgia, serif;
+          font-style: italic;
+          margin-top: 30px;
+        }
+
+        .my-orders a:focus-visible,
+        .my-orders button:focus-visible {
+          outline: 3px solid #BFD3E3;
+          outline-offset: 3px;
+        }
+
+        @media (max-width: 600px) {
+
+          .my-orders {
+            padding: 22px 15px 40px;
+          }
+
+          .my-orders .order-card {
+            padding: 16px;
+          }
+
+          .my-orders .section-heading .primary {
+            width: 100%;
+          }
+
+          .my-orders .empty-card {
+            padding: 30px 18px;
+          }
+
+          .my-orders .product-icon {
+            width: 48px;
+            height: 48px;
+            font-size: 24px;
+          }
+
+        }
+
+      `}</style>
+
+    </main>
+  );
+}
