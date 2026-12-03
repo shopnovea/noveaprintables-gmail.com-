@@ -1,294 +1,1715 @@
 
-import { NextResponse } from "next/server";
-import Stripe from "stripe";
-import { timingSafeEqual } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
+"use client";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+import { useEffect, useRef, useState } from "react";
+import type { PointerEvent } from "react";
+import Link from "next/link";
+import { supabase } from "../../../../lib/supabase";
 
-export async function POST(request: Request) {
-  try {
-    const secretKey = process.env.STRIPE_TEST_SECRET_KEY;
-    const testPassword = process.env.MOUSE_PAD_TEST_PASSWORD;
+const PRINT_WIDTH = 2925;
+const PRINT_HEIGHT = 2502;
+const RATIO = PRINT_WIDTH / PRINT_HEIGHT;
 
-    if (!secretKey || !secretKey.startsWith("sk_test_")) {
-      return NextResponse.json(
-        { error: "Stripe sandbox key is not configured." },
-        { status: 503 }
-      );
-    }
+type DesignObject = {
+  id: number;
+  type: "photo" | "text";
+  src?: string;
+  text?: string;
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+  font: string;
+  color: string;
+  bold: boolean;
+  italic: boolean;
+  fit: "cover" | "contain";
+};
 
-    if (!testPassword) {
-      return NextResponse.json(
-        { error: "Private test checkout is disabled." },
-        { status: 503 }
-      );
-    }
+type DragState = {
+  id: number;
+  mode: "move" | "resize" | "rotate";
+  startX: number;
+  startY: number;
+  centerX: number;
+  centerY: number;
+  distance: number;
+  angle: number;
+  original: DesignObject;
+};
 
-    const supplied = Buffer.from(
-      request.headers.get("x-test-password") || ""
-    );
+const fonts = [
+  "Arial",
+  "Georgia",
+  "Times New Roman",
+  "Verdana",
+  "Trebuchet MS",
+  "Courier New",
+  "Impact",
+  "Comic Sans MS",
+  "Palatino Linotype",
+  "Brush Script MT",
+];
 
-    const expected = Buffer.from(testPassword);
+const colors = [
+  "#ffffff",
+  "#FCF5EB",
+  "#BFD3E3",
+  "#EADCE5",
+  "#DCE5D5",
+  "#E8C9B5",
+  "#DCD4E8",
+  "#000000",
+];
 
-    if (
-      supplied.length !== expected.length ||
-      !timingSafeEqual(supplied, expected)
-    ) {
-      return NextResponse.json(
-        { error: "Unauthorized." },
-        { status: 401 }
-      );
-    }
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () =>
+      reject(new Error("Unable to load artwork."));
+    image.src = src;
+  });
+}
 
-    const supabaseUrl =
-      process.env.NEXT_PUBLIC_SUPABASE_URL;
+function wrapText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+) {
+  const lines: string[] = [];
 
-    const serviceKey =
-      process.env.SUPABASE_SERVICE_ROLE_KEY;
+  for (const paragraph of text.split("\n")) {
+    let line = "";
 
-    const anonKey =
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    for (const word of paragraph.split(" ")) {
+      const candidate = line ? `${line} ${word}` : word;
 
-    if (!supabaseUrl || !serviceKey || !anonKey) {
-      return NextResponse.json(
-        { error: "Customer storage is not configured." },
-        { status: 503 }
-      );
-    }
-
-    // Verify the signed-in customer.
-    const authorization =
-      request.headers.get("authorization") || "";
-
-    if (!authorization.startsWith("Bearer ")) {
-      return NextResponse.json(
-        { error: "Please sign in before checkout." },
-        { status: 401 }
-      );
-    }
-
-    const authClient = createClient(
-      supabaseUrl,
-      anonKey,
-      {
-        auth: {
-          persistSession: false,
-          autoRefreshToken: false,
-        },
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        line = candidate;
+        continue;
       }
-    );
 
-    const {
-      data: { user },
-      error: authError,
-    } = await authClient.auth.getUser(
-      authorization.slice(7).trim()
-    );
-
-    if (authError || !user) {
-      return NextResponse.json(
-        { error: "Your session has expired. Please sign in again." },
-        { status: 401 }
-      );
-    }
-
-    const admin = createClient(
-      supabaseUrl,
-      serviceKey,
-      {
-        auth: {
-          persistSession: false,
-          autoRefreshToken: false,
-        },
+      if (line) {
+        lines.push(line);
+        line = "";
       }
+
+      for (const character of word) {
+        const next = line + character;
+
+        if (
+          line &&
+          ctx.measureText(next).width > maxWidth
+        ) {
+          lines.push(line);
+          line = character;
+        } else {
+          line = next;
+        }
+      }
+    }
+
+    lines.push(line);
+  }
+
+  return lines;
+}
+
+export default function MousePadPage() {
+  const [objects, setObjects] = useState<DesignObject[]>([]);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [background, setBackground] = useState("#ffffff");
+  const [error, setError] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [message, setMessage] = useState("");
+  const [testingCheckout, setTestingCheckout] = useState(false);
+  const [checkoutError, setCheckoutError] = useState("");
+  const [accountEmail, setAccountEmail] = useState<string | null>(null);
+  const [accountReady, setAccountReady] = useState(false);
+
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAccountEmail(session?.user.email ?? null);
+      setAccountReady(true);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const previewRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const nextId = useRef(1);
+  const drag = useRef<DragState | null>(null);
+  const imageUrls = useRef<string[]>([]);
+
+  const active = objects.find(
+    (obj) => obj.id === selected
+  );
+
+  const activeIndex = objects.findIndex(
+    (obj) => obj.id === selected
+  );
+
+  useEffect(() => {
+    return () => {
+      imageUrls.current.forEach((url) =>
+        URL.revokeObjectURL(url)
+      );
+    };
+  }, []);
+
+  function selectObject(id: number) {
+    setSelected(id);
+    previewRef.current?.focus({
+      preventScroll: true,
+    });
+  }
+
+  function updateObject(
+    id: number,
+    changes: Partial<DesignObject>
+  ) {
+    setObjects((previous) =>
+      previous.map((obj) =>
+        obj.id === id
+          ? { ...obj, ...changes }
+          : obj
+      )
+    );
+    setMessage("");
+  }
+
+  function deleteObject(id: number) {
+    setObjects((previous) =>
+      previous.filter((obj) => obj.id !== id)
     );
 
-    // Confirm the customer has a database profile.
-    const { data: profile, error: profileError } =
-      await admin
-        .from("profiles")
-        .select("id")
-        .eq("id", user.id)
-        .single();
+    setSelected((previous) =>
+      previous === id ? null : previous
+    );
 
-    if (profileError || !profile) {
-      return NextResponse.json(
-        { error: "Customer profile could not be verified." },
-        { status: 400 }
-      );
+    setMessage("");
+
+    if (fileRef.current) {
+      fileRef.current.value = "";
     }
 
-    // Retrieve the registered mouse pad product.
-    const productId =
-      "7967c4b3-75ce-47a5-b21d-263c6298d794";
+    previewRef.current?.focus({
+      preventScroll: true,
+    });
+  }
 
-    const { data: product, error: productError } =
-      await admin
-        .from("products")
-        .select("id, seller_id, title, price, status")
-        .eq("id", productId)
-        .single();
+  useEffect(() => {
+    function handleKey(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
 
-    if (
-      productError ||
-      !product ||
-      product.status !== "draft" ||
-      Number(product.price) !== 14.99
-    ) {
-      return NextResponse.json(
-        { error: "Test product could not be verified." },
-        { status: 503 }
-      );
+      if (
+        target?.closest(
+          "input, textarea, select, [contenteditable='true']"
+        )
+      ) {
+        return;
+      }
+
+      if (
+        selected !== null &&
+        (e.key === "Delete" || e.key === "Backspace")
+      ) {
+        e.preventDefault();
+
+        setObjects((previous) =>
+          previous.filter(
+            (obj) => obj.id !== selected
+          )
+        );
+
+        setSelected(null);
+        setMessage("");
+
+        if (fileRef.current) {
+          fileRef.current.value = "";
+        }
+      }
+
+      if (e.key === "Escape") {
+        setSelected(null);
+      }
     }
 
-    const body = await request.json().catch(() => null);
-    const artworkId = body?.artworkId;
+    window.addEventListener("keydown", handleKey);
+
+    return () =>
+      window.removeEventListener("keydown", handleKey);
+  }, [selected]);
+
+  function uploadArtwork(file?: File) {
+    if (!file) return;
 
     if (
-      typeof artworkId !== "string" ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-        artworkId
+      !["image/png", "image/jpeg", "image/webp"].includes(
+        file.type
       )
     ) {
-      return NextResponse.json(
-        { error: "A valid saved artwork is required." },
-        { status: 400 }
-      );
+      setError("Please select a PNG, JPG or WebP image.");
+      return;
     }
 
-    // Only retrieve artwork belonging to this customer.
-    const filePath =
-      `test/mouse-pad/${user.id}/${artworkId}.png`;
+    setError("");
+    setMessage("");
 
-    const artworkUrl =
-      `${supabaseUrl.replace(/\/$/, "")}` +
-      `/storage/v1/object/authenticated/customer-artwork/${filePath}`;
+    const src = URL.createObjectURL(file);
+    imageUrls.current.push(src);
 
-    const artworkResponse = await fetch(artworkUrl, {
-      method: "GET",
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-      },
-      cache: "no-store",
-    });
+    const id = nextId.current++;
 
-    if (!artworkResponse.ok) {
-      return NextResponse.json(
-        { error: "Saved artwork could not be verified." },
-        { status: 400 }
-      );
-    }
-
-    const artwork = Buffer.from(
-      await artworkResponse.arrayBuffer()
-    );
-
-    const pngSignature = Buffer.from([
-      137, 80, 78, 71, 13, 10, 26, 10
-    ]);
-
-    if (
-      artwork.length < 33 ||
-      artwork.length > 4 * 1024 * 1024 ||
-      !artwork.subarray(0, 8).equals(pngSignature) ||
-      artwork.toString("ascii", 12, 16) !== "IHDR" ||
-      artwork.readUInt32BE(16) !== 2925 ||
-      artwork.readUInt32BE(20) !== 2502
-    ) {
-      return NextResponse.json(
-        { error: "Saved artwork is not valid for this product." },
-        { status: 400 }
-      );
-    }
-
-    const stripe = new Stripe(secretKey);
-    const baseUrl = "https://noveaodelis.com";
-
-    const metadata = {
-      buyer_id: user.id,
-      seller_id: product.seller_id,
-      product_id: product.id,
-      product: "mouse-pad",
-      blueprint_id: "608",
-      provider_id: "28",
-      variant_id: "71923",
-      artwork_id: artworkId,
-      artwork_bucket: "customer-artwork",
-      artwork_path: filePath,
-      test_order: "true",
-      fulfillment: "disabled",
+    const photo: DesignObject = {
+      id,
+      type: "photo",
+      src,
+      x: 50,
+      y: 50,
+      scale: 80,
+      rotation: 0,
+      font: "Arial",
+      color: "#222222",
+      bold: false,
+      italic: false,
+      fit: "contain",
     };
 
-    const session = await stripe.checkout.sessions.create({
-      mode: "payment",
+    setObjects((previous) => [
+      photo,
+      ...previous,
+    ]);
 
-      payment_method_types: ["card"],
+    selectObject(id);
 
-      customer_email: user.email,
-
-      client_reference_id: user.id,
-
-      line_items: [
-        {
-          price_data: {
-            currency: "usd",
-            product_data: {
-              name: product.title,
-              description:
-                "9 × 8 inch rectangular mouse pad. Free US shipping. TEST ORDER ONLY.",
-            },
-            unit_amount: 1499,
-          },
-          quantity: 1,
-        },
-      ],
-
-      shipping_address_collection: {
-        allowed_countries: ["US"],
-      },
-
-      shipping_options: [
-        {
-          shipping_rate_data: {
-            type: "fixed_amount",
-            display_name: "Free US Shipping",
-            fixed_amount: {
-              amount: 0,
-              currency: "usd",
-            },
-          },
-        },
-      ],
-
-      metadata,
-
-      payment_intent_data: {
-        metadata,
-      },
-
-      success_url:
-        `${baseUrl}/creative-studio/products/mouse-pad?test_checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-
-      cancel_url:
-        `${baseUrl}/creative-studio/products/mouse-pad?test_checkout=cancelled`,
-    });
-
-    return NextResponse.json({
-      success: true,
-      testMode: true,
-      artworkId,
-      url: session.url,
-    });
-
-  } catch (error) {
-    console.error("Mouse pad test checkout failed:", error);
-
-    return NextResponse.json(
-      { error: "Unable to create test checkout." },
-      { status: 500 }
-    );
+    if (fileRef.current) {
+      fileRef.current.value = "";
+    }
   }
+
+  function addText() {
+    const id = nextId.current++;
+
+    const textObject: DesignObject = {
+      id,
+      type: "text",
+      text: "",
+      x: 50,
+      y: 50,
+      scale: 7,
+      rotation: 0,
+      font: "Arial",
+      color: "#222222",
+      bold: false,
+      italic: false,
+      fit: "contain",
+    };
+
+    setObjects((previous) => [
+      ...previous,
+      textObject,
+    ]);
+
+    setSelected(id);
+    setMessage("");
+
+    requestAnimationFrame(() => {
+      const field = document.getElementById(
+        `text-input-${id}`
+      ) as HTMLTextAreaElement | null;
+
+      field?.focus();
+    });
+  }
+
+  function startDrag(
+    e: PointerEvent<HTMLElement>,
+    obj: DesignObject,
+    mode: "move" | "resize" | "rotate"
+  ) {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!previewRef.current) return;
+
+    selectObject(obj.id);
+
+    const bounds =
+      previewRef.current.getBoundingClientRect();
+
+    const centerX =
+      bounds.left + (obj.x / 100) * bounds.width;
+
+    const centerY =
+      bounds.top + (obj.y / 100) * bounds.height;
+
+    const dx = e.clientX - centerX;
+    const dy = e.clientY - centerY;
+
+    drag.current = {
+      id: obj.id,
+      mode,
+      startX: e.clientX,
+      startY: e.clientY,
+      centerX,
+      centerY,
+      distance: Math.max(1, Math.hypot(dx, dy)),
+      angle: Math.atan2(dy, dx),
+      original: { ...obj },
+    };
+
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+
+  function moveDrag(e: PointerEvent<HTMLElement>) {
+    if (!drag.current || !previewRef.current) return;
+
+    const d = drag.current;
+
+    const bounds =
+      previewRef.current.getBoundingClientRect();
+
+    if (d.mode === "move") {
+      updateObject(d.id, {
+        x: Math.max(
+          0,
+          Math.min(
+            100,
+            d.original.x +
+              ((e.clientX - d.startX) / bounds.width) *
+                100
+          )
+        ),
+        y: Math.max(
+          0,
+          Math.min(
+            100,
+            d.original.y +
+              ((e.clientY - d.startY) / bounds.height) *
+                100
+          )
+        ),
+      });
+    }
+
+    if (d.mode === "resize") {
+      const distance = Math.hypot(
+        e.clientX - d.centerX,
+        e.clientY - d.centerY
+      );
+
+      const scale =
+        d.original.scale * (distance / d.distance);
+
+      updateObject(d.id, {
+        scale: Math.max(
+          d.original.type === "text" ? 1 : 5,
+          Math.min(
+            d.original.type === "text" ? 40 : 300,
+            scale
+          )
+        ),
+      });
+    }
+
+    if (d.mode === "rotate") {
+      const angle = Math.atan2(
+        e.clientY - d.centerY,
+        e.clientX - d.centerX
+      );
+
+      updateObject(d.id, {
+        rotation:
+          d.original.rotation +
+          ((angle - d.angle) * 180) / Math.PI,
+      });
+    }
+  }
+
+  function stopDrag() {
+    drag.current = null;
+  }
+
+  function editText(id: number) {
+    setSelected(id);
+
+    requestAnimationFrame(() => {
+      const field = document.getElementById(
+        `text-input-${id}`
+      ) as HTMLTextAreaElement | null;
+
+      field?.focus();
+      field?.select();
+    });
+  }
+
+  function moveLayer(id: number, direction: number) {
+    setObjects((previous) => {
+      const result = [...previous];
+
+      const index = result.findIndex(
+        (obj) => obj.id === id
+      );
+
+      const next = index + direction;
+
+      if (
+        index < 0 ||
+        next < 0 ||
+        next >= result.length
+      ) {
+        return previous;
+      }
+
+      const [item] = result.splice(index, 1);
+      result.splice(next, 0, item);
+
+      return result;
+    });
+
+    setMessage("");
+
+    previewRef.current?.focus({
+      preventScroll: true,
+    });
+  }
+
+  async function generatePrintArtwork(): Promise<Blob> {
+    const canvas = document.createElement("canvas");
+
+    canvas.width = PRINT_WIDTH;
+    canvas.height = PRINT_HEIGHT;
+
+    const ctx = canvas.getContext("2d");
+
+    if (!ctx) {
+      throw new Error("Unable to create print artwork.");
+    }
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+
+    ctx.fillStyle = background;
+    ctx.fillRect(
+      0,
+      0,
+      PRINT_WIDTH,
+      PRINT_HEIGHT
+    );
+
+    await document.fonts.ready;
+
+    for (const obj of objects) {
+      const x = (obj.x / 100) * PRINT_WIDTH;
+      const y = (obj.y / 100) * PRINT_HEIGHT;
+
+      ctx.save();
+
+      ctx.translate(x, y);
+      ctx.rotate((obj.rotation * Math.PI) / 180);
+
+      if (obj.type === "photo" && obj.src) {
+        const image = await loadImage(obj.src);
+
+        const boxWidth =
+          (obj.scale / 100) * PRINT_WIDTH;
+
+        const boxHeight = boxWidth / RATIO;
+
+        const imageRatio =
+          obj.fit === "cover"
+            ? Math.max(
+                boxWidth / image.naturalWidth,
+                boxHeight / image.naturalHeight
+              )
+            : Math.min(
+                boxWidth / image.naturalWidth,
+                boxHeight / image.naturalHeight
+              );
+
+        const imageWidth =
+          image.naturalWidth * imageRatio;
+
+        const imageHeight =
+          image.naturalHeight * imageRatio;
+
+        ctx.beginPath();
+
+        ctx.rect(
+          -boxWidth / 2,
+          -boxHeight / 2,
+          boxWidth,
+          boxHeight
+        );
+
+        ctx.clip();
+
+        ctx.drawImage(
+          image,
+          -imageWidth / 2,
+          -imageHeight / 2,
+          imageWidth,
+          imageHeight
+        );
+      }
+
+      if (obj.type === "text" && obj.text) {
+        const fontSize =
+          (obj.scale / 100) * PRINT_WIDTH;
+
+        ctx.font =
+          `${obj.italic ? "italic " : ""}` +
+          `${obj.bold ? "bold " : ""}` +
+          `${fontSize}px "${obj.font}"`;
+
+        ctx.fillStyle = obj.color;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        const lines = wrapText(
+          ctx,
+          obj.text,
+          PRINT_WIDTH * 0.95
+        );
+
+        const lineHeight = fontSize * 1.2;
+
+        const startY =
+          -((lines.length - 1) * lineHeight) / 2;
+
+        lines.forEach((line, index) => {
+          ctx.fillText(
+            line,
+            0,
+            startY + index * lineHeight
+          );
+        });
+      }
+
+      ctx.restore();
+    }
+
+    return new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob) {
+          resolve(blob);
+        } else {
+          reject(
+            new Error("Unable to export your design.")
+          );
+        }
+      }, "image/png");
+    });
+  }
+
+  async function startTestCheckout() {
+    if (testingCheckout) return;
+    if (!objects.some(obj => obj.type === "photo" ? !!obj.src : !!obj.text?.trim())) {
+      setCheckoutError("Please add artwork or text before checkout.");
+      return;
+    }
+    if (!accountEmail) {
+      setCheckoutError("Please sign in through My Designs before test checkout.");
+      return;
+    }
+    const password = window.prompt("Enter your private mouse pad test password:");
+    if (!password) return;
+    setTestingCheckout(true);
+    setCheckoutError("");
+    try {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !session?.access_token) {
+        throw new Error("Please sign in through My Designs and try again.");
+      }
+      const authorization = `Bearer ${session.access_token}`;
+      const blob = await generatePrintArtwork();
+      if (blob.size > 4 * 1024 * 1024) {
+        throw new Error("Artwork exceeds the 4 MB testing limit. Try a simpler image.");
+      }
+      const form = new FormData();
+      form.append("artwork", blob, "mouse-pad.png");
+      const upload = await fetch("/api/artwork-upload", {
+        method: "POST",
+        headers: { "x-test-password": password, Authorization: authorization },
+        body: form,
+        cache: "no-store",
+      });
+      const saved = await upload.json();
+      if (!upload.ok || saved.success !== true || saved.testMode !== true || typeof saved.artworkId !== "string") {
+        throw new Error(saved.error || "Unable to save artwork.");
+      }
+      const response = await fetch("/api/mouse-pad-test-checkout", {
+        method: "POST",
+        headers: { "x-test-password": password, "Content-Type": "application/json", Authorization: authorization },
+        body: JSON.stringify({ artworkId: saved.artworkId }),
+        cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok || data.testMode !== true || typeof data.url !== "string") {
+        throw new Error(data.error || "Test checkout failed.");
+      }
+      const url = new URL(data.url);
+      if (url.protocol !== "https:" || url.hostname !== "checkout.stripe.com") {
+        throw new Error("Unexpected checkout URL.");
+      }
+      window.location.assign(url.href);
+    } catch (err) {
+      setCheckoutError(err instanceof Error ? err.message : "Test checkout failed.");
+    } finally {
+      setTestingCheckout(false);
+    }
+  }
+
+  async function downloadDesign() {
+    setExporting(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const blob = await generatePrintArtwork();
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = "NOVEA-Mouse-Pad-Design.png";
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.setTimeout(() => {
+        URL.revokeObjectURL(url);
+      }, 30000);
+
+      setMessage(
+        "Your design is ready! 2925 × 2502 pixels."
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to download your design."
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  return (
+    <main className="keepsake-page">
+      <Link
+        href="/creative-studio/products"
+        className="back"
+      >
+        ← Back to Keepsake Products
+      </Link>
+
+      <h1>Personalized Mouse Pad</h1>
+
+      <p className="intro">
+        Make it yours with photos, artwork, names and
+        special messages.
+      </p>
+
+      <div className="workspace">
+        <section className="preview-section">
+          <h2>Your Product Preview</h2>
+
+          <div className="preview-toolbar">
+            <button
+              disabled={!active}
+              onClick={() => {
+                if (active) {
+                  updateObject(active.id, {
+                    x: 50,
+                    y: 50,
+                  });
+                  selectObject(active.id);
+                }
+              }}
+            >
+              Center
+            </button>
+
+            <button
+              disabled={!active}
+              onClick={() => {
+                if (active) {
+                  updateObject(active.id, {
+                    rotation: 0,
+                  });
+                  selectObject(active.id);
+                }
+              }}
+            >
+              Reset Rotation
+            </button>
+
+            <button
+              disabled={
+                !active ||
+                activeIndex === objects.length - 1
+              }
+              onClick={() => {
+                if (active) moveLayer(active.id, 1);
+              }}
+            >
+              Bring Forward
+            </button>
+
+            <button
+              disabled={!active || activeIndex <= 0}
+              onClick={() => {
+                if (active) moveLayer(active.id, -1);
+              }}
+            >
+              Send Backward
+            </button>
+
+            <button
+              className="danger"
+              disabled={!active}
+              onClick={() => {
+                if (active) deleteObject(active.id);
+              }}
+            >
+              Delete Selected
+            </button>
+          </div>
+
+          <div
+            ref={previewRef}
+            tabIndex={0}
+            aria-label="Mouse pad design workspace"
+            className="mouse-pad"
+            style={{ background }}
+            onPointerDown={() => {
+              setSelected(null);
+              previewRef.current?.focus({
+                preventScroll: true,
+              });
+            }}
+          >
+            {objects.length === 0 && (
+              <span className="placeholder">
+                Your creation goes here
+              </span>
+            )}
+
+            {objects.map((obj, index) => (
+              <div
+                key={obj.id}
+                className={`design-object ${
+                  obj.type === "photo"
+                    ? "photo-object"
+                    : "text-object"
+                } ${
+                  selected === obj.id ? "active" : ""
+                }`}
+                style={{
+                  zIndex: index + 1,
+                  left: `${obj.x}%`,
+                  top: `${obj.y}%`,
+                  transform: `translate(-50%, -50%) rotate(${obj.rotation}deg)`,
+                  width:
+                    obj.type === "photo"
+                      ? `${obj.scale}%`
+                      : "max-content",
+                  fontSize: `${obj.scale}cqw`,
+                  fontFamily: obj.font,
+                  color: obj.color,
+                  fontWeight: obj.bold ? 700 : 400,
+                  fontStyle: obj.italic
+                    ? "italic"
+                    : "normal",
+                }}
+                onPointerDown={(e) =>
+                  startDrag(e, obj, "move")
+                }
+                onPointerMove={moveDrag}
+                onPointerUp={stopDrag}
+                onPointerCancel={stopDrag}
+                onDoubleClick={() => {
+                  if (obj.type === "text") {
+                    editText(obj.id);
+                  }
+                }}
+              >
+                {obj.type === "photo" ? (
+                  <img
+                    src={obj.src}
+                    alt="Your uploaded artwork"
+                    draggable={false}
+                    style={{ objectFit: obj.fit }}
+                  />
+                ) : (
+                  <span
+                    className={
+                      !obj.text ? "empty-text" : ""
+                    }
+                  >
+                    {obj.text || "\u00A0"}
+                  </span>
+                )}
+
+                {selected === obj.id && (
+                  <>
+                    {["tl", "tr", "bl", "br"].map(
+                      (corner) => (
+                        <div
+                          key={corner}
+                          className={`handle ${corner}`}
+                          title="Drag to resize"
+                          onPointerDown={(e) =>
+                            startDrag(e, obj, "resize")
+                          }
+                        />
+                      )
+                    )}
+
+                    <div className="rotate-line" />
+
+                    <div
+                      className="rotate-handle"
+                      title="Drag to rotate"
+                      onPointerDown={(e) =>
+                        startDrag(e, obj, "rotate")
+                      }
+                    >
+                      ↻
+                    </div>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <p className="note">
+            Click an object to select it. Drag to move,
+            use corners to resize and ↻ to rotate.
+          </p>
+
+          <p className="note">
+            Press Delete on your keyboard to remove a
+            selected object.
+          </p>
+
+          <p className="note">
+            9 × 8 inches · Rectangular mouse pad
+          </p>
+
+          <p className="note">
+            Digital preview only. Final printed appearance
+            may vary.
+          </p>
+
+          <button
+            className="download"
+            disabled={exporting || objects.length === 0}
+            onClick={downloadDesign}
+          >
+            {exporting
+              ? "Preparing Your Design..."
+              : "Download My Design"}
+          </button>
+
+          {message && (
+            <p className="success" role="status">
+              {message}
+            </p>
+          )}
+
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+        </section>
+
+        <section className="controls">
+          <h2>Customize Your Mouse Pad</h2>
+
+          <details open>
+            <summary>Upload Artwork or Photo</summary>
+
+            <div className="tool-content">
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(e) =>
+                  uploadArtwork(e.target.files?.[0])
+                }
+              />
+
+              {objects
+                .filter((obj) => obj.type === "photo")
+                .map((obj, index) => (
+                  <div
+                    key={obj.id}
+                    className={`photo-row ${
+                      selected === obj.id
+                        ? "selected-card"
+                        : ""
+                    }`}
+                  >
+                    <img
+                      src={obj.src}
+                      alt={`Artwork ${index + 1}`}
+                    />
+
+                    <button
+                      onClick={() => selectObject(obj.id)}
+                    >
+                      Photo {index + 1}
+                    </button>
+
+                    <button
+                      className="danger"
+                      onClick={() => deleteObject(obj.id)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                ))}
+
+              {active?.type === "photo" && (
+                <>
+                  <label>Photo placement</label>
+
+                  <div className="button-row">
+                    <button
+                      onClick={() => {
+                        updateObject(active.id, {
+                          fit: "cover",
+                          scale: 100,
+                          x: 50,
+                          y: 50,
+                          rotation: 0,
+                        });
+                        selectObject(active.id);
+                      }}
+                    >
+                      Fill Product
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        updateObject(active.id, {
+                          fit: "contain",
+                          scale: 100,
+                          x: 50,
+                          y: 50,
+                          rotation: 0,
+                        });
+                        selectObject(active.id);
+                      }}
+                    >
+                      Fit Artwork
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </details>
+
+          <details open>
+            <summary>Personalize Your Product</summary>
+
+            <div className="tool-content">
+              {objects
+                .filter((obj) => obj.type === "text")
+                .map((obj, index) => (
+                  <div
+                    key={obj.id}
+                    className={`text-card ${
+                      selected === obj.id
+                        ? "selected-card"
+                        : ""
+                    }`}
+                  >
+                    <div className="card-heading">
+                      <button
+                        onClick={() => selectObject(obj.id)}
+                      >
+                        Text {index + 1}
+                      </button>
+
+                      <button
+                        className="danger"
+                        onClick={() =>
+                          deleteObject(obj.id)
+                        }
+                      >
+                        Delete
+                      </button>
+                    </div>
+
+                    <textarea
+                      id={`text-input-${obj.id}`}
+                      rows={2}
+                      maxLength={200}
+                      value={obj.text ?? ""}
+                      placeholder="Type your text here..."
+                      onFocus={() =>
+                        setSelected(obj.id)
+                      }
+                      onChange={(e) =>
+                        updateObject(obj.id, {
+                          text: e.target.value,
+                        })
+                      }
+                    />
+
+                    {selected === obj.id && (
+                      <>
+                        <label>Font</label>
+
+                        <select
+                          value={obj.font}
+                          onChange={(e) =>
+                            updateObject(obj.id, {
+                              font: e.target.value,
+                            })
+                          }
+                        >
+                          {fonts.map((font) => (
+                            <option
+                              key={font}
+                              value={font}
+                              style={{
+                                fontFamily: font,
+                              }}
+                            >
+                              {font}
+                            </option>
+                          ))}
+                        </select>
+
+                        <label>Formatting</label>
+
+                        <div className="button-row">
+                          <button
+                            className={
+                              obj.bold ? "selected" : ""
+                            }
+                            aria-pressed={obj.bold}
+                            onClick={() => {
+                              updateObject(obj.id, {
+                                bold: !obj.bold,
+                              });
+                              selectObject(obj.id);
+                            }}
+                          >
+                            <strong>B</strong>
+                          </button>
+
+                          <button
+                            className={
+                              obj.italic
+                                ? "selected"
+                                : ""
+                            }
+                            aria-pressed={obj.italic}
+                            onClick={() => {
+                              updateObject(obj.id, {
+                                italic: !obj.italic,
+                              });
+                              selectObject(obj.id);
+                            }}
+                          >
+                            <em>I</em>
+                          </button>
+
+                          <input
+                            type="color"
+                            aria-label="Text color"
+                            value={obj.color}
+                            onChange={(e) =>
+                              updateObject(obj.id, {
+                                color: e.target.value,
+                              })
+                            }
+                          />
+                        </div>
+
+                        <label>Text Size</label>
+
+                        <input
+                          type="number"
+                          min="1"
+                          max="40"
+                          step="0.5"
+                          value={
+                            Math.round(obj.scale * 10) /
+                            10
+                          }
+                          onChange={(e) =>
+                            updateObject(obj.id, {
+                              scale: Math.max(
+                                1,
+                                Math.min(
+                                  40,
+                                  Number(e.target.value)
+                                )
+                              ),
+                            })
+                          }
+                        />
+                      </>
+                    )}
+                  </div>
+                ))}
+
+              <button
+                className="primary"
+                onClick={addText}
+              >
+                + Add Text
+              </button>
+            </div>
+          </details>
+
+          <details open>
+            <summary>Background Color</summary>
+
+            <div className="tool-content">
+              <div className="colors">
+                {colors.map((color) => (
+                  <button
+                    key={color}
+                    aria-label={`Background ${color}`}
+                    aria-pressed={background === color}
+                    className="swatch"
+                    style={{
+                      background: color,
+                      outline:
+                        background === color
+                          ? "2px solid #555"
+                          : "none",
+                    }}
+                    onClick={() => {
+                      setBackground(color);
+                      setMessage("");
+                    }}
+                  />
+                ))}
+
+                <input
+                  type="color"
+                  aria-label="Custom background color"
+                  value={background}
+                  onChange={(e) => {
+                    setBackground(e.target.value);
+                    setMessage("");
+                  }}
+                />
+              </div>
+            </div>
+          </details>
+
+          <details>
+            <summary>Object Layers</summary>
+
+            <div className="tool-content">
+              <p className="layer-note">
+                Front to back. Select any object below,
+                even if another object covers it.
+              </p>
+
+              {[...objects].reverse().map((obj) => (
+                <button
+                  key={obj.id}
+                  className={`layer-row ${
+                    selected === obj.id
+                      ? "selected"
+                      : ""
+                  }`}
+                  onClick={() => selectObject(obj.id)}
+                >
+                  {obj.type === "photo"
+                    ? `Photo ${
+                        objects
+                          .filter(
+                            (item) => item.type === "photo"
+                          )
+                          .findIndex(
+                            (item) => item.id === obj.id
+                          ) + 1
+                      }`
+                    : obj.text || "Empty text"}
+                </button>
+              ))}
+
+              {objects.length === 0 && (
+                <p className="note">No objects added.</p>
+              )}
+            </div>
+          </details>
+
+          <details>
+            <summary>Product Details</summary>
+
+            <div className="tool-content">
+              <p>Size: 9 × 8 inches</p>
+              <p>Shape: Rectangle</p>
+              <p>Full-color printed surface</p>
+              <p>Artwork: 2925 × 2502 pixels</p>
+            </div>
+          </details>
+
+          <button className="checkout" disabled>
+            Ordering Coming Soon
+          </button>
+
+          <p className="note"><strong>$14.99 — Free US shipping</strong></p>
+          <details>
+            <summary>Private owner testing</summary>
+            <div className="tool-content">
+              <p className="note">Sandbox only. Your print artwork is saved privately before checkout. Download a local copy before continuing. No order is fulfilled.</p>
+              <p className="note" role="status">
+                {!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to connect artwork to your account."}
+              </p>
+              <p className="note">
+                <a href="/my-designs" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account"}</a>
+                {!accountEmail && " (opens in a new tab so your artwork stays here)"}
+              </p>
+              <button className="primary" disabled={testingCheckout || !accountReady || !accountEmail} onClick={startTestCheckout}>
+                {testingCheckout ? "Saving Artwork / Opening Stripe..." : "Test Checkout"}
+              </button>
+              {checkoutError && <p className="error" role="alert">{checkoutError}</p>}
+              <p className="note">Payment verification and order recording are being updated.</p>
+            </div>
+          </details>
+
+          <p className="note">
+            Artwork stays on your device unless you use private test checkout.
+            Download before leaving.
+          </p>
+
+          <p className="note">
+            No real payment or production order will be placed.
+          </p>
+        </section>
+      </div>
+
+      <style jsx>{`
+        .keepsake-page {
+          background: #fcf5eb;
+          min-height: 100vh;
+          padding: 32px 24px 60px;
+          color: #393531;
+        }
+
+        .back {
+          color: #393531;
+          text-decoration: none;
+          font-size: 14px;
+        }
+
+        h1 {
+          text-align: center;
+          font-size: 32px;
+          margin: 28px 0 10px;
+        }
+
+        .intro {
+          text-align: center;
+          margin-bottom: 32px;
+        }
+
+        .workspace {
+          max-width: 1150px;
+          margin: auto;
+          display: grid;
+          grid-template-columns: 1.3fr 1fr;
+          gap: 24px;
+          align-items: start;
+        }
+
+        .preview-section,
+        .controls {
+          background: white;
+          border: 1px solid #e5ded5;
+          border-radius: 16px;
+          padding: 24px;
+          min-width: 0;
+        }
+
+        .preview-section {
+          position: sticky;
+          top: 100px;
+        }
+
+        h2 {
+          font-size: 20px;
+          margin: 0 0 20px;
+        }
+
+        .preview-section h2 {
+          text-align: center;
+        }
+
+        .preview-toolbar {
+          display: flex;
+          justify-content: center;
+          gap: 8px;
+          flex-wrap: wrap;
+          margin-bottom: 18px;
+        }
+
+        .mouse-pad {
+          width: 100%;
+          aspect-ratio: 2925 / 2502;
+          container-type: inline-size;
+          border-radius: 18px;
+          overflow: hidden;
+          outline: 2px solid #555;
+          box-shadow: 0 6px 12px #00000020;
+          position: relative;
+          isolation: isolate;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          touch-action: none;
+          box-sizing: border-box;
+        }
+
+        .mouse-pad:focus-visible {
+          outline: 2px solid #829caf;
+        }
+
+        .placeholder {
+          color: #888;
+          text-align: center;
+          pointer-events: none;
+        }
+
+        .design-object {
+          position: absolute;
+          cursor: move;
+          user-select: none;
+          touch-action: none;
+        }
+
+        .photo-object {
+          aspect-ratio: 2925 / 2502;
+        }
+
+        .photo-object img {
+          width: 100%;
+          height: 100%;
+          display: block;
+          pointer-events: none;
+          user-select: none;
+        }
+
+        .text-object {
+          text-align: center;
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+          max-width: 95%;
+          min-width: 28px;
+          min-height: 20px;
+          line-height: 1.2;
+        }
+
+        .empty-text {
+          display: inline-block;
+          min-width: 28px;
+        }
+
+        .active {
+          outline: 2px solid #347caf;
+          box-shadow: 0 0 0 3px white;
+        }
+
+        .handle {
+          position: absolute;
+          width: 14px;
+          height: 14px;
+          background: white;
+          border: 2px solid #347caf;
+          border-radius: 3px;
+          touch-action: none;
+          z-index: 5;
+          box-sizing: border-box;
+        }
+
+        .tl {
+          top: -7px;
+          left: -7px;
+          cursor: nwse-resize;
+        }
+
+        .tr {
+          top: -7px;
+          right: -7px;
+          cursor: nesw-resize;
+        }
+
+        .bl {
+          bottom: -7px;
+          left: -7px;
+          cursor: nesw-resize;
+        }
+
+        .br {
+          bottom: -7px;
+          right: -7px;
+          cursor: nwse-resize;
+        }
+
+        .rotate-line {
+          position: absolute;
+          width: 2px;
+          height: 22px;
+          background: #347caf;
+          left: 50%;
+          top: -22px;
+          pointer-events: none;
+        }
+
+        .rotate-handle {
+          position: absolute;
+          top: -42px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 26px;
+          height: 26px;
+          border: 2px solid #347caf;
+          background: white;
+          color: #347caf;
+          border-radius: 50%;
+          font: bold 19px Arial;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: grab;
+          touch-action: none;
+          z-index: 6;
+        }
+
+        details {
+          border: 1px solid #e5ded5;
+          border-radius: 10px;
+          margin-bottom: 14px;
+          overflow: hidden;
+        }
+
+        summary {
+          background: #f7f3ee;
+          padding: 14px;
+          font-weight: 600;
+          cursor: pointer;
+        }
+
+        .tool-content {
+          padding: 16px;
+        }
+
+        label {
+          display: block;
+          font-weight: 600;
+          font-size: 14px;
+          margin: 16px 0 10px;
+        }
+
+        input[type="file"],
+        select,
+        textarea {
+          width: 100%;
+          box-sizing: border-box;
+        }
+
+        select,
+        textarea,
+        input[type="number"] {
+          border: 1px solid #d7d0c8;
+          border-radius: 8px;
+          padding: 10px;
+          background: white;
+          color: #393531;
+          font-size: 14px;
+        }
+
+        input[type="number"] {
+          width: 90px;
+        }
+
+        textarea {
+          resize: vertical;
+        }
+
+        .text-card,
+        .photo-row {
+          border: 1px solid #e5ded5;
+          border-radius: 10px;
+          padding: 12px;
+          margin-bottom: 12px;
+        }
+
+        .photo-row {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+          margin-top: 12px;
+        }
+
+        .photo-row img {
+          width: 42px;
+          height: 42px;
+          object-fit: cover;
+          border-radius: 5px;
+        }
+
+        .selected-card {
+          border-color: #829caf;
+          background: #f5f9fc;
+        }
+
+        .card-heading {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 10px;
+        }
+
+        .button-row,
+        .colors {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+
+        button {
+          border: 1px solid #d7d0c8;
+          border-radius: 8px;
+          padding: 9px 12px;
+          background: white;
+          color: #393531;
+          cursor: pointer;
+          font-size: 13px;
+        }
+
+        .selected,
+        .primary {
+          background: #bfd3e3;
+          border-color: #8ca8bb;
+        }
+
+        .primary {
+          width: 100%;
+          font-weight: 600;
+        }
+
+        .danger {
+          color: #a13e3e;
+          border-color: #e6cccc;
+        }
+
+        .layer-row {
+          display: block;
+          width: 100%;
+          text-align: left;
+          margin-bottom: 8px;
+          overflow-wrap: anywhere;
+        }
+
+        .layer-note {
+          font-size: 13px;
+          color: #777;
+          margin-bottom: 12px;
+        }
+
+        .swatch {
+          width: 30px;
+          height: 30px;
+          padding: 0;
+          border-radius: 50%;
+          outline-offset: 2px;
+        }
+
+        input[type="color"] {
+          width: 34px;
+          height: 34px;
+          padding: 0;
+          cursor: pointer;
+        }
+
+        .download {
+          background: #bfd3e3;
+          border-color: #8ca8bb;
+          width: 100%;
+          margin-top: 16px;
+          padding: 13px;
+          font-weight: 600;
+        }
+
+        .checkout {
+          background: #dce5d5;
+          width: 100%;
+          margin-top: 16px;
+          font-weight: 600;
+        }
+
+        button:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+
+        .note {
+          text-align: center;
+          font-size: 13px;
+          color: #777;
+          margin-top: 16px;
+        }
+
+        .success {
+          text-align: center;
+          color: #42664a;
+          font-size: 14px;
+          margin-top: 12px;
+        }
+
+        .error {
+          color: #b42318;
+          font-size: 14px;
+        }
+
+        @media (max-width: 760px) {
+          .workspace {
+            grid-template-columns: 1fr;
+          }
+
+          .preview-section {
+            position: static;
+          }
+
+          .keepsake-page {
+            padding: 20px 14px 40px;
+          }
+
+          h1 {
+            font-size: 26px;
+          }
+
+          .preview-section,
+          .controls {
+            padding: 18px;
+          }
+
+          .handle {
+            width: 18px;
+            height: 18px;
+          }
+        }
+      `}</style>
+    </main>
+  );
 }
