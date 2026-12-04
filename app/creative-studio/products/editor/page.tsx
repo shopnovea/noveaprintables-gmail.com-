@@ -1,0 +1,1914 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { PointerEvent } from "react";
+import Link from "next/link";
+import { supabase } from "../../../../lib/supabase";
+
+const catalog = [{"id": "71689", "name": "Cork Back Coaster", "option": "Square / 3.75\" × 3.75\" / Cork", "width": 1200, "height": 1200, "position": "front"}, {"id": "74633", "name": "Cork Back Coaster", "option": "Round / 4\" x 4\" / Cork", "width": 1320, "height": 1320, "position": "front"}, {"id": "72872", "name": "Corkwood Coaster Set", "option": "Cork / 3.75\" × 3.75\" / Square", "width": 1169, "height": 1169, "position": "front"}, {"id": "109346", "name": "Ceramic Coaster", "option": "Round / One size", "width": 1260, "height": 1260, "position": "front"}, {"id": "109347", "name": "Ceramic Coaster", "option": "Square / One size", "width": 1260, "height": 1260, "position": "front"}, {"id": "118108", "name": "Coaster", "option": "3.5\" × 3.5\" / Square", "width": 1087, "height": 1087, "position": "front"}, {"id": "149519", "name": "Hardboard Coasters with Cork Bottom (Set of 4)", "option": "4\" × 4\"", "width": 1238, "height": 1238, "position": "front"}, {"id": "72762", "name": "Keyring Tag", "option": "One size / Grey", "width": 555, "height": 555, "position": "front"}, {"id": "74997", "name": "Rectangle Photo Keyring", "option": "One size / Glossy / Silver", "width": 274, "height": 394, "position": "front"}, {"id": "147910", "name": "Heart Keychain", "option": "One size / Stainless Steel", "width": 1528, "height": 1496, "position": "front"}, {"id": "148390", "name": "Square Keychain", "option": "One size / Transparent", "width": 2165, "height": 2165, "position": "front"}, {"id": "149194", "name": "Round Stainless Steel Keychain", "option": "Silver / One size", "width": 1240, "height": 1240, "position": "front"}, {"id": "243784", "name": "Acrylic Keychain", "option": "Circle / One size", "width": 639, "height": 639, "position": "front"}, {"id": "243785", "name": "Acrylic Keychain", "option": "Square / One size", "width": 675, "height": 675, "position": "front"}, {"id": "243786", "name": "Acrylic Keychain", "option": "Heart / One size", "width": 639, "height": 639, "position": "front"}, {"id": "68983", "name": "Ceramic Ornament, 4 Shapes", "option": "Star / One Size", "width": 1043, "height": 996, "position": "front"}, {"id": "69370", "name": "Ceramic Ornament, 4 Shapes", "option": "Circle / One Size", "width": 954, "height": 954, "position": "front"}, {"id": "74403", "name": "Ceramic Ornament, 4 Shapes", "option": "Heart / One Size", "width": 978, "height": 972, "position": "front"}, {"id": "74404", "name": "Ceramic Ornament, 4 Shapes", "option": "Snowflake / One Size", "width": 866, "height": 960, "position": "front"}, {"id": "69368", "name": "Ceramic Ornament, 1-Pack", "option": "Circle / One Size", "width": 975, "height": 975, "position": "front"}, {"id": "69369", "name": "Ceramic Ornament, 1-Pack", "option": "Oval / One Size", "width": 824, "height": 1108, "position": "front"}, {"id": "72960", "name": "Wooden Ornaments", "option": "Christmas Stocking / One Size", "width": 1158, "height": 1874, "position": "front"}, {"id": "72961", "name": "Wooden Ornaments", "option": "Heart / One Size", "width": 1098, "height": 1430, "position": "front"}, {"id": "72962", "name": "Wooden Ornaments", "option": "Oval / One Size", "width": 1085, "height": 1545, "position": "front"}, {"id": "72963", "name": "Wooden Ornaments", "option": "Tree / One Size", "width": 1149, "height": 1606, "position": "front"}, {"id": "72964", "name": "Wooden Ornaments", "option": "Bell / One Size", "width": 1097, "height": 1299, "position": "front"}, {"id": "72965", "name": "Wooden Ornaments", "option": "Star / One Size", "width": 1097, "height": 1214, "position": "front"}, {"id": "76255", "name": "Aluminum Ornaments, 1pc", "option": "Rectangle / One Size", "width": 1276, "height": 957, "position": "front"}, {"id": "76256", "name": "Aluminum Ornaments, 1pc", "option": "Square / One Size", "width": 998, "height": 998, "position": "front"}, {"id": "99089", "name": "Acrylic Ornament with Ribbon", "option": "Round / One size", "width": 900, "height": 900, "position": "front"}, {"id": "102659", "name": "Glass Ornaments", "option": "5 pcs / Round / One Size", "width": 1125, "height": 1125, "position": "front"}, {"id": "102660", "name": "Glass Ornaments", "option": "10 pcs / Round / One Size", "width": 1125, "height": 1125, "position": "front"}, {"id": "102661", "name": "Glass Ornaments", "option": "50 pcs / Round / One Size", "width": 1125, "height": 1125, "position": "front"}, {"id": "102662", "name": "Glass Ornaments", "option": "25 pcs / Round / One Size", "width": 1125, "height": 1125, "position": "front"}, {"id": "103042", "name": "Glass Ornaments", "option": "1 pc / Round / One Size", "width": 1125, "height": 1125, "position": "front"}, {"id": "111948", "name": "Ceramic Ornaments, 1-Side Print", "option": "Circle / One size", "width": 886, "height": 886, "position": "front"}, {"id": "111949", "name": "Ceramic Ornaments, 1-Side Print", "option": "Heart / One size", "width": 945, "height": 886, "position": "front"}, {"id": "111950", "name": "Ceramic Ornaments, 1-Side Print", "option": "Oval / One size", "width": 720, "height": 1004, "position": "front"}, {"id": "111951", "name": "Ceramic Ornaments, 1-Side Print", "option": "Star / One size", "width": 961, "height": 921, "position": "front"}, {"id": "242348", "name": "Medium Cotton Canvas Tote", "option": "One size / Natural/ Black", "width": 1800, "height": 750, "position": "front_top_dtf"}, {"id": "242349", "name": "Medium Cotton Canvas Tote", "option": "One size / Natural/ Navy", "width": 1800, "height": 750, "position": "front_top_dtf"}, {"id": "242351", "name": "Medium Cotton Canvas Tote", "option": "One size / Natural/ True Royal", "width": 1800, "height": 750, "position": "front_top_dtf"}, {"id": "242352", "name": "Large Cotton Canvas Tote", "option": "One size / Natural/ Black", "width": 2400, "height": 2100, "position": "front_bottom_dtg"}, {"id": "242353", "name": "Large Cotton Canvas Tote", "option": "One size / Natural/ Navy", "width": 2400, "height": 2100, "position": "front_bottom_dtg"}, {"id": "242375", "name": "Cotton Canvas Tote", "option": "One size / Deep Black", "width": 2700, "height": 2100, "position": "front_dtf"}, {"id": "242376", "name": "Cotton Canvas Tote", "option": "One size / Deep Red", "width": 2700, "height": 2100, "position": "front_dtf"}, {"id": "242377", "name": "Cotton Canvas Tote", "option": "One size / Natural", "width": 2700, "height": 2100, "position": "front_dtf"}, {"id": "242378", "name": "Cotton Canvas Tote", "option": "One size / River Blue Navy", "width": 2700, "height": 2100, "position": "front_dtf"}, {"id": "242379", "name": "Cotton Canvas Tote", "option": "One size / Storm Grey", "width": 2700, "height": 2100, "position": "front_dtf"}, {"id": "242380", "name": "Cotton Canvas Tote", "option": "One size / True Royal", "width": 2700, "height": 2100, "position": "front_dtf"}, {"id": "105476", "name": "Soapstone Car Coaster", "option": "1 piece", "width": 1650, "height": 1650, "position": "front"}, {"id": "105477", "name": "Soapstone Car Coaster", "option": "2 pieces", "width": 1650, "height": 1650, "position": "front"}, {"id": "62034", "name": "Magnets", "option": "3 × 3 inches", "width": 832, "height": 832, "position": "front"}, {"id": "62035", "name": "Magnets", "option": "4 × 4 inches", "width": 1113, "height": 1113, "position": "front"}, {"id": "62036", "name": "Magnets", "option": "6 × 6 inches", "width": 1664, "height": 1664, "position": "front"}, {"id": "87917", "name": "Puzzle", "option": "1014 vertical", "width": 5768, "height": 8700, "position": "front"}, {"id": "87919", "name": "Puzzle", "option": "110 horizontal", "width": 3150, "height": 2550, "position": "front"}, {"id": "87920", "name": "Puzzle", "option": "252 horizontal", "width": 4395, "height": 3450, "position": "front"}, {"id": "87921", "name": "Puzzle", "option": "520 horizontal", "width": 6300, "height": 5100, "position": "front"}, {"id": "87922", "name": "Puzzle", "option": "1014 horizontal", "width": 8700, "height": 5768, "position": "front"}, {"id": "87923", "name": "Puzzle", "option": "110 vertical", "width": 2550, "height": 3150, "position": "front"}, {"id": "87924", "name": "Puzzle", "option": "252 vertical", "width": 3450, "height": 4395, "position": "front"}, {"id": "87925", "name": "Puzzle", "option": "520 vertical", "width": 5100, "height": 6300, "position": "front"}, {"id": "101409", "name": "Cotton Canvas Tote Bag", "option": "Natural / 15 × 16 inches", "width": 3000, "height": 3600, "position": "front"}, {"id": "45747", "name": "Kiss-Cut Stickers", "option": "2 × 2 inches / Transparent", "width": 559, "height": 559, "position": "front"}, {"id": "45748", "name": "Kiss-Cut Stickers", "option": "2 × 2 inches / White", "width": 559, "height": 559, "position": "front"}, {"id": "45749", "name": "Kiss-Cut Stickers", "option": "3 × 3 inches / Transparent", "width": 832, "height": 832, "position": "front"}, {"id": "45750", "name": "Kiss-Cut Stickers", "option": "3 × 3 inches / White", "width": 832, "height": 832, "position": "front"}, {"id": "45751", "name": "Kiss-Cut Stickers", "option": "4 × 4 inches / Transparent", "width": 1113, "height": 1113, "position": "front"}, {"id": "45752", "name": "Kiss-Cut Stickers", "option": "4 × 4 inches / White", "width": 1113, "height": 1113, "position": "front"}, {"id": "45753", "name": "Kiss-Cut Stickers", "option": "6 × 6 inches / Transparent", "width": 1664, "height": 1664, "position": "front"}, {"id": "45754", "name": "Kiss-Cut Stickers", "option": "6 × 6 inches / White", "width": 1664, "height": 1664, "position": "front"}, {"id": "71923", "name": "Mouse Pad", "option": "9 × 8 inches", "width": 2925, "height": 2502, "position": "front"}];
+
+type DesignObject = {
+  id: number;
+  type: "photo" | "text";
+  src?: string;
+  text?: string;
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+  font: string;
+  color: string;
+  bold: boolean;
+  italic: boolean;
+  fit: "cover" | "contain";
+  aspect?: number;
+  flipX?: boolean;
+  flipY?: boolean;
+  textWidthRatio?: number;
+  align?: "left" | "center" | "right";
+  outline?: boolean;
+  shadow?: boolean;
+};
+
+type DragState = {
+  id: number;
+  mode: "move" | "resize" | "rotate";
+  startX: number;
+  startY: number;
+  centerX: number;
+  centerY: number;
+  distance: number;
+  angle: number;
+  original: DesignObject;
+};
+
+const fonts = [
+  "Arial",
+  "Georgia",
+  "Times New Roman",
+  "Verdana",
+  "Trebuchet MS",
+  "Courier New",
+  "Impact",
+  "Comic Sans MS",
+  "Palatino Linotype",
+  "Brush Script MT",
+];
+
+const colors = [
+  "#ffffff",
+  "#FCF5EB",
+  "#BFD3E3",
+  "#EADCE5",
+  "#DCE5D5",
+  "#E8C9B5",
+  "#DCD4E8",
+  "#000000",
+];
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () =>
+      reject(new Error("Unable to load artwork."));
+    image.src = src;
+  });
+}
+
+function wrapText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+) {
+  const lines: string[] = [];
+
+  for (const paragraph of text.split("\n")) {
+    let line = "";
+
+    for (const word of paragraph.split(" ")) {
+      const candidate = line ? `${line} ${word}` : word;
+
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        line = candidate;
+        continue;
+      }
+
+      if (line) {
+        lines.push(line);
+        line = "";
+      }
+
+      for (const character of word) {
+        const next = line + character;
+
+        if (
+          line &&
+          ctx.measureText(next).width > maxWidth
+        ) {
+          lines.push(line);
+          line = character;
+        } else {
+          line = next;
+        }
+      }
+    }
+
+    lines.push(line);
+  }
+
+  return lines;
+}
+
+export default function UniversalPage() {
+  const [variant,setVariant] = useState(catalog[0].id);
+  useEffect(() => { const id = new URLSearchParams(window.location.search).get("variant"); if (id && catalog.some(p => p.id === id)) setVariant(id); }, []);
+  return <><div style={{maxWidth:900,margin:"20px auto",padding:16}}><label>Product and option<select style={{display:"block",width:"100%",padding:12,fontSize:16}} value={variant} onChange={e=>{if(window.confirm("Switch product? Save your current design first if needed.")) setVariant(e.target.value);}}>{catalog.map(p=><option key={p.id} value={p.id}>{p.name} — {p.option}</option>)}</select></label></div><ProductEditor key={variant} product={catalog.find(p=>p.id===variant)!}/></>;
+}
+function ProductEditor({product}:{product:typeof catalog[number]}) {
+  const PRINT_WIDTH=product.width, PRINT_HEIGHT=product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
+  const productType="keepsake-"+product.id;
+  const defaultTitle="My "+product.name;
+  const [objects, setObjects] = useState<DesignObject[]>([]);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [background, setBackground] = useState("#ffffff");
+  const [approval, setApproval] = useState<{ objects: DesignObject[]; background: string; owner: string | null; blob: Blob } | null>(null);
+  const [proof, setProof] = useState<{objects: DesignObject[]; background: string; owner: string | null; blob: Blob; url: string} | null>(null);
+  const [proofLoading, setProofLoading] = useState(false);
+  useEffect(() => () => { if (proof) URL.revokeObjectURL(proof.url); }, [proof]);
+  const hasArtwork = objects.some(obj => obj.type === "photo" ? !!obj.src : !!obj.text?.trim());
+  const [error, setError] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [message, setMessage] = useState("");
+  const testingCheckout = false;
+  const [checkoutError, setCheckoutError] = useState("");
+  const checkoutLock = useRef(false);
+  const [accountEmail, setAccountEmail] = useState<string | null>(null);
+  const proofCurrent = proof !== null && proof.objects === objects && proof.background === background && proof.owner === accountEmail;
+  const approved = approval !== null && approval.objects === objects && approval.background === background && approval.owner === accountEmail && proofCurrent && approval.blob === proof?.blob;
+  useEffect(() => { setApproval(null); }, [objects, background, accountEmail]);
+  const [accountReady, setAccountReady] = useState(false);
+  const [accountId, setAccountId] = useState<string | null>(null);
+  const [savedDesigns, setSavedDesigns] = useState<{id: string; title: string; thumbnail: string | null; product_type: string}[]>([]);
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [designTitle, setDesignTitle] = useState(defaultTitle);
+  const [saving, setSaving] = useState(false);
+  const saveLock = useRef(false);
+  const [designRefresh, setDesignRefresh] = useState(0);
+  const openedLink = useRef<string | null>(null);
+  const [designsLoading, setDesignsLoading] = useState(false);
+  const [designsError, setDesignsError] = useState("");
+  const [importing, setImporting] = useState(false);
+  const accountRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      accountRef.current = session?.user.id ?? null;
+      setAccountId(accountRef.current);
+      setAccountEmail(session?.user.email ?? null);
+      setAccountReady(true);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const previewRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const nextId = useRef(1);
+  const drag = useRef<DragState | null>(null);
+  const imageUrls = useRef<string[]>([]);
+
+  const active = objects.find(
+    (obj) => obj.id === selected
+  );
+
+  const activeIndex = objects.findIndex(
+    (obj) => obj.id === selected
+  );
+
+  useEffect(() => {
+    return () => {
+      imageUrls.current.forEach((url) =>
+        URL.revokeObjectURL(url)
+      );
+    };
+  }, []);
+
+  function selectObject(id: number) {
+    setSelected(id);
+    previewRef.current?.focus({
+      preventScroll: true,
+    });
+  }
+
+  function updateObject(
+    id: number,
+    changes: Partial<DesignObject>
+  ) {
+    setObjects((previous) =>
+      previous.map((obj) =>
+        obj.id === id
+          ? { ...obj, ...changes }
+          : obj
+      )
+    );
+    setMessage("");
+  }
+
+  function deleteObject(id: number) {
+    setObjects((previous) =>
+      previous.filter((obj) => obj.id !== id)
+    );
+
+    setSelected((previous) =>
+      previous === id ? null : previous
+    );
+
+    setMessage("");
+
+    if (fileRef.current) {
+      fileRef.current.value = "";
+    }
+
+    previewRef.current?.focus({
+      preventScroll: true,
+    });
+  }
+
+  useEffect(() => {
+    function handleKey(e: KeyboardEvent) {
+      if (checkoutLock.current || saveLock.current) return;
+      const target = e.target as HTMLElement | null;
+
+      if (
+        target?.closest(
+          "input, textarea, select, [contenteditable='true']"
+        )
+      ) {
+        return;
+      }
+
+      if (
+        selected !== null &&
+        (e.key === "Delete" || e.key === "Backspace")
+      ) {
+        e.preventDefault();
+
+        setObjects((previous) =>
+          previous.filter(
+            (obj) => obj.id !== selected
+          )
+        );
+
+        setSelected(null);
+        setMessage("");
+
+        if (fileRef.current) {
+          fileRef.current.value = "";
+        }
+      }
+
+      if (e.key === "Escape") {
+        setSelected(null);
+      }
+    }
+
+    window.addEventListener("keydown", handleKey);
+
+    return () =>
+      window.removeEventListener("keydown", handleKey);
+  }, [selected]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setSavedDesigns([]);
+    setDesignsError("");
+    setDesignsLoading(!!accountId);
+    if (accountId) {
+      void (async () => {
+        try {
+          const { data, error } = await supabase.from("saved_designs")
+            .select("id,title,product_type,thumbnail:design_data->>thumbnail")
+            .eq("user_id", accountId).in("product_type", ["creative-studio", productType])
+            .order("updated_at", { ascending: false });
+          if (error) throw error;
+          if (!cancelled) setSavedDesigns(data ?? []);
+        } catch {
+          if (!cancelled) setDesignsError("Unable to load saved designs. Refresh to try again.");
+        } finally {
+          if (!cancelled) setDesignsLoading(false);
+        }
+      })();
+    }
+    return () => { cancelled = true; };
+  }, [accountId, designRefresh]);
+
+  useEffect(() => {
+    setSavedId(null);
+    setDesignTitle(defaultTitle);
+    openedLink.current = null;
+  }, [accountId]);
+
+  useEffect(() => {
+    if (!accountId || designsLoading) return;
+    const id = new URLSearchParams(window.location.search).get("saved");
+    if (id && openedLink.current !== id && savedDesigns.some(d => d.id === id && d.product_type === productType)) {
+      openedLink.current = id;
+      void importSavedDesign(id);
+    }
+  }, [accountId, designsLoading, savedDesigns]);
+
+  async function saveProductDesign(asNew: boolean) {
+    if (saveLock.current || checkoutLock.current || importing || !accountId || !hasArtwork) return;
+    const owner = accountId;
+    const title = designTitle.trim() || defaultTitle;
+    saveLock.current = true;
+    setSaving(true); setError(""); setMessage("");
+    try {
+      const layers = await Promise.all(objects.map(async obj => {
+        if (obj.type !== "photo" || !obj.src || !obj.src.startsWith("blob:")) return {...obj};
+        const blob = await (await fetch(obj.src)).blob();
+        const src = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(new Error("Unable to save photo."));
+          reader.readAsDataURL(blob);
+        });
+        return {...obj, src};
+      }));
+      const blob = await generatePrintArtwork();
+      const bitmap = await createImageBitmap(blob);
+      const canvas = document.createElement("canvas");
+      canvas.width = 360; canvas.height = Math.round(360 / RATIO);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) { bitmap.close(); throw new Error("Unable to create thumbnail."); }
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height); bitmap.close();
+      const design_data = {version: 1, format: "keepsake-layers", background, objects: layers, thumbnail: canvas.toDataURL("image/jpeg", .8)};
+      if (new Blob([JSON.stringify(design_data)]).size > 8 * 1024 * 1024) throw new Error("Design is too large to save. Try smaller photos.");
+      if (accountRef.current !== owner) throw new Error("Account changed. Please try again.");
+      const values = {title, design_data, updated_at: new Date().toISOString()};
+      const query = !asNew && savedId
+        ? supabase.from("saved_designs").update(values).eq("id", savedId).eq("user_id", owner).eq("product_type", productType)
+        : supabase.from("saved_designs").insert({...values, user_id: owner, product_type: productType});
+      const {data, error} = await query.select("id").single();
+      if (error || !data) throw new Error("Unable to save design. Please try again.");
+      if (accountRef.current !== owner) return;
+      setSavedId(data.id); setDesignTitle(title); setDesignRefresh(n => n + 1);
+      setMessage("Product design saved. Your original artwork is unchanged.");
+    } catch (err) {
+      if (accountRef.current === owner) setError(err instanceof Error ? err.message : "Unable to save design.");
+    } finally { saveLock.current = false; setSaving(false); }
+  }
+
+  async function importSavedDesign(id: string) {
+    if (importing || saveLock.current || checkoutLock.current || !accountId) return;
+    const owner = accountId;
+    setImporting(true);
+    setDesignsError("");
+    try {
+      const { data, error } = await supabase.from("saved_designs")
+        .select("design_data,title,product_type").eq("id", id).eq("user_id", owner)
+        .in("product_type", ["creative-studio", productType]).single();
+      if (error || !data) throw new Error("Unable to open this design.");
+      const d = data.design_data;
+      if (data.product_type === productType) {
+        if (!d || d.version !== 1 || d.format !== "keepsake-layers" || !Array.isArray(d.objects) || !/^#[0-9a-f]{6}$/i.test(d.background)) throw new Error("Unsupported product design.");
+        const layers: DesignObject[] = d.objects.map((obj: DesignObject) => {
+          if (!obj || !["photo", "text"].includes(obj.type) || ![obj.x,obj.y,obj.scale,obj.rotation].every(Number.isFinite) || obj.scale <= 0 || (obj.type === "photo" && !/^data:image\/(png|jpeg|webp);base64,/i.test(obj.src || ""))) throw new Error("Invalid saved layer.");
+          return {...obj, id: nextId.current++};
+        });
+        if (accountRef.current !== owner) return;
+        if (objects.length && !window.confirm("Replace the current product design?")) return;
+        setObjects(layers); setBackground(d.background); setSelected(null);
+        setSavedId(id); setDesignTitle(data.title || defaultTitle);
+        setError(""); setMessage("Product design reopened for editing.");
+        return;
+      }
+      if (!d || d.version !== 1 || !Array.isArray(d.items) || !Number.isInteger(d.w) || !Number.isInteger(d.h) || d.w < 1 || d.h < 1 || d.w > 1200 || d.h > 1200 || typeof d.ink !== "string") throw new Error("Unsupported saved design.");
+      await document.fonts.ready;
+      const factor = Math.max(PRINT_WIDTH / d.w, PRINT_HEIGHT / d.h);
+      const layers: DesignObject[] = [];
+      function photo(src: string, x: number, y: number, w: number, h: number, rotation = 0, flipX = false, flipY = false) {
+        layers.push({ id: nextId.current++, type: "photo", src,
+          x: 50 + (x-d.w/2)*factor/PRINT_WIDTH*100,
+          y: 50 + (y-d.h/2)*factor/PRINT_HEIGHT*100,
+          scale: w*factor/PRINT_WIDTH*100, aspect: w/h, rotation,
+          font: "Arial", color: "#222222", bold: false, italic: false, fit: "cover", flipX, flipY });
+      }
+      if (d.backImage) {
+        const im = await loadImage(d.backImage);
+        const k = Math.max(d.w/im.width, d.h/im.height);
+        photo(d.backImage, d.w/2, d.h/2, im.width*k, im.height*k);
+      }
+      const ink = await loadImage(d.ink);
+      const inkCanvas = document.createElement("canvas");
+      inkCanvas.width = d.w; inkCanvas.height = d.h;
+      const inkCtx = inkCanvas.getContext("2d");
+      if (!inkCtx) throw new Error("Unable to read drawing.");
+      inkCtx.drawImage(ink, 0, 0);
+      const pixels = inkCtx.getImageData(0, 0, d.w, d.h).data;
+      let hasInk = false;
+      let solidInk = pixels[3] === 255;
+      for (let j=0; j<pixels.length; j+=4) {
+        if (pixels[j+3]) hasInk = true;
+        if (pixels[j] !== pixels[0] || pixels[j+1] !== pixels[1] || pixels[j+2] !== pixels[2] || pixels[j+3] !== 255) solidInk = false;
+      }
+      // A completely uniform opaque drawing on a blank studio canvas is a fill,
+      // not a photograph. Import it as the editable product background.
+      const useInkAsBackground = solidInk && !d.backImage && !d.items.some((i: {kind: string}) => i.kind === "photo");
+      const inkBackground = "#" + Array.from(pixels.slice(0, 3)).map(v => v.toString(16).padStart(2, "0")).join("");
+      let drawn = false;
+      function addInk() { if (!drawn && hasInk && !useInkAsBackground) photo(d.ink, d.w/2, d.h/2, d.w, d.h); drawn = true; }
+      for (const i of d.items) {
+        if (!i.background) addInk();
+        if (i.kind === "photo") {
+          await loadImage(i.src);
+          photo(i.src, i.x, i.y, i.w, i.h, i.angle, !!i.flipX, !!i.flipY);
+        } else if (i.kind === "text") {
+          layers.push({ id: nextId.current++, type: "text", text: i.text,
+            x: 50+(i.x-d.w/2)*factor/PRINT_WIDTH*100,
+            y: 50+(i.y-d.h/2)*factor/PRINT_HEIGHT*100,
+            scale: i.h*.8*factor/PRINT_WIDTH*100, rotation: i.angle,
+            font: i.font, color: i.color, bold: !!i.bold, italic: !!i.italic,
+            fit: "contain", textWidthRatio: i.w/(i.h*.8), align: i.align || "center", outline: !!i.outline, shadow: !!i.shadow });
+        }
+      }
+      addInk();
+      if (accountRef.current !== owner) return;
+      if (objects.length && !window.confirm("Replace the current product design with this saved design?")) return;
+      setBackground(useInkAsBackground ? inkBackground : !d.transparent && /^#[0-9a-f]{6}$/i.test(d.bg) ? d.bg : "#ffffff");
+      setObjects(layers);
+      setSavedId(null); setDesignTitle(`${data.title || "My Design"} - ${product.name}`.slice(0, 100));
+      setSelected(null);
+      setError(""); setMessage("Saved design imported as editable layers.");
+    } catch (err) {
+      if (accountRef.current === owner) setDesignsError(err instanceof Error ? err.message : "Unable to import artwork.");
+    } finally { setImporting(false); }
+  }
+
+  function uploadArtwork(file?: File) {
+    if (!file) return;
+
+    if (
+      !["image/png", "image/jpeg", "image/webp"].includes(
+        file.type
+      )
+    ) {
+      setError("Please select a PNG, JPG or WebP image.");
+      return;
+    }
+
+    setError("");
+    setMessage("");
+
+    const src = URL.createObjectURL(file);
+    imageUrls.current.push(src);
+
+    const id = nextId.current++;
+
+    const photo: DesignObject = {
+      id,
+      type: "photo",
+      src,
+      x: 50,
+      y: 50,
+      scale: 100,
+      rotation: 0,
+      font: "Arial",
+      color: "#222222",
+      bold: false,
+      italic: false,
+      fit: "cover",
+    };
+
+    setObjects((previous) => [
+      photo,
+      ...previous,
+    ]);
+
+    selectObject(id);
+
+    if (fileRef.current) {
+      fileRef.current.value = "";
+    }
+  }
+
+  function addText() {
+    const id = nextId.current++;
+
+    const textObject: DesignObject = {
+      id,
+      type: "text",
+      text: "",
+      x: 50,
+      y: 50,
+      scale: 7,
+      rotation: 0,
+      font: "Arial",
+      color: "#222222",
+      bold: false,
+      italic: false,
+      fit: "contain",
+    };
+
+    setObjects((previous) => [
+      ...previous,
+      textObject,
+    ]);
+
+    setSelected(id);
+    setMessage("");
+
+    requestAnimationFrame(() => {
+      const field = document.getElementById(
+        `text-input-${id}`
+      ) as HTMLTextAreaElement | null;
+
+      field?.focus();
+    });
+  }
+
+  function startDrag(
+    e: PointerEvent<HTMLElement>,
+    obj: DesignObject,
+    mode: "move" | "resize" | "rotate"
+  ) {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!previewRef.current) return;
+
+    selectObject(obj.id);
+
+    const bounds =
+      previewRef.current.getBoundingClientRect();
+
+    const centerX =
+      bounds.left + (obj.x / 100) * bounds.width;
+
+    const centerY =
+      bounds.top + (obj.y / 100) * bounds.height;
+
+    const dx = e.clientX - centerX;
+    const dy = e.clientY - centerY;
+
+    drag.current = {
+      id: obj.id,
+      mode,
+      startX: e.clientX,
+      startY: e.clientY,
+      centerX,
+      centerY,
+      distance: Math.max(1, Math.hypot(dx, dy)),
+      angle: Math.atan2(dy, dx),
+      original: { ...obj },
+    };
+
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+
+  function moveDrag(e: PointerEvent<HTMLElement>) {
+    if (!drag.current || !previewRef.current) return;
+
+    const d = drag.current;
+
+    const bounds =
+      previewRef.current.getBoundingClientRect();
+
+    if (d.mode === "move") {
+      updateObject(d.id, {
+        x: Math.max(
+          0,
+          Math.min(
+            100,
+            d.original.x +
+              ((e.clientX - d.startX) / bounds.width) *
+                100
+          )
+        ),
+        y: Math.max(
+          0,
+          Math.min(
+            100,
+            d.original.y +
+              ((e.clientY - d.startY) / bounds.height) *
+                100
+          )
+        ),
+      });
+    }
+
+    if (d.mode === "resize") {
+      const distance = Math.hypot(
+        e.clientX - d.centerX,
+        e.clientY - d.centerY
+      );
+
+      const scale =
+        d.original.scale * (distance / d.distance);
+
+      updateObject(d.id, {
+        scale: Math.max(
+          d.original.type === "text" ? 1 : 5,
+          Math.min(
+            d.original.type === "text" ? 40 : 300,
+            scale
+          )
+        ),
+      });
+    }
+
+    if (d.mode === "rotate") {
+      const angle = Math.atan2(
+        e.clientY - d.centerY,
+        e.clientX - d.centerX
+      );
+
+      updateObject(d.id, {
+        rotation:
+          d.original.rotation +
+          ((angle - d.angle) * 180) / Math.PI,
+      });
+    }
+  }
+
+  function stopDrag() {
+    drag.current = null;
+  }
+
+  function editText(id: number) {
+    setSelected(id);
+
+    requestAnimationFrame(() => {
+      const field = document.getElementById(
+        `text-input-${id}`
+      ) as HTMLTextAreaElement | null;
+
+      field?.focus();
+      field?.select();
+    });
+  }
+
+  function moveLayer(id: number, direction: number) {
+    setObjects((previous) => {
+      const result = [...previous];
+
+      const index = result.findIndex(
+        (obj) => obj.id === id
+      );
+
+      const next = index + direction;
+
+      if (
+        index < 0 ||
+        next < 0 ||
+        next >= result.length
+      ) {
+        return previous;
+      }
+
+      const [item] = result.splice(index, 1);
+      result.splice(next, 0, item);
+
+      return result;
+    });
+
+    setMessage("");
+
+    previewRef.current?.focus({
+      preventScroll: true,
+    });
+  }
+
+  async function generatePrintArtwork(): Promise<Blob> {
+    const canvas = document.createElement("canvas");
+
+    canvas.width = PRINT_WIDTH;
+    canvas.height = PRINT_HEIGHT;
+
+    const ctx = canvas.getContext("2d");
+
+    if (!ctx) {
+      throw new Error("Unable to create print artwork.");
+    }
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+
+    ctx.fillStyle = background;
+    ctx.fillRect(
+      0,
+      0,
+      PRINT_WIDTH,
+      PRINT_HEIGHT
+    );
+
+    await document.fonts.ready;
+
+    for (const obj of objects) {
+      const x = (obj.x / 100) * PRINT_WIDTH;
+      const y = (obj.y / 100) * PRINT_HEIGHT;
+
+      ctx.save();
+
+      ctx.translate(x, y);
+      ctx.rotate((obj.rotation * Math.PI) / 180);
+
+      if (obj.type === "photo" && obj.src) {
+        const image = await loadImage(obj.src);
+
+        const boxWidth =
+          (obj.scale / 100) * PRINT_WIDTH;
+
+        const boxHeight = boxWidth / (obj.aspect || RATIO);
+
+        const imageRatio =
+          obj.fit === "cover"
+            ? Math.max(
+                boxWidth / image.naturalWidth,
+                boxHeight / image.naturalHeight
+              )
+            : Math.min(
+                boxWidth / image.naturalWidth,
+                boxHeight / image.naturalHeight
+              );
+
+        const imageWidth =
+          image.naturalWidth * imageRatio;
+
+        const imageHeight =
+          image.naturalHeight * imageRatio;
+
+        ctx.beginPath();
+
+        ctx.rect(
+          -boxWidth / 2,
+          -boxHeight / 2,
+          boxWidth,
+          boxHeight
+        );
+
+        ctx.clip();
+
+        ctx.scale(obj.flipX ? -1 : 1, obj.flipY ? -1 : 1);
+        ctx.drawImage(
+          image,
+          -imageWidth / 2,
+          -imageHeight / 2,
+          imageWidth,
+          imageHeight
+        );
+      }
+
+      if (obj.type === "text" && obj.text) {
+        const fontSize =
+          (obj.scale / 100) * PRINT_WIDTH;
+
+        ctx.font =
+          `${obj.italic ? "italic " : ""}` +
+          `${obj.bold ? "bold " : ""}` +
+          `${fontSize}px "${obj.font}"`;
+
+        ctx.fillStyle = obj.color;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        if (obj.textWidthRatio) {
+          const width = fontSize * obj.textWidthRatio;
+          ctx.textAlign = obj.align || "center";
+          const tx = obj.align === "left" ? -width/2 : obj.align === "right" ? width/2 : 0;
+          if (obj.shadow) { ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = fontSize*.08; ctx.shadowOffsetX = fontSize*.06; ctx.shadowOffsetY = fontSize*.06; }
+          if (obj.outline) { ctx.strokeStyle = obj.color.toLowerCase() === "#000000" ? "white" : "black"; ctx.lineWidth = fontSize*.05; ctx.strokeText(obj.text, tx, 0, width); }
+          ctx.fillText(obj.text, tx, 0, width);
+          ctx.restore();
+          continue;
+        }
+        const lines = wrapText(
+          ctx,
+          obj.text,
+          PRINT_WIDTH * 0.95
+        );
+
+        const lineHeight = fontSize * 1.2;
+
+        const startY =
+          -((lines.length - 1) * lineHeight) / 2;
+
+        lines.forEach((line, index) => {
+          ctx.fillText(
+            line,
+            0,
+            startY + index * lineHeight
+          );
+        });
+      }
+
+      ctx.restore();
+    }
+
+    return new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob) {
+          resolve(blob);
+        } else {
+          reject(
+            new Error("Unable to export your design.")
+          );
+        }
+      }, "image/png");
+    });
+  }
+
+  async function prepareProof() {
+    if (proofLoading || checkoutLock.current || importing || !hasArtwork) return;
+    setApproval(null);
+    setProofLoading(true);
+    setCheckoutError("");
+    try {
+      const blob = await generatePrintArtwork();
+      
+      setProof({objects, background, owner: accountEmail, blob, url: URL.createObjectURL(blob)});
+    } catch (err) {
+      setCheckoutError(err instanceof Error ? err.message : "Unable to prepare print preview.");
+    } finally { setProofLoading(false); }
+  }
+
+  async function downloadDesign() {
+    setExporting(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const blob = await generatePrintArtwork();
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = `NOVEA-${product.id}-Design.png`;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.setTimeout(() => {
+        URL.revokeObjectURL(url);
+      }, 30000);
+
+      setMessage(
+        `Your design is ready! ${PRINT_WIDTH} × ${PRINT_HEIGHT} pixels.`
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to download your design."
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  return (
+    <main className="keepsake-page" inert={testingCheckout || saving || importing}>
+      <Link
+        href="/creative-studio/products"
+        className="back"
+      >
+        ← Back to Keepsake Products
+      </Link>
+
+      <h1>Personalize {product.name}</h1><p className="note" style={{textAlign:"center"}}>{product.option} · {product.position}</p>
+      <p className="intro">
+        Make it yours with photos, artwork, names and
+        special messages.
+      </p>
+
+      <div className="workspace">
+        <section className="preview-section">
+          <h2>Your Product Preview</h2>
+
+          <div className="preview-toolbar">
+            <button
+              disabled={!active}
+              onClick={() => {
+                if (active) {
+                  updateObject(active.id, {
+                    x: 50,
+                    y: 50,
+                  });
+                  selectObject(active.id);
+                }
+              }}
+            >
+              Center
+            </button>
+
+            <button
+              disabled={!active}
+              onClick={() => {
+                if (active) {
+                  updateObject(active.id, {
+                    rotation: 0,
+                  });
+                  selectObject(active.id);
+                }
+              }}
+            >
+              Reset Rotation
+            </button>
+
+            <button
+              disabled={
+                !active ||
+                activeIndex === objects.length - 1
+              }
+              onClick={() => {
+                if (active) moveLayer(active.id, 1);
+              }}
+            >
+              Bring Forward
+            </button>
+
+            <button
+              disabled={!active || activeIndex <= 0}
+              onClick={() => {
+                if (active) moveLayer(active.id, -1);
+              }}
+            >
+              Send Backward
+            </button>
+
+            <button
+              className="danger"
+              disabled={!active}
+              onClick={() => {
+                if (active) deleteObject(active.id);
+              }}
+            >
+              Delete Selected
+            </button>
+          </div>
+
+          <div
+            ref={previewRef}
+            tabIndex={0}
+            aria-label="Product design workspace"
+            className="mouse-pad"
+            style={{ background, aspectRatio: RATIO, maxWidth: Math.min(650, 600*RATIO), margin: "auto", borderRadius: 0 }}
+            onPointerDown={() => {
+              setSelected(null);
+              previewRef.current?.focus({
+                preventScroll: true,
+              });
+            }}
+          >
+            {objects.length === 0 && (
+              <span className="placeholder">
+                Your creation goes here
+              </span>
+            )}
+
+            {objects.map((obj, index) => (
+              <div
+                key={obj.id}
+                className={`design-object ${
+                  obj.type === "photo"
+                    ? "photo-object"
+                    : "text-object"
+                } ${
+                  selected === obj.id ? "active" : ""
+                }`}
+                style={{
+                  zIndex: index + 1,
+                  left: `${obj.x}%`,
+                  top: `${obj.y}%`,
+                  transform: `translate(-50%, -50%) rotate(${obj.rotation}deg)`,
+                  width:
+                    obj.type === "photo"
+                      ? `${obj.scale}%`
+                      : "max-content",
+                  aspectRatio: obj.type === "photo" ? (obj.aspect || RATIO) : undefined,
+                  fontSize: `${obj.scale}cqw`,
+                  textAlign: obj.align || "center",
+                  textShadow: obj.shadow ? "0.06em 0.06em 0.08em #0008" : undefined,
+                  WebkitTextStroke: obj.outline ? `0.035em ${obj.color.toLowerCase() === "#000000" ? "white" : "black"}` : undefined,
+                  fontFamily: obj.font,
+                  color: obj.color,
+                  fontWeight: obj.bold ? 700 : 400,
+                  fontStyle: obj.italic
+                    ? "italic"
+                    : "normal",
+                }}
+                onPointerDown={(e) =>
+                  startDrag(e, obj, "move")
+                }
+                onPointerMove={moveDrag}
+                onPointerUp={stopDrag}
+                onPointerCancel={stopDrag}
+                onDoubleClick={() => {
+                  if (obj.type === "text") {
+                    editText(obj.id);
+                  }
+                }}
+              >
+                {obj.type === "photo" ? (
+                  <img
+                    src={obj.src}
+                    alt="Your uploaded artwork"
+                    draggable={false}
+                    style={{ objectFit: obj.fit, transform: `scale(${obj.flipX ? -1 : 1}, ${obj.flipY ? -1 : 1})` }}
+                  />
+                ) : (
+                  <span
+                    className={
+                      !obj.text ? "empty-text" : ""
+                    }
+                  >
+                    {obj.text || "\u00A0"}
+                  </span>
+                )}
+
+                {selected === obj.id && (
+                  <>
+                    {["tl", "tr", "bl", "br"].map(
+                      (corner) => (
+                        <div
+                          key={corner}
+                          className={`handle ${corner}`}
+                          title="Drag to resize"
+                          onPointerDown={(e) =>
+                            startDrag(e, obj, "resize")
+                          }
+                        />
+                      )
+                    )}
+
+                    <div className="rotate-line" />
+
+                    <div
+                      className="rotate-handle"
+                      title="Drag to rotate"
+                      onPointerDown={(e) =>
+                        startDrag(e, obj, "rotate")
+                      }
+                    >
+                      ↻
+                    </div>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <p className="note">
+            Click an object to select it. Drag to move,
+            use corners to resize and ↻ to rotate.
+          </p>
+
+          <p className="note">
+            Press Delete on your keyboard to remove a
+            selected object.
+          </p>
+
+          <p className="note">
+            {product.option} · Printable area
+          </p>
+
+          <p className="note">
+            Rectangular print-area preview, not a product mockup. Final printed appearance
+            may vary.
+          </p>
+
+          <button
+            className="download"
+            disabled={exporting || objects.length === 0}
+            onClick={downloadDesign}
+          >
+            {exporting
+              ? "Preparing Your Design..."
+              : "Download My Design"}
+          </button>
+
+          <div style={{marginTop: 16}}>
+            {accountId ? <>
+              <label htmlFor="mouse-pad-title">Design name</label>
+              <input id="mouse-pad-title" value={designTitle} maxLength={100} onChange={e => setDesignTitle(e.target.value)} style={{width: "100%", padding: 10, border: "1px solid #d7d0c8", borderRadius: 8, boxSizing: "border-box"}} />
+              <div className="button-row" style={{marginTop: 10}}>
+                <button className="primary" disabled={saving || importing || !hasArtwork} onClick={() => saveProductDesign(false)}>{saving ? "Saving..." : "Save Design"}</button>
+                <button disabled={saving || importing || !hasArtwork} onClick={() => saveProductDesign(true)}>Save as New Design</button>
+              </div>
+              <p className="note">{savedId ? "Save Design updates this product design. Save as New Design creates a separate copy." : "Your product design will be saved separately from the original artwork."}</p>
+            </> : <p className="note"><Link href="/my-designs" target="_blank">Sign in</Link> to save an editable design.</p>}
+          </div>
+          {message && (
+            <p className="success" role="status">
+              {message}
+            </p>
+          )}
+
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+        </section>
+
+        <section className="controls">
+          <h2>Customize Your Product</h2>
+
+          <details open>
+            <summary>Choose from My Designs</summary>
+            <div className="tool-content">
+              {!accountReady ? <p>Checking account...</p> : !accountId ? (
+                <p><a href="/my-designs" target="_blank" rel="noopener noreferrer">Sign in / Create Account</a> to choose saved artwork.</p>
+              ) : designsLoading ? <p>Loading your designs...</p> : (
+                <>
+                  {savedDesigns.length === 0 && !designsError && <p>No saved designs yet. <a href="/my-designs" target="_blank" rel="noopener noreferrer">Open My Designs</a>.</p>}
+                  <div className="saved-grid">
+                    {savedDesigns.map(design => (
+                      <button key={design.id} className="saved-card" disabled={importing} onClick={() => importSavedDesign(design.id)}>
+                        {design.thumbnail && /^data:image\/(png|jpeg|webp);base64,/.test(design.thumbnail) ? <img src={design.thumbnail} alt="" /> : <span className="saved-placeholder">Saved artwork</span>}
+                        <strong>{design.title || "Untitled Design"}</strong>
+                        <span>{design.product_type === productType ? "Edit product design" : "Use this design"}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {importing && <p role="status">Preparing your artwork...</p>}
+                </>
+              )}
+              {designsError && <p className="error" role="alert">{designsError}</p>}
+              <p className="note">Your original saved design stays unchanged.</p>
+            </div>
+          </details>
+          <details open>
+            <summary>Upload Artwork or Photo</summary>
+
+            <div className="tool-content">
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(e) =>
+                  uploadArtwork(e.target.files?.[0])
+                }
+              />
+
+              {objects
+                .filter((obj) => obj.type === "photo")
+                .map((obj, index) => (
+                  <div
+                    key={obj.id}
+                    className={`photo-row ${
+                      selected === obj.id
+                        ? "selected-card"
+                        : ""
+                    }`}
+                  >
+                    <img
+                      src={obj.src}
+                      alt={`Artwork ${index + 1}`}
+                    />
+
+                    <button
+                      onClick={() => selectObject(obj.id)}
+                    >
+                      Photo {index + 1}
+                    </button>
+
+                    <button
+                      className="danger"
+                      onClick={() => deleteObject(obj.id)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                ))}
+
+              {active?.type === "photo" && (
+                <>
+                  <label>Photo placement</label>
+
+                  <div className="button-row">
+                    <button
+                      onClick={() => {
+                        updateObject(active.id, {
+                          fit: "cover",
+                          aspect: RATIO,
+                          scale: 100,
+                          x: 50,
+                          y: 50,
+                          rotation: 0,
+                        });
+                        selectObject(active.id);
+                      }}
+                    >
+                      Fill Product
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        updateObject(active.id, {
+                          fit: "contain",
+                          aspect: RATIO,
+                          scale: 100,
+                          x: 50,
+                          y: 50,
+                          rotation: 0,
+                        });
+                        selectObject(active.id);
+                      }}
+                    >
+                      Fit Artwork
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </details>
+
+          <details open>
+            <summary>Personalize Your Product</summary>
+
+            <div className="tool-content">
+              {objects
+                .filter((obj) => obj.type === "text")
+                .map((obj, index) => (
+                  <div
+                    key={obj.id}
+                    className={`text-card ${
+                      selected === obj.id
+                        ? "selected-card"
+                        : ""
+                    }`}
+                  >
+                    <div className="card-heading">
+                      <button
+                        onClick={() => selectObject(obj.id)}
+                      >
+                        Text {index + 1}
+                      </button>
+
+                      <button
+                        className="danger"
+                        onClick={() =>
+                          deleteObject(obj.id)
+                        }
+                      >
+                        Delete
+                      </button>
+                    </div>
+
+                    <textarea
+                      id={`text-input-${obj.id}`}
+                      rows={2}
+                      maxLength={200}
+                      value={obj.text ?? ""}
+                      placeholder="Type your text here..."
+                      onFocus={() =>
+                        setSelected(obj.id)
+                      }
+                      onChange={(e) =>
+                        updateObject(obj.id, {
+                          text: e.target.value,
+                        })
+                      }
+                    />
+
+                    {selected === obj.id && (
+                      <>
+                        <label>Font</label>
+
+                        <select
+                          value={obj.font}
+                          onChange={(e) =>
+                            updateObject(obj.id, {
+                              font: e.target.value,
+                            })
+                          }
+                        >
+                          {fonts.map((font) => (
+                            <option
+                              key={font}
+                              value={font}
+                              style={{
+                                fontFamily: font,
+                              }}
+                            >
+                              {font}
+                            </option>
+                          ))}
+                        </select>
+
+                        <label>Formatting</label>
+
+                        <div className="button-row">
+                          <button
+                            className={
+                              obj.bold ? "selected" : ""
+                            }
+                            aria-pressed={obj.bold}
+                            onClick={() => {
+                              updateObject(obj.id, {
+                                bold: !obj.bold,
+                              });
+                              selectObject(obj.id);
+                            }}
+                          >
+                            <strong>B</strong>
+                          </button>
+
+                          <button
+                            className={
+                              obj.italic
+                                ? "selected"
+                                : ""
+                            }
+                            aria-pressed={obj.italic}
+                            onClick={() => {
+                              updateObject(obj.id, {
+                                italic: !obj.italic,
+                              });
+                              selectObject(obj.id);
+                            }}
+                          >
+                            <em>I</em>
+                          </button>
+
+                          <input
+                            type="color"
+                            aria-label="Text color"
+                            value={obj.color}
+                            onChange={(e) =>
+                              updateObject(obj.id, {
+                                color: e.target.value,
+                              })
+                            }
+                          />
+                        </div>
+
+                        <label>Text Size</label>
+
+                        <input
+                          type="number"
+                          min="1"
+                          max="40"
+                          step="0.5"
+                          value={
+                            Math.round(obj.scale * 10) /
+                            10
+                          }
+                          onChange={(e) =>
+                            updateObject(obj.id, {
+                              scale: Math.max(
+                                1,
+                                Math.min(
+                                  40,
+                                  Number(e.target.value)
+                                )
+                              ),
+                            })
+                          }
+                        />
+                      </>
+                    )}
+                  </div>
+                ))}
+
+              <button
+                className="primary"
+                onClick={addText}
+              >
+                + Add Text
+              </button>
+            </div>
+          </details>
+
+          <details open>
+            <summary>Background Color</summary>
+
+            <div className="tool-content">
+              <div className="colors">
+                {colors.map((color) => (
+                  <button
+                    key={color}
+                    aria-label={`Background ${color}`}
+                    aria-pressed={background === color}
+                    className="swatch"
+                    style={{
+                      background: color,
+                      outline:
+                        background === color
+                          ? "2px solid #555"
+                          : "none",
+                    }}
+                    onClick={() => {
+                      setBackground(color);
+                      setMessage("");
+                    }}
+                  />
+                ))}
+
+                <input
+                  type="color"
+                  aria-label="Custom background color"
+                  value={background}
+                  onChange={(e) => {
+                    setBackground(e.target.value);
+                    setMessage("");
+                  }}
+                />
+              </div>
+            </div>
+          </details>
+
+          <details>
+            <summary>Object Layers</summary>
+
+            <div className="tool-content">
+              <p className="layer-note">
+                Front to back. Select any object below,
+                even if another object covers it.
+              </p>
+
+              {[...objects].reverse().map((obj) => (
+                <button
+                  key={obj.id}
+                  className={`layer-row ${
+                    selected === obj.id
+                      ? "selected"
+                      : ""
+                  }`}
+                  onClick={() => selectObject(obj.id)}
+                >
+                  {obj.type === "photo"
+                    ? `Photo ${
+                        objects
+                          .filter(
+                            (item) => item.type === "photo"
+                          )
+                          .findIndex(
+                            (item) => item.id === obj.id
+                          ) + 1
+                      }`
+                    : obj.text || "Empty text"}
+                </button>
+              ))}
+
+              {objects.length === 0 && (
+                <p className="note">No objects added.</p>
+              )}
+            </div>
+          </details>
+
+          <details>
+            <summary>Product Details</summary>
+
+            <div className="tool-content">
+              <p>Option: {product.option}</p>
+              <p>Print position: {product.position}</p>
+              <p>Full-color printed surface</p>
+              <p>Artwork: {PRINT_WIDTH} × {PRINT_HEIGHT} pixels</p>
+            </div>
+          </details>
+
+          <section className="approval-panel">
+            <h2>Confirm Your Design</h2>
+            <p>Generate and review the exact print artwork, including spelling, placement, colors and image quality.</p>
+            <button className="primary" disabled={!hasArtwork || proofLoading || importing || testingCheckout} onClick={prepareProof}>{proofLoading ? "Preparing Print Preview..." : "Generate Final Print Preview"}</button>
+            {proofCurrent && proof && <img src={proof.url} alt="Final print artwork" style={{width: "100%", height: "auto", marginTop: 12, border: "1px solid #d7d0c8"}} />}
+            <label className="approval-label">
+              <input type="checkbox" checked={approved} disabled={!proofCurrent || proofLoading || testingCheckout || importing} onChange={e => setApproval(e.target.checked && proofCurrent && proof ? { objects, background, owner: accountEmail, blob: proof.blob } : null)} />
+              <span>I have reviewed my design and confirm that everything is correct for this draft.</span>
+            </label>
+            <p className="note">Changes to your design require a new confirmation.</p>
+            {approved && <p className="success" role="status">Design confirmed.</p>}
+          </section>
+          <p className="note">Design preview only. Purchasing is not enabled in this editor.</p>
+          {checkoutError && <p className="error" role="alert">{checkoutError}</p>}
+        </section>
+      </div>
+
+      <style jsx>{`
+        .keepsake-page {
+          background: #fcf5eb;
+          min-height: 100vh;
+          padding: 32px 24px 60px;
+          color: #393531;
+        }
+
+        .back {
+          color: #393531;
+          text-decoration: none;
+          font-size: 14px;
+        }
+
+        h1 {
+          text-align: center;
+          font-size: 32px;
+          margin: 28px 0 10px;
+        }
+
+        .intro {
+          text-align: center;
+          margin-bottom: 32px;
+        }
+
+        .workspace {
+          max-width: 1150px;
+          margin: auto;
+          display: grid;
+          grid-template-columns: 1.3fr 1fr;
+          gap: 24px;
+          align-items: start;
+        }
+
+        .preview-section,
+        .controls {
+          background: white;
+          border: 1px solid #e5ded5;
+          border-radius: 16px;
+          padding: 24px;
+          min-width: 0;
+        }
+
+        .preview-section {
+          position: sticky;
+          top: 100px;
+        }
+
+        h2 {
+          font-size: 20px;
+          margin: 0 0 20px;
+        }
+
+        .preview-section h2 {
+          text-align: center;
+        }
+
+        .preview-toolbar {
+          display: flex;
+          justify-content: center;
+          gap: 8px;
+          flex-wrap: wrap;
+          margin-bottom: 18px;
+        }
+
+        .mouse-pad {
+          width: 100%;
+          aspect-ratio: 2925 / 2502;
+          container-type: inline-size;
+          border-radius: 18px;
+          overflow: hidden;
+          outline: 2px solid #555;
+          box-shadow: 0 6px 12px #00000020;
+          position: relative;
+          isolation: isolate;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          touch-action: none;
+          box-sizing: border-box;
+        }
+
+        .mouse-pad:focus-visible {
+          outline: 2px solid #829caf;
+        }
+
+        .placeholder {
+          color: #888;
+          text-align: center;
+          pointer-events: none;
+        }
+
+        .design-object {
+          position: absolute;
+          cursor: move;
+          user-select: none;
+          touch-action: none;
+        }
+
+        .photo-object {
+          aspect-ratio: 2925 / 2502;
+        }
+
+        .photo-object img {
+          width: 100%;
+          height: 100%;
+          display: block;
+          pointer-events: none;
+          user-select: none;
+        }
+
+        .text-object {
+          text-align: center;
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+          max-width: 95%;
+          min-width: 28px;
+          min-height: 20px;
+          line-height: 1.2;
+        }
+
+        .empty-text {
+          display: inline-block;
+          min-width: 28px;
+        }
+
+        .active {
+          outline: 2px solid #347caf;
+          box-shadow: 0 0 0 3px white;
+        }
+
+        .handle {
+          position: absolute;
+          width: 14px;
+          height: 14px;
+          background: white;
+          border: 2px solid #347caf;
+          border-radius: 3px;
+          touch-action: none;
+          z-index: 5;
+          box-sizing: border-box;
+        }
+
+        .tl {
+          top: -7px;
+          left: -7px;
+          cursor: nwse-resize;
+        }
+
+        .tr {
+          top: -7px;
+          right: -7px;
+          cursor: nesw-resize;
+        }
+
+        .bl {
+          bottom: -7px;
+          left: -7px;
+          cursor: nesw-resize;
+        }
+
+        .br {
+          bottom: -7px;
+          right: -7px;
+          cursor: nwse-resize;
+        }
+
+        .rotate-line {
+          position: absolute;
+          width: 2px;
+          height: 22px;
+          background: #347caf;
+          left: 50%;
+          top: -22px;
+          pointer-events: none;
+        }
+
+        .rotate-handle {
+          position: absolute;
+          top: -42px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 26px;
+          height: 26px;
+          border: 2px solid #347caf;
+          background: white;
+          color: #347caf;
+          border-radius: 50%;
+          font: bold 19px Arial;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: grab;
+          touch-action: none;
+          z-index: 6;
+        }
+
+        details {
+          border: 1px solid #e5ded5;
+          border-radius: 10px;
+          margin-bottom: 14px;
+          overflow: hidden;
+        }
+
+        summary {
+          background: #f7f3ee;
+          padding: 14px;
+          font-weight: 600;
+          cursor: pointer;
+        }
+
+        .tool-content {
+          padding: 16px;
+        }
+
+        label {
+          display: block;
+          font-weight: 600;
+          font-size: 14px;
+          margin: 16px 0 10px;
+        }
+
+        input[type="file"],
+        select,
+        textarea {
+          width: 100%;
+          box-sizing: border-box;
+        }
+
+        select,
+        textarea,
+        input[type="number"] {
+          border: 1px solid #d7d0c8;
+          border-radius: 8px;
+          padding: 10px;
+          background: white;
+          color: #393531;
+          font-size: 14px;
+        }
+
+        input[type="number"] {
+          width: 90px;
+        }
+
+        textarea {
+          resize: vertical;
+        }
+
+        .text-card,
+        .photo-row {
+          border: 1px solid #e5ded5;
+          border-radius: 10px;
+          padding: 12px;
+          margin-bottom: 12px;
+        }
+
+        .photo-row {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+          margin-top: 12px;
+        }
+
+        .saved-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .saved-card { display: flex; flex-direction: column; gap: 8px; align-items: center; overflow-wrap: anywhere; min-width: 0; }
+        .saved-card img, .saved-placeholder { width: 100%; aspect-ratio: 1; object-fit: contain; background: #f7f3ee; border-radius: 6px; }
+        .saved-placeholder { display: grid; place-items: center; }
+        .photo-row img {
+          width: 42px;
+          height: 42px;
+          object-fit: cover;
+          border-radius: 5px;
+        }
+
+        .selected-card {
+          border-color: #829caf;
+          background: #f5f9fc;
+        }
+
+        .card-heading {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 10px;
+        }
+
+        .button-row,
+        .colors {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+
+        button {
+          border: 1px solid #d7d0c8;
+          border-radius: 8px;
+          padding: 9px 12px;
+          background: white;
+          color: #393531;
+          cursor: pointer;
+          font-size: 13px;
+        }
+
+        .selected,
+        .primary {
+          background: #bfd3e3;
+          border-color: #8ca8bb;
+        }
+
+        .primary {
+          width: 100%;
+          font-weight: 600;
+        }
+
+        .danger {
+          color: #a13e3e;
+          border-color: #e6cccc;
+        }
+
+        .layer-row {
+          display: block;
+          width: 100%;
+          text-align: left;
+          margin-bottom: 8px;
+          overflow-wrap: anywhere;
+        }
+
+        .layer-note {
+          font-size: 13px;
+          color: #777;
+          margin-bottom: 12px;
+        }
+
+        .swatch {
+          width: 30px;
+          height: 30px;
+          padding: 0;
+          border-radius: 50%;
+          outline-offset: 2px;
+        }
+
+        input[type="color"] {
+          width: 34px;
+          height: 34px;
+          padding: 0;
+          cursor: pointer;
+        }
+
+        .download {
+          background: #bfd3e3;
+          border-color: #8ca8bb;
+          width: 100%;
+          margin-top: 16px;
+          padding: 13px;
+          font-weight: 600;
+        }
+
+        .approval-panel { border: 1px solid #d7d0c8; border-radius: 12px; padding: 16px; margin-top: 18px; background: #fcf5eb; }
+        .approval-label { display: flex; align-items: flex-start; gap: 10px; line-height: 1.5; }
+        .approval-label input { flex: 0 0 auto; margin-top: 4px; width: 18px; height: 18px; }
+        .checkout {
+          background: #dce5d5;
+          width: 100%;
+          margin-top: 16px;
+          font-weight: 600;
+        }
+
+        button:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+
+        .note {
+          text-align: center;
+          font-size: 13px;
+          color: #777;
+          margin-top: 16px;
+        }
+
+        .success {
+          text-align: center;
+          color: #42664a;
+          font-size: 14px;
+          margin-top: 12px;
+        }
+
+        .error {
+          color: #b42318;
+          font-size: 14px;
+        }
+
+        @media (max-width: 760px) {
+          .workspace {
+            grid-template-columns: 1fr;
+          }
+
+          .preview-section {
+            position: static;
+          }
+
+          .keepsake-page {
+            padding: 20px 14px 40px;
+          }
+
+          h1 {
+            font-size: 26px;
+          }
+
+          .preview-section,
+          .controls {
+            padding: 18px;
+          }
+
+          .handle {
+            width: 18px;
+            height: 18px;
+          }
+        }
+      `}</style>
+    </main>
+  );
+}
