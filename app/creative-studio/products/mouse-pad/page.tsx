@@ -139,25 +139,8 @@ export default function MousePadPage() {
   const [checkoutError, setCheckoutError] = useState("");
   const checkoutLock = useRef(false);
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
-  const [shippingTest, setShippingTest] = useState<{ method: string; supplierCents: number; proposedUpgradeCents: number; included: boolean; deliveryDays: {from: number; to: number} | null }[]>([]);
   const [shippingMethod, setShippingMethod] = useState<"economy" | "standard">("economy");
-  const standardAvailable = shippingTest.some(r => r.method === "economy" && r.included && r.supplierCents === 499) && shippingTest.some(r => r.method === "standard" && r.supplierCents === 619 && r.proposedUpgradeCents === 120);
-  const [shippingBusy, setShippingBusy] = useState(false);
-  const [shippingError, setShippingError] = useState("");
-  useEffect(() => { setShippingTest([]); setShippingError(""); setShippingMethod("economy"); }, [accountEmail]);
-  async function checkShipping() {
-    setShippingBusy(true); setShippingError(""); setShippingTest([]); setShippingMethod("economy");
-    try {
-      const {data: {session}, error} = await supabase.auth.getSession();
-      if (error || !session) throw new Error("Please sign in first.");
-      const response = await fetch("/api/keepsake-shipping?productType=mouse-pad&variant=71923", {headers: {Authorization: `Bearer ${session.access_token}`}, cache: "no-store"});
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || `Shipping lookup failed (${response.status})`);
-      if (!Array.isArray(result.options) || !result.options.length) throw new Error("No shipping options returned.");
-      setShippingTest(result.options);
-    } catch (err) { setShippingError(err instanceof Error ? err.message : "Shipping test failed."); }
-    finally { setShippingBusy(false); }
-  }
+  useEffect(() => { setShippingMethod("economy"); }, [accountEmail]);
   const proofCurrent = proof !== null && proof.objects === objects && proof.background === background && proof.owner === accountEmail;
   const approved = approval !== null && approval.objects === objects && approval.background === background && approval.owner === accountEmail && proofCurrent && approval.blob === proof?.blob;
   useEffect(() => { setApproval(null); }, [objects, background, accountEmail]);
@@ -922,7 +905,6 @@ export default function MousePadPage() {
       if (!upload.ok || saved.success !== true || typeof saved.testMode !== "boolean" || typeof saved.artworkId !== "string" || typeof saved.artworkHash !== "string" || !/^[0-9a-f]{64}$/.test(saved.artworkHash)) {
         throw new Error(saved.error || "Unable to save artwork.");
       }
-      if (shippingMethod === "standard" && (!saved.testMode || !standardAvailable)) throw new Error("Standard shipping is available only in verified test mode.");
       const response = await fetch("/api/mouse-pad-test-checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: authorization },
@@ -1607,24 +1589,21 @@ export default function MousePadPage() {
             <p className="note">Changes to your design require a new confirmation.</p>
             {approved && <p className="success" role="status">Design confirmed.</p>}
           </section>
-          <p className="note"><strong>$14.99 — Free US shipping</strong></p>
+          <p className="note"><strong>$14.99 — Free Economy US shipping</strong></p>
           <p className="note" role="status">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized mouse pad."}</p>
           <p className="note"><a href="/my-designs" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account"}</a></p>
           {accountEmail && <section style={{border: "1px solid #d7d0c8", borderRadius: 12, padding: 16, marginBottom: 12}}>
-            <h3>Shipping Options — Owner Test</h3>
-            <button className="primary" type="button" disabled={shippingBusy || testingCheckout} onClick={checkShipping}>{shippingBusy ? "Checking shipping..." : "Check Shipping Options"}</button>
-            {shippingError && <p className="error" role="alert">{shippingError}</p>}
+            <h3>Shipping Options</h3>
             <label style={{display: "block", padding: "10px 0"}}>
-              <input type="radio" name="shippingMethod" checked={shippingMethod === "economy"} disabled={testingCheckout || shippingBusy} onChange={() => setShippingMethod("economy")} /> Economy — FREE
+              <input type="radio" name="shippingMethod" checked={shippingMethod === "economy"} disabled={testingCheckout} onChange={() => { setShippingMethod("economy"); setCheckoutError(""); }} /> Economy — FREE
             </label>
-            {standardAvailable && <label style={{display: "block", padding: "10px 0"}}>
-              <input type="radio" name="shippingMethod" checked={shippingMethod === "standard"} disabled={testingCheckout || shippingBusy} onChange={() => setShippingMethod("standard")} /> Standard — +$1.20 (test only)
-            </label>}
-            {shippingTest.length > 0 && !standardAvailable && <p className="note">Standard upgrade is not verified at the expected rate.</p>}
+            <label style={{display: "block", padding: "10px 0"}}>
+              <input type="radio" name="shippingMethod" checked={shippingMethod === "standard"} disabled={testingCheckout} onChange={() => { setShippingMethod("standard"); setCheckoutError(""); }} /> Standard — +$1.20
+            </label>
             <p className="note"><strong>Total before tax: {shippingMethod === "standard" ? "$16.19" : "$14.99"}</strong></p>
-            <p className="note">Supplier catalog estimates: Economy 4–8 days; Standard 2–5 days when verified. Final delivery may vary. Standard is restricted to test checkout.</p>
+            <p className="note">US shipping only. Standard shipping rates are verified at checkout. Final delivery may vary.</p>
           </section>}
-          <button className="checkout" disabled={shippingBusy || testingCheckout || importing || proofLoading || !accountReady || !accountEmail || !approved || verification?.kind === "pending" || verification?.kind === "error"} onClick={startCheckout}>
+          <button className="checkout" disabled={testingCheckout || importing || proofLoading || !accountReady || !accountEmail || !approved || verification?.kind === "pending" || verification?.kind === "error"} onClick={startCheckout}>
             {testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}
           </button>
           {checkoutError && <p className="error" role="alert">{checkoutError}</p>}
