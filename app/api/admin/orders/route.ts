@@ -97,6 +97,8 @@ export async function GET(request: Request) {
           printify_artwork_id,
           printify_external_id,
           printify_order_id,
+          production_authorized_at,
+          production_authorization_started_at,
           tracking_number,
           tracking_url,
           shipping_carrier,
@@ -192,12 +194,25 @@ export async function GET(request: Request) {
         !order.printify_order_id &&
         !order.printify_external_id;
 
+      const canAuthorizeProduction =
+        fulfillmentMode === "manual" &&
+        eligibleLiveOrder &&
+        order.fulfillment_status === "created" &&
+        order.artwork_transfer_status === "uploaded" &&
+        Boolean(order.artwork_transferred_at) &&
+        Boolean(order.printify_artwork_id) &&
+        Boolean(order.printify_order_id) &&
+        order.printify_external_id === order.id &&
+        !order.production_authorized_at &&
+        !order.fulfillment_submitted_at;
+
       return {
         ...order,
         shipping: address,
         shippingComplete,
         canTransferArtwork,
         canCreatePrintifyOrder,
+        canAuthorizeProduction,
       };
     });
 
