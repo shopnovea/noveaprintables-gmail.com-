@@ -54,30 +54,130 @@ export async function GET(request: Request) {
       if (!Number.isSafeInteger(b) || !Number.isSafeInteger(p) || b <= 0 || p <= 0 || !catalog.some(x => x.id === b && targets.some(t => matches(x,t)))) return NextResponse.json({ error: "Unsupported selection" }, { status: 400, headers });
       return NextResponse.json({ readOnly: true, ...await details(b,p) }, { headers });
     }
-    // Batch discovery: keep previously retrieved specifications, and discover
-    // providers for additional printable styles without creating products.
-    const groups = [
-      { product: "Home Coasters", ids: [480, 510, 1523, 1667, 2764] },
-      { product: "Keychains", ids: [674, 790, 2673, 2716, 2738, 5341] },
-      { product: "Ornaments", ids: [531, 537, 697, 813, 1310, 1362, 1600] },
-      { product: "Tote Bags", ids: [5100, 5101, 5108] },
-    ];
-    const jobs = groups.flatMap(g => g.ids.map(id => ({ product: g.product, id })));
+    const jobs = [
+  {
+    "product": "Home Coasters",
+    "id": 480,
+    "providerId": 70
+  },
+  {
+    "product": "Home Coasters",
+    "id": 510,
+    "providerId": 48
+  },
+  {
+    "product": "Home Coasters",
+    "id": 1523,
+    "providerId": 23
+  },
+  {
+    "product": "Home Coasters",
+    "id": 1667,
+    "providerId": 72
+  },
+  {
+    "product": "Home Coasters",
+    "id": 2764,
+    "providerId": 59
+  },
+  {
+    "product": "Keychains",
+    "id": 674,
+    "providerId": 23
+  },
+  {
+    "product": "Keychains",
+    "id": 790,
+    "providerId": 59
+  },
+  {
+    "product": "Keychains",
+    "id": 2673,
+    "providerId": 332
+  },
+  {
+    "product": "Keychains",
+    "id": 2716,
+    "providerId": 332
+  },
+  {
+    "product": "Keychains",
+    "id": 2738,
+    "providerId": 332
+  },
+  {
+    "product": "Keychains",
+    "id": 5341,
+    "providerId": 80
+  },
+  {
+    "product": "Ornaments",
+    "id": 531,
+    "providerId": 59
+  },
+  {
+    "product": "Ornaments",
+    "id": 537,
+    "providerId": 41
+  },
+  {
+    "product": "Ornaments",
+    "id": 697,
+    "providerId": 23
+  },
+  {
+    "product": "Ornaments",
+    "id": 813,
+    "providerId": 94
+  },
+  {
+    "product": "Ornaments",
+    "id": 1310,
+    "providerId": 104
+  },
+  {
+    "product": "Ornaments",
+    "id": 1362,
+    "providerId": 70
+  },
+  {
+    "product": "Ornaments",
+    "id": 1600,
+    "providerId": 48
+  },
+  {
+    "product": "Tote Bags",
+    "id": 5100,
+    "providerId": 217
+  },
+  {
+    "product": "Tote Bags",
+    "id": 5101,
+    "providerId": 217
+  },
+  {
+    "product": "Tote Bags",
+    "id": 5108,
+    "providerId": 217
+  }
+];
     const results: unknown[] = [];
     for (let i = 0; i < jobs.length; i += 4) {
       const batch = await Promise.all(jobs.slice(i, i + 4).map(async job => {
         const blueprint = catalog.find(b => b.id === job.id);
         if (!blueprint) return { ...job, error: "Blueprint not found" };
-        try {
-          const providers = await printifyRequest<Provider[]>(`/catalog/blueprints/${job.id}/print_providers.json`);
-          return { ...job, title: blueprint.title, providers };
-        } catch (err) {
-          return { ...job, title: blueprint.title, error: String(err) };
-        }
+        const [specs, info] = await Promise.allSettled([
+          details(job.id, job.providerId),
+          printifyRequest<unknown>(`/catalog/blueprints/${job.id}.json`),
+        ]);
+        return { ...job, title: blueprint.title,
+          specifications: specs.status === "fulfilled" ? specs.value : null,
+          productInfo: info.status === "fulfilled" ? info.value : blueprint,
+          infoError: info.status === "rejected" ? String(info.reason) : null };
       }));
       results.push(...batch);
     }
-    return NextResponse.json({ readOnly: true, catalogVersion: "additional-options-1", results, note: "Provider discovery only. Variant dimensions, costs, stock and shipping must be verified before activation." }, { headers });
+    return NextResponse.json({ readOnly: true, catalogVersion: "additional-specifications-1", results, note: "Manufacturing costs and stock still require verification." }, { headers });
   } catch {
     return NextResponse.json({ error: "Catalog lookup failed." }, { status: 502, headers });
   }
