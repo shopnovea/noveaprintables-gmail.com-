@@ -1256,17 +1256,40 @@ function VariantSelectors({product:p,option,onChange}:{product:Product;option:st
  return choices.length>1?<label key={key} style={{fontSize:16,fontWeight:600}}>{key}<select value={fields[key]} onChange={e=>{const matches=candidates.filter(v=>optionFields(p,v)[key]===e.target.value);const best=matches.find(v=>keys.slice(index+1).every(k=>optionFields(p,v)[k]===fields[k]))||matches[0];if(best)onChange(best);}} style={{display:"block",width:"100%",marginTop:4,fontSize:16,padding:10,border:"1px solid #bbb",borderRadius:8,background:"white",color:"#333"}}>{choices.map(v=><option key={v} value={v}>{v}</option>)}</select></label>:<p key={key} style={{margin:0,fontSize:16}}><strong>{key}:</strong> {fields[key]}</p>;
  })}</div>;
 }
+// Display estimates only. Checkout pricing remains server-controlled.
+function estimatedPrice(p: Product, option: string): number | null {
+ switch (p.title) {
+  case "Soapstone Car Coaster": return option.includes("2pcs") ? null : 1499;
+  case "Hardboard Coasters with Cork Bottom (Set of 4)": return null;
+  case "Rectangle Photo Keyring": return 1999;
+  case "Magnets": return ({'3" × 3"':1199,'4" × 4"':1299,'6" × 6"':1499} as Record<string,number>)[option] ?? null;
+  case "Personalized Mouse Pad": return 1499;
+  case "Puzzle (110, 252, 520, 1014-piece)": return ({110:2299,252:2699,520:3299,1014:3999} as Record<string,number>)[option.split(" ")[0]] ?? null;
+  case "Kiss-Cut Stickers": return ({2:899,3:999,4:1099,6:1299} as Record<string,number>)[option.split('"')[0]] ?? null;
+  case "Cotton Canvas Tote Bag": return 2199;
+  case "Classic Crew Neck": case "Premium Crew Neck": case "Classic Women's V-Neck": case "Premium V-Neck": {
+   if (!/^(S|M|L|XL) \//.test(option)) return null;
+   return ({"Classic Crew Neck":2199,"Premium Crew Neck":2499,"Classic Women's V-Neck":2399,"Premium V-Neck":2699} as Record<string,number>)[p.title] ?? null;
+  }
+  default: return null;
+ }
+}
+function priceLabel(cents:number) { return new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"}).format(cents/100); }
 function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.ReactNode}) {
  const [photo,setPhoto]=useState(0);
  const images=Array.from(new Set(p.images));
  const [option,setOption]=useState(p.options[0] || "");
  const live=p.category==="Mouse Pads";
+ const price=estimatedPrice(p,option);
+ const estimates=p.options.map(v=>estimatedPrice(p,v)).filter((v):v is number=>v!==null);
+ const starting=estimates.length?Math.min(...estimates):null;
  return <article style={{background:"white",border:"1px solid #ded8d1",borderRadius:16,padding:18,minWidth:0,display:"flex",flexDirection:"column",flex:1,gap:12,fontSize:16}}>
  <div style={{height:230,width:"100%",position:"relative",background:"#f5f2ee",borderRadius:10,overflow:"hidden",display:"grid",placeItems:"center"}}>{images.length>0?<img src={images[photo]} alt={p.title+" supplier product example"} loading="lazy" style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"contain"}}/>:<span>{p.title}</span>}</div>
 
  <div style={{minHeight:32,display:"flex",justifyContent:"center",gap:10,alignItems:"center",visibility:images.length>1?"visible":"hidden"}}><button type="button" aria-label="Previous supplier photo" onClick={()=>setPhoto(i=>(i+images.length-1)%images.length)}>‹</button><span style={{fontSize:16}}>Photo {photo+1} of {images.length}</span><button type="button" aria-label="Next supplier photo" onClick={()=>setPhoto(i=>(i+1)%images.length)}>›</button></div><div style={{minHeight:76}}>{stylePicker}</div><h3 style={{fontSize:20,margin:0,minHeight:48}}>{p.category==="Stickers"?"Personalized Stickers":p.title}</h3><p style={{fontSize:16,lineHeight:1.6,margin:0,minHeight:"4.8em",display:"-webkit-box",WebkitLineClamp:3,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{p.description}</p><details style={{fontSize:15,lineHeight:1.5}}><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p>{p.category==="T-Shirts"&&<p>Supplier examples may show other colors. Front artwork preview available; back artwork and sizing charts pending.</p>}</details>
+ {starting!==null&&<p style={{fontSize:20,fontWeight:700,margin:0}}>{live?priceLabel(starting):`From ${priceLabel(starting)} (estimated)`}</p>}
  <div style={{minHeight:130}}><VariantSelectors product={p} option={option} onChange={v=>{setOption(v);setPhoto(0);}} /></div>
- <div style={{marginTop:"auto",paddingTop:8,display:"flex",flexDirection:"column",minHeight:100,justifyContent:"flex-end"}}>{live?<><Link href="/creative-studio/products/mouse-pad" style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Personalize</Link><p style={{textAlign:"center",fontSize:14}}>$14.99 · Free US shipping</p></>:<><Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`} style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Personalize</Link><p style={{textAlign:"center",fontSize:14}}>Design preview only — pricing pending</p></>}</div>
+ <div style={{marginTop:"auto",paddingTop:8,display:"flex",flexDirection:"column",minHeight:100,justifyContent:"flex-end"}}>{live?<><Link href="/creative-studio/products/mouse-pad" style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Personalize</Link><p style={{textAlign:"center",fontSize:14}}>$14.99 · Free US shipping</p></>:<><Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`} style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Personalize</Link><p style={{textAlign:"center",fontSize:14}}>{price!==null?<>Estimated {priceLabel(price)} · Free US shipping planned</>:starting!==null?<>From {priceLabel(starting)} · Selected option pricing pending</>:<>Pricing coming soon</>}</p><p style={{textAlign:"center",fontSize:13,color:"#666",marginTop:0}}>Design preview only — not available to order yet</p></>}</div>
  </article>;
 }
 function CategoryCard({category}:{category:string}) {
