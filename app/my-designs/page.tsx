@@ -291,6 +291,10 @@ export default function MyDesigns() {
   }
 
   function editLink(design: Design) {
+    if (design.product_type === "mouse-pad") {
+      return `/creative-studio/products/mouse-pad?saved=${encodeURIComponent(design.id)}`;
+    }
+
     if (
       !design.product_type ||
       design.product_type === "creative-studio"
