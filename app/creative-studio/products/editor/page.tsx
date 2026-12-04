@@ -659,11 +659,12 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
     });
   }
 
-  async function generatePrintArtwork(): Promise<Blob> {
+  async function generatePrintArtwork(preview = false): Promise<Blob> {
     const canvas = document.createElement("canvas");
 
-    canvas.width = PRINT_WIDTH;
-    canvas.height = PRINT_HEIGHT;
+    const renderScale = preview ? Math.min(1, 480 / Math.max(PRINT_WIDTH, PRINT_HEIGHT)) : 1;
+    canvas.width = Math.max(1, Math.round(PRINT_WIDTH * renderScale));
+    canvas.height = Math.max(1, Math.round(PRINT_HEIGHT * renderScale));
 
     const ctx = canvas.getContext("2d");
 
@@ -671,6 +672,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
       throw new Error("Unable to create print artwork.");
     }
 
+    ctx.scale(canvas.width / PRINT_WIDTH, canvas.height / PRINT_HEIGHT);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
 
@@ -797,6 +799,22 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
       }, "image/png");
     });
   }
+
+  const [livePreview, setLivePreview] = useState<string | null>(null);
+  const [liveError, setLiveError] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const blob = await generatePrintArtwork(true);
+        const reader = new FileReader();
+        reader.onload = () => { if (!cancelled) { setLivePreview(String(reader.result)); setLiveError(false); } };
+        reader.onerror = () => { if (!cancelled) setLiveError(true); };
+        reader.readAsDataURL(blob);
+      } catch { if (!cancelled) setLiveError(true); }
+    }, 60);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [objects, background]);
 
   async function prepareProof() {
     if (proofLoading || checkoutLock.current || importing || !hasArtwork) return;
@@ -1455,11 +1473,18 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             <p>Artwork: {PRINT_WIDTH} × {PRINT_HEIGHT} pixels</p>
             {/sticker/i.test(product.name) && <p>Kiss-cut sticker: peels from a backing sheet. The final cut line and transparent areas require supplier confirmation.</p>}
             <p>Price and shipping: pending verification.</p>
-            <button className="primary" disabled={!hasArtwork || proofLoading || importing} onClick={prepareProof}>{proofLoading ? "Preparing preview..." : "Preview My Product"}</button>
-            {proofCurrent && proof && <div style={{margin:"16px auto",maxWidth: /sticker|keychain|keyring/i.test(product.name)?180:/coaster|magnet|ornament/i.test(product.name)?240:340}}>
-              {shape === "heart" ? <svg viewBox="0 0 100 100" role="img" aria-label="Illustrative heart-shaped artwork"><defs><clipPath id="heart-preview"><path d="M 50 94 C 40 84 2 56 2 29 C 2 2 34 -5 50 20 C 66 -5 98 2 98 29 C 98 56 60 84 50 94 Z"/></clipPath></defs><image href={proof.url} width="100" height="100" preserveAspectRatio="xMidYMid slice" clipPath="url(#heart-preview)"/></svg> : <img src={proof.url} alt="Illustrative artwork on selected print area" style={{width:"100%",display:"block",borderRadius:shape === "round" || shape === "oval" ? "50%" : 0,border:"1px solid #d7d0c8"}}/>}
-              <p className="note">{shape === "special" ? "Special shape outline not yet available. " : ""}Illustrative artwork preview, not to scale. Hardware, cut lines, material and exact print placement are not simulated.</p>
-            </div>}
+            <h3>Live Personalized Preview</h3>
+            <div style={{margin:"16px auto",maxWidth: /sticker|keychain|keyring/i.test(product.name)?200:/coaster|magnet|ornament/i.test(product.name)?240:340}}>
+              {livePreview ? (/keyring tag/i.test(product.name) ? <svg viewBox="0 0 180 200" role="img" aria-label="Illustrative round keyring with your artwork">
+                <defs><clipPath id="tag-art"><circle cx="80" cy="130" r="53"/></clipPath></defs>
+                <circle cx="117" cy="32" r="24" fill="none" stroke="#92979a" strokeWidth="7"/>
+                <circle cx="84" cy="61" r="12" fill="none" stroke="#92979a" strokeWidth="6"/>
+                <circle cx="80" cy="130" r="59" fill="#92979a" stroke="#62676a" strokeWidth="2"/>
+                <image href={livePreview} x="27" y="77" width="106" height="106" preserveAspectRatio="xMidYMid slice" clipPath="url(#tag-art)"/>
+              </svg> : shape === "heart" ? <svg viewBox="0 0 100 100" role="img" aria-label="Illustrative heart-shaped artwork"><defs><clipPath id="heart-preview"><path d="M 50 94 C 40 84 2 56 2 29 C 2 2 34 -5 50 20 C 66 -5 98 2 98 29 C 98 56 60 84 50 94 Z"/></clipPath></defs><image href={livePreview} width="100" height="100" preserveAspectRatio="xMidYMid slice" clipPath="url(#heart-preview)"/></svg> : <img src={livePreview} alt="Live illustrative artwork preview" style={{width:"100%",display:"block",borderRadius:shape === "round" || shape === "oval" ? "50%" : 0,border:"1px solid #d7d0c8"}}/>) : <p className="note">Preparing live preview...</p>}
+              {liveError && <p className="error" role="status">Preview could not update. Last available preview shown.</p>}
+              <p className="note">{shape === "special" ? "Special shape outline not yet available. " : ""}Illustrative live preview, not to scale. Exact hardware, material, cut lines and print placement may differ from the supplier product.</p>
+            </div>
           </section>
 
           <section className="approval-panel">
