@@ -9,7 +9,7 @@ export const maxDuration = 60;
 type Blueprint = { id: number; title: string; brand?: string; model?: string };
 type Provider = { id: number; title: string };
 const targets = [
-  { name: "T-Shirts", match: /t.?shirt|\btee\b/i },
+  { name: "T-Shirts", match: /t.?shirt|\btee\b|v[\s-]*neck/i },
   { name: "Car Coasters", match: /soapstone.*coaster|car coaster/i, selected: [1463, 28] },
   { name: "Home Coasters", match: /coaster/i, exclude: /car coaster|soapstone/i },
   { name: "Keychains", match: /key.?chain|key.?ring|key fob/i },
@@ -56,7 +56,7 @@ export async function GET(request: Request) {
       const [specifications, productInfo] = await Promise.all([details(b,p), printifyRequest<unknown>(`/catalog/blueprints/${b}.json`)]);
       return NextResponse.json({ readOnly: true, ...specifications, productInfo }, { headers });
     }
-    const shirts = catalog.filter(b => (/\b5000\b|\b3001\b/.test(`${b.model || ""} ${b.title}`) || /unisex heavy cotton tee|unisex jersey short sleeve tee/i.test(b.title)) && /t.?shirt|\btee\b/i.test(b.title));
+    const shirts = catalog.filter(b => b.id === 6 || b.id === 12 || (/v[\s-]*neck/i.test(b.title) && /t.?shirt|\btee\b/i.test(b.title) && !/long.sleeve|tie.dye|youth|kids/i.test(b.title)));
     const results = await Promise.all(shirts.map(async b => {
       const [info, providers] = await Promise.allSettled([
         printifyRequest<unknown>(`/catalog/blueprints/${b.id}.json`),
@@ -67,7 +67,7 @@ export async function GET(request: Request) {
         infoError: info.status === "rejected" ? String(info.reason) : null,
         providersError: providers.status === "rejected" ? String(providers.reason) : null };
     }));
-    return NextResponse.json({ readOnly: true, catalogVersion: "tshirt-discovery-1", results,
+    return NextResponse.json({ readOnly: true, catalogVersion: "tshirt-discovery-2", results,
       note: "Provider selection, variant specifications, manufacturing costs and stock require separate verification." }, { headers });
   } catch {
     return NextResponse.json({ error: "Catalog lookup failed." }, { status: 502, headers });
