@@ -94,6 +94,16 @@ export async function POST(request: Request) {
         { expand: ["payment_intent.latest_charge"] }
       );
 
+    // The checkout server sets these values; never trust a browser price.
+    // Preserve legacy economy sessions without shipping_method metadata.
+    const shippingMethod = session.metadata?.shipping_method ?? "economy";
+    const shippingCents: number = shippingMethod === "standard" ? 120 : config.shippingCents;
+    if ((shippingMethod !== "economy" && shippingMethod !== "standard") ||
+        (shippingMethod === "standard" && (productType !== "mouse-pad" || config.shippingCents !== 0)) ||
+        (session.shipping_cost?.amount_total ?? 0) !== shippingCents) {
+      return reply({ error: "Shipping charge verification failed." }, 400);
+    }
+
     const payment =
       typeof session.payment_intent === "object"
         ? session.payment_intent
@@ -117,8 +127,8 @@ export async function POST(request: Request) {
       session.status !== "complete" ||
       session.payment_status !== "paid" ||
       payment.status !== "succeeded" ||
-      session.amount_total !== config.priceCents * config.quantity + config.shippingCents ||
-      payment.amount_received !== config.priceCents * config.quantity + config.shippingCents ||
+      session.amount_total !== config.priceCents * config.quantity + shippingCents ||
+      payment.amount_received !== config.priceCents * config.quantity + shippingCents ||
       session.currency !== config.currency ||
       payment.currency !== config.currency
     ) {
@@ -130,6 +140,13 @@ export async function POST(request: Request) {
 
     const metadata = session.metadata || {};
     const paymentMetadata = payment.metadata || {};
+    if ((paymentMetadata.shipping_method ?? "economy") !== shippingMethod ||
+        (shippingMethod === "standard" &&
+          (metadata.shipping_cents !== String(shippingCents) ||
+           paymentMetadata.shipping_cents !== String(shippingCents)))) {
+      return reply({ error: "Shipping metadata verification failed." }, 400);
+    }
+
 
     const buyerId = metadata.buyer_id || "";
     const artworkId = metadata.artwork_id || "";
@@ -213,7 +230,7 @@ export async function POST(request: Request) {
     const modeMetadata = {
       order_mode: testMode ? "test" : "live",
       price_cents: String(config.priceCents),
-      shipping_cents: String(config.shippingCents),
+      shipping_cents: String(shippingCents),
       quantity: String(config.quantity),
       currency: config.currency,
     };
@@ -400,7 +417,7 @@ export async function POST(request: Request) {
           product_type: productType,
           quantity: config.quantity,
           item_price: config.priceCents / 100,
-          shipping_amount: config.shippingCents / 100,
+          shipping_amount: shippingCents / 100,
           stripe_session_id: session.id,
           stripe_payment_intent_id: paymentId,
           artwork_path: artworkPath,
