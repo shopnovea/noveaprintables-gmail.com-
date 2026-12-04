@@ -413,8 +413,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
         return;
       }
       if (!d || d.version !== 1 || !Array.isArray(d.items) || !Number.isInteger(d.w) || !Number.isInteger(d.h) || d.w < 1 || d.h < 1 || d.w > 1200 || d.h > 1200 || typeof d.ink !== "string") throw new Error("Unsupported saved design.");
-      }
-    await document.fonts.ready;
+      await document.fonts.ready;
       const factor = Math.max(PRINT_WIDTH / d.w, PRINT_HEIGHT / d.h);
       const layers: DesignObject[] = [];
       function photo(src: string, x: number, y: number, w: number, h: number, rotation = 0, flipX = false, flipY = false) {
@@ -702,13 +701,9 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
     ctx.imageSmoothingQuality = "high";
 
     if (background !== "transparent") {
-    ctx.fillStyle = background;
-    ctx.fillRect(
-      0,
-      0,
-      PRINT_WIDTH,
-      PRINT_HEIGHT
-    );
+      ctx.fillStyle = background;
+      ctx.fillRect(0, 0, PRINT_WIDTH, PRINT_HEIGHT);
+    }
 
     await document.fonts.ready;
 
