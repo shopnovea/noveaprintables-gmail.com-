@@ -1,6 +1,7 @@
 
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
+import { GET as shippingLookup } from "../keepsake-shipping/route";
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
@@ -279,6 +280,28 @@ export async function POST(request: Request) {
       );
     }
 
+    const shippingMethod = body?.shippingMethod ?? "economy";
+    if (shippingMethod !== "economy" && shippingMethod !== "standard") {
+      return NextResponse.json({ error: "Unsupported shipping method." }, { status: 400 });
+    }
+    let shippingCents = config.shippingCents;
+    if (shippingMethod === "standard") {
+      if (!testMode || !secretKey.startsWith("sk_test_")) {
+        return NextResponse.json({ error: "Shipping upgrades are available only in test mode." }, { status: 409 });
+      }
+      const quote = await shippingLookup(new Request(
+        "https://noveaodelis.com/api/keepsake-shipping?productType=mouse-pad&variant=71923",
+        { headers: { authorization } }
+      ));
+      const rates = await quote.json();
+      const economy = Array.isArray(rates.options) && rates.options.find((r: { method: string }) => r.method === "economy");
+      const standard = Array.isArray(rates.options) && rates.options.find((r: { method: string }) => r.method === "standard");
+      if (!quote.ok || rates.variantId !== config.variantId || rates.currency !== "usd" || rates.country !== "US" || rates.quantity !== 1 || !economy || !standard || economy.supplierCents !== 499 || standard.supplierCents !== 619 || economy.included !== true || standard.proposedUpgradeCents !== 120 || config.shippingCents !== 0) {
+        return NextResponse.json({ error: "Shipping rates changed or could not be verified. Please try again later." }, { status: 409 });
+      }
+      shippingCents = 120;
+    }
+
     const designApprovedAt = new Date().toISOString();
 
     const stripe = new Stripe(secretKey);
@@ -303,7 +326,8 @@ export async function POST(request: Request) {
       fulfillment: "disabled",
       order_mode: orderMode,
       price_cents: String(config.priceCents),
-      shipping_cents: String(config.shippingCents),
+      shipping_cents: String(shippingCents),
+      shipping_method: shippingMethod,
       quantity: String(config.quantity),
       currency: config.currency,
     };
@@ -353,11 +377,11 @@ export async function POST(request: Request) {
           shipping_rate_data: {
             type: "fixed_amount",
             display_name:
-              config.shippingCents === 0
-                ? "Free US Shipping"
-                : "US Shipping",
+              shippingMethod === "standard"
+                ? "Standard US Shipping"
+                : shippingCents === 0 ? "Free US Shipping" : "US Shipping",
             fixed_amount: {
-              amount: config.shippingCents,
+              amount: shippingCents,
               currency: config.currency,
             },
           },
