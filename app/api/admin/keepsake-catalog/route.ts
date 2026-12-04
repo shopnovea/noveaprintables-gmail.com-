@@ -55,25 +55,24 @@ export async function GET(request: Request) {
       const [specifications, productInfo] = await Promise.all([details(b,p), printifyRequest<unknown>(`/catalog/blueprints/${b}.json`)]);
       return NextResponse.json({ readOnly: true, ...specifications, productInfo }, { headers });
     }
-    const magnets = catalog.filter(b => /magnet/i.test(b.title) && !/car magnet/i.test(b.title));
+    const selected = [[428, 1], [738, 59], [771, 41], [789, 41], [851, 73], [857, 41], [1529, 73]];
     const results: unknown[] = [];
-    // Discover actual provider IDs rather than guessing them.
-    for (let i = 0; i < magnets.length; i += 2) {
-      const batch = await Promise.all(magnets.slice(i, i + 2).map(async b => {
-        const base = `/catalog/blueprints/${b.id}`;
-        const [info, providers] = await Promise.allSettled([
-          printifyRequest<unknown>(`${base}.json`),
-          printifyRequest<Provider[]>(`${base}/print_providers.json`),
+    for (let i = 0; i < selected.length; i += 2) {
+      const batch = await Promise.all(selected.slice(i, i + 2).map(async ([id, providerId]) => {
+        const blueprint = catalog.find(b => b.id === id);
+        if (!blueprint) return { id, providerId, error: "Blueprint unavailable" };
+        const [specifications, info] = await Promise.all([
+          details(id, providerId),
+          Promise.allSettled([printifyRequest<unknown>(`/catalog/blueprints/${id}.json`)]),
         ]);
-        return { ...b, productInfo: info.status === "fulfilled" ? info.value : null,
-          providers: providers.status === "fulfilled" ? providers.value : [],
-          infoError: info.status === "rejected" ? String(info.reason) : null,
-          providersError: providers.status === "rejected" ? String(providers.reason) : null };
+        return { product: "Magnets", id, providerId, title: blueprint.title, specifications,
+          productInfo: info[0].status === "fulfilled" ? info[0].value : null,
+          infoError: info[0].status === "rejected" ? String(info[0].reason) : null };
       }));
       results.push(...batch);
     }
-    return NextResponse.json({ readOnly: true, catalogVersion: "magnet-discovery-1", results,
-      note: "Provider discovery only. Exact variants and shipping can be retrieved with blueprint and provider parameters. Manufacturing costs and stock require separate verification." }, { headers });
+    return NextResponse.json({ readOnly: true, catalogVersion: "magnet-specifications-1", results,
+      note: "Manufacturing costs and stock require separate verification." }, { headers });
   } catch {
     return NextResponse.json({ error: "Catalog lookup failed." }, { status: 502, headers });
   }
