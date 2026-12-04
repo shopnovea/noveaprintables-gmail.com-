@@ -37,6 +37,14 @@ export async function POST(request: Request) {
     const testMode = orderMode === "test";
     const secretKey = getKeepsakeStripeKey();
 
+    console.log("Keepsake configuration check", {
+      orderMode,
+      liveKeyPresent: Boolean(process.env.STRIPE_SECRET_KEY),
+      liveKeyPrefixValid:
+        process.env.STRIPE_SECRET_KEY?.trim().startsWith("sk_live_") === true,
+      resolvedKeyPresent: Boolean(secretKey),
+    });
+
     const productType = "mouse-pad";
     const config = KEEPSAKE_PRODUCTS[productType];
 
