@@ -130,7 +130,7 @@ export default function UniversalPage() {
   const product = catalog.find(p=>p.id===variant);
   if (!ready) return <p style={{textAlign:"center"}}>Loading selected product…</p>;
   if (!product) return <div style={{padding:30,textAlign:"center"}}><h2>Select a product</h2><p>The selected product could not be loaded.</p><a href="/creative-studio/products">Return to Create a Keepsake</a></div>;
-  return <><div style={{maxWidth:900,margin:"20px auto",padding:16}}><label>Product and option<select style={{display:"block",width:"100%",padding:12,fontSize:16}} value={variant ?? ""} onChange={e=>{if(window.confirm("Switch product? Save your current design first if needed.")){const id=e.target.value; const url=new URL(window.location.href);url.searchParams.set("variant",id);url.searchParams.delete("saved");window.history.replaceState(null,"",url.toString());setVariant(id);}}}>{catalog.map(p=><option key={p.id} value={p.id}>{p.name} — {p.option}</option>)}</select></label></div><ProductEditor key={product.id} product={product}/></>;
+  return <><div style={{maxWidth:900,margin:"20px auto",padding:16}}><label>Product and option<select style={{display:"block",width:"100%",padding:12,fontSize:16}} value={variant ?? ""} onChange={e=>{{const id=e.target.value; const url=new URL(window.location.href);url.searchParams.set("variant",id);url.searchParams.delete("saved");window.history.replaceState(null,"",url.toString());setVariant(id);}}}>{catalog.map(p=><option key={p.id} value={p.id}>{p.name} — {p.option}</option>)}</select></label></div><ProductEditor key={product.id} product={product}/></>;
 }
 // Supplier photographs are style references, not verified blank mockup templates.
 const shirtPhotos: Record<string,string> = {
@@ -161,6 +161,8 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const defaultTitle="My "+product.name;
   const [objects, setObjects] = useState<DesignObject[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
+  const [draftWarning, setDraftWarning] = useState("");
   const [background, setBackground] = useState(shirtPhoto ? "transparent" : "#ffffff");
   const [approval, setApproval] = useState<{ objects: DesignObject[]; background: string; owner: string | null; blob: Blob } | null>(null);
   const [proof, setProof] = useState<{objects: DesignObject[]; background: string; owner: string | null; blob: Blob; url: string} | null>(null);
@@ -207,6 +209,37 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const drag = useRef<DragState | null>(null);
   const draggedLayer = useRef<number | null>(null);
   const imageUrls = useRef<string[]>([]);
+
+  // Tab-local working copy; never writes to saved_designs.
+  const draftKey = "novea-keepsake-working-draft-v1";
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(draftKey);
+      if (raw && !new URLSearchParams(window.location.search).has("saved")) {
+        const d = JSON.parse(raw);
+        if (Array.isArray(d.objects) && d.width > 0 && d.height > 0) {
+          const factor = Math.min(PRINT_WIDTH / d.width, PRINT_HEIGHT / d.height);
+          const layers: DesignObject[] = d.objects.map((o: DesignObject) => ({...o,
+            x: 50 + (o.x - 50) * d.width * factor / PRINT_WIDTH,
+            y: 50 + (o.y - 50) * d.height * factor / PRINT_HEIGHT,
+            scale: o.scale * d.width * factor / PRINT_WIDTH,
+            aspect: o.aspect || d.width / d.height
+          }));
+          setObjects(layers);
+          nextId.current = Math.max(0, ...layers.map(o => o.id)) + 1;
+          if (d.background === "transparent" || /^#[0-9a-f]{6}$/i.test(d.background)) setBackground(d.background);
+        }
+      }
+    } catch { setDraftWarning("Unable to restore the temporary draft."); }
+    setDraftReady(true);
+  }, []);
+  useEffect(() => {
+    if (!draftReady) return;
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify({objects, background, width: PRINT_WIDTH, height: PRINT_HEIGHT}));
+      setDraftWarning("");
+    } catch { try { sessionStorage.removeItem(draftKey); } catch {} setDraftWarning("This draft is too large or browser storage is unavailable. Save your design before switching products or refreshing."); }
+  }, [draftReady, objects, background, PRINT_WIDTH, PRINT_HEIGHT]);
 
   const active = objects.find(
     (obj) => obj.id === selected
@@ -483,17 +516,20 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
     if (!/^(image\/(png|jpeg|webp))$/.test(file.type) && !(file.type === "" && /\.(png|jpe?g|webp)$/i.test(file.name))) {
       setError("Please select a PNG, JPG or WebP image."); return;
     }
-    const src = URL.createObjectURL(file);
     try {
+      const src = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error("Unable to read image"));
+        reader.readAsDataURL(file);
+      });
       await loadImage(src);
-      imageUrls.current.push(src);
       const id = nextId.current++;
       const photo: DesignObject = {id, type: "photo", src, x: 50, y: 50, scale: 100, rotation: 0, font: "Arial", color: "#222222", bold: false, italic: false, fit: "contain", aspect: RATIO};
       setObjects(previous => [...previous, photo]);
       selectObject(id);
       setMessage("Photo added. Drag to move or use the corners to resize.");
     } catch {
-      URL.revokeObjectURL(src);
       setError("Unable to open this photo. Try another PNG, JPG or WebP image.");
     }
   }
@@ -895,9 +931,12 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
         href="/creative-studio/products"
         className="back"
       >
-        ← Back to Keepsake Products
+        ← Try Another Product
       </Link>
 
+      <p className="note">Your working design follows you between universal editor products in this browser tab. Save it for long-term access.</p>
+      {draftWarning && <p role="alert">{draftWarning}</p>}
+      <button type="button" onClick={() => { if (window.confirm("Clear the working artwork? Saved designs will not be deleted.")) { setObjects([]); setSelected(null); setSavedId(null); setDesignTitle(defaultTitle); setBackground(shirtPhoto ? "transparent" : "#ffffff"); } }}>Start a New Design</button>
       <h1>Personalize {displayName}</h1><p className="note" style={{textAlign:"center"}}>{product.option} · {product.position}</p>
       <p className="intro">
         Make it yours with photos, artwork, names and
