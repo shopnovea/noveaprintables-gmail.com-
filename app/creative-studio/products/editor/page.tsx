@@ -129,7 +129,11 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const PRINT_WIDTH=product.width, PRINT_HEIGHT=product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
   const productType="keepsake-"+product.id;
   const shapeText = `${product.name} ${product.option}`.toLowerCase();
-  const shape = /heart/.test(shapeText) ? "heart" : /snowflake|stocking|tree|bell|star/.test(shapeText) ? "special" : /round|circle|keyring tag|soapstone car coaster/.test(shapeText) ? "round" : /oval/.test(shapeText) ? "oval" : "rectangle";
+  const shape = /heart/.test(shapeText) ? "heart" : /snowflake/.test(shapeText) ? "snowflake" : /stocking/.test(shapeText) ? "stocking" : /tree/.test(shapeText) ? "tree" : /bell/.test(shapeText) ? "bell" : /star/.test(shapeText) ? "star" : /round|circle|keyring tag|soapstone car coaster/.test(shapeText) ? "round" : /oval/.test(shapeText) ? "oval" : "rectangle";
+  const ornament = /ornament/i.test(product.name), keyring = /keychain|keyring/i.test(product.name);
+  const outline = shape === "star" ? "M50 2 L65 34 L99 39 L74 64 L80 98 L50 82 L20 98 L26 64 L1 39 L35 34 Z" : shape === "heart" ? "M50 96 C40 84 2 56 2 29 C2 2 34 -5 50 20 C66 -5 98 2 98 29 C98 56 60 84 50 96 Z" : shape === "tree" ? "M50 2 L75 33 L65 33 L87 61 L75 61 L98 85 L59 85 L59 99 L41 99 L41 85 L2 85 L25 61 L13 61 L35 33 L25 33 Z" : shape === "bell" ? "M50 3 C25 3 20 25 20 55 L5 83 L95 83 L80 55 C80 25 75 3 50 3 Z M42 86 Q50 105 58 86 Z" : shape === "stocking" ? "M40 2 H91 V61 Q91 98 45 98 H20 Q0 98 3 78 Q5 61 40 60 Z" : shape === "snowflake" ? Array.from({length:12},(_,i)=>{const a=i*Math.PI/6-Math.PI/2,r=i%2?23:49;return `${i?'L':'M'}${50+r*Math.cos(a)} ${50+r*Math.sin(a)}`}).join(' ')+" Z" : shape === "round" || shape === "oval" ? "M50 1 A49 49 0 1 1 49.99 1 Z" : "M1 1 H99 V99 H1 Z";
+  const showReference = !!product.referenceImage && !ornament && !keyring && catalog.filter(p=>p.name===product.name).length===1;
+
   const quantityMatch = product.option.match(/(\d+)\s*(?:pcs?|pieces?)/i);
   const included = /puzzle/i.test(product.name) ? `One puzzle (${product.option.split(" ")[0]} pieces)` : /set of 4|corkwood coaster set/i.test(product.name) ? "4 coasters" : quantityMatch ? `${quantityMatch[1]} item(s)` : "Quantity to be confirmed before purchase";
   const displayName = product.name === "Kiss-Cut Stickers" ? "Personalized Stickers" : product.name;
@@ -1464,7 +1468,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
 
           <section className="approval-panel">
             <h2>Your Finished Product</h2>
-            {product.referenceImage && <><img src={product.referenceImage} alt="Supplier product reference" style={{width:"100%",maxHeight:210,objectFit:"contain",background:"white"}}/><p className="note">Supplier reference photo — may show another option or example artwork.</p></>}
+            {showReference && <><img src={product.referenceImage} alt="Supplier product reference" style={{width:"100%",maxHeight:210,objectFit:"contain",background:"white"}}/><p className="note">Supplier reference photo — example artwork may differ.</p></>}
             <p><strong>{displayName}</strong></p>
             <h3>What's Included</h3>
             <p>Selected option: {product.option}</p>
@@ -1475,15 +1479,18 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             <p>Price and shipping: pending verification.</p>
             <h3>Live Personalized Preview</h3>
             <div style={{margin:"16px auto",maxWidth: /sticker|keychain|keyring/i.test(product.name)?200:/coaster|magnet|ornament/i.test(product.name)?240:340}}>
-              {livePreview ? (/keyring tag/i.test(product.name) ? <svg viewBox="0 0 180 200" role="img" aria-label="Illustrative round keyring with your artwork">
-                <defs><clipPath id="tag-art"><circle cx="80" cy="130" r="53"/></clipPath></defs>
-                <circle cx="117" cy="32" r="24" fill="none" stroke="#92979a" strokeWidth="7"/>
-                <circle cx="84" cy="61" r="12" fill="none" stroke="#92979a" strokeWidth="6"/>
-                <circle cx="80" cy="130" r="59" fill="#92979a" stroke="#62676a" strokeWidth="2"/>
-                <image href={livePreview} x="27" y="77" width="106" height="106" preserveAspectRatio="xMidYMid slice" clipPath="url(#tag-art)"/>
-              </svg> : shape === "heart" ? <svg viewBox="0 0 100 100" role="img" aria-label="Illustrative heart-shaped artwork"><defs><clipPath id="heart-preview"><path d="M 50 94 C 40 84 2 56 2 29 C 2 2 34 -5 50 20 C 66 -5 98 2 98 29 C 98 56 60 84 50 94 Z"/></clipPath></defs><image href={livePreview} width="100" height="100" preserveAspectRatio="xMidYMid slice" clipPath="url(#heart-preview)"/></svg> : <img src={livePreview} alt="Live illustrative artwork preview" style={{width:"100%",display:"block",borderRadius:shape === "round" || shape === "oval" ? "50%" : 0,border:"1px solid #d7d0c8"}}/>) : <p className="note">Preparing live preview...</p>}
+              {livePreview ? <svg viewBox={`0 0 120 ${ornament || keyring ? 160 : 120}`} role="img" aria-label={`Illustrative ${shape} ${displayName} with your artwork`} style={{width:"100%",display:"block"}}>
+                <defs><clipPath id="product-outline"><path d={outline}/></clipPath></defs>
+                {ornament && <path d="M60 57 C59 40 40 30 43 15 C47 -1 76 4 76 22 C76 35 63 43 60 57" fill="none" stroke="#a58a50" strokeWidth="2.5"/>}
+                {keyring && <><circle cx="60" cy="20" r="15" fill="none" stroke="#92979a" strokeWidth="4"/><circle cx="60" cy="42" r="7" fill="none" stroke="#92979a" strokeWidth="3"/></>}
+                <g transform={`translate(${shape === "rectangle" && RATIO < 1 ? 60-50*RATIO : 10} ${ornament || keyring ? 55 : 10}) scale(${shape === "rectangle" ? Math.min(1,RATIO) : 1} ${shape === "oval" ? .78 : shape === "rectangle" ? Math.min(1,1/RATIO) : 1})`}>
+                  <path d={outline} fill="#eee" stroke={keyring ? "#92979a" : "#d7d0c8"} strokeWidth="3"/>
+                  <image href={livePreview} width="100" height="100" preserveAspectRatio="none" clipPath="url(#product-outline)"/>
+                  {(ornament || keyring) && <circle cx="50" cy={shape === "heart" ? 24 : 9} r="2.5" fill="#777"/>}
+                </g>
+              </svg> : <p className="note">Preparing live preview...</p>}
               {liveError && <p className="error" role="status">Preview could not update. Last available preview shown.</p>}
-              <p className="note">{shape === "special" ? "Special shape outline not yet available. " : ""}Illustrative live preview, not to scale. Exact hardware, material, cut lines and print placement may differ from the supplier product.</p>
+              <p className="note">Illustrative shape preview, not a supplier mockup or to scale. Exact hardware, material, cut lines and print placement are not verified.</p>
             </div>
           </section>
 
