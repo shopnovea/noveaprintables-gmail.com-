@@ -130,6 +130,8 @@ function wrapText(
 export default function UniversalPage() {
   const [variant,setVariant] = useState<string | null>(null);
   const [ready,setReady] = useState(false);
+  const [productSearch,setProductSearch] = useState("");
+  const matchingProducts = catalog.filter(p => productSearch.toLowerCase().trim().split(/\s+/).every(word => `${p.name} ${p.option}`.toLowerCase().includes(word)));
   useEffect(() => {
     const sync = () => { const id = new URLSearchParams(window.location.search).get("variant"); setVariant(id && catalog.some(p => p.id === id) ? id : null); setReady(true); };
     sync(); window.addEventListener("popstate",sync); return () => window.removeEventListener("popstate",sync);
@@ -137,7 +139,7 @@ export default function UniversalPage() {
   const product = catalog.find(p=>p.id===variant);
   if (!ready) return <p style={{textAlign:"center"}}>Loading selected product…</p>;
   if (!product) return <div style={{padding:30,textAlign:"center"}}><h2>Select a product</h2><p>The selected product could not be loaded.</p><a href="/creative-studio/products">Return to Create a Keepsake</a></div>;
-  return <><div style={{maxWidth:900,margin:"20px auto",padding:16}}><label>Product and option<select style={{display:"block",width:"100%",padding:12,fontSize:16}} value={variant ?? ""} onChange={e=>{{const id=e.target.value; const url=new URL(window.location.href);url.searchParams.set("variant",id);url.searchParams.delete("saved");window.history.replaceState(null,"",url.toString());setVariant(id);}}}>{catalog.map(p=><option key={p.id} value={p.id}>{p.name} — {p.option}</option>)}</select></label></div><ProductEditor key={product.id} product={product}/></>;
+  return <><div style={{background:"#fcf5eb",color:"#393531",padding:"20px 24px 0"}}><div style={{maxWidth:900,margin:"0 auto",padding:16}}><label htmlFor="product-search">Search products and options</label><div style={{display:"flex",gap:8,margin:"8px 0 12px"}}><input id="product-search" type="search" placeholder="Search tote, medium, black, magnet…" value={productSearch} onChange={e=>setProductSearch(e.target.value)} style={{flex:1,minWidth:0,padding:12,fontSize:16,border:"1px solid #cfc5b9",borderRadius:8,background:"white",color:"#393531"}}/><button type="button" onClick={()=>setProductSearch("")} style={{padding:"8px 12px"}}>Clear</button></div><p aria-live="polite" style={{fontSize:13,margin:"0 0 8px"}}>{matchingProducts.length} matching options</p><label>Product and option<select style={{display:"block",width:"100%",padding:12,fontSize:16}} value={variant ?? ""} onChange={e=>{{const id=e.target.value; const url=new URL(window.location.href);url.searchParams.set("variant",id);url.searchParams.delete("saved");window.history.replaceState(null,"",url.toString());setVariant(id);}}}>{!matchingProducts.some(p=>p.id===variant) && <option value={product.id}>{product.name} — {product.option} (current)</option>}{matchingProducts.map(p=><option key={p.id} value={p.id}>{p.name} — {p.option}</option>)}</select></label></div></div><ProductEditor key={product.id} product={product}/></>;
 }
 // Supplier photographs are style references, not verified blank mockup templates.
 const shirtPhotos: Record<string,string> = {
@@ -166,17 +168,20 @@ function toteColors(option:string) {
   const found=parts.filter(p=>colors[p]);
   return {body:colors[found[0]] || colors.Natural, handles:colors[found[1] || found[0]] || colors.Natural};
 }
-function TotePreview({option,artwork,ratio}:{option:string;artwork:string;ratio:number}) {
+function TotePreview({name,option,artwork,ratio}:{name:string;option:string;artwork:string;ratio:number}) {
+  const medium = /medium/i.test(name), large = /large/i.test(name), standard = /tote bag/i.test(name);
+  const bodyPath = medium ? "M28 142 H272 L253 278 Q150 295 47 278 Z" : large ? "M14 104 H286 L268 319 Q150 334 32 319 Z" : standard ? "M48 115 H252 L244 310 Q150 318 56 310 Z" : "M36 115 H264 L253 310 Q150 324 47 310 Z";
+  const handlePath = medium ? "M88 154 V80 C88 20 212 20 212 80 V154" : large ? "M76 118 V58 C76 2 224 2 224 58 V118" : "M88 132 V66 C88 6 212 6 212 66 V132";
   const {body,handles}=toteColors(option);
   return <div style={{maxWidth:380,margin:"auto"}}>
     <div style={{position:"relative",aspectRatio:"300 / 340"}}>
       <svg viewBox="0 0 300 340" style={{width:"100%",height:"100%"}} role="img" aria-label="Illustrative tote bag">
-        <path d="M88 132 V66 C88 6 212 6 212 66 V132" fill="none" stroke="#777" strokeWidth="17"/>
-        <path d="M88 132 V66 C88 6 212 6 212 66 V132" fill="none" stroke={handles} strokeWidth="14"/>
-        <path d="M36 115 H264 L253 310 Q150 324 47 310 Z" fill={body} stroke="#888" strokeWidth="1.5"/>
-        <path d="M40 125 H260 M49 301 Q150 314 251 301" fill="none" stroke="#888" strokeOpacity=".45" strokeDasharray="3 3"/>
+        <path d={handlePath} fill="none" stroke="#777" strokeWidth="17"/>
+        <path d={handlePath} fill="none" stroke={handles} strokeWidth="14"/>
+        <path d={bodyPath} fill={body} stroke="#888" strokeWidth="1.5"/>
+        
       </svg>
-      <img src={artwork} alt="Your artwork on the tote bag" style={{position:"absolute",left:"50%",top:"63%",width:"58%",maxHeight:"49%",aspectRatio:ratio,objectFit:"contain",transform:"translate(-50%,-50%)",pointerEvents:"none"}}/>
+      <img src={artwork} alt="Your artwork on the tote bag" style={{position:"absolute",left:"50%",top:medium?"50%":large?"72%":"63%",width:medium?"64%":large?"66%":"58%",maxHeight:medium?"22%":large?"40%":"49%",aspectRatio:ratio,objectFit:"contain",transform:"translate(-50%,-50%)",pointerEvents:"none"}}/>
     </div>
     <p className="note">Illustrative tote preview with approximate fabric color and print placement; not a supplier mockup.</p>
   </div>;
@@ -193,7 +198,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const shape = /heart/.test(shapeText) ? "heart" : /snowflake/.test(shapeText) ? "snowflake" : /stocking/.test(shapeText) ? "stocking" : /tree/.test(shapeText) ? "tree" : /bell/.test(shapeText) ? "bell" : /star/.test(shapeText) ? "star" : /round|circle|keyring tag|soapstone car coaster/.test(shapeText) ? "round" : /oval/.test(shapeText) ? "oval" : "rectangle";
   const ornament = /ornament/i.test(product.name), keyring = /keychain|keyring/i.test(product.name);
   const outline = shape === "star" ? "M50 2 L65 34 L99 39 L74 64 L80 98 L50 82 L20 98 L26 64 L1 39 L35 34 Z" : shape === "heart" ? "M50 96 C40 84 2 56 2 29 C2 2 34 -5 50 20 C66 -5 98 2 98 29 C98 56 60 84 50 96 Z" : shape === "tree" ? "M50 2 L75 33 L65 33 L87 61 L75 61 L98 85 L59 85 L59 99 L41 99 L41 85 L2 85 L25 61 L13 61 L35 33 L25 33 Z" : shape === "bell" ? "M50 3 C25 3 20 25 20 55 L5 83 L95 83 L80 55 C80 25 75 3 50 3 Z M42 86 Q50 105 58 86 Z" : shape === "stocking" ? "M40 2 H91 V61 Q91 98 45 98 H20 Q0 98 3 78 Q5 61 40 60 Z" : shape === "snowflake" ? Array.from({length:12},(_,i)=>{const a=i*Math.PI/6-Math.PI/2,r=i%2?23:49;return `${i?'L':'M'}${50+r*Math.cos(a)} ${50+r*Math.sin(a)}`}).join(' ')+" Z" : shape === "round" || shape === "oval" ? "M50 1 A49 49 0 1 1 49.99 1 Z" : "M1 1 H99 V99 H1 Z";
-  const showReference = !!product.referenceImage && !ornament && !keyring && catalog.filter(p=>p.name===product.name).length===1;
+  const showReference = !!product.referenceImage && !ornament && !keyring && (isTote || catalog.filter(p=>p.name===product.name).length===1);
 
   const quantityMatch = product.option.match(/(\d+)\s*(?:pcs?|pieces?)/i);
   const included = product.id === "71923" ? "One mouse pad" : /puzzle/i.test(product.name) ? `One puzzle (${product.option.split(" ")[0]} pieces)` : /set of 4|corkwood coaster set/i.test(product.name) ? "4 coasters" : quantityMatch ? `${quantityMatch[1]} item(s)` : "Quantity to be confirmed before purchase";
@@ -1654,7 +1659,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
           <section className="approval-panel">
             <h2>Your Finished Product</h2>
 
-            {showReference && <><img src={product.referenceImage} alt="Supplier product reference" style={{width:"100%",maxHeight:210,objectFit:"contain",background:"white"}}/><p className="note">Supplier reference photo — example artwork may differ.</p></>}
+            {showReference && <><img key={product.referenceImage} src={product.referenceImage} alt={`${product.name} supplier product reference`} style={{width:"100%",maxHeight:210,objectFit:"contain",background:"white"}}/><p className="note">Supplier reference photo — example artwork may differ.</p></>}
             <p><strong>{displayName}</strong></p>
             <h3>What's Included</h3>
             <p>Selected option: {product.option}</p>
@@ -1668,7 +1673,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             <p>{displayPriceText}</p>
             <h3>Live Personalized Preview</h3>
             <div style={{margin:"16px auto",maxWidth: fabricProduct ? 520 : /sticker|keychain|keyring/i.test(product.name)?200:/coaster|magnet|ornament/i.test(product.name)?240:340}}>
-              {livePreview && shirtPhoto ? <ShirtPreview name={product.name} option={product.option} artwork={proofCurrent && proof ? proof.url : livePreview} ratio={RATIO}/> : livePreview && isTote ? <TotePreview option={product.option} artwork={proofCurrent && proof ? proof.url : livePreview} ratio={RATIO}/> : livePreview ? <svg viewBox={`0 0 120 ${ornament || keyring ? 160 : 120}`} role="img" aria-label={`Illustrative ${shape} ${displayName} with your artwork`} style={{width:"100%",display:"block"}}>
+              {livePreview && shirtPhoto ? <ShirtPreview name={product.name} option={product.option} artwork={proofCurrent && proof ? proof.url : livePreview} ratio={RATIO}/> : livePreview && isTote ? <TotePreview name={product.name} option={product.option} artwork={proofCurrent && proof ? proof.url : livePreview} ratio={RATIO}/> : livePreview ? <svg viewBox={`0 0 120 ${ornament || keyring ? 160 : 120}`} role="img" aria-label={`Illustrative ${shape} ${displayName} with your artwork`} style={{width:"100%",display:"block"}}>
                 <defs><clipPath id="product-outline"><path d={outline}/></clipPath></defs>
                 {ornament && <path d="M60 57 C59 40 40 30 43 15 C47 -1 76 4 76 22 C76 35 63 43 60 57" fill="none" stroke="#a58a50" strokeWidth="2.5"/>}
                 {keyring && <><circle cx="60" cy="20" r="15" fill="none" stroke="#92979a" strokeWidth="4"/><circle cx="60" cy="42" r="7" fill="none" stroke="#92979a" strokeWidth="3"/></>}
