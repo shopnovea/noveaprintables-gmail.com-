@@ -450,50 +450,25 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
     } finally { setImporting(false); }
   }
 
-  function uploadArtwork(file?: File) {
+  async function uploadArtwork(file?: File) {
     if (!file) return;
-
-    if (
-      !["image/png", "image/jpeg", "image/webp"].includes(
-        file.type
-      )
-    ) {
-      setError("Please select a PNG, JPG or WebP image.");
-      return;
+    if (fileRef.current) fileRef.current.value = "";
+    setError(""); setMessage("");
+    if (!/^(image\/(png|jpeg|webp))$/.test(file.type) && !(file.type === "" && /\.(png|jpe?g|webp)$/i.test(file.name))) {
+      setError("Please select a PNG, JPG or WebP image."); return;
     }
-
-    setError("");
-    setMessage("");
-
     const src = URL.createObjectURL(file);
-    imageUrls.current.push(src);
-
-    const id = nextId.current++;
-
-    const photo: DesignObject = {
-      id,
-      type: "photo",
-      src,
-      x: 50,
-      y: 50,
-      scale: 100,
-      rotation: 0,
-      font: "Arial",
-      color: "#222222",
-      bold: false,
-      italic: false,
-      fit: "cover",
-    };
-
-    setObjects((previous) => [
-      photo,
-      ...previous,
-    ]);
-
-    selectObject(id);
-
-    if (fileRef.current) {
-      fileRef.current.value = "";
+    try {
+      await loadImage(src);
+      imageUrls.current.push(src);
+      const id = nextId.current++;
+      const photo: DesignObject = {id, type: "photo", src, x: 50, y: 50, scale: 100, rotation: 0, font: "Arial", color: "#222222", bold: false, italic: false, fit: "contain", aspect: RATIO};
+      setObjects(previous => [...previous, photo]);
+      selectObject(id);
+      setMessage("Photo added. Drag to move or use the corners to resize.");
+    } catch {
+      URL.revokeObjectURL(src);
+      setError("Unable to open this photo. Try another PNG, JPG or WebP image.");
     }
   }
 
@@ -891,6 +866,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
       <div className="workspace">
         <section className="preview-section">
           <h2>Your Editing Workspace</h2>
+          <div style={{textAlign:"center",marginBottom:16}}><button className="primary" onClick={()=>fileRef.current?.click()}>Upload Photo or Artwork</button></div>
 
           <div className="preview-toolbar">
             <button
@@ -960,6 +936,8 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             aria-label="Product design workspace"
             className="mouse-pad"
             style={{ background, aspectRatio: RATIO, maxWidth: Math.min(650, 600*RATIO), margin: "auto", borderRadius: 0 }}
+            onDragOver={e => e.preventDefault()}
+            onDrop={e => { e.preventDefault(); void uploadArtwork(e.dataTransfer.files[0]); }}
             onPointerDown={() => {
               setSelected(null);
               previewRef.current?.focus({
@@ -993,6 +971,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
                       ? `${obj.scale}%`
                       : "max-content",
                   aspectRatio: obj.type === "photo" ? (obj.aspect || RATIO) : undefined,
+                  height: obj.type === "photo" ? `${obj.scale * RATIO / (obj.aspect || RATIO)}%` : undefined,
                   fontSize: `${obj.scale}cqw`,
                   textAlign: obj.align || "center",
                   textShadow: obj.shadow ? "0.06em 0.06em 0.08em #0008" : undefined,
@@ -1611,6 +1590,9 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
           display: block;
           pointer-events: none;
           user-select: none;
+          max-width: none;
+          position: absolute;
+          inset: 0;
         }
 
         .text-object {
