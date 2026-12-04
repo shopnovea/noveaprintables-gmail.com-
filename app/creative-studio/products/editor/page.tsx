@@ -132,9 +132,28 @@ export default function UniversalPage() {
   if (!product) return <div style={{padding:30,textAlign:"center"}}><h2>Select a product</h2><p>The selected product could not be loaded.</p><a href="/creative-studio/products">Return to Create a Keepsake</a></div>;
   return <><div style={{maxWidth:900,margin:"20px auto",padding:16}}><label>Product and option<select style={{display:"block",width:"100%",padding:12,fontSize:16}} value={variant ?? ""} onChange={e=>{if(window.confirm("Switch product? Save your current design first if needed.")){const id=e.target.value; const url=new URL(window.location.href);url.searchParams.set("variant",id);url.searchParams.delete("saved");window.history.replaceState(null,"",url.toString());setVariant(id);}}}>{catalog.map(p=><option key={p.id} value={p.id}>{p.name} — {p.option}</option>)}</select></label></div><ProductEditor key={product.id} product={product}/></>;
 }
+// Supplier photographs are style references, not verified blank mockup templates.
+const shirtPhotos: Record<string,string> = {
+  "Classic Crew Neck": "https://images.printify.com/66d81786ae1f0775ec0aef82",
+  "Premium Crew Neck": "https://images.printify.com/66d81b70295ea4f038065152",
+  "Premium V-Neck": "https://images.printify.com/68de6ccea86faddead05c862",
+  "Classic Women's V-Neck": "https://images.printify.com/671b8b355cb8232b49074889"
+};
+function ShirtPreview({name, option, artwork, ratio}:{name:string;option:string;artwork:string;ratio:number}) {
+  const color=option.split(" / ").slice(1).join(" / ").toLowerCase();
+  const colors:Record<string,string>={white:"#fff",black:"#242424",navy:"#25334b",red:"#b52c36", "carolina blue":"#83a9d1", "light blue":"#b8d4eb", "sport grey":"#b3b3b3", "athletic heather":"#b3b3b3", charcoal:"#55565a", "dark heather":"#55565a", "irish green":"#24834d", pink:"#e6a9bd", natural:"#e8dfc9", royal:"#3156a0", "dark chocolate":"#51403b"};
+  const fill=colors[color] || "#dedbd6";
+  const v=/v-neck/i.test(name);
+  const w=Math.min(104,112*ratio), h=w/ratio;
+  return <div><svg viewBox="0 0 240 250" role="img" aria-label={`Illustrative front of ${name}, ${option}`} style={{width:"100%",display:"block",maxHeight:340}}>
+    <path d={v?"M82 16 L120 55 L158 16 L190 30 L232 82 L195 112 L177 88 L177 235 Q120 242 63 235 L63 88 L45 112 L8 82 L50 30 Z":"M82 16 Q120 57 158 16 L190 30 L232 82 L195 112 L177 88 L177 235 Q120 242 63 235 L63 88 L45 112 L8 82 L50 30 Z"} fill={fill} stroke="#777" strokeWidth="1.5"/>
+    <image href={artwork} x={120-w/2} y={65} width={w} height={h} preserveAspectRatio="xMidYMid meet"/>
+  </svg><p className="note">Illustrative front preview — {option}. {colors[color]?"Screen color is approximate.":"Selected fabric color is not mapped; neutral preview shown."} Print placement is approximate.</p></div>;
+}
 function ProductEditor({product}:{product:typeof catalog[number]}) {
   const PRINT_WIDTH=product.width, PRINT_HEIGHT=product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
   const productType="keepsake-"+product.id;
+  const shirtPhoto = shirtPhotos[product.name];
   const shapeText = `${product.name} ${product.option}`.toLowerCase();
   const shape = /heart/.test(shapeText) ? "heart" : /snowflake/.test(shapeText) ? "snowflake" : /stocking/.test(shapeText) ? "stocking" : /tree/.test(shapeText) ? "tree" : /bell/.test(shapeText) ? "bell" : /star/.test(shapeText) ? "star" : /round|circle|keyring tag|soapstone car coaster/.test(shapeText) ? "round" : /oval/.test(shapeText) ? "oval" : "rectangle";
   const ornament = /ornament/i.test(product.name), keyring = /keychain|keyring/i.test(product.name);
@@ -1460,6 +1479,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
 
           <section className="approval-panel">
             <h2>Your Finished Product</h2>
+            {shirtPhoto && <><img src={shirtPhoto} alt={`${product.name} supplier style reference`} style={{width:"100%",maxHeight:210,objectFit:"contain",background:"white"}}/><p className="note">Actual supplier style photo; color and example artwork may differ from your selection.</p></>}
             {showReference && <><img src={product.referenceImage} alt="Supplier product reference" style={{width:"100%",maxHeight:210,objectFit:"contain",background:"white"}}/><p className="note">Supplier reference photo — example artwork may differ.</p></>}
             <p><strong>{displayName}</strong></p>
             <h3>What's Included</h3>
@@ -1471,7 +1491,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             <p>Price and shipping: pending verification.</p>
             <h3>Live Personalized Preview</h3>
             <div style={{margin:"16px auto",maxWidth: /sticker|keychain|keyring/i.test(product.name)?200:/coaster|magnet|ornament/i.test(product.name)?240:340}}>
-              {livePreview ? <svg viewBox={`0 0 120 ${ornament || keyring ? 160 : 120}`} role="img" aria-label={`Illustrative ${shape} ${displayName} with your artwork`} style={{width:"100%",display:"block"}}>
+              {livePreview && shirtPhoto ? <ShirtPreview name={product.name} option={product.option} artwork={livePreview} ratio={RATIO}/> : livePreview ? <svg viewBox={`0 0 120 ${ornament || keyring ? 160 : 120}`} role="img" aria-label={`Illustrative ${shape} ${displayName} with your artwork`} style={{width:"100%",display:"block"}}>
                 <defs><clipPath id="product-outline"><path d={outline}/></clipPath></defs>
                 {ornament && <path d="M60 57 C59 40 40 30 43 15 C47 -1 76 4 76 22 C76 35 63 43 60 57" fill="none" stroke="#a58a50" strokeWidth="2.5"/>}
                 {keyring && <><circle cx="60" cy="20" r="15" fill="none" stroke="#92979a" strokeWidth="4"/><circle cx="60" cy="42" r="7" fill="none" stroke="#92979a" strokeWidth="3"/></>}
@@ -1490,6 +1510,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             <h2>Confirm Your Design</h2>
             <p>Generate and review the exact print artwork, including spelling, placement, colors and image quality.</p>
             <button className="primary" disabled={!hasArtwork || proofLoading || importing || testingCheckout} onClick={prepareProof}>{proofLoading ? "Preparing Print Preview..." : "Generate Final Print Preview"}</button>
+            {proofCurrent && proof && shirtPhoto && <><h3>Personalized Shirt Preview</h3><ShirtPreview name={product.name} option={product.option} artwork={proof.url} ratio={RATIO}/><h3>Exact Print Artwork</h3></>}
             {proofCurrent && proof && <img src={proof.url} alt="Final print artwork" style={{width: "100%", height: "auto", marginTop: 12, border: "1px solid #d7d0c8"}} />}
             <label className="approval-label">
               <input type="checkbox" checked={approved} disabled={!proofCurrent || proofLoading || testingCheckout || importing} onChange={e => setApproval(e.target.checked && proofCurrent && proof ? { objects, background, owner: accountEmail, blob: proof.blob } : null)} />
