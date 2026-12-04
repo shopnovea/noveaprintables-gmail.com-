@@ -115,6 +115,36 @@ async function authorizedRequest(path: string) {
 
 export default function AdminPage() {
   const [health, setHealth] = useState<Health | null>(null);
+
+  const [catalog, setCatalog] = useState<string>("");
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState("");
+  const [catalogCopied, setCatalogCopied] = useState(false);
+
+  async function loadCatalog() {
+    setCatalogLoading(true);
+    setCatalogError("");
+    setCatalog("");
+    setCatalogCopied(false);
+    try {
+      const result = await authorizedRequest("/api/admin/keepsake-catalog");
+      setCatalog(JSON.stringify(result, null, 2));
+    } catch (err) {
+      setCatalogError(err instanceof Error ? err.message : "Catalog lookup failed.");
+    } finally {
+      setCatalogLoading(false);
+    }
+  }
+
+  async function copyCatalog() {
+    try {
+      await navigator.clipboard.writeText(catalog);
+      setCatalogCopied(true);
+    } catch {
+      setCatalogError("Copy failed. Select and copy the results manually.");
+    }
+  }
+
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(false);
   const [ordersLoading, setOrdersLoading] = useState(false);
@@ -389,6 +419,21 @@ export default function AdminPage() {
               <div>Ordering: {health.ordering}</div>
               <div>Fulfillment: {health.fulfillment}</div>
               <p>Read-only connection check.</p>
+            </div>
+          )}
+        </section>
+
+        <section style={panelStyle}>
+          <h2>Printify Product Catalog</h2>
+          <p>Read-only lookup of keepsake products and suppliers. No orders or production charges.</p>
+          <button style={buttonStyle} onClick={loadCatalog} disabled={catalogLoading}>
+            {catalogLoading ? "Loading catalog..." : "Load Printify Catalog"}
+          </button>
+          {catalogError && <p role="alert" style={{ color: "#A33" }}>{catalogError}</p>}
+          {catalog && (
+            <div style={{ marginTop: 16 }}>
+              <button style={buttonStyle} onClick={copyCatalog}>{catalogCopied ? "Copied!" : "Copy Catalog Results"}</button>
+              <textarea aria-label="Printify catalog results" readOnly value={catalog} rows={18} style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: 12, padding: 12, border: "1px solid #DDD5CC", borderRadius: 8, fontFamily: "monospace" }} />
             </div>
           )}
         </section>
