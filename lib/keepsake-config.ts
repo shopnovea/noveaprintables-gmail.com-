@@ -1,3 +1,4 @@
+
 import "server-only";
 
 export type KeepsakeMode =
@@ -30,7 +31,7 @@ export type KeepsakeProduct = {
 };
 
 export function getKeepsakeMode(): KeepsakeMode {
-  const mode = process.env.KEEPSAKE_ORDER_MODE;
+  const mode = process.env.KEEPSAKE_ORDER_MODE?.trim();
 
   if (mode === "test" || mode === "live") {
     return mode;
@@ -40,7 +41,7 @@ export function getKeepsakeMode(): KeepsakeMode {
 }
 
 export function getFulfillmentMode(): FulfillmentMode {
-  const mode = process.env.keepsake_fulfillment_mode;
+  const mode = process.env.keepsake_fulfillment_mode?.trim();
 
   if (mode === "manual" || mode === "automatic") {
     return mode;
@@ -172,7 +173,7 @@ export function getKeepsakeStripeKey() {
 
   if (mode === "test") {
     const key =
-      process.env.STRIPE_TEST_SECRET_KEY;
+      process.env.STRIPE_TEST_SECRET_KEY?.trim();
 
     return key?.startsWith("sk_test_")
       ? key
@@ -181,7 +182,7 @@ export function getKeepsakeStripeKey() {
 
   if (mode === "live") {
     const key =
-      process.env.STRIPE_SECRET_KEY;
+      process.env.STRIPE_SECRET_KEY?.trim();
 
     return key?.startsWith("sk_live_")
       ? key
