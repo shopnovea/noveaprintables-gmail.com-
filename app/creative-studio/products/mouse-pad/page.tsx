@@ -184,7 +184,13 @@ export default function MousePadPage() {
   }, [accountReady, accountEmail, verificationAttempt]);
 
   const [accountId, setAccountId] = useState<string | null>(null);
-  const [savedDesigns, setSavedDesigns] = useState<{id: string; title: string; thumbnail: string | null}[]>([]);
+  const [savedDesigns, setSavedDesigns] = useState<{id: string; title: string; thumbnail: string | null; product_type: string}[]>([]);
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [designTitle, setDesignTitle] = useState("My Mouse Pad");
+  const [saving, setSaving] = useState(false);
+  const saveLock = useRef(false);
+  const [designRefresh, setDesignRefresh] = useState(0);
+  const openedLink = useRef<string | null>(null);
   const [designsLoading, setDesignsLoading] = useState(false);
   const [designsError, setDesignsError] = useState("");
   const [importing, setImporting] = useState(false);
@@ -265,7 +271,7 @@ export default function MousePadPage() {
 
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
-      if (checkoutLock.current) return;
+      if (checkoutLock.current || saveLock.current) return;
       const target = e.target as HTMLElement | null;
 
       if (
@@ -316,8 +322,8 @@ export default function MousePadPage() {
       void (async () => {
         try {
           const { data, error } = await supabase.from("saved_designs")
-            .select("id,title,thumbnail:design_data->>thumbnail")
-            .eq("user_id", accountId).eq("product_type", "creative-studio")
+            .select("id,title,product_type,thumbnail:design_data->>thumbnail")
+            .eq("user_id", accountId).in("product_type", ["creative-studio", "mouse-pad"])
             .order("updated_at", { ascending: false });
           if (error) throw error;
           if (!cancelled) setSavedDesigns(data ?? []);
@@ -329,19 +335,89 @@ export default function MousePadPage() {
       })();
     }
     return () => { cancelled = true; };
+  }, [accountId, designRefresh]);
+
+  useEffect(() => {
+    setSavedId(null);
+    setDesignTitle("My Mouse Pad");
+    openedLink.current = null;
   }, [accountId]);
 
+  useEffect(() => {
+    if (!accountId || designsLoading) return;
+    const id = new URLSearchParams(window.location.search).get("saved");
+    if (id && openedLink.current !== id && savedDesigns.some(d => d.id === id && d.product_type === "mouse-pad")) {
+      openedLink.current = id;
+      void importSavedDesign(id);
+    }
+  }, [accountId, designsLoading, savedDesigns]);
+
+  async function saveProductDesign(asNew: boolean) {
+    if (saveLock.current || checkoutLock.current || importing || !accountId || !hasArtwork) return;
+    const owner = accountId;
+    const title = designTitle.trim() || "My Mouse Pad";
+    saveLock.current = true;
+    setSaving(true); setError(""); setMessage("");
+    try {
+      const layers = await Promise.all(objects.map(async obj => {
+        if (obj.type !== "photo" || !obj.src || !obj.src.startsWith("blob:")) return {...obj};
+        const blob = await (await fetch(obj.src)).blob();
+        const src = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(new Error("Unable to save photo."));
+          reader.readAsDataURL(blob);
+        });
+        return {...obj, src};
+      }));
+      const blob = await generatePrintArtwork();
+      const bitmap = await createImageBitmap(blob);
+      const canvas = document.createElement("canvas");
+      canvas.width = 360; canvas.height = Math.round(360 / RATIO);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) { bitmap.close(); throw new Error("Unable to create thumbnail."); }
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height); bitmap.close();
+      const design_data = {version: 1, format: "keepsake-layers", background, objects: layers, thumbnail: canvas.toDataURL("image/jpeg", .8)};
+      if (new Blob([JSON.stringify(design_data)]).size > 8 * 1024 * 1024) throw new Error("Design is too large to save. Try smaller photos.");
+      if (accountRef.current !== owner) throw new Error("Account changed. Please try again.");
+      const values = {title, design_data, updated_at: new Date().toISOString()};
+      const query = !asNew && savedId
+        ? supabase.from("saved_designs").update(values).eq("id", savedId).eq("user_id", owner).eq("product_type", "mouse-pad")
+        : supabase.from("saved_designs").insert({...values, user_id: owner, product_type: "mouse-pad"});
+      const {data, error} = await query.select("id").single();
+      if (error || !data) throw new Error("Unable to save design. Please try again.");
+      if (accountRef.current !== owner) return;
+      setSavedId(data.id); setDesignTitle(title); setDesignRefresh(n => n + 1);
+      setMessage("Mouse pad design saved. Your original artwork is unchanged.");
+    } catch (err) {
+      if (accountRef.current === owner) setError(err instanceof Error ? err.message : "Unable to save design.");
+    } finally { saveLock.current = false; setSaving(false); }
+  }
+
   async function importSavedDesign(id: string) {
-    if (importing || !accountId) return;
+    if (importing || saveLock.current || checkoutLock.current || !accountId) return;
     const owner = accountId;
     setImporting(true);
     setDesignsError("");
     try {
       const { data, error } = await supabase.from("saved_designs")
-        .select("design_data").eq("id", id).eq("user_id", owner)
-        .eq("product_type", "creative-studio").single();
+        .select("design_data,title,product_type").eq("id", id).eq("user_id", owner)
+        .in("product_type", ["creative-studio", "mouse-pad"]).single();
       if (error || !data) throw new Error("Unable to open this design.");
       const d = data.design_data;
+      if (data.product_type === "mouse-pad") {
+        if (!d || d.version !== 1 || d.format !== "keepsake-layers" || !Array.isArray(d.objects) || !/^#[0-9a-f]{6}$/i.test(d.background)) throw new Error("Unsupported mouse pad design.");
+        const layers: DesignObject[] = d.objects.map((obj: DesignObject) => {
+          if (!obj || !["photo", "text"].includes(obj.type) || ![obj.x,obj.y,obj.scale,obj.rotation].every(Number.isFinite) || obj.scale <= 0 || (obj.type === "photo" && !/^data:image\/(png|jpeg|webp);base64,/i.test(obj.src || ""))) throw new Error("Invalid saved layer.");
+          return {...obj, id: nextId.current++};
+        });
+        if (accountRef.current !== owner) return;
+        if (objects.length && !window.confirm("Replace the current mouse pad design?")) return;
+        setObjects(layers); setBackground(d.background); setSelected(null);
+        setSavedId(id); setDesignTitle(data.title || "My Mouse Pad");
+        setError(""); setMessage("Mouse pad design reopened for editing.");
+        return;
+      }
       if (!d || d.version !== 1 || !Array.isArray(d.items) || !Number.isInteger(d.w) || !Number.isInteger(d.h) || d.w < 1 || d.h < 1 || d.w > 1200 || d.h > 1200 || typeof d.ink !== "string") throw new Error("Unsupported saved design.");
       await document.fonts.ready;
       const factor = Math.max(PRINT_WIDTH / d.w, PRINT_HEIGHT / d.h);
@@ -396,6 +472,7 @@ export default function MousePadPage() {
       if (objects.length && !window.confirm("Replace the current mouse pad design with this saved design?")) return;
       setBackground(useInkAsBackground ? inkBackground : !d.transparent && /^#[0-9a-f]{6}$/i.test(d.bg) ? d.bg : "#ffffff");
       setObjects(layers);
+      setSavedId(null); setDesignTitle(`${data.title || "My Design"} - Mouse Pad`.slice(0, 100));
       setSelected(null);
       setError(""); setMessage("Saved design imported as editable layers.");
     } catch (err) {
@@ -886,7 +963,7 @@ export default function MousePadPage() {
   }
 
   return (
-    <main className="keepsake-page" inert={testingCheckout}>
+    <main className="keepsake-page" inert={testingCheckout || saving || importing}>
       <Link
         href="/creative-studio/products"
         className="back"
@@ -1116,6 +1193,17 @@ export default function MousePadPage() {
               : "Download My Design"}
           </button>
 
+          <div style={{marginTop: 16}}>
+            {accountId ? <>
+              <label htmlFor="mouse-pad-title">Design name</label>
+              <input id="mouse-pad-title" value={designTitle} maxLength={100} onChange={e => setDesignTitle(e.target.value)} style={{width: "100%", padding: 10, border: "1px solid #d7d0c8", borderRadius: 8, boxSizing: "border-box"}} />
+              <div className="button-row" style={{marginTop: 10}}>
+                <button className="primary" disabled={saving || importing || !hasArtwork} onClick={() => saveProductDesign(false)}>{saving ? "Saving..." : "Save Design"}</button>
+                <button disabled={saving || importing || !hasArtwork} onClick={() => saveProductDesign(true)}>Save as New Design</button>
+              </div>
+              <p className="note">{savedId ? "Save Design updates this mouse pad. Save as New Design creates a separate copy." : "Your mouse pad will be saved separately from the original artwork."}</p>
+            </> : <p className="note"><Link href="/my-designs" target="_blank">Sign in</Link> to save an editable design.</p>}
+          </div>
           {message && (
             <p className="success" role="status">
               {message}
@@ -1145,7 +1233,7 @@ export default function MousePadPage() {
                       <button key={design.id} className="saved-card" disabled={importing} onClick={() => importSavedDesign(design.id)}>
                         {design.thumbnail && /^data:image\/(png|jpeg|webp);base64,/.test(design.thumbnail) ? <img src={design.thumbnail} alt="" /> : <span className="saved-placeholder">Saved artwork</span>}
                         <strong>{design.title || "Untitled Design"}</strong>
-                        <span>Use this design</span>
+                        <span>{design.product_type === "mouse-pad" ? "Edit mouse pad" : "Use this design"}</span>
                       </button>
                     ))}
                   </div>
