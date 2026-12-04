@@ -52,132 +52,28 @@ export async function GET(request: Request) {
       const b = Number(params.get("blueprint"));
       const p = Number(params.get("provider"));
       if (!Number.isSafeInteger(b) || !Number.isSafeInteger(p) || b <= 0 || p <= 0 || !catalog.some(x => x.id === b && targets.some(t => matches(x,t)))) return NextResponse.json({ error: "Unsupported selection" }, { status: 400, headers });
-      return NextResponse.json({ readOnly: true, ...await details(b,p) }, { headers });
+      const [specifications, productInfo] = await Promise.all([details(b,p), printifyRequest<unknown>(`/catalog/blueprints/${b}.json`)]);
+      return NextResponse.json({ readOnly: true, ...specifications, productInfo }, { headers });
     }
-    const jobs = [
-  {
-    "product": "Home Coasters",
-    "id": 480,
-    "providerId": 70
-  },
-  {
-    "product": "Home Coasters",
-    "id": 510,
-    "providerId": 48
-  },
-  {
-    "product": "Home Coasters",
-    "id": 1523,
-    "providerId": 23
-  },
-  {
-    "product": "Home Coasters",
-    "id": 1667,
-    "providerId": 72
-  },
-  {
-    "product": "Home Coasters",
-    "id": 2764,
-    "providerId": 59
-  },
-  {
-    "product": "Keychains",
-    "id": 674,
-    "providerId": 23
-  },
-  {
-    "product": "Keychains",
-    "id": 790,
-    "providerId": 59
-  },
-  {
-    "product": "Keychains",
-    "id": 2673,
-    "providerId": 332
-  },
-  {
-    "product": "Keychains",
-    "id": 2716,
-    "providerId": 332
-  },
-  {
-    "product": "Keychains",
-    "id": 2738,
-    "providerId": 332
-  },
-  {
-    "product": "Keychains",
-    "id": 5341,
-    "providerId": 80
-  },
-  {
-    "product": "Ornaments",
-    "id": 531,
-    "providerId": 59
-  },
-  {
-    "product": "Ornaments",
-    "id": 537,
-    "providerId": 41
-  },
-  {
-    "product": "Ornaments",
-    "id": 697,
-    "providerId": 23
-  },
-  {
-    "product": "Ornaments",
-    "id": 813,
-    "providerId": 94
-  },
-  {
-    "product": "Ornaments",
-    "id": 1310,
-    "providerId": 104
-  },
-  {
-    "product": "Ornaments",
-    "id": 1362,
-    "providerId": 70
-  },
-  {
-    "product": "Ornaments",
-    "id": 1600,
-    "providerId": 48
-  },
-  {
-    "product": "Tote Bags",
-    "id": 5100,
-    "providerId": 217
-  },
-  {
-    "product": "Tote Bags",
-    "id": 5101,
-    "providerId": 217
-  },
-  {
-    "product": "Tote Bags",
-    "id": 5108,
-    "providerId": 217
-  }
-];
+    const magnets = catalog.filter(b => /magnet/i.test(b.title) && !/car magnet/i.test(b.title));
     const results: unknown[] = [];
-    for (let i = 0; i < jobs.length; i += 4) {
-      const batch = await Promise.all(jobs.slice(i, i + 4).map(async job => {
-        const blueprint = catalog.find(b => b.id === job.id);
-        if (!blueprint) return { ...job, error: "Blueprint not found" };
-        const [specs, info] = await Promise.allSettled([
-          details(job.id, job.providerId),
-          printifyRequest<unknown>(`/catalog/blueprints/${job.id}.json`),
+    // Discover actual provider IDs rather than guessing them.
+    for (let i = 0; i < magnets.length; i += 2) {
+      const batch = await Promise.all(magnets.slice(i, i + 2).map(async b => {
+        const base = `/catalog/blueprints/${b.id}`;
+        const [info, providers] = await Promise.allSettled([
+          printifyRequest<unknown>(`${base}.json`),
+          printifyRequest<Provider[]>(`${base}/print_providers.json`),
         ]);
-        return { ...job, title: blueprint.title,
-          specifications: specs.status === "fulfilled" ? specs.value : null,
-          productInfo: info.status === "fulfilled" ? info.value : blueprint,
-          infoError: info.status === "rejected" ? String(info.reason) : null };
+        return { ...b, productInfo: info.status === "fulfilled" ? info.value : null,
+          providers: providers.status === "fulfilled" ? providers.value : [],
+          infoError: info.status === "rejected" ? String(info.reason) : null,
+          providersError: providers.status === "rejected" ? String(providers.reason) : null };
       }));
       results.push(...batch);
     }
-    return NextResponse.json({ readOnly: true, catalogVersion: "additional-specifications-1", results, note: "Manufacturing costs and stock still require verification." }, { headers });
+    return NextResponse.json({ readOnly: true, catalogVersion: "magnet-discovery-1", results,
+      note: "Provider discovery only. Exact variants and shipping can be retrieved with blueprint and provider parameters. Manufacturing costs and stock require separate verification." }, { headers });
   } catch {
     return NextResponse.json({ error: "Catalog lookup failed." }, { status: 502, headers });
   }
