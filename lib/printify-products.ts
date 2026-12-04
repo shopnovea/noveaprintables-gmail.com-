@@ -29,6 +29,8 @@ type PrintifyProduct = {
   visible: boolean;
   blueprint_id: number;
   print_provider_id: number;
+  is_economy_shipping_eligible?: boolean;
+  is_economy_shipping_enabled?: boolean;
   variants: {
     id: number;
     price: number;
@@ -106,6 +108,8 @@ export async function createPersonalizedProduct(
         print_provider_id: product.providerId,
 
         visible: false,
+
+        is_economy_shipping_enabled: true,
 
         variants: [
           {
