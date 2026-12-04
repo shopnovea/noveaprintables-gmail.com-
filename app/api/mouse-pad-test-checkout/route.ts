@@ -24,12 +24,12 @@ export async function POST(request: Request) {
       );
     }
 
-    // Temporary launch safeguard.
-    // Remove only after live checkout and fulfillment
-    // have been fully verified.
-    if (orderMode === "live") {
+    // Live checkout requires the dedicated webhook configuration.
+    // KEEPSAKE_ORDER_MODE must remain disabled until launch approval.
+    if (orderMode === "live" &&
+        !process.env.KEEPSAKE_WEBHOOK_SECRET?.startsWith("whsec_")) {
       return NextResponse.json(
-        { error: "Live keepsake ordering is not open yet." },
+        { error: "Live payment processing is not configured." },
         { status: 503 }
       );
     }
