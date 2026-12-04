@@ -13,6 +13,8 @@ type Order = {
   item_price: number;
   shipping_amount: number | null;
   status: string;
+  printify_status: string | null;
+  tracking_synced_at: string | null;
   tracking_number: string | null;
   tracking_url: string | null;
   shipping_carrier: string | null;
@@ -59,6 +61,8 @@ export default function MyOrders() {
             item_price,
             shipping_amount,
             status,
+            printify_status,
+            tracking_synced_at,
             tracking_number,
             tracking_url,
             shipping_carrier,
@@ -138,6 +142,24 @@ export default function MyOrders() {
     }
 
     return "status-neutral";
+  }
+
+  function shippingStatus(order: Order) {
+    const payment = order.status.toLowerCase();
+    const status = (order.printify_status || "").toLowerCase();
+    if (["cancelled", "canceled", "refunded", "failed"].includes(payment)) {
+      return "Contact NOVÉA for order assistance.";
+    }
+    if (["canceled", "cancelled", "on-hold", "payment-not-received"].includes(status)) {
+      return "Order awaiting review.";
+    }
+    if (payment === "delivered") return "Delivered";
+    if (status === "fulfilled" || payment === "shipped") return "Shipped";
+    if (status === "partially-fulfilled") return "Partially shipped";
+    if (status === "in-production" || payment === "in_production") return "In production";
+    if (order.tracking_number) return "Tracking available";
+    if (["paid", "confirmed", "processing"].includes(payment)) return "Preparing your order";
+    return "Awaiting order confirmation";
   }
 
   function safeTrackingUrl(value: string | null) {
@@ -425,6 +447,10 @@ export default function MyOrders() {
                       <div className="shipping-box">
 
                         <h3>Shipping & Tracking</h3>
+                        <p><strong>Order progress:</strong>{" "}{shippingStatus(order)}</p>
+                        {order.tracking_synced_at && (
+                          <p className="order-date">Last updated: {new Date(order.tracking_synced_at).toLocaleString()}</p>
+                        )}
 
                         {order.shipping_carrier && (
                           <p>
