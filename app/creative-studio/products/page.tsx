@@ -4,7 +4,7 @@ import Link from "next/link";
 type Product = {category:string;title:string;images:string[];description:string;options:string[]};
 const products: Product[] = [
   {
-    "category": "Car Coasters",
+    "category": "Coasters",
     "title": "Soapstone Car Coaster",
     "images": [
       "https://images.printify.com/66c463ecd4c683fbcc07d272",
@@ -21,7 +21,7 @@ const products: Product[] = [
     ]
   },
   {
-    "category": "Home Coasters",
+    "category": "Coasters",
     "title": "Ceramic Coaster",
     "images": [
       "https://images.printify.com/67b588ff55ca648c57075657",
@@ -39,8 +39,8 @@ const products: Product[] = [
     ]
   },
   {
-    "category": "Home Coasters",
-    "title": "Coaster",
+    "category": "Coasters",
+    "title": "MDF Square Coaster",
     "images": [
       "https://images.printify.com/672a16c38f26deddaa090372",
       "https://images.printify.com/672a16c78f26deddaa090373"
@@ -51,7 +51,7 @@ const products: Product[] = [
     ]
   },
   {
-    "category": "Home Coasters",
+    "category": "Coasters",
     "title": "Cork Back Coaster",
     "images": [
       "https://images.printify.com/66d5c1b8b827aa477403b425",
@@ -67,7 +67,7 @@ const products: Product[] = [
     ]
   },
   {
-    "category": "Home Coasters",
+    "category": "Coasters",
     "title": "Corkwood Coaster Set",
     "images": [
       "https://images.printify.com/66d5c89cb049b2ee3c0d24d2",
@@ -84,7 +84,7 @@ const products: Product[] = [
     ]
   },
   {
-    "category": "Home Coasters",
+    "category": "Coasters",
     "title": "Hardboard Coasters with Cork Bottom (Set of 4)",
     "images": [
       "https://images.printify.com/6926ee8af42877a909081142",
@@ -441,18 +441,24 @@ const products: Product[] = [
     ]
   }
 ];
-const categories = Array.from(new Set(products.map(p=>p.category)));
-function ProductCard({product:p}:{product:Product}) {
- const [image,setImage]=useState(p.images.length > 1 ? 1 : 0);
+const categories = Array.from(new Set(products.map(p=>p.category))).sort();
+function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.ReactNode}) {
+ const image=0;
  const [option,setOption]=useState(p.options[0] || "");
  const live=p.category==="Mouse Pads";
  return <article style={{background:"white",border:"1px solid #ded8d1",borderRadius:16,padding:18,minWidth:0,display:"flex",flexDirection:"column",gap:12}}>
  <div style={{height:230,width:"100%",position:"relative",background:"#f5f2ee",borderRadius:10,overflow:"hidden",display:"grid",placeItems:"center"}}>{p.images.length>0?<img src={p.images[image]} alt={p.title+" supplier product example"} loading="lazy" style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"contain"}}/>:<span>{p.title}</span>}</div>
- {p.images.length>1&&<div style={{display:"flex",gap:8,flexWrap:"wrap"}}>{p.images.map((url,i)=><button key={i} type="button" aria-label={`View product photo ${i+1}`} aria-pressed={image===i} onClick={()=>setImage(i)} style={{padding:2,border:image===i?"2px solid #536c7c":"1px solid #ddd",borderRadius:6,background:"white"}}><img src={url} alt="" loading="lazy" style={{width:44,height:44,objectFit:"contain"}}/></button>)}</div>}
- <h3 style={{fontSize:20,margin:0}}>{p.title}</h3><p style={{fontSize:14,lineHeight:1.6,margin:0,display:"-webkit-box",WebkitLineClamp:3,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{p.description}</p><details style={{fontSize:13,lineHeight:1.5}}><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p></details>
- <label style={{fontSize:14,fontWeight:600}}>Choose an option<select value={option} onChange={e=>setOption(e.target.value)} style={{display:"block",width:"100%",marginTop:6,padding:10,border:"1px solid #bbb",borderRadius:8,background:"white",color:"#333"}}>{p.options.map((v,i)=><option key={i} value={v}>{v}</option>)}</select></label>
+
+ {stylePicker}<h3 style={{fontSize:18,margin:0}}>{p.title}</h3><p style={{fontSize:14,lineHeight:1.6,margin:0,display:"-webkit-box",WebkitLineClamp:3,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{p.description}</p><details style={{fontSize:13,lineHeight:1.5}}><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p></details>
+ {p.options.length>1?<label style={{fontSize:14,fontWeight:600}}>Choose size, shape or finish<select value={option} onChange={e=>setOption(e.target.value)} style={{display:"block",width:"100%",marginTop:6,padding:10,border:"1px solid #bbb",borderRadius:8,background:"white",color:"#333"}}>{p.options.map((v,i)=><option key={i} value={v}>{v}</option>)}</select><span style={{display:"block",fontSize:12,fontWeight:400,color:"#666",marginTop:5}}>Photos show the selected style; exact option images may vary.</span></label>:<p style={{fontSize:14,margin:0}}>{p.options[0]}</p>}
  <div style={{marginTop:"auto",paddingTop:8}}>{live?<><p style={{fontWeight:600}}>$14.99 · Free US shipping</p><Link href="/creative-studio/products/mouse-pad" style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Personalize</Link></>:<p style={{background:"#f4efe8",padding:12,borderRadius:8,textAlign:"center",margin:0}}>Coming soon — pricing pending</p>}</div>
  </article>;
+}
+function CategoryCard({category}:{category:string}) {
+ const styles=products.filter(p=>p.category===category);
+ const [selected,setSelected]=useState(0);
+ const p=styles[selected];
+ return <div style={{display:"flex",flexDirection:"column",minWidth:0,gap:8}}><h2 style={{fontSize:23,margin:"0 0 4px"}}>{category}</h2><ProductCard key={p.title} product={p} stylePicker={styles.length>1?<label style={{fontSize:14,fontWeight:600}}>Choose a style<select value={selected} onChange={e=>setSelected(Number(e.target.value))} style={{display:"block",width:"100%",marginTop:6,padding:10,border:"1px solid #bbb",borderRadius:8,background:"white",color:"#333"}}>{styles.map((item,i)=><option key={i} value={i}>{item.title}</option>)}</select></label>:null}/></div>;
 }
 export default function KeepsakeProducts(){
  const [category,setCategory]=useState("All");
@@ -460,8 +466,8 @@ export default function KeepsakeProducts(){
  <Link href="/creative-studio">← Back to Creative Studio</Link>
  <header style={{textAlign:"center",padding:"32px 12px",background:"#EEE5D8",borderRadius:16,margin:"20px 0"}}><h1 style={{fontSize:36,margin:"0 0 12px"}}>Create a Keepsake</h1><p>Choose a product. Make it yours.</p><p>Free US shipping on available keepsakes.</p></header>
  <nav aria-label="Product categories" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:8,marginBottom:28}}>{["All",...categories].map(c=><button key={c} onClick={()=>setCategory(c)} aria-pressed={category===c} style={{padding:"10px 15px",border:"1px solid #a8b5bd",borderRadius:24,background:category===c?"#BFD3E3":"white",color:"#333",cursor:"pointer"}}>{c}</button>)}</nav>
- <p style={{fontSize:13,color:"#666"}}>Supplier photographs show product examples, not your personalized design. New styles are available to browse while we prepare pricing and personalization.</p>
- {categories.filter(c=>category==="All"||category===c).map(c=><section key={c} style={{marginTop:32}}><h2 style={{fontSize:25,marginBottom:16}}>{c}</h2><div className="keepsake-grid">{products.filter(p=>p.category===c).map(p=><ProductCard key={p.title} product={p}/>)}</div></section>)}
+ <p style={{fontSize:13,color:"#666"}}>Choose a style to view its supplier photographs. Photos are examples and may not show the exact selected size, shape or finish. New styles are coming soon.</p>
+ <div className="keepsake-grid" style={{marginTop:24}}>{categories.filter(c=>category==="All"||category===c).map(c=><CategoryCard key={c} category={c}/>)}</div>
  <style jsx>{` .keepsake-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; align-items:stretch; } @media(max-width:900px){.keepsake-grid{grid-template-columns:repeat(2,minmax(0,1fr));}} @media(max-width:580px){.keepsake-grid{grid-template-columns:minmax(0,1fr);}} `}</style>
  </main>;
 }
