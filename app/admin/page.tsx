@@ -41,6 +41,11 @@ type Order = {
   design_approved_at: string | null;
   fulfillment_status: string;
   fulfillment_approved_at: string | null;
+  artwork_transfer_status: string;
+  artwork_transferred_at: string | null;
+  artwork_transfer_error: string | null;
+  printify_artwork_id: string | null;
+  canTransferArtwork: boolean;
   printify_order_id: string | null;
   tracking_number: string | null;
   shipping_carrier: string | null;
@@ -108,6 +113,35 @@ export default function AdminPage() {
   const [approving, setApproving] = useState<string | null>(null);
   const [approvalMessage, setApprovalMessage] = useState<{ orderId: string; message: string; error: boolean } | null>(null);
 
+  const [fulfillmentMode, setFulfillmentMode] = useState("disabled");
+  const [transferring, setTransferring] = useState<string | null>(null);
+  const [transferMessage, setTransferMessage] = useState<{ orderId: string; message: string; error: boolean } | null>(null);
+
+  async function transferArtwork(order: Order) {
+    if (transferring || order.is_test || !order.canTransferArtwork || fulfillmentMode === "disabled") return;
+    if (!window.confirm("Transfer the approved customer artwork to Printify? This uploads artwork only and does not create a production order.")) return;
+    setTransferring(order.id);
+    setTransferMessage(null);
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) throw new Error("Please sign in to your owner account.");
+      const response = await fetch("/api/admin/transfer-artwork", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${data.session.access_token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: order.id, confirmed: true }),
+        cache: "no-store",
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "Transfer could not be confirmed.");
+      setTransferMessage({ orderId: order.id, message: "Artwork received by Printify. No production order submitted.", error: false });
+    } catch (err) {
+      setTransferMessage({ orderId: order.id, message: (err instanceof Error ? err.message : "Transfer could not be confirmed.") + " Review the current status before retrying.", error: true });
+    } finally {
+      await loadOrders();
+      setTransferring(null);
+    }
+  }
+
   async function approveOrder(order: Order) {
     if (approving || order.is_test || preview?.orderId !== order.id) return;
     if (!window.confirm("Approve this reviewed artwork and shipping information for production? This records approval only and does not submit or charge the order.")) return;
@@ -126,6 +160,7 @@ export default function AdminPage() {
       if (!response.ok || !result.success || !result.approvedAt) throw new Error(result.error || "Approval failed.");
       setOrders(current => current.map(item => item.id === order.id ? { ...item, fulfillment_approved_at: result.approvedAt } : item));
       setApprovalMessage({ orderId: order.id, message: "Production approval recorded. Nothing submitted to Printify.", error: false });
+      await loadOrders();
     } catch (err) {
       setApprovalMessage({ orderId: order.id, message: err instanceof Error ? err.message : "Approval failed.", error: true });
     } finally {
@@ -188,6 +223,7 @@ export default function AdminPage() {
     try {
       const result = await authorizedRequest("/api/admin/orders");
       setOrders(result.orders || []);
+      setFulfillmentMode(result.fulfillmentMode || "disabled");
       setOrdersLoaded(true);
     } catch (err) {
       setOrdersError(
@@ -417,6 +453,16 @@ export default function AdminPage() {
                       </div>
                     )}
                     {approvalMessage?.orderId === order.id && <p role="status" style={{ color: approvalMessage.error ? "#A33" : "#426747" }}>{approvalMessage.message}</p>}
+                    <hr />
+                    <strong>Artwork Transfer</strong>
+                    <div>Status: {({ not_uploaded: "Not uploaded", uploading: "Uploading — review if interrupted", uploaded: "Uploaded", review_required: "Review required" } as Record<string, string>)[order.artwork_transfer_status] || order.artwork_transfer_status || "Not uploaded"}</div>
+                    {order.printify_artwork_id && <div>Printify artwork ID: {order.printify_artwork_id}</div>}
+                    {order.artwork_transferred_at && <div>Transferred: {new Date(order.artwork_transferred_at).toLocaleString()}</div>}
+                    {order.artwork_transfer_error && <p role="alert" style={{ color: "#A33" }}>{order.artwork_transfer_error}</p>}
+                    {order.is_test ? <p>Test order — artwork transfer disabled.</p> : fulfillmentMode === "disabled" ? <p>Fulfillment is disabled.</p> : order.canTransferArtwork ? (
+                      <button style={buttonStyle} disabled={transferring !== null || approving !== null || ordersLoading} onClick={() => transferArtwork(order)}>{transferring === order.id ? "Transferring..." : "Transfer Artwork to Printify"}</button>
+                    ) : <p>Artwork transfer is not currently available for this order.</p>}
+                    {transferMessage?.orderId === order.id && <p role="status" style={{ color: transferMessage.error ? "#A33" : "#426747" }}>{transferMessage.message}</p>}
                     <hr />
                     <div>
                       Printify order: {order.printify_order_id || "Not submitted"}
