@@ -139,9 +139,11 @@ const shirtPhotos: Record<string,string> = {
   "Premium V-Neck": "https://images.printify.com/68de6ccea86faddead05c862",
   "Classic Women's V-Neck": "https://images.printify.com/671b8b355cb8232b49074889"
 };
+const approximateFabricColors: Record<string,string> = {"Sand": "#d5c3a5", "White": "#ffffff", "Black": "#222222", "Natural": "#e8dfc9", "Navy": "#28354e", "Red": "#b92d36", "Royal": "#3156a2", "Sport Grey": "#b7b7b7", "Ash": "#dedede", "Charcoal": "#55565a", "Light Blue": "#a8c9e5", "Light Pink": "#efc6d1", "Soft Cream": "#f0e4ca", "Forest Green": "#344d3b", "Maroon": "#70323e", "Military Green": "#646b49", "Athletic Heather": "#b5b5b5", "Dark Grey": "#555555", "Solid Black Blend": "#222222"};
+function fabricColor(option:string) { return approximateFabricColors[option.split(" / ").pop() || ""]; }
 function ShirtPreview({name, option, artwork, ratio}:{name:string;option:string;artwork:string;ratio:number}) {
   const photo=shirtPhotos[name];
-  return <div style={{maxWidth:400,margin:"auto"}}><div style={{position:"relative",width:"100%"}}><img src={photo} alt={`${name} supplier model`} style={{width:"100%",display:"block"}}/><img src={artwork} alt="Your artwork on model" style={{position:"absolute",left:"50%",top:"43%",width:"19%",aspectRatio:ratio,objectFit:"contain",transform:"translate(-50%,-50%)",pointerEvents:"none"}}/></div><p className="note">Approximate artwork overlay on supplier style photograph. Selected option: {option}. Photo fabric color and print placement are not verified for this option.</p></div>;
+  return <div style={{maxWidth:520,margin:"auto"}}><div style={{position:"relative",width:"100%"}}><img src={photo} alt={`${name} supplier model`} style={{width:"100%",display:"block"}}/><img src={artwork} alt="Your artwork on model" style={{position:"absolute",left:"50%",top:"49%",width:"28%",aspectRatio:ratio,objectFit:"contain",transform:"translate(-50%,-50%)",pointerEvents:"none"}}/></div><p className="note">Approximate artwork overlay on supplier style photograph. Selected option: {option}. The photograph is a style reference and may show a different fabric color. The enlarged print overlay is illustrative; actual print boundaries are not verified.</p></div>;
 }
 function ProductEditor({product}:{product:typeof catalog[number]}) {
   const PRINT_WIDTH=product.width, PRINT_HEIGHT=product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
@@ -974,7 +976,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             tabIndex={0}
             aria-label="Product design workspace"
             className="mouse-pad"
-            style={{ background, aspectRatio: RATIO, maxWidth: Math.min(650, 600*RATIO), margin: "auto", borderRadius: 0 }}
+            style={{ background: background === "transparent" && shirtPhoto ? (fabricColor(product.option) || "#ffffff") : background, aspectRatio: RATIO, maxWidth: Math.min(650, 600*RATIO), margin: "auto", borderRadius: 0 }}
             onDragOver={e => e.preventDefault()}
             onDrop={e => { e.preventDefault(); void uploadArtwork(e.dataTransfer.files[0]); }}
             onPointerDown={() => {
@@ -1098,8 +1100,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
           </p>
 
           <p className="note">
-            Rectangular print-area preview, not a product mockup. Final printed appearance
-            may vary.
+            {shirtPhoto && background === "transparent" ? "Workspace fabric tint is for display only and is not printed. Unmapped colors use white." : "Rectangular print-area preview, not a product mockup."} Final printed appearance may vary.
           </p>
 
           <button
@@ -1476,6 +1477,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             <p><strong>{displayName}</strong></p>
             <h3>What's Included</h3>
             <p>Selected option: {product.option}</p>
+            {shirtPhoto && <p style={{display:"flex",alignItems:"center",gap:8}}>{fabricColor(product.option) && <span style={{display:"inline-block",width:24,height:24,border:"1px solid #888",borderRadius:4,background:fabricColor(product.option)}}/>} Fabric color: {product.option.split(" / ").pop()} {fabricColor(product.option) ? "(approximate swatch)" : "(swatch not verified)"}</p>}
             <p>Printed background: {background === "transparent" ? "Transparent (fabric shows through)" : background}</p>
             <p>Quantity: {included}</p>
             <p>Current design surface: {product.position}</p>
@@ -1483,7 +1485,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             {/sticker/i.test(product.name) && <p>Kiss-cut sticker: peels from a backing sheet. The final cut line and transparent areas require supplier confirmation.</p>}
             <p>Price and shipping: pending verification.</p>
             <h3>Live Personalized Preview</h3>
-            <div style={{margin:"16px auto",maxWidth: /sticker|keychain|keyring/i.test(product.name)?200:/coaster|magnet|ornament/i.test(product.name)?240:340}}>
+            <div style={{margin:"16px auto",maxWidth: shirtPhoto ? 520 : /sticker|keychain|keyring/i.test(product.name)?200:/coaster|magnet|ornament/i.test(product.name)?240:340}}>
               {livePreview && shirtPhoto ? <ShirtPreview name={product.name} option={product.option} artwork={proofCurrent && proof ? proof.url : livePreview} ratio={RATIO}/> : livePreview ? <svg viewBox={`0 0 120 ${ornament || keyring ? 160 : 120}`} role="img" aria-label={`Illustrative ${shape} ${displayName} with your artwork`} style={{width:"100%",display:"block"}}>
                 <defs><clipPath id="product-outline"><path d={outline}/></clipPath></defs>
                 {ornament && <path d="M60 57 C59 40 40 30 43 15 C47 -1 76 4 76 22 C76 35 63 43 60 57" fill="none" stroke="#a58a50" strokeWidth="2.5"/>}
