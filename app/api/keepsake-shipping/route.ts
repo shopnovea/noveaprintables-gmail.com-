@@ -47,7 +47,16 @@ export async function GET(request: Request) {
       if (!Array.isArray(result.data)) throw new Error("Invalid shipping rates");
       const rows = result.data.filter((row: { attributes?: { variantId?: number; country?: { code?: string } } }) => row.attributes?.variantId === product.variantId && row.attributes?.country?.code === "US");
       if (!rows.length) return null;
-      if (rows.length !== 1) throw new Error("Ambiguous shipping rate");
+      if (rows.length !== 1) {
+  throw new Error(
+    `${method}: ${rows.length} matching rates — ` +
+    JSON.stringify(rows.map((row: any) => ({
+      cost: row.attributes?.shippingCost,
+      country: row.attributes?.country,
+      handlingTime: row.attributes?.handlingTime
+    })))
+  );
+}
       const a = rows[0].attributes;
       const cost = a.shippingCost?.firstItem;
       if (cost?.currency !== "USD" || !Number.isSafeInteger(cost.amount) || cost.amount < 0) throw new Error("Invalid shipping cost");
