@@ -9,6 +9,7 @@ export const maxDuration = 60;
 type Blueprint = { id: number; title: string; brand?: string; model?: string };
 type Provider = { id: number; title: string };
 const targets = [
+  { name: "T-Shirts", match: /t.?shirt|\btee\b/i },
   { name: "Car Coasters", match: /soapstone.*coaster|car coaster/i, selected: [1463, 28] },
   { name: "Home Coasters", match: /coaster/i, exclude: /car coaster|soapstone/i },
   { name: "Keychains", match: /key.?chain|key.?ring|key fob/i },
@@ -55,24 +56,19 @@ export async function GET(request: Request) {
       const [specifications, productInfo] = await Promise.all([details(b,p), printifyRequest<unknown>(`/catalog/blueprints/${b}.json`)]);
       return NextResponse.json({ readOnly: true, ...specifications, productInfo }, { headers });
     }
-    const selected = [[428, 1], [738, 59], [771, 41], [789, 41], [851, 73], [857, 41], [1529, 73]];
-    const results: unknown[] = [];
-    for (let i = 0; i < selected.length; i += 2) {
-      const batch = await Promise.all(selected.slice(i, i + 2).map(async ([id, providerId]) => {
-        const blueprint = catalog.find(b => b.id === id);
-        if (!blueprint) return { id, providerId, error: "Blueprint unavailable" };
-        const [specifications, info] = await Promise.all([
-          details(id, providerId),
-          Promise.allSettled([printifyRequest<unknown>(`/catalog/blueprints/${id}.json`)]),
-        ]);
-        return { product: "Magnets", id, providerId, title: blueprint.title, specifications,
-          productInfo: info[0].status === "fulfilled" ? info[0].value : null,
-          infoError: info[0].status === "rejected" ? String(info[0].reason) : null };
-      }));
-      results.push(...batch);
-    }
-    return NextResponse.json({ readOnly: true, catalogVersion: "magnet-specifications-1", results,
-      note: "Manufacturing costs and stock require separate verification." }, { headers });
+    const shirts = catalog.filter(b => (/\b5000\b|\b3001\b/.test(`${b.model || ""} ${b.title}`) || /unisex heavy cotton tee|unisex jersey short sleeve tee/i.test(b.title)) && /t.?shirt|\btee\b/i.test(b.title));
+    const results = await Promise.all(shirts.map(async b => {
+      const [info, providers] = await Promise.allSettled([
+        printifyRequest<unknown>(`/catalog/blueprints/${b.id}.json`),
+        printifyRequest<Provider[]>(`/catalog/blueprints/${b.id}/print_providers.json`),
+      ]);
+      return { ...b, productInfo: info.status === "fulfilled" ? info.value : null,
+        providers: providers.status === "fulfilled" ? providers.value : null,
+        infoError: info.status === "rejected" ? String(info.reason) : null,
+        providersError: providers.status === "rejected" ? String(providers.reason) : null };
+    }));
+    return NextResponse.json({ readOnly: true, catalogVersion: "tshirt-discovery-1", results,
+      note: "Provider selection, variant specifications, manufacturing costs and stock require separate verification." }, { headers });
   } catch {
     return NextResponse.json({ error: "Catalog lookup failed." }, { status: 502, headers });
   }
