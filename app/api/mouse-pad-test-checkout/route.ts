@@ -284,7 +284,7 @@ export async function POST(request: Request) {
     if (shippingMethod !== "economy" && shippingMethod !== "standard") {
       return NextResponse.json({ error: "Unsupported shipping method." }, { status: 400 });
     }
-    let shippingCents = config.shippingCents;
+    let shippingCents: number = config.shippingCents;
     if (shippingMethod === "standard") {
       if (!testMode || !secretKey.startsWith("sk_test_")) {
         return NextResponse.json({ error: "Shipping upgrades are available only in test mode." }, { status: 409 });
