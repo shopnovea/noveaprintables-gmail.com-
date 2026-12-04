@@ -62,6 +62,15 @@ type Order = {
   tracking_number: string | null;
   shipping_carrier: string | null;
   shipping: Shipping | null;
+  printify_product_id?: string | null;
+  product_creation_status?: string;
+  product_creation_error?: string | null;
+  printify_shipping_method?: number | null;
+  printify_production_cost_cents?: number | null;
+  printify_shipping_cost_cents?: number | null;
+  printify_tax_cents?: number | null;
+  printify_total_cost_cents?: number | null;
+  maxFulfillmentCostCents?: number | null;
 };
 
 const buttonStyle = {
@@ -442,6 +451,12 @@ export default function AdminPage() {
                     : Number(order.item_price) * order.quantity
                       + Number(order.shipping_amount || 0);
 
+                const costs = [order.printify_production_cost_cents, order.printify_shipping_cost_cents, order.printify_tax_cents];
+                const verified = costs.every(v => typeof v === "number" && Number.isSafeInteger(v) && v >= 0) && typeof order.printify_total_cost_cents === "number" && costs.reduce<number>((sum, v) => sum + (v ?? 0), 0) === order.printify_total_cost_cents;
+                const fee = Math.round(total * 100 * 0.029) + 30;
+                const profit = verified && !order.is_test && order.currency === "usd" ? (Math.round(total * 100) - fee - order.printify_total_cost_cents!) / 100 : null;
+                const money = (v?: number | null) => typeof v === "number" && Number.isFinite(v) ? `$${(v / 100).toFixed(2)}` : "Pending";
+                const shippingName = ({1: "Standard", 2: "Priority", 3: "Express", 4: "Economy"} as Record<number, string>)[order.printify_shipping_method ?? 0] || "Pending";
                 return (
                   <article key={order.id} style={{
                     background: "#FFF",
@@ -598,6 +613,23 @@ export default function AdminPage() {
 
 
                     <hr />
+                    <strong>Fulfillment Costs & Estimated Profit</strong>
+                    <div>Personalized product: {order.product_creation_status || "Not created"}</div>
+                    {order.printify_product_id && <div>Printify product ID: {order.printify_product_id}</div>}
+                    {order.product_creation_error && <p role="alert" style={{ color: "#A33" }}>{order.product_creation_error}</p>}
+                    {order.is_test ? <p>Test order — no actual fulfillment costs or profit.</p> : (
+                      <div style={{ background: "#FCF5EB", padding: 16, borderRadius: 10, margin: "12px 0" }}>
+                        <div>Selected shipping: {shippingName}</div>
+                        <div>Manufacturing: {money(order.printify_production_cost_cents)}</div>
+                        <div>Shipping: {money(order.printify_shipping_cost_cents)}</div>
+                        <div>Supplier tax: {money(order.printify_tax_cents)}</div>
+                        <div><strong>Total fulfillment: {verified ? money(order.printify_total_cost_cents) : "Pending verification"}</strong></div>
+                        <div>Approved cost limit: {money(order.maxFulfillmentCostCents)}</div>
+                        {profit !== null && <><div>Estimated Stripe fee: {money(fee)}</div><div><strong>Estimated profit: ${profit.toFixed(2)}</strong></div><p style={{ fontSize: 13 }}>Assumes 2.9% + $0.30 card fee; excludes other taxes, refunds and overhead.</p></>}
+                        {!verified && <p>Final costs must be verified before manufacturing.</p>}
+                      </div>
+                    )}
+                    <hr />
                     <strong>Final Manufacturing Authorization</strong>
                     {order.production_authorization_started_at && <div>Authorization started: {new Date(order.production_authorization_started_at).toLocaleString()}</div>}
                     {order.production_authorized_at && <div>Authorized: {new Date(order.production_authorized_at).toLocaleString()}</div>}
@@ -606,7 +638,7 @@ export default function AdminPage() {
                       <p role="alert" style={{ color: "#A33" }}>Manual review required if interrupted. Check Stripe and Printify before taking further action. Do not submit again.</p>
                     ) : order.production_authorized_at || order.fulfillment_submitted_at ? (
                       <p style={{ color: "#426747" }}>Production authorization recorded. Check Printify for current manufacturing status.</p>
-                    ) : fulfillmentMode !== "manual" ? <p>Manual fulfillment is not enabled.</p> : order.canAuthorizeProduction ? (
+                    ) : fulfillmentMode !== "manual" ? <p>Manual fulfillment is not enabled.</p> : order.canAuthorizeProduction && verified && typeof order.maxFulfillmentCostCents === "number" && order.printify_total_cost_cents! <= order.maxFulfillmentCostCents ? (
                       <div>
                         <p>Review print-ready artwork, shipping details and actual manufacturing and shipping costs in Printify first. Authorization may charge your payment method.</p>
                         <button style={{ ...buttonStyle, background: "#EEE5D8" }} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading || previewLoading !== null} onClick={() => authorizeProduction(order)}>{authorizing === order.id ? "Authorizing..." : "Authorize Production"}</button>
