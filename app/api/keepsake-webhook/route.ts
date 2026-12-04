@@ -48,7 +48,7 @@ export async function POST(request: Request) {
       { testMode: true, key: process.env.STRIPE_TEST_SECRET_KEY,
         secret: process.env.KEEPSAKE_TEST_WEBHOOK_SECRET },
       { testMode: false, key: process.env.STRIPE_SECRET_KEY,
-        secret: process.env.KEEPSAKE_LIVE_WEBHOOK_SECRET },
+        secret: process.env.KEEPSAKE_WEBHOOK_SECRET },
     ];
     let verified: { event: Stripe.Event; stripe: Stripe; testMode: boolean } | null = null;
     let configured = false;
@@ -91,7 +91,7 @@ export async function POST(request: Request) {
     const session =
       await stripe.checkout.sessions.retrieve(
         eventSession.id,
-        { expand: ["payment_intent"] }
+        { expand: ["payment_intent.latest_charge"] }
       );
 
     const payment =
@@ -296,6 +296,26 @@ export async function POST(request: Request) {
         orderId: existing.data.id,
         fulfillmentEnabled: false,
       });
+    }
+
+    // Check the current charge before recording a new paid order.
+    const charge = payment.latest_charge;
+    if (!charge || typeof charge === "string" ||
+        charge.livemode !== !testMode || !charge.paid ||
+        !charge.captured || charge.refunded || charge.disputed ||
+        charge.amount_refunded !== 0 ||
+        charge.amount_captured !== session.amount_total ||
+        charge.currency !== config.currency) {
+      return reply({ error: "Payment requires manual reconciliation." }, 409);
+    }
+    const refunds = await stripe.refunds.list({ payment_intent: payment.id, limit: 100 });
+    if (refunds.has_more || refunds.data.some(refund =>
+        refund.status !== "failed" && refund.status !== "canceled")) {
+      return reply({ error: "Payment refund requires manual reconciliation." }, 409);
+    }
+    const disputes = await stripe.disputes.list({ charge: charge.id, limit: 1 });
+    if (disputes.data.length > 0) {
+      return reply({ error: "Payment dispute requires manual reconciliation." }, 409);
     }
 
     const artworkResponse = await fetch(
