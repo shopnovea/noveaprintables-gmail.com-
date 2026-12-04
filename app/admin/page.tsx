@@ -53,6 +53,12 @@ type Order = {
   fulfillment_submitted_at: string | null;
   fulfillment_error: string | null;
   printify_order_id: string | null;
+  printify_status: string | null;
+  tracking_synced_at: string | null;
+  tracking_sync_error: string | null;
+  printify_shipments: { carrier: string | null; tracking_number: string | null; tracking_url: string | null; delivered_at: string | null }[];
+  printify_fulfilled_at: string | null;
+  printify_production_at: string | null;
   tracking_number: string | null;
   shipping_carrier: string | null;
   shipping: Shipping | null;
@@ -129,8 +135,35 @@ export default function AdminPage() {
   const [authorizing, setAuthorizing] = useState<string | null>(null);
   const [productionMessage, setProductionMessage] = useState<{ orderId: string; message: string; error: boolean } | null>(null);
 
+  const [syncing, setSyncing] = useState<string | null>(null);
+  const [syncMessage, setSyncMessage] = useState<{ orderId: string; message: string; error: boolean } | null>(null);
+
+  async function syncTracking(order: Order) {
+    if (syncing || authorizing || creating || transferring || approving || ordersLoading || order.is_test || !order.printify_order_id) return;
+    setSyncing(order.id);
+    setSyncMessage(null);
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) throw new Error("Please sign in to your owner account.");
+      const response = await fetch("/api/admin/sync-tracking", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${data.session.access_token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: order.id }),
+        cache: "no-store",
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "Tracking update failed.");
+      setSyncMessage({ orderId: order.id, message: "Tracking information updated.", error: false });
+    } catch (err) {
+      setSyncMessage({ orderId: order.id, message: err instanceof Error ? err.message : "Tracking update failed.", error: true });
+    } finally {
+      await loadOrders();
+      setSyncing(null);
+    }
+  }
+
   async function authorizeProduction(order: Order) {
-    if (authorizing || creating || transferring || approving || ordersLoading || order.is_test || !order.canAuthorizeProduction || fulfillmentMode !== "manual") return;
+    if (syncing || authorizing || creating || transferring || approving || ordersLoading || order.is_test || !order.canAuthorizeProduction || fulfillmentMode !== "manual") return;
     if (!window.confirm("FINAL AUTHORIZATION: Have you reviewed the actual artwork, shipping address and total manufacturing and shipping cost in Printify? Continuing requests production and may charge your Printify payment method. This cannot be safely undone. Proceed?")) return;
     setAuthorizing(order.id);
     setProductionMessage(null);
@@ -155,7 +188,7 @@ export default function AdminPage() {
   }
 
   async function createOrder(order: Order) {
-    if (authorizing || creating || transferring || approving || ordersLoading || order.is_test || !order.canCreatePrintifyOrder || fulfillmentMode !== "manual") return;
+    if (syncing || authorizing || creating || transferring || approving || ordersLoading || order.is_test || !order.canCreatePrintifyOrder || fulfillmentMode !== "manual") return;
     if (!window.confirm("Create this live order in Printify? Customer artwork and shipping details will be sent to Printify. Proceed only if manual order submission is enabled in Printify. This action does not explicitly request production.")) return;
     setCreating(order.id);
     setCreationMessage(null);
@@ -180,7 +213,7 @@ export default function AdminPage() {
   }
 
   async function transferArtwork(order: Order) {
-    if (authorizing || creating || transferring || order.is_test || !order.canTransferArtwork || fulfillmentMode === "disabled") return;
+    if (syncing || authorizing || creating || transferring || order.is_test || !order.canTransferArtwork || fulfillmentMode === "disabled") return;
     if (!window.confirm("Transfer the approved customer artwork to Printify? This uploads artwork only and does not create a production order.")) return;
     setTransferring(order.id);
     setTransferMessage(null);
@@ -205,7 +238,7 @@ export default function AdminPage() {
   }
 
   async function approveOrder(order: Order) {
-    if (authorizing || creating || approving || order.is_test || preview?.orderId !== order.id) return;
+    if (syncing || authorizing || creating || approving || order.is_test || preview?.orderId !== order.id) return;
     if (!window.confirm("Approve this reviewed artwork and shipping information for production? This records approval only and does not submit or charge the order.")) return;
     setApproving(order.id);
     setApprovalMessage(null);
@@ -365,7 +398,7 @@ export default function AdminPage() {
           }}>
             <button
               onClick={loadOrders}
-              disabled={authorizing !== null || creating !== null || transferring !== null || ordersLoading || previewLoading !== null || approving !== null}
+              disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || ordersLoading || previewLoading !== null || approving !== null}
               style={buttonStyle}
             >
               {ordersLoading ? "Loading..." : "Load Orders"}
@@ -374,7 +407,7 @@ export default function AdminPage() {
             <select
               value={filter}
               onChange={(e) => { setPreview(null); setPreviewError(null); setFilter(e.target.value); }}
-              disabled={authorizing !== null || previewLoading !== null || approving !== null}
+              disabled={syncing !== null || authorizing !== null || previewLoading !== null || approving !== null}
               aria-label="Filter orders"
               style={{
                 padding: 12,
@@ -461,7 +494,7 @@ export default function AdminPage() {
                     <strong>Approved Artwork</strong>
                     <div style={{ margin: "12px 0" }}>
                       <button style={buttonStyle}
-                        disabled={authorizing !== null || !order.design_approved_at || previewLoading !== null || approving !== null}
+                        disabled={syncing !== null || authorizing !== null || !order.design_approved_at || previewLoading !== null || approving !== null}
                         onClick={() => viewArtwork(order.id)}>
                         {previewLoading === order.id ? "Loading artwork..." : "View Approved Artwork"}
                       </button>
@@ -509,7 +542,7 @@ export default function AdminPage() {
                     ) : (
                       <div>
                         <p>Review the approved artwork and shipping details before approving.</p>
-                        <button style={buttonStyle} disabled={authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading || previewLoading !== null || preview?.orderId !== order.id || order.status !== "paid" || !order.shipping || !order.design_approved_at || order.fulfillment_status !== "not_submitted" || !!order.printify_order_id} onClick={() => approveOrder(order)}>
+                        <button style={buttonStyle} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading || previewLoading !== null || preview?.orderId !== order.id || order.status !== "paid" || !order.shipping || !order.design_approved_at || order.fulfillment_status !== "not_submitted" || !!order.printify_order_id} onClick={() => approveOrder(order)}>
                           {approving === order.id ? "Recording approval..." : "Approve for Production"}
                         </button>
                       </div>
@@ -522,7 +555,7 @@ export default function AdminPage() {
                     {order.artwork_transferred_at && <div>Transferred: {new Date(order.artwork_transferred_at).toLocaleString()}</div>}
                     {order.artwork_transfer_error && <p role="alert" style={{ color: "#A33" }}>{order.artwork_transfer_error}</p>}
                     {order.is_test ? <p>Test order — artwork transfer disabled.</p> : fulfillmentMode === "disabled" ? <p>Fulfillment is disabled.</p> : order.canTransferArtwork ? (
-                      <button style={buttonStyle} disabled={authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading} onClick={() => transferArtwork(order)}>{transferring === order.id ? "Transferring..." : "Transfer Artwork to Printify"}</button>
+                      <button style={buttonStyle} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading} onClick={() => transferArtwork(order)}>{transferring === order.id ? "Transferring..." : "Transfer Artwork to Printify"}</button>
                     ) : <p>Artwork transfer is not currently available for this order.</p>}
                     {transferMessage?.orderId === order.id && <p role="status" style={{ color: transferMessage.error ? "#A33" : "#426747" }}>{transferMessage.message}</p>}
                     <hr />
@@ -530,7 +563,7 @@ export default function AdminPage() {
                     <div>Status: {order.fulfillment_status === "created" ? "Created — review in Printify" : order.fulfillment_status === "processing" ? "Creation in progress — review if interrupted" : order.fulfillment_status === "review_required" ? "Manual review required" : order.fulfillment_status || "not_submitted"}</div>
                     {order.fulfillment_error && <p role="alert" style={{ color: "#A33" }}>{order.fulfillment_error}</p>}
                     {order.is_test ? <p>Test order — Printify order creation disabled.</p> : order.printify_order_id ? <p>Printify order already recorded. Review its status before production.</p> : fulfillmentMode !== "manual" ? <p>Manual fulfillment is not enabled.</p> : order.canCreatePrintifyOrder ? (
-                      <button style={buttonStyle} disabled={authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading} onClick={() => createOrder(order)}>{creating === order.id ? "Creating order..." : "Create Printify Order"}</button>
+                      <button style={buttonStyle} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading} onClick={() => createOrder(order)}>{creating === order.id ? "Creating order..." : "Create Printify Order"}</button>
                     ) : <p>Order creation is not currently available.</p>}
                     {creationMessage?.orderId === order.id && <p role="status" style={{ color: creationMessage.error ? "#A33" : "#426747" }}>{creationMessage.message}</p>}
                     <div>
@@ -542,6 +575,27 @@ export default function AdminPage() {
                     <div>
                       Tracking: {order.tracking_number || "Pending"}
                     </div>
+                    <hr />
+                    <strong>Shipping & Tracking</strong>
+                    <div>Printify status: {order.printify_status || "Pending"}</div>
+                    {order.tracking_synced_at && <div>Last updated: {new Date(order.tracking_synced_at).toLocaleString()}</div>}
+                    {order.printify_production_at && <div>Production requested: {new Date(order.printify_production_at).toLocaleString()}</div>}
+                    {order.printify_fulfilled_at && <div>Fulfilled: {new Date(order.printify_fulfilled_at).toLocaleString()}</div>}
+                    {order.tracking_sync_error && <p role="alert" style={{ color: "#A33" }}>{order.tracking_sync_error}</p>}
+                    {(order.printify_shipments || []).map((shipment, index) => (
+                      <div key={index} style={{ margin: "10px 0" }}>
+                        <strong>Package {index + 1}</strong>
+                        <div>Carrier: {shipment.carrier || "Pending"}</div>
+                        <div>Tracking: {shipment.tracking_number || "Pending"}</div>
+                        {shipment.tracking_url?.startsWith("https://") && <a href={shipment.tracking_url} target="_blank" rel="noopener noreferrer">Track package</a>}
+                        {shipment.delivered_at && <div>Delivered: {new Date(shipment.delivered_at).toLocaleString()}</div>}
+                      </div>
+                    ))}
+                    {order.is_test ? <p>Test order — tracking synchronization disabled.</p> : !order.printify_order_id ? <p>Tracking becomes available after a Printify order is recorded.</p> : (
+                      <button style={buttonStyle} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading || previewLoading !== null} onClick={() => syncTracking(order)}>{syncing === order.id ? "Updating tracking..." : "Refresh Shipping & Tracking"}</button>
+                    )}
+                    {syncMessage?.orderId === order.id && <p role="status" style={{ color: syncMessage.error ? "#A33" : "#426747" }}>{syncMessage.message}</p>}
+
 
                     <hr />
                     <strong>Final Manufacturing Authorization</strong>
@@ -555,7 +609,7 @@ export default function AdminPage() {
                     ) : fulfillmentMode !== "manual" ? <p>Manual fulfillment is not enabled.</p> : order.canAuthorizeProduction ? (
                       <div>
                         <p>Review print-ready artwork, shipping details and actual manufacturing and shipping costs in Printify first. Authorization may charge your payment method.</p>
-                        <button style={{ ...buttonStyle, background: "#EEE5D8" }} disabled={authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading || previewLoading !== null} onClick={() => authorizeProduction(order)}>{authorizing === order.id ? "Authorizing..." : "Authorize Production"}</button>
+                        <button style={{ ...buttonStyle, background: "#EEE5D8" }} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading || previewLoading !== null} onClick={() => authorizeProduction(order)}>{authorizing === order.id ? "Authorizing..." : "Authorize Production"}</button>
                       </div>
                     ) : <p>Manufacturing authorization is not currently available.</p>}
                     {productionMessage?.orderId === order.id && <p role="status" style={{ color: productionMessage.error ? "#A33" : "#426747" }}>{productionMessage.message}</p>}
