@@ -58,5 +58,11 @@ export async function GET(request: Request) {
     if (!rates.length) return reply({ error: "No verified US catalog rates" }, 503);
     const baseline = rates[0];
     return reply({ testOnly: true, checkoutEnabled: false, productType, variantId: product.variantId, quantity: 1, currency: "usd", country: "US", options: rates.map(r => ({ ...r, included: r.method === baseline.method, proposedUpgradeCents: r.supplierCents - baseline.supplierCents })), note: "Catalog estimates only. Address-specific availability, surcharges, taxes and final checkout amounts require verification." });
-  } catch { return reply({ error: "Unable to verify supplier shipping rates" }, 502); }
+ } catch (error) {
+  return reply({
+    error: error instanceof Error
+      ? error.message
+      : "Shipping lookup failed"
+  }, 502);
+}
 }
