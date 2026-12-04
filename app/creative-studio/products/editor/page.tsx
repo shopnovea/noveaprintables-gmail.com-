@@ -145,8 +145,16 @@ const shirtPhotos: Record<string,string> = {
 const approximateFabricColors: Record<string,string> = {"Sand": "#d5c3a5", "White": "#ffffff", "Black": "#222222", "Natural": "#e8dfc9", "Navy": "#28354e", "Red": "#b92d36", "Royal": "#3156a2", "Sport Grey": "#b7b7b7", "Ash": "#dedede", "Charcoal": "#55565a", "Light Blue": "#a8c9e5", "Light Pink": "#efc6d1", "Soft Cream": "#f0e4ca", "Forest Green": "#344d3b", "Maroon": "#70323e", "Military Green": "#646b49", "Athletic Heather": "#b5b5b5", "Dark Grey": "#555555", "Solid Black Blend": "#222222"};
 function fabricColor(option:string) { return approximateFabricColors[option.split(" / ").pop() || ""]; }
 function ShirtPreview({name, option, artwork, ratio}:{name:string;option:string;artwork:string;ratio:number}) {
-  const photo=shirtPhotos[name];
-  return <div style={{maxWidth:520,margin:"auto"}}><div style={{position:"relative",width:"100%"}}><img src={photo} alt={`${name} supplier model`} style={{width:"100%",display:"block"}}/><img src={artwork} alt="Your artwork on model" style={{position:"absolute",left:"50%",top:"49%",width:"28%",aspectRatio:ratio,objectFit:"contain",transform:"translate(-50%,-50%)",pointerEvents:"none"}}/></div><p className="note">Approximate artwork overlay on supplier style photograph. Selected option: {option}. The photograph is a style reference and may show a different fabric color. The enlarged print overlay is illustrative; actual print boundaries are not verified.</p></div>;
+  const tint = fabricColor(option);
+  return <div style={{maxWidth:520,margin:"auto"}}>
+    {tint ? <div style={{position:"relative",width:"100%",aspectRatio:"1 / 1"}}>
+      <svg viewBox="0 0 300 300" style={{width:"100%",height:"100%"}} role="img" aria-label={`${name} approximate fabric color`}>
+        <path d={/v-neck/i.test(name) ? "M105 28 L45 48 L10 105 L65 137 L80 108 L80 280 H220 V108 L235 137 L290 105 L255 48 L195 28 L150 80 Z" : "M105 28 L45 48 L10 105 L65 137 L80 108 L80 280 H220 V108 L235 137 L290 105 L255 48 L195 28 Q150 85 105 28 Z"} fill={tint} stroke="#888" strokeWidth="1.5"/>
+      </svg>
+      <img src={artwork} alt="Your artwork on shirt" style={{position:"absolute",left:"50%",top:"55%",width:"40%",maxHeight:"65%",aspectRatio:ratio,objectFit:"contain",transform:"translate(-50%,-50%)",pointerEvents:"none"}}/>
+    </div> : <img src={artwork} alt="Your artwork only; fabric color unavailable" style={{width:"100%",maxHeight:300,objectFit:"contain"}}/>}
+    <p className="note">{tint ? "Illustrative shirt preview with approximate fabric color; not a supplier mockup." : "Fabric color preview unavailable for this option."} Selected option: {option}. Actual print placement and color may vary.</p>
+  </div>;
 }
 function ProductEditor({product}:{product:typeof catalog[number]}) {
   const PRINT_WIDTH=product.width, PRINT_HEIGHT=product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
@@ -166,7 +174,8 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const [selected, setSelected] = useState<number | null>(null);
   const [draftReady, setDraftReady] = useState(false);
   const [draftWarning, setDraftWarning] = useState("");
-  const [background, setBackground] = useState(shirtPhoto ? "transparent" : "#ffffff");
+  const [storedBackground, setBackground] = useState("#ffffff");
+  const background = shirtPhoto ? "transparent" : storedBackground;
   const [approval, setApproval] = useState<{ objects: DesignObject[]; background: string; owner: string | null; blob: Blob } | null>(null);
   const [proof, setProof] = useState<{objects: DesignObject[]; background: string; owner: string | null; blob: Blob; url: string} | null>(null);
   const [proofLoading, setProofLoading] = useState(false);
@@ -239,10 +248,10 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   useEffect(() => {
     if (!draftReady) return;
     try {
-      sessionStorage.setItem(draftKey, JSON.stringify({objects, background, width: PRINT_WIDTH, height: PRINT_HEIGHT}));
+      sessionStorage.setItem(draftKey, JSON.stringify({objects, background: storedBackground, width: PRINT_WIDTH, height: PRINT_HEIGHT}));
       setDraftWarning("");
     } catch { try { sessionStorage.removeItem(draftKey); } catch {} setDraftWarning("This draft is too large or browser storage is unavailable. Save your design before switching products or refreshing."); }
-  }, [draftReady, objects, background, PRINT_WIDTH, PRINT_HEIGHT]);
+  }, [draftReady, objects, storedBackground, PRINT_WIDTH, PRINT_HEIGHT]);
 
   const active = objects.find(
     (obj) => obj.id === selected
@@ -950,7 +959,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
 
       <p className="note">Your working design follows you between universal editor products in this browser tab. Save it for long-term access.</p>
       {draftWarning && <p role="alert">{draftWarning}</p>}
-      <button type="button" onClick={() => { if (window.confirm("Clear the working artwork? Saved designs will not be deleted.")) { setObjects([]); setSelected(null); setSavedId(null); setDesignTitle(defaultTitle); setBackground(shirtPhoto ? "transparent" : "#ffffff"); } }}>Start a New Design</button>
+      <button type="button" onClick={() => { if (window.confirm("Clear the working artwork? Saved designs will not be deleted.")) { setObjects([]); setSelected(null); setSavedId(null); setDesignTitle(defaultTitle); setBackground("#ffffff"); } }}>Start a New Design</button>
       <h1>Personalize {displayName}</h1><p className="note" style={{textAlign:"center"}}>{product.option} · {product.position}</p>
       <p className="intro">
         Make it yours with photos, artwork, names and
@@ -1488,7 +1497,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             </div>
           </details>
 
-          <details open>
+          {!shirtPhoto && <details open>
             <summary>Printed Artwork Background</summary>
 
             <div className="tool-content">
@@ -1526,7 +1535,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
                 />
               </div>
             </div>
-          </details>
+          </details>}
 
           <details>
             <summary>Object Layers</summary>
@@ -1559,7 +1568,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             <h3>What's Included</h3>
             <p>Selected option: {product.option}</p>
             {shirtPhoto && <p style={{display:"flex",alignItems:"center",gap:8}}>{fabricColor(product.option) && <span style={{display:"inline-block",width:24,height:24,border:"1px solid #888",borderRadius:4,background:fabricColor(product.option)}}/>} Fabric color: {product.option.split(" / ").pop()} {fabricColor(product.option) ? "(approximate swatch)" : "(swatch not verified)"}</p>}
-            <p>Printed background: {background === "transparent" ? "Transparent (fabric shows through)" : background}</p>
+            {!shirtPhoto && <p>Printed background: {background === "transparent" ? "Transparent" : background}</p>}
             <p>Quantity: {included}</p>
             <p>Current design surface: {product.position}</p>
             <p>Artwork: {PRINT_WIDTH} × {PRINT_HEIGHT} pixels</p>
@@ -1584,12 +1593,12 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
 
           <section className="approval-panel">
             <h2>Confirm Your Design</h2>
-            <p>Review your workspace, selected option, printed background and personalized preview. Prepare the full-resolution artwork before confirming.</p>
+            <p>Review your workspace, selected option, {shirtPhoto ? "shirt color" : "printed background"} and personalized preview. Prepare the full-resolution artwork before confirming.</p>
             <button className="primary" disabled={!hasArtwork || proofLoading || importing || testingCheckout} onClick={prepareProof}>{proofLoading ? "Preparing Print Preview..." : "Prepare Final Artwork"}</button>
             {proofCurrent && proof && <p className="note">Full-resolution artwork prepared. Review the workspace and product preview above before confirming.</p>}
             <label className="approval-label">
               <input type="checkbox" checked={approved} disabled={!proofCurrent || proofLoading || testingCheckout || importing} onChange={e => setApproval(e.target.checked && proofCurrent && proof ? { objects, background, owner: accountEmail, blob: proof.blob } : null)} />
-              <span>I confirm the selected product option, printed background and artwork for this draft.</span>
+              <span>I confirm the selected product option, {shirtPhoto ? "shirt color" : "printed background"} and artwork for this draft.</span>
             </label>
             <p className="note">Changes to your design require a new confirmation.</p>
             {approved && <p className="success" role="status">Design confirmed.</p>}
