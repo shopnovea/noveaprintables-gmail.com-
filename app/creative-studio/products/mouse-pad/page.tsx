@@ -139,6 +139,23 @@ export default function MousePadPage() {
   const [checkoutError, setCheckoutError] = useState("");
   const checkoutLock = useRef(false);
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
+  const [shippingTest, setShippingTest] = useState<{ method: string; supplierCents: number; proposedUpgradeCents: number; included: boolean; deliveryDays: {from: number; to: number} | null }[]>([]);
+  const [shippingBusy, setShippingBusy] = useState(false);
+  const [shippingError, setShippingError] = useState("");
+  useEffect(() => { setShippingTest([]); setShippingError(""); }, [accountEmail]);
+  async function checkShipping() {
+    setShippingBusy(true); setShippingError(""); setShippingTest([]);
+    try {
+      const {data: {session}, error} = await supabase.auth.getSession();
+      if (error || !session) throw new Error("Please sign in first.");
+      const response = await fetch("/api/keepsake-shipping?productType=mouse-pad&variant=71923", {headers: {Authorization: `Bearer ${session.access_token}`}, cache: "no-store"});
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || `Shipping lookup failed (${response.status})`);
+      if (!Array.isArray(result.options) || !result.options.length) throw new Error("No shipping options returned.");
+      setShippingTest(result.options);
+    } catch (err) { setShippingError(err instanceof Error ? err.message : "Shipping test failed."); }
+    finally { setShippingBusy(false); }
+  }
   const proofCurrent = proof !== null && proof.objects === objects && proof.background === background && proof.owner === accountEmail;
   const approved = approval !== null && approval.objects === objects && approval.background === background && approval.owner === accountEmail && proofCurrent && approval.blob === proof?.blob;
   useEffect(() => { setApproval(null); }, [objects, background, accountEmail]);
@@ -1590,6 +1607,16 @@ export default function MousePadPage() {
           <p className="note"><strong>$14.99 — Free US shipping</strong></p>
           <p className="note" role="status">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized mouse pad."}</p>
           <p className="note"><a href="/my-designs" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account"}</a></p>
+          {accountEmail && <section style={{border: "1px solid #d7d0c8", borderRadius: 12, padding: 16, marginBottom: 12}}>
+            <h3>Shipping Options — Owner Test</h3>
+            <button className="primary" type="button" disabled={shippingBusy} onClick={checkShipping}>{shippingBusy ? "Checking shipping..." : "Check Shipping Options"}</button>
+            {shippingError && <p className="error" role="alert">{shippingError}</p>}
+            {shippingTest.map(rate => <div key={rate.method} style={{padding: "10px 0", borderBottom: "1px solid #d7d0c8"}}>
+              <strong style={{textTransform: "capitalize"}}>{rate.method}</strong> — {rate.included ? "FREE" : `+$${(rate.proposedUpgradeCents / 100).toFixed(2)}`}
+              <p className="note">Supplier cost: ${(rate.supplierCents / 100).toFixed(2)}{rate.deliveryDays ? ` · Reported handling time: ${rate.deliveryDays.from}–${rate.deliveryDays.to} days` : ""}</p>
+            </div>)}
+            <p className="note">Read-only catalog test. No payment or order. Rates are not yet connected to checkout.</p>
+          </section>}
           <button className="checkout" disabled={testingCheckout || importing || proofLoading || !accountReady || !accountEmail || !approved || verification?.kind === "pending" || verification?.kind === "error"} onClick={startCheckout}>
             {testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}
           </button>
