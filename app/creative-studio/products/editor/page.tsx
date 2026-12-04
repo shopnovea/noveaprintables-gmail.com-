@@ -18,6 +18,7 @@ type DesignObject = {
   rotation: number;
   font: string;
   color: string;
+  textBackground?: string;
   bold: boolean;
   italic: boolean;
   fit: "cover" | "contain";
@@ -65,6 +66,8 @@ const colors = [
   "#DCD4E8",
   "#000000",
 ];
+
+const textColors = ["#000000", "#FFFFFF", "#555555", "#B8B8B8", "#795548", "#E8D8C3", "#D62828", "#F28C28", "#F4D03F", "#76A66A", "#216B45", "#36B9C5", "#3478D4", "#182B55", "#8954B3", "#E77DA5", "#C39BA7", "#BFD3E3"];
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -817,6 +820,11 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
           const width = fontSize * obj.textWidthRatio;
           ctx.textAlign = obj.align || "center";
           const tx = obj.align === "left" ? -width/2 : obj.align === "right" ? width/2 : 0;
+          if (obj.textBackground && obj.textBackground !== "transparent") {
+            ctx.fillStyle = obj.textBackground;
+            ctx.fillRect(-width/2, -fontSize*.6, width, fontSize*1.2);
+            ctx.fillStyle = obj.color;
+          }
           if (obj.shadow) { ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = fontSize*.08; ctx.shadowOffsetX = fontSize*.06; ctx.shadowOffsetY = fontSize*.06; }
           if (obj.outline) { ctx.strokeStyle = obj.color.toLowerCase() === "#000000" ? "white" : "black"; ctx.lineWidth = fontSize*.05; ctx.strokeText(obj.text, tx, 0, width); }
           ctx.fillText(obj.text, tx, 0, width);
@@ -834,6 +842,12 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
         const startY =
           -((lines.length - 1) * lineHeight) / 2;
 
+        if (obj.textBackground && obj.textBackground !== "transparent") {
+          const width = Math.max(...lines.map(line => ctx.measureText(line).width));
+          ctx.fillStyle = obj.textBackground;
+          ctx.fillRect(-width/2, -lines.length*lineHeight/2, width, lines.length*lineHeight);
+          ctx.fillStyle = obj.color;
+        }
         lines.forEach((line, index) => {
           ctx.fillText(
             line,
@@ -1058,6 +1072,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
                   WebkitTextStroke: obj.outline ? `0.035em ${obj.color.toLowerCase() === "#000000" ? "white" : "black"}` : undefined,
                   fontFamily: obj.font,
                   color: obj.color,
+                  backgroundColor: obj.type === "text" && obj.text ? obj.textBackground || "transparent" : undefined,
                   fontWeight: obj.bold ? 700 : 400,
                   fontStyle: obj.italic
                     ? "italic"
@@ -1397,17 +1412,44 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
                             <em>I</em>
                           </button>
 
-                          <input
-                            type="color"
-                            aria-label="Text color"
-                            value={obj.color}
-                            onChange={(e) =>
-                              updateObject(obj.id, {
-                                color: e.target.value,
-                              })
-                            }
-                          />
                         </div>
+
+                        <label>Text color</label>
+                        <div className="text-palette">
+                          {textColors.map((color) => (
+                            <button key={color} type="button" className="text-swatch"
+                              title={color} aria-label={`Text color ${color}`}
+                              aria-pressed={obj.color?.toLowerCase() === color.toLowerCase()}
+                              style={{ backgroundColor: color }}
+                              onClick={() => updateObject(obj.id, { color: color })} />
+                          ))}
+                        </div>
+                        <div className="custom-text-color">
+                          <input type="color" aria-label="Custom text color"
+                            value={/^#[0-9a-f]{6}$/i.test(obj.color || "") ? obj.color! : "#ffffff"}
+                            onChange={(e) => updateObject(obj.id, { color: e.target.value })} />
+                          <span>Custom color</span>
+                        </div>
+                        <label>Text background</label>
+                        <div className="text-palette">
+                          {textColors.map((color) => (
+                            <button key={color} type="button" className="text-swatch"
+                              title={color} aria-label={`Text background ${color}`}
+                              aria-pressed={obj.textBackground?.toLowerCase() === color.toLowerCase()}
+                              style={{ backgroundColor: color }}
+                              onClick={() => updateObject(obj.id, { textBackground: color })} />
+                          ))}
+                        </div>
+                        <div className="custom-text-color">
+                          <input type="color" aria-label="Custom text background"
+                            value={/^#[0-9a-f]{6}$/i.test(obj.textBackground || "") ? obj.textBackground! : "#ffffff"}
+                            onChange={(e) => updateObject(obj.id, { textBackground: e.target.value })} />
+                          <span>Custom color</span>
+                        </div>
+                        <button type="button" aria-pressed={!obj.textBackground || obj.textBackground === "transparent"}
+                          onClick={() => updateObject(obj.id, { textBackground: "transparent" })}>
+                          Transparent background
+                        </button>
 
                         <label>Text Size</label>
 
@@ -1806,6 +1848,13 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
           width: 90px;
         }
 
+        .text-card textarea { background: #fff; color: #222; caret-color: #222; }
+        .text-card textarea::placeholder { color: #666; }
+        .text-palette { display: flex; flex-wrap: wrap; gap: 8px; }
+        .text-swatch { width: 28px; height: 28px; padding: 0; border: 1px solid #aaa; border-radius: 6px; }
+        .text-swatch[aria-pressed="true"] { outline: 2px solid #347caf; outline-offset: 2px; }
+        .custom-text-color { display: flex; align-items: center; gap: 8px; margin: 10px 0; font-size: 13px; }
+        .text-card button[aria-pressed="true"]:not(.text-swatch) { border-color: #347caf; background: #bfd3e3; }
         textarea {
           resize: vertical;
         }
