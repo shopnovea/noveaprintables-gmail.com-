@@ -168,6 +168,10 @@ export function verifyFulfillmentCost(
   return totalCostCents;
 }
 
+// ========================================
+// STRIPE KEY CONFIGURATION
+// ========================================
+
 export function getKeepsakeStripeKey() {
   const mode = getKeepsakeMode();
 
@@ -184,9 +188,17 @@ export function getKeepsakeStripeKey() {
     const key =
       process.env.STRIPE_SECRET_KEY?.trim();
 
-    return key?.startsWith("sk_live_")
-      ? key
-      : null;
+    if (
+      key &&
+      (
+        key.startsWith("sk_live_") ||
+        key.startsWith("rk_live_")
+      )
+    ) {
+      return key;
+    }
+
+    return null;
   }
 
   return null;
