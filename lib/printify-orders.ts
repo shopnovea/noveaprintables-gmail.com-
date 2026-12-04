@@ -1,4 +1,3 @@
-
 import "server-only";
 
 import {
@@ -10,6 +9,13 @@ import {
   getFulfillmentMode,
   KEEPSAKE_PRODUCTS,
 } from "./keepsake-config";
+
+import {
+  buildShippingAddress,
+  getCheapestShipping,
+  verifyMousePadCost,
+  MAX_MOUSE_PAD_COST_CENTS,
+} from "./printify-shipping";
 
 type ShippingAddress = {
   recipient_name: string;
@@ -39,25 +45,38 @@ type ApprovedOrder = {
   printify_blueprint_id: number;
   printify_provider_id: number;
   printify_variant_id: number;
-};
-
-type PrintifyArtwork = {
-  id: string;
-  preview_url: string;
-  width: number;
-  height: number;
-  mime_type: string;
+  printify_product_id?: string | null;
+  product_creation_status?: string;
+  printify_shipping_method?: number | null;
 };
 
 type PrintifyOrder = {
   id: string;
 };
 
-export async function createPrintifyOrder(
-  order: ApprovedOrder,
-  shipping: ShippingAddress
-): Promise<PrintifyOrder> {
+type PrintifyOrderDetails = {
+  id: string;
+  status: string;
+  shipping_method: number;
+  total_shipping: number;
+  total_tax: number;
+  metadata?: {
+    shop_order_id?: string | number;
+  };
+  line_items: {
+    product_id: string;
+    variant_id: number;
+    print_provider_id: number;
+    quantity: number;
+    cost: number;
+    shipping_cost: number;
+  }[];
+};
 
+function verifyApprovedOrder(
+  order: ApprovedOrder,
+  requiredStatus: string
+) {
   if (getFulfillmentMode() !== "manual") {
     throw new Error(
       "Manual fulfillment is not enabled."
@@ -67,32 +86,27 @@ export async function createPrintifyOrder(
   if (
     order.is_test !== false ||
     order.status !== "paid" ||
-    order.fulfillment_status !== "processing" ||
+    order.fulfillment_status !== requiredStatus ||
     !order.fulfillment_approved_at ||
     !order.design_approved_at ||
     order.artwork_transfer_status !== "uploaded" ||
     !order.printify_artwork_id ||
-    order.printify_order_id ||
+    !order.printify_product_id ||
+    order.product_creation_status !== "created" ||
     order.printify_external_id !== order.id
   ) {
     throw new Error(
-      "Order is not eligible for Printify creation."
+      "Order is not eligible for fulfillment."
     );
   }
 
-  if (
-    !Object.prototype.hasOwnProperty.call(
-      KEEPSAKE_PRODUCTS,
-      order.product_type
-    )
-  ) {
-    throw new Error("Unsupported keepsake product.");
+  if (order.product_type !== "mouse-pad") {
+    throw new Error(
+      "Product cost configuration is not available."
+    );
   }
 
-  const product =
-    KEEPSAKE_PRODUCTS[
-      order.product_type as keyof typeof KEEPSAKE_PRODUCTS
-    ];
+  const product = KEEPSAKE_PRODUCTS["mouse-pad"];
 
   if (
     order.printify_blueprint_id !== product.blueprintId ||
@@ -105,153 +119,123 @@ export async function createPrintifyOrder(
     );
   }
 
-  if (
-    shipping.country !== "US" ||
-    !shipping.recipient_name?.trim() ||
-    !shipping.email?.trim() ||
-    !shipping.address_line1?.trim() ||
-    !shipping.city?.trim() ||
-    !shipping.state?.trim() ||
-    !shipping.postal_code?.trim()
-  ) {
-    throw new Error(
-      "Complete US shipping information is required."
-    );
-  }
+  return product;
+}
 
-  const names = shipping.recipient_name
-    .trim()
-    .split(/\s+/);
-
-  if (names.length < 2) {
-    throw new Error(
-      "Recipient name requires manual review."
-    );
-  }
-
-  const firstName = names.shift()!;
-  const lastName = names.join(" ");
-
-  const artwork = await printifyRequest<PrintifyArtwork>(
-    `/uploads/${encodeURIComponent(order.printify_artwork_id)}.json`
+export async function createPrintifyOrder(
+  order: ApprovedOrder,
+  shipping: ShippingAddress
+) {
+  const product = verifyApprovedOrder(
+    order,
+    "processing"
   );
 
-  if (
-    artwork.id !== order.printify_artwork_id ||
-    artwork.width !== product.printWidth ||
-    artwork.height !== product.printHeight ||
-    artwork.mime_type !== "image/png" ||
-    !artwork.preview_url
-  ) {
+  if (order.printify_order_id) {
     throw new Error(
-      "Printify artwork could not be verified."
+      "Printify order already exists."
     );
   }
 
-  const imageUrl = new URL(artwork.preview_url);
+  const productId = order.printify_product_id!;
 
-  if (imageUrl.protocol !== "https:") {
-    throw new Error("Invalid Printify artwork URL.");
+  const quote = await getCheapestShipping({
+    productId,
+    variantId: product.variantId,
+    quantity: order.quantity,
+    shipping,
+  });
+
+  if (
+    quote.estimatedCostCents >
+    MAX_MOUSE_PAD_COST_CENTS
+  ) {
+    throw new Error(
+      "Estimated fulfillment cost exceeds $12."
+    );
   }
 
   const { shopId } = getPrintifyConfig();
 
-  const result = await printifyRequest<PrintifyOrder>(
-    `/shops/${shopId}/orders.json`,
-    "POST",
-    {
-      external_id: order.id,
-      label: `NOVEA-${order.id.slice(0, 8)}`,
+  const result =
+    await printifyRequest<PrintifyOrder>(
+      `/shops/${shopId}/orders.json`,
+      "POST",
+      {
+        external_id: order.id,
 
-      line_items: [
-        {
-          external_id: `${order.id}-1`,
-          blueprint_id: product.blueprintId,
-          print_provider_id: product.providerId,
-          variant_id: product.variantId,
-          quantity: order.quantity,
+        label: `NOVEA-${order.id.slice(0, 8)}`,
 
-          print_areas: {
-            front: artwork.preview_url,
+        line_items: [
+          {
+            external_id: `${order.id}-1`,
+            product_id: productId,
+            variant_id: product.variantId,
+            quantity: order.quantity,
           },
-        },
-      ],
+        ],
 
-      shipping_method: 1,
-      is_printify_express: false,
-      is_economy_shipping: false,
-      send_shipping_notification: false,
+        shipping_method: quote.shippingMethod,
 
-      address_to: {
-        first_name: firstName,
-        last_name: lastName,
-        email: shipping.email,
-        phone: shipping.phone || "",
-        country: "US",
-        region: shipping.state,
-        address1: shipping.address_line1,
-        address2: shipping.address_line2 || "",
-        city: shipping.city,
-        zip: shipping.postal_code,
-      },
-    }
-  );
+        is_economy_shipping:
+          quote.shippingMethod === 4,
+
+        is_printify_express:
+          quote.shippingMethod === 3,
+
+        send_shipping_notification: false,
+
+        address_to:
+          buildShippingAddress(shipping),
+      }
+    );
 
   if (!result?.id) {
     throw new Error(
-      "Printify order creation requires manual review."
+      "Printify order creation requires review."
     );
   }
 
-  return result;
+  return {
+    id: result.id,
+    shippingMethod: quote.shippingMethod,
+    shippingName: quote.shippingName,
+    productionCostCents:
+      quote.productionCostCents,
+    shippingCostCents:
+      quote.shippingCostCents,
+    estimatedCostCents:
+      quote.estimatedCostCents,
+  };
 }
 
-type PrintifyOrderDetails = {
-  id: string;
-  external_id: string;
-  status: string;
-};
-
-export async function authorizePrintifyProduction(
+export async function verifyPrintifyOrderCost(
   order: ApprovedOrder
-): Promise<void> {
-
-  if (getFulfillmentMode() !== "manual") {
-    throw new Error(
-      "Manual fulfillment is not enabled."
-    );
-  }
-
+) {
   if (
     order.is_test !== false ||
-    order.status !== "paid" ||
-    order.fulfillment_status !== "authorizing" ||
-    !order.fulfillment_approved_at ||
-    !order.design_approved_at ||
-    order.artwork_transfer_status !== "uploaded" ||
-    !order.printify_artwork_id ||
     !order.printify_order_id ||
-    order.printify_external_id !== order.id
+    !order.printify_product_id ||
+    order.printify_external_id !== order.id ||
+    order.product_type !== "mouse-pad"
   ) {
     throw new Error(
-      "Order is not eligible for production."
+      "Order requires manual review."
     );
   }
 
   const { shopId } = getPrintifyConfig();
 
-  const printifyOrderId = encodeURIComponent(
-    order.printify_order_id
-  );
-
   const existing =
     await printifyRequest<PrintifyOrderDetails>(
-      `/shops/${shopId}/orders/${printifyOrderId}.json`
+      `/shops/${shopId}/orders/${encodeURIComponent(
+        order.printify_order_id
+      )}.json`
     );
 
   if (
     existing.id !== order.printify_order_id ||
-    existing.external_id !== order.id
+    String(existing.metadata?.shop_order_id) !== order.id
   ) {
     throw new Error(
       "Printify order identity does not match."
@@ -260,9 +244,85 @@ export async function authorizePrintifyProduction(
 
   if (existing.status !== "on-hold") {
     throw new Error(
-      "Printify order requires manual status review."
+      "Printify order is not ready for approval."
     );
   }
+
+  if (
+    !order.printify_shipping_method ||
+    existing.shipping_method !==
+      order.printify_shipping_method
+  ) {
+    throw new Error(
+      "Shipping method does not match."
+    );
+  }
+
+  if (
+    !Array.isArray(existing.line_items) ||
+    existing.line_items.length !== 1
+  ) {
+    throw new Error(
+      "Unexpected Printify order items."
+    );
+  }
+
+  const item = existing.line_items[0];
+
+  if (
+    item.product_id !== order.printify_product_id ||
+    item.variant_id !== order.printify_variant_id ||
+    item.print_provider_id !== order.printify_provider_id ||
+    item.quantity !== order.quantity
+  ) {
+    throw new Error(
+      "Printify order items do not match."
+    );
+  }
+
+  const productionCostCents = item.cost;
+
+  const shippingCostCents =
+    existing.total_shipping;
+
+  const taxCents = existing.total_tax;
+
+  const totalCostCents = verifyMousePadCost(
+    productionCostCents,
+    shippingCostCents,
+    taxCents
+  );
+
+  return {
+    productionCostCents,
+    shippingCostCents,
+    taxCents,
+    totalCostCents,
+    shippingMethod: existing.shipping_method,
+  };
+}
+
+export async function authorizePrintifyProduction(
+  order: ApprovedOrder
+): Promise<void> {
+  verifyApprovedOrder(
+    order,
+    "authorizing"
+  );
+
+  if (!order.printify_order_id) {
+    throw new Error(
+      "Printify order is missing."
+    );
+  }
+
+  await verifyPrintifyOrderCost(order);
+
+  const { shopId } = getPrintifyConfig();
+
+  const printifyOrderId = encodeURIComponent(
+    order.printify_order_id
+  );
 
   await printifyRequest<unknown>(
     `/shops/${shopId}/orders/${printifyOrderId}/send_to_production.json`,
