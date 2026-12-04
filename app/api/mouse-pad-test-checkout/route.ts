@@ -286,7 +286,7 @@ export async function POST(request: Request) {
     }
     let shippingCents: number = config.shippingCents;
     if (shippingMethod === "standard") {
-      if (!secretKey.startsWith(testMode ? "sk_test_" : "sk_live_")) {
+      if (testMode ? !secretKey.startsWith("sk_test_") : !(secretKey.startsWith("sk_live_") || secretKey.startsWith("rk_live_"))) {
         return NextResponse.json({ error: "Payment environment could not be verified." }, { status: 503 });
       }
       const rates = await getMousePadShippingQuote();
