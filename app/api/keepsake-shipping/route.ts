@@ -17,7 +17,11 @@ async function read(path: string) {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
     cache: "no-store", signal: AbortSignal.timeout(12000),
   });
-  if (!response.ok) throw new Error("Shipping lookup failed");
+  if (!response.ok) {
+  throw new Error(
+    `Printify HTTP ${response.status} at ${path}`
+  );
+}
   return await response.json();
 }
 export async function GET(request: Request) {
