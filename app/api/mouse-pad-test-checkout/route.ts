@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     }
 
     // Live checkout requires the dedicated webhook configuration.
-    // KEEPSAKE_ORDER_MODE must remain disabled until launch approval.
+    // Live payments require the dedicated signing secret.
     if (orderMode === "live" &&
         !process.env.KEEPSAKE_WEBHOOK_SECRET?.startsWith("whsec_")) {
       return NextResponse.json(
@@ -286,8 +286,13 @@ export async function POST(request: Request) {
     }
     let shippingCents: number = config.shippingCents;
     if (shippingMethod === "standard") {
-      if (!testMode || !secretKey.startsWith("sk_test_")) {
-        return NextResponse.json({ error: "Shipping upgrades are available only in test mode." }, { status: 409 });
+      // The current shipping lookup is owner-only. Permit live owner
+      // verification until the public server-side quote helper is deployed.
+      if (!ownerEmail || user.email.trim().toLowerCase() !== ownerEmail) {
+        return NextResponse.json({ error: "Standard shipping is not yet available for this account." }, { status: 409 });
+      }
+      if (!secretKey.startsWith(testMode ? "sk_test_" : "sk_live_")) {
+        return NextResponse.json({ error: "Payment environment could not be verified." }, { status: 503 });
       }
       const quote = await shippingLookup(new Request(
         "https://noveaodelis.com/api/keepsake-shipping?productType=mouse-pad&variant=71923",
