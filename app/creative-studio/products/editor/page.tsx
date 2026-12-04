@@ -160,12 +160,35 @@ function ShirtPreview({name, option, artwork, ratio}:{name:string;option:string;
     <p className="note">{tint ? "Illustrative shirt preview with approximate fabric color; not a supplier mockup." : "Fabric color preview unavailable for this option."} Selected option: {option}. Actual print placement and color may vary.</p>
   </div>;
 }
+function toteColors(option:string) {
+  const colors: Record<string,string> = {"Deep Black":"#252525","Deep Red":"#a62b35","River Blue Navy":"#29384c","Storm Grey":"#77797c","True Royal":"#315ab1","Black":"#252525","Navy":"#28354e","Natural":"#e8dfc9"};
+  const parts=option.split(/\s*\/\s*/);
+  const found=parts.filter(p=>colors[p]);
+  return {body:colors[found[0]] || colors.Natural, handles:colors[found[1] || found[0]] || colors.Natural};
+}
+function TotePreview({option,artwork,ratio}:{option:string;artwork:string;ratio:number}) {
+  const {body,handles}=toteColors(option);
+  return <div style={{maxWidth:380,margin:"auto"}}>
+    <div style={{position:"relative",aspectRatio:"300 / 340"}}>
+      <svg viewBox="0 0 300 340" style={{width:"100%",height:"100%"}} role="img" aria-label="Illustrative tote bag">
+        <path d="M88 132 V66 C88 6 212 6 212 66 V132" fill="none" stroke="#777" strokeWidth="17"/>
+        <path d="M88 132 V66 C88 6 212 6 212 66 V132" fill="none" stroke={handles} strokeWidth="14"/>
+        <path d="M36 115 H264 L253 310 Q150 324 47 310 Z" fill={body} stroke="#888" strokeWidth="1.5"/>
+        <path d="M40 125 H260 M49 301 Q150 314 251 301" fill="none" stroke="#888" strokeOpacity=".45" strokeDasharray="3 3"/>
+      </svg>
+      <img src={artwork} alt="Your artwork on the tote bag" style={{position:"absolute",left:"50%",top:"63%",width:"58%",maxHeight:"49%",aspectRatio:ratio,objectFit:"contain",transform:"translate(-50%,-50%)",pointerEvents:"none"}}/>
+    </div>
+    <p className="note">Illustrative tote preview with approximate fabric color and print placement; not a supplier mockup.</p>
+  </div>;
+}
 function ProductEditor({product}:{product:typeof catalog[number]}) {
   const PRINT_WIDTH=product.width, PRINT_HEIGHT=product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
   const productType="keepsake-"+product.id;
   const displayPrice = displayPrices[product.id];
   const displayPriceText = displayPrice === undefined ? "Pricing pending verification" : `${new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"}).format(displayPrice/100)}${product.id === "71923" ? "" : " (estimated)"} — Free US shipping`; 
   const shirtPhoto = shirtPhotos[product.name];
+  const isTote = /tote/i.test(product.name);
+  const fabricProduct = !!shirtPhoto || isTote;
   const shapeText = `${product.name} ${product.option}`.toLowerCase();
   const shape = /heart/.test(shapeText) ? "heart" : /snowflake/.test(shapeText) ? "snowflake" : /stocking/.test(shapeText) ? "stocking" : /tree/.test(shapeText) ? "tree" : /bell/.test(shapeText) ? "bell" : /star/.test(shapeText) ? "star" : /round|circle|keyring tag|soapstone car coaster/.test(shapeText) ? "round" : /oval/.test(shapeText) ? "oval" : "rectangle";
   const ornament = /ornament/i.test(product.name), keyring = /keychain|keyring/i.test(product.name);
@@ -181,7 +204,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const [draftReady, setDraftReady] = useState(false);
   const [draftWarning, setDraftWarning] = useState("");
   const [storedBackground, setBackground] = useState("#ffffff");
-  const background = shirtPhoto ? "transparent" : storedBackground;
+  const background = fabricProduct ? "transparent" : storedBackground;
   const [approval, setApproval] = useState<{ objects: DesignObject[]; background: string; owner: string | null; blob: Blob } | null>(null);
   const [proof, setProof] = useState<{objects: DesignObject[]; background: string; owner: string | null; blob: Blob; url: string} | null>(null);
   const [proofLoading, setProofLoading] = useState(false);
@@ -1106,7 +1129,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             tabIndex={0}
             aria-label="Product design workspace"
             className="mouse-pad"
-            style={{ background: background === "transparent" && shirtPhoto ? (fabricColor(product.option) || "#ffffff") : background, aspectRatio: RATIO, maxWidth: Math.min(650, 600*RATIO), margin: "auto", borderRadius: 0 }}
+            style={{ background: background === "transparent" && fabricProduct ? (isTote ? toteColors(product.option).body : fabricColor(product.option) || "#ffffff") : background, aspectRatio: RATIO, maxWidth: Math.min(650, 600*RATIO), margin: "auto", borderRadius: 0 }}
             onDragOver={e => e.preventDefault()}
             onDrop={e => { e.preventDefault(); void uploadArtwork(e.dataTransfer.files[0]); }}
             onPointerDown={() => {
@@ -1231,7 +1254,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
           </p>
 
           <p className="note">
-            {shirtPhoto && background === "transparent" ? "Workspace fabric tint is for display only and is not printed. Unmapped colors use white." : "Rectangular print-area preview, not a product mockup."} Final printed appearance may vary.
+            {fabricProduct && background === "transparent" ? "Workspace fabric tint is for display only and is not printed. Unmapped colors use white." : "Rectangular print-area preview, not a product mockup."} Final printed appearance may vary.
           </p>
 
           <button
@@ -1565,7 +1588,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             </div>
           </details>
 
-          {!shirtPhoto && <details open>
+          {!fabricProduct && <details open>
             <summary>Printed Artwork Background</summary>
 
             <div className="tool-content">
@@ -1636,15 +1659,16 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             <h3>What's Included</h3>
             <p>Selected option: {product.option}</p>
             {shirtPhoto && <p style={{display:"flex",alignItems:"center",gap:8}}>{fabricColor(product.option) && <span style={{display:"inline-block",width:24,height:24,border:"1px solid #888",borderRadius:4,background:fabricColor(product.option)}}/>} Fabric color: {product.option.split(" / ").pop()} {fabricColor(product.option) ? "(approximate swatch)" : "(swatch not verified)"}</p>}
-            {!shirtPhoto && <p>Printed background: {background === "transparent" ? "Transparent" : background}</p>}
+            {isTote && <p>Fabric color: <span style={{display:"inline-block",width:20,height:20,verticalAlign:"middle",border:"1px solid #888",background:toteColors(product.option).body}}/> {product.option} (approximate)</p>}
+            {!fabricProduct && <p>Printed background: {background === "transparent" ? "Transparent" : background}</p>}
             <p>Quantity: {included}</p>
             <p>Current design surface: {product.position}</p>
             <p>Artwork: {PRINT_WIDTH} × {PRINT_HEIGHT} pixels</p>
             {/sticker/i.test(product.name) && <p>Kiss-cut sticker: peels from a backing sheet. The final cut line and transparent areas require supplier confirmation.</p>}
             <p>{displayPriceText}</p>
             <h3>Live Personalized Preview</h3>
-            <div style={{margin:"16px auto",maxWidth: shirtPhoto ? 520 : /sticker|keychain|keyring/i.test(product.name)?200:/coaster|magnet|ornament/i.test(product.name)?240:340}}>
-              {livePreview && shirtPhoto ? <ShirtPreview name={product.name} option={product.option} artwork={proofCurrent && proof ? proof.url : livePreview} ratio={RATIO}/> : livePreview ? <svg viewBox={`0 0 120 ${ornament || keyring ? 160 : 120}`} role="img" aria-label={`Illustrative ${shape} ${displayName} with your artwork`} style={{width:"100%",display:"block"}}>
+            <div style={{margin:"16px auto",maxWidth: fabricProduct ? 520 : /sticker|keychain|keyring/i.test(product.name)?200:/coaster|magnet|ornament/i.test(product.name)?240:340}}>
+              {livePreview && shirtPhoto ? <ShirtPreview name={product.name} option={product.option} artwork={proofCurrent && proof ? proof.url : livePreview} ratio={RATIO}/> : livePreview && isTote ? <TotePreview option={product.option} artwork={proofCurrent && proof ? proof.url : livePreview} ratio={RATIO}/> : livePreview ? <svg viewBox={`0 0 120 ${ornament || keyring ? 160 : 120}`} role="img" aria-label={`Illustrative ${shape} ${displayName} with your artwork`} style={{width:"100%",display:"block"}}>
                 <defs><clipPath id="product-outline"><path d={outline}/></clipPath></defs>
                 {ornament && <path d="M60 57 C59 40 40 30 43 15 C47 -1 76 4 76 22 C76 35 63 43 60 57" fill="none" stroke="#a58a50" strokeWidth="2.5"/>}
                 {keyring && <><circle cx="60" cy="20" r="15" fill="none" stroke="#92979a" strokeWidth="4"/><circle cx="60" cy="42" r="7" fill="none" stroke="#92979a" strokeWidth="3"/></>}
@@ -1655,18 +1679,18 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
                 </g>
               </svg> : <p className="note">Preparing live preview...</p>}
               {liveError && <p className="error" role="status">Preview could not update. Last available preview shown.</p>}
-              {!shirtPhoto && <p className="note">Illustrative shape preview, not a supplier mockup or to scale. Exact hardware, material, cut lines and print placement are not verified.</p>}
+              {!fabricProduct && <p className="note">Illustrative shape preview, not a supplier mockup or to scale. Exact hardware, material, cut lines and print placement are not verified.</p>}
             </div>
           </section>
 
           <section className="approval-panel">
             <h2>Confirm Your Design</h2>
-            <p>Review your workspace, selected option, {shirtPhoto ? "shirt color" : "printed background"} and personalized preview. Prepare the full-resolution artwork before confirming.</p>
+            <p>Review your workspace, selected option, {fabricProduct ? "fabric color" : "printed background"} and personalized preview. Prepare the full-resolution artwork before confirming.</p>
             <button className="primary" disabled={!hasArtwork || proofLoading || importing || testingCheckout} onClick={prepareProof}>{proofLoading ? "Preparing Print Preview..." : "Prepare Final Artwork"}</button>
             {proofCurrent && proof && <><p className="note">Full-resolution artwork prepared. Review the workspace and product preview above before confirming.</p>{mousePadCheckout && <img src={proof.url} alt="Final print artwork" style={{width:"100%",height:"auto",border:"1px solid #d7d0c8"}}/>}</>}
             <label className="approval-label">
               <input type="checkbox" checked={approved} disabled={!proofCurrent || proofLoading || testingCheckout || importing} onChange={e => setApproval(e.target.checked && proofCurrent && proof ? { objects, background, owner: accountEmail, blob: proof.blob } : null)} />
-              <span>I confirm the selected product option, {shirtPhoto ? "shirt color" : "printed background"} and artwork for this draft.</span>
+              <span>I confirm the selected product option, {fabricProduct ? "fabric color" : "printed background"} and artwork for this draft.</span>
             </label>
             <p className="note">Changes to your design require a new confirmation.</p>
             {approved && <p className="success" role="status">Design confirmed.</p>}
