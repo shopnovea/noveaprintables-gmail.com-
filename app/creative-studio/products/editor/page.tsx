@@ -167,7 +167,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const showReference = !!product.referenceImage && !ornament && !keyring && catalog.filter(p=>p.name===product.name).length===1;
 
   const quantityMatch = product.option.match(/(\d+)\s*(?:pcs?|pieces?)/i);
-  const included = /puzzle/i.test(product.name) ? `One puzzle (${product.option.split(" ")[0]} pieces)` : /set of 4|corkwood coaster set/i.test(product.name) ? "4 coasters" : quantityMatch ? `${quantityMatch[1]} item(s)` : "Quantity to be confirmed before purchase";
+  const included = product.id === "71923" ? "One mouse pad" : /puzzle/i.test(product.name) ? `One puzzle (${product.option.split(" ")[0]} pieces)` : /set of 4|corkwood coaster set/i.test(product.name) ? "4 coasters" : quantityMatch ? `${quantityMatch[1]} item(s)` : "Quantity to be confirmed before purchase";
   const displayName = product.name === "Kiss-Cut Stickers" ? "Personalized Stickers" : product.name;
   const defaultTitle="My "+product.name;
   const [objects, setObjects] = useState<DesignObject[]>([]);
@@ -184,7 +184,8 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
   const [message, setMessage] = useState("");
-  const testingCheckout = false;
+  const mousePadCheckout = product.id === "71923" && PRINT_WIDTH === 2925 && PRINT_HEIGHT === 2502;
+  const [testingCheckout, setTestingCheckout] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
   const checkoutLock = useRef(false);
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
@@ -912,6 +913,66 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
     } finally { setProofLoading(false); }
   }
 
+  async function startCheckout() {
+    if (!mousePadCheckout || testingCheckout || checkoutLock.current || saveLock.current || importing) return;
+    if (!approved || !approval || !proofCurrent) { setCheckoutError("Please confirm your finished design first."); return; }
+    if (!objects.some(obj => obj.type === "photo" ? !!obj.src : !!obj.text?.trim())) {
+      setCheckoutError("Please add artwork or text before checkout.");
+      return;
+    }
+    if (!accountEmail) {
+      setCheckoutError("Please sign in through My Designs before checkout.");
+      return;
+    }
+    checkoutLock.current = true;
+    setTestingCheckout(true);
+    setCheckoutError("");
+    try {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !session?.access_token || session.user.id !== accountId || session.user.email !== accountEmail) {
+        throw new Error("Please sign in through My Designs and try again.");
+      }
+      const authorization = `Bearer ${session.access_token}`;
+      const blob = approval.blob;
+      if (blob.size > 4 * 1024 * 1024) {
+        throw new Error("Artwork exceeds the 4 MB upload limit. Try a simpler image.");
+      }
+      const form = new FormData();
+      form.append("artwork", blob, "mouse-pad.png");
+      form.append("productType", "mouse-pad");
+      const upload = await fetch("/api/artwork-upload", {
+        method: "POST",
+        headers: { Authorization: authorization },
+        body: form,
+        cache: "no-store",
+      });
+      const saved = await upload.json();
+      if (!upload.ok || saved.success !== true || saved.productType !== "mouse-pad" || typeof saved.testMode !== "boolean" || typeof saved.artworkId !== "string" || typeof saved.artworkHash !== "string" || !/^[0-9a-f]{64}$/.test(saved.artworkHash)) {
+        throw new Error(saved.error || "Unable to save artwork.");
+      }
+      const response = await fetch("/api/mouse-pad-test-checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: authorization },
+        body: JSON.stringify({ artworkId: saved.artworkId, artworkHash: saved.artworkHash, designApproved: true, approvalVersion: "1" }),
+        cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok || data.success !== true || data.testMode !== saved.testMode || typeof data.url !== "string") {
+        throw new Error(data.error || "Checkout failed.");
+      }
+      const url = new URL(data.url);
+      if (url.protocol !== "https:" || url.hostname !== "checkout.stripe.com") {
+        throw new Error("Unexpected checkout URL.");
+      }
+      window.location.assign(url.href);
+    } catch (err) {
+      setCheckoutError(err instanceof Error ? err.message : "Checkout failed.");
+    } finally {
+      checkoutLock.current = false;
+      setTestingCheckout(false);
+    }
+  }
+
   async function downloadDesign() {
     setExporting(true);
     setError("");
@@ -1573,7 +1634,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             <p>Current design surface: {product.position}</p>
             <p>Artwork: {PRINT_WIDTH} × {PRINT_HEIGHT} pixels</p>
             {/sticker/i.test(product.name) && <p>Kiss-cut sticker: peels from a backing sheet. The final cut line and transparent areas require supplier confirmation.</p>}
-            <p>Price and shipping: pending verification.</p>
+            <p>{mousePadCheckout ? "$14.99 — Free US shipping" : "Price and shipping: pending verification."}</p>
             <h3>Live Personalized Preview</h3>
             <div style={{margin:"16px auto",maxWidth: shirtPhoto ? 520 : /sticker|keychain|keyring/i.test(product.name)?200:/coaster|magnet|ornament/i.test(product.name)?240:340}}>
               {livePreview && shirtPhoto ? <ShirtPreview name={product.name} option={product.option} artwork={proofCurrent && proof ? proof.url : livePreview} ratio={RATIO}/> : livePreview ? <svg viewBox={`0 0 120 ${ornament || keyring ? 160 : 120}`} role="img" aria-label={`Illustrative ${shape} ${displayName} with your artwork`} style={{width:"100%",display:"block"}}>
@@ -1595,7 +1656,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             <h2>Confirm Your Design</h2>
             <p>Review your workspace, selected option, {shirtPhoto ? "shirt color" : "printed background"} and personalized preview. Prepare the full-resolution artwork before confirming.</p>
             <button className="primary" disabled={!hasArtwork || proofLoading || importing || testingCheckout} onClick={prepareProof}>{proofLoading ? "Preparing Print Preview..." : "Prepare Final Artwork"}</button>
-            {proofCurrent && proof && <p className="note">Full-resolution artwork prepared. Review the workspace and product preview above before confirming.</p>}
+            {proofCurrent && proof && <><p className="note">Full-resolution artwork prepared. Review the workspace and product preview above before confirming.</p>{mousePadCheckout && <img src={proof.url} alt="Final print artwork" style={{width:"100%",height:"auto",border:"1px solid #d7d0c8"}}/>}</>}
             <label className="approval-label">
               <input type="checkbox" checked={approved} disabled={!proofCurrent || proofLoading || testingCheckout || importing} onChange={e => setApproval(e.target.checked && proofCurrent && proof ? { objects, background, owner: accountEmail, blob: proof.blob } : null)} />
               <span>I confirm the selected product option, {shirtPhoto ? "shirt color" : "printed background"} and artwork for this draft.</span>
@@ -1603,7 +1664,13 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             <p className="note">Changes to your design require a new confirmation.</p>
             {approved && <p className="success" role="status">Design confirmed.</p>}
           </section>
-          <p className="note">Design preview only. Purchasing is not enabled in this editor.</p>
+          {mousePadCheckout ? <>
+            <p className="note"><strong>$14.99 — Free US shipping</strong></p>
+            <p className="note">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized mouse pad."}</p>
+            <p className="note"><a href="/my-designs" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account"}</a></p>
+            <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved} onClick={startCheckout}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
+            <p className="note">Download or save your design before leaving. Payment is processed by Stripe. Orders are reviewed before manufacturing.</p>
+          </> : <p className="note">Design preview only. Purchasing is not enabled for this product.</p>}
           {checkoutError && <p className="error" role="alert">{checkoutError}</p>}
         </section>
       </div>
