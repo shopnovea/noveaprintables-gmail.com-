@@ -54,28 +54,30 @@ export async function GET(request: Request) {
       if (!Number.isSafeInteger(b) || !Number.isSafeInteger(p) || b <= 0 || p <= 0 || !catalog.some(x => x.id === b && targets.some(t => matches(x,t)))) return NextResponse.json({ error: "Unsupported selection" }, { status: 400, headers });
       return NextResponse.json({ readOnly: true, ...await details(b,p) }, { headers });
     }
-    const results = [];
-    for (const t of targets) {
-      const found = catalog.filter(b => matches(b,t));
-      const allMatches = found.map(({id,title,brand,model}) => ({id,title,brand,model}));
-      if (t.selected) {
-        const [b,p] = t.selected;
-        const blueprint = found.find(x => x.id === b);
-        results.push({ product: t.name, allMatches, selected: blueprint ? { title: blueprint.title, ...await details(b,p) } : null, error: blueprint ? null : "Selected blueprint no longer found" });
-      } else {
-        const candidates = [];
-        for (const b of found.slice(0, 4)) {
-          try {
-            const providers = await printifyRequest<Provider[]>(`/catalog/blueprints/${b.id}/print_providers.json`);
-            candidates.push({ id: b.id, title: b.title, providers });
-          } catch (err) {
-            candidates.push({ id: b.id, title: b.title, error: String(err) });
-          }
+    // Batch discovery: keep previously retrieved specifications, and discover
+    // providers for additional printable styles without creating products.
+    const groups = [
+      { product: "Home Coasters", ids: [480, 510, 1523, 1667, 2764] },
+      { product: "Keychains", ids: [674, 790, 2673, 2716, 2738, 5341] },
+      { product: "Ornaments", ids: [531, 537, 697, 813, 1310, 1362, 1600] },
+      { product: "Tote Bags", ids: [5100, 5101, 5108] },
+    ];
+    const jobs = groups.flatMap(g => g.ids.map(id => ({ product: g.product, id })));
+    const results: unknown[] = [];
+    for (let i = 0; i < jobs.length; i += 4) {
+      const batch = await Promise.all(jobs.slice(i, i + 4).map(async job => {
+        const blueprint = catalog.find(b => b.id === job.id);
+        if (!blueprint) return { ...job, error: "Blueprint not found" };
+        try {
+          const providers = await printifyRequest<Provider[]>(`/catalog/blueprints/${job.id}/print_providers.json`);
+          return { ...job, title: blueprint.title, providers };
+        } catch (err) {
+          return { ...job, title: blueprint.title, error: String(err) };
         }
-        results.push({ product: t.name, allMatches, candidates, totalMatches: found.length, providerLookupLimited: found.length > 4 });
-      }
+      }));
+      results.push(...batch);
     }
-    return NextResponse.json({ readOnly: true, results, note: "Catalog variant and shipping data do not guarantee current manufacturing cost, stock or final order shipping. New categories require supplier selection." }, { headers });
+    return NextResponse.json({ readOnly: true, catalogVersion: "additional-options-1", results, note: "Provider discovery only. Variant dimensions, costs, stock and shipping must be verified before activation." }, { headers });
   } catch {
     return NextResponse.json({ error: "Catalog lookup failed." }, { status: 502, headers });
   }
