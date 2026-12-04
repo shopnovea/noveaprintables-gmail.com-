@@ -205,3 +205,67 @@ export async function createPrintifyOrder(
 
   return result;
 }
+
+type PrintifyOrderDetails = {
+  id: string;
+  external_id: string;
+  status: string;
+};
+
+export async function authorizePrintifyProduction(
+  order: ApprovedOrder
+): Promise<void> {
+
+  if (getFulfillmentMode() !== "manual") {
+    throw new Error(
+      "Manual fulfillment is not enabled."
+    );
+  }
+
+  if (
+    order.is_test !== false ||
+    order.status !== "paid" ||
+    order.fulfillment_status !== "authorizing" ||
+    !order.fulfillment_approved_at ||
+    !order.design_approved_at ||
+    order.artwork_transfer_status !== "uploaded" ||
+    !order.printify_artwork_id ||
+    !order.printify_order_id ||
+    order.printify_external_id !== order.id
+  ) {
+    throw new Error(
+      "Order is not eligible for production."
+    );
+  }
+
+  const { shopId } = getPrintifyConfig();
+
+  const printifyOrderId = encodeURIComponent(
+    order.printify_order_id
+  );
+
+  const existing =
+    await printifyRequest<PrintifyOrderDetails>(
+      `/shops/${shopId}/orders/${printifyOrderId}.json`
+    );
+
+  if (
+    existing.id !== order.printify_order_id ||
+    existing.external_id !== order.id
+  ) {
+    throw new Error(
+      "Printify order identity does not match."
+    );
+  }
+
+  if (existing.status !== "on-hold") {
+    throw new Error(
+      "Printify order requires manual status review."
+    );
+  }
+
+  await printifyRequest<unknown>(
+    `/shops/${shopId}/orders/${printifyOrderId}/send_to_production.json`,
+    "POST"
+  );
+}
