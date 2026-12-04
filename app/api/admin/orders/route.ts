@@ -1,7 +1,11 @@
-
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { getFulfillmentMode } from "../../../../lib/keepsake-config";
+
+import {
+  getFulfillmentMode,
+  getKeepsakeProduct,
+  verifyFulfillmentCost,
+} from "../../../../lib/keepsake-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,17 +28,18 @@ export async function GET(request: Request) {
       .toLowerCase();
 
     if (!url || !anonKey || !serviceKey || !owner) {
-      return reply(
-        { error: "Order management is not configured." },
-        503
-      );
+      return reply({
+        error: "Order management is not configured.",
+      }, 503);
     }
 
     const authorization =
       request.headers.get("authorization") || "";
 
     if (!authorization.startsWith("Bearer ")) {
-      return reply({ error: "Please sign in." }, 401);
+      return reply({
+        error: "Please sign in.",
+      }, 401);
     }
 
     const authClient = createClient(url, anonKey, {
@@ -56,7 +61,9 @@ export async function GET(request: Request) {
       !user?.email_confirmed_at ||
       user.email?.trim().toLowerCase() !== owner
     ) {
-      return reply({ error: "Access denied." }, 403);
+      return reply({
+        error: "Access denied.",
+      }, 403);
     }
 
     const admin = createClient(url, serviceKey, {
@@ -83,6 +90,7 @@ export async function GET(request: Request) {
           created_at,
           updated_at,
           design_approved_at,
+          approved_artwork_hash,
           artwork_path,
           fulfillment_status,
           fulfillment_approved_at,
@@ -97,14 +105,26 @@ export async function GET(request: Request) {
           printify_artwork_id,
           printify_external_id,
           printify_order_id,
+          printify_product_id,
+          printify_blueprint_id,
+          printify_provider_id,
+          printify_variant_id,
+          product_creation_status,
+          product_creation_started_at,
+          product_creation_error,
+          printify_shipping_method,
+          printify_production_cost_cents,
+          printify_shipping_cost_cents,
+          printify_tax_cents,
+          printify_total_cost_cents,
           production_authorized_at,
           production_authorization_started_at,
           printify_status,
-tracking_synced_at,
-tracking_sync_error,
-printify_shipments,
-printify_fulfilled_at,
-printify_production_at,
+          tracking_synced_at,
+          tracking_sync_error,
+          printify_shipments,
+          printify_fulfilled_at,
+          printify_production_at,
           tracking_number,
           tracking_url,
           shipping_carrier,
@@ -173,26 +193,165 @@ printify_production_at,
             value.trim().length > 0
         );
 
+      // =====================================
+      // UNIVERSAL PRODUCT CONFIGURATION
+      // =====================================
+
+      let maxFulfillmentCostCents: number | null =
+        null;
+
+      let productConfigurationValid = false;
+
+      try {
+        const product = getKeepsakeProduct(
+          order.product_type
+        );
+
+        maxFulfillmentCostCents =
+          product.maxFulfillmentCostCents;
+
+        productConfigurationValid =
+          order.printify_blueprint_id ===
+            product.blueprintId &&
+          order.printify_provider_id ===
+            product.providerId &&
+          order.printify_variant_id ===
+            product.variantId &&
+          order.quantity === product.quantity &&
+          order.currency === product.currency &&
+          order.amount_paid_cents ===
+            product.priceCents +
+            product.shippingCents;
+
+      } catch {
+        productConfigurationValid = false;
+      }
+
+      // =====================================
+      // VERIFIED FULFILLMENT COSTS
+      // =====================================
+
+      let costsVerified = false;
+      let withinCostLimit = false;
+
+      const productionCost =
+        order.printify_production_cost_cents;
+
+      const shippingCost =
+        order.printify_shipping_cost_cents;
+
+      const taxCost =
+        order.printify_tax_cents;
+
+      const totalCost =
+        order.printify_total_cost_cents;
+
+      if (
+        typeof productionCost === "number" &&
+        Number.isSafeInteger(productionCost) &&
+        productionCost > 0 &&
+        typeof shippingCost === "number" &&
+        Number.isSafeInteger(shippingCost) &&
+        shippingCost >= 0 &&
+        typeof taxCost === "number" &&
+        Number.isSafeInteger(taxCost) &&
+        taxCost >= 0 &&
+        typeof totalCost === "number" &&
+        Number.isSafeInteger(totalCost) &&
+        totalCost ===
+          productionCost + shippingCost + taxCost &&
+        [1, 2, 3, 4].includes(
+          order.printify_shipping_method
+        ) &&
+        Boolean(order.printify_order_id) &&
+        Boolean(order.printify_product_id) &&
+        order.product_creation_status === "created"
+      ) {
+        costsVerified = true;
+
+        try {
+          verifyFulfillmentCost(
+            order.product_type,
+            productionCost,
+            shippingCost,
+            taxCost
+          );
+
+          withinCostLimit = true;
+
+        } catch {
+          withinCostLimit = false;
+        }
+      }
+
+      // =====================================
+      // ESTIMATED PROFIT
+      // =====================================
+
+      let estimatedStripeFeeCents: number | null =
+        null;
+
+      let estimatedProfitCents: number | null =
+        null;
+
+      if (
+        costsVerified &&
+        typeof totalCost === "number" &&
+        typeof order.amount_paid_cents === "number" &&
+        Number.isSafeInteger(order.amount_paid_cents) &&
+        order.amount_paid_cents > 0 &&
+        order.currency === "usd"
+      ) {
+        estimatedStripeFeeCents =
+          Math.round(
+            order.amount_paid_cents * 0.029
+          ) + 30;
+
+        estimatedProfitCents =
+          order.amount_paid_cents -
+          totalCost -
+          estimatedStripeFeeCents;
+      }
+
+      // =====================================
+      // ORDER ELIGIBILITY
+      // =====================================
+
       const eligibleLiveOrder =
         order.is_test === false &&
         order.status === "paid" &&
         Number(order.amount_paid_cents) > 0 &&
+        productConfigurationValid &&
         Boolean(order.design_approved_at) &&
         Boolean(order.fulfillment_approved_at) &&
-        Boolean(order.artwork_path?.startsWith("live/")) &&
+        Boolean(order.approved_artwork_hash) &&
+        Boolean(
+          order.artwork_path?.startsWith("live/")
+        ) &&
         shippingComplete;
 
       const canTransferArtwork =
-        fulfillmentMode !== "disabled" &&
+        fulfillmentMode === "manual" &&
         eligibleLiveOrder &&
         order.fulfillment_status === "not_submitted" &&
         order.artwork_transfer_status === "not_uploaded" &&
         !order.printify_artwork_id &&
         !order.printify_order_id;
 
+      const productCreationAvailable =
+        (
+          order.product_creation_status === "not_created" &&
+          !order.printify_product_id
+        ) ||
+        (
+          order.product_creation_status === "created" &&
+          Boolean(order.printify_product_id)
+        );
+
       const canCreatePrintifyOrder =
         fulfillmentMode === "manual" &&
         eligibleLiveOrder &&
+        productCreationAvailable &&
         order.fulfillment_status === "not_submitted" &&
         order.artwork_transfer_status === "uploaded" &&
         Boolean(order.artwork_transferred_at) &&
@@ -203,19 +362,48 @@ printify_production_at,
       const canAuthorizeProduction =
         fulfillmentMode === "manual" &&
         eligibleLiveOrder &&
+        costsVerified &&
+        withinCostLimit &&
         order.fulfillment_status === "created" &&
+        order.product_creation_status === "created" &&
+        Boolean(order.printify_product_id) &&
         order.artwork_transfer_status === "uploaded" &&
         Boolean(order.artwork_transferred_at) &&
         Boolean(order.printify_artwork_id) &&
         Boolean(order.printify_order_id) &&
         order.printify_external_id === order.id &&
         !order.production_authorized_at &&
+        !order.production_authorization_started_at &&
         !order.fulfillment_submitted_at;
+
+      const shippingNames: Record<number, string> = {
+        1: "Standard",
+        2: "Priority",
+        3: "Express",
+        4: "Economy",
+      };
 
       return {
         ...order,
+
         shipping: address,
         shippingComplete,
+
+        productConfigurationValid,
+
+        maxFulfillmentCostCents,
+
+        costsVerified,
+        withinCostLimit,
+
+        estimatedStripeFeeCents,
+        estimatedProfitCents,
+
+        shippingMethodName:
+          shippingNames[
+            order.printify_shipping_method
+          ] || null,
+
         canTransferArtwork,
         canCreatePrintifyOrder,
         canAuthorizeProduction,
@@ -231,11 +419,13 @@ printify_production_at,
     });
 
   } catch (error) {
-    console.error("Admin order retrieval failed:", error);
-
-    return reply(
-      { error: "Unable to retrieve orders." },
-      500
+    console.error(
+      "Admin order retrieval failed:",
+      error
     );
+
+    return reply({
+      error: "Unable to retrieve orders.",
+    }, 500);
   }
 }
