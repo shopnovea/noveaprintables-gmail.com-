@@ -23,6 +23,9 @@ const products = [
     icon: "🖱️",
     description: "Bring your creativity to your workspace.",
     color: "#BFD3E3",
+    href: "/creative-studio/products/mouse-pad",
+    price: "$14.99",
+    shipping: "Free US Shipping",
   },
   {
     name: "Puzzles",
@@ -82,7 +85,7 @@ export default function ProductsPage() {
         </p>
 
         <p style={{ fontSize: 14, color: "#74665E" }}>
-          Coming soon to NOVÉA Creative Studio
+          Create, personalize and preview your own unique products.
         </p>
       </section>
 
@@ -102,7 +105,7 @@ export default function ProductsPage() {
               borderRadius: 16,
               padding: "30px 20px",
               textAlign: "center",
-              minHeight: 220,
+              minHeight: 280,
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
@@ -121,16 +124,54 @@ export default function ProductsPage() {
               {product.description}
             </p>
 
-            <span
-              style={{
-                fontSize: 12,
-                background: "#FFFFFF",
-                padding: "7px 15px",
-                borderRadius: 20,
-              }}
-            >
-              Coming Soon
-            </span>
+            {product.href ? (
+              <>
+                <p
+                  style={{
+                    fontSize: 22,
+                    fontWeight: 700,
+                    margin: "8px 0 4px",
+                  }}
+                >
+                  {product.price}
+                </p>
+
+                <p
+                  style={{
+                    fontSize: 13,
+                    margin: "0 0 16px",
+                  }}
+                >
+                  {product.shipping}
+                </p>
+
+                <Link
+                  href={product.href}
+                  style={{
+                    background: "#FFFFFF",
+                    color: "#403A36",
+                    padding: "12px 18px",
+                    borderRadius: 24,
+                    textDecoration: "none",
+                    fontSize: 14,
+                    fontWeight: 600,
+                  }}
+                >
+                  Customize Your Mouse Pad
+                </Link>
+              </>
+            ) : (
+              <span
+                style={{
+                  fontSize: 12,
+                  background: "#FFFFFF",
+                  padding: "7px 15px",
+                  borderRadius: 20,
+                }}
+              >
+                Coming Soon
+              </span>
+            )}
           </div>
         ))}
       </div>
