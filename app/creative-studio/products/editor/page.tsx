@@ -182,21 +182,21 @@ function toteColors(option:string) {
   return {body:colors[found[0]] || colors.Natural, handles:colors[found[1] || found[0]] || colors.Natural};
 }
 function TotePreview({name,option,artwork,ratio}:{name:string;option:string;artwork:string;ratio:number}) {
-  const medium = /medium/i.test(name), large = /large/i.test(name), standard = /tote bag/i.test(name);
-  const bodyPath = medium ? "M28 142 H272 L253 278 Q150 295 47 278 Z" : large ? "M14 104 H286 L268 319 Q150 334 32 319 Z" : standard ? "M48 115 H252 L244 310 Q150 318 56 310 Z" : "M36 115 H264 L253 310 Q150 324 47 310 Z";
-  const handlePath = medium ? "M88 154 V80 C88 20 212 20 212 80 V154" : large ? "M76 118 V58 C76 2 224 2 224 58 V118" : "M88 132 V66 C88 6 212 6 212 66 V132";
+  const medium = /medium/i.test(name), large = /large/i.test(name), panel = medium || large;
   const {body,handles}=toteColors(option);
+  const left=medium?70:large?42:48, right=300-left, top=medium?120:105, bottom=medium?305:320;
+  const printWidth=panel?right-left-42:right-left-24;
+  const printHeight=Math.min(printWidth/ratio,panel?85:bottom-top-35);
+  const actualWidth=printHeight*ratio;
+  const printY=panel?top+30:top+18;
   return <div style={{maxWidth:380,margin:"auto"}}>
-    <div style={{position:"relative",aspectRatio:"300 / 340"}}>
-      <svg viewBox="0 0 300 340" style={{width:"100%",height:"100%"}} role="img" aria-label="Illustrative tote bag">
-        <path d={handlePath} fill="none" stroke="#777" strokeWidth="17"/>
-        <path d={handlePath} fill="none" stroke={handles} strokeWidth="14"/>
-        <path d={bodyPath} fill={body} stroke="#888" strokeWidth="1.5"/>
-        
-      </svg>
-      <img src={artwork} alt="Your artwork on the tote bag" style={{position:"absolute",left:"50%",top:medium?"50%":large?"72%":"63%",width:medium?"64%":large?"66%":"58%",maxHeight:medium?"22%":large?"40%":"49%",aspectRatio:ratio,objectFit:"contain",transform:"translate(-50%,-50%)",pointerEvents:"none"}}/>
-    </div>
-    <p className="note">Illustrative tote preview with approximate fabric color and print placement; not a supplier mockup.</p>
+    <svg viewBox="0 0 300 340" style={{width:"100%",display:"block"}} role="img" aria-label="Illustrative tote bag with artwork">
+      <path d={`M${left+20} ${top+10} V75 C${left+20} 8 ${right-20} 8 ${right-20} 75 V${top+10}`} fill="none" stroke={handles} strokeWidth="12"/>
+      <path d={`M${left} ${top} H${right} L${right-5} ${bottom} H${left+5} Z`} fill={body} stroke="#888" strokeWidth="1.5"/>
+      {panel && <><path d={`M${left+5} ${bottom-30} H${right-5} V${bottom} H${left+5} Z`} fill={handles}/><path d={`M${left+20} ${top} V${bottom-20} M${right-20} ${top} V${bottom-20}`} stroke={handles} strokeWidth="12"/><path d={`M${left+27} ${top+25} H${right-27} V${top+25+printHeight+10} H${left+27} Z`} fill={body} stroke="#8b8273" strokeWidth="1"/><path d={`M${left+27} ${top+25} H${right-27}`} stroke={handles} strokeWidth="5"/></>}
+      <image href={artwork} x={(300-actualWidth)/2} y={printY} width={actualWidth} height={printHeight} preserveAspectRatio="none"/>
+    </svg>
+    <p className="note">Illustrative tote preview. Artwork follows the printable area; pocket, fabric and placement are approximate, not a verified supplier mockup.</p>
   </div>;
 }
 function ProductEditor({product}:{product:typeof catalog[number]}) {
@@ -1686,7 +1686,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             <p>{displayPriceText}</p>
             <h3>Live Personalized Preview</h3>
             <div style={{margin:"16px auto",maxWidth: fabricProduct ? 520 : /sticker|keychain|keyring/i.test(product.name)?200:/coaster|magnet|ornament/i.test(product.name)?240:340}}>
-              {livePreview && shirtPhoto ? <ShirtPreview name={product.name} option={product.option} artwork={proofCurrent && proof ? proof.url : livePreview} ratio={RATIO}/> : livePreview && isTote ? <TotePreview name={product.name} option={product.option} artwork={proofCurrent && proof ? proof.url : livePreview} ratio={RATIO}/> : livePreview ? <svg viewBox={`0 0 120 ${ornament || keyring ? 160 : 120}`} role="img" aria-label={`Illustrative ${shape} ${displayName} with your artwork`} style={{width:"100%",display:"block"}}>
+              {livePreview && shirtPhoto ? <ShirtPreview name={product.name} option={product.option} artwork={proofCurrent && proof ? proof.url : livePreview} ratio={RATIO}/> : livePreview && isTote ? <TotePreview name={product.name} option={product.option} artwork={livePreview} ratio={RATIO}/> : livePreview ? <svg viewBox={`0 0 120 ${ornament || keyring ? 160 : 120}`} role="img" aria-label={`Illustrative ${shape} ${displayName} with your artwork`} style={{width:"100%",display:"block"}}>
                 <defs><clipPath id="product-outline"><path d={outline}/></clipPath></defs>
                 {ornament && <path d="M60 57 C59 40 40 30 43 15 C47 -1 76 4 76 22 C76 35 63 43 60 57" fill="none" stroke="#a58a50" strokeWidth="2.5"/>}
                 {keyring && <><circle cx="60" cy="20" r="15" fill="none" stroke="#92979a" strokeWidth="4"/><circle cx="60" cy="42" r="7" fill="none" stroke="#92979a" strokeWidth="3"/></>}
