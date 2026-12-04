@@ -184,6 +184,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const fileRef = useRef<HTMLInputElement>(null);
   const nextId = useRef(1);
   const drag = useRef<DragState | null>(null);
+  const draggedLayer = useRef<number | null>(null);
   const imageUrls = useRef<string[]>([]);
 
   const active = objects.find(
@@ -1432,32 +1433,16 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
 
             <div className="tool-content">
               <p className="layer-note">
-                Front to back. Select any object below,
-                even if another object covers it.
+                Front to back. Drag rows or use the arrows to reorder. Click a layer to select it.
               </p>
 
-              {[...objects].reverse().map((obj) => (
-                <button
-                  key={obj.id}
-                  className={`layer-row ${
-                    selected === obj.id
-                      ? "selected"
-                      : ""
-                  }`}
-                  onClick={() => selectObject(obj.id)}
-                >
-                  {obj.type === "photo"
-                    ? `Photo ${
-                        objects
-                          .filter(
-                            (item) => item.type === "photo"
-                          )
-                          .findIndex(
-                            (item) => item.id === obj.id
-                          ) + 1
-                      }`
-                    : obj.text || "Empty text"}
-                </button>
+              {[...objects].reverse().map((obj, index) => (
+                <div key={obj.id} draggable onDragStart={e => { draggedLayer.current = obj.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(obj.id)); }} onDragEnd={() => { draggedLayer.current = null; }} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const id = draggedLayer.current; draggedLayer.current = null; if (id === null || id === obj.id) return; setObjects(prev => { const from = prev.findIndex(o => o.id === id); const to = prev.findIndex(o => o.id === obj.id); if (from < 0 || to < 0) return prev; const next = [...prev]; const [item] = next.splice(from, 1); next.splice(to, 0, item); return next; }); setSelected(id); }} style={{display:"flex", gap:6, alignItems:"center", marginBottom:6}}>
+                  <span title="Drag to reorder" style={{cursor:"grab"}}>☰</span>
+                  <button className={`layer-row ${selected === obj.id ? "selected" : ""}`} style={{flex:1, minWidth:0, overflowWrap:"anywhere", margin:0}} onClick={() => selectObject(obj.id)}>{obj.type === "photo" ? `Photo ${objects.filter(o => o.type === "photo").findIndex(o => o.id === obj.id)+1}` : obj.text || "Empty text"}</button>
+                  <button aria-label="Move layer forward" disabled={index===0} onClick={() => {setSelected(obj.id); moveLayer(obj.id,1);}}>↑</button>
+                  <button aria-label="Move layer backward" disabled={index===objects.length-1} onClick={() => {setSelected(obj.id); moveLayer(obj.id,-1);}}>↓</button>
+                </div>
               ))}
 
               {objects.length === 0 && (
