@@ -56,19 +56,22 @@ export async function GET(request: Request) {
       const [specifications, productInfo] = await Promise.all([details(b,p), printifyRequest<unknown>(`/catalog/blueprints/${b}.json`)]);
       return NextResponse.json({ readOnly: true, ...specifications, productInfo }, { headers });
     }
-    const shirts = catalog.filter(b => b.id === 6 || b.id === 12 || (/v[\s-]*neck/i.test(b.title) && /t.?shirt|\btee\b/i.test(b.title) && !/long.sleeve|tie.dye|youth|kids/i.test(b.title)));
-    const results = await Promise.all(shirts.map(async b => {
-      const [info, providers] = await Promise.allSettled([
-        printifyRequest<unknown>(`/catalog/blueprints/${b.id}.json`),
-        printifyRequest<Provider[]>(`/catalog/blueprints/${b.id}/print_providers.json`),
+    const selections = [
+      { blueprintId: 6, providerId: 29, name: "Classic Crew Neck" },
+      { blueprintId: 12, providerId: 29, name: "Premium Crew Neck" },
+      { blueprintId: 48, providerId: 29, name: "Premium V-Neck" },
+      { blueprintId: 972, providerId: 39, name: "Classic Women's V-Neck" },
+    ];
+    const results = [];
+    for (const selection of selections) {
+      const [specifications, info] = await Promise.all([
+        details(selection.blueprintId, selection.providerId),
+        printifyRequest<unknown>(`/catalog/blueprints/${selection.blueprintId}.json`),
       ]);
-      return { ...b, productInfo: info.status === "fulfilled" ? info.value : null,
-        providers: providers.status === "fulfilled" ? providers.value : null,
-        infoError: info.status === "rejected" ? String(info.reason) : null,
-        providersError: providers.status === "rejected" ? String(providers.reason) : null };
-    }));
-    return NextResponse.json({ readOnly: true, catalogVersion: "tshirt-discovery-2", results,
-      note: "Provider selection, variant specifications, manufacturing costs and stock require separate verification." }, { headers });
+      results.push({ ...selection, ...specifications, productInfo: info });
+    }
+    return NextResponse.json({ readOnly: true, catalogVersion: "tshirt-specifications-1", results,
+      note: "Manufacturing costs and current stock require separate verification." }, { headers });
   } catch {
     return NextResponse.json({ error: "Catalog lookup failed." }, { status: 502, headers });
   }
