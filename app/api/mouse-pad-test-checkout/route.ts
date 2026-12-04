@@ -1,7 +1,7 @@
 
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
-import { GET as shippingLookup } from "../keepsake-shipping/route";
+import { getMousePadShippingQuote } from "../../../lib/keepsake-shipping";
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
@@ -286,22 +286,13 @@ export async function POST(request: Request) {
     }
     let shippingCents: number = config.shippingCents;
     if (shippingMethod === "standard") {
-      // The current shipping lookup is owner-only. Permit live owner
-      // verification until the public server-side quote helper is deployed.
-      if (!ownerEmail || user.email.trim().toLowerCase() !== ownerEmail) {
-        return NextResponse.json({ error: "Standard shipping is not yet available for this account." }, { status: 409 });
-      }
       if (!secretKey.startsWith(testMode ? "sk_test_" : "sk_live_")) {
         return NextResponse.json({ error: "Payment environment could not be verified." }, { status: 503 });
       }
-      const quote = await shippingLookup(new Request(
-        "https://noveaodelis.com/api/keepsake-shipping?productType=mouse-pad&variant=71923",
-        { headers: { authorization } }
-      ));
-      const rates = await quote.json();
+      const rates = await getMousePadShippingQuote();
       const economy = Array.isArray(rates.options) && rates.options.find((r: { method: string }) => r.method === "economy");
       const standard = Array.isArray(rates.options) && rates.options.find((r: { method: string }) => r.method === "standard");
-      if (!quote.ok || rates.variantId !== config.variantId || rates.currency !== "usd" || rates.country !== "US" || rates.quantity !== 1 || !economy || !standard || economy.supplierCents !== 499 || standard.supplierCents !== 619 || economy.included !== true || standard.proposedUpgradeCents !== 120 || config.shippingCents !== 0) {
+      if (rates.variantId !== config.variantId || rates.currency !== "usd" || rates.country !== "US" || rates.quantity !== 1 || !economy || !standard || economy.supplierCents !== 499 || standard.supplierCents !== 619 || economy.included !== true || standard.proposedUpgradeCents !== 120 || config.shippingCents !== 0) {
         return NextResponse.json({ error: "Shipping rates changed or could not be verified. Please try again later." }, { status: 409 });
       }
       shippingCents = 120;
