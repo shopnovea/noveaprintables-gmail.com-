@@ -22,14 +22,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Temporary launch safeguard.
-    if (orderMode === "live") {
-      return NextResponse.json(
-        { error: "Live keepsake ordering is not open yet." },
-        { status: 503 }
-      );
-    }
-
     const testMode = orderMode === "test";
 
     const ownerEmail = process.env.KEEPSAKE_OWNER_EMAIL
@@ -129,8 +121,6 @@ export async function POST(request: Request) {
 
     const formData = await request.formData();
 
-    // Default preserves compatibility with
-    // the existing mouse pad customizer.
     const requestedProduct =
       formData.get("productType") ?? "mouse-pad";
 
