@@ -46,6 +46,8 @@ type Order = {
   artwork_transfer_error: string | null;
   printify_artwork_id: string | null;
   canTransferArtwork: boolean;
+  canCreatePrintifyOrder: boolean;
+  fulfillment_error: string | null;
   printify_order_id: string | null;
   tracking_number: string | null;
   shipping_carrier: string | null;
@@ -117,8 +119,36 @@ export default function AdminPage() {
   const [transferring, setTransferring] = useState<string | null>(null);
   const [transferMessage, setTransferMessage] = useState<{ orderId: string; message: string; error: boolean } | null>(null);
 
+  const [creating, setCreating] = useState<string | null>(null);
+  const [creationMessage, setCreationMessage] = useState<{ orderId: string; message: string; error: boolean } | null>(null);
+
+  async function createOrder(order: Order) {
+    if (creating || transferring || approving || ordersLoading || order.is_test || !order.canCreatePrintifyOrder || fulfillmentMode !== "manual") return;
+    if (!window.confirm("Create this live order in Printify? Customer artwork and shipping details will be sent to Printify. Proceed only if manual order submission is enabled in Printify. This action does not explicitly request production.")) return;
+    setCreating(order.id);
+    setCreationMessage(null);
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) throw new Error("Please sign in to your owner account.");
+      const response = await fetch("/api/admin/create-printify-order", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${data.session.access_token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: order.id, confirmed: true }),
+        cache: "no-store",
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "Order creation could not be confirmed.");
+      setCreationMessage({ orderId: order.id, message: "Printify order recorded. Review its status in Printify before authorizing production.", error: false });
+    } catch (err) {
+      setCreationMessage({ orderId: order.id, message: (err instanceof Error ? err.message : "Order creation could not be confirmed.") + " Review Printify before retrying.", error: true });
+    } finally {
+      await loadOrders();
+      setCreating(null);
+    }
+  }
+
   async function transferArtwork(order: Order) {
-    if (transferring || order.is_test || !order.canTransferArtwork || fulfillmentMode === "disabled") return;
+    if (creating || transferring || order.is_test || !order.canTransferArtwork || fulfillmentMode === "disabled") return;
     if (!window.confirm("Transfer the approved customer artwork to Printify? This uploads artwork only and does not create a production order.")) return;
     setTransferring(order.id);
     setTransferMessage(null);
@@ -143,7 +173,7 @@ export default function AdminPage() {
   }
 
   async function approveOrder(order: Order) {
-    if (approving || order.is_test || preview?.orderId !== order.id) return;
+    if (creating || approving || order.is_test || preview?.orderId !== order.id) return;
     if (!window.confirm("Approve this reviewed artwork and shipping information for production? This records approval only and does not submit or charge the order.")) return;
     setApproving(order.id);
     setApprovalMessage(null);
@@ -303,7 +333,7 @@ export default function AdminPage() {
           }}>
             <button
               onClick={loadOrders}
-              disabled={ordersLoading || previewLoading !== null || approving !== null}
+              disabled={creating !== null || transferring !== null || ordersLoading || previewLoading !== null || approving !== null}
               style={buttonStyle}
             >
               {ordersLoading ? "Loading..." : "Load Orders"}
@@ -447,7 +477,7 @@ export default function AdminPage() {
                     ) : (
                       <div>
                         <p>Review the approved artwork and shipping details before approving.</p>
-                        <button style={buttonStyle} disabled={approving !== null || ordersLoading || previewLoading !== null || preview?.orderId !== order.id || order.status !== "paid" || !order.shipping || !order.design_approved_at || order.fulfillment_status !== "not_submitted" || !!order.printify_order_id} onClick={() => approveOrder(order)}>
+                        <button style={buttonStyle} disabled={creating !== null || transferring !== null || approving !== null || ordersLoading || previewLoading !== null || preview?.orderId !== order.id || order.status !== "paid" || !order.shipping || !order.design_approved_at || order.fulfillment_status !== "not_submitted" || !!order.printify_order_id} onClick={() => approveOrder(order)}>
                           {approving === order.id ? "Recording approval..." : "Approve for Production"}
                         </button>
                       </div>
@@ -460,10 +490,17 @@ export default function AdminPage() {
                     {order.artwork_transferred_at && <div>Transferred: {new Date(order.artwork_transferred_at).toLocaleString()}</div>}
                     {order.artwork_transfer_error && <p role="alert" style={{ color: "#A33" }}>{order.artwork_transfer_error}</p>}
                     {order.is_test ? <p>Test order — artwork transfer disabled.</p> : fulfillmentMode === "disabled" ? <p>Fulfillment is disabled.</p> : order.canTransferArtwork ? (
-                      <button style={buttonStyle} disabled={transferring !== null || approving !== null || ordersLoading} onClick={() => transferArtwork(order)}>{transferring === order.id ? "Transferring..." : "Transfer Artwork to Printify"}</button>
+                      <button style={buttonStyle} disabled={creating !== null || transferring !== null || approving !== null || ordersLoading} onClick={() => transferArtwork(order)}>{transferring === order.id ? "Transferring..." : "Transfer Artwork to Printify"}</button>
                     ) : <p>Artwork transfer is not currently available for this order.</p>}
                     {transferMessage?.orderId === order.id && <p role="status" style={{ color: transferMessage.error ? "#A33" : "#426747" }}>{transferMessage.message}</p>}
                     <hr />
+                    <strong>Printify Order Creation</strong>
+                    <div>Status: {order.fulfillment_status === "created" ? "Created — review in Printify" : order.fulfillment_status === "processing" ? "Creation in progress — review if interrupted" : order.fulfillment_status === "review_required" ? "Manual review required" : order.fulfillment_status || "not_submitted"}</div>
+                    {order.fulfillment_error && <p role="alert" style={{ color: "#A33" }}>{order.fulfillment_error}</p>}
+                    {order.is_test ? <p>Test order — Printify order creation disabled.</p> : order.printify_order_id ? <p>Printify order already recorded. Review its status before production.</p> : fulfillmentMode !== "manual" ? <p>Manual fulfillment is not enabled.</p> : order.canCreatePrintifyOrder ? (
+                      <button style={buttonStyle} disabled={creating !== null || transferring !== null || approving !== null || ordersLoading} onClick={() => createOrder(order)}>{creating === order.id ? "Creating order..." : "Create Printify Order"}</button>
+                    ) : <p>Order creation is not currently available.</p>}
+                    {creationMessage?.orderId === order.id && <p role="status" style={{ color: creationMessage.error ? "#A33" : "#426747" }}>{creationMessage.message}</p>}
                     <div>
                       Printify order: {order.printify_order_id || "Not submitted"}
                     </div>
