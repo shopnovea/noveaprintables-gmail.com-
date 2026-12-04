@@ -1,6 +1,7 @@
 
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { getFulfillmentMode } from "../../../../lib/keepsake-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -88,6 +89,12 @@ export async function GET(request: Request) {
           fulfillment_started_at,
           fulfillment_submitted_at,
           fulfillment_attempts,
+          artwork_transfer_status,
+          artwork_transfer_started_at,
+          artwork_transferred_at,
+          artwork_transfer_error,
+          printify_artwork_id,
+          printify_external_id,
           printify_order_id,
           tracking_number,
           tracking_url,
@@ -133,18 +140,39 @@ export async function GET(request: Request) {
       shipping = data || [];
     }
 
-    const results = (orders || []).map((order) => ({
-      ...order,
-      shipping:
+    const fulfillmentMode = getFulfillmentMode();
+
+    const results = (orders || []).map((order) => {
+      const address =
         shipping.find(
-          (address) => address.order_id === order.id
-        ) || null,
-    }));
+          (item) => item.order_id === order.id
+        ) || null;
+
+      const canTransferArtwork =
+        fulfillmentMode !== "disabled" &&
+        order.is_test === false &&
+        order.status === "paid" &&
+        Boolean(order.design_approved_at) &&
+        Boolean(order.fulfillment_approved_at) &&
+        Boolean(order.artwork_path?.startsWith("live/")) &&
+        order.fulfillment_status === "not_submitted" &&
+        order.artwork_transfer_status === "not_uploaded" &&
+        !order.printify_artwork_id &&
+        !order.printify_order_id &&
+        Boolean(address);
+
+      return {
+        ...order,
+        shipping: address,
+        canTransferArtwork,
+      };
+    });
 
     return reply({
       success: true,
       orders: results,
       count: results.length,
+      fulfillmentMode,
       readOnly: true,
     });
 
