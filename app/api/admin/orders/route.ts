@@ -89,6 +89,7 @@ export async function GET(request: Request) {
           fulfillment_started_at,
           fulfillment_submitted_at,
           fulfillment_attempts,
+          fulfillment_error,
           artwork_transfer_status,
           artwork_transfer_started_at,
           artwork_transferred_at,
@@ -148,23 +149,55 @@ export async function GET(request: Request) {
           (item) => item.order_id === order.id
         ) || null;
 
-      const canTransferArtwork =
-        fulfillmentMode !== "disabled" &&
+      const shippingComplete =
+        address !== null &&
+        address.country === "US" &&
+        [
+          address.recipient_name,
+          address.email,
+          address.address_line1,
+          address.city,
+          address.state,
+          address.postal_code,
+        ].every(
+          (value) =>
+            typeof value === "string" &&
+            value.trim().length > 0
+        );
+
+      const eligibleLiveOrder =
         order.is_test === false &&
         order.status === "paid" &&
+        Number(order.amount_paid_cents) > 0 &&
         Boolean(order.design_approved_at) &&
         Boolean(order.fulfillment_approved_at) &&
         Boolean(order.artwork_path?.startsWith("live/")) &&
+        shippingComplete;
+
+      const canTransferArtwork =
+        fulfillmentMode !== "disabled" &&
+        eligibleLiveOrder &&
         order.fulfillment_status === "not_submitted" &&
         order.artwork_transfer_status === "not_uploaded" &&
         !order.printify_artwork_id &&
+        !order.printify_order_id;
+
+      const canCreatePrintifyOrder =
+        fulfillmentMode === "manual" &&
+        eligibleLiveOrder &&
+        order.fulfillment_status === "not_submitted" &&
+        order.artwork_transfer_status === "uploaded" &&
+        Boolean(order.artwork_transferred_at) &&
+        Boolean(order.printify_artwork_id) &&
         !order.printify_order_id &&
-        Boolean(address);
+        !order.printify_external_id;
 
       return {
         ...order,
         shipping: address,
+        shippingComplete,
         canTransferArtwork,
+        canCreatePrintifyOrder,
       };
     });
 
