@@ -6,6 +6,13 @@ import Link from "next/link";
 import { supabase } from "../../lib/supabase";
 import type { User } from "@supabase/supabase-js";
 
+type Shipment = {
+  carrier: string | null;
+  tracking_number: string | null;
+  tracking_url: string | null;
+  delivered_at: string | null;
+};
+
 type Order = {
   id: string;
   product_name: string | null;
@@ -14,6 +21,9 @@ type Order = {
   shipping_amount: number | null;
   status: string;
   printify_status: string | null;
+  printify_shipments: Shipment[] | null;
+  shipped_at: string | null;
+  delivered_at: string | null;
   tracking_synced_at: string | null;
   tracking_number: string | null;
   tracking_url: string | null;
@@ -62,6 +72,9 @@ export default function MyOrders() {
             shipping_amount,
             status,
             printify_status,
+            printify_shipments,
+            shipped_at,
+            delivered_at,
             tracking_synced_at,
             tracking_number,
             tracking_url,
@@ -150,11 +163,11 @@ export default function MyOrders() {
     if (["cancelled", "canceled", "refunded", "failed"].includes(payment)) {
       return "Contact NOVÉA for order assistance.";
     }
-    if (["canceled", "cancelled", "on-hold", "payment-not-received"].includes(status)) {
+    if (["canceled", "cancelled", "payment-not-received"].includes(status)) {
       return "Order awaiting review.";
     }
-    if (payment === "delivered") return "Delivered";
-    if (status === "fulfilled" || payment === "shipped") return "Shipped";
+    if (order.delivered_at || payment === "delivered") return "Delivered";
+    if (order.shipped_at || status === "fulfilled" || payment === "shipped") return "Shipped";
     if (status === "partially-fulfilled") return "Partially shipped";
     if (status === "in-production" || payment === "in_production") return "In production";
     if (order.tracking_number) return "Tracking available";
@@ -337,8 +350,16 @@ export default function MyOrders() {
 
                 {orders.map(order => {
 
-                  const trackingLink =
-                    safeTrackingUrl(order.tracking_url);
+                  const packages = Array.isArray(order.printify_shipments)
+                    ? order.printify_shipments.filter(p => p && (p.tracking_number || p.tracking_url || p.delivered_at))
+                    : [];
+                  const shipments = packages.length ? packages :
+                    (order.tracking_number || order.tracking_url || order.shipping_carrier) ? [{
+                      carrier: order.shipping_carrier,
+                      tracking_number: order.tracking_number,
+                      tracking_url: order.tracking_url,
+                      delivered_at: order.delivered_at,
+                    }] : [];
 
                   const subtotal =
                     Number(order.item_price || 0) *
@@ -452,39 +473,22 @@ export default function MyOrders() {
                           <p className="order-date">Last updated: {new Date(order.tracking_synced_at).toLocaleString()}</p>
                         )}
 
-                        {order.shipping_carrier && (
-                          <p>
-                            <strong>Carrier:</strong>{" "}
-                            {order.shipping_carrier}
-                          </p>
-                        )}
-
-                        {order.tracking_number && (
-                          <p>
-                            <strong>Tracking number:</strong>{" "}
-                            {order.tracking_number}
-                          </p>
-                        )}
-
-                        {trackingLink ? (
-
-                          <a
-                            href={trackingLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="secondary"
-                          >
-                            Track Package
-                          </a>
-
-                        ) : !order.tracking_number ? (
-
-                          <p>
-                            Tracking information is not
-                            available yet.
-                          </p>
-
-                        ) : null}
+                        {order.shipped_at && <p>Shipped: {new Date(order.shipped_at).toLocaleDateString()}</p>}
+                        {order.delivered_at && <p>Delivered: {new Date(order.delivered_at).toLocaleDateString()}</p>}
+                        {shipments.length === 0 ? (
+                          <p>Tracking information is not available yet.</p>
+                        ) : shipments.map((shipment, index) => {
+                          const trackingLink = safeTrackingUrl(shipment.tracking_url);
+                          return (
+                            <div key={index} className="shipment-card">
+                              <strong>Package {index + 1}</strong>
+                              {shipment.carrier && <p>Carrier: {shipment.carrier}</p>}
+                              {shipment.tracking_number && <p>Tracking number: {shipment.tracking_number}</p>}
+                              {shipment.delivered_at && <p>Delivered: {new Date(shipment.delivered_at).toLocaleDateString()}</p>}
+                              {trackingLink && <a href={trackingLink} target="_blank" rel="noopener noreferrer" className="secondary">Track Package {index + 1}</a>}
+                            </div>
+                          );
+                        })}
 
                       </div>
 
@@ -752,6 +756,14 @@ export default function MyOrders() {
           border-radius: 10px;
           padding: 16px;
           overflow-wrap: anywhere;
+        }
+
+        .my-orders .shipment-card {
+          background: white;
+          border: 1px solid #E8DAC6;
+          border-radius: 10px;
+          padding: 14px;
+          margin-top: 12px;
         }
 
         .my-orders .shipping-box h3 {
