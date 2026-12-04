@@ -127,7 +127,10 @@ export default function MousePadPage() {
   const [objects, setObjects] = useState<DesignObject[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [background, setBackground] = useState("#ffffff");
-  const [approval, setApproval] = useState<{ objects: DesignObject[]; background: string; owner: string | null } | null>(null);
+  const [approval, setApproval] = useState<{ objects: DesignObject[]; background: string; owner: string | null; blob: Blob } | null>(null);
+  const [proof, setProof] = useState<{objects: DesignObject[]; background: string; owner: string | null; blob: Blob; url: string} | null>(null);
+  const [proofLoading, setProofLoading] = useState(false);
+  useEffect(() => () => { if (proof) URL.revokeObjectURL(proof.url); }, [proof]);
   const hasArtwork = objects.some(obj => obj.type === "photo" ? !!obj.src : !!obj.text?.trim());
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
@@ -136,7 +139,8 @@ export default function MousePadPage() {
   const [checkoutError, setCheckoutError] = useState("");
   const checkoutLock = useRef(false);
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
-  const approved = approval !== null && approval.objects === objects && approval.background === background && approval.owner === accountEmail;
+  const proofCurrent = proof !== null && proof.objects === objects && proof.background === background && proof.owner === accountEmail;
+  const approved = approval !== null && approval.objects === objects && approval.background === background && approval.owner === accountEmail && proofCurrent && approval.blob === proof?.blob;
   useEffect(() => { setApproval(null); }, [objects, background, accountEmail]);
   const [accountReady, setAccountReady] = useState(false);
   const [verification, setVerification] = useState<{kind: "pending" | "success" | "error" | "cancelled"; text: string} | null>(null);
@@ -144,18 +148,19 @@ export default function MousePadPage() {
   useEffect(() => {
     if (!accountReady) return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get("test_checkout") === "cancelled") {
-      setVerification({kind: "cancelled", text: "Test checkout cancelled. No order was recorded by this page."});
+    const checkoutStatus = params.get("checkout") ?? params.get("test_checkout");
+    if (checkoutStatus === "cancelled") {
+      setVerification({kind: "cancelled", text: "Checkout canceled. If you completed payment, check My Orders before trying again."});
       return;
     }
-    if (params.get("test_checkout") !== "success") return;
+    if (checkoutStatus !== "success") return;
     const sessionId = params.get("session_id");
     if (!sessionId) {
-      setVerification({kind: "error", text: "Missing test checkout session."});
+      setVerification({kind: "error", text: "Missing checkout session."});
       return;
     }
     let cancelled = false;
-    setVerification({kind: "pending", text: "Verifying your sandbox payment..."});
+    setVerification({kind: "pending", text: "Verifying your payment..."});
     void (async () => {
       try {
         const {data: {session}, error} = await supabase.auth.getSession();
@@ -167,12 +172,12 @@ export default function MousePadPage() {
           cache: "no-store",
         });
         const result = await response.json();
-        if (!response.ok || result.success !== true || result.testMode !== true || result.paymentVerified !== true || result.orderRecorded !== true || result.fulfillmentEnabled !== false) {
-          throw new Error(result.error || "Test order verification failed.");
+        if (!response.ok || result.success !== true || typeof result.testMode !== "boolean" || result.testMode !== sessionId.startsWith("cs_test_") || result.paymentVerified !== true || result.orderRecorded !== true || result.fulfillmentEnabled !== false) {
+          throw new Error(result.error || "Order verification failed.");
         }
-        if (!cancelled) setVerification({kind: "success", text: `Sandbox payment verified. Test order recorded: ${result.orderId}. No production order was placed.`});
+        if (!cancelled) setVerification({kind: "success", text: result.testMode ? "Test payment verified. No real charge or production order." : `Payment verified. Thank you for your order! Order reference: ${result.orderId}.`});
       } catch (err) {
-        if (!cancelled) setVerification({kind: "error", text: err instanceof Error ? err.message : "Unable to verify test order."});
+        if (!cancelled) setVerification({kind: "error", text: err instanceof Error ? err.message : "Unable to verify order."});
       }
     })();
     return () => { cancelled = true; };
@@ -260,6 +265,7 @@ export default function MousePadPage() {
 
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
+      if (checkoutLock.current) return;
       const target = e.target as HTMLElement | null;
 
       if (
@@ -770,15 +776,29 @@ export default function MousePadPage() {
     });
   }
 
-  async function startTestCheckout() {
+  async function prepareProof() {
+    if (proofLoading || checkoutLock.current || importing || !hasArtwork) return;
+    setApproval(null);
+    setProofLoading(true);
+    setCheckoutError("");
+    try {
+      const blob = await generatePrintArtwork();
+      if (blob.size > 4 * 1024 * 1024) throw new Error("Print artwork exceeds 4 MB. Try a simpler image.");
+      setProof({objects, background, owner: accountEmail, blob, url: URL.createObjectURL(blob)});
+    } catch (err) {
+      setCheckoutError(err instanceof Error ? err.message : "Unable to prepare print preview.");
+    } finally { setProofLoading(false); }
+  }
+
+  async function startCheckout() {
     if (testingCheckout || checkoutLock.current) return;
-    if (!approved) { setCheckoutError("Please confirm your finished design first."); return; }
+    if (!approved || !approval || !proofCurrent) { setCheckoutError("Please confirm your finished design first."); return; }
     if (!objects.some(obj => obj.type === "photo" ? !!obj.src : !!obj.text?.trim())) {
       setCheckoutError("Please add artwork or text before checkout.");
       return;
     }
     if (!accountEmail) {
-      setCheckoutError("Please sign in through My Designs before test checkout.");
+      setCheckoutError("Please sign in through My Designs before checkout.");
       return;
     }
     checkoutLock.current = true;
@@ -786,13 +806,13 @@ export default function MousePadPage() {
     setCheckoutError("");
     try {
       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError || !session?.access_token) {
+      if (sessionError || !session?.access_token || session.user.id !== accountId || session.user.email !== accountEmail) {
         throw new Error("Please sign in through My Designs and try again.");
       }
       const authorization = `Bearer ${session.access_token}`;
-      const blob = await generatePrintArtwork();
+      const blob = approval.blob;
       if (blob.size > 4 * 1024 * 1024) {
-        throw new Error("Artwork exceeds the 4 MB testing limit. Try a simpler image.");
+        throw new Error("Artwork exceeds the 4 MB upload limit. Try a simpler image.");
       }
       const form = new FormData();
       form.append("artwork", blob, "mouse-pad.png");
@@ -803,7 +823,7 @@ export default function MousePadPage() {
         cache: "no-store",
       });
       const saved = await upload.json();
-      if (!upload.ok || saved.success !== true || saved.testMode !== true || typeof saved.artworkId !== "string" || typeof saved.artworkHash !== "string" || !/^[0-9a-f]{64}$/.test(saved.artworkHash)) {
+      if (!upload.ok || saved.success !== true || typeof saved.testMode !== "boolean" || typeof saved.artworkId !== "string" || typeof saved.artworkHash !== "string" || !/^[0-9a-f]{64}$/.test(saved.artworkHash)) {
         throw new Error(saved.error || "Unable to save artwork.");
       }
       const response = await fetch("/api/mouse-pad-test-checkout", {
@@ -813,8 +833,8 @@ export default function MousePadPage() {
         cache: "no-store",
       });
       const data = await response.json();
-      if (!response.ok || data.testMode !== true || typeof data.url !== "string") {
-        throw new Error(data.error || "Test checkout failed.");
+      if (!response.ok || data.testMode !== saved.testMode || typeof data.url !== "string") {
+        throw new Error(data.error || "Checkout failed.");
       }
       const url = new URL(data.url);
       if (url.protocol !== "https:" || url.hostname !== "checkout.stripe.com") {
@@ -822,7 +842,7 @@ export default function MousePadPage() {
       }
       window.location.assign(url.href);
     } catch (err) {
-      setCheckoutError(err instanceof Error ? err.message : "Test checkout failed.");
+      setCheckoutError(err instanceof Error ? err.message : "Checkout failed.");
     } finally {
       checkoutLock.current = false;
       setTestingCheckout(false);
@@ -877,10 +897,10 @@ export default function MousePadPage() {
       <h1>Personalized Mouse Pad</h1>
       {verification && (
         <section style={{maxWidth: 850, margin: "16px auto", padding: 20, background: "white", border: "1px solid #d7d0c8", borderRadius: 12, textAlign: "center"}}>
-          <strong>Sandbox Order Confirmation</strong>
+          <strong>Order Confirmation</strong>
           <p role="status" className={verification.kind === "error" ? "error" : verification.kind === "success" ? "success" : "note"}>{verification.text}</p>
           {verification.kind === "error" && <><p><a href="/my-designs" target="_blank" rel="noopener noreferrer">My Designs / Sign In</a></p><button onClick={() => setVerificationAttempt(n => n + 1)}>Retry Verification</button></>}
-          {verification.kind === "success" && <p className="note">Test orders are hidden from regular My Orders. No real charge or fulfillment.</p>}
+          {verification.kind === "success" && <p className="note"><Link href="/my-orders">View My Orders</Link></p>}
         </section>
       )}
 
@@ -1469,46 +1489,24 @@ export default function MousePadPage() {
 
           <section className="approval-panel">
             <h2>Confirm Your Design</h2>
-            <p>Review the finished preview, including spelling, artwork placement, colors, image quality and product size.</p>
+            <p>Generate and review the exact print artwork, including spelling, placement, colors and image quality.</p>
+            <button className="primary" disabled={!hasArtwork || proofLoading || importing || testingCheckout} onClick={prepareProof}>{proofLoading ? "Preparing Print Preview..." : "Generate Final Print Preview"}</button>
+            {proofCurrent && proof && <img src={proof.url} alt="Final print artwork" style={{width: "100%", height: "auto", marginTop: 12, border: "1px solid #d7d0c8"}} />}
             <label className="approval-label">
-              <input type="checkbox" checked={approved} disabled={!hasArtwork || testingCheckout || importing} onChange={e => setApproval(e.target.checked ? { objects, background, owner: accountEmail } : null)} />
+              <input type="checkbox" checked={approved} disabled={!proofCurrent || proofLoading || testingCheckout || importing} onChange={e => setApproval(e.target.checked && proofCurrent && proof ? { objects, background, owner: accountEmail, blob: proof.blob } : null)} />
               <span>I have reviewed my design and confirm that everything is correct and ready for printing.</span>
             </label>
             <p className="note">Changes to your design require a new confirmation.</p>
             {approved && <p className="success" role="status">Design confirmed.</p>}
           </section>
-          <button className="checkout" disabled>
-            Ordering Coming Soon
-          </button>
-
           <p className="note"><strong>$14.99 — Free US shipping</strong></p>
-          <details>
-            <summary>Private owner testing</summary>
-            <div className="tool-content">
-              <p className="note">Sandbox only. Your print artwork is saved privately before checkout. Download a local copy before continuing. No order is fulfilled.</p>
-              <p className="note" role="status">
-                {!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to connect artwork to your account."}
-              </p>
-              <p className="note">
-                <a href="/my-designs" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account"}</a>
-                {!accountEmail && " (opens in a new tab so your artwork stays here)"}
-              </p>
-              <button className="primary" disabled={testingCheckout || importing || !accountReady || !accountEmail || !approved} onClick={startTestCheckout}>
-                {testingCheckout ? "Saving Artwork / Opening Stripe..." : "Confirm Design & Continue to Checkout"}
-              </button>
-              {checkoutError && <p className="error" role="alert">{checkoutError}</p>}
-              <p className="note">Payment verification and order recording are being updated.</p>
-            </div>
-          </details>
-
-          <p className="note">
-            Artwork stays on your device unless you use private test checkout.
-            Download before leaving.
-          </p>
-
-          <p className="note">
-            No real payment or production order will be placed.
-          </p>
+          <p className="note" role="status">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized mouse pad."}</p>
+          <p className="note"><a href="/my-designs" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account"}</a></p>
+          <button className="checkout" disabled={testingCheckout || importing || proofLoading || !accountReady || !accountEmail || !approved || verification?.kind === "pending" || verification?.kind === "error"} onClick={startCheckout}>
+            {testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}
+          </button>
+          {checkoutError && <p className="error" role="alert">{checkoutError}</p>}
+          <p className="note">Your approved print artwork is stored privately for your order. Download a copy before leaving. Payment is processed securely by Stripe. Orders are reviewed before manufacturing.</p>
         </section>
       </div>
 
