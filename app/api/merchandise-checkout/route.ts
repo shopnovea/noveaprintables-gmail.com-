@@ -8,6 +8,7 @@ import { getFulfillmentMode, getKeepsakeMode, getKeepsakeStripeKey } from "../..
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store" };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const hashPattern = /^[0-9a-f]{64}$/;
