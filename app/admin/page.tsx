@@ -301,7 +301,7 @@ export default function AdminPage() {
           contributionCents:number;shippingMethod:string
         }>
       })=>[
-        style.title+(style.status==="hold-for-cost-review"?" — HOLD FOR COST REVIEW":" — draft proposal"),
+        style.title+(style.status==="hold-for-cost-review"?" — HOLD FOR COST REVIEW":" — approved retail price"),
         ...style.variants.map(v=>"  "+v.option+": item $"+(v.proposedRetailCents/100).toFixed(2)+
           " + "+v.shippingMethod+" shipping $"+(v.shippingCents/100).toFixed(2)+
           " = $"+(v.estimatedTotalCents/100).toFixed(2)+" before tax"+
@@ -514,7 +514,7 @@ export default function AdminPage() {
         ] : []),
         `  Blockers: ${p.blockers.join("; ")}`
       ].join("\n")).join("\n\n");
-      setCatalog(`Checkout readiness audit — ${result.registered}/${result.total} draft styles registered\nPrice adjustments suggested: ${result.adjustmentsNeeded ?? 0} variants (none applied)\nExisting Printify shop templates inspected: ${result.scannedShopProducts ?? 0}${result.shopCostsWarning ? " (" + result.shopCostsWarning + ")" : ""}\n${result.marginAssumption ?? ""}\n${result.historicCostNote ?? ""}\n\n${report}`);
+      setCatalog(`Checkout readiness audit — ${result.registered}/${result.total} styles registered\nPrice adjustments suggested: ${result.adjustmentsNeeded ?? 0} variants (none applied)\nExisting Printify shop templates inspected: ${result.scannedShopProducts ?? 0}${result.shopCostsWarning ? " (" + result.shopCostsWarning + ")" : ""}\n${result.marginAssumption ?? ""}\n${result.historicCostNote ?? ""}\n\n${report}`);
     } catch (err) {
       setCatalogError(err instanceof Error ? err.message : "Checkout audit failed.");
     } finally {
@@ -908,7 +908,7 @@ export default function AdminPage() {
           <button style={{...buttonStyle, marginLeft: 8}} onClick={reviewCustomerPaidShipping} disabled={customerShippingAuditLoading || supplierAuditLoading || catalogLoading}>
             {customerShippingAuditLoading ? "Reviewing separate shipping..." : "Review Customer-Paid Shipping"}
           </button>
-          <p style={{fontSize:13,color:"#67535B"}}>New shipping model for draft merchandise: item price plus a separately charged Economy or Standard delivery rate. This is a read-only pricing review. No new checkout, order, production, or price changes.</p>
+          <p style={{fontSize:13,color:"#67535B"}}>Shipping model for merchandise: item price plus a separately charged Economy or Standard delivery rate. This is a read-only pricing review. No new checkout, order, production, or price changes.</p>
           <button style={{...buttonStyle, marginLeft: 8}} onClick={auditUnpricedStyles} disabled={unpricedAuditLoading || catalogLoading || templatesLoading}>
             {unpricedAuditLoading ? "Checking remaining products..." : unpricedAuditOffset>0 ? "Continue Remaining Product Review ("+unpricedAuditOffset+"/22)" : "Review Remaining 22 Products"}
           </button>
@@ -931,7 +931,7 @@ export default function AdminPage() {
             disabled={costTemplatesLoading||catalogLoading}>
             Review Suggested Retail Prices (20 Styles)
           </button>
-          <p style={{fontSize:13,color:"#67535B"}}>Read-only draft selling price proposals, with five expensive styles flagged for owner review. Nothing is published.</p>
+          <p style={{fontSize:13,color:"#67535B"}}>Review supplier cost estimates and approved retail prices. This review does not publish products or charge customers.</p>
           <button type="button" style={{...buttonStyle, marginLeft: 8}} onClick={activateApprovedMerch}
             disabled={activatingApprovedMerch || catalogLoading}>
             {activatingApprovedMerch ? "Publishing approved styles..." : "Register and Publish 20 Approved Products"}
