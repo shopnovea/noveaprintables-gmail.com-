@@ -191,8 +191,8 @@ export default function AdminPage() {
         `  Supplier: ${p.blueprintId ?? "?"}/${p.providerId ?? "?"} ${p.providerName ?? "(unverified)"}`,
         `  Variants: ${p.inStockVariantsMatched}/${p.editorVariants} matched; US shipping: ${p.usShippingVariantsMatched}/${p.editorVariants}`,
         `  Blockers: ${p.blockers.join("; ")}`
-      ].join("\\n")).join("\\n\\n");
-      setCatalog(`Checkout readiness audit — ${result.registered}/${result.total} draft styles registered\\n\\n${report}`);
+      ].join("\n")).join("\n\n");
+      setCatalog(`Checkout readiness audit — ${result.registered}/${result.total} draft styles registered\n\n${report}`);
     } catch (err) {
       setCatalogError(err instanceof Error ? err.message : "Checkout audit failed.");
     } finally {
