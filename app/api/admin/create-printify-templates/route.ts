@@ -22,6 +22,23 @@ function unpack(input:VariantResponse):Variant[] {
   return Array.isArray(input) ? input : Array.isArray(input.variants) ? input.variants : [];
 }
 type Candidate = (typeof KEEPSAKE_CHECKOUT_CANDIDATES)[number];
+type Plan = { candidate: Candidate; title: string; variants: Candidate["variants"] };
+const MAX_ENABLED_VARIANTS = 100;
+function buildPlans(): Plan[] {
+  const plans: Plan[] = [];
+  for (const candidate of KEEPSAKE_CHECKOUT_CANDIDATES) {
+    const total = Math.ceil(candidate.variants.length / MAX_ENABLED_VARIANTS);
+    for (let i = 0; i < total; i++) {
+      const variants = candidate.variants.slice(i * MAX_ENABLED_VARIANTS, (i + 1) * MAX_ENABLED_VARIANTS);
+      plans.push({
+        candidate, variants,
+        title: prefix + candidate.title + (total > 1 ? " [Part " + (i + 1) + " of " + total + "]" : ""),
+      });
+    }
+  }
+  return plans;
+}
+
 
 async function authenticate(request:Request) {
   const owner=process.env.KEEPSAKE_OWNER_EMAIL?.trim().toLowerCase();
@@ -53,14 +70,15 @@ async function listAll(shopId:string):Promise<Product[]> {
   }
   throw new Error("Printify product list exceeds the safety limit.");
 }
-function validate(c:Candidate,available:Variant[]):string {
+function validate(plan:Plan,available:Variant[]):string {
+  const c=plan.candidate;
   if (!Number.isSafeInteger(c.blueprintId) || !Number.isSafeInteger(c.providerId) ||
-      c.variants.length===0 || c.variants.length>250)
+      plan.variants.length===0 || plan.variants.length>MAX_ENABLED_VARIANTS)
     throw new Error("Supplier selection or variant count is invalid.");
   const variants=new Map(available.map(v=>[v.id,v]));
   const seen=new Set<number>();
   const positions=new Set<string>();
-  for(const v of c.variants) {
+  for(const v of plan.variants) {
     if (seen.has(v.variantId) || !Number.isSafeInteger(v.variantId) ||
         !Number.isSafeInteger(v.priceCents) || v.priceCents<100 ||
         !Number.isSafeInteger(v.printWidth) || v.printWidth<100 ||
@@ -120,19 +138,20 @@ async function getOrCreatePlaceholderImage():Promise<string> {
   return image.id;
 }
 
-async function createTemplate(shopId:string,c:Candidate,position:string,imageId:string):Promise<Product> {
+async function createTemplate(shopId:string,plan:Plan,position:string,imageId:string):Promise<Product> {
+  const c=plan.candidate;
   const {token}=getPrintifyConfig();
   // Narrow exception to the disabled manufacturing mode. No orders, publishing,
   // artwork transfers, or send_to_production calls are permitted from this route.
   const body={
-    title:prefix+c.title,
+    title:plan.title,
     description:"Internal NOVÉA template, no customer design. Do not publish or manufacture.",
     visible:false,
     blueprint_id:c.blueprintId,
     print_provider_id:c.providerId,
-    variants:c.variants.map(v=>({id:v.variantId,price:v.priceCents,is_enabled:true})),
+    variants:plan.variants.map(v=>({id:v.variantId,price:v.priceCents,is_enabled:true})),
     print_areas:[{
-      variant_ids:c.variants.map(v=>v.variantId),
+      variant_ids:plan.variants.map(v=>v.variantId),
       placeholders:[{position,images:[{id:imageId,x:0.5,y:0.5,scale:1,angle:0}]}],
     }],
   };
@@ -178,53 +197,59 @@ export async function POST(request:Request) {
       .select("id,title,status").eq("seller_id",authorized.sellerId).in("title",titles);
     if (error || (data??[]).filter(p=>p.status==="draft").length!==titles.length)
       return NextResponse.json({error:"Expected Supabase draft products are missing; no templates created."},{status:409,headers});
+    const plans=buildPlans();
     const existing=await listAll(shopId);
     const results:{title:string;status:string;id?:string;reason?:string;variants?:number}[]=[];
     let created=0;
     let placeholderId: string | null = null;
-    for(const candidate of KEEPSAKE_CHECKOUT_CANDIDATES) {
-      const matches=existing.filter(p=>p.title===prefix+candidate.title);
+    // Do not recreate the first seven templates: their titles are unchanged.
+    // Shirt styles with >100 enabled variants are split into stable, unique parts.
+    for(const plan of plans) {
+      const candidate=plan.candidate;
+      const displayTitle=plan.title.slice(prefix.length);
+      const matches=existing.filter(p=>p.title===plan.title);
       if (matches.length>1) {
-        results.push({title:candidate.title,status:"blocked",reason:"Duplicate template titles need manual review"});
+        results.push({title:displayTitle,status:"blocked",reason:"Duplicate template titles need manual review"});
         continue;
       }
       if (matches.length===1) {
         const found=matches[0];
         if (found.visible!==false || found.blueprint_id!==candidate.blueprintId ||
             found.print_provider_id!==candidate.providerId) {
-          results.push({title:candidate.title,status:"blocked",reason:"Existing template does not match the approved supplier or visibility"});
+          results.push({title:displayTitle,status:"blocked",reason:"Existing template does not match the supplier or visibility"});
           continue;
         }
-        results.push({title:candidate.title,status:"existing",id:found.id});
+        results.push({title:displayTitle,status:"existing",id:found.id,variants:plan.variants.length});
         continue;
       }
-      if (created>=2) break; // One-click dashboard repeats short batches automatically.
+      if (created>=2) break; // Bound each request to two new template creations.
       try {
         const path="/catalog/blueprints/"+candidate.blueprintId+
           "/print_providers/"+candidate.providerId+"/variants.json";
         const variants=unpack(await printifyRequest<VariantResponse>(path));
-        const position=validate(candidate,variants);
+        const position=validate(plan,variants);
         if(!placeholderId) placeholderId=await getOrCreatePlaceholderImage();
-        const product=await createTemplate(shopId,candidate,position,placeholderId);
+        const product=await createTemplate(shopId,plan,position,placeholderId);
         existing.push(product);
         created++;
-        results.push({title:candidate.title,status:"created",id:product.id,variants:candidate.variants.length});
+        results.push({title:displayTitle,status:"created",id:product.id,variants:plan.variants.length});
       } catch (error) {
         const reason=error instanceof Error ? error.message : "Unknown supplier error";
-        results.push({title:candidate.title,status:"failed",reason:reason.slice(0,260)});
-        // Stop on the first failed creation; don't flood Printify with invalid requests.
+        results.push({title:displayTitle,status:"failed",reason:reason.slice(0,260)});
         break;
       }
     }
-    const unfinished=KEEPSAKE_CHECKOUT_CANDIDATES.length-
-      existing.filter(p=>p.title?.startsWith(prefix) && p.visible===false &&
-        KEEPSAKE_CHECKOUT_CANDIDATES.some(c=>prefix+c.title===p.title &&
-          c.blueprintId===p.blueprint_id && c.providerId===p.print_provider_id)).length;
+    const remaining=plans.filter(plan=>!existing.some(p=>
+      p.title===plan.title && p.visible===false &&
+      p.blueprint_id===plan.candidate.blueprintId &&
+      p.print_provider_id===plan.candidate.providerId
+    )).length;
     return NextResponse.json({
       success:true,results,created,
-      remaining:Math.max(0,unfinished),
+      remaining,
       interrupted:results.some(r=>r.status==="failed"||r.status==="blocked"),
-      total:KEEPSAKE_CHECKOUT_CANDIDATES.length,
+      total:plans.length,
+      styles:KEEPSAKE_CHECKOUT_CANDIDATES.length,
       published:false,ordersCreated:false,productionEnabled:false,
     },{headers});
   } catch(error) {
