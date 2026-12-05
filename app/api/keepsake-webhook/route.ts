@@ -53,10 +53,11 @@ export async function POST(request: Request) {
     let verified: { event: Stripe.Event; stripe: Stripe; testMode: boolean } | null = null;
     let configured = false;
     for (const env of environments) {
-      if (!env.key?.startsWith(env.testMode ? "sk_test_" : "sk_live_") ||
+      const key = env.key?.trim();
+      if (!key || (env.testMode ? !key.startsWith("sk_test_") : !(key.startsWith("sk_live_") || key.startsWith("rk_live_"))) ||
           !env.secret?.startsWith("whsec_")) continue;
       configured = true;
-      const client = new Stripe(env.key);
+      const client = new Stripe(key);
       try {
         const candidate = client.webhooks.constructEvent(rawBody, signature, env.secret);
         if (candidate.livemode !== !env.testMode) continue;
