@@ -28,7 +28,9 @@ export async function POST(request: Request) {
       : getKeepsakeStripeKey();
     const webhookSecret = testMode ? process.env.KEEPSAKE_TEST_WEBHOOK_SECRET
       : process.env.KEEPSAKE_WEBHOOK_SECRET;
-    if (!stripeKey || !stripeKey.startsWith(testMode ? "sk_test_" : "sk_live_") ||
+    if (!stripeKey ||
+        !(testMode ? stripeKey.startsWith("sk_test_") :
+          (stripeKey.startsWith("sk_live_") || stripeKey.startsWith("rk_live_"))) ||
         !webhookSecret?.startsWith("whsec_"))
       return json({ error: testMode ? "Stripe test checkout is not configured." :
         "Live payment configuration is incomplete." }, 503);
