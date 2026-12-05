@@ -1,7 +1,14 @@
 import "server-only";
 
 // Retail price 0 denotes an internal, unpriced DRAFT; never activate such records.
-// All records are drafts until supplier costs, variants and server checkout are verified.
+// 15 additional style base prices are OWNER-APPROVED DRAFTS (Dec 5, 2026)
+// after supplier template cost / US catalog shipping review. Where variants differ,
+// the listed price is only the lowest style price; variant-specific suggestions
+// are in keepsake-proposed-retail.ts. They are NOT final checkout prices.
+// Modeled margin before overhead/tax/surcharges/returns is >=$5 using illustrative
+// 2.9% + $0.30 processing; actual profitability is NOT guaranteed.
+// All records remain drafts until supplier costs and actual checkout rates are
+// reverified at purchase and the owner explicitly authorizes launch.
 export const DRAFT_PRODUCTS: ReadonlyArray<{title:string;priceCents:number;description:string;category:string}> = [
   {
     "title": "Soapstone Car Coaster",
@@ -11,7 +18,7 @@ export const DRAFT_PRODUCTS: ReadonlyArray<{title:string;priceCents:number;descr
   },
   {
     "title": "Ceramic Coaster",
-    "priceCents": 0,
+    "priceCents": 1499,
     "description": "These ceramic coasters come with a non-slip, cork backing and are perfect for enjoying hot or cold drinks while protecting your table from spilling accidents. They are easy to wipe clean and come in two shapes; round and square.",
     "category": "Coasters"
   },
@@ -23,37 +30,37 @@ export const DRAFT_PRODUCTS: ReadonlyArray<{title:string;priceCents:number;descr
   },
   {
     "title": "Cork Back Coaster",
-    "priceCents": 0,
+    "priceCents": 1299,
     "description": "This personalized photo coaster helps you market yourself the right way or uplift any table with a custom touch. Each round and square coaster is made with a high-gloss, polyester-coated hardboard top, and features a genuine cork bottom to prevent sliding.",
     "category": "Coasters"
   },
   {
     "title": "Corkwood Coaster Set",
-    "priceCents": 0,
+    "priceCents": 2099,
     "description": "For dazzling customers; upgrading any home’s décor, or promoting a business – this personalized coaster set makes it all happen. With each order you get 4x coasters that come in 1x size, are made with a high-gloss top and feature a cork back to prevent sliding.",
     "category": "Coasters"
   },
   {
     "title": "Hardboard Coasters with Cork Bottom (Set of 4)",
-    "priceCents": 0,
+    "priceCents": 2699,
     "description": "These glossy photo coasters protect surfaces from hot or cold drinks. Each coaster has a cork back to prevent condensation, excessive heat, or scuffs. Customize them with photos, logos, or artwork. They're great for gallery shows, art competitions, parties, weddings, or retirement celebrations. Available in sets of 4.",
     "category": "Coasters"
   },
   {
     "title": "Acrylic Keychain",
-    "priceCents": 0,
+    "priceCents": 1499,
     "description": "Add a personal touch to your everyday essentials with a custom acrylic keychain, available in three authentic shapes. Made from lightweight, durable acrylic with vibrant colors and a smooth finish, they’re perfect for showcasing your design, logo, or photo. Ideal for daily use, gifting, events, or brand promotion.",
     "category": "Keychains"
   },
   {
     "title": "Heart Keychain",
-    "priceCents": 0,
+    "priceCents": 899,
     "description": "Meet the daily companion that’s as durable as it is personal. Forged in high-quality stainless steel, this keychain isn't just accessory-level; it's heirloom-level in its strength and detail. It keeps your essential keys tidy and easy to manage, while its slim, lightweight profile ensures it never weighs you down. The best part? Make it truly your own. Add a personal engraving—a date, a name, a word—to turn an everyday essential into a cherished, unforgettable piece.",
     "category": "Keychains"
   },
   {
     "title": "Keyring Tag",
-    "priceCents": 0,
+    "priceCents": 1699,
     "description": "Tell any keyset apart thanks to these custom keyrings. Made with high-quality hardware fittings, a TPU cover, and a robust acrylic plate, they’re as durable as they are stylish. Attach this custom key ring to any keyset like a charm or onto a bag as a custom tag to help your items stand out in the crowd.",
     "category": "Keychains"
   },
@@ -65,13 +72,13 @@ export const DRAFT_PRODUCTS: ReadonlyArray<{title:string;priceCents:number;descr
   },
   {
     "title": "Round Stainless Steel Keychain",
-    "priceCents": 0,
+    "priceCents": 899,
     "description": "This durable, high-quality stainless steel keychain is built for long-term use. Its precision craftsmanship features smooth edges and fine detailing. Keep your keys neat and secure, or use it to carry other small items like phone straps or tools. It's compact and lightweight, making it easy to carry in a pocket, wallet, or attached to a bag.",
     "category": "Keychains"
   },
   {
     "title": "Square Keychain",
-    "priceCents": 0,
+    "priceCents": 899,
     "description": "The keychain blanks are made of high-quality, durable acrylic. They are resistant to breaking or deformation, durable for long-term use, and have a good viewing angle. Product Features: These transparent acrylic keychains are perfect for personalized keychains and tags. You can design your favorite pictures, create your favorite song keychains, or other fun keychains. They are perfect for your DIY projects and artwork, and can be a thoughtful gift for friends or family. Special Note: The size da",
     "category": "Keychains"
   },
@@ -83,7 +90,7 @@ export const DRAFT_PRODUCTS: ReadonlyArray<{title:string;priceCents:number;descr
   },
   {
     "title": "Acrylic Ornament with Ribbon",
-    "priceCents": 0,
+    "priceCents": 1899,
     "description": "Help your customers touch up their homes with gorgeous personalized holiday ornaments. Each ornament comes with its own festive ribbon for easy placement and is made with acrylic material for beautiful decorations that last.",
     "category": "Ornaments"
   },
@@ -101,7 +108,7 @@ export const DRAFT_PRODUCTS: ReadonlyArray<{title:string;priceCents:number;descr
   },
   {
     "title": "Ceramic Ornament, 4 Shapes",
-    "priceCents": 0,
+    "priceCents": 1299,
     "description": "Design your own set of Christmas decorations to make your tree hip, traditional, or funky to suit your unique style. These custom-made Christmas ornaments can be the perfect heirloom to use year after year, generation after generation. The ceramic ornaments are available in heart, star, snowflake, and round shapes for you to choose from.",
     "category": "Ornaments"
   },
@@ -119,7 +126,7 @@ export const DRAFT_PRODUCTS: ReadonlyArray<{title:string;priceCents:number;descr
   },
   {
     "title": "Wooden Ornaments",
-    "priceCents": 0,
+    "priceCents": 1499,
     "description": "Our wooden accessories are printed using UV printing. Created to add a personal decorating touch to any space around the house, these personalized wooden ornaments are packed with rustic charm. Each ornament features a handy magnetic back for effortless placement on metal surfaces, and a stylish red ribbon for effortless hanging. Available in 6 whimsical shapes. Each piece will have unique grain, color, and texture variations. Small imperfections and subtle color differences between items or bat",
     "category": "Ornaments"
   },
@@ -161,19 +168,19 @@ export const DRAFT_PRODUCTS: ReadonlyArray<{title:string;priceCents:number;descr
   },
   {
     "title": "Porcelain Square Magnet",
-    "priceCents": 0,
+    "priceCents": 1899,
     "description": "This personalized refrigerator magnet was created to brush up any home with a sweet personal touch. Whether it's decorating your kitchen or any wall around the house, this 2\" square magnet can take on any photo or design and depict it with beautifully vivid colors.  .:Coating produces great color reproduction   .:2\" square porcelain with a magnet mounted to the backside   .:Glossy finish ",
     "category": "Magnets"
   },
   {
     "title": "Die-Cut Magnet",
-    "priceCents": 0,
+    "priceCents": 1099,
     "description": "These custom die-cut magnets bring that bit of extra personality to any space they’re placed on. Made with the die-cut technique, these magnets are flexible and highly durable. Choose between 5 different sizes of custom die-cut magnets and get the best fit for your decorating needs. Please note that the cut line on a printed product can look slightly different than in our mockups.   .:Custom die-cut magnets made with vinyl   .:Flexible and durable material   .:The custom die-cut magnets are suit",
     "category": "Magnets"
   },
   {
     "title": "Custom Shape Magnet",
-    "priceCents": 0,
+    "priceCents": 1099,
     "description": " These custom die-cut magnets bring that bit of extra personality to any space they’re placed on. Made with the die-cut technique, these magnets are flexible and highly durable. Please note that the cut line on a printed product can look slightly different than in our mockups.   .:Custom die-cut magnets made with vinyl   .:Flexible and durable material   .:The custom die-cut magnets are suitable for outdoor use   .:Black backing   .:White border ",
     "category": "Magnets"
   },
