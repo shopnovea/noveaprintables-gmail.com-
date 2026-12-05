@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { getApprovedMerchCatalog, getApprovedMerchSku } from "../../../lib/keepsake-approved-merch";
+import { verifyCurrentSupplierSku } from "../../../lib/merch-supplier-verification";
 import { getFulfillmentMode, getKeepsakeMode, getKeepsakeStripeKey } from "../../../lib/keepsake-config";
 
 export const runtime = "nodejs";
@@ -83,6 +84,11 @@ export async function POST(request: Request) {
     const fee = Math.ceil(total * 0.029) + 30;
     if (subtotal - sku.productionCostCents - fee < 500)
       return json({ error: "Supplier pricing requires review." }, 409);
+    try {
+      await verifyCurrentSupplierSku(sku);
+    } catch {
+      return json({ error: "This supplier option or shipping rate has changed. Checkout is paused for this product." }, 409);
+    }
     const stripe = new Stripe(stripeKey);
     const approvedAt = new Date().toISOString();
     const metadata = {
