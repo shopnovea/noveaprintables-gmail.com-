@@ -209,6 +209,60 @@ export default function AdminPage() {
     }
   }
 
+    const [unpricedAuditLoading, setUnpricedAuditLoading] = useState(false);
+  const [unpricedAuditOffset, setUnpricedAuditOffset] = useState(0);
+  const [unpricedAuditReports, setUnpricedAuditReports] = useState<string[]>([]);
+  async function auditUnpricedStyles() {
+    if (unpricedAuditLoading) return;
+    setUnpricedAuditLoading(true);
+    setCatalogError("");
+    setCatalogCopied(false);
+    let offset=unpricedAuditOffset;
+    const reports=offset===0?[]:[...unpricedAuditReports];
+    try {
+      // Two styles per request. Progress is preserved if the next supplier
+      // request fails; no price, product or manufacturing writes occur.
+      for(let page=0;page<11 && offset<22;page++) {
+        const result=await authorizedRequest("/api/admin/audit-unpriced-styles?offset="+offset);
+        if(!result.readOnly || !Array.isArray(result.results) || result.offset!==offset ||
+           result.processed<1 || result.processed>2)
+          throw new Error("Unexpected supplier audit response.");
+        const next=result.results.map((p:{
+          title:string;category:string;desiredVariants:number;
+          checkedBlueprints:number;checkedProviders:number;lookupErrors:number;
+          providerCandidates:Array<{blueprintId:number;blueprint:string;providerId:number;
+            provider:string;variantsMatched:number;usShippable:number;allVariants:number;
+            variantIds:number[]}>;
+          status:string;
+        })=> [
+          p.title+" ("+p.category+")",
+          "  Editor variants: "+p.desiredVariants,
+          "  Candidate suppliers: "+p.providerCandidates.length,
+          ...p.providerCandidates.slice(0,3).map(c=>
+            "    "+c.blueprintId+"/"+c.providerId+" "+c.provider+" — "+c.variantsMatched+"/"+c.allVariants+
+            " print areas, "+c.usShippable+"/"+c.allVariants+" US shipping"),
+          "  Status: "+p.status,
+          "  Catalog checks: "+p.checkedBlueprints+" blueprints / "+p.checkedProviders+
+            " providers; lookup errors: "+p.lookupErrors
+        ].join("\n")).join("\n\n");
+        reports.push(next);
+        offset+=result.processed;
+        setUnpricedAuditOffset(offset);
+        setUnpricedAuditReports([...reports]);
+        setCatalog("Unpriced product supplier review — "+offset+"/22 styles reviewed\n"+
+          "Read-only: no price, checkout or production changes.\n\n"+reports.join("\n\n"));
+        if(result.nextOffset===null)break;
+        if(result.nextOffset!==offset)throw new Error("Supplier audit batch sequence changed.");
+      }
+      if(offset===22)setUnpricedAuditOffset(0);
+    }catch(err){
+      setCatalogError((err instanceof Error?err.message:"Supplier review failed.")+
+        " Completed results are shown below; use the button to continue.");
+    }finally{
+      setUnpricedAuditLoading(false);
+    }
+  }
+
     const [supplierAuditLoading, setSupplierAuditLoading] = useState(false);
   async function auditSupplierCheckout() {
     setSupplierAuditLoading(true);
@@ -657,6 +711,10 @@ export default function AdminPage() {
             {customerShippingAuditLoading ? "Reviewing separate shipping..." : "Review Customer-Paid Shipping"}
           </button>
           <p style={{fontSize:13,color:"#67535B"}}>New shipping model for draft merchandise: item price plus a separately charged Economy or Standard delivery rate. This is a read-only pricing review. No new checkout, order, production, or price changes.</p>
+          <button style={{...buttonStyle, marginLeft: 8}} onClick={auditUnpricedStyles} disabled={unpricedAuditLoading || catalogLoading || templatesLoading}>
+            {unpricedAuditLoading ? "Checking remaining products..." : unpricedAuditOffset>0 ? "Continue Remaining Product Review ("+unpricedAuditOffset+"/22)" : "Review Remaining 22 Products"}
+          </button>
+          <p style={{fontSize:13,color:"#67535B"}}>Read-only supplier discovery for 22 unpriced designs (55 variants). No product registration, placeholder prices, Printify templates, checkout or production.</p>
           <button style={{...buttonStyle, marginLeft: 8}} onClick={registerDraftProducts} disabled={registeringDrafts || catalogLoading}>
             {registeringDrafts ? "Registering drafts..." : "Register Remaining Products as Drafts"}
           </button>
