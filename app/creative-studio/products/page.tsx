@@ -1247,12 +1247,36 @@ function optionFields(p:Product, value:string):Record<string,string> {
  if(p.options.length>1) {const [Shape,Size]=value.split(" / ");return {Shape,Size};}
  return {"Product specification":value};
 }
+// Display-only sorting. Never reorder p.options or variantIds: the original
+// index pairing identifies the exact Printify variant and its price.
+const optionCollator = new Intl.Collator("en-US",{numeric:true,sensitivity:"base"});
+const apparelSizeOrder = ["XS","S","M","L","XL","2XL","3XL","4XL","5XL","6XL"];
+function compareOptionField(key:string,a:string,b:string):number {
+  if(key==="Size") {
+    const ia=apparelSizeOrder.indexOf(a.toUpperCase());
+    const ib=apparelSizeOrder.indexOf(b.toUpperCase());
+    if(ia>=0&&ib>=0)return ia-ib;
+  }
+  return optionCollator.compare(a,b);
+}
+function compareProductOptions(p:Product,a:string,b:string):number {
+  const left=optionFields(p,a),right=optionFields(p,b);
+  for(const key of Object.keys(left)) {
+    const result=compareOptionField(key,left[key]??"",right[key]??"");
+    if(result!==0)return result;
+  }
+  return optionCollator.compare(a,b);
+}
+function initialProductOption(p:Product):string {
+  return [...p.options].sort((a,b)=>compareProductOptions(p,a,b))[0]??"";
+}
 function VariantSelectors({product:p,option,onChange}:{product:Product;option:string;onChange:(v:string)=>void}) {
  const fields=optionFields(p,option);
  const keys=Object.keys(fields);
  return <div style={{display:"grid",gap:8}}>{keys.map((key,index)=>{
  const candidates=p.options.filter(v=>keys.slice(0,index).every(k=>optionFields(p,v)[k]===fields[k]));
- const choices=Array.from(new Set(candidates.map(v=>optionFields(p,v)[key]))).filter(Boolean);
+ const choices=Array.from(new Set(candidates.map(v=>optionFields(p,v)[key]))).filter(Boolean)
+    .sort((a,b)=>compareOptionField(key,a,b));
  return choices.length>1?<label key={key} style={{fontSize:16,fontWeight:600}}>{key}<select value={fields[key]} onChange={e=>{const matches=candidates.filter(v=>optionFields(p,v)[key]===e.target.value);const best=matches.find(v=>keys.slice(index+1).every(k=>optionFields(p,v)[k]===fields[k]))||matches[0];if(best)onChange(best);}} style={{display:"block",width:"100%",marginTop:4,fontSize:16,padding:10,border:"1px solid #bbb",borderRadius:8,background:"white",color:"#333"}}>{choices.map(v=><option key={v} value={v}>{v}</option>)}</select></label>:<p key={key} style={{margin:0,fontSize:16}}><strong>{key}:</strong> {fields[key]}</p>;
  })}</div>;
 }
@@ -1285,7 +1309,7 @@ function priceLabel(cents:number) { return new Intl.NumberFormat("en-US", {style
 function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.ReactNode}) {
  const [photo,setPhoto]=useState(0);
  const images=Array.from(new Set(p.images));
- const [option,setOption]=useState(p.options[0] || "");
+ const [option,setOption]=useState(()=>initialProductOption(p));
  const live=p.title==="Personalized Mouse Pad";
  const price=estimatedPrice(p,option);
  const selectedVariantId=variantIds[p.title]?.[p.options.indexOf(option)] ?? null;
@@ -1306,7 +1330,7 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
  <div style={{height:230,width:"100%",position:"relative",background:"#f5f2ee",borderRadius:10,overflow:"hidden",display:"grid",placeItems:"center"}}>{images.length>0?<img src={images[photo]} alt={p.title+" supplier product example"} loading="lazy" style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"contain"}}/>:<span>{p.title}</span>}</div>
 
  <div style={{minHeight:32,display:"flex",justifyContent:"center",gap:10,alignItems:"center",visibility:images.length>1?"visible":"hidden"}}><button type="button" aria-label="Previous supplier photo" onClick={()=>setPhoto(i=>(i+images.length-1)%images.length)}>‹</button><span style={{fontSize:16}}>Photo {photo+1} of {images.length}</span><button type="button" aria-label="Next supplier photo" onClick={()=>setPhoto(i=>(i+1)%images.length)}>›</button></div><div style={{minHeight:76}}>{stylePicker}</div><h3 style={{fontSize:20,margin:0,minHeight:48}}>{p.category==="Stickers"?"Personalized Stickers":p.title}</h3><p style={{fontSize:16,lineHeight:1.6,margin:0,minHeight:"4.8em",display:"-webkit-box",WebkitLineClamp:3,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{p.description}</p><details style={{fontSize:15,lineHeight:1.5}}><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p>{p.category==="T-Shirts"&&<p>Supplier examples may show other colors. Front artwork preview available; back artwork and sizing charts pending.</p>}</details>
- <p aria-live="polite" style={{fontSize:20,fontWeight:700,margin:0}}>{price!==null ? (priceLabel(price) + (live ? "" : " estimated")) : "Price not set"}</p>
+ <p aria-live="polite" style={{fontSize:20,fontWeight:700,margin:0}}>{price!==null ? priceLabel(price) : "Price not set"}</p>
  <div style={{minHeight:130}}><VariantSelectors product={p} option={option} onChange={v=>{setOption(v);setPhoto(0);}} /></div>
  <div style={{marginTop:"auto",paddingTop:8,display:"flex",flexDirection:"column",minHeight:100,justifyContent:"flex-end"}}>{live?<><Link href="/creative-studio/products/mouse-pad" style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Personalize</Link><p style={{textAlign:"center",fontSize:14}}>$14.99 · Free US shipping</p></>:<><Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`} style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Personalize</Link><p style={{textAlign:"center",fontSize:14}}>{canOrder?"Personalize and approve your design to order":"Design now · Save your artwork"}</p>{!canOrder&&<p style={{textAlign:"center",fontSize:13,color:"#666",marginTop:0}}>Checkout currently unavailable</p>}</>}</div>
  </article>;
