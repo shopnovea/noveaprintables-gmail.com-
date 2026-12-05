@@ -42,12 +42,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not compare current product records." }, { status: 503, headers });
   }
   const existing = new Set((current ?? []).map(p => p.title));
-  const missing = DRAFT_PRODUCTS.filter(p => !existing.has(p.title));
+  // Never insert zero-value or invented placeholder prices. The database
+  // enforces positive prices; unpriced designs remain visible only in the editor.
+  const eligible = DRAFT_PRODUCTS.filter(p => Number.isSafeInteger(p.priceCents) && p.priceCents > 0);
+  const missing = eligible.filter(p => !existing.has(p.title));
+  const skippedUnpriced = DRAFT_PRODUCTS.length - eligible.length;
   if (missing.length === 0) {
-    return NextResponse.json({ success: true, created: 0, alreadyRegistered: existing.size, total: DRAFT_PRODUCTS.length, draftOnly: true, checkoutEnabled: false }, { headers });
+    return NextResponse.json({ success: true, created: 0, alreadyRegistered: existing.size, total: DRAFT_PRODUCTS.length, skippedUnpriced, draftOnly: true, checkoutEnabled: false }, { headers });
   }
 
-  // Price 0 means unpriced draft, never enabled for checkout.
   const payload = missing.map(p => ({
     seller_id: original.seller_id, title: p.title, category: p.category, price: p.priceCents / 100, status: "draft",
   }));
@@ -59,6 +62,6 @@ export async function POST(request: Request) {
   }
   return NextResponse.json({
     success: true, created: inserted?.length ?? 0, alreadyRegistered: existing.size,
-    total: DRAFT_PRODUCTS.length, draftOnly: true, checkoutEnabled: false,
+    total: DRAFT_PRODUCTS.length, skippedUnpriced, draftOnly: true, checkoutEnabled: false,
   }, { headers });
 }
