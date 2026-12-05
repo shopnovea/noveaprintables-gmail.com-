@@ -157,7 +157,7 @@ export default function AdminPage() {
         cache: "no-store"
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Draft registration failed.");
+      if (!response.ok) throw new Error([result.error, result.code ? `Code: ${result.code}` : "", result.reason, result.hint].filter(Boolean).join(" | ") || "Draft registration failed.");
       setCatalog(`Draft registration complete. Created: ${result.created}; Already registered: ${result.alreadyRegistered}; Total: ${result.total}. Checkout remains disabled for new products.`);
     } catch (err) {
       setCatalogError(err instanceof Error ? err.message : "Draft registration failed.");
