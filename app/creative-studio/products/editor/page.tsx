@@ -997,10 +997,10 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
       if (!upload.ok || saved.success !== true || saved.productType !== "mouse-pad" || typeof saved.testMode !== "boolean" || typeof saved.artworkId !== "string" || typeof saved.artworkHash !== "string" || !/^[0-9a-f]{64}$/.test(saved.artworkHash)) {
         throw new Error(saved.error || "Unable to save artwork.");
       }
-      const response = await fetch("/api/mouse-pad-test-checkout", {
+      const response = await fetch("/api/keepsake-checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: authorization },
-        body: JSON.stringify({ artworkId: saved.artworkId, artworkHash: saved.artworkHash, designApproved: true, approvalVersion: "1" }),
+        body: JSON.stringify({ variantId: product.id, productType: "mouse-pad", quantity: 1, shippingMethod: "economy", artworkId: saved.artworkId, artworkHash: saved.artworkHash, designApproved: true, approvalVersion: "1" }),
         cache: "no-store",
       });
       const data = await response.json();
