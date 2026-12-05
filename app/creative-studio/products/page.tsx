@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 type Product = {category:string;title:string;images:string[];description:string;options:string[]};
 const products: Product[] = [
@@ -1288,13 +1288,27 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
  const [option,setOption]=useState(p.options[0] || "");
  const live=p.title==="Personalized Mouse Pad";
  const price=estimatedPrice(p,option);
+ const selectedVariantId=variantIds[p.title]?.[p.options.indexOf(option)] ?? null;
+ const [canOrder,setCanOrder]=useState(false);
+ useEffect(()=>{
+   let active=true;
+   setCanOrder(false);
+   if(live||!selectedVariantId)return ()=>{active=false;};
+   fetch("/api/merch-availability?variantId="+encodeURIComponent(selectedVariantId),{
+     cache:"no-store"
+   }).then(r=>r.ok?r.json():null).then(data=>{
+     if(active)setCanOrder(data?.available===true &&
+       data?.variantId===Number(selectedVariantId));
+   }).catch(()=>{if(active)setCanOrder(false);});
+   return ()=>{active=false;};
+ },[live,selectedVariantId]);
  return <article style={{background:"white",border:"1px solid #ded8d1",borderRadius:16,padding:18,minWidth:0,display:"flex",flexDirection:"column",flex:1,gap:12,fontSize:16}}>
  <div style={{height:230,width:"100%",position:"relative",background:"#f5f2ee",borderRadius:10,overflow:"hidden",display:"grid",placeItems:"center"}}>{images.length>0?<img src={images[photo]} alt={p.title+" supplier product example"} loading="lazy" style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"contain"}}/>:<span>{p.title}</span>}</div>
 
  <div style={{minHeight:32,display:"flex",justifyContent:"center",gap:10,alignItems:"center",visibility:images.length>1?"visible":"hidden"}}><button type="button" aria-label="Previous supplier photo" onClick={()=>setPhoto(i=>(i+images.length-1)%images.length)}>‹</button><span style={{fontSize:16}}>Photo {photo+1} of {images.length}</span><button type="button" aria-label="Next supplier photo" onClick={()=>setPhoto(i=>(i+1)%images.length)}>›</button></div><div style={{minHeight:76}}>{stylePicker}</div><h3 style={{fontSize:20,margin:0,minHeight:48}}>{p.category==="Stickers"?"Personalized Stickers":p.title}</h3><p style={{fontSize:16,lineHeight:1.6,margin:0,minHeight:"4.8em",display:"-webkit-box",WebkitLineClamp:3,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{p.description}</p><details style={{fontSize:15,lineHeight:1.5}}><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p>{p.category==="T-Shirts"&&<p>Supplier examples may show other colors. Front artwork preview available; back artwork and sizing charts pending.</p>}</details>
  <p aria-live="polite" style={{fontSize:20,fontWeight:700,margin:0}}>{price!==null ? (priceLabel(price) + (live ? "" : " estimated")) : "Price not set"}</p>
  <div style={{minHeight:130}}><VariantSelectors product={p} option={option} onChange={v=>{setOption(v);setPhoto(0);}} /></div>
- <div style={{marginTop:"auto",paddingTop:8,display:"flex",flexDirection:"column",minHeight:100,justifyContent:"flex-end"}}>{live?<><Link href="/creative-studio/products/mouse-pad" style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Personalize</Link><p style={{textAlign:"center",fontSize:14}}>$14.99 · Free US shipping</p></>:<><Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`} style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Personalize</Link><p style={{textAlign:"center",fontSize:14}}>Design now · Save your artwork</p><p style={{textAlign:"center",fontSize:13,color:"#666",marginTop:0}}>Ordering not available yet</p></>}</div>
+ <div style={{marginTop:"auto",paddingTop:8,display:"flex",flexDirection:"column",minHeight:100,justifyContent:"flex-end"}}>{live?<><Link href="/creative-studio/products/mouse-pad" style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Personalize</Link><p style={{textAlign:"center",fontSize:14}}>$14.99 · Free US shipping</p></>:<><Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`} style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Personalize</Link><p style={{textAlign:"center",fontSize:14}}>{canOrder?"Personalize and approve your design to order":"Design now · Save your artwork"}</p>{!canOrder&&<p style={{textAlign:"center",fontSize:13,color:"#666",marginTop:0}}>Checkout currently unavailable</p>}</>}</div>
  </article>;
 }
 function CategoryCard({category}:{category:string}) {
