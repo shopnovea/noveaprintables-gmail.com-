@@ -8,6 +8,7 @@ import {
 import {
   getFulfillmentMode,
   KEEPSAKE_PRODUCTS,
+  getKeepsakeProduct,
 } from "./keepsake-config";
 
 import {
@@ -48,6 +49,10 @@ type ApprovedOrder = {
   printify_product_id?: string | null;
   product_creation_status?: string;
   printify_shipping_method?: number | null;
+  amount_paid_cents?: number;
+  item_price?: number;
+  shipping_amount?: number;
+  currency?: string;
 };
 
 type PrintifyOrder = {
@@ -100,13 +105,7 @@ function verifyApprovedOrder(
     );
   }
 
-  if (order.product_type !== "mouse-pad") {
-    throw new Error(
-      "Product cost configuration is not available."
-    );
-  }
-
-  const product = KEEPSAKE_PRODUCTS["mouse-pad"];
+  const product = getKeepsakeProduct(order.product_type);
 
   if (
     order.printify_blueprint_id !== product.blueprintId ||
@@ -146,13 +145,23 @@ export async function createPrintifyOrder(
     shipping,
   });
 
-  if (
-    quote.estimatedCostCents >
-    MAX_MOUSE_PAD_COST_CENTS
-  ) {
-    throw new Error(
-      "Estimated fulfillment cost exceeds $12."
-    );
+  const isMerch = /^merch-[1-9][0-9]{1,8}$/.test(order.product_type);
+  if (isMerch) {
+    // The customer's captured total is the ONLY spending budget. Re-check
+    // supplier costs for their actual destination; preserve at least $5
+    // modeled contribution before fees/overhead and supplier taxes.
+    if (!Number.isSafeInteger(order.amount_paid_cents) ||
+        !Number.isSafeInteger(quote.productionCostCents)||
+        !Number.isSafeInteger(quote.shippingCostCents)||
+        order.item_price!==product.priceCents / 100 ||
+        order.currency!=="usd" ||
+        order.amount_paid_cents! !== Math.round((Number(order.item_price)+Number(order.shipping_amount))*100)||
+        order.amount_paid_cents! - quote.estimatedCostCents -
+          (Math.ceil(order.amount_paid_cents!*0.029)+30) < 500) {
+      throw new Error("Destination-specific merchandise fulfillment cost exceeds the approved margin.");
+    }
+  } else if (quote.estimatedCostCents > MAX_MOUSE_PAD_COST_CENTS) {
+    throw new Error("Estimated mouse pad fulfillment cost exceeds $12.");
   }
 
   const { shopId } = getPrintifyConfig();
@@ -217,7 +226,7 @@ export async function verifyPrintifyOrderCost(
     !order.printify_order_id ||
     !order.printify_product_id ||
     order.printify_external_id !== order.id ||
-    order.product_type !== "mouse-pad"
+    !/^(mouse-pad|merch-[1-9][0-9]{1,8})$/.test(order.product_type)
   ) {
     throw new Error(
       "Order requires manual review."
@@ -287,11 +296,22 @@ export async function verifyPrintifyOrderCost(
 
   const taxCents = existing.total_tax;
 
-  const totalCostCents = verifyMousePadCost(
-    productionCostCents,
-    shippingCostCents,
-    taxCents
-  );
+  let totalCostCents: number;
+  if (order.product_type === "mouse-pad") {
+    totalCostCents=verifyMousePadCost(productionCostCents,shippingCostCents,taxCents);
+  } else {
+    if (![productionCostCents,shippingCostCents,taxCents].every(Number.isSafeInteger) ||
+       productionCostCents<=0||shippingCostCents<0||taxCents<0||
+       !Number.isSafeInteger(order.amount_paid_cents)||
+       !Number.isSafeInteger(order.printify_shipping_method)||
+       order.item_price!==getKeepsakeProduct(order.product_type).priceCents/100||
+       Math.round((Number(order.item_price)+Number(order.shipping_amount))*100)!==order.amount_paid_cents)
+      throw new Error("Merchandise costs or order price require review.");
+    totalCostCents=productionCostCents+shippingCostCents+taxCents;
+    if (order.amount_paid_cents! - totalCostCents -
+         (Math.ceil(order.amount_paid_cents!*0.029)+30) < 500)
+      throw new Error("Merchandise tax or shipping reduced margin below the approved reserve.");
+  }
 
   return {
     productionCostCents,
