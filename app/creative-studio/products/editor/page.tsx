@@ -1070,6 +1070,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
       <button type="button" onClick={() => { if (window.confirm("Clear the working artwork? Saved designs will not be deleted.")) { setObjects([]); setSelected(null); setSavedId(null); setDesignTitle(defaultTitle); setBackground("#ffffff"); } }}>Start a New Design</button>
       <h1>Personalize {displayName}</h1><p className="note" style={{textAlign:"center"}}>{product.option} · {product.position}</p>
       <p aria-live="polite" style={{textAlign:"center",fontSize:20,fontWeight:700}}>{displayPriceText}</p>
+      {!mousePadCheckout && <p className="note" style={{textAlign:"center"}}>Physical merchandise: item price plus shipping, shown separately before payment when ordering becomes available. No purchase is available for this draft.</p>}
       <p className="intro">
         Make it yours with photos, artwork, names and
         special messages.
