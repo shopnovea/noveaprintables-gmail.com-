@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 import { KEEPSAKE_PRODUCTS } from "../../../lib/keepsake-config";
 import { recordPaidMerchandise } from "../../../lib/merch-webhook";
-import { notifyOwnerOfNewOrder } from "../../../lib/owner-order-alert";
+import { notifyPartiesOfNewOrder } from "../../../lib/owner-order-alert";
 
 function reply(data: object, status = 200) {
   return NextResponse.json(data, { status });
@@ -494,10 +494,11 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!testMode) notifyOwnerOfNewOrder({
+    if (!testMode) notifyPartiesOfNewOrder({
       orderId,
       productName: config.name,
       amountPaidCents: session.amount_total ?? 0,
+      customerEmail: email ?? null,
       isTest: false
     });
 
