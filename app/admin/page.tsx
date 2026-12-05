@@ -184,15 +184,22 @@ export default function AdminPage() {
         editorVariants: number;
         inStockVariantsMatched: number;
         usShippingVariantsMatched: number;
+        manufacturingCostsMatched: number;
+        marginsCalculated: number;
+        lowestMarginCents: number | null;
+        highestMarginCents: number | null;
+        belowFiveDollarMarginCount: number;
         blockers: string[];
       }) => [
         p.title,
         `  Database: ${p.databaseId ? "Registered" : "Missing"}`,
         `  Supplier: ${p.blueprintId ?? "?"}/${p.providerId ?? "?"} ${p.providerName ?? "(unverified)"}`,
         `  Variants: ${p.inStockVariantsMatched}/${p.editorVariants} matched; US shipping: ${p.usShippingVariantsMatched}/${p.editorVariants}`,
+        `  Manufacturing costs: ${p.manufacturingCostsMatched ?? 0}/${p.editorVariants}; margins calculable: ${p.marginsCalculated ?? 0}/${p.editorVariants}`,
+        `  Indicative contribution margin: ${p.lowestMarginCents === null ? "pending supplier cost data" : `${(p.lowestMarginCents / 100).toFixed(2)}–${((p.highestMarginCents ?? p.lowestMarginCents) / 100).toFixed(2)}`} (before taxes/adjustments)`,
         `  Blockers: ${p.blockers.join("; ")}`
       ].join("\n")).join("\n\n");
-      setCatalog(`Checkout readiness audit — ${result.registered}/${result.total} draft styles registered\n\n${report}`);
+      setCatalog(`Checkout readiness audit — ${result.registered}/${result.total} draft styles registered\nExisting Printify shop templates inspected: ${result.scannedShopProducts ?? 0}${result.shopCostsWarning ? " (" + result.shopCostsWarning + ")" : ""}\n${result.marginAssumption ?? ""}\n\n${report}`);
     } catch (err) {
       setCatalogError(err instanceof Error ? err.message : "Checkout audit failed.");
     } finally {
