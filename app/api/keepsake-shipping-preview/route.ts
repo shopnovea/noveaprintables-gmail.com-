@@ -109,7 +109,7 @@ export async function GET(request:Request) {
       country:"US",currency:"USD",quantity:1,
       supplierMultipleUSRates:quote.multipleRates,
       handlingDays:quote.handling,estimateOnly:true,checkoutEnabled:false,
-      disclaimer:"Illustrative first-item US catalog shipping only. Final rates may vary by address, taxes, surcharges, order contents, or supplier changes. No checkout is available for this draft product.",
+      disclaimer:"Illustrative first-item US catalog shipping only. Actual checkout is available solely for owner-approved, registered variants while current supplier price and shipping checks pass.",
     },{headers});
   }catch{
     return NextResponse.json({
