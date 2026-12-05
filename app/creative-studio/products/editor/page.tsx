@@ -127,6 +127,10 @@ function wrapText(
   return lines;
 }
 
+// Sort the product picker for display only. Every option retains its exact
+// supplier variant ID; these are never changed or inferred from list order.
+const editorOptionCollator = new Intl.Collator("en-US",{numeric:true,sensitivity:"base"});
+const editorApparelSizes = ["XS","S","M","L","XL","2XL","3XL","4XL","5XL","6XL"];
 export default function UniversalPage() {
   const [variant,setVariant] = useState<string | null>(null);
   const [ready,setReady] = useState(false);
@@ -136,7 +140,18 @@ export default function UniversalPage() {
   const pickerRef = useRef<HTMLDivElement>(null);
   useEffect(() => { const close = (e: MouseEvent) => { if (!pickerRef.current?.contains(e.target as Node)) setPickerOpen(false); }; document.addEventListener("mousedown",close); return () => document.removeEventListener("mousedown",close); }, []);
   useEffect(() => { if (pickerOpen) document.getElementById(`product-choice-${activeOption}`)?.scrollIntoView({block:"nearest"}); }, [activeOption,pickerOpen]);
-  const matchingProducts = catalog.filter(p => productSearch.toLowerCase().trim().split(/\s+/).every(word => `${p.name} ${p.option}`.toLowerCase().includes(word)));
+  const matchingProducts = catalog.filter(p => productSearch.toLowerCase().trim().split(/\s+/).every(word => `${p.name} ${p.option}`.toLowerCase().includes(word))).sort((a,b)=>{
+    const byName=editorOptionCollator.compare(a.name,b.name);
+    if(byName!==0)return byName;
+    if(/crew neck|v-neck/i.test(a.name)){
+      const sizeA=a.option.split(" / ")[0].toUpperCase();
+      const sizeB=b.option.split(" / ")[0].toUpperCase();
+      const indexA=editorApparelSizes.indexOf(sizeA);
+      const indexB=editorApparelSizes.indexOf(sizeB);
+      if(indexA>=0&&indexB>=0&&indexA!==indexB)return indexA-indexB;
+    }
+    return editorOptionCollator.compare(a.option,b.option);
+  });
   useEffect(() => {
     const sync = () => { const id = new URLSearchParams(window.location.search).get("variant"); setVariant(id && catalog.some(p => p.id === id) ? id : null); setReady(true); };
     sync(); window.addEventListener("popstate",sync); return () => window.removeEventListener("popstate",sync);
