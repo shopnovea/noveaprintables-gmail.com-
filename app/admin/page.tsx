@@ -194,7 +194,10 @@ export default function AdminPage() {
           ?"LIVE CHECKOUT CONFIGURED FOR ELIGIBLE ITEMS — PRODUCTION REMAINS MANUAL"
           :"LIVE CHECKOUT NOT CURRENTLY VERIFIED FOR MERCHANDISE",
         "Eligible for checkout by current store settings: "+(data.eligibleVariants??0)+" variants / "+(data.eligibleStyles??0)+" styles",
-        "Approved supplier/pricing data: "+data.approvedVariants+" variants across "+data.approvedStyles+" styles",
+        "Approved supplier/pricing data: "+(data.totalPriceApprovedVariants??data.approvedVariants)+
+          " variants across "+(data.totalPriceApprovedStyles??data.approvedStyles)+" styles",
+        "Additional price-approved products: "+(data.additionalApprovedVariants??0)+
+          " variants / "+(data.additionalApprovedStyles??0)+" styles",
         "Resend sender: "+(data.emailSenderStatus??"Not checked"),
         "End-to-end Printify manufacturing and delivery remain unverified until the first genuine customer order completes.",
         "",
