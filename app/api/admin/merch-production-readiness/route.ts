@@ -81,10 +81,14 @@ export async function GET(request:Request){
  }
  const held=KEEPSAKE_PROPOSED_RETAIL.filter(x=>x.status==="hold-for-cost-review").map(x=>x.title);
  const unpriced=DRAFT_PRODUCTS.filter(x=>x.priceCents===0).map(x=>x.title);
+ const unverified=DRAFT_PRODUCTS.filter(x=>!styles.has(x.title)).map(x=>x.title);
+ check("Remaining product validation",unverified.length===0,
+  unverified.length===0?"All catalog styles have approved supplier data":
+  unverified.length+" of "+DRAFT_PRODUCTS.length+" catalog styles still require verified supplier costs and prices");
  const blocked=checks.filter(x=>!x.ready).map(x=>x.name);
  return NextResponse.json({readOnly:true,goLiveReady:blocked.length===0,
   approvedStyles:styles.size,approvedVariants:approved.length,
-  heldStyles:held,unpricedStyles:unpriced,checks,blocked,dbChecks,
+  heldStyles:held,unpricedStyles:unpriced,unverifiedStyles:unverified,totalCatalogStyles:DRAFT_PRODUCTS.length,checks,blocked,dbChecks,
   note:"Production-readiness audit only. Does not change Vercel environment, launch payments, publish merchandise, create orders or submit to Printify."
  },{headers});
 }
