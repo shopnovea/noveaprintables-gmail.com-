@@ -1,8 +1,10 @@
 import "server-only";
 import { after } from "next/server";
+import { customerAllowsOrderEmail, customerUnsubscribeLinks } from "./order-email-preferences";
 
 type PaidOrder = {
   orderId: string;
+  buyerId: string;
   productName: string;
   amountPaidCents: number;
   customerEmail: string | null;
@@ -44,7 +46,13 @@ export function notifyPartiesOfNewOrder(order: PaidOrder): void {
     const name = order.productName.replace(/[\r\n]/g, " ").slice(0, 120);
     const total = "$" + (order.amountPaidCents / 100).toFixed(2);
 
-    async function send(to: string, audience: "owner" | "customer", subject: string, message: string) {
+    async function send(
+      to: string,
+      audience: "owner" | "customer",
+      subject: string,
+      message: string,
+      customHeaders?: Record<string, string>
+    ) {
       try {
         const response = await fetch("https://api.resend.com/emails", {
           method: "POST",
@@ -53,7 +61,7 @@ export function notifyPartiesOfNewOrder(order: PaidOrder): void {
             "Content-Type": "application/json",
             "Idempotency-Key": "novea-" + audience + "-paid-" + order.orderId
           },
-          body: JSON.stringify({ from, to: [to], subject, text: message }),
+          body: JSON.stringify({ from, to: [to], subject, text: message, ...(customHeaders ? { headers: customHeaders } : {}) }),
           cache: "no-store",
           signal: AbortSignal.timeout(10000)
         });
@@ -88,7 +96,11 @@ export function notifyPartiesOfNewOrder(order: PaidOrder): void {
       console.warn("NOVÉA owner order notification email is not configured.");
     }
 
-    if (customerEmail && EMAIL.test(customerEmail)) {
+    const links = customerUnsubscribeLinks(order.buyerId);
+    const customerOptedIn = customerEmail && EMAIL.test(customerEmail) &&
+      links !== null &&
+      await customerAllowsOrderEmail(order.buyerId, customerEmail);
+    if (customerOptedIn && customerEmail && links) {
       pending.push(send(customerEmail, "customer",
         "NOVÉA ODELIS — Your order is confirmed",
         [
@@ -108,11 +120,22 @@ export function notifyPartiesOfNewOrder(order: PaidOrder): void {
           "You can view your order status after signing in:",
           "https://noveaodelis.com/my-orders",
           "",
-          "Thank you for creating with NOVÉA ODELIS!"
-        ].join("\n")
+          "Thank you for creating with NOVÉA ODELIS!",
+          "",
+          "Unsubscribe from optional NOVÉA order emails:",
+          links.page,
+          "Essential payment, security, and shipping messages may still be sent."
+        ].join("\n"),
+        {
+          "List-Unsubscribe": "<" + links.oneClick + ">",
+          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"
+        }
       ));
+    } else if (customerEmail && links) {
+      // A saved opt-out is intentional. Do not send an optional email.
+      console.info("NOVÉA optional customer notification skipped by preference or address verification.");
     } else {
-      console.warn("NOVÉA customer order confirmation address is unavailable.");
+      console.warn("NOVÉA customer order email unavailable: missing address or unsubscribe configuration.");
     }
 
     await Promise.allSettled(pending);
