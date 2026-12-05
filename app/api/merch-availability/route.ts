@@ -22,7 +22,10 @@ export async function GET(request: Request) {
   if (process.env.MERCH_CHECKOUT_ENABLED !== "true" ||
       getKeepsakeMode() !== "live" || getFulfillmentMode() !== "manual" ||
       !process.env.KEEPSAKE_WEBHOOK_SECRET?.startsWith("whsec_") ||
-      !process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_"))
+      !process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_") ||
+      !process.env.KEEPSAKE_OWNER_EMAIL?.trim() ||
+      !process.env.PRINTIFY_API_TOKEN?.trim() ||
+      !/^[0-9]+$/.test(process.env.printify_shop_id?.trim() ?? ""))
     return unavailable();
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
