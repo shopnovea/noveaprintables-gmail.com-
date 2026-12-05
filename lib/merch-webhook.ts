@@ -45,7 +45,8 @@ export async function recordPaidMerchandise(
     meta.artwork_bucket!=="customer-artwork"||
     meta.shipping_method!==sku.shippingMethod||
     !Number.isSafeInteger(shippingCents)||shippingCents<0||shippingCents>10000||
-    !Number.isSafeInteger(production)||production<=0||production>100000||
+    !Number.isSafeInteger(production)||production!==sku.productionCostCents||
+    shippingCents!==sku.estimatedShippingCents||
     productPrice-production-fee<500||session.amount_total!==expectedTotal||
     payment.amount_received!==expectedTotal||session.currency!=="usd"||payment.currency!=="usd"||
     session.shipping_cost?.amount_total!==shippingCents ||
