@@ -31,6 +31,13 @@ export async function GET(request:Request){
   sk&&(sk.startsWith("sk_live_")||sk.startsWith("rk_live_"))?"Live key present":"Live Stripe secret not configured");
  check("Stripe webhook signing",!!webhook&&webhook.startsWith("whsec_"),
   webhook?.startsWith("whsec_")?"Webhook secret present":"Live webhook signing secret missing");
+ check("Owner and customer order email delivery",
+  !!process.env.RESEND_API_KEY?.trim() &&
+  !!process.env.KEEPSAKE_OWNER_EMAIL?.trim() &&
+  /^[a-f0-9]{64,}$/i.test(process.env.NOVEA_UNSUBSCRIBE_SECRET?.trim()??""),
+  process.env.RESEND_API_KEY?.trim() ?
+    "Email API credential present; sender-domain verification and actual delivery still require provider confirmation" :
+    "Email templates and unsubscribe are installed, but Resend is not connected; no order emails are sent");
  check("Printify API configuration",!!process.env.PRINTIFY_API_TOKEN&&/^\d+$/.test(process.env.printify_shop_id??""),
   !!process.env.PRINTIFY_API_TOKEN&&/^\d+$/.test(process.env.printify_shop_id??"")?"API token and shop identifier present":"Printify API configuration missing");
  check("Artwork storage",!!process.env.SUPABASE_SERVICE_ROLE_KEY,
