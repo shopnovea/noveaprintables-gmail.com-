@@ -37,7 +37,7 @@ export async function GET(request:Request) {
     // Owner-approved item prices can be previewed even though checkout is still
     // closed. Price, variant and supplier mapping must agree exactly.
     const newlyPriced=KEEPSAKE_PROPOSED_RETAIL.filter(p=>
-      p.title===name && p.status==="suggested-draft-price"
+      p.title===name && p.status==="approved-retail"
     ).flatMap(p=>{
       const supplier=UNPRICED_SUPPLIER_CANDIDATES.find(c=>c.title===p.title);
       if(!supplier)return [];
