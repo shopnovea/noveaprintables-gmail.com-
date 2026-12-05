@@ -1,0 +1,85 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { getApprovedMerchCatalog } from "../../../../lib/keepsake-approved-merch";
+import { KEEPSAKE_PROPOSED_RETAIL } from "../../../../lib/keepsake-proposed-retail";
+import { DRAFT_PRODUCTS } from "../../../../lib/keepsake-draft-products";
+import { KEEPSAKE_PRODUCTS } from "../../../../lib/keepsake-config";
+export const runtime="nodejs";
+export const dynamic="force-dynamic";
+const headers={"Cache-Control":"private, no-store"};
+type Result={name:string;ready:boolean;details:string};
+export async function GET(request:Request){
+ const owner=process.env.KEEPSAKE_OWNER_EMAIL?.trim().toLowerCase();
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL,anon=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+ const token=request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+ if(!owner||!url||!anon||!token)return NextResponse.json({error:"Owner access is not configured."},{status:401,headers});
+ const auth=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});
+ const {data:{user},error}=await auth.auth.getUser(token);
+ if(error||!user?.email_confirmed_at||user.email?.trim().toLowerCase()!==owner)
+  return NextResponse.json({error:"Owner access required."},{status:403,headers});
+ const checks:Result[]=[];
+ const check=(name:string,ready:boolean,details:string)=>checks.push({name,ready,details});
+ const mode=process.env.KEEPSAKE_ORDER_MODE?.trim()??"disabled";
+ const fulfillment=process.env.keepsake_fulfillment_mode?.trim()??"disabled";
+ const sk=process.env.STRIPE_SECRET_KEY?.trim();
+ const webhook=process.env.KEEPSAKE_WEBHOOK_SECRET?.trim();
+ const approved=getApprovedMerchCatalog();
+ const styles=new Set(approved.map(v=>v.title));
+ check("Item pricing",approved.length===36&&styles.size===15,
+  approved.length+" exact variants / "+styles.size+" styles with price, supplier, print dimensions and >= $5 modeled contribution");
+ check("Live Stripe credentials",!!sk&&(sk.startsWith("sk_live_")||sk.startsWith("rk_live_")),
+  sk&&(sk.startsWith("sk_live_")||sk.startsWith("rk_live_"))?"Live key present":"Live Stripe secret not configured");
+ check("Stripe webhook signing",!!webhook&&webhook.startsWith("whsec_"),
+  webhook?.startsWith("whsec_")?"Webhook secret present":"Live webhook signing secret missing");
+ check("Printify API configuration",!!process.env.PRINTIFY_API_TOKEN&&/^\d+$/.test(process.env.printify_shop_id??""),
+  !!process.env.PRINTIFY_API_TOKEN&&/^\d+$/.test(process.env.printify_shop_id??"")?"API token and shop identifier present":"Printify API configuration missing");
+ check("Artwork storage",!!process.env.SUPABASE_SERVICE_ROLE_KEY,
+  process.env.SUPABASE_SERVICE_ROLE_KEY?"Server-side artwork storage credential present":"Storage service credential missing");
+ check("Merchandise checkout adapter",false,
+  "The current /api/keepsake-checkout endpoint delegates exclusively to mouse-pad checkout; merchandise cannot safely take payment");
+ check("Merchandise webhook/order recorder",false,
+  "The current keepsake webhook recognizes only configured mouse-pad SKUs; exact merchandise order recording is not implemented");
+ check("Merchandise Printify fulfillment",false,
+  "Personalized Printify creation, order creation, cost validation and production authorization are currently restricted to mouse-pad configuration");
+ check("Merchandise customer editor purchase action",false,
+  "The universal editor currently offers secure checkout only for mouse pads");
+ check("Live order setting",mode==="live",
+  mode==="live"?"Live order mode configured":"Order mode is "+mode);
+ check("Fulfillment setting",fulfillment==="manual",
+  fulfillment==="manual"?"Manual owner approval configured":"Fulfillment mode is "+fulfillment);
+ const dbChecks:{title:string;status:string|null;listedPriceCents:number|null;matchesBasePrice:boolean}[]=[];
+ const service=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ if(service){
+  try{
+   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
+   const {data:mouse,error:mouseError}=await db.from("products").select("seller_id").eq("id",KEEPSAKE_PRODUCTS["mouse-pad"].productId).single();
+   if(mouseError||!mouse?.seller_id)throw new Error("Store seller could not be verified");
+   const {data:products,error:productsError}=await db.from("products").select("title,status,price").eq("seller_id",mouse.seller_id)
+     .in("title",[...styles]);
+   if(productsError)throw productsError;
+   for(const title of [...styles].sort()){
+    const record=(products??[]).find(p=>p.title===title);
+    const configured=DRAFT_PRODUCTS.find(p=>p.title===title);
+    const cents=record?.price===undefined||record.price===null?null:Math.round(Number(record.price)*100);
+    dbChecks.push({title,status:record?.status??null,listedPriceCents:cents,
+      matchesBasePrice:cents!==null&&cents===configured?.priceCents});
+   }
+   check("15 styles registered in store",dbChecks.length===15&&dbChecks.every(p=>p.status!==null&&p.matchesBasePrice),
+    dbChecks.filter(p=>p.status!==null&&p.matchesBasePrice).length+"/15 supplier-priced styles registered at their minimum style prices");
+   check("Store record publication",dbChecks.length===15&&dbChecks.every(p=>p.status==="active"),
+    dbChecks.filter(p=>p.status==="active").length+"/15 live product records; not sufficient to authorize checkout");
+  }catch{
+   check("Product database verification",false,"Unable to verify product status and retail prices without database connectivity");
+  }
+ }else{
+  check("Product database verification",false,"Database service credential missing");
+ }
+ const held=KEEPSAKE_PROPOSED_RETAIL.filter(x=>x.status==="hold-for-cost-review").map(x=>x.title);
+ const unpriced=DRAFT_PRODUCTS.filter(x=>x.priceCents===0).map(x=>x.title);
+ const blocked=checks.filter(x=>!x.ready).map(x=>x.name);
+ return NextResponse.json({readOnly:true,goLiveReady:blocked.length===0,
+  approvedStyles:styles.size,approvedVariants:approved.length,
+  heldStyles:held,unpricedStyles:unpriced,checks,blocked,dbChecks,
+  note:"Production-readiness audit only. Does not change Vercel environment, launch payments, publish merchandise, create orders or submit to Printify."
+ },{headers});
+}
