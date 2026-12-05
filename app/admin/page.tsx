@@ -158,7 +158,7 @@ export default function AdminPage() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error([result.error, result.code ? `Code: ${result.code}` : "", result.reason, result.hint].filter(Boolean).join(" | ") || "Draft registration failed.");
-      setCatalog(`Draft registration complete. Created: ${result.created}; Already registered: ${result.alreadyRegistered}; Total: ${result.total}. Checkout remains disabled for new products.`);
+      setCatalog(`Draft registration: ${result.created} created, ${result.alreadyRegistered} already registered, ${result.skippedUnpriced ?? 0} skipped because their retail prices are not set. ${result.total} catalog styles total. All new records remain drafts; checkout is not enabled.`);
     } catch (err) {
       setCatalogError(err instanceof Error ? err.message : "Draft registration failed.");
     } finally {
