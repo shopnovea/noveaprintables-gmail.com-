@@ -189,6 +189,12 @@ export default function AdminPage() {
         lowestMarginCents: number | null;
         highestMarginCents: number | null;
         belowFiveDollarMarginCount: number;
+        suggestedPriceAdjustments: Array<{
+          variantId:number; option:string; currentPriceCents:number;
+          productionCents:number; highestUsShippingCents:number;
+          marginBeforeCents:number; minimumPriceCents:number;
+          suggestedPriceCents:number; marginAfterCents:number;
+        }>;
         variantsWithMultipleShippingRates: number;
         retailFloorForFiveDollarContributionCents: number | null;
         historicCostsMatched: number;
@@ -207,9 +213,13 @@ export default function AdminPage() {
         `  Planning price floor for $5 contribution: ${p.retailFloorForFiveDollarContributionCents == null ? "not available" : "$" + (p.retailFloorForFiveDollarContributionCents / 100).toFixed(2)} (upper bound across variants, not an automatic price change)`,
         `  Historic cost coverage (planning only): ${p.historicCostsMatched ?? 0}/${p.editorVariants} variants`,
         `  Provisional margin range: ${p.lowestProvisionalMarginCents == null ? "not available" : `${(p.lowestProvisionalMarginCents / 100).toFixed(2)}–${((p.highestProvisionalMarginCents ?? p.lowestProvisionalMarginCents) / 100).toFixed(2)}`} (${p.provisionalMarginsCalculated ?? 0} variants; not approved)`,
+        ...(p.suggestedPriceAdjustments?.length ? [
+          `  Suggested price review — ${p.suggestedPriceAdjustments.length} affected variants (NOT applied):`,
+          ...p.suggestedPriceAdjustments.map(v => `    #${v.variantId} ${v.option}: ${(v.currentPriceCents/100).toFixed(2)} → ${(v.suggestedPriceCents/100).toFixed(2)} (modeled margin ${(v.marginBeforeCents/100).toFixed(2)} → ${(v.marginAfterCents/100).toFixed(2)})`)
+        ] : []),
         `  Blockers: ${p.blockers.join("; ")}`
       ].join("\n")).join("\n\n");
-      setCatalog(`Checkout readiness audit — ${result.registered}/${result.total} draft styles registered\nExisting Printify shop templates inspected: ${result.scannedShopProducts ?? 0}${result.shopCostsWarning ? " (" + result.shopCostsWarning + ")" : ""}\n${result.marginAssumption ?? ""}\n${result.historicCostNote ?? ""}\n\n${report}`);
+      setCatalog(`Checkout readiness audit — ${result.registered}/${result.total} draft styles registered\nPrice adjustments suggested: ${result.adjustmentsNeeded ?? 0} variants (none applied)\nExisting Printify shop templates inspected: ${result.scannedShopProducts ?? 0}${result.shopCostsWarning ? " (" + result.shopCostsWarning + ")" : ""}\n${result.marginAssumption ?? ""}\n${result.historicCostNote ?? ""}\n\n${report}`);
     } catch (err) {
       setCatalogError(err instanceof Error ? err.message : "Checkout audit failed.");
     } finally {
