@@ -338,7 +338,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
           if (d.background === "transparent" || /^#[0-9a-f]{6}$/i.test(d.background)) setBackground(d.background);
         }
       }
-    } catch { setDraftWarning("Unable to restore the temporary draft."); }
+    } catch { setDraftWarning("Unable to restore your working design."); }
     setDraftReady(true);
   }, []);
   useEffect(() => {
@@ -346,7 +346,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
     try {
       sessionStorage.setItem(draftKey, JSON.stringify({objects, background: storedBackground, width: PRINT_WIDTH, height: PRINT_HEIGHT}));
       setDraftWarning("");
-    } catch { try { sessionStorage.removeItem(draftKey); } catch {} setDraftWarning("This draft is too large or browser storage is unavailable. Save your design before switching products or refreshing."); }
+    } catch { try { sessionStorage.removeItem(draftKey); } catch {} setDraftWarning("Your working design is too large or browser storage is unavailable. Save your design before switching products or refreshing."); }
   }, [draftReady, objects, storedBackground, PRINT_WIDTH, PRINT_HEIGHT]);
 
   const active = objects.find(
@@ -1758,7 +1758,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             {proofCurrent && proof && <><p className="note">Full-resolution artwork prepared. Review the workspace and product preview above before confirming.</p>{canCheckout && <img src={proof.url} alt="Final print artwork" style={{width:"100%",height:"auto",border:"1px solid #d7d0c8"}}/>}</>}
             <label className="approval-label">
               <input type="checkbox" checked={approved} disabled={!proofCurrent || proofLoading || testingCheckout || importing} onChange={e => setApproval(e.target.checked && proofCurrent && proof ? { objects, background, owner: accountEmail, blob: proof.blob } : null)} />
-              <span>I confirm the selected product option, {fabricProduct ? "fabric color" : "printed background"} and artwork for this draft.</span>
+              <span>I confirm the selected product option, {fabricProduct ? "fabric color" : "printed background"} and artwork for this design.</span>
             </label>
             <p className="note">Changes to your design require a new confirmation.</p>
             {approved && <p className="success" role="status">Design confirmed.</p>}
