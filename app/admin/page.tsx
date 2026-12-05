@@ -131,6 +131,7 @@ export default function AdminPage() {
           (check.ready?"PASS":"BLOCKED")+" | "+check.name+" | "+check.details),
         "",
         "High-cost styles held: "+(data.heldStyles||[]).join(", "),
+        "Supplier-unverified styles ("+(data.unverifiedStyles||[]).length+" of "+(data.totalCatalogStyles||"all")+"): "+(data.unverifiedStyles||[]).join(", "),
         "Unpriced styles: "+(data.unpricedStyles||[]).join(", "),
         "",
         "Read-only; this action does not charge customers, publish products or start Printify production."
