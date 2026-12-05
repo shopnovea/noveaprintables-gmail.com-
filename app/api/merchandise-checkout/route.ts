@@ -3,6 +3,8 @@ import Stripe from "stripe";
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { getApprovedMerchCatalog, getApprovedMerchSku } from "../../../lib/keepsake-approved-merch";
+import type { ApprovedMerchSku } from "../../../lib/keepsake-approved-merch";
+import { additionalApprovedVariant, additionalMinimumPrice, verifyAdditionalSupplierSku } from "../../../lib/additional-approved-merch";
 import { verifyCurrentSupplierSku } from "../../../lib/merch-supplier-verification";
 import { getFulfillmentMode, getKeepsakeMode, getKeepsakeStripeKey } from "../../../lib/keepsake-config";
 
@@ -66,7 +68,18 @@ export async function POST(request: Request) {
       return json({ error: "Select an approved merchandise variant and approve your design." }, 400);
     const variantId = Number(match[1]);
     const matches = getApprovedMerchCatalog().filter(v => v.variantId === variantId);
-    const sku = matches.length === 1 ? getApprovedMerchSku(matches[0].title, variantId) : null;
+    const extra = matches.length === 0 ? additionalApprovedVariant(variantId) : null;
+    let sku: ApprovedMerchSku | null = matches.length === 1
+      ? getApprovedMerchSku(matches[0].title, variantId) : null;
+    if (extra) {
+      try {
+        // This owner-approved variant price is ONLY usable if present-day
+        // supplier template costs, print area, US shipping and margin pass.
+        sku = await verifyAdditionalSupplierSku(extra);
+      } catch {
+        return json({error:"This supplier price or shipping rate changed. Checkout is paused for this option."},409);
+      }
+    }
     if (!sku) return json({ error: "This merchandise variant is not approved for sale." }, 409);
     if (body.shippingMethod !== sku.shippingMethod)
       return json({ error: "Shipping choice does not match the approved product." }, 409);
@@ -82,7 +95,8 @@ export async function POST(request: Request) {
     const { data: registered, error: productError } = await admin.from("products")
       .select("id,seller_id,title,price,status").eq("seller_id", mouse.seller_id)
       .eq("title", sku.title).limit(2);
-    const basePrice = Math.min(...getApprovedMerchCatalog().filter(v => v.title === sku.title).map(v => v.itemPriceCents));
+    const basePrice = extra ? additionalMinimumPrice(sku.title)
+      : Math.min(...getApprovedMerchCatalog().filter(v => v.title === sku.title).map(v => v.itemPriceCents));
     if (productError || registered?.length !== 1 || registered[0].status !== "active" ||
         Math.round(Number(registered[0].price) * 100) !== basePrice)
       return json({ error: "This product is not yet registered for checkout." }, 503);
@@ -106,10 +120,12 @@ export async function POST(request: Request) {
     const fee = Math.ceil(total * 0.029) + 30;
     if (subtotal - sku.productionCostCents - fee < 500)
       return json({ error: "Supplier pricing requires review." }, 409);
-    try {
-      await verifyCurrentSupplierSku(sku);
-    } catch {
-      return json({ error: "This supplier option or shipping rate has changed. Checkout is paused for this product." }, 409);
+    if (!extra) {
+      try {
+        await verifyCurrentSupplierSku(sku);
+      } catch {
+        return json({ error: "This supplier option or shipping rate has changed. Checkout is paused for this product." }, 409);
+      }
     }
     const stripe = new Stripe(stripeKey);
     const approvedAt = new Date().toISOString();
