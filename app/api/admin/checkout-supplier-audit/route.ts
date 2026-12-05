@@ -190,6 +190,13 @@ export async function GET(request: Request) {
     const worstCaseMargins: number[] = [];
     const bestCaseMargins: number[] = [];
     const pricesForFiveDollarMargins: number[] = [];
+    const suggestedPriceAdjustments: {
+      variantId: number; option: string;
+      currentPriceCents: number; productionCents: number;
+      highestUsShippingCents: number; marginBeforeCents: number;
+      minimumPriceCents: number; suggestedPriceCents: number;
+      marginAfterCents: number;
+    }[] = [];
     let variantsWithMultipleShippingRates = 0;
     let variantsBelowFiveDollarMargin = 0;
     const provisionalMargins: number[] = [];
@@ -233,6 +240,26 @@ export async function GET(request: Request) {
                (Math.round(priceFloor * 0.029) + 30) < 500) priceFloor++;
       }
       pricesForFiveDollarMargins.push(priceFloor);
+      if (conservativeMargin < 500) {
+        // Round UP to a customer-friendly .99 ending. Keep the precise floor
+        // separate: it is based on modeled costs, not an authorized price edit.
+        const suggested = Math.ceil((priceFloor + 1) / 100) * 100 - 1;
+        const afterFee = Math.round(suggested * 0.029) + 30;
+        const afterMargin = suggested - productionCents - highestUsShippingCents - afterFee;
+        if (suggested < priceFloor || afterMargin < 500)
+          throw new Error("Planning price calculation failed its minimum-margin check");
+        suggestedPriceAdjustments.push({
+          variantId:variant.variantId,
+          option:variant.option,
+          currentPriceCents:variant.priceCents,
+          productionCents,
+          highestUsShippingCents,
+          marginBeforeCents:conservativeMargin,
+          minimumPriceCents:priceFloor,
+          suggestedPriceCents:suggested,
+          marginAfterCents:afterMargin,
+        });
+      }
     }
     const errors: string[] = [];
     if (!row) errors.push("Not registered");
@@ -264,6 +291,7 @@ export async function GET(request: Request) {
       conservativeWorstMarginCents:worstCaseMargins.length ? Math.min(...worstCaseMargins) : null,
       variantsWithMultipleShippingRates,
       belowFiveDollarMarginCount:variantsBelowFiveDollarMargin,
+      suggestedPriceAdjustments,
       retailFloorForFiveDollarContributionCents:pricesForFiveDollarMargins.length === c.variants.length
         ? Math.max(...pricesForFiveDollarMargins) : null,
       historicCostsMatched,
@@ -277,6 +305,7 @@ export async function GET(request: Request) {
 
   return NextResponse.json({ readOnly:true, products, total:products.length,
     registered:products.filter(p => p.databaseId).length,
+    adjustmentsNeeded:products.reduce((n,p)=>n+p.suggestedPriceAdjustments.length,0),
     scannedShopProducts, shopCostsWarning,
     marginAssumption:"Planning-only ranges use CURRENT Printify shop template manufacturing costs and the lowest-to-highest available first-item US catalog shipping rate per variant, with an illustrative 2.9% + $0.30 card fee. They exclude sales taxes, surcharge differences, refunds, discounts, and later supplier changes. They are not live shipping quotes or checkout approvals.",
     historicCostNote:"Historic owner-reported supplier prices are used only for provisional planning. They are not current verified manufacturing costs and do not authorize payments. Provisional margins assume the highest matching US first-item shipping rate and an illustrative Stripe fee.",
