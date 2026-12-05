@@ -25,7 +25,7 @@ export async function GET(request:Request){
  const webhook=process.env.KEEPSAKE_WEBHOOK_SECRET?.trim();
  const approved=getApprovedMerchCatalog();
  const styles=new Set(approved.map(v=>v.title));
- check("Item pricing",approved.length===36&&styles.size===15,
+ check("Item pricing",approved.length===50&&styles.size===20,
   approved.length+" exact variants / "+styles.size+" styles with price, supplier, print dimensions and >= $5 modeled contribution");
  check("Live Stripe credentials",!!sk&&(sk.startsWith("sk_live_")||sk.startsWith("rk_live_")),
   sk&&(sk.startsWith("sk_live_")||sk.startsWith("rk_live_"))?"Live key present":"Live Stripe secret not configured");
@@ -69,10 +69,10 @@ export async function GET(request:Request){
     dbChecks.push({title,status:record?.status??null,listedPriceCents:cents,
       matchesBasePrice:cents!==null&&cents===configured?.priceCents});
    }
-   check("15 styles registered in store",dbChecks.length===15&&dbChecks.every(p=>p.status!==null&&p.matchesBasePrice),
-    dbChecks.filter(p=>p.status!==null&&p.matchesBasePrice).length+"/15 supplier-priced styles registered at their minimum style prices");
-   check("Store record publication",dbChecks.length===15&&dbChecks.every(p=>p.status==="active"),
-    dbChecks.filter(p=>p.status==="active").length+"/15 live product records; not sufficient to authorize checkout");
+   check("20 styles registered in store",dbChecks.length===20&&dbChecks.every(p=>p.status!==null&&p.matchesBasePrice),
+    dbChecks.filter(p=>p.status!==null&&p.matchesBasePrice).length+"/20 supplier-priced styles registered at their minimum style prices");
+   check("Store record publication",dbChecks.length===20&&dbChecks.every(p=>p.status==="active"),
+    dbChecks.filter(p=>p.status==="active").length+"/20 live product records; not sufficient to authorize checkout");
   }catch{
    check("Product database verification",false,"Unable to verify product status and retail prices without database connectivity");
   }
