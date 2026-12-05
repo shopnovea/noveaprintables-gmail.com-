@@ -250,27 +250,40 @@ export default function AdminPage() {
     try {
       const {data} = await supabase.auth.getSession();
       if (!data.session) throw new Error("Please sign in to the owner account.");
-      const response = await fetch("/api/admin/create-printify-templates", {
-        method:"POST",
-        headers:{
-          Authorization:"Bearer " + data.session.access_token,
-          "Content-Type":"application/json",
-        },
-        body:JSON.stringify({confirmed:true}),
-        cache:"no-store",
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Template creation was not completed.");
-      const report = Array.isArray(result.results) ? result.results.map((row:{
-        title:string;status:string;id?:string;variants?:number;reason?:string
-      }) => [
-        row.title + ": " + row.status,
-        row.id ? "  Printify template: " + row.id : "",
-        row.variants ? "  Variants: " + row.variants : "",
-        row.reason ? "  Reason: " + row.reason : "",
-      ].filter(Boolean).join("\n")).join("\n\n") : "";
-      setCatalog("Internal template setup — " + result.created + " created this pass, " +
-        result.remaining + " remaining. Unpublished; production disabled.\n\n" + report);
+      const outputs: string[] = [];
+      let totalCreated = 0;
+      let remaining = 11;
+      let interrupted = false;
+      // One explicit owner confirmation runs bounded sequential batches.
+      for (let pass = 1; pass <= 6 && remaining > 0 && !interrupted; pass++) {
+        const response = await fetch("/api/admin/create-printify-templates", {
+          method:"POST",
+          headers:{
+            Authorization:"Bearer " + data.session.access_token,
+            "Content-Type":"application/json",
+          },
+          body:JSON.stringify({confirmed:true}),
+          cache:"no-store",
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Template creation was not completed.");
+        totalCreated += Number(result.created ?? 0);
+        remaining = Number(result.remaining ?? 0);
+        interrupted = result.interrupted === true;
+        const report = Array.isArray(result.results) ? result.results.map((row:{
+          title:string;status:string;id?:string;variants?:number;reason?:string
+        }) => [
+          row.title + ": " + row.status,
+          row.id ? "  Printify template: " + row.id : "",
+          row.variants ? "  Variants: " + row.variants : "",
+          row.reason ? "  Reason: " + row.reason : "",
+        ].filter(Boolean).join("\n")).join("\n\n") : "";
+        outputs.push("Batch " + pass + ":\n" + report);
+        setCatalog("Internal templates: " + totalCreated + " new; " + remaining +
+          " remaining.\nAll unpublished; no manufacturing.\n\n" + outputs.join("\n\n"));
+        if (Number(result.created ?? 0) === 0 && remaining > 0) interrupted = true;
+      }
+      if (interrupted) setCatalogError("Template setup stopped after a supplier or validation error. Review the result before trying again.");
     } catch(err) {
       setCatalogError(err instanceof Error ? err.message : "Template creation failed.");
     } finally {
