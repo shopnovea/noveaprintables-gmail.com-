@@ -117,26 +117,48 @@ export default function AdminPage() {
   const [health, setHealth] = useState<Health | null>(null);
   const [liveMousePadAuditLoading, setLiveMousePadAuditLoading] = useState(false);
   const [liveMousePadAudit, setLiveMousePadAudit] = useState("");
+  const [paidMousePadOrders, setPaidMousePadOrders] = useState<Array<{
+    orderId: string; time: string; amountCents: number;
+    artworkVerified: boolean; shippingRecorded: boolean;
+    excludedFromProduction: boolean; fulfillmentStatus: string | null;
+  }>>([]);
   async function checkMorningMousePadPurchase() {
     if (liveMousePadAuditLoading) return;
     setLiveMousePadAuditLoading(true);
     setLiveMousePadAudit("");
+    setPaidMousePadOrders([]);
     try {
       const result = await authorizedRequest("/api/admin/review-live-mousepad-purchases");
       if (result.readOnly !== true || !Array.isArray(result.results))
         throw new Error("Unexpected live payment review result.");
-      const lines = result.results.map((item: {
+      const matched = result.results as Array<{
         sessionId: string; time: string; amountCents: number|null;
         stripePaymentStatus: string; orderRecorded: boolean;
-        shippingRecorded: boolean; fulfillmentStatus: string|null;
-        supplierOrderCreated: boolean; requiresReview: boolean;
-      }) => [
+        orderId: string|null; artworkVerified: boolean;
+        excludedFromProduction: boolean; shippingRecorded: boolean;
+        fulfillmentStatus: string|null; supplierOrderCreated: boolean;
+        requiresReview: boolean;
+      }>;
+      setPaidMousePadOrders(matched.filter(item => item.orderRecorded &&
+        item.stripePaymentStatus === "paid" && typeof item.orderId === "string" &&
+        item.amountCents !== null).map(item => ({
+          orderId: item.orderId!, time: item.time,
+          amountCents: item.amountCents!,
+          artworkVerified: item.artworkVerified === true,
+          shippingRecorded: item.shippingRecorded === true,
+          excludedFromProduction: item.excludedFromProduction === true,
+          fulfillmentStatus: item.fulfillmentStatus ?? null
+      })));
+      const lines = matched.map(item => [
         new Date(item.time).toLocaleString("en-US", {dateStyle:"short",timeStyle:"short"}),
         "Stripe " + (item.amountCents == null ? "unknown amount" :
           "$" + (item.amountCents / 100).toFixed(2)),
         "Payment " + item.stripePaymentStatus,
         "NOVÉA order " + (item.orderRecorded ? "SAVED" : "NOT FOUND"),
         "Shipping " + (item.shippingRecorded ? "SAVED" : "NOT FOUND"),
+        ...(item.orderRecorded ? ["Approved print file " +
+          (item.artworkVerified ? "VERIFIED" : "NEEDS REVIEW")] : []),
+        ...(item.excludedFromProduction ? ["This verification order is excluded from production"] : []),
         "Fulfillment " + (item.fulfillmentStatus ?? "not recorded"),
         item.supplierOrderCreated ? "Supplier order exists" : "No supplier order recorded",
         item.requiresReview ? "ACTION: PAID ORDER REQUIRES REVIEW" : ""
@@ -1022,6 +1044,61 @@ export default function AdminPage() {
             {ordersLoading ? "Loading saved orders..." : "Find My Paid Mouse Pad & Artwork"}
           </button>
           <p style={{fontSize:13}}>A paid order is saved separately from Printify production. Finding or viewing artwork does not submit an order.</p>
+          {paidMousePadOrders.map(order => (
+            <div key={order.orderId} style={{
+              marginTop:16,padding:14,border:"1px solid #B9B9B9",
+              borderRadius:10,background:"#FFFCF8"
+            }}>
+              <strong>Paid mouse pad — ${(order.amountCents / 100).toFixed(2)}
+                {" · "}{new Date(order.time).toLocaleString("en-US",{
+                  dateStyle:"short",timeStyle:"short"
+                })}</strong>
+              <p style={{margin:"8px 0"}}>
+                Approved print file: {order.artworkVerified ?
+                  "Verified against the customer's saved design" :
+                  "Needs review before printing"}.
+                {" "}Shipping: {order.shippingRecorded ? "Saved" : "Needs review"}.
+                {" "}Fulfillment: {order.fulfillmentStatus ?? "not recorded"}.
+              </p>
+              {order.excludedFromProduction && (
+                <p role="alert" style={{color:"#A33"}}>
+                  This order is marked as a live verification order and is
+                  permanently excluded from Printify production. Do not
+                  bypass this safety restriction or make another purchase;
+                  review the payment and fulfillment options first.
+                </p>
+              )}
+              <button type="button" style={buttonStyle}
+                disabled={previewLoading !== null}
+                onClick={() => void viewArtwork(order.orderId)}>
+                {previewLoading === order.orderId ?
+                  "Checking saved artwork..." : "View This Mouse Pad Artwork"}
+              </button>
+              {!order.excludedFromProduction && (
+                <button type="button" style={{...buttonStyle,marginLeft:8}}
+                  disabled={ordersLoading}
+                  onClick={() => {
+                    setFilter("live");
+                    void loadOrders();
+                    document.getElementById("order-management")?.scrollIntoView({
+                      behavior:"smooth"
+                    });
+                  }}>Open Fulfillment Controls</button>
+              )}
+              {previewError?.orderId === order.orderId && (
+                <p role="alert" style={{color:"#A33"}}>{previewError.message}</p>
+              )}
+              {preview?.orderId === order.orderId && (
+                <div style={{marginTop:12}}>
+                  <p>Saved artwork, verified against customer approval hash.</p>
+                  <img src={preview.url} alt="Approved mouse pad print artwork"
+                    style={{maxWidth:"100%",height:"auto",borderRadius:8}}/>
+                  <button type="button" style={{...buttonStyle,marginTop:8}}
+                    onClick={() => setPreview(null)}>Close Artwork</button>
+                </div>
+              )}
+            </div>
+          ))}
           {liveMousePadAudit && (
             <pre role="status" style={{
               whiteSpace:"pre-wrap",overflowWrap:"anywhere",
