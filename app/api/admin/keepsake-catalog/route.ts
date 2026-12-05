@@ -16,8 +16,9 @@ const targets = [
   { name: "Magnets", match: /magnet/i, selected: [428, 1] },
   { name: "Ornaments", match: /ornament/i },
   { name: "Puzzles", match: /puzzle/i, selected: [1149, 28] },
-  { name: "Stickers", match: /kiss.cut sticker/i, selected: [400, 1] },
-  { name: "Tote Bags", match: /cotton canvas tote/i, selected: [1313, 29] },
+  { name: "Mouse Pads", match: /mouse\s*pad/i, selected: [608, 28] },
+  { name: "Stickers", match: /sticker/i, selected: [400, 1] },
+  { name: "Tote Bags", match: /tote|weekender/i, selected: [1313, 29] },
   { name: "Trivets", match: /trivet|hot pad|hot plate|pot holder|potholder/i },
 ];
 const headers = { "Cache-Control": "private, no-store" };
@@ -55,6 +56,19 @@ export async function GET(request: Request) {
       if (!Number.isSafeInteger(b) || !Number.isSafeInteger(p) || b <= 0 || p <= 0 || !catalog.some(x => x.id === b && targets.some(t => matches(x,t)))) return NextResponse.json({ error: "Unsupported selection" }, { status: 400, headers });
       const [specifications, productInfo] = await Promise.all([details(b,p), printifyRequest<unknown>(`/catalog/blueprints/${b}.json`)]);
       return NextResponse.json({ readOnly: true, ...specifications, productInfo }, { headers });
+    }
+    if (params.get("mode") === "discovery") {
+      return NextResponse.json({ readOnly: true, categories: targets.map(t => ({
+        name: t.name, products: catalog.filter(b => matches(b,t)).map(b => ({
+          id: b.id, title: b.title, brand: b.brand, model: b.model
+        }))
+      })) }, { headers });
+    }
+    if (params.get("mode") === "providers") {
+      const id = Number(params.get("id"));
+      if (!Number.isSafeInteger(id) || !catalog.some(b => b.id === id && targets.some(t => matches(b,t)))) return NextResponse.json({ error: "Unsupported selection" }, { status: 400, headers });
+      const providers = await printifyRequest<Provider[]>(`/catalog/blueprints/${id}/print_providers.json`);
+      return NextResponse.json({ readOnly: true, blueprintId: id, providers }, { headers });
     }
     const selections = [
       { blueprintId: 6, providerId: 29, name: "Classic Crew Neck" },
