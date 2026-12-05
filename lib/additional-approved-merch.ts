@@ -108,9 +108,13 @@ async function currentSupplierCost(variant: AdditionalVariant,shopId:string):Pro
         throw new Error("Supplier template requires review.");
       matched++;
       for(const item of product.variants.filter(v=>v.id===variant.variantId)) {
+        // A style may have several hidden templates, with a variant enabled
+        // in only one. Disabled/invalid entries are not sellable evidence:
+        // ignore them, and require exactly one consistent cost from at
+        // least one currently enabled and available matching variant.
         if(item.is_enabled!==true || item.is_available===false ||
            !Number.isSafeInteger(item.cost) || (item.cost??0)<=0)
-          throw new Error("Supplier variant or production cost requires review.");
+          continue;
         costs.add(item.cost!);
       }
     }
