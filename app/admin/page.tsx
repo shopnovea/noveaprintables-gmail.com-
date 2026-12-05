@@ -166,6 +166,40 @@ export default function AdminPage() {
     }
   }
 
+  const [supplierAuditLoading, setSupplierAuditLoading] = useState(false);
+  async function auditSupplierCheckout() {
+    setSupplierAuditLoading(true);
+    setCatalogError("");
+    setCatalog("");
+    setCatalogCopied(false);
+    try {
+      const result = await authorizedRequest("/api/admin/checkout-supplier-audit");
+      if (!Array.isArray(result.products)) throw new Error("Unexpected audit response.");
+      const report = result.products.map((p: {
+        title: string;
+        databaseId: string | null;
+        blueprintId: number | null;
+        providerId: number | null;
+        providerName: string | null;
+        editorVariants: number;
+        inStockVariantsMatched: number;
+        usShippingVariantsMatched: number;
+        blockers: string[];
+      }) => [
+        p.title,
+        `  Database: ${p.databaseId ? "Registered" : "Missing"}`,
+        `  Supplier: ${p.blueprintId ?? "?"}/${p.providerId ?? "?"} ${p.providerName ?? "(unverified)"}`,
+        `  Variants: ${p.inStockVariantsMatched}/${p.editorVariants} matched; US shipping: ${p.usShippingVariantsMatched}/${p.editorVariants}`,
+        `  Blockers: ${p.blockers.join("; ")}`
+      ].join("\\n")).join("\\n\\n");
+      setCatalog(`Checkout readiness audit — ${result.registered}/${result.total} draft styles registered\\n\\n${report}`);
+    } catch (err) {
+      setCatalogError(err instanceof Error ? err.message : "Checkout audit failed.");
+    } finally {
+      setSupplierAuditLoading(false);
+    }
+  }
+
   async function copyCatalog() {
     try {
       await navigator.clipboard.writeText(catalog);
@@ -461,6 +495,9 @@ export default function AdminPage() {
           </button>
           <button style={{...buttonStyle, marginLeft: 8}} onClick={() => loadCatalog(true)} disabled={catalogLoading}>Load All Product Categories</button>
           <button style={{...buttonStyle, marginLeft: 8}} onClick={() => loadCatalog("checkout-readiness")} disabled={catalogLoading}>Check Checkout Readiness</button>
+          <button style={{...buttonStyle, marginLeft: 8}} onClick={auditSupplierCheckout} disabled={supplierAuditLoading || catalogLoading}>
+            {supplierAuditLoading ? "Auditing suppliers..." : "Audit Supplier Checkout"}
+          </button>
           <button style={{...buttonStyle, marginLeft: 8}} onClick={registerDraftProducts} disabled={registeringDrafts || catalogLoading}>
             {registeringDrafts ? "Registering drafts..." : "Register Remaining Products as Drafts"}
           </button>
