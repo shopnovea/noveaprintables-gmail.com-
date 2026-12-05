@@ -1,0 +1,64 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { KEEPSAKE_PRODUCTS } from "../../../../lib/keepsake-config";
+import { DRAFT_PRODUCTS } from "../../../../lib/keepsake-draft-products";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+const headers = { "Cache-Control": "private, no-store" };
+
+export async function POST(request: Request) {
+  const owner = process.env.KEEPSAKE_OWNER_EMAIL?.trim().toLowerCase();
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const token = request.headers.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
+  if (!owner || !url || !anonKey || !serviceKey || !token) {
+    return NextResponse.json({ error: "Owner registration is not configured." }, { status: 401, headers });
+  }
+  const auth = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: { user }, error: authError } = await auth.auth.getUser(token);
+  if (authError || !user?.email_confirmed_at || user.email?.trim().toLowerCase() !== owner) {
+    return NextResponse.json({ error: "Owner authorization required." }, { status: 403, headers });
+  }
+
+  // Owner-initiated, idempotent bulk registration. No Stripe or Printify writes.
+  const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: original, error: originalError } = await db.from("products")
+    .select("id,seller_id,title,status")
+    .eq("id", KEEPSAKE_PRODUCTS["mouse-pad"].productId)
+    .single();
+  if (originalError || !original?.seller_id) {
+    return NextResponse.json({ error: "Existing mouse pad product could not be verified." }, { status: 503, headers });
+  }
+
+  const titles = DRAFT_PRODUCTS.map(p => p.title);
+  if (new Set(titles).size !== titles.length || titles.some(title => !title || title === original.title)) {
+    return NextResponse.json({ error: "Draft registration catalog needs review." }, { status: 503, headers });
+  }
+  const { data: current, error: queryError } = await db.from("products")
+    .select("id,title,status").eq("seller_id", original.seller_id).in("title", titles);
+  if (queryError) {
+    return NextResponse.json({ error: "Could not compare current product records." }, { status: 503, headers });
+  }
+  const existing = new Set((current ?? []).map(p => p.title));
+  const missing = DRAFT_PRODUCTS.filter(p => !existing.has(p.title));
+  if (missing.length === 0) {
+    return NextResponse.json({ success: true, created: 0, alreadyRegistered: existing.size, total: DRAFT_PRODUCTS.length, draftOnly: true, checkoutEnabled: false }, { headers });
+  }
+
+  // Price 0 means unpriced draft, never enabled for checkout.
+  const payload = missing.map(p => ({
+    seller_id: original.seller_id, title: p.title, price: p.priceCents / 100, status: "draft",
+  }));
+  const { data: inserted, error: insertError } = await db.from("products")
+    .insert(payload).select("id,title,status");
+  if (insertError) {
+    // No unverified schema alteration or partial fallback inserts.
+    return NextResponse.json({ error: "Draft registration was rejected by database requirements. No fallback changes attempted.", code: insertError.code }, { status: 409, headers });
+  }
+  return NextResponse.json({
+    success: true, created: inserted?.length ?? 0, alreadyRegistered: existing.size,
+    total: DRAFT_PRODUCTS.length, draftOnly: true, checkoutEnabled: false,
+  }, { headers });
+}
