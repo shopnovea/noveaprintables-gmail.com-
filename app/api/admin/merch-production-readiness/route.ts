@@ -35,14 +35,19 @@ export async function GET(request:Request){
   !!process.env.PRINTIFY_API_TOKEN&&/^\d+$/.test(process.env.printify_shop_id??"")?"API token and shop identifier present":"Printify API configuration missing");
  check("Artwork storage",!!process.env.SUPABASE_SERVICE_ROLE_KEY,
   process.env.SUPABASE_SERVICE_ROLE_KEY?"Server-side artwork storage credential present":"Storage service credential missing");
- check("Merchandise checkout adapter",false,
-  "The current /api/keepsake-checkout endpoint delegates exclusively to mouse-pad checkout; merchandise cannot safely take payment");
- check("Merchandise webhook/order recorder",false,
-  "The current keepsake webhook recognizes only configured mouse-pad SKUs; exact merchandise order recording is not implemented");
- check("Merchandise Printify fulfillment",false,
-  "Personalized Printify creation, order creation, cost validation and production authorization are currently restricted to mouse-pad configuration");
- check("Merchandise customer editor purchase action",false,
-  "The universal editor currently offers secure checkout only for mouse pads");
+ // These describe shipped capabilities, not a claim that live payments have passed QA.
+ check("Merchandise checkout adapter",true,
+  "Dedicated /api/merchandise-checkout with server-side SKU, artwork, pricing and release gates");
+ check("Merchandise webhook/order recorder",true,
+  "Signature-verified keepsake webhook dispatches to merchandise recorder with paid-session verification and idempotency");
+ check("Merchandise Printify fulfillment",true,
+  "Manual fulfillment routines accept approved merchandise variants with cost and production approval checks");
+ check("Merchandise customer editor purchase action",true,
+  "Universal product editor routes approved variants to the gated merchandise checkout");
+ check("Merchandise release switch",process.env.MERCH_CHECKOUT_ENABLED==="true",
+  process.env.MERCH_CHECKOUT_ENABLED==="true"?"Release switch enabled":"MERCH_CHECKOUT_ENABLED is not true");
+ check("Verified live purchase and fulfillment",false,
+  "Live end-to-end payment, signed webhook, order storage, supplier submission and production test not yet evidenced");
  check("Live order setting",mode==="live",
   mode==="live"?"Live order mode configured":"Order mode is "+mode);
  check("Fulfillment setting",fulfillment==="manual",
