@@ -27,7 +27,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const config = KEEPSAKE_PRODUCTS["mouse-pad"];
+  const requestedType = body.productType ?? "mouse-pad";
+  if (typeof requestedType !== "string" || !Object.prototype.hasOwnProperty.call(KEEPSAKE_PRODUCTS, requestedType)) {
+    return NextResponse.json({ error: "This product is not yet available for checkout." }, { status: 409 });
+  }
+  const config = KEEPSAKE_PRODUCTS[requestedType as keyof typeof KEEPSAKE_PRODUCTS];
 
   if (
     !config.enabled ||
@@ -41,7 +45,7 @@ export async function POST(request: Request) {
 
   if (
     body.productType !== undefined &&
-    body.productType !== "mouse-pad"
+    body.productType !== requestedType
   ) {
     return NextResponse.json(
       { error: "Product and variant do not match." },
