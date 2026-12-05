@@ -267,6 +267,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const [message, setMessage] = useState("");
   const mousePadCheckout = product.id === "71923" && PRINT_WIDTH === 2925 && PRINT_HEIGHT === 2502;
   const [merchCheckoutEnabled, setMerchCheckoutEnabled] = useState(false);
+  const [merchTestCheckoutEnabled, setMerchTestCheckoutEnabled] = useState(false);
   useEffect(() => {
     let live = true;
     setMerchCheckoutEnabled(false);
@@ -284,6 +285,21 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const [checkoutError, setCheckoutError] = useState("");
   const checkoutLock = useRef(false);
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    setMerchTestCheckoutEnabled(false);
+    if (!accountEmail || mousePadCheckout || displayPrice === undefined)
+      return () => { active = false; };
+    supabase.auth.getSession().then(async ({data:{session}}) => {
+      if (!session?.access_token || !active) return;
+      const response = await fetch("/api/merchandise-test-availability", {
+        headers: {Authorization: "Bearer " + session.access_token}, cache:"no-store"
+      });
+      const result = response.ok ? await response.json() : null;
+      if (active) setMerchTestCheckoutEnabled(result?.enabled === true);
+    }).catch(() => { if (active) setMerchTestCheckoutEnabled(false); });
+    return () => { active = false; };
+  }, [accountEmail, mousePadCheckout, displayPrice]);
   const proofCurrent = proof !== null && proof.objects === objects && proof.background === background && proof.owner === accountEmail;
   const approved = approval !== null && approval.objects === objects && approval.background === background && approval.owner === accountEmail && proofCurrent && approval.blob === proof?.blob;
   useEffect(() => { setApproval(null); }, [objects, background, accountEmail]);
@@ -1008,8 +1024,10 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
     } finally { setProofLoading(false); }
   }
 
-  async function startCheckout() {
-    if (!canCheckout || testingCheckout || checkoutLock.current || saveLock.current || importing) return;
+  async function startCheckout(testCheckout = false) {
+    if ((!canCheckout && !testCheckout) ||
+        (testCheckout && !merchTestCheckoutEnabled) || testingCheckout ||
+        checkoutLock.current || saveLock.current || importing) return;
     if (!approved || !approval || !proofCurrent) { setCheckoutError("Please confirm your finished design first."); return; }
     if (!objects.some(obj => obj.type === "photo" ? !!obj.src : !!obj.text?.trim())) {
       setCheckoutError("Please add artwork or text before checkout.");
@@ -1039,7 +1057,8 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
       form.append("variantId", product.id);
       const upload = await fetch("/api/artwork-upload", {
         method: "POST",
-        headers: { Authorization: authorization },
+        headers: { Authorization: authorization,
+          ...(testCheckout ? {"x-novea-test-checkout": "true"} : {}) },
         body: form,
         cache: "no-store",
       });
@@ -1050,7 +1069,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
       const response = await fetch(mousePadCheckout ? "/api/keepsake-checkout" : "/api/merchandise-checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: authorization },
-        body: JSON.stringify({ variantId: product.id, productType: checkoutType, quantity: 1, shippingMethod: mousePadCheckout ? "economy" : shippingPreview?.shippingMethod, artworkId: saved.artworkId, artworkHash: saved.artworkHash, designApproved: true, approvalVersion: "1" }),
+        body: JSON.stringify({ variantId: product.id, productType: checkoutType, quantity: 1, shippingMethod: mousePadCheckout ? "economy" : shippingPreview?.shippingMethod, artworkId: saved.artworkId, artworkHash: saved.artworkHash, designApproved: true, approvalVersion: "1", testCheckout }),
         cache: "no-store",
       });
       const data = await response.json();
@@ -1781,9 +1800,22 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             {mousePadCheckout && <p className="note"><strong>$14.99 — Free US shipping</strong></p>}
             <p className="note">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized product."}</p>
             <p className="note"><a href="/my-designs" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account"}</a></p>
-            <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved || (!mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)))} onClick={startCheckout}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
+            <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved || (!mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)))} onClick={() => startCheckout(false)}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
             <p className="note">Download or save your design before leaving. Payment is processed by Stripe. Orders are reviewed before manufacturing.</p>
           </> : <p className="note">Design preview only. Purchasing is not enabled for this product.</p>}
+          {merchTestCheckoutEnabled && !mousePadCheckout && (
+            <div style={{marginTop:14,padding:12,border:"1px solid #c1b5a9",borderRadius:10}}>
+              <p className="note"><strong>OWNER TEST ONLY — Stripe test card</strong></p>
+              <button className="checkout" type="button"
+                disabled={testingCheckout || saving || importing || proofLoading ||
+                  !accountReady || !accountEmail || !approved ||
+                  !shippingPreview || shippingPreview.variantId !== Number(product.id)}
+                onClick={() => startCheckout(true)}>
+                Test Checkout — No Real Charge
+              </button>
+              <p className="note">Test orders never enter Printify production.</p>
+            </div>
+          )}
           {checkoutError && <p className="error" role="alert">{checkoutError}</p>}
         </section>
       </div>
