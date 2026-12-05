@@ -2,15 +2,15 @@ import "server-only";
 
 // DEC 5 2026: Owner authorized production registration for all 20 supplier-priced styles, including the five high-shipping styles. Supplier production costs and US catalog
 // single-item shipping estimates were provided by the owner from Printify.
-// Assumes separately customer-paid shipping and illustrative 2.9% + $0.30
-// payment fee on product + shipping. Seeks at least $5 pre-overhead margin.
-// Does NOT price multi-item orders, taxes, surcharges, refunds or actual
-// destination rate. Owners must approve prices before any checkout enablement.
+// Approved product prices assume separately customer-paid shipping and illustrative 2.9% + $0.30
+// payment fee on product + shipping. They seek at least $5 pre-overhead margin.
+// These prices do NOT include multi-item orders, taxes, surcharges, refunds or actual
+// destination rates. Live payments remain separately disabled pending testing.
 // Checkout and Printify production remain separately gated pending live testing.
 export const KEEPSAKE_PROPOSED_RETAIL = [
   {
     "title": "Ceramic Coaster",
-    "status": "suggested-draft-price",
+    "status": "approved-retail",
     "variants": [
       {
         "variantId": 109346,
@@ -36,7 +36,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Cork Back Coaster",
-    "status": "suggested-draft-price",
+    "status": "approved-retail",
     "variants": [
       {
         "variantId": 71689,
@@ -62,7 +62,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Corkwood Coaster Set",
-    "status": "suggested-draft-price",
+    "status": "approved-retail",
     "variants": [
       {
         "variantId": 72872,
@@ -78,7 +78,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Hardboard Coasters with Cork Bottom (Set of 4)",
-    "status": "suggested-draft-price",
+    "status": "approved-retail",
     "variants": [
       {
         "variantId": 149519,
@@ -94,7 +94,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Acrylic Keychain",
-    "status": "suggested-draft-price",
+    "status": "approved-retail",
     "variants": [
       {
         "variantId": 243784,
@@ -130,7 +130,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Heart Keychain",
-    "status": "suggested-draft-price",
+    "status": "approved-retail",
     "variants": [
       {
         "variantId": 147910,
@@ -146,7 +146,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Keyring Tag",
-    "status": "suggested-draft-price",
+    "status": "approved-retail",
     "variants": [
       {
         "variantId": 72762,
@@ -162,7 +162,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Round Stainless Steel Keychain",
-    "status": "suggested-draft-price",
+    "status": "approved-retail",
     "variants": [
       {
         "variantId": 149194,
@@ -178,7 +178,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Square Keychain",
-    "status": "suggested-draft-price",
+    "status": "approved-retail",
     "variants": [
       {
         "variantId": 148390,
@@ -194,7 +194,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Acrylic Ornament with Ribbon",
-    "status": "suggested-draft-price",
+    "status": "approved-retail",
     "variants": [
       {
         "variantId": 99089,
@@ -210,7 +210,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Aluminum Ornaments, 1pc",
-    "status": "suggested-draft-price",
+    "status": "approved-retail",
     "variants": [
       {
         "variantId": 76255,
@@ -236,7 +236,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Ceramic Ornament, 1-Pack",
-    "status": "suggested-draft-price",
+    "status": "approved-retail",
     "variants": [
       {
         "variantId": 69368,
@@ -262,7 +262,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Ceramic Ornament, 4 Shapes",
-    "status": "suggested-draft-price",
+    "status": "approved-retail",
     "variants": [
       {
         "variantId": 68983,
@@ -308,7 +308,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Glass Ornaments",
-    "status": "suggested-draft-price",
+    "status": "approved-retail",
     "variants": [
       {
         "variantId": 102659,
@@ -364,7 +364,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Wooden Ornaments",
-    "status": "suggested-draft-price",
+    "status": "approved-retail",
     "variants": [
       {
         "variantId": 72960,
@@ -430,7 +430,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Large Cotton Canvas Tote",
-    "status": "suggested-draft-price",
+    "status": "approved-retail",
     "variants": [
       {
         "variantId": 242352,
@@ -456,7 +456,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Medium Cotton Canvas Tote",
-    "status": "suggested-draft-price",
+    "status": "approved-retail",
     "variants": [
       {
         "variantId": 242348,
@@ -492,7 +492,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Porcelain Square Magnet",
-    "status": "suggested-draft-price",
+    "status": "approved-retail",
     "variants": [
       {
         "variantId": 74001,
@@ -508,7 +508,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Die-Cut Magnet",
-    "status": "suggested-draft-price",
+    "status": "approved-retail",
     "variants": [
       {
         "variantId": 76774,
@@ -564,7 +564,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Custom Shape Magnet",
-    "status": "suggested-draft-price",
+    "status": "approved-retail",
     "variants": [
       {
         "variantId": 109684,
@@ -629,7 +629,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
     ]
   }
 ] as ReadonlyArray<{
- title:string;status:"hold-for-cost-review"|"suggested-draft-price";
+ title:string;status:"hold-for-cost-review"|"approved-retail";
  variants:ReadonlyArray<{
   variantId:number;option:string;supplierCostCents:number;
   usShippingMethod:string;estimatedUsShippingCents:number;
