@@ -144,6 +144,28 @@ export default function AdminPage() {
     }
   }
 
+  const [registeringDrafts, setRegisteringDrafts] = useState(false);
+  async function registerDraftProducts() {
+    setRegisteringDrafts(true);
+    setCatalogError("");
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) throw new Error("Please sign in to your owner account.");
+      const response = await fetch("/api/admin/register-draft-products", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${data.session.access_token}` },
+        cache: "no-store"
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Draft registration failed.");
+      setCatalog(`Draft registration complete. Created: ${result.created}; Already registered: ${result.alreadyRegistered}; Total: ${result.total}. Checkout remains disabled for new products.`);
+    } catch (err) {
+      setCatalogError(err instanceof Error ? err.message : "Draft registration failed.");
+    } finally {
+      setRegisteringDrafts(false);
+    }
+  }
+
   async function copyCatalog() {
     try {
       await navigator.clipboard.writeText(catalog);
@@ -439,6 +461,10 @@ export default function AdminPage() {
           </button>
           <button style={{...buttonStyle, marginLeft: 8}} onClick={() => loadCatalog(true)} disabled={catalogLoading}>Load All Product Categories</button>
           <button style={{...buttonStyle, marginLeft: 8}} onClick={() => loadCatalog("checkout-readiness")} disabled={catalogLoading}>Check Checkout Readiness</button>
+          <button style={{...buttonStyle, marginLeft: 8}} onClick={registerDraftProducts} disabled={registeringDrafts || catalogLoading}>
+            {registeringDrafts ? "Registering drafts..." : "Register Remaining Products as Drafts"}
+          </button>
+          <p style={{fontSize:13,color:"#67535B"}}>Owner action: adds only missing draft product records. No payments, checkout activation or Printify orders.</p>
           {catalogError && <p role="alert" style={{ color: "#A33" }}>{catalogError}</p>}
           {catalog && (
             <div style={{ marginTop: 16 }}>
