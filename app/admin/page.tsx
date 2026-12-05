@@ -190,8 +190,13 @@ export default function AdminPage() {
       if(data.readOnly!==true||!Array.isArray(data.checks))
         throw new Error("Unexpected production audit response.");
       const report=[
-        data.goLiveReady?"READY FOR LIVE MERCHANDISE CHECKOUT":"NOT READY FOR LIVE MERCHANDISE CHECKOUT",
-        "Validated SKUs: "+data.approvedVariants+" variants across "+data.approvedStyles+" styles",
+        data.canAcceptLiveOrders
+          ?"LIVE CHECKOUT CONFIGURED FOR ELIGIBLE ITEMS — PRODUCTION REMAINS MANUAL"
+          :"LIVE CHECKOUT NOT CURRENTLY VERIFIED FOR MERCHANDISE",
+        "Eligible for checkout by current store settings: "+(data.eligibleVariants??0)+" variants / "+(data.eligibleStyles??0)+" styles",
+        "Approved supplier/pricing data: "+data.approvedVariants+" variants across "+data.approvedStyles+" styles",
+        "Resend sender: "+(data.emailSenderStatus??"Not checked"),
+        "End-to-end Printify manufacturing and delivery remain unverified until the first genuine customer order completes.",
         "",
         ...data.checks.map((check:{name:string;ready:boolean;details:string})=>
           (check.ready?"PASS":"BLOCKED")+" | "+check.name+" | "+check.details),
