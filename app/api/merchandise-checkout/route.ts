@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     if (!testMode && (
         !process.env.KEEPSAKE_OWNER_EMAIL?.trim() ||
         !process.env.PRINTIFY_API_TOKEN?.trim() ||
-        !/^\\d+$/.test(process.env.printify_shop_id?.trim() ?? "")
+        !/^\d+$/.test(process.env.printify_shop_id?.trim() ?? "")
       ))
       return json({ error: "Merchandise fulfillment is not configured." }, 503);
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
