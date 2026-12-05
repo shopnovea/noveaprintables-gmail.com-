@@ -14,21 +14,23 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   try {
     const orderMode = getKeepsakeMode();
-
-    if (orderMode === "disabled") {
+    const requestedTest = request.headers.get("x-novea-test-checkout") === "true";
+    if (orderMode === "disabled" && !requestedTest) {
       return NextResponse.json(
         { error: "Keepsake ordering is coming soon." },
         { status: 503 }
       );
     }
 
-    const testMode = orderMode === "test";
+    const testMode = requestedTest || orderMode === "test";
 
     const ownerEmail = process.env.KEEPSAKE_OWNER_EMAIL
       ?.trim()
       .toLowerCase();
 
-    if (testMode && !ownerEmail) {
+    if (testMode && (!ownerEmail || (requestedTest &&
+        (!process.env.STRIPE_TEST_SECRET_KEY?.startsWith("sk_test_") ||
+         !process.env.KEEPSAKE_TEST_WEBHOOK_SECRET?.startsWith("whsec_"))))) {
       return NextResponse.json(
         { error: "Keepsake testing is disabled." },
         { status: 503 }
@@ -206,6 +208,8 @@ export async function POST(request: Request) {
       .update(buffer)
       .digest("hex");
 
+    if (requestedTest && !productType.startsWith("merch-"))
+      return NextResponse.json({error:"Merchandise test mode only."},{status:400});
     const storageMode = testMode ? "test" : "live";
 
     const filePath =
@@ -242,7 +246,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       testMode,
-      orderMode,
+      orderMode: testMode ? "test" : orderMode,
       productType,
       artworkId,
       artworkHash,
