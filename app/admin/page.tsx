@@ -788,6 +788,12 @@ export default function AdminPage() {
   const [error, setError] = useState("");
   const [ordersError, setOrdersError] = useState("");
   const [filter, setFilter] = useState("all");
+  const [focusedOrderId, setFocusedOrderId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!ordersLoaded || !focusedOrderId) return;
+    const target = document.getElementById("order-card-" + focusedOrderId);
+    target?.scrollIntoView({behavior:"smooth",block:"center"});
+  }, [ordersLoaded, orders, focusedOrderId]);
 
   const [preview, setPreview] = useState<{ orderId: string; url: string } | null>(null);
   const [previewLoading, setPreviewLoading] = useState<string | null>(null);
@@ -1078,12 +1084,10 @@ export default function AdminPage() {
                 <button type="button" style={{...buttonStyle,marginLeft:8}}
                   disabled={ordersLoading}
                   onClick={() => {
+                    setFocusedOrderId(order.orderId);
                     setFilter("live");
                     void loadOrders();
-                    document.getElementById("order-management")?.scrollIntoView({
-                      behavior:"smooth"
-                    });
-                  }}>Open Fulfillment Controls</button>
+                  }}>Open This Order's Fulfillment Controls</button>
               )}
               {previewError?.orderId === order.orderId && (
                 <p role="alert" style={{color:"#A33"}}>{previewError.message}</p>
@@ -1302,8 +1306,9 @@ export default function AdminPage() {
                 const money = (v?: number | null) => typeof v === "number" && Number.isFinite(v) ? `$${(v / 100).toFixed(2)}` : "Pending";
                 const shippingName = ({1: "Standard", 2: "Priority", 3: "Express", 4: "Economy"} as Record<number, string>)[order.printify_shipping_method ?? 0] || "Pending";
                 return (
-                  <article key={order.id} style={{
-                    background: "#FFF",
+                  <article key={order.id} id={"order-card-" + order.id} style={{
+                    background: focusedOrderId === order.id ? "#FFFCF0" : "#FFF",
+                    outline: focusedOrderId === order.id ? "2px solid #A58D79" : "none",
                     borderRadius: 12,
                     padding: 20,
                     marginTop: 15,
