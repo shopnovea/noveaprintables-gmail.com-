@@ -1,32 +1,53 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getApprovedMerchCatalog } from "../../../lib/keepsake-approved-merch";
-import { getFulfillmentMode,getKeepsakeMode } from "../../../lib/keepsake-config";
-export const runtime="nodejs";
-export const dynamic="force-dynamic";
-const headers={"Cache-Control":"no-store"};
-export async function GET(request:Request){
- const raw=new URL(request.url).searchParams.get("variantId");
- if(!raw||!/^[1-9][0-9]{1,8}$/.test(raw))
-  return NextResponse.json({available:false},{headers});
- const selected=getApprovedMerchCatalog().filter(s=>s.variantId===Number(raw));
- if(selected.length!==1)return NextResponse.json({available:false},{headers});
- if(process.env.MERCH_LIVE_CHECKOUT_ENABLED!=="true"||
-    getKeepsakeMode()!=="live"||getFulfillmentMode()!=="manual"||
-    !process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_")||
-    !process.env.KEEPSAKE_WEBHOOK_SECRET?.startsWith("whsec_"))
-  return NextResponse.json({available:false},{headers});
- const url=process.env.NEXT_PUBLIC_SUPABASE_URL,service=process.env.SUPABASE_SERVICE_ROLE_KEY;
- if(!url||!service)return NextResponse.json({available:false},{headers});
- try{
-  const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
-  const {data,error}=await db.from("products").select("title,status,price")
-   .eq("title",selected[0].title).limit(2);
-  const same=getApprovedMerchCatalog().filter(s=>s.title===selected[0].title);
-  const minimum=Math.min(...same.map(s=>s.itemPriceCents));
-  if(error||data?.length!==1||data[0].status!=="active"||
-     Math.round(Number(data[0].price)*100)!==minimum)
-   return NextResponse.json({available:false},{headers});
-  return NextResponse.json({available:true,variantId:Number(raw),itemPriceCents:selected[0].itemPriceCents},{headers});
- }catch{return NextResponse.json({available:false},{headers});}
+import { getFulfillmentMode, getKeepsakeMode, KEEPSAKE_PRODUCTS } from "../../../lib/keepsake-config";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+const headers = { "Cache-Control": "private, no-store" };
+function unavailable() {
+  return NextResponse.json({ available: false }, { headers });
+}
+
+/** Read-only, exact-variant public checkout availability. No payment actions. */
+export async function GET(request: Request) {
+  const rawId = new URL(request.url).searchParams.get("variantId");
+  if (!rawId || !/^[1-9][0-9]{1,8}$/.test(rawId)) return unavailable();
+  const variantId = Number(rawId);
+  const approved = getApprovedMerchCatalog();
+  const matches = approved.filter(v => v.variantId === variantId);
+  if (matches.length !== 1) return unavailable();
+
+  if (process.env.MERCH_CHECKOUT_ENABLED !== "true" ||
+      getKeepsakeMode() !== "live" || getFulfillmentMode() !== "manual" ||
+      !process.env.KEEPSAKE_WEBHOOK_SECRET?.startsWith("whsec_") ||
+      !process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_"))
+    return unavailable();
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !service) return unavailable();
+  try {
+    const db = createClient(url, service, {
+      auth: { persistSession: false, autoRefreshToken: false }
+    });
+    const { data: mouse, error: mouseError } = await db.from("products")
+      .select("seller_id").eq("id", KEEPSAKE_PRODUCTS["mouse-pad"].productId).single();
+    if (mouseError || !mouse?.seller_id) return unavailable();
+    const { data: listings, error } = await db.from("products")
+      .select("title,status,price").eq("seller_id", mouse.seller_id)
+      .eq("title", matches[0].title).limit(2);
+    const basePrice = Math.min(...approved
+      .filter(v => v.title === matches[0].title)
+      .map(v => v.itemPriceCents));
+    if (error || listings?.length !== 1 || listings[0].status !== "active" ||
+        !Number.isFinite(Number(listings[0].price)) ||
+        Math.round(Number(listings[0].price) * 100) !== basePrice)
+      return unavailable();
+
+    return NextResponse.json({
+      available: true, variantId, itemPriceCents: matches[0].itemPriceCents,
+    }, { headers });
+  } catch { return unavailable(); }
 }
