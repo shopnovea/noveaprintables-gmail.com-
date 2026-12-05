@@ -209,6 +209,49 @@ export default function AdminPage() {
     }
   }
 
+    const [unpricedShippingLoading,setUnpricedShippingLoading]=useState(false);
+  const [unpricedShippingOffset,setUnpricedShippingOffset]=useState(0);
+  const [unpricedShippingReports,setUnpricedShippingReports]=useState<string[]>([]);
+  async function reviewRemainingShipping(){
+    if(unpricedShippingLoading)return;
+    setUnpricedShippingLoading(true);setCatalogError("");setCatalogCopied(false);
+    let offset=unpricedShippingOffset;
+    const reports=offset===0?[]:[...unpricedShippingReports];
+    try {
+      for(let page=0;page<10&&offset<20;page++){
+        const result=await authorizedRequest("/api/admin/audit-unpriced-shipping?offset="+offset);
+        if(!result.readOnly||!Array.isArray(result.results)||result.offset!==offset||
+           result.processed<1||result.processed>2)
+          throw new Error("Unexpected shipping review response.");
+        reports.push(...result.results.map((item:{
+          title:string;provider:string;blueprintId:number;providerId:number;
+          shippingReady:boolean;costStatus:string;
+          variants:Array<{option:string;printAreaValid:boolean;available:boolean;
+            shippingMethod:string|null;shippingCents:number|null;multipleUSRates:boolean}>
+        })=>[
+          item.title+" — "+item.provider+" ("+item.blueprintId+"/"+item.providerId+")",
+          "  "+(item.shippingReady?"US catalog shipping verified":"Shipping needs review"),
+          ...item.variants.map(v=>"  "+v.option+": "+(v.printAreaValid?"print area OK":"print area mismatch")+
+            ", "+(v.available?"available":"availability check needed")+
+            ", "+(v.shippingCents!==null?(v.shippingMethod+" shipping estimate $"+(v.shippingCents/100).toFixed(2)):"shipping unverified")+
+            (v.multipleUSRates?" (multiple US rates)":"")),
+          "  "+item.costStatus
+        ].join("\n")));
+        offset+=result.processed;
+        setUnpricedShippingOffset(offset);
+        setUnpricedShippingReports([...reports]);
+        setCatalog("Remaining merchandise shipping review — "+offset+"/20 supplier-matched styles\n"+
+          "Read-only — 2 styles still need supplier matching; no prices or checkout enabled.\n\n"+
+          reports.join("\n\n"));
+        if(result.nextOffset===null)break;
+        if(result.nextOffset!==offset)throw new Error("Review batch sequence changed.");
+      }
+      if(offset===20)setUnpricedShippingOffset(0);
+    }catch(error){
+      setCatalogError((error instanceof Error?error.message:"Shipping review failed.")+
+        " Results so far are saved here. Click again to continue.");
+    }finally{setUnpricedShippingLoading(false);}
+  }
     const [unpricedAuditLoading, setUnpricedAuditLoading] = useState(false);
   const [unpricedAuditOffset, setUnpricedAuditOffset] = useState(0);
   const [unpricedAuditReports, setUnpricedAuditReports] = useState<string[]>([]);
@@ -715,6 +758,13 @@ export default function AdminPage() {
             {unpricedAuditLoading ? "Checking remaining products..." : unpricedAuditOffset>0 ? "Continue Remaining Product Review ("+unpricedAuditOffset+"/22)" : "Review Remaining 22 Products"}
           </button>
           <p style={{fontSize:13,color:"#67535B"}}>Read-only supplier discovery for 22 unpriced designs (55 variants). No product registration, placeholder prices, Printify templates, checkout or production.</p>
+          <button style={{...buttonStyle,marginLeft:8}} onClick={reviewRemainingShipping}
+            disabled={unpricedShippingLoading||catalogLoading||unpricedAuditLoading}>
+            {unpricedShippingLoading?"Checking remaining shipping..." :
+              unpricedShippingOffset>0?"Continue Shipping Review ("+unpricedShippingOffset+"/20)":
+              "Review Shipping for 20 Matched Styles"}
+          </button>
+          <p style={{fontSize:13,color:"#67535B"}}>Read-only US shipping estimates for matched supplier variants. Prices and production costs remain unapproved.</p>
           <button style={{...buttonStyle, marginLeft: 8}} onClick={registerDraftProducts} disabled={registeringDrafts || catalogLoading}>
             {registeringDrafts ? "Registering drafts..." : "Register Remaining Products as Drafts"}
           </button>
