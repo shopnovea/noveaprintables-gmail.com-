@@ -152,6 +152,7 @@ export async function recordPaidMerchandise(
   return reply({error:"Merchandise payment requires manual order reconciliation."},503);
  }
  if (!testMode) notifyPartiesOfNewOrder({
+  buyerId: buyer,
   orderId,
   productName: config.name,
   amountPaidCents: expectedTotal,
