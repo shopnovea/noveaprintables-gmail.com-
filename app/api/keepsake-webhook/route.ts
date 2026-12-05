@@ -50,6 +50,10 @@ export async function POST(request: Request) {
         secret: process.env.KEEPSAKE_TEST_WEBHOOK_SECRET },
       { testMode: false, key: process.env.STRIPE_SECRET_KEY,
         secret: process.env.KEEPSAKE_WEBHOOK_SECRET },
+      // An older live Stripe destination uses STRIPE_WEBHOOK_SECRET.
+      // It must run the same order-recording handler, not merely log payment.
+      { testMode: false, key: process.env.STRIPE_SECRET_KEY,
+        secret: process.env.STRIPE_WEBHOOK_SECRET },
     ];
     let verified: { event: Stripe.Event; stripe: Stripe; testMode: boolean } | null = null;
     let configured = false;
