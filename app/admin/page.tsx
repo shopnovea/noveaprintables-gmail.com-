@@ -170,7 +170,7 @@ export default function AdminPage() {
 
   const [activatingApprovedMerch, setActivatingApprovedMerch] = useState(false);
   async function activateApprovedMerch() {
-    if (!window.confirm("Register and publish all 15 approved merchandise styles as ACTIVE now? This does not enable payments or start Printify production.")) return;
+    if (!window.confirm("Register and publish all 20 approved merchandise styles as ACTIVE now? This does not enable payments or start Printify production.")) return;
     setActivatingApprovedMerch(true);
     setCatalogError("");
     try {
@@ -182,7 +182,7 @@ export default function AdminPage() {
           Authorization: `Bearer ${data.session.access_token}`,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({ confirmed: true, expectedStyles: 15 }),
+        body: JSON.stringify({ confirmed: true, expectedStyles: 20 }),
         cache: "no-store"
       });
       const result = await response.json();
@@ -885,7 +885,7 @@ export default function AdminPage() {
           <p style={{fontSize:13,color:"#67535B"}}>Read-only draft selling price proposals, with five expensive styles flagged for owner review. Nothing is published.</p>
           <button type="button" style={{...buttonStyle, marginLeft: 8}} onClick={activateApprovedMerch}
             disabled={activatingApprovedMerch || catalogLoading}>
-            {activatingApprovedMerch ? "Publishing approved styles..." : "Register and Publish 15 Approved Products"}
+            {activatingApprovedMerch ? "Publishing approved styles..." : "Register and Publish 20 Approved Products"}
           </button>
           <p style={{fontSize:13,color:"#67535B"}}>Products are registered directly as active at validated prices. Checkout and fulfillment have separate safety checks.</p>
           {catalogError && <p role="alert" style={{ color: "#A33" }}>{catalogError}</p>}
