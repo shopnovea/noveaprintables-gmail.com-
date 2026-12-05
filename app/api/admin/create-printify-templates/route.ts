@@ -94,7 +94,7 @@ async function getOrCreatePlaceholderImage():Promise<string> {
     const matches=uploads.data.filter(image=>image.file_name===TEMPLATE_IMAGE_NAME);
     for(const image of matches){
       if(typeof image.id==="string" && image.id.length>8 &&
-         image.mime_type==="image/png" && image.width===5000 && image.height===5000)
+         image.mime_type==="image/png" && image.width===1536 && image.height===1536)
         return image.id;
     }
     if(page>=uploads.last_page!)break;
@@ -115,7 +115,7 @@ async function getOrCreatePlaceholderImage():Promise<string> {
   const image=await response.json() as Upload;
   if(typeof image.id!=="string"||image.id.length<=8 ||
      image.file_name!==TEMPLATE_IMAGE_NAME||image.mime_type!=="image/png"||
-     image.width!==5000||image.height!==5000)
+     image.width!==1536||image.height!==1536)
     throw new Error("Placeholder upload needs manual review before retrying.");
   return image.id;
 }
