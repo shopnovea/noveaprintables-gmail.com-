@@ -1,14 +1,16 @@
 import "server-only";
-import { getPrintifyConfig } from "./printify";
+import { getPrintifyConfig, printifyRequest } from "./printify";
 import type { ApprovedMerchSku } from "./keepsake-approved-merch";
 
 type Variant = {
   id: number;
   is_available?: boolean;
+  is_enabled?: boolean;
+  cost?: number;
   placeholders?: Array<{ position?: string; width?: number; height?: number }>;
 };
 type Variants = Variant[] | { variants?: Variant[] };
-type Rate = {
+type ShippingRow = {
   attributes?: {
     shippingType?: string;
     variantId?: number;
@@ -16,7 +18,16 @@ type Rate = {
     shippingCost?: { firstItem?: { amount?: number; currency?: string } };
   };
 };
-type Rates = { data?: Rate[] };
+type Rates = { data?: ShippingRow[] };
+type ShopProduct = {
+  id?: string;
+  title?: string;
+  visible?: boolean;
+  blueprint_id?: number;
+  print_provider_id?: number;
+  variants?: Variant[];
+};
+type ShopPage = { data?: ShopProduct[]; last_page?: number };
 function list(input: Variants): Variant[] {
   return Array.isArray(input) ? input : Array.isArray(input.variants) ? input.variants : [];
 }
@@ -30,19 +41,50 @@ async function get<T>(url: string, token: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+/** Read-only supplier template lookup. Never creates an order or publishes a product. */
+async function verifiedProductionCost(sku: ApprovedMerchSku): Promise<number> {
+  const { shopId } = getPrintifyConfig();
+  const expectedTitle = "NOVÉA INTERNAL UNPRICED DO NOT PRINT — " + sku.title;
+  const matched: ShopProduct[] = [];
+  for (let page = 1; page <= 10; page++) {
+    const result = await printifyRequest<ShopPage>(
+      "/shops/" + shopId + "/products.json?page=" + page + "&limit=50"
+    );
+    if (!Array.isArray(result?.data) || !Number.isSafeInteger(result.last_page) ||
+        (result.last_page ?? 0) < 1)
+      throw new Error("Cannot verify current supplier production costs.");
+    matched.push(...result.data.filter(product => product.title === expectedTitle));
+    if (page >= result.last_page!) break;
+    if (page === 10) throw new Error("Supplier inventory exceeds review limit.");
+  }
+  if (matched.length !== 1) throw new Error("Supplier price template is missing or duplicated.");
+  const product = matched[0];
+  if (!product.id || product.visible !== false ||
+      product.blueprint_id !== sku.blueprintId ||
+      product.print_provider_id !== sku.providerId)
+    throw new Error("Supplier price template does not match this product.");
+
+  const variants = product.variants?.filter(v => v.id === sku.variantId) ?? [];
+  const selected = variants.length === 1 ? variants[0] : null;
+  if (!selected || selected.is_enabled !== true || selected.is_available === false ||
+      !Number.isSafeInteger(selected.cost) || (selected.cost ?? 0) <= 0)
+    throw new Error("Supplier production cost cannot be verified.");
+  return selected.cost as number;
+}
+
 /**
- * Live, read-only SKU verification at the moment of Stripe checkout.
- * Blocks disabled variants, mismatched print dimensions, or increased
- * US shipping costs. Does not create a product or submit an order.
+ * Read-only live cost, variant and US shipping review before Stripe checkout.
+ * No customer charges, Printify writes, or manufacturing occur here.
  */
 export async function verifyCurrentSupplierSku(sku: ApprovedMerchSku) {
   const { token } = getPrintifyConfig();
   const base = "/catalog/blueprints/" + sku.blueprintId +
     "/print_providers/" + sku.providerId;
-  const [catalog, shipping] = await Promise.all([
+  const [catalog, shipping, productionCostCents] = await Promise.all([
     get<Variants>("https://api.printify.com/v1" + base + "/variants.json", token),
     get<Rates>("https://api.printify.com/v2" + base +
-      "/shipping/" + sku.shippingMethod + ".json", token)
+      "/shipping/" + sku.shippingMethod + ".json", token),
+    verifiedProductionCost(sku),
   ]);
   const variants = list(catalog).filter(v => v.id === sku.variantId);
   if (variants.length !== 1 || variants[0].is_available === false ||
@@ -61,7 +103,20 @@ export async function verifyCurrentSupplierSku(sku: ApprovedMerchSku) {
     .map(row => row.attributes!.shippingCost!.firstItem!.amount)
     .filter((value): value is number =>
       Number.isSafeInteger(value) && value !== undefined && value >= 0);
-  if (rates.length < 1 || Math.max(...rates) > sku.estimatedShippingCents)
-    throw new Error("Supplier US shipping has exceeded the approved price.");
-  return { supplierShippingCents: Math.max(...rates), variantAvailable: true };
+  if (rates.length < 1 ||
+      Math.max(...rates) > sku.estimatedShippingCents ||
+      productionCostCents > sku.productionCostCents)
+    throw new Error("Supplier costs have exceeded the approved allowance.");
+
+  const maxQuotedShipping = Math.max(...rates);
+  const estimatedFee = Math.ceil((sku.itemPriceCents +
+    sku.estimatedShippingCents) * 0.029) + 30;
+  if (sku.itemPriceCents - productionCostCents - estimatedFee < 500)
+    throw new Error("Supplier price margin requires review.");
+
+  return {
+    supplierShippingCents: maxQuotedShipping,
+    productionCostCents,
+    variantAvailable: true,
+  };
 }
