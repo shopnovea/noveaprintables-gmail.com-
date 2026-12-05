@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { KEEPSAKE_PRODUCTS } from "../../../../lib/keepsake-config";
 import { DRAFT_PRODUCTS } from "../../../../lib/keepsake-draft-products";
+import { KEEPSAKE_PROPOSED_RETAIL } from "../../../../lib/keepsake-proposed-retail";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,6 +32,21 @@ export async function POST(request: Request) {
   if (originalError || !original?.seller_id) {
     return NextResponse.json({ error: "Existing mouse pad product could not be verified." }, { status: 503, headers });
   }
+
+  // Newly conditionally approved styles are drafts only, never live checkout.
+  // Reject stale or misconfigured prices before registering any new records.
+  const proposed = KEEPSAKE_PROPOSED_RETAIL.filter(p => p.status === "suggested-draft-price");
+  if (proposed.length !== 15 || proposed.some(p => {
+    const row = DRAFT_PRODUCTS.find(d => d.title === p.title);
+    const minPrice = Math.min(...p.variants.map(v => v.suggestedRetailCents));
+    return !row || !p.variants.length || row.priceCents !== minPrice ||
+      p.variants.some(v => !Number.isSafeInteger(v.suggestedRetailCents) ||
+        v.suggestedRetailCents < 100 || !Number.isSafeInteger(v.supplierCostCents) ||
+        v.supplierCostCents <= 0 || !Number.isSafeInteger(v.estimatedUsShippingCents) ||
+        v.estimatedUsShippingCents < 0 || v.suggestedRetailCents -
+        v.supplierCostCents -
+        (Math.round((v.suggestedRetailCents + v.estimatedUsShippingCents) * 0.029) + 30) < 500);
+  })) return NextResponse.json({ error: "Draft price review requires reconciliation. No products changed." }, { status: 409, headers });
 
   const titles = DRAFT_PRODUCTS.map(p => p.title);
   if (new Set(titles).size !== titles.length || titles.some(title => !title || title === original.title)) {
