@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getApprovedMerchCatalog } from "../../../../lib/keepsake-approved-merch";
 import { KEEPSAKE_PROPOSED_RETAIL } from "../../../../lib/keepsake-proposed-retail";
 import { DRAFT_PRODUCTS } from "../../../../lib/keepsake-draft-products";
+import { additionalApprovedVariants, additionalApprovedStyles, additionalMinimumPrice } from "../../../../lib/additional-approved-merch";
 import { KEEPSAKE_PRODUCTS } from "../../../../lib/keepsake-config";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -25,8 +26,13 @@ export async function GET(request:Request){
  const webhook=process.env.KEEPSAKE_WEBHOOK_SECRET?.trim();
  const approved=getApprovedMerchCatalog();
  const styles=new Set(approved.map(v=>v.title));
+ const additional=additionalApprovedVariants();
+ const additionalStyles=additionalApprovedStyles();
+ const additionalTitles=new Set(additionalStyles.map(x=>x.title));
  check("Item pricing",approved.length===50&&styles.size===20,
   approved.length+" exact variants / "+styles.size+" styles with price, supplier, print dimensions and >= $5 modeled contribution");
+ check("Additional owner-approved retail schedules",additional.length===430&&additionalStyles.length===11,
+  additional.length+" exact variants across "+additionalStyles.length+" styles; current supplier cost, shipping and margin are checked at checkout");
  check("Live Stripe credentials",!!sk&&(sk.startsWith("sk_live_")||sk.startsWith("rk_live_")),
   sk&&(sk.startsWith("sk_live_")||sk.startsWith("rk_live_"))?"Live key present":"Live Stripe secret not configured");
  check("Stripe webhook signing",!!webhook&&webhook.startsWith("whsec_"),
@@ -60,6 +66,7 @@ export async function GET(request:Request){
  check("Fulfillment setting",fulfillment==="manual",
   fulfillment==="manual"?"Manual owner approval configured":"Fulfillment mode is "+fulfillment);
  const dbChecks:{title:string;status:string|null;listedPriceCents:number|null;matchesBasePrice:boolean}[]=[];
+ const extraDbChecks:{title:string;status:string|null;listedPriceCents:number|null;matchesBasePrice:boolean}[]=[];
  const service=process.env.SUPABASE_SERVICE_ROLE_KEY;
  if(service){
   try{
@@ -67,7 +74,7 @@ export async function GET(request:Request){
    const {data:mouse,error:mouseError}=await db.from("products").select("seller_id").eq("id",KEEPSAKE_PRODUCTS["mouse-pad"].productId).single();
    if(mouseError||!mouse?.seller_id)throw new Error("Store seller could not be verified");
    const {data:products,error:productsError}=await db.from("products").select("title,status,price").eq("seller_id",mouse.seller_id)
-     .in("title",[...styles]);
+     .in("title",[...styles,...additionalTitles]);
    if(productsError)throw productsError;
    for(const title of [...styles].sort()){
     const record=(products??[]).find(p=>p.title===title);
@@ -80,6 +87,17 @@ export async function GET(request:Request){
     dbChecks.filter(p=>p.status!==null&&p.matchesBasePrice).length+"/20 supplier-priced styles registered at their minimum style prices");
    check("Store record publication",dbChecks.length===20&&dbChecks.every(p=>p.status==="active"),
     dbChecks.filter(p=>p.status==="active").length+"/20 live product records; not sufficient to authorize checkout");
+   for(const title of [...additionalTitles].sort()){
+     const rows=(products??[]).filter(p=>p.title===title);
+     const record=rows.length===1?rows[0]:null;
+     const cents=record?.price===undefined||record.price===null?null:Math.round(Number(record.price)*100);
+     extraDbChecks.push({title,status:record?.status??null,listedPriceCents:cents,
+       matchesBasePrice:cents!==null&&cents===additionalMinimumPrice(title)&&rows.length===1});
+   }
+   check("11 additional styles published in store",
+     extraDbChecks.length===11&&extraDbChecks.every(p=>p.status==="active"&&p.matchesBasePrice),
+     extraDbChecks.filter(p=>p.status==="active"&&p.matchesBasePrice).length+
+       "/11 published at exact owner-approved minimum style prices");
   }catch{
    check("Product database verification",false,"Unable to verify product status and retail prices without database connectivity");
   }
@@ -88,7 +106,7 @@ export async function GET(request:Request){
  }
  const held=KEEPSAKE_PROPOSED_RETAIL.filter(x=>x.status==="hold-for-cost-review").map(x=>x.title);
  const unpriced=DRAFT_PRODUCTS.filter(x=>x.priceCents===0).map(x=>x.title);
- const unverified=DRAFT_PRODUCTS.filter(x=>!styles.has(x.title)).map(x=>x.title);
+ const unverified=DRAFT_PRODUCTS.filter(x=>!styles.has(x.title)&&!additionalTitles.has(x.title)).map(x=>x.title);
  check("Remaining product validation",unverified.length===0,
   unverified.length===0?"All catalog styles have approved supplier data":
   unverified.length+" of "+DRAFT_PRODUCTS.length+" catalog styles still require verified supplier costs and prices");
@@ -96,7 +114,9 @@ export async function GET(request:Request){
  // Distinguish that historical milestone from whether current eligible products
  // can safely initiate a manual-fulfillment checkout.
  const activeTitles = new Set(dbChecks.filter(x=>x.status==="active"&&x.matchesBasePrice).map(x=>x.title));
- const eligibleVariants = approved.filter(x=>activeTitles.has(x.title)).length;
+ const activeAdditionalTitles=new Set(extraDbChecks.filter(x=>x.status==="active"&&x.matchesBasePrice).map(x=>x.title));
+ const eligibleVariants = approved.filter(x=>activeTitles.has(x.title)).length+
+   additional.filter(x=>activeAdditionalTitles.has(x.title)).length;
  const liveCheckoutConfigured =
    process.env.MERCH_CHECKOUT_ENABLED==="true" &&
    mode==="live" && fulfillment==="manual" &&
@@ -137,10 +157,14 @@ export async function GET(request:Request){
  }
  const blocked=checks.filter(x=>!x.ready).map(x=>x.name);
  return NextResponse.json({readOnly:true,goLiveReady:blocked.length===0,
-  canAcceptLiveOrders,eligibleStyles:activeTitles.size,eligibleVariants,emailSenderStatus,
+  canAcceptLiveOrders,eligibleStyles:activeTitles.size+activeAdditionalTitles.size,
+  eligibleVariants,emailSenderStatus,
   approvedStyles:styles.size,approvedVariants:approved.length,
+  additionalApprovedStyles:additionalStyles.length,additionalApprovedVariants:additional.length,
+  totalPriceApprovedStyles:styles.size+additionalStyles.length,
+  totalPriceApprovedVariants:approved.length+additional.length,
   approvedVariantIds:approved.map(v=>v.variantId),
-  heldStyles:held,unpricedStyles:unpriced,unverifiedStyles:unverified,totalCatalogStyles:DRAFT_PRODUCTS.length,checks,blocked,dbChecks,
+  heldStyles:held,unpricedStyles:unpriced,unverifiedStyles:unverified,totalCatalogStyles:DRAFT_PRODUCTS.length,checks,blocked,dbChecks,extraDbChecks,
   note:"Production-readiness audit only. Does not change Vercel environment, launch payments, publish merchandise, create orders or submit to Printify."
  },{headers});
 }
