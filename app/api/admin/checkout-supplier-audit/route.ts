@@ -185,8 +185,13 @@ export async function GET(request: Request) {
       }
     }
     let costVariantsMatched = 0;
-    const marginCents: number[] = [];
-    const marginsBelowFiveDollars: number[] = [];
+    // Multiple profiles represent different available US shipping rates.
+    // Calculate a conservative cost range instead of treating them as missing.
+    const worstCaseMargins: number[] = [];
+    const bestCaseMargins: number[] = [];
+    const pricesForFiveDollarMargins: number[] = [];
+    let variantsWithMultipleShippingRates = 0;
+    let variantsBelowFiveDollarMargin = 0;
     const provisionalMargins: number[] = [];
     let historicCostsMatched = 0;
     for (const variant of c.variants) {
@@ -205,13 +210,29 @@ export async function GET(request: Request) {
         }
       }
       if (costValues?.size === 1) costVariantsMatched++;
-      if (costValues?.size !== 1 || shippingValues?.size !== 1) continue;
+      if (costValues?.size !== 1 || !shippingValues?.size) continue;
       const productionCents = [...costValues][0];
-      const shipCents = [...shippingValues][0];
+      const cheapestUsShippingCents = Math.min(...shippingValues);
+      const highestUsShippingCents = Math.max(...shippingValues);
       const assumedStripeFeeCents = Math.round(variant.priceCents * 0.029) + 30;
-      const contribution = variant.priceCents - productionCents - shipCents - assumedStripeFeeCents;
-      marginCents.push(contribution);
-      if (contribution < 500) marginsBelowFiveDollars.push(variant.variantId);
+      const conservativeMargin = variant.priceCents - productionCents -
+        highestUsShippingCents - assumedStripeFeeCents;
+      const favorableMargin = variant.priceCents - productionCents -
+        cheapestUsShippingCents - assumedStripeFeeCents;
+      worstCaseMargins.push(conservativeMargin);
+      bestCaseMargins.push(favorableMargin);
+      if (shippingValues.size > 1) variantsWithMultipleShippingRates++;
+      if (conservativeMargin < 500) variantsBelowFiveDollarMargin++;
+      // This suggested retail price is a planning input, not an automatic
+      // price edit or checkout approval. It includes the estimated card fee.
+      let priceFloor = variant.priceCents;
+      if (conservativeMargin < 500) {
+        priceFloor = Math.max(priceFloor,
+          Math.ceil((productionCents + highestUsShippingCents + 530) / 0.971));
+        while (priceFloor - productionCents - highestUsShippingCents -
+               (Math.round(priceFloor * 0.029) + 30) < 500) priceFloor++;
+      }
+      pricesForFiveDollarMargins.push(priceFloor);
     }
     const errors: string[] = [];
     if (!row) errors.push("Not registered");
@@ -223,10 +244,12 @@ export async function GET(request: Request) {
     if (audit?.error && audit.providerVerified) errors.push(audit.error);
     if (costVariantsMatched !== c.variants.length)
       errors.push(`Manufacturing costs available for ${costVariantsMatched}/${c.variants.length} editor variants from existing shop products`);
-    if (marginCents.length !== c.variants.length)
-      errors.push("Complete production plus US shipping margin review still required");
-    if (marginsBelowFiveDollars.length)
-      errors.push(`${marginsBelowFiveDollars.length} variants below the provisional $5 margin target`);
+    if (worstCaseMargins.length !== c.variants.length)
+      errors.push("Some variant cost or US shipping rate data is still incomplete");
+    if (variantsWithMultipleShippingRates)
+      errors.push(`${variantsWithMultipleShippingRates} variants have multiple US shipping rates; confirm intended shipping method before pricing approval`);
+    if (variantsBelowFiveDollarMargin)
+      errors.push(`${variantsBelowFiveDollarMargin} variants are below the illustrative $5 contribution target at highest listed US shipping`);
     errors.push("Manufacturing and shipping costs require final approval; taxes and surcharges excluded");
     errors.push("Checkout and payment verification not configured for this style");
     return {
@@ -235,10 +258,14 @@ export async function GET(request: Request) {
       editorVariants:c.variants.length,inStockVariantsMatched:matchedIds.length,
       usShippingVariantsMatched:shippingMatched,
       manufacturingCostsMatched:costVariantsMatched,
-      marginsCalculated:marginCents.length,
-      lowestMarginCents:marginCents.length ? Math.min(...marginCents) : null,
-      highestMarginCents:marginCents.length ? Math.max(...marginCents) : null,
-      belowFiveDollarMarginCount:marginsBelowFiveDollars.length,
+      marginsCalculated:worstCaseMargins.length,
+      lowestMarginCents:worstCaseMargins.length ? Math.min(...worstCaseMargins) : null,
+      highestMarginCents:bestCaseMargins.length ? Math.max(...bestCaseMargins) : null,
+      conservativeWorstMarginCents:worstCaseMargins.length ? Math.min(...worstCaseMargins) : null,
+      variantsWithMultipleShippingRates,
+      belowFiveDollarMarginCount:variantsBelowFiveDollarMargin,
+      retailFloorForFiveDollarContributionCents:pricesForFiveDollarMargins.length === c.variants.length
+        ? Math.max(...pricesForFiveDollarMargins) : null,
       historicCostsMatched,
       provisionalMarginsCalculated:provisionalMargins.length,
       lowestProvisionalMarginCents:provisionalMargins.length ? Math.min(...provisionalMargins) : null,
@@ -251,7 +278,7 @@ export async function GET(request: Request) {
   return NextResponse.json({ readOnly:true, products, total:products.length,
     registered:products.filter(p => p.databaseId).length,
     scannedShopProducts, shopCostsWarning,
-    marginAssumption:"Calculated from existing Printify shop template cost, first-item US catalog shipping, and assumed 2.9% + $0.30 card fee; excludes taxes, surcharges, refunds, and supplier price changes.",
+    marginAssumption:"Planning-only ranges use CURRENT Printify shop template manufacturing costs and the lowest-to-highest available first-item US catalog shipping rate per variant, with an illustrative 2.9% + $0.30 card fee. They exclude sales taxes, surcharge differences, refunds, discounts, and later supplier changes. They are not live shipping quotes or checkout approvals.",
     historicCostNote:"Historic owner-reported supplier prices are used only for provisional planning. They are not current verified manufacturing costs and do not authorize payments. Provisional margins assume the highest matching US first-item shipping rate and an illustrative Stripe fee.",
     note:"Read-only planning data. No payments, supplier orders, production approvals, database writes, or checkout enablement." }, { headers });
 }
