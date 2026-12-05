@@ -92,8 +92,52 @@ export async function GET(request:Request){
  check("Remaining product validation",unverified.length===0,
   unverified.length===0?"All catalog styles have approved supplier data":
   unverified.length+" of "+DRAFT_PRODUCTS.length+" catalog styles still require verified supplier costs and prices");
+ // A first actual customer shipment cannot be "verified" before it exists.
+ // Distinguish that historical milestone from whether current eligible products
+ // can safely initiate a manual-fulfillment checkout.
+ const activeTitles = new Set(dbChecks.filter(x=>x.status==="active"&&x.matchesBasePrice).map(x=>x.title));
+ const eligibleVariants = approved.filter(x=>activeTitles.has(x.title)).length;
+ const liveCheckoutConfigured =
+   process.env.MERCH_CHECKOUT_ENABLED==="true" &&
+   mode==="live" && fulfillment==="manual" &&
+   !!sk?.startsWith("sk_live_") &&
+   !!webhook?.startsWith("whsec_") &&
+   !!process.env.KEEPSAKE_OWNER_EMAIL?.trim() &&
+   !!process.env.PRINTIFY_API_TOKEN?.trim() &&
+   /^[0-9]+$/.test(process.env.printify_shop_id?.trim()??"") &&
+   !!process.env.SUPABASE_SERVICE_ROLE_KEY;
+ const canAcceptLiveOrders = liveCheckoutConfigured && eligibleVariants>0;
+ // Read-only Resend domain status: some sending-only keys forbid domain listing.
+ // A 403 must be reported as "not inspectable", not as "unverified".
+ let emailSenderStatus = "Not checked — RESEND_API_KEY missing";
+ if (process.env.RESEND_API_KEY?.trim()) {
+   try {
+     const response = await fetch("https://api.resend.com/domains",{
+       method:"GET",headers:{Authorization:"Bearer "+process.env.RESEND_API_KEY.trim()},
+       cache:"no-store",signal:AbortSignal.timeout(6000)
+     });
+     if(response.ok) {
+       const result:unknown=await response.json();
+       const list=(result&&typeof result==="object"&&"data" in result&&
+         Array.isArray(result.data))?result.data:[];
+       const domain=list.find((v:unknown)=>v!==null&&typeof v==="object"&&
+         "name" in v && v.name==="mail.noveaodelis.com") as
+         {name:string;status?:string}|undefined;
+       emailSenderStatus=domain
+         ?"mail.noveaodelis.com: "+String(domain.status??"status unavailable")
+         :"mail.noveaodelis.com not listed by this Resend account";
+     } else {
+       emailSenderStatus=response.status===401||response.status===403
+         ?"Domain status cannot be inspected with this API key; check Resend Domains"
+         :"Resend domain status unavailable (HTTP "+response.status+")";
+     }
+   } catch {
+     emailSenderStatus="Resend domain status unavailable; check Resend Domains";
+   }
+ }
  const blocked=checks.filter(x=>!x.ready).map(x=>x.name);
  return NextResponse.json({readOnly:true,goLiveReady:blocked.length===0,
+  canAcceptLiveOrders,eligibleStyles:activeTitles.size,eligibleVariants,emailSenderStatus,
   approvedStyles:styles.size,approvedVariants:approved.length,
   approvedVariantIds:approved.map(v=>v.variantId),
   heldStyles:held,unpricedStyles:unpriced,unverifiedStyles:unverified,totalCatalogStyles:DRAFT_PRODUCTS.length,checks,blocked,dbChecks,
