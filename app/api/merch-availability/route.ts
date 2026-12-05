@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getApprovedMerchCatalog } from "../../../lib/keepsake-approved-merch";
 import { getFulfillmentMode, getKeepsakeMode, KEEPSAKE_PRODUCTS } from "../../../lib/keepsake-config";
+import { additionalApprovedVariant, additionalMinimumPrice, verifyAdditionalSupplierSku } from "../../../lib/additional-approved-merch";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store" };
 function unavailable() {
   return NextResponse.json({ available: false }, { headers });
@@ -17,7 +19,9 @@ export async function GET(request: Request) {
   const variantId = Number(rawId);
   const approved = getApprovedMerchCatalog();
   const matches = approved.filter(v => v.variantId === variantId);
-  if (matches.length !== 1) return unavailable();
+  const extra = matches.length === 0 ? additionalApprovedVariant(variantId) : null;
+  if (matches.length !== 1 && !extra) return unavailable();
+  const title = extra?.title ?? matches[0].title;
 
   if (process.env.MERCH_CHECKOUT_ENABLED !== "true" ||
       getKeepsakeMode() !== "live" || getFulfillmentMode() !== "manual" ||
@@ -41,15 +45,24 @@ export async function GET(request: Request) {
     if (mouseError || !mouse?.seller_id) return unavailable();
     const { data: listings, error } = await db.from("products")
       .select("title,status,price").eq("seller_id", mouse.seller_id)
-      .eq("title", matches[0].title).limit(2);
-    const basePrice = Math.min(...approved
-      .filter(v => v.title === matches[0].title)
+      .eq("title", title).limit(2);
+    const basePrice = extra ? additionalMinimumPrice(title) : Math.min(...approved
+      .filter(v => v.title === title)
       .map(v => v.itemPriceCents));
     if (error || listings?.length !== 1 || listings[0].status !== "active" ||
         !Number.isFinite(Number(listings[0].price)) ||
         Math.round(Number(listings[0].price) * 100) !== basePrice)
       return unavailable();
 
+    // Expanded merchandise variants are allowed only while the CURRENT
+    // Printify template, production cost and US shipping still preserve the
+    // owner-approved retail price and minimum margin.
+    if (extra) {
+      const verified = await verifyAdditionalSupplierSku(extra);
+      return NextResponse.json({
+        available:true,variantId,itemPriceCents:verified.itemPriceCents,
+      },{headers});
+    }
     return NextResponse.json({
       available: true, variantId, itemPriceCents: matches[0].itemPriceCents,
     }, { headers });
