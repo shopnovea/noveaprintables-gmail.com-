@@ -93,6 +93,11 @@ export async function POST(request: Request) {
       }, 400);
     }
 
+    // Live checkout verification order: never send to production.
+    if (orderId.toLowerCase() === "d3d33981-90c9-4ac9-bd07-908f1b8bad5a") {
+      return reply({ error: "This live test order is permanently excluded from fulfillment." }, 409);
+    }
+
     if (body.confirmed !== true) {
       return reply({
         error: "Order creation must be confirmed.",
