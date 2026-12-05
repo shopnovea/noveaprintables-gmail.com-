@@ -29,15 +29,19 @@ type Rates = {data?:RateRow[]};
 type RateOption = {method:ShippingMethod;priceCents:number;otherUSRates:boolean};
 type Audit = {
   name:string;id:number;method:ShippingMethod;shippingCents:number;
-  productionCents:number;currentPriceCents:number;contributionCents:number;
+  productionCents:number;currentPriceCents:number;checkoutTotalCents:number;
+  assumedPaymentFeeCents:number;contributionCents:number;
   breakEvenPriceCents:number;threeDollarPriceCents:number;fiveDollarPriceCents:number;
   needsFiveDollarReview:boolean;
 };
 function roundedPriceAtTarget(production:number,shipping:number,target:number,current:number){
   // 2.9% + $0.30 is a planning assumption, not necessarily the actual Stripe fee.
-  const floor=Math.max(current,Math.ceil((production+shipping+target+30)/0.971));
+  // Shipping is charged to the customer at supplier cost. It cancels
+  // against the supplier shipping charge, but Stripe still charges a fee on
+  // the entire product+shipping payment.
+  const floor=Math.max(current,Math.ceil((production+target+30+shipping*0.029)/0.971));
   let candidate=Math.max(99,Math.ceil((floor+1)/100)*100-1);
-  while(candidate-production-shipping-(Math.round(candidate*0.029)+30)<target)
+  while(candidate-production-(Math.round((candidate+shipping)*0.029)+30)<target)
     candidate+=100;
   return candidate;
 }
@@ -187,14 +191,18 @@ export async function GET(request:Request){
       const production=[...costSet][0];
       minProductionCents=minProductionCents===null?production:Math.min(minProductionCents,production);
       maxProductionCents=maxProductionCents===null?production:Math.max(maxProductionCents,production);
-      const fee=Math.round(v.priceCents*0.029)+30;
-      const margin=v.priceCents-production-selected.priceCents-fee;
+      // Customer pays product + the selected supplier first-item shipping rate.
+      // That collected shipping amount is paid through to Printify.
+      const customerTotal=v.priceCents+selected.priceCents;
+      const fee=Math.round(customerTotal*0.029)+30;
+      const margin=customerTotal-production-selected.priceCents-fee;
       minMargin.push(margin);
       if(margin<500){
         priceReview.push({
           name:v.option,id:v.variantId,method:selected.method,
           shippingCents:selected.priceCents,productionCents:production,
-          currentPriceCents:v.priceCents,contributionCents:margin,
+          currentPriceCents:v.priceCents,checkoutTotalCents:customerTotal,
+          assumedPaymentFeeCents:fee,contributionCents:margin,
           breakEvenPriceCents:roundedPriceAtTarget(production,selected.priceCents,0,v.priceCents),
           threeDollarPriceCents:roundedPriceAtTarget(production,selected.priceCents,300,v.priceCents),
           fiveDollarPriceCents:roundedPriceAtTarget(production,selected.priceCents,500,v.priceCents),
@@ -219,10 +227,12 @@ export async function GET(request:Request){
   return NextResponse.json({
     readOnly:true,complete:products.every(p=>p.quoted===p.variants),
     inspectedTemplates:shop.filter(p=>p.title?.startsWith(TEMPLATE_PREFIX)).length,
+    pricingMode:"customer-paid-shipping",
     reviewedVariants:products.reduce((n,p)=>n+p.quoted,0),
     adjustmentsSuggested:products.reduce((n,p)=>n+p.priceReview.length,0),
     products,
-    explanation:"Planning-only: uses the maximum available US Economy first-item rate for each variant, or Standard when Economy is unavailable. Costs are taken from existing unpublished Printify shop templates. Assumes 2.9% + $0.30 card fee. Does not include taxes, surcharges, refunds, provider price changes or checkout quote guarantees.",
-    note:"No prices, products, orders, production, shipping preferences or checkout settings were modified."
+    shippingPolicy:"CUSTOMER-PAID SHIPPING — charged separately at checkout; catalog rates are not final address-specific quotes. Draft merchandise checkout remains blocked.",
+    explanation:"For ONE US item, customer pays product price plus maximum listed Economy first-item shipping (or Standard if Economy is unavailable). Shipping collected is assumed equal to supplier shipping payable. Contribution = product retail - manufacturing - illustrative 2.9% + $0.30 fee on product-plus-shipping. Estimates exclude surcharges, sales tax, refunds, extra payment fees, address-specific changes and actual combined/multi-item shipping. All figures require verification before opening checkout.",
+    note:"This is a read-only pricing review. No prices, products, charges, Stripe payment sessions, orders, production or checkout settings were modified. Existing free-shipping mouse pad is unchanged."
   },{headers});
 }
