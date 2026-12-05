@@ -163,7 +163,13 @@ export async function POST(request: Request) {
       order.printify_variant_id !== product.variantId ||
       order.quantity !== product.quantity ||
       order.amount_paid_cents !==
-        product.priceCents + product.shippingCents ||
+        (order.product_type.startsWith("merch-") ?
+          Math.round((Number(order.item_price)+Number(order.shipping_amount))*100) :
+          product.priceCents + product.shippingCents) ||
+      (order.product_type.startsWith("merch-") &&
+       (order.item_price !== product.priceCents/100 ||
+        !Number.isSafeInteger(order.amount_paid_cents) ||
+        !Number.isFinite(Number(order.shipping_amount)))) ||
       order.currency !== product.currency
     ) {
       return reply({
