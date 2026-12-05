@@ -121,13 +121,13 @@ export default function AdminPage() {
   const [catalogError, setCatalogError] = useState("");
   const [catalogCopied, setCatalogCopied] = useState(false);
 
-  async function loadCatalog() {
+  async function loadCatalog(discovery = false) {
     setCatalogLoading(true);
     setCatalogError("");
     setCatalog("");
     setCatalogCopied(false);
     try {
-      const result = await authorizedRequest("/api/admin/keepsake-catalog");
+      const result = await authorizedRequest("/api/admin/keepsake-catalog" + (discovery ? "?mode=discovery" : ""));
       setCatalog(JSON.stringify(result, null, 2));
     } catch (err) {
       setCatalogError(err instanceof Error ? err.message : "Catalog lookup failed.");
@@ -426,9 +426,10 @@ export default function AdminPage() {
         <section style={panelStyle}>
           <h2>Printify Product Catalog</h2>
           <p>Read-only lookup of keepsake products and suppliers. No orders or production charges.</p>
-          <button style={buttonStyle} onClick={loadCatalog} disabled={catalogLoading}>
+          <button style={buttonStyle} onClick={() => loadCatalog(false)} disabled={catalogLoading}>
             {catalogLoading ? "Loading catalog..." : "Load Printify Catalog"}
           </button>
+          <button style={{...buttonStyle, marginLeft: 8}} onClick={() => loadCatalog(true)} disabled={catalogLoading}>Load All Product Categories</button>
           {catalogError && <p role="alert" style={{ color: "#A33" }}>{catalogError}</p>}
           {catalog && (
             <div style={{ marginTop: 16 }}>
