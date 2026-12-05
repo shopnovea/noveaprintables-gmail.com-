@@ -39,7 +39,7 @@ export function notifyPartiesOfNewOrder(order: PaidOrder): void {
     }
 
     const from = process.env.NOVEA_ORDER_ALERT_FROM?.trim()
-      || "NOVÉA ODELIS <orders@noveaodelis.com>";
+      || "NOVÉA ODELIS <orders@mail.noveaodelis.com>";
     const ownerEmail = process.env.NOVEA_ORDER_ALERT_TO?.trim()
       || process.env.KEEPSAKE_OWNER_EMAIL?.trim();
     const customerEmail = order.customerEmail?.trim();
