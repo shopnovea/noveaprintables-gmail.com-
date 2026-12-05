@@ -200,6 +200,33 @@ export default function AdminPage() {
     }
   }
 
+  const [resolvingSuppliers, setResolvingSuppliers] = useState(false);
+  async function resolveSupplierMappings() {
+    setResolvingSuppliers(true);
+    setCatalogError("");
+    setCatalog("");
+    setCatalogCopied(false);
+    try {
+      const result = await authorizedRequest("/api/admin/resolve-supplier-mappings");
+      if (!Array.isArray(result.products)) throw new Error("Invalid supplier mapping results.");
+      const report = result.products.map((p: {
+        title:string; desiredVariants:number; blueprintsChecked:number; providersChecked:number;
+        results:Array<{blueprintId:number;blueprintName:string;providerId:number;providerName:string;
+          matchedVariants:number;availableVariants:number;printAreaCompatible:number;matchingIds:number[]}>;
+        lookupErrors:number; status:string;
+      }) => [
+        p.title + " — " + p.status,
+        `  Searched ${p.blueprintsChecked} blueprints, ${p.providersChecked} providers; lookup errors: ${p.lookupErrors}`,
+        ...p.results.map(v => `  ${v.blueprintId}/${v.providerId} ${v.blueprintName} / ${v.providerName}: ${v.availableVariants}/${p.desiredVariants} available, ${v.printAreaCompatible} print-area matches (IDs: ${v.matchingIds.join(", ")})`)
+      ].join("\n")).join("\n\n");
+      setCatalog(report || "No matching mappings found.");
+    } catch (err) {
+      setCatalogError(err instanceof Error ? err.message : "Supplier lookup failed.");
+    } finally {
+      setResolvingSuppliers(false);
+    }
+  }
+
   async function copyCatalog() {
     try {
       await navigator.clipboard.writeText(catalog);
@@ -495,6 +522,9 @@ export default function AdminPage() {
           </button>
           <button style={{...buttonStyle, marginLeft: 8}} onClick={() => loadCatalog(true)} disabled={catalogLoading}>Load All Product Categories</button>
           <button style={{...buttonStyle, marginLeft: 8}} onClick={() => loadCatalog("checkout-readiness")} disabled={catalogLoading}>Check Checkout Readiness</button>
+          <button style={{...buttonStyle, marginLeft: 8}} onClick={resolveSupplierMappings} disabled={resolvingSuppliers || catalogLoading || supplierAuditLoading}>
+            {resolvingSuppliers ? "Checking missing suppliers..." : "Resolve Tote and Keyring Suppliers"}
+          </button>
           <button style={{...buttonStyle, marginLeft: 8}} onClick={auditSupplierCheckout} disabled={supplierAuditLoading || catalogLoading}>
             {supplierAuditLoading ? "Auditing suppliers..." : "Audit Supplier Checkout"}
           </button>
