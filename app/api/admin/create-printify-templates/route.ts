@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getPrintifyConfig, printifyRequest } from "../../../../lib/printify";
 import { KEEPSAKE_PRODUCTS } from "../../../../lib/keepsake-config";
 import { KEEPSAKE_CHECKOUT_CANDIDATES } from "../../../../lib/keepsake-checkout-candidates";
+import { internalTemplateImageBase64, TEMPLATE_IMAGE_NAME } from "../../../../lib/printify-template-artwork";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -79,7 +80,47 @@ function validate(c:Candidate,available:Variant[]):string {
   return [...positions][0];
 }
 
-async function createTemplate(shopId:string,c:Candidate,position:string):Promise<Product> {
+type Upload = {id?:string;file_name?:string;width?:number;height?:number;mime_type?:string};
+type UploadPage = {data?:Upload[];last_page?:number};
+async function getOrCreatePlaceholderImage():Promise<string> {
+  // Check the merchant's media library before creating a new upload.
+  // Reusing a stable file name makes setup idempotent across invocations.
+  for(let page=1;page<=10;page++){
+    const uploads=await printifyRequest<UploadPage>(
+      "/uploads.json?page="+page+"&limit=50"
+    );
+    if(!Array.isArray(uploads.data)||!Number.isSafeInteger(uploads.last_page))
+      throw new Error("Cannot verify the existing Printify media library.");
+    const matches=uploads.data.filter(image=>image.file_name===TEMPLATE_IMAGE_NAME);
+    for(const image of matches){
+      if(typeof image.id==="string" && image.id.length>8 &&
+         image.mime_type==="image/png" && image.width===5000 && image.height===5000)
+        return image.id;
+    }
+    if(page>=uploads.last_page!)break;
+    if(page===10) throw new Error("Media library exceeds the safe scan limit.");
+  }
+  const {token}=getPrintifyConfig();
+  const response=await fetch("https://api.printify.com/v1/uploads/images.json",{
+    method:"POST",
+    headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+    body:JSON.stringify({
+      file_name:TEMPLATE_IMAGE_NAME,
+      contents:internalTemplateImageBase64()
+    }),
+    cache:"no-store",
+    signal:AbortSignal.timeout(30000)
+  });
+  if(!response.ok) throw new Error("Printify placeholder upload failed (HTTP "+response.status+").");
+  const image=await response.json() as Upload;
+  if(typeof image.id!=="string"||image.id.length<=8 ||
+     image.file_name!==TEMPLATE_IMAGE_NAME||image.mime_type!=="image/png"||
+     image.width!==5000||image.height!==5000)
+    throw new Error("Placeholder upload needs manual review before retrying.");
+  return image.id;
+}
+
+async function createTemplate(shopId:string,c:Candidate,position:string,imageId:string):Promise<Product> {
   const {token}=getPrintifyConfig();
   // Narrow exception to the disabled manufacturing mode. No orders, publishing,
   // artwork transfers, or send_to_production calls are permitted from this route.
@@ -92,7 +133,7 @@ async function createTemplate(shopId:string,c:Candidate,position:string):Promise
     variants:c.variants.map(v=>({id:v.variantId,price:v.priceCents,is_enabled:true})),
     print_areas:[{
       variant_ids:c.variants.map(v=>v.variantId),
-      placeholders:[{position,images:[]}],
+      placeholders:[{position,images:[{id:imageId,x:0.5,y:0.5,scale:1,angle:0}]}],
     }],
   };
   const response=await fetch("https://api.printify.com/v1/shops/"+shopId+"/products.json",{
@@ -140,6 +181,7 @@ export async function POST(request:Request) {
     const existing=await listAll(shopId);
     const results:{title:string;status:string;id?:string;reason?:string;variants?:number}[]=[];
     let created=0;
+    let placeholderId: string | null = null;
     for(const candidate of KEEPSAKE_CHECKOUT_CANDIDATES) {
       const matches=existing.filter(p=>p.title===prefix+candidate.title);
       if (matches.length>1) {
@@ -162,7 +204,8 @@ export async function POST(request:Request) {
           "/print_providers/"+candidate.providerId+"/variants.json";
         const variants=unpack(await printifyRequest<VariantResponse>(path));
         const position=validate(candidate,variants);
-        const product=await createTemplate(shopId,candidate,position);
+        if(!placeholderId) placeholderId=await getOrCreatePlaceholderImage();
+        const product=await createTemplate(shopId,candidate,position,placeholderId);
         existing.push(product);
         created++;
         results.push({title:candidate.title,status:"created",id:product.id,variants:candidate.variants.length});
