@@ -68,9 +68,9 @@ export async function GET(request: Request) {
       const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
       if (!serviceKey) return NextResponse.json({ error: "Database service configuration missing." }, { status: 503, headers });
       const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-      const { data, error: dbError } = await db.from("products").select("id,name,price").limit(200);
+      const { data, error: dbError } = await db.from("products").select("id,title,price,status").limit(200);
       if (dbError) return NextResponse.json({ error: "Product records could not be inspected." }, { status: 502, headers });
-      return NextResponse.json({ readOnly: true, products: data }, { headers });
+      return NextResponse.json({ readOnly: true, products: (data ?? []).map(p => ({ id: p.id, name: p.title + " [" + p.status + "]", price: p.price })) }, { headers });
     }
     if (params.get("mode") === "providers") {
       const id = Number(params.get("id"));
