@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { getApprovedMerchSku,getApprovedMerchCatalog } from "./keepsake-approved-merch";
+import { paidAdditionalSku, additionalMinimumPrice } from "./additional-approved-merch";
 import { getKeepsakeProduct } from "./keepsake-config";
 import { notifyPartiesOfNewOrder } from "./owner-order-alert";
 
@@ -19,11 +20,13 @@ export async function recordPaidMerchandise(
  const m=/^merch-([1-9][0-9]{1,8})$/.exec(productType);
  if(!m)return reply({received:true,ignored:true});
  const variantId=Number(m[1]);
- const matches=getApprovedMerchCatalog().filter(v=>v.variantId===variantId);
- const sku=matches.length===1?getApprovedMerchSku(matches[0].title,variantId):null;
- if(!sku)return reply({error:"Merchandise product is not approved."},409);
- const config=getKeepsakeProduct(productType);
  const session=await stripe.checkout.sessions.retrieve(raw.id,{expand:["payment_intent.latest_charge"]});
+ const meta=session.metadata??{};
+ const matches=getApprovedMerchCatalog().filter(v=>v.variantId===variantId);
+ const sku=matches.length===1?getApprovedMerchSku(matches[0].title,variantId):
+   paidAdditionalSku(variantId,meta);
+ if(!sku)return reply({error:"Merchandise product or paid supplier quote is not approved."},409);
+ const config=getKeepsakeProduct(productType);
  if(session.livemode===testMode||session.mode!=="payment"||session.status!=="complete"||
     session.payment_status!=="paid")
   return reply({received:true,awaitingPayment:true});
@@ -31,7 +34,7 @@ export async function recordPaidMerchandise(
  if(!payment||payment.livemode===testMode||payment.status!=="succeeded"||
     typeof payment.latest_charge!=="object"||!payment.latest_charge)
   return reply({error:"Live payment confirmation incomplete."},409);
- const meta=session.metadata??{},pmeta=payment.metadata??{};
+ const pmeta=payment.metadata??{};
  const shippingCents=Number(meta.shipping_cents),production=Number(meta.supplier_cost_cents);
  const productPrice=sku.itemPriceCents;
  const expectedTotal=productPrice+shippingCents;
@@ -83,7 +86,8 @@ export async function recordPaidMerchandise(
   return reply({error:"Merchandise seller verification failed."},503);
  const {data:products,error:productError}=await admin.from("products")
   .select("id,seller_id,title,price,status").eq("seller_id",mouse.seller_id).eq("title",sku.title).limit(2);
- const expectedBase=Math.min(...getApprovedMerchCatalog().filter(v=>v.title===sku.title).map(v=>v.itemPriceCents));
+ const existingPrices=getApprovedMerchCatalog().filter(v=>v.title===sku.title).map(v=>v.itemPriceCents);
+ const expectedBase=existingPrices.length?Math.min(...existingPrices):additionalMinimumPrice(sku.title);
  if(productError||products?.length!==1||products[0].id!==meta.product_id||
     products[0].status!=="active"||Math.round(Number(products[0].price)*100)!==expectedBase)
   return reply({error:"Merchandise product record requires review."},503);
