@@ -100,7 +100,7 @@ export async function GET(request:Request){
  const liveCheckoutConfigured =
    process.env.MERCH_CHECKOUT_ENABLED==="true" &&
    mode==="live" && fulfillment==="manual" &&
-   !!sk?.startsWith("sk_live_") &&
+   !!sk && (sk.startsWith("sk_live_") || sk.startsWith("rk_live_")) &&
    !!webhook?.startsWith("whsec_") &&
    !!process.env.KEEPSAKE_OWNER_EMAIL?.trim() &&
    !!process.env.PRINTIFY_API_TOKEN?.trim() &&
