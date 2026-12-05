@@ -204,6 +204,40 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const productType="keepsake-"+product.id;
   const displayPrice = displayPrices[product.id];
   const displayPriceText = product.id === "71923" && displayPrice !== undefined ? `${new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"}).format(displayPrice/100)} — Free US shipping` : "Coming Soon — Design and save your artwork now";
+  const [shippingPreview, setShippingPreview] = useState<{
+    productName:string;variantId:number;itemPriceCents:number;
+    estimatedShippingCents:number;estimatedTotalCents:number;
+    shippingMethod:string;disclaimer:string;
+  } | null>(null);
+  const [shippingPreviewLoading, setShippingPreviewLoading] = useState(false);
+  const [shippingPreviewError, setShippingPreviewError] = useState("");
+  async function checkDraftShipping() {
+    if (shippingPreviewLoading || product.id === "71923") return;
+    setShippingPreviewLoading(true);
+    setShippingPreviewError("");
+    setShippingPreview(null);
+    try {
+      const response=await fetch("/api/keepsake-shipping-preview?variantId="+
+        encodeURIComponent(product.id)+"&productName="+encodeURIComponent(product.name),{
+        cache:"no-store"
+      });
+      const data=await response.json();
+      if(!response.ok || data.estimateOnly!==true || data.checkoutEnabled!==false ||
+        data.variantId!==Number(product.id) || data.productName!==product.name ||
+        !Number.isSafeInteger(data.itemPriceCents) ||
+        !Number.isSafeInteger(data.estimatedShippingCents) ||
+        data.estimatedTotalCents !== data.itemPriceCents+data.estimatedShippingCents)
+        throw new Error(data.error || "Shipping estimate is not available for this option.");
+      setShippingPreview(data);
+    } catch(err) {
+      setShippingPreviewError(err instanceof Error?err.message:"Unable to check shipping.");
+    } finally {
+      setShippingPreviewLoading(false);
+    }
+  }
+  function displayMoney(cents:number) {
+    return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
+  }
   const shirtPhoto = shirtPhotos[product.name];
   const isTote = /tote/i.test(product.name);
   const fabricProduct = !!shirtPhoto || isTote;
@@ -1070,7 +1104,20 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
       <button type="button" onClick={() => { if (window.confirm("Clear the working artwork? Saved designs will not be deleted.")) { setObjects([]); setSelected(null); setSavedId(null); setDesignTitle(defaultTitle); setBackground("#ffffff"); } }}>Start a New Design</button>
       <h1>Personalize {displayName}</h1><p className="note" style={{textAlign:"center"}}>{product.option} · {product.position}</p>
       <p aria-live="polite" style={{textAlign:"center",fontSize:20,fontWeight:700}}>{displayPriceText}</p>
-      {!mousePadCheckout && <p className="note" style={{textAlign:"center"}}>Physical merchandise: item price plus shipping, shown separately before payment when ordering becomes available. No purchase is available for this draft.</p>}
+      {!mousePadCheckout && <div style={{textAlign:"center",margin:"14px auto 22px",maxWidth:490,padding:16,border:"1px solid #d7d0c8",borderRadius:12}}>
+        {displayPrice !== undefined && <p><strong>Item estimate: {displayMoney(displayPrice)}</strong> + shipping</p>}
+        <button type="button" onClick={checkDraftShipping} disabled={shippingPreviewLoading}>
+          {shippingPreviewLoading ? "Checking US shipping..." : "Estimate US Shipping"}
+        </button>
+        {shippingPreview && <div aria-live="polite" style={{textAlign:"left",marginTop:12}}>
+          <p>Item: {displayMoney(shippingPreview.itemPriceCents)}</p>
+          <p>{shippingPreview.shippingMethod === "economy" ? "Economy" : "Standard"} US shipping estimate: {displayMoney(shippingPreview.estimatedShippingCents)}</p>
+          <p><strong>Estimated subtotal: {displayMoney(shippingPreview.estimatedTotalCents)}</strong></p>
+          <p className="note">Before taxes. {shippingPreview.disclaimer}</p>
+        </div>}
+        {shippingPreviewError && <p className="error" role="alert">{shippingPreviewError}</p>}
+        <p className="note">Preview only — purchasing is not available yet. Shipping is estimated for one item in the United States; final costs depend on delivery address.</p>
+      </div>}
       <p className="intro">
         Make it yours with photos, artwork, names and
         special messages.
