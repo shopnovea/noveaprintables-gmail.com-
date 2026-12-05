@@ -189,6 +189,8 @@ export default function AdminPage() {
         lowestMarginCents: number | null;
         highestMarginCents: number | null;
         belowFiveDollarMarginCount: number;
+        variantsWithMultipleShippingRates: number;
+        retailFloorForFiveDollarContributionCents: number | null;
         historicCostsMatched: number;
         provisionalMarginsCalculated: number;
         lowestProvisionalMarginCents: number | null;
@@ -200,7 +202,9 @@ export default function AdminPage() {
         `  Supplier: ${p.blueprintId ?? "?"}/${p.providerId ?? "?"} ${p.providerName ?? "(unverified)"}`,
         `  Variants: ${p.inStockVariantsMatched}/${p.editorVariants} matched; US shipping: ${p.usShippingVariantsMatched}/${p.editorVariants}`,
         `  Manufacturing costs: ${p.manufacturingCostsMatched ?? 0}/${p.editorVariants}; margins calculable: ${p.marginsCalculated ?? 0}/${p.editorVariants}`,
-        `  Indicative contribution margin: ${p.lowestMarginCents === null ? "pending supplier cost data" : `${(p.lowestMarginCents / 100).toFixed(2)}–${((p.highestMarginCents ?? p.lowestMarginCents) / 100).toFixed(2)}`} (before taxes/adjustments)`,
+        `  Planning margin range: ${p.lowestMarginCents === null ? "pending cost or US shipping data" : `${(p.lowestMarginCents / 100).toFixed(2)} to ${((p.highestMarginCents ?? p.lowestMarginCents) / 100).toFixed(2)}`} (worst to best listed US shipping; before adjustments)`,
+        `  Multiple US shipping rates: ${p.variantsWithMultipleShippingRates ?? 0} variants; below $5 target in conservative scenario: ${p.belowFiveDollarMarginCount ?? 0}`,
+        `  Planning price floor for $5 contribution: ${p.retailFloorForFiveDollarContributionCents == null ? "not available" : "$" + (p.retailFloorForFiveDollarContributionCents / 100).toFixed(2)} (upper bound across variants, not an automatic price change)`,
         `  Historic cost coverage (planning only): ${p.historicCostsMatched ?? 0}/${p.editorVariants} variants`,
         `  Provisional margin range: ${p.lowestProvisionalMarginCents == null ? "not available" : `${(p.lowestProvisionalMarginCents / 100).toFixed(2)}–${((p.highestProvisionalMarginCents ?? p.lowestProvisionalMarginCents) / 100).toFixed(2)}`} (${p.provisionalMarginsCalculated ?? 0} variants; not approved)`,
         `  Blockers: ${p.blockers.join("; ")}`
