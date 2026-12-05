@@ -1257,7 +1257,14 @@ function VariantSelectors({product:p,option,onChange}:{product:Product;option:st
  })}</div>;
 }
 // Display estimates only. Checkout pricing remains server-controlled.
+// Owner-approved item prices for new styles, shown for browsing only.
+// Checkout remains disabled until verified fulfillment and order records work.
+const approvedStylePreviewPrices: Record<string,number> = {"68983":1299,"69370":1299,"71689":1299,"72762":1699,"72872":2099,"72960":1499,"72961":1499,"72962":1499,"72963":1499,"72964":1499,"72965":1499,"74001":1899,"74403":1299,"74404":1299,"74633":1299,"76774":1099,"76775":1199,"76776":1299,"76777":1399,"76778":1499,"99089":1899,"109346":1499,"109347":1499,"109684":1099,"109685":1299,"109686":1199,"109687":1299,"109688":1299,"109689":1399,"147910":899,"148390":899,"149194":899,"149519":2699,"243784":1499,"243785":1499,"243786":1499};
 function estimatedPrice(p: Product, option: string): number | null {
+ const chosenIndex=p.options.indexOf(option);
+ const variantForOption=chosenIndex>=0?variantIds[p.title]?.[chosenIndex]:undefined;
+ if(variantForOption!==undefined && approvedStylePreviewPrices[variantForOption]!==undefined)
+  return approvedStylePreviewPrices[variantForOption];
  switch (p.title) {
   case "Soapstone Car Coaster": return option.includes("2pcs") ? 2499 : 1699;
   case "Hardboard Coasters with Cork Bottom (Set of 4)": return null;
