@@ -131,6 +131,10 @@ function wrapText(
 // supplier variant ID; these are never changed or inferred from list order.
 const editorOptionCollator = new Intl.Collator("en-US",{numeric:true,sensitivity:"base"});
 const editorApparelSizes = ["XS","S","M","L","XL","2XL","3XL","4XL","5XL","6XL"];
+const hiddenUntilSupplierVerified = new Set([
+  "MDF Square Coaster",
+  "Ceramic Ornaments, 1-Side Print",
+]);
 export default function UniversalPage() {
   const [variant,setVariant] = useState<string | null>(null);
   const [ready,setReady] = useState(false);
@@ -140,7 +144,11 @@ export default function UniversalPage() {
   const pickerRef = useRef<HTMLDivElement>(null);
   useEffect(() => { const close = (e: MouseEvent) => { if (!pickerRef.current?.contains(e.target as Node)) setPickerOpen(false); }; document.addEventListener("mousedown",close); return () => document.removeEventListener("mousedown",close); }, []);
   useEffect(() => { if (pickerOpen) document.getElementById(`product-choice-${activeOption}`)?.scrollIntoView({block:"nearest"}); }, [activeOption,pickerOpen]);
-  const matchingProducts = catalog.filter(p => productSearch.toLowerCase().trim().split(/\s+/).every(word => `${p.name} ${p.option}`.toLowerCase().includes(word))).sort((a,b)=>{
+  const matchingProducts = catalog.filter(p =>
+    !hiddenUntilSupplierVerified.has(p.name) &&
+    productSearch.toLowerCase().trim().split(/\s+/).every(word =>
+      `${p.name} ${p.option}`.toLowerCase().includes(word))
+  ).sort((a,b)=>{
     const byName=editorOptionCollator.compare(a.name,b.name);
     if(byName!==0)return byName;
     if(/crew neck|v-neck/i.test(a.name)){
