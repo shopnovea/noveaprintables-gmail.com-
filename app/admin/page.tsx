@@ -182,6 +182,39 @@ export default function AdminPage() {
   }
 
 
+  const [emailDiagnosticLoading,setEmailDiagnosticLoading]=useState(false);
+  const [emailDiagnosticResult,setEmailDiagnosticResult]=useState("");
+  async function testOwnerEmailDelivery() {
+    if(emailDiagnosticLoading)return;
+    if(!window.confirm("Send one NOVÉA email delivery check to your owner inbox? No payments or Printify orders will be created."))return;
+    setEmailDiagnosticLoading(true);
+    setEmailDiagnosticResult("");
+    try {
+      const {data}=await supabase.auth.getSession();
+      if(!data.session?.access_token)throw new Error("Please sign in to the NOVÉA owner account.");
+      const response=await fetch("/api/admin/resend-diagnostic",{
+        method:"POST",
+        headers:{Authorization:"Bearer "+data.session.access_token,"Content-Type":"application/json"},
+        body:JSON.stringify({confirmEmailDiagnostic:true}),
+        cache:"no-store"
+      });
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||
+        "Resend could not accept the diagnostic email.");
+      if(result.accepted!==true)throw new Error("Resend did not confirm acceptance.");
+      setEmailDiagnosticResult(
+        "Resend accepted your email delivery check to "+result.recipient+". "+
+        "Please check your inbox and spam folder. "+
+        "Only the email arriving proves delivery to your address."
+      );
+    } catch(err) {
+      setEmailDiagnosticResult("Email check needs attention: "+
+        (err instanceof Error?err.message:"Could not complete the email check."));
+    } finally {
+      setEmailDiagnosticLoading(false);
+    }
+  }
+
   const [productionAuditLoading,setProductionAuditLoading]=useState(false);
   async function checkFullProductionReadiness(){
     setProductionAuditLoading(true);setCatalogError("");setCatalogCopied(false);
@@ -1292,6 +1325,24 @@ export default function AdminPage() {
             {productionAuditLoading?"Checking production setup...":"Check Full Merchandise Production Readiness"}
           </button>
           <p style={{fontSize:13}}>Checks the live Stripe, database and merchandising safeguards. Does not activate payments or manufacture products.</p>
+          <div style={{border:"1px solid #C7D6E0",borderRadius:12,padding:14,margin:"14px 0 22px",background:"#F7FAFC"}}>
+            <h3 style={{margin:"0 0 6px",fontSize:18}}>Order Email Delivery Check</h3>
+            <p style={{fontSize:14,margin:"0 0 12px"}}>
+              NOVÉA's Resend DNS records are installed. Sending-only API keys cannot read
+              Resend's Verified status. This sends one ordinary diagnostic email to your
+              owner inbox so you can check delivery. No purchase or supplier order.
+            </p>
+            <button type="button" style={buttonStyle}
+              onClick={testOwnerEmailDelivery} disabled={emailDiagnosticLoading}>
+              {emailDiagnosticLoading?"Checking Resend...":"Send One Owner Email Test — No Purchase"}
+            </button>
+            {emailDiagnosticResult&&<p role="status" style={{fontSize:14,marginTop:12}}>{emailDiagnosticResult}</p>}
+            <p style={{fontSize:13,marginTop:10}}>
+              <a href="https://resend.com/domains" target="_blank" rel="noopener noreferrer">
+                Check the exact Verified status in Resend Domains
+              </a>
+            </p>
+          </div>
           
 
           <div style={{
