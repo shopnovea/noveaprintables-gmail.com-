@@ -88,6 +88,7 @@ export async function GET(request:Request){
  const blocked=checks.filter(x=>!x.ready).map(x=>x.name);
  return NextResponse.json({readOnly:true,goLiveReady:blocked.length===0,
   approvedStyles:styles.size,approvedVariants:approved.length,
+  approvedVariantIds:approved.map(v=>v.variantId),
   heldStyles:held,unpricedStyles:unpriced,unverifiedStyles:unverified,totalCatalogStyles:DRAFT_PRODUCTS.length,checks,blocked,dbChecks,
   note:"Production-readiness audit only. Does not change Vercel environment, launch payments, publish merchandise, create orders or submit to Printify."
  },{headers});
