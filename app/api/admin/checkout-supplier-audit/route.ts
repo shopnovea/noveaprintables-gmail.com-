@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getPrintifyConfig, printifyRequest } from "../../../../lib/printify";
 import { KEEPSAKE_PRODUCTS } from "../../../../lib/keepsake-config";
 import { KEEPSAKE_CHECKOUT_CANDIDATES } from "../../../../lib/keepsake-checkout-candidates";
+import { HISTORIC_SUPPLIER_COSTS } from "../../../../lib/keepsake-historic-costs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -159,6 +160,7 @@ export async function GET(request: Request) {
     shopCostsWarning = "Existing Printify shop product costs could not be read";
   }
 
+  const historicCosts = new Map(HISTORIC_SUPPLIER_COSTS.map(v => [v.product + ":" + v.variantId, v.costCents]));
   const products = KEEPSAKE_CHECKOUT_CANDIDATES.map(c => {
     const row = rows.get(c.title);
     const key = c.blueprintId !== null && c.providerId !== null ? c.blueprintId + ":" + c.providerId : "";
@@ -185,10 +187,23 @@ export async function GET(request: Request) {
     let costVariantsMatched = 0;
     const marginCents: number[] = [];
     const marginsBelowFiveDollars: number[] = [];
+    const provisionalMargins: number[] = [];
+    let historicCostsMatched = 0;
     for (const variant of c.variants) {
       if (!inStock.has(variant.variantId)) continue;
       const costValues = shopCosts.get(`${c.blueprintId}:${c.providerId}:${variant.variantId}`);
       const shippingValues = usShipping.get(variant.variantId);
+      const historicCost = historicCosts.get(c.title + ":" + variant.variantId);
+      if (historicCost !== undefined) {
+        historicCostsMatched++;
+        // Maximum eligible US first-item rate is a conservative planning assumption,
+        // not a real-time quote or approved fulfillment cost.
+        if (shippingValues?.size && variant.priceCents > 0) {
+          const maximumShipping = Math.max(...shippingValues);
+          const fee = Math.round(variant.priceCents * 0.029) + 30;
+          provisionalMargins.push(variant.priceCents - historicCost - maximumShipping - fee);
+        }
+      }
       if (costValues?.size === 1) costVariantsMatched++;
       if (costValues?.size !== 1 || shippingValues?.size !== 1) continue;
       const productionCents = [...costValues][0];
@@ -224,6 +239,10 @@ export async function GET(request: Request) {
       lowestMarginCents:marginCents.length ? Math.min(...marginCents) : null,
       highestMarginCents:marginCents.length ? Math.max(...marginCents) : null,
       belowFiveDollarMarginCount:marginsBelowFiveDollars.length,
+      historicCostsMatched,
+      provisionalMarginsCalculated:provisionalMargins.length,
+      lowestProvisionalMarginCents:provisionalMargins.length ? Math.min(...provisionalMargins) : null,
+      highestProvisionalMarginCents:provisionalMargins.length ? Math.max(...provisionalMargins) : null,
       blockers:errors,
       readyForCheckout:false,
     };
@@ -233,5 +252,6 @@ export async function GET(request: Request) {
     registered:products.filter(p => p.databaseId).length,
     scannedShopProducts, shopCostsWarning,
     marginAssumption:"Calculated from existing Printify shop template cost, first-item US catalog shipping, and assumed 2.9% + $0.30 card fee; excludes taxes, surcharges, refunds, and supplier price changes.",
+    historicCostNote:"Historic owner-reported supplier prices are used only for provisional planning. They are not current verified manufacturing costs and do not authorize payments. Provisional margins assume the highest matching US first-item shipping rate and an illustrative Stripe fee.",
     note:"Read-only planning data. No payments, supplier orders, production approvals, database writes, or checkout enablement." }, { headers });
 }
