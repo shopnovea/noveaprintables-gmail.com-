@@ -62,6 +62,10 @@ export async function GET(request:Request){
         .filter(b=>b.rank>=10).sort((a,b)=>b.rank-a.rank||a.id-b.id).slice(0,3);
       const valid=[];
       let checked=0,errors=0;
+      // Seek exact blueprint/provider/variant/print-area matches first. Check
+      // shipping only AFTER a provider actually supports the editor variants.
+      // Stop as soon as a fully matched US-shippable supplier is confirmed.
+      let complete=false;
       for(const bp of rankedBlueprints){
         let providers:Provider[];
         try{
@@ -72,10 +76,7 @@ export async function GET(request:Request){
           checked++;
           try{
             const base="/catalog/blueprints/"+bp.id+"/print_providers/"+provider.id;
-            const [variants,shipping]=await Promise.all([
-              printifyRequest<VResponse>(base+"/variants.json"),
-              printifyRequest<Shipping>(base+"/shipping.json")
-            ]);
+            const variants=await printifyRequest<VResponse>(base+"/variants.json");
             const ids=new Map(variantsOf(variants).map(v=>[v.id,v]));
             const matched=style.variants.filter(w=>{
               const found=ids.get(w.id);
@@ -84,6 +85,7 @@ export async function GET(request:Request){
                   area.width===w.width&&area.height===w.height);
             });
             if(!matched.length)continue;
+            const shipping=await printifyRequest<Shipping>(base+"/shipping.json");
             const profiles=Array.isArray(shipping.profiles)?shipping.profiles:[];
             const ships=new Set(profiles.filter(p=>p.countries?.includes("US")&&
               p.first_item?.currency==="USD"&&Number.isSafeInteger(p.first_item?.cost)&&
@@ -92,8 +94,10 @@ export async function GET(request:Request){
             valid.push({blueprintId:bp.id,blueprint:bp.title,providerId:provider.id,
               provider:provider.title,variantsMatched:matched.length,usShippable:covered.length,
               variantIds:matched.map(w=>w.id),allVariants:style.variants.length});
+            if(covered.length===style.variants.length){complete=true;break;}
           }catch{errors++;}
         }
+        if(complete)break;
       }
       valid.sort((a,b)=>b.usShippable-a.usShippable||
         b.variantsMatched-a.variantsMatched||a.blueprintId-b.blueprintId);
