@@ -169,6 +169,54 @@ export default function AdminPage() {
     }
   }
 
+  const [auditingSupplier, setAuditingSupplier] = useState(false);
+  const [supplierAuditProgress, setSupplierAuditProgress] = useState("");
+  async function verifySupplierWithoutPurchases() {
+    if (auditingSupplier) return;
+    setAuditingSupplier(true);
+    setSupplierAuditProgress("Checking approved supplier variants...");
+    setCatalogError("");
+    try {
+      const readiness = await authorizedRequest("/api/admin/merch-production-readiness");
+      const ids: number[] = readiness.approvedVariantIds;
+      if (!Array.isArray(ids) || ids.length !== readiness.approvedVariants ||
+          ids.length < 1 || ids.length > 100 ||
+          new Set(ids).size !== ids.length ||
+          ids.some(id => !Number.isSafeInteger(id) || id <= 0))
+        throw new Error("Approved supplier list could not be verified.");
+      const results: Array<{verified: boolean; variantId: number; style?: string; reason?: string}> = [];
+      // Two concurrent, read-only GET requests per batch. Nothing is ordered.
+      for (let index = 0; index < ids.length; index += 2) {
+        const checks = await Promise.all(ids.slice(index, index + 2).map(async variantId => {
+          try {
+            return await authorizedRequest("/api/admin/verify-merch-sku?variantId=" + variantId);
+          } catch (err) {
+            return { verified: false, variantId,
+              reason: err instanceof Error ? err.message : "Supplier check unavailable." };
+          }
+        }));
+        results.push(...checks);
+        setSupplierAuditProgress("Checked " + results.length + " / " + ids.length +
+          " variants; " + results.filter(x => x.verified === true).length + " verified.");
+      }
+      const failed = results.filter(x => x.verified !== true);
+      setCatalog([
+        "NO-PURCHASE SUPPLIER AUDIT",
+        "Verified: " + (results.length - failed.length) + " / " + ids.length,
+        "Needs review: " + failed.length,
+        "",
+        ...failed.map(item => (item.style ?? "Variant") + " #" + item.variantId +
+          ": " + (item.reason ?? "Supplier verification failed.")),
+        "",
+        "No payments, purchases, Printify writes, or production orders were made."
+      ].join("\n"));
+    } catch (err) {
+      setCatalogError(err instanceof Error ? err.message : "Supplier review failed.");
+    } finally {
+      setAuditingSupplier(false);
+    }
+  }
+
   const [activatingApprovedMerch, setActivatingApprovedMerch] = useState(false);
   async function activateApprovedMerch() {
     if (!window.confirm("Register and publish all 20 approved merchandise styles as ACTIVE now? This does not enable payments or start Printify production.")) return;
@@ -889,6 +937,12 @@ export default function AdminPage() {
             {activatingApprovedMerch ? "Publishing approved styles..." : "Register and Publish 20 Approved Products"}
           </button>
           <p style={{fontSize:13,color:"#67535B"}}>Products are registered directly as active at validated prices. Checkout and fulfillment have separate safety checks.</p>
+          <button type="button" style={{...buttonStyle, marginLeft: 8}}
+            onClick={verifySupplierWithoutPurchases} disabled={auditingSupplier || catalogLoading}>
+            {auditingSupplier ? "Checking supplier prices..." : "Verify All 50 Supplier Prices — No Purchases"}
+          </button>
+          {supplierAuditProgress && <p role="status" style={{fontSize:13,color:"#67535B"}}>{supplierAuditProgress}</p>}
+
           {catalogError && <p role="alert" style={{ color: "#A33" }}>{catalogError}</p>}
           {catalog && (
             <div style={{ marginTop: 16 }}>
