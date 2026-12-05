@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getPrintifyTracking } from "../../../../lib/printify-tracking";
+import { notifyCustomerOfTracking } from "../../../../lib/shipment-email";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -107,6 +108,11 @@ export async function POST(request: Request) {
       const firstShipment = shipments.find(
         shipment => shipment.tracking_number
       );
+      const newlyTrackable = Boolean(
+        firstShipment?.tracking_number &&
+        !order.tracking_number &&
+        tracking.printify_status === "fulfilled"
+      );
 
       const allDelivered =
         shipments.length > 0 &&
@@ -180,6 +186,34 @@ export async function POST(request: Request) {
         throw new Error(
           "Tracking information could not be saved."
         );
+      }
+
+      // Notify only on the first saved tracking number. Email problems do
+      // not affect the recorded Printify shipment or owner approval.
+      if (newlyTrackable && firstShipment?.tracking_number) {
+        try {
+          const { data: recipient, error: recipientError } = await admin
+            .from("order_shipping")
+            .select("email")
+            .eq("order_id", order.id)
+            .maybeSingle();
+          if (!recipientError && recipient?.email) {
+            notifyCustomerOfTracking({
+              orderId: order.id,
+              buyerId: order.buyer_id,
+              customerEmail: recipient.email,
+              productName: order.product_name || "Personalized NOVÉA product",
+              trackingNumber: firstShipment.tracking_number,
+              trackingUrl: firstShipment.tracking_url,
+              carrier: firstShipment.carrier,
+              isTest: false
+            });
+          } else {
+            console.warn("NOVÉA shipment notification needs an email recipient review.");
+          }
+        } catch {
+          console.error("NOVÉA shipment notification could not be scheduled.");
+        }
       }
 
       return reply({
