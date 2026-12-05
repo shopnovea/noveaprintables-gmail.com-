@@ -166,7 +166,50 @@ export default function AdminPage() {
     }
   }
 
-  const [supplierAuditLoading, setSupplierAuditLoading] = useState(false);
+  const [customerShippingAuditLoading, setCustomerShippingAuditLoading] = useState(false);
+  async function reviewCustomerPaidShipping() {
+    setCustomerShippingAuditLoading(true);
+    setCatalogError("");
+    setCatalog("");
+    setCatalogCopied(false);
+    try {
+      const result = await authorizedRequest("/api/admin/shipping-method-price-review");
+      if (result.pricingMode !== "customer-paid-shipping" || !Array.isArray(result.products))
+        throw new Error("Unexpected separate-shipping audit response.");
+      const money = (cents: number) => "$" + (cents / 100).toFixed(2);
+      const rows = result.products.map((p: {
+        title:string;variants:number;quoted:number;economyCount:number;standardCount:number;
+        varyingUSRates:number;belowFiveDollarCount:number;worstMarginCents:number|null;
+        bestMarginCents:number|null;warnings:string[];
+        priceReview:Array<{
+          name:string;id:number;method:string;shippingCents:number;
+          productionCents:number;currentPriceCents:number;checkoutTotalCents:number;
+          assumedPaymentFeeCents:number;contributionCents:number;
+          breakEvenPriceCents:number;threeDollarPriceCents:number;fiveDollarPriceCents:number;
+        }>;
+      }) => [
+        p.title,
+        `  Cost + shipping verified: ${p.quoted}/${p.variants}; Economy: ${p.economyCount}, Standard fallback: ${p.standardCount}`,
+        `  Modeled margin (customer pays shipping separately): ${p.worstMarginCents == null ? "pending verified costs" : money(p.worstMarginCents) + " to " + money(p.bestMarginCents ?? p.worstMarginCents)}`,
+        `  Variants below illustrative $5 margin: ${p.belowFiveDollarCount}`,
+        ...(p.priceReview?.length ? [
+          `  Pricing review (NOT applied):`,
+          ...p.priceReview.map(v=>
+            `    #${v.id} ${v.name}: item ${money(v.currentPriceCents)} + ${v.method} shipping ${money(v.shippingCents)} = ${money(v.checkoutTotalCents)} before tax; manufacturing ${money(v.productionCents)}, assumed payment fee ${money(v.assumedPaymentFeeCents)}, contribution ${money(v.contributionCents)}; $3-margin item price ${money(v.threeDollarPriceCents)}; $5-margin item price ${money(v.fiveDollarPriceCents)}`
+          )
+        ] : []),
+        ...(p.warnings?.length ? [`  Warnings: ${p.warnings.join("; ")}`] : [])
+      ].join("\n")).join("\n\n");
+      setCatalog(`Customer-paid shipping review — ${result.reviewedVariants}/430 variants checked\nExisting unpublished Printify templates: ${result.inspectedTemplates}\nVariants under $5 target: ${result.adjustmentsSuggested} (NO PRICE CHANGES)\n${result.shippingPolicy}\n${result.explanation}\n${result.note}\n\n${rows}`);
+      if (!result.complete) setCatalogError("Some Economy/Standard shipping rates could not be verified. Review warnings before approving prices.");
+    } catch (err) {
+      setCatalogError(err instanceof Error ? err.message : "Customer-paid shipping audit failed.");
+    } finally {
+      setCustomerShippingAuditLoading(false);
+    }
+  }
+
+    const [supplierAuditLoading, setSupplierAuditLoading] = useState(false);
   async function auditSupplierCheckout() {
     setSupplierAuditLoading(true);
     setCatalogError("");
@@ -610,6 +653,10 @@ export default function AdminPage() {
           <button style={{...buttonStyle, marginLeft: 8}} onClick={auditSupplierCheckout} disabled={supplierAuditLoading || catalogLoading}>
             {supplierAuditLoading ? "Auditing suppliers..." : "Audit Supplier Checkout"}
           </button>
+          <button style={{...buttonStyle, marginLeft: 8}} onClick={reviewCustomerPaidShipping} disabled={customerShippingAuditLoading || supplierAuditLoading || catalogLoading}>
+            {customerShippingAuditLoading ? "Reviewing separate shipping..." : "Review Customer-Paid Shipping"}
+          </button>
+          <p style={{fontSize:13,color:"#67535B"}}>New shipping model for draft merchandise: item price plus a separately charged Economy or Standard delivery rate. This is a read-only pricing review. No new checkout, order, production, or price changes.</p>
           <button style={{...buttonStyle, marginLeft: 8}} onClick={registerDraftProducts} disabled={registeringDrafts || catalogLoading}>
             {registeringDrafts ? "Registering drafts..." : "Register Remaining Products as Drafts"}
           </button>
