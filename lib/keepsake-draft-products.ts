@@ -1,14 +1,14 @@
 import "server-only";
 
 // Retail price 0 denotes an internal, unpriced DRAFT; never activate such records.
-// 15 additional style base prices are OWNER-APPROVED DRAFTS (Dec 5, 2026)
+// 20 merchandise styles have owner-approved starting prices (Dec 5, 2026)
 // after supplier template cost / US catalog shipping review. Where variants differ,
 // the listed price is only the lowest style price; variant-specific suggestions
 // are in keepsake-proposed-retail.ts. They are NOT final checkout prices.
 // Modeled margin before overhead/tax/surcharges/returns is >=$5 using illustrative
 // 2.9% + $0.30 processing; actual profitability is NOT guaranteed.
-// All records remain drafts until supplier costs and actual checkout rates are
-// reverified at purchase and the owner explicitly authorizes launch.
+// Approved styles register as ACTIVE. Checkout and production remain separately
+// gated until actual shipping and fulfillment have been verified.
 export const DRAFT_PRODUCTS: ReadonlyArray<{title:string;priceCents:number;description:string;category:string}> = [
   {
     "title": "Soapstone Car Coaster",
@@ -96,13 +96,13 @@ export const DRAFT_PRODUCTS: ReadonlyArray<{title:string;priceCents:number;descr
   },
   {
     "title": "Aluminum Ornaments, 1pc",
-    "priceCents": 0,
+    "priceCents": 1499,
     "description": "Bring the magic this Holiday season by becoming an ornament maker in your own right. This customizable ornament comes with a cute red ribbon for hanging and is available in two different shapes. The print goes on the front side in vivid detail, while the brushed aluminum back adds a touch of elegance.",
     "category": "Ornaments"
   },
   {
     "title": "Ceramic Ornament, 1-Pack",
-    "priceCents": 0,
+    "priceCents": 1299,
     "description": "Design your own Christmas decorations to make your tree hip, traditional, or funky to suit your unique style. This custom-made Christmas ornament can be the perfect heirloom to use year after year, generation after generation. The ceramic ornament is available in circle and oval shapes. Please note: For better printing results, please avoid intricate designs. Due to the small scale of the ornament, small texts and high-detail designs may turn out blurry.",
     "category": "Ornaments"
   },
@@ -120,7 +120,7 @@ export const DRAFT_PRODUCTS: ReadonlyArray<{title:string;priceCents:number;descr
   },
   {
     "title": "Glass Ornaments",
-    "priceCents": 0,
+    "priceCents": 2199,
     "description": "Create stunning decorations with your art on these blank glass ornaments. Available in 1, 5, 10, 25, and 50-piece bundles, you can satisfy all decorating needs for your customers. All ornaments are 100% glass, one size (3.5\"/ 88.9mm), and come with beveled edges and a gold ribbon for that extra flair. Your art is transformed into a high-quality print that is visible from one side. Please note: The design may appear slightly transparent and grainy on the final product. Darker and more saturated c",
     "category": "Ornaments"
   },
@@ -156,13 +156,13 @@ export const DRAFT_PRODUCTS: ReadonlyArray<{title:string;priceCents:number;descr
   },
   {
     "title": "Large Cotton Canvas Tote",
-    "priceCents": 0,
+    "priceCents": 5499,
     "description": "Embrace style and convenience with these durable totes, perfect for the beach, shopping, or your next big event. With open tops, contrast handles, and bottoms, these bags offer a classic and fashionable look that never goes out of style. Crafted from a robust 15.5-ounce, 100% cotton canvas body, and equipped with an 11-ounce, 100% cotton canvas handle trim and bottom, these totes promise reliability and endurance. The sturdy, reinforced webbing handles ensure comfortable carrying, while the exte",
     "category": "Tote Bags"
   },
   {
     "title": "Medium Cotton Canvas Tote",
-    "priceCents": 0,
+    "priceCents": 4499,
     "description": "Introducing the ultimate tote for your adventures, whether you're heading to the beach, hitting the shops, or attending events. These durable totes feature open tops, contrast handles, and bottoms, offering a timeless and stylish look that never goes out of style. Crafted with care, the body is made from robust 15.5-ounce 100% cotton canvas, while the handle trim and bottom use a lighter 11-ounce canvas for added durability. Sturdy, reinforced webbing handles ensure you can carry all your essent",
     "category": "Tote Bags"
   },
