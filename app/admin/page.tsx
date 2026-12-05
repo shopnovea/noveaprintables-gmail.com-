@@ -128,7 +128,13 @@ export default function AdminPage() {
     setCatalogCopied(false);
     try {
       const result = await authorizedRequest("/api/admin/keepsake-catalog" + (discovery ? "?mode=discovery" : ""));
-      setCatalog(JSON.stringify(result, null, 2));
+      if (discovery && Array.isArray(result.categories)) {
+        const lines = result.categories.map((category: {name: string; products: {id: number; title: string}[]}) =>
+          category.name + ": " + category.products.map(p => p.id + " " + p.title).join("; "));
+        setCatalog(lines.join("\n"));
+      } else {
+        setCatalog(JSON.stringify(result, null, 2));
+      }
     } catch (err) {
       setCatalogError(err instanceof Error ? err.message : "Catalog lookup failed.");
     } finally {
