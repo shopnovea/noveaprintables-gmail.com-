@@ -1259,12 +1259,12 @@ function VariantSelectors({product:p,option,onChange}:{product:Product;option:st
 // Display estimates only. Checkout pricing remains server-controlled.
 function estimatedPrice(p: Product, option: string): number | null {
  switch (p.title) {
-  case "Soapstone Car Coaster": return option.includes("2pcs") ? null : 1499;
+  case "Soapstone Car Coaster": return option.includes("2pcs") ? 2499 : 1699;
   case "Hardboard Coasters with Cork Bottom (Set of 4)": return null;
   case "Rectangle Photo Keyring": return 1999;
-  case "Magnets": return ({'3" × 3"':1199,'4" × 4"':1299,'6" × 6"':1499} as Record<string,number>)[option] ?? null;
+  case "Magnets": return ({'3" × 3"':1399,'4" × 4"':1499,'6" × 6"':1699} as Record<string,number>)[option] ?? null;
   case "Personalized Mouse Pad": return 1499;
-  case "Puzzle (110, 252, 520, 1014-piece)": return ({110:2299,252:2699,520:3299,1014:3999} as Record<string,number>)[option.split(" ")[0]] ?? null;
+  case "Puzzle (110, 252, 520, 1014-piece)": return ({110:2499,252:2999,520:3699,1014:5499} as Record<string,number>)[option.split(" ")[0]] ?? null;
   case "Kiss-Cut Stickers": return ({2:899,3:999,4:1099,6:1299} as Record<string,number>)[option.split('"')[0]] ?? null;
   case "Cotton Canvas Tote": case "Cotton Canvas Tote Bag": return 2199;
   case "Classic Crew Neck": case "Premium Crew Neck": case "Classic Women's V-Neck": case "Premium V-Neck": {
