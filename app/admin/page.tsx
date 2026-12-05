@@ -209,7 +209,56 @@ export default function AdminPage() {
     }
   }
 
-    const [unpricedShippingLoading,setUnpricedShippingLoading]=useState(false);
+    const [costTemplatesLoading,setCostTemplatesLoading]=useState(false);
+  const [costTemplatesOffset,setCostTemplatesOffset]=useState(0);
+  const [costTemplatesResults,setCostTemplatesResults]=useState<string[]>([]);
+  async function prepareUnpricedTemplates(){
+    if(costTemplatesLoading)return;
+    setCostTemplatesLoading(true);setCatalogError("");setCatalogCopied(false);
+    let offset=costTemplatesOffset;
+    const reports=offset===0?[]:[...costTemplatesResults];
+    try{
+      for(let page=0;page<10 && offset<20;page++){
+        const {data}=await supabase.auth.getSession();
+        if(!data.session)throw new Error("Please sign in to your owner account.");
+        const response=await fetch("/api/admin/prepare-unpriced-cost-templates",{
+          method:"POST",
+          headers:{Authorization:"Bearer "+data.session.access_token,"Content-Type":"application/json"},
+          body:JSON.stringify({offset,confirmed:true}),cache:"no-store"
+        });
+        const result=await response.json();
+        if(!response.ok)throw new Error(result.error||"Template review failed.");
+        if(!Array.isArray(result.items)||result.offset!==offset||
+           result.processed<1||result.processed>2||result.templatesUnpublished!==true)
+          throw new Error("Unexpected pricing template response.");
+        reports.push(...result.items.map((entry:{
+          title:string;status:string;templateId?:string;error?:string;
+          costs?:Array<{variantId:number;costCents:number|null}>
+        })=>[
+          entry.title+" — "+entry.status,
+          ...(entry.costs||[]).map(c=>"  Variant "+c.variantId+
+            ": "+(c.costCents!==null?"supplier production $"+(c.costCents/100).toFixed(2):
+              "supplier cost not returned")),
+          ...(entry.error?["  "+entry.error]:[])
+        ].join("\n")));
+        offset+=result.processed;
+        setCostTemplatesOffset(offset);
+        setCostTemplatesResults([...reports]);
+        setCatalog("UNPUBLISHED Printify supplier cost templates — "+offset+"/20 styles\n"+
+          "DO NOT PRINT. Internal $199.99 placeholder is NOT a selling price.\n"+
+          "No checkout, payments, production or publishing.\n\n"+reports.join("\n\n"));
+        if(result.items.some((entry:{status:string})=>entry.status==="blocked"))
+          throw new Error("A supplier template needs review before continuing.");
+        if(result.nextOffset===null)break;
+        if(result.nextOffset!==offset)throw new Error("Cost template sequence changed.");
+      }
+      if(offset===20)setCostTemplatesOffset(0);
+    }catch(error){
+      setCatalogError((error instanceof Error?error.message:"Supplier cost review failed.")+
+        " Previous results remain below.");
+    }finally{setCostTemplatesLoading(false);}
+  }
+  const [unpricedShippingLoading,setUnpricedShippingLoading]=useState(false);
   const [unpricedShippingOffset,setUnpricedShippingOffset]=useState(0);
   const [unpricedShippingReports,setUnpricedShippingReports]=useState<string[]>([]);
   async function reviewRemainingShipping(){
@@ -765,6 +814,13 @@ export default function AdminPage() {
               "Review Shipping for 20 Matched Styles"}
           </button>
           <p style={{fontSize:13,color:"#67535B"}}>Read-only US shipping estimates for matched supplier variants. Prices and production costs remain unapproved.</p>
+          <button style={{...buttonStyle,marginLeft:8}} onClick={prepareUnpricedTemplates}
+            disabled={costTemplatesLoading||catalogLoading||unpricedShippingLoading}>
+            {costTemplatesLoading?"Preparing hidden supplier templates..." :
+              costTemplatesOffset>0?"Continue Supplier Cost Review ("+costTemplatesOffset+"/20)":
+              "Prepare Unpublished Supplier Cost Templates"}
+          </button>
+          <p style={{fontSize:13,color:"#67535B"}}>Creates only hidden internal DO NOT PRINT templates to read supplier costs. Uses an internal $199.99 placeholder—not a selling price. No checkout or production.</p>
           <button style={{...buttonStyle, marginLeft: 8}} onClick={registerDraftProducts} disabled={registeringDrafts || catalogLoading}>
             {registeringDrafts ? "Registering drafts..." : "Register Remaining Products as Drafts"}
           </button>
