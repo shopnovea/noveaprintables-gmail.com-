@@ -49,7 +49,7 @@ export async function POST(request: Request) {
 
   // Price 0 means unpriced draft, never enabled for checkout.
   const payload = missing.map(p => ({
-    seller_id: original.seller_id, title: p.title, price: p.priceCents / 100, status: "draft",
+    seller_id: original.seller_id, title: p.title, category: p.category, price: p.priceCents / 100, status: "draft",
   }));
   const { data: inserted, error: insertError } = await db.from("products")
     .insert(payload).select("id,title,status");
