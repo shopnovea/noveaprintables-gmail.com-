@@ -18,12 +18,20 @@ export async function POST(request: Request) {
   try {
     // An explicit release gate prevents collecting money until merchandise
     // registration, webhook recording and manual fulfillment have passed QA.
-    if (process.env.MERCH_CHECKOUT_ENABLED !== "true" ||
-        getKeepsakeMode() !== "live" || getFulfillmentMode() !== "manual")
+    const requestBody = await request.clone().json().catch(() => null);
+    const testMode = requestBody?.testCheckout === true;
+    if (!testMode && (process.env.MERCH_CHECKOUT_ENABLED !== "true" ||
+        getKeepsakeMode() !== "live" || getFulfillmentMode() !== "manual"))
       return json({ error: "Merchandise checkout is not available yet." }, 503);
-    const stripeKey = getKeepsakeStripeKey();
-    if (!stripeKey || !process.env.KEEPSAKE_WEBHOOK_SECRET?.startsWith("whsec_"))
-      return json({ error: "Live payment configuration is incomplete." }, 503);
+    const stripeKey = testMode
+      ? process.env.STRIPE_TEST_SECRET_KEY?.trim()
+      : getKeepsakeStripeKey();
+    const webhookSecret = testMode ? process.env.KEEPSAKE_TEST_WEBHOOK_SECRET
+      : process.env.KEEPSAKE_WEBHOOK_SECRET;
+    if (!stripeKey || !stripeKey.startsWith(testMode ? "sk_test_" : "sk_live_") ||
+        !webhookSecret?.startsWith("whsec_"))
+      return json({ error: testMode ? "Stripe test checkout is not configured." :
+        "Live payment configuration is incomplete." }, 503);
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -34,7 +42,10 @@ export async function POST(request: Request) {
     const { data: { user }, error: authError } = await auth.auth.getUser(bearer);
     if (authError || !user?.email_confirmed_at || !user.email)
       return json({ error: "Please sign in with a confirmed email." }, 401);
-    const body = await request.json().catch(() => null);
+    if (testMode && (!process.env.KEEPSAKE_OWNER_EMAIL ||
+        user.email.trim().toLowerCase() !== process.env.KEEPSAKE_OWNER_EMAIL.trim().toLowerCase()))
+      return json({ error: "Only the verified owner can run simulated payments." }, 403);
+    const body = requestBody;
     if (!body || typeof body !== "object" || Array.isArray(body))
       return json({ error: "Invalid checkout request." }, 400);
     const productType = body.productType;
@@ -65,7 +76,7 @@ export async function POST(request: Request) {
     if (productError || registered?.length !== 1 || registered[0].status !== "active" ||
         Math.round(Number(registered[0].price) * 100) !== basePrice)
       return json({ error: "This product is not yet registered for checkout." }, 503);
-    const artworkPath = `live/${productType}/${user.id}/${body.artworkId}.png`;
+    const artworkPath = `${testMode ? "test" : "live"}/${productType}/${user.id}/${body.artworkId}.png`;
     const { data: artworkFile, error: artworkError } = await admin.storage.from("customer-artwork").download(artworkPath);
     if (artworkError || !artworkFile) return json({ error: "Approved artwork could not be verified." }, 409);
     const artwork = Buffer.from(await artworkFile.arrayBuffer());
@@ -100,7 +111,7 @@ export async function POST(request: Request) {
       artwork_bucket: "customer-artwork", artwork_path: artworkPath,
       design_approved: "true", design_approved_at: approvedAt,
       approved_artwork_hash: body.artworkHash, approval_version: "1",
-      test_order: "false", fulfillment: "disabled", order_mode: "live",
+      test_order: String(testMode), fulfillment: "disabled", order_mode: testMode ? "test" : "live",
       price_cents: String(subtotal), supplier_cost_cents: String(sku.productionCostCents),
       shipping_cents: String(shipping), shipping_method: sku.shippingMethod,
       quantity: "1", currency: "usd"
@@ -119,9 +130,10 @@ export async function POST(request: Request) {
       metadata, payment_intent_data: { metadata },
       success_url: "https://noveaodelis.com/my-orders?checkout=success&session_id={CHECKOUT_SESSION_ID}",
       cancel_url: "https://noveaodelis.com/creative-studio/products/editor?variant=" + variantId + "&checkout=cancelled"
-    }, { idempotencyKey: "merch-checkout-" + user.id + "-" + body.artworkId + "-" + variantId });
+    }, { idempotencyKey: (testMode ? "merch-test-" : "merch-live-") + user.id + "-" + body.artworkId + "-" + variantId });
     if (!session.url) return json({ error: "Unable to start payment." }, 503);
-    return json({ success: true, url: session.url, testMode: false, orderMode: "live", artworkId: body.artworkId });
+    return json({ success: true, url: session.url, testMode,
+      orderMode: testMode ? "test" : "live", artworkId: body.artworkId });
   } catch (error) {
     console.error("Merchandise checkout error", error);
     return json({ error: "Unable to start merchandise checkout." }, 503);
