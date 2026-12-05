@@ -1,0 +1,122 @@
+import { NextResponse } from "next/server";
+import Stripe from "stripe";
+import { createHash } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
+import { getApprovedMerchCatalog, getApprovedMerchSku } from "../../../lib/keepsake-approved-merch";
+import { getFulfillmentMode, getKeepsakeMode, getKeepsakeStripeKey } from "../../../lib/keepsake-config";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+const headers = { "Cache-Control": "private, no-store" };
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const hashPattern = /^[0-9a-f]{64}$/;
+function json(value: object, status = 200) { return NextResponse.json(value, { status, headers }); }
+
+export async function POST(request: Request) {
+  try {
+    // An explicit release gate prevents collecting money until merchandise
+    // registration, webhook recording and manual fulfillment have passed QA.
+    if (process.env.MERCH_CHECKOUT_ENABLED !== "true" ||
+        getKeepsakeMode() !== "live" || getFulfillmentMode() !== "manual")
+      return json({ error: "Merchandise checkout is not available yet." }, 503);
+    const stripeKey = getKeepsakeStripeKey();
+    if (!stripeKey || !process.env.KEEPSAKE_WEBHOOK_SECRET?.startsWith("whsec_"))
+      return json({ error: "Live payment configuration is incomplete." }, 503);
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !anon || !service) return json({ error: "Customer storage is not configured." }, 503);
+    const bearer = request.headers.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
+    if (!bearer) return json({ error: "Please sign in before checkout." }, 401);
+    const auth = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: { user }, error: authError } = await auth.auth.getUser(bearer);
+    if (authError || !user?.email_confirmed_at || !user.email)
+      return json({ error: "Please sign in with a confirmed email." }, 401);
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body))
+      return json({ error: "Invalid checkout request." }, 400);
+    const productType = body.productType;
+    const match = typeof productType === "string"
+      ? /^merch-([1-9][0-9]{1,8})$/.exec(productType) : null;
+    if (!match || String(body.variantId) !== match[1] || body.quantity !== 1 ||
+        body.designApproved !== true || body.approvalVersion !== "1")
+      return json({ error: "Select an approved merchandise variant and approve your design." }, 400);
+    const variantId = Number(match[1]);
+    const matches = getApprovedMerchCatalog().filter(v => v.variantId === variantId);
+    const sku = matches.length === 1 ? getApprovedMerchSku(matches[0].title, variantId) : null;
+    if (!sku) return json({ error: "This merchandise variant is not approved for sale." }, 409);
+    if (body.shippingMethod !== sku.shippingMethod)
+      return json({ error: "Shipping choice does not match the approved product." }, 409);
+    if (!uuid.test(body.artworkId ?? "") || !hashPattern.test(body.artworkHash ?? ""))
+      return json({ error: "Please save and approve your artwork again." }, 400);
+    const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: profile, error: profileError } = await admin.from("profiles")
+      .select("id").eq("id", user.id).single();
+    if (profileError || !profile) return json({ error: "Customer account could not be verified." }, 403);
+    const { data: mouse, error: mouseError } = await admin.from("products")
+      .select("seller_id").eq("id", "7967c4b3-75ce-47a5-b21d-263c6298d794").single();
+    if (mouseError || !mouse?.seller_id) return json({ error: "Store configuration unavailable." }, 503);
+    const { data: registered, error: productError } = await admin.from("products")
+      .select("id,seller_id,title,price,status").eq("seller_id", mouse.seller_id)
+      .eq("title", sku.title).limit(2);
+    const basePrice = Math.min(...getApprovedMerchCatalog().filter(v => v.title === sku.title).map(v => v.itemPriceCents));
+    if (productError || registered?.length !== 1 || registered[0].status !== "active" ||
+        Math.round(Number(registered[0].price) * 100) !== basePrice)
+      return json({ error: "This product is not yet registered for checkout." }, 503);
+    const artworkPath = `live/${productType}/${user.id}/${body.artworkId}.png`;
+    const { data: artworkFile, error: artworkError } = await admin.storage.from("customer-artwork").download(artworkPath);
+    if (artworkError || !artworkFile) return json({ error: "Approved artwork could not be verified." }, 409);
+    const artwork = Buffer.from(await artworkFile.arrayBuffer());
+    if (artwork.length < 33 || artwork.length > 4 * 1024 * 1024 ||
+        !artwork.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ||
+        artwork.toString("ascii",12,16) !== "IHDR" ||
+        artwork.readUInt32BE(16) !== sku.printWidth ||
+        artwork.readUInt32BE(20) !== sku.printHeight ||
+        createHash("sha256").update(artwork).digest("hex") !== body.artworkHash)
+      return json({ error: "Artwork changed or print dimensions do not match." }, 409);
+    // Only one US item; the catalog estimate is a ceiling, not an
+    // address-specific guarantee. Never charge if current supplier pricing
+    // exceeds the owner-approved allowance.
+    const subtotal = sku.itemPriceCents;
+    const shipping = sku.estimatedShippingCents;
+    const total = subtotal + shipping;
+    const fee = Math.ceil(total * 0.029) + 30;
+    if (subtotal - sku.productionCostCents - fee < 500)
+      return json({ error: "Supplier pricing requires review." }, 409);
+    const stripe = new Stripe(stripeKey);
+    const approvedAt = new Date().toISOString();
+    const metadata = {
+      buyer_id: user.id, seller_id: mouse.seller_id, product_id: registered[0].id,
+      product: productType, merch_title: sku.title,
+      blueprint_id: String(sku.blueprintId), provider_id: String(sku.providerId),
+      variant_id: String(variantId), artwork_id: body.artworkId,
+      artwork_bucket: "customer-artwork", artwork_path: artworkPath,
+      design_approved: "true", design_approved_at: approvedAt,
+      approved_artwork_hash: body.artworkHash, approval_version: "1",
+      test_order: "false", fulfillment: "disabled", order_mode: "live",
+      price_cents: String(subtotal), supplier_cost_cents: String(sku.productionCostCents),
+      shipping_cents: String(shipping), shipping_method: sku.shippingMethod,
+      quantity: "1", currency: "usd"
+    };
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment", payment_method_types: ["card"],
+      customer_email: user.email, client_reference_id: user.id,
+      line_items: [{ price_data: { currency: "usd", product_data: {
+        name: "NOVÉA Personalized " + sku.title + " — " + sku.option,
+        description: "Personalized merchandise, one item." }, unit_amount: subtotal }, quantity: 1 }],
+      phone_number_collection: { enabled: true },
+      shipping_address_collection: { allowed_countries: ["US"] },
+      shipping_options: [{ shipping_rate_data: { type: "fixed_amount",
+        display_name: "US " + (sku.shippingMethod === "economy" ? "Economy" : "Standard") + " Shipping",
+        fixed_amount: { amount: shipping, currency: "usd" } } }],
+      metadata, payment_intent_data: { metadata },
+      success_url: "https://noveaodelis.com/my-orders?checkout=success&session_id={CHECKOUT_SESSION_ID}",
+      cancel_url: "https://noveaodelis.com/creative-studio/products/editor?variantId=" + variantId + "&checkout=cancelled"
+    }, { idempotencyKey: "merch-checkout-" + user.id + "-" + body.artworkId + "-" + variantId });
+    if (!session.url) return json({ error: "Unable to start payment." }, 503);
+    return json({ success: true, url: session.url, testMode: false, orderMode: "live", artworkId: body.artworkId });
+  } catch (error) {
+    console.error("Merchandise checkout error", error);
+    return json({ error: "Unable to start merchandise checkout." }, 503);
+  }
+}
