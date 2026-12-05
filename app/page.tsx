@@ -766,7 +766,7 @@ export default function Home() {
         }
         main .keepsake-feature h1 {
           font-family: Georgia, serif;
-          font-size: clamp(1.65rem, 3.5vw, 2.6rem);
+          font-size: clamp(1.3rem, 2.4vw, 1.8rem);
           line-height: 1.25;
           margin: 0 0 4px;
           font-weight: normal;
