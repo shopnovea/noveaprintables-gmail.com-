@@ -240,6 +240,44 @@ export default function AdminPage() {
     }
   }
 
+  const [templatesLoading, setTemplatesLoading] = useState(false);
+  async function createInternalTemplates() {
+    if (!window.confirm("Create up to 2 NEW, UNPUBLISHED blank product templates in Printify? This will not create orders, publish products, charge customers, or start production.")) return;
+    setTemplatesLoading(true);
+    setCatalogError("");
+    setCatalog("");
+    setCatalogCopied(false);
+    try {
+      const {data} = await supabase.auth.getSession();
+      if (!data.session) throw new Error("Please sign in to the owner account.");
+      const response = await fetch("/api/admin/create-printify-templates", {
+        method:"POST",
+        headers:{
+          Authorization:"Bearer " + data.session.access_token,
+          "Content-Type":"application/json",
+        },
+        body:JSON.stringify({confirmed:true}),
+        cache:"no-store",
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Template creation was not completed.");
+      const report = Array.isArray(result.results) ? result.results.map((row:{
+        title:string;status:string;id?:string;variants?:number;reason?:string
+      }) => [
+        row.title + ": " + row.status,
+        row.id ? "  Printify template: " + row.id : "",
+        row.variants ? "  Variants: " + row.variants : "",
+        row.reason ? "  Reason: " + row.reason : "",
+      ].filter(Boolean).join("\n")).join("\n\n") : "";
+      setCatalog("Internal template setup — " + result.created + " created this pass, " +
+        result.remaining + " remaining. Unpublished; production disabled.\n\n" + report);
+    } catch(err) {
+      setCatalogError(err instanceof Error ? err.message : "Template creation failed.");
+    } finally {
+      setTemplatesLoading(false);
+    }
+  }
+
   async function copyCatalog() {
     try {
       await navigator.clipboard.writeText(catalog);
@@ -538,6 +576,10 @@ export default function AdminPage() {
           <button style={{...buttonStyle, marginLeft: 8}} onClick={resolveSupplierMappings} disabled={resolvingSuppliers || catalogLoading || supplierAuditLoading}>
             {resolvingSuppliers ? "Checking missing suppliers..." : "Resolve Tote and Keyring Suppliers"}
           </button>
+          <button style={{...buttonStyle, marginLeft: 8}} onClick={createInternalTemplates} disabled={templatesLoading || catalogLoading || supplierAuditLoading}>
+            {templatesLoading ? "Creating unpublished templates..." : "Create Unpublished Printify Templates"}
+          </button>
+          <p style={{fontSize:13,color:"#67535B"}}>Owner-only action: adds up to two internal, unpublished Printify templates per click. Confirms before creating. Does not place orders, activate checkout or enable manufacturing.</p>
           <button style={{...buttonStyle, marginLeft: 8}} onClick={auditSupplierCheckout} disabled={supplierAuditLoading || catalogLoading}>
             {supplierAuditLoading ? "Auditing suppliers..." : "Audit Supplier Checkout"}
           </button>
