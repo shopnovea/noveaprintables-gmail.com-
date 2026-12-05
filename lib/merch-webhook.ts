@@ -17,18 +17,17 @@ export async function recordPaidMerchandise(
  const productType=raw.metadata?.product??"";
  const m=/^merch-([1-9][0-9]{1,8})$/.exec(productType);
  if(!m)return reply({received:true,ignored:true});
- if(testMode)return reply({error:"Merchandise test orders are not enabled."},409);
  const variantId=Number(m[1]);
  const matches=getApprovedMerchCatalog().filter(v=>v.variantId===variantId);
  const sku=matches.length===1?getApprovedMerchSku(matches[0].title,variantId):null;
  if(!sku)return reply({error:"Merchandise product is not approved."},409);
  const config=getKeepsakeProduct(productType);
  const session=await stripe.checkout.sessions.retrieve(raw.id,{expand:["payment_intent.latest_charge"]});
- if(session.livemode!==true||session.mode!=="payment"||session.status!=="complete"||
+ if(session.livemode===testMode||session.mode!=="payment"||session.status!=="complete"||
     session.payment_status!=="paid")
   return reply({received:true,awaitingPayment:true});
  const payment=typeof session.payment_intent==="object"?session.payment_intent:null;
- if(!payment||!payment.livemode||payment.status!=="succeeded"||
+ if(!payment||payment.livemode===testMode||payment.status!=="succeeded"||
     typeof payment.latest_charge!=="object"||!payment.latest_charge)
   return reply({error:"Live payment confirmation incomplete."},409);
  const meta=session.metadata??{},pmeta=payment.metadata??{};
@@ -39,8 +38,9 @@ export async function recordPaidMerchandise(
  if(meta.product!==productType||meta.merch_title!==sku.title||
     meta.blueprint_id!==String(sku.blueprintId)||meta.provider_id!==String(sku.providerId)||
     meta.variant_id!==String(variantId)||meta.price_cents!==String(productPrice)||
-    meta.currency!=="usd"||meta.quantity!=="1"||meta.order_mode!=="live"||
-    meta.test_order!=="false"||meta.fulfillment!=="disabled"||
+    meta.currency!=="usd"||meta.quantity!=="1"||
+    meta.order_mode!==(testMode?"test":"live")||
+    meta.test_order!==String(testMode)||meta.fulfillment!=="disabled"||
     meta.approval_version!=="1"||meta.design_approved!=="true"||
     meta.artwork_bucket!=="customer-artwork"||
     meta.shipping_method!==sku.shippingMethod||
@@ -69,7 +69,7 @@ export async function recordPaidMerchandise(
     !Number.isFinite(approvedAt)||approvedAt>(session.created+1)*1000||
     session.client_reference_id!==buyer)
   return reply({error:"Merchandise design approval requires review."},409);
- const path="live/"+productType+"/"+buyer+"/"+artworkId+".png";
+ const path=(testMode?"test/":"live/")+productType+"/"+buyer+"/"+artworkId+".png";
  if(meta.artwork_path!==path)
   return reply({error:"Approved merchandise artwork path mismatch."},409);
  const supabaseUrl=process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -92,7 +92,7 @@ export async function recordPaidMerchandise(
  const prior=await currentOrder();
  if(prior.error)return reply({error:"Merchandise order lookup failed."},503);
  if(prior.data){
-  if(prior.data.buyer_id!==buyer||prior.data.is_test!==false||
+  if(prior.data.buyer_id!==buyer||prior.data.is_test!==testMode||
     prior.data.stripe_payment_intent_id!==payment.id||prior.data.artwork_path!==path||
     prior.data.approved_artwork_hash!==meta.approved_artwork_hash||
     prior.data.approval_version!=="1")
@@ -128,7 +128,7 @@ export async function recordPaidMerchandise(
   stripe_session_id:session.id,stripe_payment_intent_id:payment.id,
   artwork_path:path,design_approved_at:meta.design_approved_at,
   approved_artwork_hash:meta.approved_artwork_hash,approval_version:"1",
-  is_test:false,printify_blueprint_id:sku.blueprintId,
+  is_test:testMode,printify_blueprint_id:sku.blueprintId,
   printify_provider_id:sku.providerId,printify_variant_id:variantId,
   currency:"usd",amount_paid_cents:expectedTotal,
   print_width:sku.printWidth,print_height:sku.printHeight
