@@ -1300,7 +1300,7 @@ export default function KeepsakeProducts(){
  const [category,setCategory]=useState("All");
  return <main style={{maxWidth:1200,margin:"0 auto",padding:"28px 18px 60px",color:"#333"}}>
  <Link href="/creative-studio">← Back to Creative Studio</Link>
- <header style={{textAlign:"center",padding:"32px 12px",background:"#EEE5D8",borderRadius:16,margin:"20px 0"}}><h1 style={{fontSize:36,margin:"0 0 12px"}}>Create a Keepsake</h1><p>Choose a product. Make it yours.</p><p>Free US shipping on available keepsakes.</p></header>
+ <header style={{textAlign:"center",padding:"32px 12px",background:"#EEE5D8",borderRadius:16,margin:"20px 0"}}><h1 style={{fontSize:36,margin:"0 0 12px"}}>Create a Keepsake</h1><p>Choose a product. Make it yours.</p><p>Physical merchandise is priced separately from shipping. US shipping will be shown before payment when ordering opens. The currently available mouse pad retains free US shipping.</p></header>
  <nav aria-label="Product categories" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:8,marginBottom:28}}>{["All",...categories].map(c=><button key={c} onClick={()=>setCategory(c)} aria-pressed={category===c} style={{fontSize:16,padding:"10px 15px",border:"1px solid #a8b5bd",borderRadius:24,background:category===c?"#BFD3E3":"white",color:"#333",cursor:"pointer"}}>{c}</button>)}</nav>
  <p style={{fontSize:15,color:"#666"}}>Choose a style to view its supplier photographs. Photos are examples and may not show the exact selected size, shape or finish. New styles are coming soon.</p>
  <div className="keepsake-grid" style={{marginTop:24}}>{categories.filter(c=>category==="All"||category===c).map(c=><CategoryCard key={c} category={c}/>)}</div>
