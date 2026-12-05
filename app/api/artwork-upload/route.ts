@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import {
   getKeepsakeMode,
-  KEEPSAKE_PRODUCTS,
+  getKeepsakeProduct,
 } from "../../../lib/keepsake-config";
 
 export const runtime = "nodejs";
@@ -124,23 +124,23 @@ export async function POST(request: Request) {
     const requestedProduct =
       formData.get("productType") ?? "mouse-pad";
 
-    if (
-      typeof requestedProduct !== "string" ||
-      !Object.prototype.hasOwnProperty.call(
-        KEEPSAKE_PRODUCTS,
-        requestedProduct
-      )
-    ) {
-      return NextResponse.json(
-        { error: "Invalid keepsake product." },
-        { status: 400 }
-      );
+    if (typeof requestedProduct !== "string" ||
+        !/^(mouse-pad|merch-[1-9][0-9]{1,8})$/.test(requestedProduct)) {
+      return NextResponse.json({ error: "Invalid keepsake product." }, { status: 400 });
     }
 
-    const productType =
-      requestedProduct as keyof typeof KEEPSAKE_PRODUCTS;
-
-    const config = KEEPSAKE_PRODUCTS[productType];
+    const productType = requestedProduct;
+    let config;
+    try {
+      // The server allowlist, never a browser-supplied price or print size,
+      // determines whether this exact merchandise variant is valid.
+      config = getKeepsakeProduct(productType);
+    } catch {
+      return NextResponse.json({ error: "This product is not approved." }, { status: 409 });
+    }
+    if (String(formData.get("variantId") ?? config.variantId) !== String(config.variantId)) {
+      return NextResponse.json({ error: "Variant does not match product." }, { status: 409 });
+    }
 
     const file = formData.get("artwork");
 
