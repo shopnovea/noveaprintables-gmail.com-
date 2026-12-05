@@ -1,6 +1,7 @@
 
 import "server-only";
 import { getApprovedMerchSku, getApprovedMerchCatalog } from "./keepsake-approved-merch";
+import { additionalApprovedVariant } from "./additional-approved-merch";
 
 export type KeepsakeMode =
   | "disabled"
@@ -133,6 +134,29 @@ export function getKeepsakeProduct(
       printPosition: sku.printPosition,
       enabled: true,
     };
+  }
+
+  // An exact owner-approved additional merchandise variant. The product
+  // may be designed/saved before store registration. Payment requires a
+  // fresh supplier check and a matching ACTIVE database record.
+  if (skuId) {
+    const extra=additionalApprovedVariant(Number(skuId[1]));
+    if (extra) {
+      const fee=Math.ceil(extra.priceCents*0.029)+30;
+      return {
+        name:"NOVÉA Personalized "+extra.title+" — "+extra.option,
+        productId:"",blueprintId:extra.blueprintId,
+        providerId:extra.providerId,variantId:extra.variantId,
+        priceCents:extra.priceCents,shippingCents:0,currency:"usd",
+        printWidth:extra.printWidth,printHeight:extra.printHeight,
+        quantity:1,approvalVersion:"1",
+        // The actual merchandise limit comes from the paid order and
+        // destination quote, NOT this price-only config.
+        maxFulfillmentCostCents:Math.max(0,extra.priceCents-fee-500),
+        shippingPreference:"cheapest",printPosition:extra.printPosition,
+        enabled:true,
+      };
+    }
   }
 
   if (
