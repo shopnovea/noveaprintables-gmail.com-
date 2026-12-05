@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { timingSafeEqual } from "node:crypto";
 import { getPrintifyTracking } from "../../../../lib/printify-tracking";
+import { notifyCustomerOfTracking } from "../../../../lib/shipment-email";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -62,6 +63,9 @@ export async function GET(request: Request) {
       .from("orders")
       .select(`
         id,
+        buyer_id,
+        product_name,
+        tracking_number,
         printify_order_id,
         printify_external_id,
         printify_fulfilled_at,
@@ -108,6 +112,12 @@ export async function GET(request: Request) {
 
         const firstShipment = shipments.find(
           shipment => shipment.tracking_number
+        );
+
+        const newlyTrackable = Boolean(
+          firstShipment?.tracking_number &&
+          !order.tracking_number &&
+          tracking.printify_status === "fulfilled"
         );
 
         const now = new Date().toISOString();
@@ -180,6 +190,34 @@ export async function GET(request: Request) {
 
         if (updateError || !updated) {
           throw new Error("Tracking update failed.");
+        }
+
+        // Send a one-time shipping update only when Printify provided new
+        // verified tracking. Notification errors never interrupt the sync.
+        if (newlyTrackable && firstShipment?.tracking_number) {
+          try {
+            const { data: recipient, error: recipientError } = await admin
+              .from("order_shipping")
+              .select("email")
+              .eq("order_id", order.id)
+              .maybeSingle();
+            if (!recipientError && recipient?.email) {
+              notifyCustomerOfTracking({
+                orderId: order.id,
+                buyerId: order.buyer_id,
+                customerEmail: recipient.email,
+                productName: order.product_name || "Personalized NOVÉA product",
+                trackingNumber: firstShipment.tracking_number,
+                trackingUrl: firstShipment.tracking_url,
+                carrier: firstShipment.carrier,
+                isTest: false
+              });
+            } else {
+              console.warn("NOVÉA shipping notification needs an email recipient review.");
+            }
+          } catch {
+            console.error("NOVÉA shipping notification could not be scheduled.");
+          }
         }
 
         synchronized++;
