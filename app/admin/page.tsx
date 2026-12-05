@@ -190,6 +190,34 @@ export default function AdminPage() {
     }
   }
 
+  const [activatingApprovedMerch, setActivatingApprovedMerch] = useState(false);
+  async function activateApprovedMerch() {
+    if (!window.confirm("Publish 15 approved merchandise styles at their verified base prices? This does not enable payments or start Printify production.")) return;
+    setActivatingApprovedMerch(true);
+    setCatalogError("");
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session?.access_token) throw new Error("Please sign in to the owner account.");
+      const response = await fetch("/api/admin/activate-approved-merch", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${data.session.access_token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ confirmed: true, expectedStyles: 15 }),
+        cache: "no-store"
+      });
+      const result = await response.json();
+      if (!response.ok || result.success !== true)
+        throw new Error(result.error || "Product publication could not be verified.");
+      setCatalog(`${result.activeStyles} merchandise styles published; ${result.approvedVariants} validated variants. Payment and Printify production remain gated pending final checks.`);
+    } catch (err) {
+      setCatalogError(err instanceof Error ? err.message : "Activation failed.");
+    } finally {
+      setActivatingApprovedMerch(false);
+    }
+  }
+
   const [customerShippingAuditLoading, setCustomerShippingAuditLoading] = useState(false);
   async function reviewCustomerPaidShipping() {
     setCustomerShippingAuditLoading(true);
@@ -881,6 +909,11 @@ export default function AdminPage() {
             {registeringDrafts ? "Registering drafts..." : "Register Remaining Products as Drafts"}
           </button>
           <p style={{fontSize:13,color:"#67535B"}}>Owner action: adds only missing draft product records. No payments, checkout activation or Printify orders.</p>
+          <button type="button" style={{...buttonStyle, marginLeft: 8}} onClick={activateApprovedMerch}
+            disabled={activatingApprovedMerch || registeringDrafts || catalogLoading}>
+            {activatingApprovedMerch ? "Publishing approved styles..." : "Publish 15 Approved Merchandise Styles"}
+          </button>
+          <p style={{fontSize:13,color:"#67535B"}}>After draft registration, publish only verified styles. Payment and fulfillment remain disabled until final testing.</p>
           {catalogError && <p role="alert" style={{ color: "#A33" }}>{catalogError}</p>}
           {catalog && (
             <div style={{ marginTop: 16 }}>
