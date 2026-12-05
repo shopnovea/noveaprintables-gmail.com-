@@ -168,31 +168,9 @@ export default function AdminPage() {
     }
   }
 
-  const [registeringDrafts, setRegisteringDrafts] = useState(false);
-  async function registerDraftProducts() {
-    setRegisteringDrafts(true);
-    setCatalogError("");
-    try {
-      const { data } = await supabase.auth.getSession();
-      if (!data.session) throw new Error("Please sign in to your owner account.");
-      const response = await fetch("/api/admin/register-draft-products", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${data.session.access_token}` },
-        cache: "no-store"
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error([result.error, result.code ? `Code: ${result.code}` : "", result.reason, result.hint].filter(Boolean).join(" | ") || "Draft registration failed.");
-      setCatalog(`Draft registration: ${result.created} created, ${result.alreadyRegistered} already registered, ${result.skippedUnpriced ?? 0} skipped because their retail prices are not set. ${result.total} catalog styles total. All new records remain drafts; checkout is not enabled.`);
-    } catch (err) {
-      setCatalogError(err instanceof Error ? err.message : "Draft registration failed.");
-    } finally {
-      setRegisteringDrafts(false);
-    }
-  }
-
   const [activatingApprovedMerch, setActivatingApprovedMerch] = useState(false);
   async function activateApprovedMerch() {
-    if (!window.confirm("Publish 15 approved merchandise styles at their verified base prices? This does not enable payments or start Printify production.")) return;
+    if (!window.confirm("Register and publish all 15 approved merchandise styles as ACTIVE now? This does not enable payments or start Printify production.")) return;
     setActivatingApprovedMerch(true);
     setCatalogError("");
     try {
@@ -905,15 +883,11 @@ export default function AdminPage() {
             Review Suggested Retail Prices (20 Styles)
           </button>
           <p style={{fontSize:13,color:"#67535B"}}>Read-only draft selling price proposals, with five expensive styles flagged for owner review. Nothing is published.</p>
-          <button style={{...buttonStyle, marginLeft: 8}} onClick={registerDraftProducts} disabled={registeringDrafts || catalogLoading}>
-            {registeringDrafts ? "Registering drafts..." : "Register Remaining Products as Drafts"}
-          </button>
-          <p style={{fontSize:13,color:"#67535B"}}>Owner action: adds only missing draft product records. No payments, checkout activation or Printify orders.</p>
           <button type="button" style={{...buttonStyle, marginLeft: 8}} onClick={activateApprovedMerch}
-            disabled={activatingApprovedMerch || registeringDrafts || catalogLoading}>
-            {activatingApprovedMerch ? "Publishing approved styles..." : "Publish 15 Approved Merchandise Styles"}
+            disabled={activatingApprovedMerch || catalogLoading}>
+            {activatingApprovedMerch ? "Publishing approved styles..." : "Register and Publish 15 Approved Products"}
           </button>
-          <p style={{fontSize:13,color:"#67535B"}}>After draft registration, publish only verified styles. Payment and fulfillment remain disabled until final testing.</p>
+          <p style={{fontSize:13,color:"#67535B"}}>Products are registered directly as active at validated prices. Checkout and fulfillment have separate safety checks.</p>
           {catalogError && <p role="alert" style={{ color: "#A33" }}>{catalogError}</p>}
           {catalog && (
             <div style={{ marginTop: 16 }}>
