@@ -66,5 +66,13 @@ export async function GET(request: Request) {
     return NextResponse.json({
       available: true, variantId, itemPriceCents: matches[0].itemPriceCents,
     }, { headers });
-  } catch { return unavailable(); }
+  } catch (error) {
+    // Never reveal supplier internals to shoppers, but retain a safe reason
+    // for the owner to diagnose withheld variants in Vercel runtime logs.
+    console.warn("NOVÉA supplier availability blocked", {
+      title, variantId,
+      reason: error instanceof Error ? error.message.slice(0, 160) : "Supplier check unavailable"
+    });
+    return unavailable();
+  }
 }
