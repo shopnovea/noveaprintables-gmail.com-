@@ -495,6 +495,7 @@ export async function POST(request: Request) {
     }
 
     if (!testMode) notifyPartiesOfNewOrder({
+      buyerId,
       orderId,
       productName: config.name,
       amountPaidCents: session.amount_total ?? 0,
