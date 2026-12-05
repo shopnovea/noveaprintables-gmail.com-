@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     .insert(payload).select("id,title,status");
   if (insertError) {
     // No unverified schema alteration or partial fallback inserts.
-    return NextResponse.json({ error: "Draft registration was rejected by database requirements. No fallback changes attempted.", code: insertError.code }, { status: 409, headers });
+    return NextResponse.json({ error: "Draft registration was rejected by database requirements. No fallback changes attempted.", code: insertError.code ?? "unknown", reason: String(insertError.message ?? "Unknown database error").slice(0, 450), hint: String(insertError.hint ?? "").slice(0, 250) }, { status: 409, headers });
   }
   return NextResponse.json({
     success: true, created: inserted?.length ?? 0, alreadyRegistered: existing.size,
