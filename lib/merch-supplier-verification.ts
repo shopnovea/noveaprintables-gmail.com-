@@ -44,10 +44,10 @@ async function get<T>(url: string, token: string): Promise<T> {
 /** Read-only supplier template lookup. Never creates an order or publishes a product. */
 async function verifiedProductionCost(sku: ApprovedMerchSku): Promise<number> {
   const { shopId } = getPrintifyConfig();
-  // Match the exact hidden template name created by the current
-  // owner-only Printify template setup route. The legacy name was a
-  // stale checkout verifier expectation and rejected valid templates.
-  const expectedTitle = "NOVÉA INTERNAL TEMPLATE — " + sku.title;
+  // Approved SKUs belong to the unpriced-cost-template workflow, not the
+  // separate legacy checkout-candidate template workflow. Match only the
+  // dedicated hidden price-verification template for the approved style.
+  const expectedTitle = "NOVÉA INTERNAL UNPRICED DO NOT PRINT — " + sku.title;
   const matched: ShopProduct[] = [];
   for (let page = 1; page <= 10; page++) {
     const result = await printifyRequest<ShopPage>(
