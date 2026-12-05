@@ -33,13 +33,13 @@ export async function POST(request: Request) {
       return reply({ error: "Owner authorization required." }, 403);
 
     const body = await request.json().catch(() => null);
-    if (body?.confirmed !== true || body?.expectedStyles !== 15)
-      return reply({ error: "Confirm publication of the 15 approved styles." }, 400);
+    if (body?.confirmed !== true || body?.expectedStyles !== 20)
+      return reply({ error: "Confirm publication of the 20 approved styles." }, 400);
 
     const approved = getApprovedMerchCatalog();
     const titles = [...new Set(approved.map(v => v.title))];
     const variants = new Set(approved.map(v => v.variantId));
-    if (approved.length !== 36 || titles.length !== 15 || variants.size !== 36)
+    if (approved.length !== 50 || titles.length !== 20 || variants.size !== 50)
       return reply({ error: "The approved catalog changed; no products registered." }, 409);
 
     const configured = titles.map(title => {
@@ -116,7 +116,7 @@ export async function POST(request: Request) {
 
     const { data: finalRows, error: finalError } = await admin.from("products")
       .select("title,status,price").eq("seller_id", mouse.seller_id).in("title", titles);
-    if (finalError || finalRows?.length !== 15 ||
+    if (finalError || finalRows?.length !== 20 ||
         configured.some(({ title, minPrice }) => {
           const matching = (finalRows ?? []).filter(row => row.title === title);
           return matching.length !== 1 || matching[0].status !== "active" ||
@@ -124,7 +124,7 @@ export async function POST(request: Request) {
         })) return reply({ error: "Product publication requires reconciliation." }, 503);
 
     return reply({
-      success: true, activeStyles: 15, approvedVariants: 36,
+      success: true, activeStyles: 20, approvedVariants: 50,
       newlyRegistered: missing.length, activatedExisting: priorDrafts.length,
       checkoutEnabledByThisAction: false, printifyOrdersCreated: 0
     });
