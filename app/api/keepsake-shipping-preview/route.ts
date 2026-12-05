@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
 type Method = "economy" | "standard";
-type MethodResponse = {data?:Array<{attributes?:{name?:string}}>}};
+type MethodResponse = {data?:Array<{attributes?:{name?:string}}>};
 type RateResponse = {data?:Array<{attributes?:{
   shippingType?:string; country?:{code?:string}; variantId?:number;
   shippingCost?:{firstItem?:{amount?:number;currency?:string}};
