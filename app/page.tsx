@@ -108,16 +108,9 @@ export default function Home() {
         <a className="pinterest-header" href="https://www.pinterest.com/noveaodelis/" target="_blank" rel="noopener noreferrer" aria-label="Follow NOVÉA on Pinterest (opens in a new tab)"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0a12 12 0 0 0-4.37 23.18c-.06-.95-.01-2.09.24-3.12l1.54-6.51s-.38-.78-.38-1.93c0-1.81 1.05-3.16 2.35-3.16 1.11 0 1.65.83 1.65 1.83 0 1.11-.71 2.78-1.08 4.32-.31 1.29.65 2.35 1.92 2.35 2.3 0 4.07-2.43 4.07-5.93 0-3.1-2.23-5.27-5.42-5.27-3.69 0-5.85 2.77-5.85 5.63 0 1.12.43 2.32.97 2.97.11.13.12.24.09.37l-.36 1.47c-.06.24-.19.29-.44.17-1.64-.76-2.66-3.16-2.66-5.09 0-4.14 3.01-7.95 8.68-7.95 4.56 0 8.1 3.25 8.1 7.59 0 4.53-2.85 8.18-6.81 8.18-1.33 0-2.58-.69-3.01-1.5l-.82 3.11c-.3 1.14-1.11 2.57-1.65 3.44A12 12 0 1 0 12 0Z"/></svg> Pinterest</a>
       </header>
 
-      <section className="hero">
-        <div>
-          <h1>Fill your world with <em>happiness.</em></h1>
-          <p>Color, create, learn and plan. Explore a little creativity for every chapter of life.</p>
-        </div>
-      </section>
-
       <section className="keepsake-feature" aria-labelledby="keepsake-headline">
-        <h2 id="keepsake-headline">Turn Your Artwork Into <em>Personalized Gifts</em></h2>
-        <p>Upload a photo or create your own design, then make it into something special.</p>
+        <h1 id="keepsake-headline">Turn Your Artwork Into <em>Personalized Gifts</em></h1>
+        <p>Color a design, upload a photo, or create your own artwork. Make it uniquely yours.</p>
         <a href="/creative-studio/products" className="keepsake-link">Explore Personalized Gifts <span aria-hidden="true">→</span></a>
       </section>
 
@@ -766,20 +759,20 @@ export default function Home() {
 
         /* Compact homepage announcement, not another large product card. */
         main .keepsake-feature {
-          padding: 12px 20px 10px;
+          padding: 20px 20px 12px;
           max-width: 920px;
           margin: 0 auto;
           text-align: center;
         }
-        main .keepsake-feature h2 {
+        main .keepsake-feature h1 {
           font-family: Georgia, serif;
-          font-size: clamp(1.35rem, 3.1vw, 2rem);
+          font-size: clamp(1.65rem, 3.5vw, 2.6rem);
           line-height: 1.25;
           margin: 0 0 4px;
           font-weight: normal;
           color: #492D35;
         }
-        main .keepsake-feature h2 em { color: #652C46; }
+        main .keepsake-feature h1 em { color: #652C46; }
         main .keepsake-feature p {
           margin: 0 auto 8px;
           max-width: 660px;
