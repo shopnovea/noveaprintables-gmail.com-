@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getPrintifyConfig } from "../../../lib/printify";
 import { KEEPSAKE_CHECKOUT_CANDIDATES } from "../../../lib/keepsake-checkout-candidates";
+import { KEEPSAKE_PROPOSED_RETAIL } from "../../../lib/keepsake-proposed-retail";
+import { UNPRICED_SUPPLIER_CANDIDATES } from "../../../lib/keepsake-unpriced-supplier-candidates";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,18 +28,35 @@ export async function GET(request:Request) {
     if(!rawId||!/^[1-9][0-9]{0,8}$/.test(rawId)||!name||name.length>150)
       return NextResponse.json({error:"Select a valid product option."},{status:400,headers});
     const id=Number(rawId);
-    const matches=KEEPSAKE_CHECKOUT_CANDIDATES.flatMap(c=>
-      c.title===name?c.variants.filter(v=>v.variantId===id).map(v=>({c,v})):[]
+    const existing=KEEPSAKE_CHECKOUT_CANDIDATES.flatMap(c=>
+      c.title===name?c.variants.filter(v=>v.variantId===id).map(v=>({
+        title:c.title,blueprintId:c.blueprintId,providerId:c.providerId,
+        variantId:v.variantId,option:v.option,priceCents:v.priceCents
+      })):[]
     );
+    // Owner-approved item prices can be previewed even though checkout is still
+    // closed. Price, variant and supplier mapping must agree exactly.
+    const newlyPriced=KEEPSAKE_PROPOSED_RETAIL.filter(p=>
+      p.title===name && p.status==="suggested-draft-price"
+    ).flatMap(p=>{
+      const supplier=UNPRICED_SUPPLIER_CANDIDATES.find(c=>c.title===p.title);
+      if(!supplier)return [];
+      return p.variants.filter(v=>v.variantId===id).map(v=>({
+        title:p.title,blueprintId:supplier.blueprintId,providerId:supplier.providerId,
+        variantId:v.variantId,option:v.option,priceCents:v.suggestedRetailCents
+      }));
+    });
+    const matches=[...existing,...newlyPriced];
     if(matches.length!==1)
       return NextResponse.json({error:"Shipping preview is not ready for this product option."},{status:404,headers});
-    const {c,v}=matches[0];
-    if(c.blueprintId==null||c.providerId==null||!Number.isSafeInteger(v.priceCents)||v.priceCents<=0)
+    const selected=matches[0];
+    if(!Number.isSafeInteger(selected.blueprintId)||
+       !Number.isSafeInteger(selected.providerId)||
+       !Number.isSafeInteger(selected.priceCents)||selected.priceCents<=0)
       return NextResponse.json({error:"Product pricing cannot be verified."},{status:409,headers});
-
     const {token}=getPrintifyConfig();
     const base="https://api.printify.com/v2/catalog/blueprints/"+
-      c.blueprintId+"/print_providers/"+c.providerId+"/shipping";
+      selected.blueprintId+"/print_providers/"+selected.providerId+"/shipping";
     async function get<T>(path:string):Promise<T>{
       const response=await fetch(base+path,{
         headers:{Authorization:"Bearer "+token,Accept:"application/json"},
@@ -82,10 +101,10 @@ export async function GET(request:Request) {
     }
     if(!quote)throw new Error("No US rate is available for this option.");
     return NextResponse.json({
-      productName:c.title,variantId:id,variantOption:v.option,
-      itemPriceCents:v.priceCents,
+      productName:selected.title,variantId:id,variantOption:selected.option,
+      itemPriceCents:selected.priceCents,
       estimatedShippingCents:quote.amount,
-      estimatedTotalCents:v.priceCents+quote.amount,
+      estimatedTotalCents:selected.priceCents+quote.amount,
       shippingMethod:quote.method,
       country:"US",currency:"USD",quantity:1,
       supplierMultipleUSRates:quote.multipleRates,
