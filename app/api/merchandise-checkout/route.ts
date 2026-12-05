@@ -111,7 +111,7 @@ export async function POST(request: Request) {
         fixed_amount: { amount: shipping, currency: "usd" } } }],
       metadata, payment_intent_data: { metadata },
       success_url: "https://noveaodelis.com/my-orders?checkout=success&session_id={CHECKOUT_SESSION_ID}",
-      cancel_url: "https://noveaodelis.com/creative-studio/products/editor?variantId=" + variantId + "&checkout=cancelled"
+      cancel_url: "https://noveaodelis.com/creative-studio/products/editor?variant=" + variantId + "&checkout=cancelled"
     }, { idempotencyKey: "merch-checkout-" + user.id + "-" + body.artworkId + "-" + variantId });
     if (!session.url) return json({ error: "Unable to start payment." }, 503);
     return json({ success: true, url: session.url, testMode: false, orderMode: "live", artworkId: body.artworkId });
