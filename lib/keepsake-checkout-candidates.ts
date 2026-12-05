@@ -47,8 +47,8 @@ export const KEEPSAKE_CHECKOUT_CANDIDATES: ReadonlyArray<KeepsakeCheckoutCandida
   {
     "title": "Rectangle Photo Keyring",
     "category": "Keychains",
-    "blueprintId": null,
-    "providerId": null,
+    "blueprintId": 790,
+    "providerId": 59,
     "variants": [
       {
         "variantId": 74997,
@@ -239,8 +239,8 @@ export const KEEPSAKE_CHECKOUT_CANDIDATES: ReadonlyArray<KeepsakeCheckoutCandida
   {
     "title": "Cotton Canvas Tote",
     "category": "Tote Bags",
-    "blueprintId": 1313,
-    "providerId": 29,
+    "blueprintId": 5108,
+    "providerId": 217,
     "variants": [
       {
         "variantId": 242375,
