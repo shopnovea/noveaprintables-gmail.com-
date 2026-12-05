@@ -7,6 +7,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 import { KEEPSAKE_PRODUCTS } from "../../../lib/keepsake-config";
+import { recordPaidMerchandise } from "../../../lib/merch-webhook";
 
 function reply(data: object, status = 200) {
   return NextResponse.json(data, { status });
@@ -80,6 +81,10 @@ export async function POST(request: Request) {
 
     const eventSession =
       event.data.object as Stripe.Checkout.Session;
+
+    if (/^merch-[1-9][0-9]{1,8}$/.test(eventSession.metadata?.product ?? "")) {
+      return await recordPaidMerchandise(event,stripe,testMode);
+    }
 
     const requestedProduct = eventSession.metadata?.product || "";
     if (!Object.prototype.hasOwnProperty.call(KEEPSAKE_PRODUCTS, requestedProduct)) {
