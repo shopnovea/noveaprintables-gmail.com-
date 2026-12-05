@@ -121,14 +121,16 @@ export default function AdminPage() {
   const [catalogError, setCatalogError] = useState("");
   const [catalogCopied, setCatalogCopied] = useState(false);
 
-  async function loadCatalog(discovery = false) {
+  async function loadCatalog(discovery: boolean | "checkout-readiness" = false) {
     setCatalogLoading(true);
     setCatalogError("");
     setCatalog("");
     setCatalogCopied(false);
     try {
-      const result = await authorizedRequest("/api/admin/keepsake-catalog" + (discovery ? "?mode=discovery" : ""));
-      if (discovery && Array.isArray(result.categories)) {
+      const result = await authorizedRequest("/api/admin/keepsake-catalog" + (discovery === "checkout-readiness" ? "?mode=checkout-readiness" : discovery ? "?mode=discovery" : ""));
+      if (discovery === "checkout-readiness" && Array.isArray(result.products)) {
+        setCatalog(result.products.map((p: {id: string; name: string; price: number}) => `${p.id} | ${p.name} | ${p.price}`).join("\n"));
+      } else if (discovery && Array.isArray(result.categories)) {
         const lines = result.categories.map((category: {name: string; products: {id: number; title: string}[]}) =>
           category.name + ": " + category.products.map(p => p.id + " " + p.title).join("; "));
         setCatalog(lines.join("\n"));
@@ -436,6 +438,7 @@ export default function AdminPage() {
             {catalogLoading ? "Loading catalog..." : "Load Printify Catalog"}
           </button>
           <button style={{...buttonStyle, marginLeft: 8}} onClick={() => loadCatalog(true)} disabled={catalogLoading}>Load All Product Categories</button>
+          <button style={{...buttonStyle, marginLeft: 8}} onClick={() => loadCatalog("checkout-readiness")} disabled={catalogLoading}>Check Checkout Readiness</button>
           {catalogError && <p role="alert" style={{ color: "#A33" }}>{catalogError}</p>}
           {catalog && (
             <div style={{ marginTop: 16 }}>
