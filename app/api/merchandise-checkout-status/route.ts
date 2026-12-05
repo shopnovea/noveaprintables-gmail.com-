@@ -20,7 +20,7 @@ export async function GET() {
   try {
     const approved = getApprovedMerchCatalog();
     const titles = [...new Set(approved.map(v => v.title))];
-    if (approved.length !== 36 || titles.length !== 15) return disabled();
+    if (approved.length !== 50 || titles.length !== 20) return disabled();
     const admin = createClient(url, key, {
       auth: { persistSession: false, autoRefreshToken: false }
     });
