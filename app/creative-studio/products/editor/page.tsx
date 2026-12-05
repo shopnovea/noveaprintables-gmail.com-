@@ -266,6 +266,9 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const [exporting, setExporting] = useState(false);
   const [message, setMessage] = useState("");
   const mousePadCheckout = product.id === "71923" && PRINT_WIDTH === 2925 && PRINT_HEIGHT === 2502;
+  const [merchCheckoutEnabled, setMerchCheckoutEnabled] = useState(false);
+  useEffect(() => { if (mousePadCheckout) return; let live = true; fetch("/api/merchandise-checkout-status", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(d => { if (live) setMerchCheckoutEnabled(d?.enabled === true); }).catch(() => {}); return () => { live = false; }; }, [mousePadCheckout]);
+  const canCheckout = mousePadCheckout || (merchCheckoutEnabled && displayPrice !== undefined);
   const [testingCheckout, setTestingCheckout] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
   const checkoutLock = useRef(false);
@@ -995,7 +998,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   }
 
   async function startCheckout() {
-    if (!mousePadCheckout || testingCheckout || checkoutLock.current || saveLock.current || importing) return;
+    if (!canCheckout || testingCheckout || checkoutLock.current || saveLock.current || importing) return;
     if (!approved || !approval || !proofCurrent) { setCheckoutError("Please confirm your finished design first."); return; }
     if (!objects.some(obj => obj.type === "photo" ? !!obj.src : !!obj.text?.trim())) {
       setCheckoutError("Please add artwork or text before checkout.");
@@ -1019,8 +1022,10 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
         throw new Error("Artwork exceeds the 4 MB upload limit. Try a simpler image.");
       }
       const form = new FormData();
-      form.append("artwork", blob, "mouse-pad.png");
-      form.append("productType", "mouse-pad");
+      const checkoutType = mousePadCheckout ? "mouse-pad" : "merch-" + product.id;
+      form.append("artwork", blob, checkoutType + ".png");
+      form.append("productType", checkoutType);
+      form.append("variantId", product.id);
       const upload = await fetch("/api/artwork-upload", {
         method: "POST",
         headers: { Authorization: authorization },
@@ -1028,13 +1033,13 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
         cache: "no-store",
       });
       const saved = await upload.json();
-      if (!upload.ok || saved.success !== true || saved.productType !== "mouse-pad" || typeof saved.testMode !== "boolean" || typeof saved.artworkId !== "string" || typeof saved.artworkHash !== "string" || !/^[0-9a-f]{64}$/.test(saved.artworkHash)) {
+      if (!upload.ok || saved.success !== true || saved.productType !== checkoutType || typeof saved.testMode !== "boolean" || typeof saved.artworkId !== "string" || typeof saved.artworkHash !== "string" || !/^[0-9a-f]{64}$/.test(saved.artworkHash)) {
         throw new Error(saved.error || "Unable to save artwork.");
       }
-      const response = await fetch("/api/keepsake-checkout", {
+      const response = await fetch(mousePadCheckout ? "/api/keepsake-checkout" : "/api/merchandise-checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: authorization },
-        body: JSON.stringify({ variantId: product.id, productType: "mouse-pad", quantity: 1, shippingMethod: "economy", artworkId: saved.artworkId, artworkHash: saved.artworkHash, designApproved: true, approvalVersion: "1" }),
+        body: JSON.stringify({ variantId: product.id, productType: checkoutType, quantity: 1, shippingMethod: mousePadCheckout ? "economy" : shippingPreview?.shippingMethod, artworkId: saved.artworkId, artworkHash: saved.artworkHash, designApproved: true, approvalVersion: "1" }),
         cache: "no-store",
       });
       const data = await response.json();
@@ -1739,7 +1744,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             <h2>Confirm Your Design</h2>
             <p>Review your workspace, selected option, {fabricProduct ? "fabric color" : "printed background"} and personalized preview. Prepare the full-resolution artwork before confirming.</p>
             <button className="primary" disabled={!hasArtwork || proofLoading || importing || testingCheckout} onClick={prepareProof}>{proofLoading ? "Preparing Print Preview..." : "Prepare Final Artwork"}</button>
-            {proofCurrent && proof && <><p className="note">Full-resolution artwork prepared. Review the workspace and product preview above before confirming.</p>{mousePadCheckout && <img src={proof.url} alt="Final print artwork" style={{width:"100%",height:"auto",border:"1px solid #d7d0c8"}}/>}</>}
+            {proofCurrent && proof && <><p className="note">Full-resolution artwork prepared. Review the workspace and product preview above before confirming.</p>{canCheckout && <img src={proof.url} alt="Final print artwork" style={{width:"100%",height:"auto",border:"1px solid #d7d0c8"}}/>}</>}
             <label className="approval-label">
               <input type="checkbox" checked={approved} disabled={!proofCurrent || proofLoading || testingCheckout || importing} onChange={e => setApproval(e.target.checked && proofCurrent && proof ? { objects, background, owner: accountEmail, blob: proof.blob } : null)} />
               <span>I confirm the selected product option, {fabricProduct ? "fabric color" : "printed background"} and artwork for this draft.</span>
@@ -1759,13 +1764,13 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
           <p className="note">Before taxes. {shippingPreview.disclaimer}</p>
         </div>}
         {shippingPreviewError && <p className="error" role="alert">{shippingPreviewError}</p>}
-        <p className="note">Preview only — purchasing is not available yet. Shipping is estimated for one item in the United States; final costs depend on delivery address.</p>
+        <p className="note">Shipping shown is an estimate for one US item. Checkout remains unavailable until production is verified.</p>
       </div>}
-          {mousePadCheckout ? <>
-            <p className="note"><strong>$14.99 — Free US shipping</strong></p>
-            <p className="note">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized mouse pad."}</p>
+          {canCheckout ? <>
+            {mousePadCheckout && <p className="note"><strong>$14.99 — Free US shipping</strong></p>}
+            <p className="note">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized product."}</p>
             <p className="note"><a href="/my-designs" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account"}</a></p>
-            <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved} onClick={startCheckout}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
+            <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved || (!mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)))} onClick={startCheckout}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
             <p className="note">Download or save your design before leaving. Payment is processed by Stripe. Orders are reviewed before manufacturing.</p>
           </> : <p className="note">Design preview only. Purchasing is not enabled for this product.</p>}
           {checkoutError && <p className="error" role="alert">{checkoutError}</p>}
