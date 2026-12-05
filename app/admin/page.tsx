@@ -1012,6 +1012,16 @@ export default function AdminPage() {
             {liveMousePadAuditLoading ? "Checking live payments..." :
               "Check My Live Mouse Pad Purchase"}
           </button>
+          <button type="button" style={{...buttonStyle,marginLeft:8}}
+            disabled={ordersLoading}
+            onClick={() => {
+              setFilter("live");
+              void loadOrders();
+              document.getElementById("order-management")?.scrollIntoView({behavior:"smooth"});
+            }}>
+            {ordersLoading ? "Loading saved orders..." : "Find My Paid Mouse Pad & Artwork"}
+          </button>
+          <p style={{fontSize:13}}>A paid order is saved separately from Printify production. Finding or viewing artwork does not submit an order.</p>
           {liveMousePadAudit && (
             <pre role="status" style={{
               whiteSpace:"pre-wrap",overflowWrap:"anywhere",
@@ -1148,7 +1158,7 @@ export default function AdminPage() {
           ...panelStyle,
           background: "#E0E6D9"
         }}>
-          <h2>Order Management</h2>
+          <h2 id="order-management">Order Management</h2>
           <button type="button" style={{...buttonStyle,marginBottom:12}} onClick={checkFullProductionReadiness}
             disabled={productionAuditLoading}>
             {productionAuditLoading?"Checking production setup...":"Check Full Merchandise Production Readiness"}
