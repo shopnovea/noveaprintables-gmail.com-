@@ -1,12 +1,12 @@
 import "server-only";
 
-// DEC 5 2026: SUGGESTED prices only. Supplier production costs and US catalog
+// DEC 5 2026: Owner authorized production registration for all 20 supplier-priced styles, including the five high-shipping styles. Supplier production costs and US catalog
 // single-item shipping estimates were provided by the owner from Printify.
 // Assumes separately customer-paid shipping and illustrative 2.9% + $0.30
 // payment fee on product + shipping. Seeks at least $5 pre-overhead margin.
 // Does NOT price multi-item orders, taxes, surcharges, refunds or actual
 // destination rate. Owners must approve prices before any checkout enablement.
-// Deliberately not wired into store, Supabase, Stripe or Printify.
+// Checkout and Printify production remain separately gated pending live testing.
 export const KEEPSAKE_PROPOSED_RETAIL = [
   {
     "title": "Ceramic Coaster",
@@ -210,7 +210,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Aluminum Ornaments, 1pc",
-    "status": "hold-for-cost-review",
+    "status": "suggested-draft-price",
     "variants": [
       {
         "variantId": 76255,
@@ -236,7 +236,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Ceramic Ornament, 1-Pack",
-    "status": "hold-for-cost-review",
+    "status": "suggested-draft-price",
     "variants": [
       {
         "variantId": 69368,
@@ -308,7 +308,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Glass Ornaments",
-    "status": "hold-for-cost-review",
+    "status": "suggested-draft-price",
     "variants": [
       {
         "variantId": 102659,
@@ -430,7 +430,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Large Cotton Canvas Tote",
-    "status": "hold-for-cost-review",
+    "status": "suggested-draft-price",
     "variants": [
       {
         "variantId": 242352,
@@ -456,7 +456,7 @@ export const KEEPSAKE_PROPOSED_RETAIL = [
   },
   {
     "title": "Medium Cotton Canvas Tote",
-    "status": "hold-for-cost-review",
+    "status": "suggested-draft-price",
     "variants": [
       {
         "variantId": 242348,
