@@ -422,6 +422,36 @@ export default function AdminPage() {
     }
   }
 
+  const [publishingAdditionalMerch,setPublishingAdditionalMerch] = useState(false);
+  async function publishAdditionalMerch() {
+    if(publishingAdditionalMerch)return;
+    if(!window.confirm("Publish the 11 additional styles and their 430 owner-approved retail prices? Shipping stays separate. This does NOT make a purchase or send any Printify orders."))return;
+    setPublishingAdditionalMerch(true);setCatalogError("");setCatalog("");
+    try{
+      const {data}=await supabase.auth.getSession();
+      if(!data.session?.access_token)throw new Error("Sign in with your owner account first.");
+      const response=await fetch("/api/admin/publish-additional-merch",{
+        method:"POST",headers:{
+          Authorization:`Bearer ${data.session.access_token}`,
+          "Content-Type":"application/json",
+        },
+        body:JSON.stringify({confirmed:true,expectedStyles:11,expectedVariants:430}),
+        cache:"no-store",
+      });
+      const result=await response.json();
+      if(!response.ok||result.success!==true)
+        throw new Error(result.error||"Additional merchandise publication could not be verified.");
+      setCatalog(
+        "PUBLISHED — 11 additional merchandise styles / 430 price-approved variants.\n"+
+        "Registered: "+result.registered+"; previously registered and activated: "+result.activatedExisting+".\n"+
+        "Checkout is available only while each exact supplier variant passes the live Printify cost, print size and shipping checks.\n"+
+        "No purchases, Printify orders or manufacturing authorizations were created."
+      );
+    }catch(err){
+      setCatalogError(err instanceof Error?err.message:"Publication failed.");
+    }finally{setPublishingAdditionalMerch(false);}
+  }
+
   const [customerShippingAuditLoading, setCustomerShippingAuditLoading] = useState(false);
   async function reviewCustomerPaidShipping() {
     setCustomerShippingAuditLoading(true);
@@ -1225,6 +1255,15 @@ export default function AdminPage() {
           </button>
           {remainingReviewProgress &&
             <p role="status" style={{fontSize:13,color:"#67535B"}}>{remainingReviewProgress}</p>}
+          <button type="button" style={{...buttonStyle,marginLeft:8}}
+            onClick={publishAdditionalMerch} disabled={publishingAdditionalMerch || catalogLoading}>
+            {publishingAdditionalMerch ? "Publishing 11 additional styles..." : "Publish 11 Price-Approved Styles (430 Variants)"}
+          </button>
+          <p style={{fontSize:13,color:"#67535B"}}>
+            Uses your approved retail prices with shipping separate. The current supplier
+            cost and minimum-margin checks still gate each live checkout.
+            No Printify orders or charges are created by publishing.
+          </p>
           <p style={{fontSize:13,color:"#67535B"}}>
             Checks existing Printify supplier costs and US shipping for 11 additional merchandise styles.
             No payment, database edits, or Printify orders.
