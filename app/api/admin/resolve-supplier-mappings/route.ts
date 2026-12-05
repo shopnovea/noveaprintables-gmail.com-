@@ -17,7 +17,7 @@ function unpack(data: Variants): Variant[] {
 }
 
 const definitions = [
-  { title: "Rectangle Photo Keyring", match: /key.?ring|key.?chain|key.?fob/i, limit: 8 },
+  { title: "Rectangle Photo Keyring", match: /key.?ring|key.?chain|key.?fob/i, limit: 4 },
   { title: "Cotton Canvas Tote", match: /tote/i, limit: 8 },
 ] as const;
 function rank(b: Blueprint, title: string): number {
@@ -74,16 +74,13 @@ export async function GET(request: Request) {
         providers = await printifyRequest<Provider[]>(`/catalog/blueprints/${blueprint.id}/print_providers.json`);
       } catch { errors++; continue; }
       // Stop before any request-heavy provider (max four per blueprint).
-      for (const provider of providers.slice(0,4)) {
+      for (const provider of providers.slice(0,3)) {
         checkedProviders++;
         const base = `/catalog/blueprints/${blueprint.id}/print_providers/${provider.id}/variants.json`;
         try {
-          const [available, all] = await Promise.all([
-            printifyRequest<Variants>(base),
-            printifyRequest<Variants>(base + "?show-out-of-stock=1"),
-          ]);
+          const available = await printifyRequest<Variants>(base);
           const stock = new Set(unpack(available).map(v => v.id));
-          const matching = unpack(all).filter(v => wanted.has(v.id));
+          const matching = unpack(available).filter(v => wanted.has(v.id));
           if (!matching.length) continue;
           const compatible = matching.filter(v => {
             const expected = wanted.get(v.id);
