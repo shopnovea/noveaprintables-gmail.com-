@@ -116,6 +116,30 @@ async function authorizedRequest(path: string) {
 export default function AdminPage() {
   const [health, setHealth] = useState<Health | null>(null);
 
+  const [productionAuditLoading,setProductionAuditLoading]=useState(false);
+  async function checkFullProductionReadiness(){
+    setProductionAuditLoading(true);setCatalogError("");setCatalogCopied(false);
+    try{
+      const data=await authorizedRequest("/api/admin/merch-production-readiness");
+      if(data.readOnly!==true||!Array.isArray(data.checks))
+        throw new Error("Unexpected production audit response.");
+      const report=[
+        data.goLiveReady?"READY FOR LIVE MERCHANDISE CHECKOUT":"NOT READY FOR LIVE MERCHANDISE CHECKOUT",
+        "Validated SKUs: "+data.approvedVariants+" variants across "+data.approvedStyles+" styles",
+        "",
+        ...data.checks.map((check:{name:string;ready:boolean;details:string})=>
+          (check.ready?"PASS":"BLOCKED")+" | "+check.name+" | "+check.details),
+        "",
+        "High-cost styles held: "+(data.heldStyles||[]).join(", "),
+        "Unpriced styles: "+(data.unpricedStyles||[]).join(", "),
+        "",
+        "Read-only; this action does not charge customers, publish products or start Printify production."
+      ].join("\n");
+      setCatalog(report);
+    }catch(error){
+      setCatalogError(error instanceof Error?error.message:"Readiness check unavailable.");
+    }finally{setProductionAuditLoading(false);}
+  }
   const [catalog, setCatalog] = useState<string>("");
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState("");
@@ -871,6 +895,12 @@ export default function AdminPage() {
           background: "#E0E6D9"
         }}>
           <h2>Order Management</h2>
+          <button type="button" style={{...buttonStyle,marginBottom:12}} onClick={checkFullProductionReadiness}
+            disabled={productionAuditLoading}>
+            {productionAuditLoading?"Checking production setup...":"Check Full Merchandise Production Readiness"}
+          </button>
+          <p style={{fontSize:13}}>Checks the live Stripe, database and merchandising safeguards. Does not activate payments or manufacture products.</p>
+          
 
           <div style={{
             display: "flex",
