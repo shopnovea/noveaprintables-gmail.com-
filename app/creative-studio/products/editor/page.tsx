@@ -1775,7 +1775,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
           <p className="note">Before taxes. {shippingPreview.disclaimer}</p>
         </div>}
         {shippingPreviewError && <p className="error" role="alert">{shippingPreviewError}</p>}
-        <p className="note">Shipping shown is an estimate for one US item. Checkout remains unavailable until production is verified.</p>
+        <p className="note">Shipping is an estimate for one US item. {canCheckout ? "Confirm your artwork above, then continue to secure checkout. Orders are reviewed before printing." : "Ordering is not currently available for this product option."}</p>
       </div>}
           {canCheckout ? <>
             {mousePadCheckout && <p className="note"><strong>$14.99 — Free US shipping</strong></p>}
