@@ -59,7 +59,7 @@ export async function GET(request:Request){
     const output=[];
     for(const style of selected){
       const rankedBlueprints=blueprints.map(b=>({...b,rank:ranked(b,style.title)}))
-        .filter(b=>b.rank>=10).sort((a,b)=>b.rank-a.rank||a.id-b.id).slice(0,4);
+        .filter(b=>b.rank>=10).sort((a,b)=>b.rank-a.rank||a.id-b.id).slice(0,3);
       const valid=[];
       let checked=0,errors=0;
       for(const bp of rankedBlueprints){
@@ -68,7 +68,7 @@ export async function GET(request:Request){
           providers=await printifyRequest<Provider[]>("/catalog/blueprints/"+bp.id+"/print_providers.json");
         }catch{errors++;continue;}
         if(!Array.isArray(providers)){errors++;continue;}
-        for(const provider of providers.slice(0,4)){
+        for(const provider of providers.slice(0,3)){
           checked++;
           try{
             const base="/catalog/blueprints/"+bp.id+"/print_providers/"+provider.id;
