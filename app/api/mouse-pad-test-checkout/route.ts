@@ -46,8 +46,7 @@ export async function POST(request: Request) {
       resolvedKeyPresent: Boolean(secretKey),
     });
 
-    const productType = "mouse-pad";
-    const config = KEEPSAKE_PRODUCTS[productType];
+
 
     const ownerEmail = process.env.KEEPSAKE_OWNER_EMAIL
       ?.trim()
@@ -136,6 +135,19 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json().catch(() => null);
+    const requestedType = body?.productType ?? "mouse-pad";
+    if (typeof requestedType !== "string" || !Object.prototype.hasOwnProperty.call(KEEPSAKE_PRODUCTS, requestedType)) {
+      return NextResponse.json({ error: "Unsupported product." }, { status: 409 });
+    }
+    const productType = requestedType as keyof typeof KEEPSAKE_PRODUCTS;
+    const config = KEEPSAKE_PRODUCTS[productType];
+    if (!config.enabled || (body?.variantId !== undefined && String(body.variantId) !== String(config.variantId)) || (body?.quantity !== undefined && body.quantity !== config.quantity)) {
+      return NextResponse.json({ error: "Product configuration is unavailable." }, { status: 409 });
+    }
+    // Other products remain blocked until verification and shipping support are complete.
+    if (requestedType !== "mouse-pad") {
+      return NextResponse.json({ error: "Product checkout is not yet verified." }, { status: 409 });
+    }
 
     const artworkId = body?.artworkId;
     const approvedArtworkHash = body?.artworkHash;
