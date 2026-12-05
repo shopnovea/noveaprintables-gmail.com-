@@ -189,6 +189,10 @@ export default function AdminPage() {
         lowestMarginCents: number | null;
         highestMarginCents: number | null;
         belowFiveDollarMarginCount: number;
+        historicCostsMatched: number;
+        provisionalMarginsCalculated: number;
+        lowestProvisionalMarginCents: number | null;
+        highestProvisionalMarginCents: number | null;
         blockers: string[];
       }) => [
         p.title,
@@ -197,9 +201,11 @@ export default function AdminPage() {
         `  Variants: ${p.inStockVariantsMatched}/${p.editorVariants} matched; US shipping: ${p.usShippingVariantsMatched}/${p.editorVariants}`,
         `  Manufacturing costs: ${p.manufacturingCostsMatched ?? 0}/${p.editorVariants}; margins calculable: ${p.marginsCalculated ?? 0}/${p.editorVariants}`,
         `  Indicative contribution margin: ${p.lowestMarginCents === null ? "pending supplier cost data" : `${(p.lowestMarginCents / 100).toFixed(2)}–${((p.highestMarginCents ?? p.lowestMarginCents) / 100).toFixed(2)}`} (before taxes/adjustments)`,
+        `  Historic cost coverage (planning only): ${p.historicCostsMatched ?? 0}/${p.editorVariants} variants`,
+        `  Provisional margin range: ${p.lowestProvisionalMarginCents == null ? "not available" : `${(p.lowestProvisionalMarginCents / 100).toFixed(2)}–${((p.highestProvisionalMarginCents ?? p.lowestProvisionalMarginCents) / 100).toFixed(2)}`} (${p.provisionalMarginsCalculated ?? 0} variants; not approved)`,
         `  Blockers: ${p.blockers.join("; ")}`
       ].join("\n")).join("\n\n");
-      setCatalog(`Checkout readiness audit — ${result.registered}/${result.total} draft styles registered\nExisting Printify shop templates inspected: ${result.scannedShopProducts ?? 0}${result.shopCostsWarning ? " (" + result.shopCostsWarning + ")" : ""}\n${result.marginAssumption ?? ""}\n\n${report}`);
+      setCatalog(`Checkout readiness audit — ${result.registered}/${result.total} draft styles registered\nExisting Printify shop templates inspected: ${result.scannedShopProducts ?? 0}${result.shopCostsWarning ? " (" + result.shopCostsWarning + ")" : ""}\n${result.marginAssumption ?? ""}\n${result.historicCostNote ?? ""}\n\n${report}`);
     } catch (err) {
       setCatalogError(err instanceof Error ? err.message : "Checkout audit failed.");
     } finally {
