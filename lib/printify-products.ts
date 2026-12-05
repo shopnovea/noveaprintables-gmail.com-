@@ -7,7 +7,7 @@ import {
 
 import {
   getFulfillmentMode,
-  KEEPSAKE_PRODUCTS,
+  getKeepsakeProduct,
 } from "./keepsake-config";
 
 type ProductRequest = {
@@ -57,19 +57,7 @@ export async function createPersonalizedProduct(
     throw new Error("Invalid order ID.");
   }
 
-  if (
-    !Object.prototype.hasOwnProperty.call(
-      KEEPSAKE_PRODUCTS,
-      request.productType
-    )
-  ) {
-    throw new Error("Unsupported product.");
-  }
-
-  const product =
-    KEEPSAKE_PRODUCTS[
-      request.productType as keyof typeof KEEPSAKE_PRODUCTS
-    ];
+  const product=getKeepsakeProduct(request.productType);
 
   if (!request.artworkId?.trim()) {
     throw new Error("Approved artwork is required.");
@@ -109,7 +97,7 @@ export async function createPersonalizedProduct(
 
         visible: false,
 
-        is_economy_shipping_enabled: true,
+        is_economy_shipping_enabled: product.shippingPreference === "cheapest",
 
         variants: [
           {
@@ -125,7 +113,7 @@ export async function createPersonalizedProduct(
 
             placeholders: [
               {
-                position: "front",
+                position: product.printPosition,
 
                 images: [
                   {
