@@ -166,16 +166,6 @@ export default function CreativeStudioPage() {
               {option.description}
             </p>
 
-            {option.title === "Create a Keepsake" && (
-              <span style={{
-                fontSize: 12,
-                fontWeight: 600,
-                marginBottom: 12
-              }}>
-                COMING SOON
-              </span>
-            )}
-
             <span style={{
               background: "#652C46",
               color: "#FFF7ED",
