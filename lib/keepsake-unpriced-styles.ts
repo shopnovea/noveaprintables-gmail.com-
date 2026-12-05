@@ -521,4 +521,8 @@ export const UNPRICED_STYLES = [
       }
     ]
   }
-] as const;
+] as ReadonlyArray<{
+  title:string;category:string;variants:ReadonlyArray<{
+    id:number;label:string;width:number;height:number;position:string
+  }>
+}>;
