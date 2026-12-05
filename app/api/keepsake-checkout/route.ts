@@ -10,7 +10,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  if (getKeepsakeMode() !== "test") {
+  const mode = getKeepsakeMode();
+  if (mode !== "test" && mode !== "live") {
     return NextResponse.json(
       { error: "Universal checkout is not open yet." },
       { status: 503 }
