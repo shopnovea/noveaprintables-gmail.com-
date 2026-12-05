@@ -207,8 +207,12 @@ export async function GET(request: Request) {
           order.product_type
         );
 
-        maxFulfillmentCostCents =
-          product.maxFulfillmentCostCents;
+        const merch = /^merch-[1-9][0-9]{1,8}$/.test(order.product_type);
+        const paidTotal = Number(order.amount_paid_cents);
+        const chargedShipping = Math.round(Number(order.shipping_amount) * 100);
+        maxFulfillmentCostCents = merch && Number.isSafeInteger(paidTotal)
+          ? Math.max(0,paidTotal-(Math.ceil(paidTotal*0.029)+30)-500)
+          : product.maxFulfillmentCostCents;
 
         productConfigurationValid =
           order.printify_blueprint_id ===
@@ -219,9 +223,13 @@ export async function GET(request: Request) {
             product.variantId &&
           order.quantity === product.quantity &&
           order.currency === product.currency &&
-          order.amount_paid_cents ===
-            product.priceCents +
-            product.shippingCents;
+          (merch
+            ? Number.isSafeInteger(paidTotal) &&
+              Number.isSafeInteger(chargedShipping) &&
+              chargedShipping >= 0 &&
+              order.item_price === product.priceCents / 100 &&
+              paidTotal === product.priceCents + chargedShipping
+            : paidTotal === product.priceCents + product.shippingCents);
 
       } catch {
         productConfigurationValid = false;
@@ -270,12 +278,23 @@ export async function GET(request: Request) {
         costsVerified = true;
 
         try {
-          verifyFulfillmentCost(
-            order.product_type,
-            productionCost,
-            shippingCost,
-            taxCost
-          );
+          const isMerch = /^merch-[1-9][0-9]{1,8}$/.test(order.product_type);
+          if (isMerch) {
+            // Customer-paid shipping must be counted in the actual paid
+            // budget, not the merchandise price-only configuration.
+            const totalPaid = Number(order.amount_paid_cents);
+            const fee = Math.ceil(totalPaid * 0.029) + 30;
+            if (!Number.isSafeInteger(totalPaid) ||
+                totalPaid - (productionCost + shippingCost + taxCost) - fee < 500)
+              throw new Error("Merchandise paid-order contribution is too low.");
+          } else {
+            verifyFulfillmentCost(
+              order.product_type,
+              productionCost,
+              shippingCost,
+              taxCost
+            );
+          }
 
           withinCostLimit = true;
 
