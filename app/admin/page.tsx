@@ -115,6 +115,50 @@ async function authorizedRequest(path: string) {
 
 export default function AdminPage() {
   const [health, setHealth] = useState<Health | null>(null);
+  const [liveMousePadAuditLoading, setLiveMousePadAuditLoading] = useState(false);
+  const [liveMousePadAudit, setLiveMousePadAudit] = useState("");
+  async function checkMorningMousePadPurchase() {
+    if (liveMousePadAuditLoading) return;
+    setLiveMousePadAuditLoading(true);
+    setLiveMousePadAudit("");
+    try {
+      const result = await authorizedRequest("/api/admin/review-live-mousepad-purchases");
+      if (result.readOnly !== true || !Array.isArray(result.results))
+        throw new Error("Unexpected live payment review result.");
+      const lines = result.results.map((item: {
+        sessionId: string; time: string; amountCents: number|null;
+        stripePaymentStatus: string; orderRecorded: boolean;
+        shippingRecorded: boolean; fulfillmentStatus: string|null;
+        supplierOrderCreated: boolean; requiresReview: boolean;
+      }) => [
+        new Date(item.time).toLocaleString("en-US", {dateStyle:"short",timeStyle:"short"}),
+        "Stripe " + (item.amountCents == null ? "unknown amount" :
+          "$" + (item.amountCents / 100).toFixed(2)),
+        "Payment " + item.stripePaymentStatus,
+        "NOVÉA order " + (item.orderRecorded ? "SAVED" : "NOT FOUND"),
+        "Shipping " + (item.shippingRecorded ? "SAVED" : "NOT FOUND"),
+        "Fulfillment " + (item.fulfillmentStatus ?? "not recorded"),
+        item.supplierOrderCreated ? "Supplier order exists" : "No supplier order recorded",
+        item.requiresReview ? "ACTION: PAID ORDER REQUIRES REVIEW" : ""
+      ].filter(Boolean).join(" | "));
+      setLiveMousePadAudit([
+        "LIVE MOUSE PAD PURCHASE REVIEW — READ ONLY",
+        "Recent Stripe sessions: " + result.matchingStripeSessions,
+        "Paid sessions requiring review: " + result.paidButNotRecorded,
+        result.incompleteScan ? "WARNING: Older sessions may be omitted" : "",
+        "",
+        ...(lines.length ? lines : ["No recent live mouse pad Stripe sessions found."]),
+        "",
+        "No new payment was collected, and no Printify order was created by this review."
+      ].filter(Boolean).join("\n"));
+    } catch (err) {
+      setLiveMousePadAudit(err instanceof Error ? err.message :
+        "Live Stripe purchase review is unavailable.");
+    } finally {
+      setLiveMousePadAuditLoading(false);
+    }
+  }
+
 
   const [productionAuditLoading,setProductionAuditLoading]=useState(false);
   async function checkFullProductionReadiness(){
@@ -958,6 +1002,24 @@ export default function AdminPage() {
 
         <h1>NOVÉA Management</h1>
         <p>Private owner dashboard</p>
+        <section style={panelStyle}>
+          <h2>Verify Your $14.99 Mouse Pad Purchase</h2>
+          <p>Compare recent live Stripe payments with NOVÉA's saved orders.
+             Read-only: no payments or Printify production.</p>
+          <button type="button" style={buttonStyle}
+            onClick={checkMorningMousePadPurchase}
+            disabled={liveMousePadAuditLoading}>
+            {liveMousePadAuditLoading ? "Checking live payments..." :
+              "Check My Live Mouse Pad Purchase"}
+          </button>
+          {liveMousePadAudit && (
+            <pre role="status" style={{
+              whiteSpace:"pre-wrap",overflowWrap:"anywhere",
+              fontFamily:"inherit",fontSize:13,lineHeight:1.6,marginTop:14
+            }}>{liveMousePadAudit}</pre>
+          )}
+        </section>
+
         {testCheckoutSession && (
           <section style={panelStyle}>
             <h2>Verify Your Stripe Test Checkout</h2>
