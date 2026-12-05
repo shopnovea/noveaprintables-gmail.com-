@@ -1,81 +1,120 @@
 import "server-only";
 import { after } from "next/server";
 
-/**
- * Owner-only notification of an actual newly-recorded, paid order.
- * Stripe can deliver the same event more than once: callers MUST schedule
- * this only after the first successful database insert, never on duplicates.
- *
- * Email is optional and cannot block order recording or the Stripe webhook.
- * Set RESEND_API_KEY after verifying noveaodelis.com as a sending domain.
- * The sender can be overridden by NOVEA_ORDER_ALERT_FROM and recipient by
- * NOVEA_ORDER_ALERT_TO. Both settings are server-only.
- */
-export function notifyOwnerOfNewOrder(input: {
+type PaidOrder = {
   orderId: string;
   productName: string;
   amountPaidCents: number;
+  customerEmail: string | null;
   isTest: boolean;
-}): void {
-  if (input.isTest ||
-      input.orderId.toLowerCase() === "d3d33981-90c9-4ac9-bd07-908f1b8bad5a" ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.orderId) ||
-      !Number.isSafeInteger(input.amountPaidCents) ||
-      input.amountPaidCents < 1) return;
+};
 
-  // Next.js 15.5's after() allows the webhook to acknowledge Stripe without
-  // waiting on an external email provider. Errors are logged, never thrown.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+
+/**
+ * Schedule independent owner/customer transactional messages only after a
+ * VERIFIED paid live order was newly and successfully recorded in NOVÉA.
+ *
+ * A repeated Stripe webhook must not call this function for an existing order.
+ * Resend idempotency keys provide a second duplicate-send safeguard.
+ *
+ * Outbound mail is optional: a missing service or delivery failure NEVER
+ * changes paid-order recording or starts Printify production.
+ */
+export function notifyPartiesOfNewOrder(order: PaidOrder): void {
+  if (order.isTest ||
+      order.orderId.toLowerCase() === "d3d33981-90c9-4ac9-bd07-908f1b8bad5a" ||
+      !UUID.test(order.orderId) ||
+      !Number.isSafeInteger(order.amountPaidCents) ||
+      order.amountPaidCents < 1) return;
+
   after(async () => {
     const apiKey = process.env.RESEND_API_KEY?.trim();
-    const to = process.env.NOVEA_ORDER_ALERT_TO?.trim()
-      || process.env.KEEPSAKE_OWNER_EMAIL?.trim();
-    const from = process.env.NOVEA_ORDER_ALERT_FROM?.trim()
-      || "NOVÉA Orders <orders@noveaodelis.com>";
-
-    if (!apiKey || !to) {
-      console.warn("NOVÉA new-order email not sent: notification service is not configured.");
+    if (!apiKey) {
+      console.warn("NOVÉA order emails not sent: RESEND_API_KEY is not configured.");
       return;
     }
 
-    const name = input.productName.slice(0, 120);
-    const total = "$" + (input.amountPaidCents / 100).toFixed(2);
-    const message = [
-      "NOVÉA — New paid order",
-      "",
-      "Product: " + name,
-      "Amount paid: " + total,
-      "Status: Paid — awaiting owner review and Printify production",
-      "Order ID: " + input.orderId,
-      "",
-      "Review the order and its approved artwork:",
-      "https://noveaodelis.com/admin",
-      "",
-      "This notification does not authorize Printify production."
-    ].join("\n");
+    const from = process.env.NOVEA_ORDER_ALERT_FROM?.trim()
+      || "NOVÉA ODELIS <orders@noveaodelis.com>";
+    const ownerEmail = process.env.NOVEA_ORDER_ALERT_TO?.trim()
+      || process.env.KEEPSAKE_OWNER_EMAIL?.trim();
+    const customerEmail = order.customerEmail?.trim();
+    const name = order.productName.replace(/[\r\n]/g, " ").slice(0, 120);
+    const total = "$" + (order.amountPaidCents / 100).toFixed(2);
 
-    try {
-      const response = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + apiKey,
-          "Content-Type": "application/json",
-          // Provider-side safeguard if the same invocation is retried.
-          "Idempotency-Key": "novea-paid-order/" + input.orderId
-        },
-        body: JSON.stringify({
-          from,
-          to: [to],
-          subject: "NOVÉA: New paid order — " + name,
-          text: message
-        }),
-        cache: "no-store",
-        signal: AbortSignal.timeout(10000)
-      });
-      if (!response.ok) {
-        console.error("NOVÉA order alert failed with email provider status", response.status);
+    async function send(to: string, audience: "owner" | "customer", subject: string, message: string) {
+      try {
+        const response = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + apiKey,
+            "Content-Type": "application/json",
+            "Idempotency-Key": "novea-" + audience + "-paid-" + order.orderId
+          },
+          body: JSON.stringify({ from, to: [to], subject, text: message }),
+          cache: "no-store",
+          signal: AbortSignal.timeout(10000)
+        });
+        if (!response.ok) {
+          console.error("NOVÉA " + audience + " order notification failed with provider status", response.status);
+        }
+      } catch {
+        console.error("NOVÉA " + audience + " order notification provider unavailable.");
       }
-    } catch {
-      console.error("NOVÉA order alert could not reach the configured email provider.");
     }
+
+    const pending: Promise<void>[] = [];
+
+    if (ownerEmail && EMAIL.test(ownerEmail)) {
+      pending.push(send(ownerEmail, "owner",
+        "NOVÉA: New paid order — " + name,
+        [
+          "NOVÉA — New paid order",
+          "",
+          "Product: " + name,
+          "Amount paid: " + total,
+          "Status: Paid — awaiting owner review and Printify production",
+          "Order ID: " + order.orderId,
+          "",
+          "Review the order and approved artwork:",
+          "https://noveaodelis.com/admin",
+          "",
+          "This email does not authorize production."
+        ].join("\n")
+      ));
+    } else {
+      console.warn("NOVÉA owner order notification email is not configured.");
+    }
+
+    if (customerEmail && EMAIL.test(customerEmail)) {
+      pending.push(send(customerEmail, "customer",
+        "NOVÉA ODELIS — Your order is confirmed",
+        [
+          "Thank you for your order from NOVÉA ODELIS!",
+          "",
+          "We received your payment and saved your approved design.",
+          "",
+          "Product: " + name,
+          "Total paid: " + total,
+          "Order reference: " + order.orderId,
+          "Order status: Paid — awaiting production",
+          "",
+          "Your personalized product will be reviewed before it is sent",
+          "for printing and shipping. This is an order confirmation,",
+          "not a shipping confirmation.",
+          "",
+          "You can view your order status after signing in:",
+          "https://noveaodelis.com/my-orders",
+          "",
+          "Thank you for creating with NOVÉA ODELIS!"
+        ].join("\n")
+      ));
+    } else {
+      console.warn("NOVÉA customer order confirmation address is unavailable.");
+    }
+
+    await Promise.allSettled(pending);
   });
 }
