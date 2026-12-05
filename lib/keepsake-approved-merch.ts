@@ -24,7 +24,7 @@ export type ApprovedMerchSku = {
 
 export function getApprovedMerchSku(title:string,variantId:number):ApprovedMerchSku|null {
   const proposal=KEEPSAKE_PROPOSED_RETAIL.find(p=>
-    p.title===title&&p.status==="suggested-draft-price");
+    p.title===title&&p.status==="approved-retail");
   const selected=proposal?.variants.find(v=>v.variantId===variantId);
   const editor=UNPRICED_STYLES.find(p=>p.title===title)?.variants.find(v=>v.id===variantId);
   const supplier=UNPRICED_SUPPLIER_CANDIDATES.find(p=>p.title===title);
@@ -57,7 +57,7 @@ export function getApprovedMerchSku(title:string,variantId:number):ApprovedMerch
 }
 
 export function getApprovedMerchCatalog():ApprovedMerchSku[] {
-  return KEEPSAKE_PROPOSED_RETAIL.filter(p=>p.status==="suggested-draft-price")
+  return KEEPSAKE_PROPOSED_RETAIL.filter(p=>p.status==="approved-retail")
     .flatMap(p=>p.variants.map(v=>getApprovedMerchSku(p.title,v.variantId)))
     .filter((v):v is ApprovedMerchSku=>v!==null);
 }
