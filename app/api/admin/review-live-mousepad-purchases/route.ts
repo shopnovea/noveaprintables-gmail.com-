@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
+import { createHash } from "node:crypto";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -60,7 +61,7 @@ export async function GET(request: Request) {
     const ids = recent.map(s => s.id);
     const { data: orders, error: orderError } = ids.length ?
       await db.from("orders").select(
-        "id,stripe_session_id,stripe_payment_intent_id,buyer_id,status,is_test,fulfillment_status,printify_order_id"
+        "id,stripe_session_id,stripe_payment_intent_id,buyer_id,status,is_test,fulfillment_status,printify_order_id,artwork_path,approved_artwork_hash,design_approved_at,print_width,print_height,product_type"
       ).in("stripe_session_id", ids) : { data: [], error: null };
     if (orderError) return reply({ error: "Live order lookup failed." }, 503);
     const orderList = orders ?? [];
@@ -70,13 +71,35 @@ export async function GET(request: Request) {
       { data: [], error: null };
     if (shippingError) return reply({ error: "Shipping record lookup failed." }, 503);
     const shipped = new Set((shippingRows ?? []).map(o => o.order_id));
-    const results = recent.map(s => {
+    const results = await Promise.all(recent.map(async s => {
       const found = orderList.filter(o => o.stripe_session_id === s.id);
       const saved = found.length === 1 ? found[0] : null;
       const orderValid = !!saved && saved.is_test === false &&
         saved.status === "paid" && saved.buyer_id === s.client_reference_id &&
         (typeof s.payment_intent === "string"
           ? saved.stripe_payment_intent_id === s.payment_intent : false);
+      // Verify the previously approved print file without making the owner
+      // download it or initiating any Printify operation.
+      let artworkVerified = false;
+      if (orderValid && saved?.product_type === "mouse-pad" &&
+          saved.design_approved_at && saved.artwork_path?.startsWith("live/mouse-pad/") &&
+          /^[0-9a-f]{64}$/.test(saved.approved_artwork_hash ?? "")) {
+        const { data: artwork, error: artworkError } = await db.storage
+          .from("customer-artwork").download(saved.artwork_path);
+        if (!artworkError && artwork) {
+          const bytes = Buffer.from(await artwork.arrayBuffer());
+          artworkVerified =
+            bytes.length >= 33 && bytes.length <= 4 * 1024 * 1024 &&
+            bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) &&
+            bytes.toString("ascii",12,16) === "IHDR" &&
+            bytes.readUInt32BE(16) === 2925 && bytes.readUInt32BE(20) === 2502 &&
+            saved.print_width === 2925 && saved.print_height === 2502 &&
+            createHash("sha256").update(bytes).digest("hex") === saved.approved_artwork_hash;
+        }
+      }
+      // A prior live verification purchase has a permanent fulfillment hold.
+      const excludedFromProduction =
+        orderValid && saved.id.toLowerCase() === "d3d33981-90c9-4ac9-bd07-908f1b8bad5a";
       return {
         sessionId: s.id,
         time: new Date(s.created * 1000).toISOString(),
@@ -86,12 +109,14 @@ export async function GET(request: Request) {
         stripeCheckoutStatus: s.status,
         orderRecorded: orderValid,
         orderId: orderValid ? saved.id : null,
+        artworkVerified,
+        excludedFromProduction,
         shippingRecorded: orderValid && shipped.has(saved.id),
         fulfillmentStatus: orderValid ? saved.fulfillment_status : null,
         supplierOrderCreated: orderValid ? !!saved.printify_order_id : false,
         requiresReview: s.payment_status === "paid" && (!orderValid || !shipped.has(saved?.id)),
       };
-    });
+    }));
     return reply({
       readOnly: true,
       lookbackHours: 72,
@@ -101,7 +126,7 @@ export async function GET(request: Request) {
       incompleteScan: hasMore && pages >= 5,
       results,
       noChargesOrOrdersCreated: true,
-      note: "Read-only audit of paid live Stripe checkouts against the NOVÉA database. A paid Stripe session without a saved order requires reconciliation before fulfillment."
+      note: "Read-only audit of paid live Stripe checkouts, order records, and SHA-256 print-file integrity. Does not authorize or submit Printify production."
     });
   } catch (err) {
     console.error("Read-only live purchase audit unavailable", err instanceof Error ? err.name : "error");
