@@ -1,5 +1,6 @@
 
 import "server-only";
+import { getApprovedMerchSku, getApprovedMerchCatalog } from "./keepsake-approved-merch";
 
 export type KeepsakeMode =
   | "disabled"
@@ -100,6 +101,39 @@ export type KeepsakeProductType =
 export function getKeepsakeProduct(
   productType: string
 ): KeepsakeProduct {
+
+  const skuId = /^merch-([1-9][0-9]{1,8})$/.exec(productType);
+  if (skuId) {
+    const variantId = Number(skuId[1]);
+    // Exactly one approved style must own the supplier variant.
+    // Never accept unpriced styles or a browser-provided price.
+    const matches = getApprovedMerchCatalog().filter(s => s.variantId === variantId);
+    const sku = matches.length === 1 ? getApprovedMerchSku(matches[0].title, variantId) : null;
+    if (!sku) throw new Error("Unsupported merchandise product.");
+    const processingFee = Math.round((sku.itemPriceCents + sku.estimatedShippingCents) * 0.029) + 30;
+    const maximumCost = sku.itemPriceCents + sku.estimatedShippingCents - processingFee - 500;
+    if (maximumCost < sku.productionCostCents + sku.estimatedShippingCents) {
+      throw new Error("Merchandise supplier costs require review.");
+    }
+    return {
+      name: "NOVÉA Personalized " + sku.title + " — " + sku.option,
+      productId: "",
+      blueprintId: sku.blueprintId,
+      providerId: sku.providerId,
+      variantId,
+      priceCents: sku.itemPriceCents,
+      shippingCents: sku.estimatedShippingCents,
+      currency: "usd",
+      printWidth: sku.printWidth,
+      printHeight: sku.printHeight,
+      quantity: 1,
+      approvalVersion: "1",
+      maxFulfillmentCostCents: maximumCost,
+      shippingPreference: "cheapest",
+      printPosition: sku.printPosition,
+      enabled: true,
+    };
+  }
 
   if (
     !Object.prototype.hasOwnProperty.call(
