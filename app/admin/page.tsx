@@ -242,7 +242,7 @@ export default function AdminPage() {
 
   const [templatesLoading, setTemplatesLoading] = useState(false);
   async function createInternalTemplates() {
-    if (!window.confirm("Create up to 11 NEW, UNPUBLISHED blank product templates in Printify (in small batches)? This will not create orders, publish products, charge customers, or start production.")) return;
+    if (!window.confirm("Create up to 11 UNPUBLISHED Printify product templates using a marked DO NOT PRINT placeholder image? No orders will be placed. This will not create orders, publish products, charge customers, or start production.")) return;
     setTemplatesLoading(true);
     setCatalogError("");
     setCatalog("");
@@ -592,7 +592,7 @@ export default function AdminPage() {
           <button style={{...buttonStyle, marginLeft: 8}} onClick={createInternalTemplates} disabled={templatesLoading || catalogLoading || supplierAuditLoading}>
             {templatesLoading ? "Creating unpublished templates..." : "Create Unpublished Printify Templates"}
           </button>
-          <p style={{fontSize:13,color:"#67535B"}}>Owner-only action: adds up to 11 internal, unpublished Printify templates in batches per confirmation. Confirms before creating. Does not place orders, activate checkout or enable manufacturing.</p>
+          <p style={{fontSize:13,color:"#67535B"}}>Owner-only action: adds up to 11 internal, unpublished Printify templates with clearly marked DO NOT PRINT placeholder artwork. Confirms before creating. Does not place orders, activate checkout or enable manufacturing.</p>
           <button style={{...buttonStyle, marginLeft: 8}} onClick={auditSupplierCheckout} disabled={supplierAuditLoading || catalogLoading}>
             {supplierAuditLoading ? "Auditing suppliers..." : "Audit Supplier Checkout"}
           </button>
