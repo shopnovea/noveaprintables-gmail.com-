@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { getApprovedMerchSku,getApprovedMerchCatalog } from "./keepsake-approved-merch";
 import { getKeepsakeProduct } from "./keepsake-config";
+import { notifyOwnerOfNewOrder } from "./owner-order-alert";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function reply(data:object,status=200){return NextResponse.json(data,{status,headers:{"Cache-Control":"no-store"}});}
@@ -150,5 +151,11 @@ export async function recordPaidMerchandise(
   console.error("Merchandise order recording failed:",insertError?.code??"invalid_order_id");
   return reply({error:"Merchandise payment requires manual order reconciliation."},503);
  }
+ if (!testMode) notifyOwnerOfNewOrder({
+  orderId,
+  productName: config.name,
+  amountPaidCents: expectedTotal,
+  isTest: false
+ });
  return reply({received:true,orderRecorded:true,orderId,fulfillmentEnabled:false});
 }
