@@ -110,8 +110,7 @@ export async function POST(request: Request) {
       );
       const newlyTrackable = Boolean(
         firstShipment?.tracking_number &&
-        !order.tracking_number &&
-        tracking.printify_status === "fulfilled"
+        !order.tracking_number
       );
 
       const allDelivered =
