@@ -217,6 +217,81 @@ export default function AdminPage() {
     }
   }
 
+  const [reviewingRemaining, setReviewingRemaining] = useState(false);
+  const [remainingReviewProgress, setRemainingReviewProgress] = useState("");
+  async function reviewRemainingWithoutPurchases() {
+    if (reviewingRemaining) return;
+    setReviewingRemaining(true);
+    setCatalogError("");
+    setRemainingReviewProgress("Reviewing remaining supplier options...");
+    try {
+      const summaries: string[] = [];
+      let variantsVerified = 0;
+      let allVariants = 0;
+      let stylesWithCompletePricing = 0;
+      for (let index = 0; index < 11; index++) {
+        let outcome: {
+          title?: string; totalStyles?: number; variantsChecked?: number;
+          variantsWithPriceProposals?: number; incompleteVariants?: number;
+          allVariantsReadyForOwnerPriceReview?: boolean; variants?: Array<{
+            variantId: number; option: string; proposedRetailCents: number | null;
+            productionCostCents: number | null; usShippingCents: number | null;
+            modeledContributionCents: number | null; eligibleForOwnerPriceReview: boolean;
+          }>
+        };
+        try {
+          outcome = await authorizedRequest("/api/admin/review-remaining-merch?styleIndex=" + index);
+          if (outcome.totalStyles !== 11 ||
+              !Array.isArray(outcome.variants) ||
+              outcome.variants.length !== outcome.variantsChecked)
+            throw new Error("Supplier returned incomplete data.");
+        } catch (error) {
+          summaries.push("NEEDS REVIEW | Style " + (index + 1) + " | " +
+            (error instanceof Error ? error.message : "Supplier check unavailable"));
+          setRemainingReviewProgress("Reviewed " + (index + 1) + " / 11 styles");
+          continue;
+        }
+        const prices = (outcome.variants ?? []).map(v => v.proposedRetailCents)
+          .filter((value): value is number => value !== null && Number.isSafeInteger(value));
+        const lowest = prices.length ? Math.min(...prices) : 0;
+        const highest = prices.length ? Math.max(...prices) : 0;
+        const complete = outcome.allVariantsReadyForOwnerPriceReview === true;
+        if (complete) stylesWithCompletePricing++;
+        variantsVerified += outcome.variantsWithPriceProposals ?? 0;
+        allVariants += outcome.variantsChecked ?? 0;
+        summaries.push((complete ? "READY FOR PRICE REVIEW" : "NEEDS SUPPLIER DATA") +
+          " | " + outcome.title +
+          " | " + outcome.variantsWithPriceProposals + "/" + outcome.variantsChecked +
+          " variants" + (prices.length ?
+            " | Indicative retail $" + (lowest / 100).toFixed(2) +
+            "–$" + (highest / 100).toFixed(2) : ""));
+        const missing = (outcome.variants ?? []).filter(v => !v.eligibleForOwnerPriceReview);
+        if (missing.length) summaries.push("  Missing: " +
+          missing.slice(0, 10).map(v => "#" + v.variantId).join(", ") +
+          (missing.length > 10 ? " (plus " + (missing.length - 10) + " others)" : ""));
+        setRemainingReviewProgress("Reviewed " + (index + 1) +
+          " / 11 styles; " + variantsVerified + " supplier variants verified so far.");
+      }
+      setCatalog([
+        "REMAINING MERCHANDISE — NO-PURCHASE SUPPLIER AUDIT",
+        "Fully verified styles: " + stylesWithCompletePricing + "/11",
+        "Variants with current costs and pricing proposals: " +
+          variantsVerified + "/" + allVariants + " checked",
+        "",
+        ...summaries,
+        "",
+        "Still no confirmed supplier mapping:",
+        "MDF Square Coaster; Ceramic Ornaments, 1-Side Print",
+        "",
+        "Prices above are planning proposals only. Nothing was published, charged, or sent to Printify."
+      ].join("\n"));
+    } catch (err) {
+      setCatalogError(err instanceof Error ? err.message : "Remaining supplier review failed.");
+    } finally {
+      setReviewingRemaining(false);
+    }
+  }
+
   const [activatingApprovedMerch, setActivatingApprovedMerch] = useState(false);
   async function activateApprovedMerch() {
     if (!window.confirm("Register and publish all 20 approved merchandise styles as ACTIVE now? This does not enable payments or start Printify production.")) return;
@@ -942,6 +1017,19 @@ export default function AdminPage() {
             {auditingSupplier ? "Checking supplier prices..." : "Verify All 50 Supplier Prices — No Purchases"}
           </button>
           {supplierAuditProgress && <p role="status" style={{fontSize:13,color:"#67535B"}}>{supplierAuditProgress}</p>}
+          <button type="button" style={{...buttonStyle, marginLeft: 8}}
+            onClick={reviewRemainingWithoutPurchases}
+            disabled={reviewingRemaining || auditingSupplier || catalogLoading}>
+            {reviewingRemaining ? "Reviewing remaining suppliers..." :
+              "Review Remaining Merchandise — No Purchases"}
+          </button>
+          {remainingReviewProgress &&
+            <p role="status" style={{fontSize:13,color:"#67535B"}}>{remainingReviewProgress}</p>}
+          <p style={{fontSize:13,color:"#67535B"}}>
+            Checks existing Printify supplier costs and US shipping for 11 additional merchandise styles.
+            No payment, database edits, or Printify orders.
+          </p>
+
 
           {catalogError && <p role="alert" style={{ color: "#A33" }}>{catalogError}</p>}
           {catalog && (
