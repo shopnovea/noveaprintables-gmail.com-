@@ -146,6 +146,37 @@ export default function AdminPage() {
   const [catalogError, setCatalogError] = useState("");
   const [catalogCopied, setCatalogCopied] = useState(false);
 
+  const [testCheckoutSession, setTestCheckoutSession] = useState("");
+  const [testVerifyLoading, setTestVerifyLoading] = useState(false);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("merch_test_session");
+    if (id && /^cs_test_[a-zA-Z0-9]{8,255}$/.test(id)) setTestCheckoutSession(id);
+  }, []);
+  async function verifyTestPayment() {
+    if (!testCheckoutSession || testVerifyLoading) return;
+    setTestVerifyLoading(true);setCatalogError("");
+    try {
+      const result = await authorizedRequest("/api/admin/merch-test-payment-status?session_id=" +
+        encodeURIComponent(testCheckoutSession));
+      if (result.testMode !== true) throw new Error("Not a Stripe test checkout.");
+      setCatalog([
+        "STRIPE TEST CHECKOUT — NO REAL CHARGE",
+        "Stripe test payment: " + (result.paymentPassed ? "PASS" : "NOT COMPLETE"),
+        "Signed webhook / test order recorded: " + (result.webhookRecorded ? "PASS" : "PENDING"),
+        "Shipping details saved: " + (result.shippingRecorded ? "PASS" : "PENDING"),
+        "",
+        result.fullyVerified ? "TEST COMPLETE — test payment and order storage verified" :
+          "NOT YET COMPLETE — do not enable live checkout",
+        "",
+        result.note ?? "",
+        "No Printify production was authorized."
+      ].join("\n"));
+    } catch (err) {
+      setCatalogError(err instanceof Error ? err.message : "Test verification unavailable.");
+    } finally {setTestVerifyLoading(false);}
+  }
+
+
   async function loadCatalog(discovery: boolean | "checkout-readiness" = false) {
     setCatalogLoading(true);
     setCatalogError("");
@@ -927,6 +958,17 @@ export default function AdminPage() {
 
         <h1>NOVÉA Management</h1>
         <p>Private owner dashboard</p>
+        {testCheckoutSession && (
+          <section style={panelStyle}>
+            <h2>Verify Your Stripe Test Checkout</h2>
+            <p>Test-card payments are simulated. No live charge or Printify order.</p>
+            <button type="button" style={buttonStyle} disabled={testVerifyLoading}
+              onClick={verifyTestPayment}>
+              {testVerifyLoading ? "Checking test payment..." :
+                "Verify Test Payment and Order Record"}
+            </button>
+          </section>
+        )}
 
         <section style={panelStyle}>
           <h2>Printify Connection</h2>
