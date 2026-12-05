@@ -267,7 +267,18 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const [message, setMessage] = useState("");
   const mousePadCheckout = product.id === "71923" && PRINT_WIDTH === 2925 && PRINT_HEIGHT === 2502;
   const [merchCheckoutEnabled, setMerchCheckoutEnabled] = useState(false);
-  useEffect(() => { if (mousePadCheckout) return; let live = true; fetch("/api/merchandise-checkout-status", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(d => { if (live) setMerchCheckoutEnabled(d?.enabled === true); }).catch(() => {}); return () => { live = false; }; }, [mousePadCheckout]);
+  useEffect(() => {
+    let live = true;
+    setMerchCheckoutEnabled(false);
+    if (mousePadCheckout) return () => { live = false; };
+    fetch("/api/merch-availability?variantId=" + encodeURIComponent(product.id), {
+      cache: "no-store"
+    }).then(r => r.ok ? r.json() : null).then(data => {
+      if (live) setMerchCheckoutEnabled(data?.available === true &&
+        data?.variantId === Number(product.id));
+    }).catch(() => { if (live) setMerchCheckoutEnabled(false); });
+    return () => { live = false; };
+  }, [product.id, mousePadCheckout]);
   const canCheckout = mousePadCheckout || (merchCheckoutEnabled && displayPrice !== undefined);
   const [testingCheckout, setTestingCheckout] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
