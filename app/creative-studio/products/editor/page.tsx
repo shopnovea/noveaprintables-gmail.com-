@@ -203,7 +203,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const PRINT_WIDTH=product.width, PRINT_HEIGHT=product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
   const productType="keepsake-"+product.id;
   const displayPrice = displayPrices[product.id];
-  const displayPriceText = product.id === "71923" && displayPrice !== undefined ? `${new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"}).format(displayPrice/100)} — Free US shipping` : displayPrice !== undefined ? `${new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"}).format(displayPrice/100)} + shipping · Design and save now` : "Coming Soon — Design and save your artwork now";
+  const displayPriceText = product.id === "71923" && displayPrice !== undefined ? `${new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"}).format(displayPrice/100)} — Free US shipping` : displayPrice !== undefined ? `${new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"}).format(displayPrice/100)} + shipping · Design and save now` : "Design and save your artwork";
   const [shippingPreview, setShippingPreview] = useState<{
     productName:string;variantId:number;itemPriceCents:number;
     estimatedShippingCents:number;estimatedTotalCents:number;
