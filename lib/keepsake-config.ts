@@ -110,7 +110,7 @@ export function getKeepsakeProduct(
     // Never accept unpriced styles or a browser-provided price.
     const matches = getApprovedMerchCatalog().filter(s => s.variantId === variantId);
     const sku = matches.length === 1 ? getApprovedMerchSku(matches[0].title, variantId) : null;
-    if (!sku) throw new Error("Unsupported merchandise product.");
+    if (sku) {
     const processingFee = Math.round((sku.itemPriceCents + sku.estimatedShippingCents) * 0.029) + 30;
     const maximumCost = sku.itemPriceCents + sku.estimatedShippingCents - processingFee - 500;
     if (maximumCost < sku.productionCostCents + sku.estimatedShippingCents) {
@@ -134,6 +134,7 @@ export function getKeepsakeProduct(
       printPosition: sku.printPosition,
       enabled: true,
     };
+    }
   }
 
   // An exact owner-approved additional merchandise variant. The product
