@@ -209,6 +209,33 @@ export default function AdminPage() {
     }
   }
 
+    async function showRemainingPriceProposals(){
+    setCatalogError("");setCatalogCopied(false);
+    try{
+      const result=await authorizedRequest("/api/admin/proposed-unpriced-retail");
+      if(!result.readOnly||!Array.isArray(result.styles)||result.styles.length!==20)
+        throw new Error("Unexpected draft price review response.");
+      const list=result.styles.map((style:{
+        title:string;status:string;variants:Array<{
+          option:string;productionCents:number;shippingCents:number;
+          proposedRetailCents:number;estimatedTotalCents:number;
+          contributionCents:number;shippingMethod:string
+        }>
+      })=>[
+        style.title+(style.status==="hold-for-cost-review"?" — HOLD FOR COST REVIEW":" — draft proposal"),
+        ...style.variants.map(v=>"  "+v.option+": item $"+(v.proposedRetailCents/100).toFixed(2)+
+          " + "+v.shippingMethod+" shipping $"+(v.shippingCents/100).toFixed(2)+
+          " = $"+(v.estimatedTotalCents/100).toFixed(2)+" before tax"+
+          "; supplier cost $"+(v.productionCents/100).toFixed(2)+
+          "; modeled contribution $"+(v.contributionCents/100).toFixed(2))
+      ].join("\n"));
+      setCatalog("PROPOSED merchandise prices — NOT approved or published\n"+
+        "20 styles / 50 variants. Five styles flagged for high cost.\n"+
+        "The calculations assume one US item and 2.9% + $0.30 processing fee; "+
+        "they exclude taxes, surcharges, returns and actual delivery changes.\n\n"+
+        list.join("\n\n"));
+    }catch(error){setCatalogError(error instanceof Error?error.message:"Could not review prices.");}
+  }
     const [costTemplatesLoading,setCostTemplatesLoading]=useState(false);
   const [costTemplatesOffset,setCostTemplatesOffset]=useState(0);
   const [costTemplatesResults,setCostTemplatesResults]=useState<string[]>([]);
@@ -821,6 +848,11 @@ export default function AdminPage() {
               "Prepare Unpublished Supplier Cost Templates"}
           </button>
           <p style={{fontSize:13,color:"#67535B"}}>Creates only hidden internal DO NOT PRINT templates to read supplier costs. Uses an internal $199.99 placeholder—not a selling price. No checkout or production.</p>
+          <button style={{...buttonStyle,marginLeft:8}} onClick={showRemainingPriceProposals}
+            disabled={costTemplatesLoading||catalogLoading}>
+            Review Suggested Retail Prices (20 Styles)
+          </button>
+          <p style={{fontSize:13,color:"#67535B"}}>Read-only draft selling price proposals, with five expensive styles flagged for owner review. Nothing is published.</p>
           <button style={{...buttonStyle, marginLeft: 8}} onClick={registerDraftProducts} disabled={registeringDrafts || catalogLoading}>
             {registeringDrafts ? "Registering drafts..." : "Register Remaining Products as Drafts"}
           </button>
