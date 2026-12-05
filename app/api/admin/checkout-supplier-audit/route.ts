@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { printifyRequest } from "../../../../lib/printify";
+import { getPrintifyConfig, printifyRequest } from "../../../../lib/printify";
 import { KEEPSAKE_PRODUCTS } from "../../../../lib/keepsake-config";
 import { KEEPSAKE_CHECKOUT_CANDIDATES } from "../../../../lib/keepsake-checkout-candidates";
 
@@ -15,6 +15,17 @@ type Variant = { id: number };
 type Profile = { variant_ids?: number[]; countries?: string[]; first_item?: {currency?: string; cost?: number} };
 type VariantsResponse = { variants?: Variant[] } | Variant[];
 type ShippingResponse = { profiles?: Profile[] };
+type ShopProduct = {
+  blueprint_id?: number;
+  print_provider_id?: number;
+  variants?: { id: number; cost?: number }[];
+};
+type ShopProductPage = {
+  data?: ShopProduct[];
+  current_page?: number;
+  last_page?: number;
+};
+
 
 function variantsOf(value: VariantsResponse): Variant[] {
   return Array.isArray(value) ? value : Array.isArray(value?.variants) ? value.variants : [];
@@ -113,6 +124,41 @@ export async function GET(request: Request) {
     }));
   }
 
+  // Printify's shop Product resource exposes fulfillment cost per variant.
+  // Its catalog variant endpoint does not. Read only existing shop templates:
+  // never create a Printify product, print image, or production order here.
+  const shopCosts = new Map<string, Set<number>>();
+  let scannedShopProducts = 0;
+  let shopCostsWarning: string | null = null;
+  try {
+    const { shopId } = getPrintifyConfig();
+    for (let page = 1; page <= 5; page++) {
+      const result = await printifyRequest<ShopProductPage>(
+        `/shops/${shopId}/products.json?page=${page}&limit=50`
+      );
+      if (!Array.isArray(result.data)) throw new Error("Invalid Printify shop product list");
+      scannedShopProducts += result.data.length;
+      for (const product of result.data) {
+        if (!Number.isSafeInteger(product.blueprint_id) ||
+            !Number.isSafeInteger(product.print_provider_id) ||
+            !Array.isArray(product.variants)) continue;
+        for (const v of product.variants) {
+          if (!Number.isSafeInteger(v.id) || !Number.isSafeInteger(v.cost) ||
+              (v.cost ?? 0) <= 0) continue;
+          const key = `${product.blueprint_id}:${product.print_provider_id}:${v.id}`;
+          const values = shopCosts.get(key) ?? new Set<number>();
+          values.add(v.cost as number);
+          shopCosts.set(key, values);
+        }
+      }
+      if (!Number.isSafeInteger(result.last_page) ||
+          page >= (result.last_page ?? 0)) break;
+      if (page === 5) shopCostsWarning = "Shop cost lookup reached its 5-page limit";
+    }
+  } catch {
+    shopCostsWarning = "Existing Printify shop product costs could not be read";
+  }
+
   const products = KEEPSAKE_CHECKOUT_CANDIDATES.map(c => {
     const row = rows.get(c.title);
     const key = c.blueprintId !== null && c.providerId !== null ? c.blueprintId + ":" + c.providerId : "";
@@ -124,6 +170,34 @@ export async function GET(request: Request) {
       p.first_item?.currency === "USD" && Number.isSafeInteger(p.first_item?.cost) && (p.first_item?.cost ?? 0) > 0);
     const usSupported = new Set(usa.flatMap(p => p.variant_ids ?? []));
     const shippingMatched = matchedIds.filter(id => usSupported.has(id)).length;
+    // For a variant to have an indicative margin, both supplier cost and
+    // US first-item shipping cost must be unique and available.
+    const usShipping = new Map<number, Set<number>>();
+    for (const profile of usa) {
+      const ship = profile.first_item?.cost;
+      if (!Number.isSafeInteger(ship) || ship === undefined || ship < 0) continue;
+      for (const id of profile.variant_ids ?? []) {
+        const values = usShipping.get(id) ?? new Set<number>();
+        values.add(ship);
+        usShipping.set(id, values);
+      }
+    }
+    let costVariantsMatched = 0;
+    const marginCents: number[] = [];
+    const marginsBelowFiveDollars: number[] = [];
+    for (const variant of c.variants) {
+      if (!inStock.has(variant.variantId)) continue;
+      const costValues = shopCosts.get(`${c.blueprintId}:${c.providerId}:${variant.variantId}`);
+      const shippingValues = usShipping.get(variant.variantId);
+      if (costValues?.size === 1) costVariantsMatched++;
+      if (costValues?.size !== 1 || shippingValues?.size !== 1) continue;
+      const productionCents = [...costValues][0];
+      const shipCents = [...shippingValues][0];
+      const assumedStripeFeeCents = Math.round(variant.priceCents * 0.029) + 30;
+      const contribution = variant.priceCents - productionCents - shipCents - assumedStripeFeeCents;
+      marginCents.push(contribution);
+      if (contribution < 500) marginsBelowFiveDollars.push(variant.variantId);
+    }
     const errors: string[] = [];
     if (!row) errors.push("Not registered");
     else if (row.status !== "draft") errors.push("Unexpected database status");
@@ -132,18 +206,32 @@ export async function GET(request: Request) {
     if (audit?.providerVerified && matchedIds.length !== c.variants.length) errors.push("Some editor variants missing from selected supplier");
     if (audit?.providerVerified && shippingMatched !== matchedIds.length) errors.push("US shipping incomplete or not verified");
     if (audit?.error && audit.providerVerified) errors.push(audit.error);
-    errors.push("Production costs not independently approved");
+    if (costVariantsMatched !== c.variants.length)
+      errors.push(`Manufacturing costs available for ${costVariantsMatched}/${c.variants.length} editor variants from existing shop products`);
+    if (marginCents.length !== c.variants.length)
+      errors.push("Complete production plus US shipping margin review still required");
+    if (marginsBelowFiveDollars.length)
+      errors.push(`${marginsBelowFiveDollars.length} variants below the provisional $5 margin target`);
+    errors.push("Manufacturing and shipping costs require final approval; taxes and surcharges excluded");
     errors.push("Checkout and payment verification not configured for this style");
     return {
       title:c.title, databaseId:row?.id ?? null, status:row?.status ?? "missing",
       blueprintId:c.blueprintId,providerId:c.providerId,providerName:audit?.providerName ?? null,
       editorVariants:c.variants.length,inStockVariantsMatched:matchedIds.length,
-      usShippingVariantsMatched:shippingMatched, blockers:errors,
+      usShippingVariantsMatched:shippingMatched,
+      manufacturingCostsMatched:costVariantsMatched,
+      marginsCalculated:marginCents.length,
+      lowestMarginCents:marginCents.length ? Math.min(...marginCents) : null,
+      highestMarginCents:marginCents.length ? Math.max(...marginCents) : null,
+      belowFiveDollarMarginCount:marginsBelowFiveDollars.length,
+      blockers:errors,
       readyForCheckout:false,
     };
   });
 
   return NextResponse.json({ readOnly:true, products, total:products.length,
     registered:products.filter(p => p.databaseId).length,
-    note:"No payments, supplier orders, production approvals, database writes, or checkout enablement are performed by this audit." }, { headers });
+    scannedShopProducts, shopCostsWarning,
+    marginAssumption:"Calculated from existing Printify shop template cost, first-item US catalog shipping, and assumed 2.9% + $0.30 card fee; excludes taxes, surcharges, refunds, and supplier price changes.",
+    note:"Read-only planning data. No payments, supplier orders, production approvals, database writes, or checkout enablement." }, { headers });
 }
