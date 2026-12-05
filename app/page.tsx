@@ -115,6 +115,12 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="keepsake-feature" aria-labelledby="keepsake-headline">
+        <h2 id="keepsake-headline">Turn Your Artwork Into <em>Personalized Gifts</em></h2>
+        <p>Upload a photo or create your own design, then make it into something special.</p>
+        <a href="/creative-studio/products" className="keepsake-link">Explore Personalized Gifts <span aria-hidden="true">→</span></a>
+      </section>
+
       <section className="shop-section" id="shop">
 
         <div className="product-grid">
@@ -747,6 +753,60 @@ export default function Home() {
         main#home footer .about { margin: 16px auto 12px; width: 100%; }
         main .studio-new { display: inline-block; background: #652C46; color: #FFFFFF; border-radius: 20px; padding: 2px 7px; font: bold .65rem/1.4 Arial, sans-serif; letter-spacing: .04em; vertical-align: middle; }
         main .studio-new-card { position: absolute; top: 8px; right: 8px; z-index: 1; }
+
+        /* A gentle, accessible pulse draws attention without rapid flashing. */
+        @keyframes noveaNewPulse {
+          0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 rgba(101, 44, 70, 0); }
+          50% { opacity: .62; transform: scale(1.07); box-shadow: 0 0 10px rgba(101, 44, 70, .32); }
+        }
+        main .studio-new { animation: noveaNewPulse 2s ease-in-out infinite; transform-origin: center; }
+        @media (prefers-reduced-motion: reduce) {
+          main .studio-new { animation: none; }
+        }
+
+        /* Compact homepage announcement, not another large product card. */
+        main .keepsake-feature {
+          padding: 12px 20px 10px;
+          max-width: 920px;
+          margin: 0 auto;
+          text-align: center;
+        }
+        main .keepsake-feature h2 {
+          font-family: Georgia, serif;
+          font-size: clamp(1.35rem, 3.1vw, 2rem);
+          line-height: 1.25;
+          margin: 0 0 4px;
+          font-weight: normal;
+          color: #492D35;
+        }
+        main .keepsake-feature h2 em { color: #652C46; }
+        main .keepsake-feature p {
+          margin: 0 auto 8px;
+          max-width: 660px;
+          font-size: 1rem;
+          line-height: 1.4;
+          color: #492D35;
+        }
+        main .keepsake-link {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          min-height: 44px;
+          padding: 9px 18px;
+          border-radius: 24px;
+          background: #652C46;
+          color: #FFF7ED;
+          font-size: .95rem;
+          font-weight: bold;
+          transition: background .2s ease, transform .2s ease;
+        }
+        main .keepsake-link:hover { background: #854260; transform: translateY(-1px); }
+        @media (max-width: 600px) {
+          main .keepsake-feature { padding: 12px 16px 8px; }
+          main .keepsake-feature p { font-size: .9rem; }
+          main .keepsake-link { width: 100%; max-width: 300px; }
+        }
         .header nav .account-sign-out { background: #EADBC8; color: #652C46; border: 0; border-radius: 30px; padding: 10px 18px; text-align: center; min-height: 44px; font: inherit; font-size: .875rem; letter-spacing: inherit; cursor: pointer; }
         .header nav .account-sign-out:hover { background: #DECBB3; }
         .header nav .account-sign-out:disabled { opacity: .6; cursor: wait; }
