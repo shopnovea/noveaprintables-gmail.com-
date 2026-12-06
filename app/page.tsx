@@ -8,6 +8,7 @@ const products = [
   { name: "Calendars", category: "Calendars", emoji: "📅", color: "#EADBC8", href: "/calendars" },
   { name: "Coloring Pages", category: "Coloring Pages", emoji: "🖍️", color: "#ADD4C6", href: "/coloring-pages" },
   { name: "Creative Studio", category: "Creative Studio", emoji: "🎨", color: "#EADCE5", href: "/creative-studio" },
+  { name: "Personalized Gifts", category: "Personalized Gifts", emoji: "🎁", color: "#F3DFCA", href: "/creative-studio/products" },
   { name: "Free Printables", category: "Free Printables", emoji: "🎁", color: "#BFD3E3", href: "/free-printables" },
 ];
 
@@ -94,6 +95,7 @@ export default function Home() {
           <a href="/calendars">CALENDARS</a>
           <a href="/coloring-pages">COLORING PAGES</a>
           <a href="/creative-studio">CREATIVE STUDIO <span className="studio-new">NEW</span></a>
+          <a href="/creative-studio/products">PERSONALIZED GIFTS</a>
           <a href="/pricing">PRICING</a>
           <a href="#about">ABOUT</a>
           <a href="/free-printables">FREE PRINTABLES</a>
@@ -109,9 +111,32 @@ export default function Home() {
       </header>
 
       <section className="keepsake-feature" aria-labelledby="keepsake-headline">
-        <h1 id="keepsake-headline">Turn Your Artwork Into <em>Personalized Gifts</em></h1>
-        <p>Color a design, upload a photo, or create your own artwork. Make it uniquely yours.</p>
-        <a href="/creative-studio/products" className="keepsake-link">Explore Personalized Gifts <span aria-hidden="true">→</span></a>
+        <span className="keepsake-kicker">CREATE SOMETHING PERSONAL</span>
+        <h1 id="keepsake-headline">Your Artwork. <em>Their Favorite Gift.</em></h1>
+        <p>Color online, upload a family photo or use a child's drawing. Creating is free — make it a personalized gift whenever you're ready.</p>
+        <div className="keepsake-choices">
+          <a href="/creative-studio/products" className="keepsake-link">Shop Personalized Gifts <span aria-hidden="true">→</span></a>
+          <a href="/creative-studio" className="keepsake-link keepsake-link-outline">Explore Free Creative Studio</a>
+        </div>
+        <div className="keepsake-examples" aria-label="Personalized gift ideas">
+          <a href="/creative-studio/products">
+            <img src="https://images.printify.com/66d81786ae1f0775ec0aef82" alt="T-shirt product example" loading="lazy" />
+            <span>T-Shirts</span>
+          </a>
+          <a href="/creative-studio/products">
+            <img src="https://images.printify.com/66d577f15dc25f4b0f00e7a5" alt="Jigsaw puzzle product example" loading="lazy" />
+            <span>Puzzles</span>
+          </a>
+          <a href="/creative-studio/products">
+            <img src="https://images.printify.com/66d6e0d0333cb662f000fa9c" alt="Christmas ornament product example" loading="lazy" />
+            <span>Ornaments</span>
+          </a>
+          <a href="/creative-studio/products">
+            <img src="https://images.printify.com/66cdad7e4535d849640e155b" alt="Tote bag product example" loading="lazy" />
+            <span>Tote Bags</span>
+          </a>
+        </div>
+        <p className="keepsake-samples-note">Illustrative supplier product examples — add your own artwork in the studio.</p>
       </section>
 
       <section className="shop-section" id="shop">
@@ -799,6 +824,24 @@ export default function Home() {
           main .keepsake-feature { padding: 12px 16px 8px; }
           main .keepsake-feature p { font-size: .9rem; }
           main .keepsake-link { width: 100%; max-width: 300px; }
+        }
+        /* Product-focused homepage hero: gift shopping and free creation stay distinct. */
+        main .keepsake-kicker { display: block; color: #652C46; font-size: .76rem; letter-spacing: .17em; font-weight: 800; margin-bottom: 10px; }
+        main .keepsake-feature h1 { font-size: clamp(1.75rem, 3.3vw, 2.65rem); margin: 0 0 11px; }
+        main .keepsake-feature { max-width: 1000px; padding: 32px 20px 12px; }
+        main .keepsake-feature p { max-width: 710px; margin-bottom: 17px; }
+        main .keepsake-choices { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+        main .keepsake-link-outline { color: #652C46; background: #FFFFFF; border: 1px solid #BA95A6; }
+        main .keepsake-link-outline:hover { background: #F5EDE3; color: #652C46; }
+        main .keepsake-examples { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; margin: 26px auto 0; max-width: 820px; }
+        main .keepsake-examples a { background: white; border: 1px solid #E6D5D1; border-radius: 14px; display: flex; flex-direction: column; align-items: center; padding: 10px 8px; color: #652C46; font-weight: 700; min-width: 0; }
+        main .keepsake-examples img { width: 100%; height: 132px; object-fit: contain; }
+        main .keepsake-examples span { margin-top: 5px; font-size: .87rem; }
+        main .keepsake-feature .keepsake-samples-note { color: #765E65; font-size: .75rem; margin: 9px auto 0; }
+        @media (max-width: 600px) {
+          main .keepsake-examples { grid-template-columns: repeat(2,minmax(0,1fr)); }
+          main .keepsake-examples img { height: 110px; }
+          main .keepsake-choices .keepsake-link { width: 100%; max-width: 330px; }
         }
         .header nav .account-sign-out { background: #EADBC8; color: #652C46; border: 0; border-radius: 30px; padding: 10px 18px; text-align: center; min-height: 44px; font: inherit; font-size: .875rem; letter-spacing: inherit; cursor: pointer; }
         .header nav .account-sign-out:hover { background: #DECBB3; }
