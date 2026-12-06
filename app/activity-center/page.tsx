@@ -575,10 +575,15 @@ export default function ActivityCenter() {
         <div className="basket-status" aria-live="polite" aria-atomic="true">
           <strong>{selected.length} of {bundleSize} selected</strong>
           <span>{bundle.label} · {money(bundle.price)}</span>
-          <span>{remaining === 0 ? (bundleSize === 20 ? "Maximum reached" : "Ready to buy or keep adding") : `Choose ${remaining} more`}</span>
+          <span>{remaining === 0 ? "Ready for checkout" : `Choose ${remaining} more`}</span>
         </div>
         <button type="button" aria-expanded={viewSelections} aria-controls="selection-panel" disabled={loading || (!selected.length && !viewSelections)} onClick={() => setViewSelections(!viewSelections)}>{viewSelections ? "Hide" : "View"} ({selected.length})</button>
-        <button type="button" disabled={!selected.length || loading} onClick={() => { setViewSelections(false); requestAnimationFrame(() => document.getElementById("basket")?.scrollIntoView({ block: "start" })); }}>Basket</button>
+        <button type="button" disabled={!selected.length || loading} onClick={() => { setViewSelections(false); requestAnimationFrame(() => document.getElementById("basket")?.scrollIntoView({ block: "start" })); }}>Review Basket</button>
+        {selected.length === bundleSize && (
+          <button type="button" className="quick-checkout" disabled={loading} onClick={handleCheckout}>
+            {loading ? "Opening checkout..." : `Checkout — ${money(bundle.price)} →`}
+          </button>
+        )}
         {viewSelections && <section id="selection-panel" className="selection-panel" aria-label="My selections">
           <div className="selection-heading"><strong>My Selections</strong><button type="button" onClick={() => setViewSelections(false)} aria-label="Close selections">✕</button></div>
           <div className="selection-modes">
@@ -745,7 +750,7 @@ export default function ActivityCenter() {
         >
           {loading
             ? "Opening checkout..."
-            : `Buy ${bundleSize} Pages — ${money(bundle.price)}`}
+            : `Checkout — ${money(bundle.price)}`}
         </button>
 
         {error && (
@@ -790,7 +795,10 @@ export default function ActivityCenter() {
         .bundle-picker .value-label { font-weight: bold; }
         .bundle-picker span, .bundle-picker strong, .collection-grid span, .collection-grid strong { display: block; }
         .shopping-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; padding: 6px; background: #652C46; color: #FFF7ED; border-radius: 10px; max-width: 720px; margin: 0 auto; font-size: .9rem; }
-        .shopping-bar button { background: #FFF7ED; color: #652C46; border: 0; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+        .shopping-bar button { background: #FFF7ED; color: #652C46; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; font-weight: 600; }
+        .shopping-bar .quick-checkout { background: #F7DDA7; color: #492D35; font-weight: 800; padding: 10px 16px; box-shadow: 0 2px 6px #00000026; }
+        .shopping-bar .quick-checkout:hover:not(:disabled) { background: #FFE9BC; }
+        .shopping-bar button:focus-visible { outline: 3px solid #F7DDA7; outline-offset: 2px; }
         .selection-panel { flex: 1 0 100%; box-sizing: border-box; min-width: 0; background: #FFF7ED; color: #492D35; border-radius: 8px; padding: 8px; text-align: left; }
         .selection-heading, .selection-modes, .selection-item { display: flex; align-items: center; gap: 8px; }
         .selection-heading { justify-content: space-between; color: #652C46; }
