@@ -1464,7 +1464,7 @@ export default function KeepsakeProducts(){
    <section aria-labelledby="more-gift-types">
      <h2 id="more-gift-types" style={{fontFamily:"Georgia, serif",color:"#652C46",fontSize:30,fontWeight:400,margin:"10px 0 20px"}}>More things to make your own</h2>
      <div className="keepsake-grid">
-       {categories.filter(c=>!expandedCategories.has(c)).map(c=><CategoryCard key={c} category={c}/>)}
+       {categories.filter(c=>!["Ornaments","Keychains","Magnets"].includes(c)).map(c=><CategoryCard key={c} category={c}/>)}
      </div>
    </section>
  </> : <>
