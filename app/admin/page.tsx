@@ -1101,6 +1101,35 @@ export default function AdminPage() {
 
         <h1>NOVÉA Management</h1>
         <p>Private owner dashboard</p>
+        <section style={panelStyle} aria-labelledby="live-orders-queue">
+          <h2 id="live-orders-queue">Live Sales &amp; Production Queue</h2>
+          <p>Customers can personalize configured merchandise and pay through Stripe. Paid orders are saved for <strong>manual Printify fulfillment</strong>—payment alone does not send an item into production.</p>
+          <button type="button" style={buttonStyle}
+            disabled={ordersLoading}
+            onClick={() => {
+              setFilter("live");
+              void loadOrders();
+              document.getElementById("order-management")?.scrollIntoView({behavior:"smooth",block:"start"});
+            }}>
+            {ordersLoading ? "Loading paid orders..." : "Open Paid Orders & Fulfillment"}
+          </button>
+          {ordersLoaded && (
+            <p role="status" style={{fontWeight:700,color:"#652C46",marginBottom:0}}>
+              {orders.filter(order=>!order.is_test && order.status==="paid" &&
+                !["submitted","shipped","delivered"].includes(order.fulfillment_status)).length}
+              {" "}paid live order(s) awaiting or requiring a manual fulfillment step.
+            </p>
+          )}
+          <p style={{fontSize:13,lineHeight:1.7,color:"#604F55"}}>
+            For each genuine paid order: review its artwork and shipping address; approve it;
+            transfer the artwork; create the Printify order on hold; review actual costs; then
+            explicitly authorize production. The final authorization can charge your Printify
+            payment method. Verification/test orders are never sent to production.
+          </p>
+          <a href="/creative-studio/products" style={{color:"#652C46",fontWeight:700}}>
+            View customer-facing products →
+          </a>
+        </section>
         <section style={panelStyle}>
           <h2>Verify Your $14.99 Mouse Pad Purchase</h2>
           <p>Compare recent live Stripe payments with NOVÉA's saved orders.

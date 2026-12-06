@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    const stripeKey = process.env.STRIPE_SECRET_KEY;
+    const stripeKey = process.env.STRIPE_SECRET_KEY?.trim();
 
     const owner = process.env.KEEPSAKE_OWNER_EMAIL
       ?.trim()
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
       !anonKey ||
       !serviceKey ||
       !owner ||
-      !stripeKey?.startsWith("sk_live_")
+      !(stripeKey?.startsWith("sk_live_") || stripeKey?.startsWith("rk_live_"))
     ) {
       return reply({
         error: "Production authorization is not configured."
