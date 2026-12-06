@@ -314,14 +314,19 @@ export default function MyDesigns() {
     <main className="my-designs">
       <div className="design-container">
 
-        <Link href="/creative-studio" className="back">
-          ← Back to Creative Studio
-        </Link>
+        <nav className="designs-topbar" aria-label="My Designs navigation">
+          <Link href="/" className="designs-logo">NOVÉA<span>.</span><small>ODELIS</small></Link>
+          <div className="designs-navlinks">
+            <Link href="/creative-studio">Creative Studio</Link>
+            <Link href="/creative-studio/products">Shop Gifts</Link>
+            <Link href="/my-designs" className="current" aria-current="page">My Designs</Link>
+          </div>
+        </nav>
 
-        <header>
-          <p className="brand">NOVÉA ODELIS</p>
-          <h1>My Designs</h1>
-          <p>Your creativity. Your collection. Your space.</p>
+        <header className="designs-hero">
+          <p className="brand">YOUR CREATIVE SPACE / NOVÉA ODELIS</p>
+          <h1>My Designs<span>.</span></h1>
+          <p>All your ideas, saved in one place. Come back, keep creating, and make something yours.</p>
         </header>
 
         {loading ? (
@@ -1141,6 +1146,198 @@ export default function MyDesigns() {
             margin-inline: auto;
           }
         }
+
+
+        /* Modern NOVÉA account and saved-artwork theme */
+        body:has(.my-designs) { margin: 0; background: #F8F9F7; }
+        .my-designs {
+          --ink: #172333;
+          --blue: #4B65F5;
+          --lime: #D9FC71;
+          --muted: #5C6978;
+          --line: #DFE5EB;
+          background: #F8F9F7;
+          color: var(--ink);
+          padding: 0 4% 100px;
+          min-height: 100vh;
+          font-family: Arial, Helvetica, sans-serif;
+          font-size: 16px;
+          line-height: 1.6;
+        }
+        .my-designs *, .my-designs *::before, .my-designs *::after { box-sizing: border-box; }
+        .my-designs .design-container { max-width: 1240px; }
+        .my-designs a { color: inherit; text-decoration: none; }
+        .my-designs .designs-topbar {
+          display: flex;
+          gap: 24px;
+          justify-content: space-between;
+          align-items: center;
+          flex-wrap: wrap;
+          padding: 24px 0;
+        }
+        .my-designs .designs-logo {
+          font-weight: 900;
+          font-size: 2.12rem;
+          letter-spacing: -.08em;
+          line-height: 1;
+          white-space: nowrap;
+        }
+        .my-designs .designs-logo span, .my-designs .designs-hero h1 span { color: var(--blue); }
+        .my-designs .designs-logo small { font-size: .5rem; letter-spacing: .2em; margin-left: 9px; }
+        .my-designs .designs-navlinks { display: flex; align-items: center; flex-wrap: wrap; gap: 15px 26px; font-size: .88rem; font-weight: 800; }
+        .my-designs .designs-navlinks a:hover { color: var(--blue); }
+        .my-designs .designs-navlinks a.current { border-bottom: 3px solid var(--blue); padding: 9px 0; }
+        .my-designs header.designs-hero {
+          background: #172333;
+          color: #fff;
+          text-align: left;
+          padding: clamp(35px, 5vw, 68px) clamp(25px, 5vw, 64px);
+          border-radius: 17px;
+          margin: 11px 0 35px;
+          position: relative;
+          isolation: isolate;
+          overflow: hidden;
+        }
+        .my-designs header.designs-hero::after {
+          content: "";
+          position: absolute;
+          height: 260px;
+          width: 260px;
+          border-radius: 50%;
+          border: 60px solid #4B65F5;
+          opacity: .28;
+          right: -110px;
+          top: -130px;
+          z-index: -1;
+        }
+        .my-designs header.designs-hero .brand {
+          font-size: .73rem;
+          letter-spacing: .17em;
+          font-weight: 900;
+          color: var(--lime);
+          margin: 0 0 14px;
+        }
+        .my-designs header.designs-hero h1 {
+          color: white;
+          font-size: clamp(2.75rem, 6vw, 5rem);
+          letter-spacing: -.07em;
+          line-height: 1.05;
+          font-weight: 900;
+          margin: 0 0 16px;
+        }
+        .my-designs header.designs-hero > p:last-child {
+          color: #D7E1EA;
+          margin: 0;
+          max-width: 650px;
+          line-height: 1.65;
+          font-size: 1.05rem;
+        }
+        .my-designs .account-card {
+          max-width: 480px;
+          border: 1px solid var(--line);
+          border-radius: 15px;
+          padding: 35px;
+          box-shadow: 0 16px 35px #1723330D;
+        }
+        .my-designs .account-card h2 {
+          letter-spacing: -.05em;
+          font-weight: 900;
+          font-size: clamp(1.55rem, 2.5vw, 2rem);
+        }
+        .my-designs .account-card > p { color: var(--muted); }
+        .my-designs .account-card label { font-size: .91rem; color: #354457; font-weight: 800; }
+        .my-designs .account-card input {
+          border: 1px solid #BECBD5;
+          border-radius: 9px;
+          background: #FBFCFE;
+          color: var(--ink);
+          min-height: 48px;
+        }
+        .my-designs .account-card input:focus { border-color: var(--blue); outline: 2px solid #4B65F539; }
+        .my-designs .password-toggle { color: var(--blue); }
+        .my-designs .primary {
+          background: var(--lime);
+          color: var(--ink);
+          border: 1px solid #C7E870;
+          border-radius: 10px;
+          font-weight: 900;
+          transition: filter .2s ease;
+        }
+        .my-designs .primary:hover { filter: brightness(.95); }
+        .my-designs .secondary {
+          color: var(--ink);
+          background: white;
+          border: 1px solid #BFCBD5;
+          font-weight: 800;
+        }
+        .my-designs .text-button { color: var(--blue); font-weight: 800; }
+        .my-designs .email-notice {
+          background: #EBF0FF;
+          border: 1px solid #C7D4F7;
+          border-radius: 10px;
+        }
+        .my-designs .account-bar {
+          background: #EBF0FF;
+          border: 1px solid #CBD6F7;
+          border-radius: 14px;
+          padding: 21px 25px;
+        }
+        .my-designs .account-bar strong { font-weight: 900; letter-spacing: -.02em; }
+        .my-designs .account-bar p { color: #52627A; }
+        .my-designs .section-heading { margin: 40px 0 24px; }
+        .my-designs .section-heading h2 {
+          letter-spacing: -.05em;
+          line-height: 1.15;
+          font-size: clamp(1.6rem, 3vw, 2.3rem);
+          font-weight: 900;
+        }
+        .my-designs .design-count, .my-designs .updated { color: var(--muted); }
+        .my-designs .design-card {
+          background: #fff;
+          border: 1px solid var(--line);
+          border-radius: 15px;
+          padding: 14px;
+          box-shadow: 0 10px 20px #17233308;
+          transition: transform .2s ease, border-color .2s ease;
+        }
+        .my-designs .design-card:hover { transform: translateY(-3px); border-color: #A8B7F8; }
+        .my-designs .design-preview { background: #F1F4F9; border-radius: 10px; }
+        .my-designs .design-details h3 { font-weight: 900; letter-spacing: -.03em; color: var(--ink); }
+        .my-designs .category { color: var(--blue); font-weight: 800; }
+        .my-designs .preview-icon { color: var(--blue); }
+        .my-designs .preview-empty { color: #637389; }
+        .my-designs .delete-button {
+          background: white;
+          border: 1px solid #CDD6DF;
+          color: #5E2C3A;
+          border-radius: 10px;
+          font-weight: 800;
+        }
+        .my-designs .delete-button:hover { background: #FFF0F0; }
+        .my-designs .empty {
+          border: 1px dashed #B2C1D1;
+          border-radius: 15px;
+          padding: 45px 20px;
+        }
+        .my-designs .empty h2 { letter-spacing: -.04em; }
+        .my-designs .message { background: #EBF0FF; border: 1px solid #CCD7F6; }
+        .my-designs button:focus-visible, .my-designs a:focus-visible {
+          outline: 3px solid var(--blue);
+          outline-offset: 4px;
+        }
+        @media (max-width: 640px) {
+          .my-designs { padding: 0 5% 75px; }
+          .my-designs .designs-topbar { padding: 18px 0; }
+          .my-designs .designs-logo { font-size: 1.88rem; }
+          .my-designs .designs-navlinks { width: 100%; gap: 10px 19px; font-size: .8rem; }
+          .my-designs header.designs-hero { padding: 34px 22px; margin: 10px 0 28px; }
+          .my-designs .account-card { padding: 24px; }
+          .my-designs .account-actions { width: 100%; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .my-designs .primary, .my-designs .design-card { transition: none!important; }
+        }
+
       `}</style>
     </main>
   );

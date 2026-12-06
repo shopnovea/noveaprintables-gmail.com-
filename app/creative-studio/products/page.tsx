@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import "./shop.css";
 type Product = {category:string;title:string;images:string[];description:string;options:string[]};
 const products: Product[] = [
   {
@@ -1335,29 +1336,66 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
    }).catch(()=>{if(active)setCanOrder(false);});
    return ()=>{active=false;};
  },[live,selectedVariantId]);
- return <article style={{background:"white",border:"1px solid #ded8d1",borderRadius:16,padding:18,minWidth:0,display:"flex",flexDirection:"column",flex:1,gap:12,fontSize:16}}>
- <div style={{height:230,width:"100%",position:"relative",background:"#f5f2ee",borderRadius:10,overflow:"hidden",display:"grid",placeItems:"center"}}>{images.length>0?<img src={images[photo]} alt={p.title+" supplier product example"} loading="lazy" style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"contain"}}/>:<span>{p.title}</span>}</div>
+ return <article className="ns-product-card">
+ <div className="ns-product-photo">{images.length>0?<img src={images[photo]} alt={p.title+" supplier product example"} loading="lazy"/>:<span>{p.title}</span>}</div>
 
- <div style={{minHeight:32,display:"flex",justifyContent:"center",gap:10,alignItems:"center",visibility:images.length>1?"visible":"hidden"}}><button type="button" aria-label="Previous supplier photo" onClick={()=>setPhoto(i=>(i+images.length-1)%images.length)}>‹</button><span style={{fontSize:16}}>Photo {photo+1} of {images.length}</span><button type="button" aria-label="Next supplier photo" onClick={()=>setPhoto(i=>(i+1)%images.length)}>›</button></div><div style={{minHeight:76}}>{stylePicker}</div><h3 style={{fontSize:20,margin:0,minHeight:48}}>{p.category==="Stickers"?"Personalized Stickers":p.title}</h3><p style={{fontSize:16,lineHeight:1.6,margin:0,minHeight:"4.8em",display:"-webkit-box",WebkitLineClamp:3,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{p.description}</p><details style={{fontSize:15,lineHeight:1.5}}><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p>{p.category==="T-Shirts"&&<p>Supplier examples may show other colors. Front artwork preview available; back artwork and sizing charts pending.</p>}</details>
- <p aria-live="polite" style={{fontSize:20,fontWeight:700,margin:0}}>{price!==null ? priceLabel(price) : "Price not set"}</p>
- <div style={{minHeight:130}}><VariantSelectors product={p} option={option} onChange={v=>{setOption(v);setPhoto(0);}} /></div>
- <div style={{marginTop:"auto",paddingTop:8,display:"flex",flexDirection:"column",minHeight:100,justifyContent:"flex-end"}}>{live?<><Link href="/creative-studio/products/mouse-pad" style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Personalize</Link><p style={{textAlign:"center",fontSize:14}}>$14.99 · Free US shipping</p></>:<><Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`} style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Personalize</Link><p style={{textAlign:"center",fontSize:14}}>{canOrder?"Personalize and approve your design to order":"Design now · Save your artwork"}</p>{!canOrder&&<p style={{textAlign:"center",fontSize:13,color:"#666",marginTop:0}}>Checkout currently unavailable</p>}</>}</div>
+ <div className="ns-product-photos" style={{visibility:images.length>1?"visible":"hidden"}}><button type="button" aria-label="Previous supplier photo" onClick={()=>setPhoto(i=>(i+images.length-1)%images.length)}>‹</button><span>Photo {photo+1} of {images.length}</span><button type="button" aria-label="Next supplier photo" onClick={()=>setPhoto(i=>(i+1)%images.length)}>›</button></div><div className="ns-style-picker">{stylePicker}</div><h3 className="ns-product-title">{p.category==="Stickers"?"Personalized Stickers":p.title}</h3><p className="ns-product-description">{p.description}</p><details className="ns-product-details"><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p>{p.category==="T-Shirts"&&<p>Supplier examples may show other colors. Front artwork preview available; back artwork and sizing charts pending.</p>}</details>
+ <p aria-live="polite" className="ns-price">{price!==null ? priceLabel(price) : "Price not set"}</p>
+ <div className="ns-variant-box"><VariantSelectors product={p} option={option} onChange={v=>{setOption(v);setPhoto(0);}} /></div>
+ <div className="ns-product-bottom">{live?<><Link href="/creative-studio/products/mouse-pad" className="ns-product-cta">Personalize</Link><p>$14.99 · Free US shipping</p></>:<><Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`} className="ns-product-cta">Personalize</Link><p>{canOrder?"Personalize and approve your design to order":"Design now · Save your artwork"}</p>{!canOrder&&<p className="ns-unavailable">Checkout currently unavailable</p>}</>}</div>
  </article>;
 }
 function CategoryCard({category}:{category:string}) {
  const styles=publishedProducts.filter(p=>p.category===category);
  const [selected,setSelected]=useState(0);
  const p=styles[selected];
- return <div style={{display:"flex",flexDirection:"column",minWidth:0,gap:8,height:"100%"}}><h2 style={{fontSize:26,margin:"0 0 4px"}}>{category}</h2><ProductCard key={category+":"+selected} product={p} stylePicker={styles.length>1?<label style={{fontSize:16,fontWeight:600}}>Choose a style<select value={selected} onChange={e=>setSelected(Number(e.target.value))} style={{display:"block",width:"100%",marginTop:6,fontSize:16,padding:10,border:"1px solid #bbb",borderRadius:8,background:"white",color:"#333"}}>{styles.map((item,i)=><option key={i} value={i}>{item.title}</option>)}</select></label>:null}/></div>;
+ return <div className="ns-category-card"><h2 className="ns-category-title">{category}</h2><ProductCard key={category+":"+selected} product={p} stylePicker={styles.length>1?<label style={{fontSize:16,fontWeight:600}}>Choose a style<select value={selected} onChange={e=>setSelected(Number(e.target.value))} style={{display:"block",width:"100%",marginTop:6,fontSize:16,padding:10,border:"1px solid #bbb",borderRadius:8,background:"white",color:"#333"}}>{styles.map((item,i)=><option key={i} value={i}>{item.title}</option>)}</select></label>:null}/></div>;
 }
-export default function KeepsakeProducts(){
+export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
- return <main style={{maxWidth:1200,margin:"0 auto",padding:"28px 18px 60px",color:"#333"}}>
- <Link href="/creative-studio">← Back to Creative Studio</Link>
- <header style={{textAlign:"center",padding:"32px 12px",background:"#EEE5D8",borderRadius:16,margin:"20px 0"}}><h1 style={{fontSize:36,margin:"0 0 12px"}}>Create a Keepsake</h1><p>Choose a product. Make it yours.</p><p>Physical merchandise is priced separately from shipping. US shipping is shown before payment for eligible products. The currently available mouse pad retains free US shipping.</p></header>
- <nav aria-label="Product categories" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:8,marginBottom:28}}>{["All",...categories].map(c=><button key={c} onClick={()=>setCategory(c)} aria-pressed={category===c} style={{fontSize:16,padding:"10px 15px",border:"1px solid #a8b5bd",borderRadius:24,background:category===c?"#BFD3E3":"white",color:"#333",cursor:"pointer"}}>{c}</button>)}</nav>
- <p style={{fontSize:15,color:"#666"}}>Choose a style to view its supplier photographs. Photos are examples and may not show the exact selected size, shape or finish.</p>
- <div className="keepsake-grid" style={{marginTop:24}}>{categories.filter(c=>category==="All"||category===c).map(c=><CategoryCard key={c} category={c}/>)}</div>
- <style jsx>{` .keepsake-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; align-items:stretch; grid-auto-rows:1fr; } @media(max-width:900px){.keepsake-grid{grid-template-columns:repeat(2,minmax(0,1fr));}} @media(max-width:580px){.keepsake-grid{grid-template-columns:minmax(0,1fr);}} `}</style>
+ return <main className="nov-shop">
+  <header className="nov-shop-bar">
+    <Link href="/" className="nov-shop-logo">NOVÉA<span>.</span><small>ODELIS</small></Link>
+    <nav className="nov-shop-links" aria-label="Shop navigation">
+      <Link href="/creative-studio">Creative Studio</Link>
+      <Link href="/creative-studio/products" className="current" aria-current="page">Shop Gifts</Link>
+      <Link href="/my-designs">My Designs</Link>
+    </nav>
+  </header>
+  <section className="nov-shop-hero">
+    <div className="nov-shop-hero-inner">
+      <div>
+        <p className="nov-shop-kicker">NOVÉA ODELIS / PERSONALIZED GIFTS</p>
+        <h1>Make it personal.<br /><em>Make it yours.</em></h1>
+        <p className="nov-shop-hero-text">
+          Turn a photo, a child's artwork, or your own design into a thoughtful gift.
+          Explore products, choose your style, and make it unique.
+        </p>
+      </div>
+      <Link href="/creative-studio" className="nov-shop-free-link">Create for Free <span aria-hidden="true">↗</span></Link>
+    </div>
+  </section>
+  <div className="nov-shop-content">
+    <p className="nov-shop-section-overline">EXPLORE THE COLLECTION</p>
+    <h2 className="nov-shop-section-heading">Find your next favorite.</h2>
+    <p className="nov-shop-description">
+      Choose a product category, pick a style, and begin personalizing.
+      Shipping and product availability are checked before eligible purchases.
+      Artwork creation is free; physical merchandise costs extra.
+    </p>
+    <nav aria-label="Product categories" className="nov-shop-filter">
+      {["All",...categories].map(c=><button type="button" key={c} onClick={()=>setCategory(c)} aria-pressed={category===c}>{c}</button>)}
+    </nav>
+    <p className="nov-shop-info">Photos are supplier examples and may not reflect the exact selected size, shape, or finish.</p>
+    <div className="keepsake-grid">
+      {categories.filter(c=>category==="All"||category===c).map(c=><CategoryCard key={c} category={c}/>)}
+    </div>
+  </div>
+  <footer className="nov-shop-footer">
+    <div className="nov-shop-footer-inner">
+      <div><strong>NOVÉA ODELIS</strong><p>Imagine it. Create it. Make it yours.</p></div>
+      <Link href="/creative-studio">Back to Creative Studio ↗</Link>
+    </div>
+  </footer>
  </main>;
 }
