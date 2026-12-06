@@ -29,6 +29,7 @@ type Order = {
   tracking_url: string | null;
   shipping_carrier: string | null;
   created_at: string | null;
+  stripe_session_id: string | null;
 };
 
 export default function MyOrders() {
@@ -37,6 +38,16 @@ export default function MyOrders() {
   const [loading, setLoading] = useState(true);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [error, setError] = useState("");
+  const [checkoutSessionId, setCheckoutSessionId] = useState("");
+  const [refreshAttempt, setRefreshAttempt] = useState(0);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("checkout") === "success") {
+      const sessionId = params.get("session_id") || "";
+      if (/^cs_(?:live|test)_[A-Za-z0-9]{8,240}$/.test(sessionId)) setCheckoutSessionId(sessionId);
+    }
+  }, []);
 
   useEffect(() => {
     const { data: { subscription } } =
@@ -79,7 +90,8 @@ export default function MyOrders() {
             tracking_number,
             tracking_url,
             shipping_carrier,
-            created_at
+            created_at,
+            stripe_session_id
           `)
           .eq("buyer_id", user!.id)
           .eq("is_test", false)
@@ -107,7 +119,17 @@ export default function MyOrders() {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, refreshAttempt]);
+
+  const checkoutOrderRecorded = checkoutSessionId.length > 0 &&
+    orders.some(order => order.stripe_session_id === checkoutSessionId);
+
+  useEffect(() => {
+    if (!checkoutSessionId || !user || loading || ordersLoading || error ||
+        checkoutOrderRecorded || refreshAttempt >= 6) return;
+    const timer = window.setTimeout(() => setRefreshAttempt(attempt => attempt + 1), 5000);
+    return () => window.clearTimeout(timer);
+  }, [checkoutSessionId, user, loading, ordersLoading, error, checkoutOrderRecorded, refreshAttempt]);
 
   function money(amount: number) {
     return new Intl.NumberFormat("en-US", {
@@ -218,6 +240,37 @@ export default function MyOrders() {
 
         </header>
 
+        {checkoutSessionId && (
+          <section role="status" aria-live="polite" style={{
+            background:"#F5EDE3",border:"1px solid #DCC9B3",
+            borderRadius:14,padding:"18px 22px",marginBottom:22,textAlign:"center"
+          }}>
+            <h2 style={{fontSize:23,color:"#652C46",margin:"0 0 8px"}}>
+              {checkoutOrderRecorded ? "Your order is recorded!" : "Checking your order confirmation"}
+            </h2>
+            <p style={{margin:"0 0 12px"}}>
+              {checkoutOrderRecorded
+                ? "Your payment and order were recorded. Personalized merchandise is reviewed before production."
+                : "You returned from Stripe. If your payment completed, your order should appear here after confirmation."}
+            </p>
+            {!checkoutOrderRecorded && (
+              <>
+                <button type="button" onClick={() => setRefreshAttempt(count => count + 1)}
+                  disabled={loading || ordersLoading}
+                  style={{background:"#652C46",color:"white",border:0,borderRadius:24,
+                    padding:"11px 20px",fontWeight:700,cursor:"pointer"}}>
+                  {ordersLoading ? "Checking..." : "Refresh Order Status"}
+                </button>
+                <p style={{fontSize:14,margin:"12px 0 0"}}>
+                  {refreshAttempt >= 6
+                    ? "Still not showing? Please contact NOVÉA with your Stripe receipt. Do not pay again."
+                    : "No need to pay again while the order is being confirmed."}
+                </p>
+              </>
+            )}
+          </section>
+        )}
+
         {loading ? (
           <p className="center">
             Loading your account...
@@ -324,7 +377,7 @@ export default function MyOrders() {
 
                 <div className="large-icon">📦</div>
 
-                <h2>No Orders Yet</h2>
+                <h2>{checkoutSessionId && !checkoutOrderRecorded ? "Order confirmation pending" : "No Orders Yet"}</h2>
 
                 <p>
                   Your future purchases will appear here.
