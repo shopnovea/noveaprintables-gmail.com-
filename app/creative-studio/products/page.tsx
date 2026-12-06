@@ -1397,6 +1397,79 @@ function FeaturedGiftCard({product}:{product:Product}) {
   );
 }
 
+/** Supplier-confirmed ornament styles offered as inquiries until retail registration is complete.
+ * Do not add these to variantIds, approved allowlists, or payment flows without an exact SKU audit.
+ */
+const additionalOrnaments = [
+  {
+    name:"Crystal Glass Ornament — Laser Engraved",
+    subtitle:"Engraved crystal · Round or heart",
+    description:"Clear faceted crystal with a permanent, frosted engraving. Best for names, dates and simple monochrome artwork—not full-color printing.",
+    photo:"https://images.printify.com/api/catalog/6a05ddcf9d130728a60e32b4?s=520",
+    source:"https://printify.com/app/products/2671/generic-brand/crystal-glass-ornaments-engraving",
+    blueprintId:2671
+  },
+  {
+    name:"Pewter Snowflake Photo Ornament",
+    subtitle:"Silver-tone snowflake · Photo insert",
+    description:"A distinctive snowflake shape with a circular print area. Personalize with a photo, name or holiday artwork.",
+    photo:"https://images.printify.com/api/catalog/66f4fb317a0f7a1aac0a3382?s=520",
+    source:"https://printify.com/app/products/530/generic-brand/pewter-snowflake-ornament",
+    blueprintId:530
+  },
+  {
+    name:"Classic Christmas Ball Ornament",
+    subtitle:"Glossy ceramic · Gold ribbon",
+    description:"A traditional Christmas ball with a personalized printed insert and festive detail on the back.",
+    photo:"https://images.printify.com/api/catalog/66d707469138a291110a81c2?s=520",
+    source:"https://printify.com/app/products/681/generic-brand/christmas-ball-ornament",
+    blueprintId:681
+  },
+  {
+    name:"Personalized Christmas Sled Ornament",
+    subtitle:"Wood-look sled · Red runners",
+    description:"A little sled with red metal runners, a custom printed panel and a twine hanger. A memorable family gift.",
+    photo:"https://images.printify.com/api/catalog/66c461f6c8fe28208306d8d3?s=520",
+    source:"https://printify.com/app/products/1469/generic-brand/sled-ornaments",
+    blueprintId:1469
+  }
+] as const;
+
+function MoreOrnamentsSection() {
+  return <section className="ornament-requests" aria-labelledby="more-ornament-options">
+    <p className="ornament-requests-eyebrow">MORE ORNAMENT OPTIONS</p>
+    <h2 id="more-ornament-options">Four more ways to make Christmas personal</h2>
+    <p className="ornament-requests-intro">
+      Explore these extra ornament styles from our print-on-demand supplier. They are available
+      to ask about, but NOVÉA's automatic ordering for these four styles is not enabled until
+      exact product options, pricing, artwork requirements and shipping are verified.
+    </p>
+    <div className="ornament-requests-grid">
+      {additionalOrnaments.map(item => (
+        <article key={item.blueprintId} className="ornament-request-card">
+          <div className="ornament-request-photo">
+            <img src={item.photo} alt={item.name+" supplier sample, before personalization"} loading="lazy" />
+          </div>
+          <span className="ornament-request-label">{item.subtitle}</span>
+          <h3>{item.name}</h3>
+          <p>{item.description}</p>
+          <a
+            className="ornament-request-contact"
+            href={"mailto:noveaprintables@gmail.com?subject="+encodeURIComponent("NOVÉA ornament inquiry: "+item.name)
+              +"&body="+encodeURIComponent("Hello NOVÉA, I'm interested in the "+item.name+". Please let me know the available personalization options, price and shipping.")}
+          >
+            Ask About This Ornament
+          </a>
+          <a className="ornament-request-detail" href={item.source} target="_blank" rel="noopener noreferrer">
+            View supplier details ↗
+          </a>
+        </article>
+      ))}
+    </div>
+    <p className="ornament-requests-note">Supplier photos show unpersonalized examples. No price or checkout is offered for these four styles yet.</p>
+  </section>;
+}
+
 export default function KeepsakeProducts(){
  const [category,setCategory]=useState("All");
  const byCategory = publishedProducts.filter(p => p.category === category);
@@ -1435,6 +1508,7 @@ export default function KeepsakeProducts(){
        <button type="button" onClick={()=>selectCategory("Magnets")}>See all magnets →</button>
      </div>
    </section>
+   <MoreOrnamentsSection />
    <section aria-labelledby="discover-more-gifts" style={{margin:"16px 0 48px"}}>
      <p style={{fontSize:13,letterSpacing:"0.1em",fontWeight:800,color:"#80546B",margin:"0 0 8px"}}>MORE TO PERSONALIZE</p>
      <h2 id="discover-more-gifts" style={{fontFamily:"Georgia, serif",fontSize:"clamp(26px,3vw,36px)",fontWeight:400,color:"#652C46",margin:"0 0 10px"}}>
@@ -1472,6 +1546,7 @@ export default function KeepsakeProducts(){
    <p style={{color:"#604F55",lineHeight:1.6,margin:"0 0 24px"}}>
      Explore each personalized style separately. Choose options to view the design workspace. Checkout is shown only when the supplier and pricing checks pass.
    </p>
+   {category==="Ornaments" && <MoreOrnamentsSection />}
    <div className="keepsake-grid">
      {expandedCategories.has(category)
        ? byCategory.map(product=><FeaturedGiftCard key={product.title} product={product}/>)
@@ -1482,7 +1557,7 @@ export default function KeepsakeProducts(){
    </div>
  </>}
  <p style={{fontSize:13,color:"#666",marginTop:24}}>Product photographs come from suppliers and may not show the exact selected size, shape or finish. Purchasing remains subject to supplier availability and checkout checks.</p>
- <style>{'.keepsake-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; align-items:stretch; grid-auto-rows:1fr; } .gift-discovery-links { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:23px 0 48px; } .gift-discovery-links button { padding:11px 18px; border:1px solid #BF9DAE; border-radius:24px; color:#652C46; font-size:15px; font-weight:700; background:white; cursor:pointer; min-height:44px; } .gift-discovery-links button:hover { background:#EADCE5; } .gift-discovery-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;} .gift-discovery-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;border:1px solid #E8DAC6;border-radius:14px;padding:12px;background:#fff;color:#492D35;min-width:0;cursor:pointer;font-family:inherit;box-shadow:0 4px 13px #652C460A;} .gift-discovery-card:hover{border-color:#B992A3;box-shadow:0 8px 20px #652C4616;} .gift-discovery-card:focus-visible{outline:3px solid #80546B;outline-offset:3px;} .gift-discovery-photo{display:grid;place-items:center;width:100%;height:160px;background:#FAF6F1;border-radius:9px;overflow:hidden;} .gift-discovery-photo img{width:100%;height:100%;object-fit:contain;padding:8px;box-sizing:border-box;} .gift-discovery-category{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:#8D5A74;font-weight:700;margin-top:12px;} .gift-discovery-name{font-size:17px;line-height:1.35;flex:1;margin-top:6px;} .gift-discovery-action{font-size:14px;color:#652C46;font-weight:800;margin-top:13px;} @media(max-width:900px){.keepsake-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.gift-discovery-grid{grid-template-columns:repeat(3,minmax(0,1fr));}} @media(max-width:580px){.keepsake-grid{grid-template-columns:minmax(0,1fr);}.gift-discovery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}.gift-discovery-photo{height:125px;}.gift-discovery-name{font-size:15px;}}'}</style>
+ <style>{'.ornament-requests{margin:22px 0 48px;padding:24px 0 12px;border-top:1px solid #E8DAC6;}.ornament-requests-eyebrow{font-size:12px;font-weight:800;color:#80546B;letter-spacing:.1em;margin:0 0 9px;}.ornament-requests h2{font-family:Georgia,serif;font-size:clamp(25px,3vw,35px);font-weight:400;color:#652C46;margin:0 0 12px;}.ornament-requests-intro{color:#604F55;max-width:860px;line-height:1.65;margin:0 0 24px;font-size:15px;}.ornament-requests-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;}.ornament-request-card{min-width:0;display:flex;flex-direction:column;gap:9px;background:white;border:1px solid #E8DAC6;border-radius:14px;padding:13px;color:#492D35;}.ornament-request-photo{height:190px;background:#F8F3EE;display:grid;place-items:center;border-radius:9px;overflow:hidden;}.ornament-request-photo img{width:100%;height:100%;object-fit:contain;}.ornament-request-label{font-size:12px;color:#80546B;font-weight:700;}.ornament-request-card h3{font-family:Georgia,serif;font-size:18px;line-height:1.35;color:#652C46;font-weight:400;margin:0;}.ornament-request-card p{font-size:14px;line-height:1.55;margin:0 0 8px;flex:1;}.ornament-request-contact{display:block;text-align:center;background:#652C46;color:white;text-decoration:none;border-radius:24px;padding:12px 9px;font-weight:700;font-size:13px;}.ornament-request-contact:focus-visible,.ornament-request-detail:focus-visible{outline:3px solid #80546B;outline-offset:2px;}.ornament-request-contact:hover{background:#854260;}.ornament-request-detail{display:block;text-align:center;color:#652C46;font-size:12px;text-decoration:underline;margin:1px 0 3px;}.ornament-requests-note{font-size:12px;color:#765E65;margin:12px 0 0;}.ornament-request-card h3{min-height:2.8em;}@media(max-width:980px){.ornament-requests-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}@media(max-width:550px){.ornament-requests{margin-top:12px;padding-top:20px;}.ornament-requests-grid{gap:11px;}.ornament-request-card{padding:10px;}.ornament-request-photo{height:125px;}.ornament-request-card h3{font-size:15px;}.ornament-request-card p{font-size:12px;}.ornament-request-contact{font-size:12px;padding:11px 5px;}} .keepsake-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; align-items:stretch; grid-auto-rows:1fr; } .gift-discovery-links { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:23px 0 48px; } .gift-discovery-links button { padding:11px 18px; border:1px solid #BF9DAE; border-radius:24px; color:#652C46; font-size:15px; font-weight:700; background:white; cursor:pointer; min-height:44px; } .gift-discovery-links button:hover { background:#EADCE5; } .gift-discovery-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;} .gift-discovery-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;border:1px solid #E8DAC6;border-radius:14px;padding:12px;background:#fff;color:#492D35;min-width:0;cursor:pointer;font-family:inherit;box-shadow:0 4px 13px #652C460A;} .gift-discovery-card:hover{border-color:#B992A3;box-shadow:0 8px 20px #652C4616;} .gift-discovery-card:focus-visible{outline:3px solid #80546B;outline-offset:3px;} .gift-discovery-photo{display:grid;place-items:center;width:100%;height:160px;background:#FAF6F1;border-radius:9px;overflow:hidden;} .gift-discovery-photo img{width:100%;height:100%;object-fit:contain;padding:8px;box-sizing:border-box;} .gift-discovery-category{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:#8D5A74;font-weight:700;margin-top:12px;} .gift-discovery-name{font-size:17px;line-height:1.35;flex:1;margin-top:6px;} .gift-discovery-action{font-size:14px;color:#652C46;font-weight:800;margin-top:13px;} @media(max-width:900px){.keepsake-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.gift-discovery-grid{grid-template-columns:repeat(3,minmax(0,1fr));}} @media(max-width:580px){.keepsake-grid{grid-template-columns:minmax(0,1fr);}.gift-discovery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}.gift-discovery-photo{height:125px;}.gift-discovery-name{font-size:15px;}}'}</style>
  <footer style={{textAlign:"center",padding:"20px 12px 34px",fontSize:14,color:"#652C46",borderTop:"1px solid #E8DAC6"}}>
   Contact Us: <a href="mailto:noveaprintables@gmail.com" style={{color:"inherit",textDecoration:"underline"}}>noveaprintables@gmail.com</a>
  </footer>
