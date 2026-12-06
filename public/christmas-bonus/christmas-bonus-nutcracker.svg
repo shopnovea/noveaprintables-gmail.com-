@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="8.5in" height="11in" viewBox="0 0 850 1100" role="img" aria-label="Christmas Nutcracker Christmas coloring page">
+<title>Christmas Nutcracker</title>
+<rect width="850" height="1100" fill="white"/>
+<rect x="60" y="60" width="730" height="980" rx="12" fill="none" stroke="#111111" stroke-width="2.8"/>
+<g fill="white" stroke="#151515" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+<g transform="translate(161 269)" fill="none" stroke-width="3"><path d="M0 -25V25 M-25 0H25 M-17.5 -17.5 L17.5 17.5 M-17.5 17.5 L17.5 -17.5"/><path d="M-7 -19L0 -14L7 -19 M-7 19L0 14L7 19"/></g><g transform="translate(705 305)" fill="none" stroke-width="3"><path d="M0 -24V24 M-24 0H24 M-16.799999999999997 -16.799999999999997 L16.799999999999997 16.799999999999997 M-16.799999999999997 16.799999999999997 L16.799999999999997 -16.799999999999997"/><path d="M-7 -18L0 -13L7 -18 M-7 18L0 13L7 18"/></g><polygon points="418.0,100.0 425.9,116.1 443.7,118.7 430.8,131.2 433.9,148.8 418.0,140.5 402.1,148.8 405.2,131.2 392.3,118.7 410.1,116.1" stroke-width="3" />
+<path d="M343 259v-73h161v73"/><rect x="325" y="255" width="198" height="162" rx="8"/>
+<path d="M330 284h194M357 297v105M393 297v105M431 297v105M469 297v105M506 297v105" stroke-width="2.8"/>
+<rect x="303" y="407" width="243" height="32" rx="6"/>
+<path d="M333 439v130c1 76 39 103 95 103s94-29 95-103V439z"/>
+<circle cx="382" cy="512" r="11"/><circle cx="473" cy="512" r="11"/>
+<path d="M428 522l-17 22h34zM428 543v19" fill="none"/>
+<path d="M404 567c-11-18-37-29-58-14c3 36 36 48 81 19c45 29 78 17 82-19c-23-15-49-2-59 14" />
+<rect x="393" y="591" width="70" height="62" rx="8"/>
+<path d="M397 609h62M397 629h62" stroke-width="2"/>
+<rect x="318" y="674" width="218" height="189" rx="12"/>
+<path d="M349 677l40 179M503 677l-40 179"/>
+<circle cx="425" cy="708" r="10"/><circle cx="425" cy="753" r="10"/><circle cx="425" cy="797" r="10"/>
+<path d="M315 704l-84 56l26 44l72-27M537 704l83 56l-25 44l-72-27"/>
+<rect x="222" y="753" width="43" height="73" rx="10" transform="rotate(-14 243 788)"/>
+<rect x="587" y="753" width="43" height="73" rx="10" transform="rotate(14 608 788)"/>
+<path d="M352 864v104h61V864M442 864v104h61V864"/>
+<path d="M348 947h74v33h-87v-21zM432 947h74l15 12v21h-89z"/>
+<path d="M262 867h326" stroke-width="3" fill="none"/>
+</g>
+</svg>

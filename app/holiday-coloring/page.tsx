@@ -18,6 +18,9 @@ export default function HolidayColoring() {
           </a>
         ))}
       </section>
+      <p style={{background:"#F5EDE3",borderRadius:14,padding:"18px 20px",maxWidth:680,margin:"0 auto 22px",lineHeight:1.6}}>
+        <strong>New!</strong> Six free Christmas coloring pages are ready to print. <a href="/christmas-coloring-bonus" style={{color:"#652C46",fontWeight:700}}>Explore the free Christmas bonus pages →</a>
+      </p>
       <a href="/coloring-pages" style={{ color: "#652C46", textDecoration: "underline" }}>View all collections</a>
     </main>
   );

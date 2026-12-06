@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="8.5in" height="11in" viewBox="0 0 850 1100" role="img" aria-label="Christmas Village Snow Globe Christmas coloring page">
+<title>Christmas Village Snow Globe</title>
+<rect width="850" height="1100" fill="white"/>
+<rect x="60" y="60" width="730" height="980" rx="12" fill="none" stroke="#111111" stroke-width="2.8"/>
+<g fill="white" stroke="#151515" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+<g transform="translate(151 253)" fill="none" stroke-width="3"><path d="M0 -23V23 M-23 0H23 M-16.099999999999998 -16.099999999999998 L16.099999999999998 16.099999999999998 M-16.099999999999998 16.099999999999998 L16.099999999999998 -16.099999999999998"/><path d="M-7 -17L0 -12L7 -17 M-7 17L0 12L7 17"/></g><g transform="translate(711 327)" fill="none" stroke-width="3"><path d="M0 -26V26 M-26 0H26 M-18.2 -18.2 L18.2 18.2 M-18.2 18.2 L18.2 -18.2"/><path d="M-7 -20L0 -15L7 -20 M-7 20L0 15L7 20"/></g><polygon points="662.0,176.0 668.2,188.5 682.0,190.5 672.0,200.2 674.3,214.0 662.0,207.5 649.7,214.0 652.0,200.2 642.0,190.5 655.8,188.5" stroke-width="3" />
+<circle cx="425" cy="468" r="288"/>
+<g><path d="M176 688q220 54 499 0" fill="none"/>
+<path d="M231 668V487l111-95l111 95v199"/><path d="M218 488l126-122l127 122" fill="none"/>
+<path d="M303 564h67v123h-67z"/><path d="M259 525h31v38h-31z M390 525h34v38h-34z"/>
+<path d="M480 675V535l85-74l86 74v145"/><path d="M465 538l100-91l103 91" fill="none"/>
+<path d="M547 589h42v87h-42zM503 561h29v32h-29zM606 561h27v32h-27z"/>
+<path d="M317 388v-67h34v61"/>
+</g>
+<g transform="translate(180 616) scale(0.42)"><path d="M0 -155l-93 124h42l-65 94h83v76h66V63h83L51-31h42z"/><path d="M-50 37q47 20 98 2M-43 -35q44 22 83 2" stroke-width="2.7" fill="none"/><circle cx="-24" cy="-5" r="9"/><circle cx="29" cy="45" r="9"/><circle cx="0" cy="-98" r="9"/></g><g transform="translate(687 619) scale(0.32)"><path d="M0 -155l-93 124h42l-65 94h83v76h66V63h83L51-31h42z"/><path d="M-50 37q47 20 98 2M-43 -35q44 22 83 2" stroke-width="2.7" fill="none"/><circle cx="-24" cy="-5" r="9"/><circle cx="29" cy="45" r="9"/><circle cx="0" cy="-98" r="9"/></g>
+<path d="M182 707q240 55 488 1" stroke-width="3" fill="none"/>
+<path d="M313 756q112 13 224 0M317 775h219"/>
+<path d="M285 747h280l35 90H250z"/><path d="M254 837h344v73H252z"/><path d="M252 880h346"/>
+<g transform="translate(465 300)" fill="none" stroke-width="3"><path d="M0 -15V15 M-15 0H15 M-10.5 -10.5 L10.5 10.5 M-10.5 10.5 L10.5 -10.5"/><path d="M-7 -9L0 -4L7 -9 M-7 9L0 4L7 9"/></g><g transform="translate(573 367)" fill="none" stroke-width="3"><path d="M0 -16V16 M-16 0H16 M-11.2 -11.2 L11.2 11.2 M-11.2 11.2 L11.2 -11.2"/><path d="M-7 -10L0 -5L7 -10 M-7 10L0 5L7 10"/></g><g transform="translate(297 273)" fill="none" stroke-width="3"><path d="M0 -13V13 M-13 0H13 M-9.1 -9.1 L9.1 9.1 M-9.1 9.1 L9.1 -9.1"/><path d="M-7 -7L0 -2L7 -7 M-7 7L0 2L7 7"/></g>
+<circle cx="390" cy="325" r="7"/><circle cx="222" cy="444" r="5"/><circle cx="603" cy="281" r="5"/>
+<path d="M218 957h417" stroke-width="3"/>
+</g>
+</svg>
