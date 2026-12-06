@@ -83,7 +83,7 @@ export default function Home() {
   return (
     <main id="home">
       <div className="announcement">
-      A LITTLE HAPPINESS GOES A LONG WAY ✨
+      SHOP SMALL ✦ CREATE BIG ✦ THOUGHTFUL PRICES
       </div>
 
       <header className="header">
@@ -137,6 +137,15 @@ export default function Home() {
           </a>
         </div>
         <p className="keepsake-samples-note">Illustrative supplier product examples — add your own artwork in the studio.</p>
+      </section>
+
+
+      <section className="shop-small-callout" aria-labelledby="shop-small-heading">
+        <span className="shop-small-heart" aria-hidden="true">♡</span>
+        <div>
+          <h2 id="shop-small-heading">Small Business. Big Creativity. <em>Thoughtful Prices.</em></h2>
+          <p>Skip the big-box feel. Discover personalized gifts, affordable printables, and free creative tools — all made to help you create something meaningful on a budget.</p>
+        </div>
       </section>
 
       <section className="shop-section" id="shop">
@@ -842,6 +851,50 @@ export default function Home() {
           main .keepsake-examples { grid-template-columns: repeat(2,minmax(0,1fr)); }
           main .keepsake-examples img { height: 110px; }
           main .keepsake-choices .keepsake-link { width: 100%; max-width: 330px; }
+        }
+        /* NOVÉA small-business promise: clear value without unverified price comparisons. */
+        main .shop-small-callout {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 18px;
+          max-width: 930px;
+          margin: 18px auto 6px;
+          padding: 18px 28px;
+          background: #F5EDE3;
+          border: 1px solid #EADBC8;
+          border-radius: 18px;
+          text-align: left;
+          color: #492D35;
+        }
+        main .shop-small-heart {
+          flex: 0 0 auto;
+          font-size: 2.9rem;
+          line-height: 1;
+          color: #A45F7B;
+        }
+        main .shop-small-callout h2 {
+          margin: 0 0 5px;
+          font-family: Georgia, serif;
+          font-size: clamp(1.1rem, 2vw, 1.45rem);
+          font-weight: 400;
+          color: #652C46;
+        }
+        main .shop-small-callout h2 em { color: #8F5571; }
+        main .shop-small-callout p {
+          margin: 0;
+          font-size: .92rem;
+          line-height: 1.55;
+        }
+        @media (max-width: 700px) {
+          main .shop-small-callout {
+            margin: 12px 14px 6px;
+            padding: 15px 17px;
+            gap: 10px;
+            align-items: flex-start;
+          }
+          main .shop-small-heart { font-size: 1.75rem; }
+          main .shop-small-callout p { font-size: .86rem; }
         }
         .header nav .account-sign-out { background: #EADBC8; color: #652C46; border: 0; border-radius: 30px; padding: 10px 18px; text-align: center; min-height: 44px; font: inherit; font-size: .875rem; letter-spacing: inherit; cursor: pointer; }
         .header nav .account-sign-out:hover { background: #DECBB3; }
