@@ -590,27 +590,6 @@ export default function ColoringPages() {
         </section>
       ) : <>
       <h2 style={{ color: "#652C46", fontWeight: "normal", fontFamily: "Georgia, serif", fontSize: "1.5rem" }}>{collectionOptions.find(option => option.id === collection)?.title}</h2>
-
-      {collection === "christmas" && (
-        <section aria-labelledby="christmas-free-bonus" style={{maxWidth:1050,margin:"20px auto 40px",background:"#F5EDE3",border:"1px solid #E4D4C2",borderRadius:16,padding:"24px 18px",textAlign:"center"}}>
-          <p style={{fontSize:13,fontWeight:700,letterSpacing:"0.12em",color:"#91586D",margin:"0 0 6px"}}>NEW · FREE CHRISTMAS COLORING</p>
-          <h3 id="christmas-free-bonus" style={{fontFamily:"Georgia, serif",color:"#652C46",fontSize:"clamp(22px,4vw,30px)",fontWeight:400,margin:"0 0 8px"}}>Six extra holiday pictures to print</h3>
-          <p style={{margin:"0 auto 18px",maxWidth:700}}>A kitten in a stocking, a toy train, a snow globe village, and more. These new pages are free and separate from the paid bundle below.</p>
-          <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:12,maxWidth:680,margin:"0 auto 20px"}}>
-            {[
-              {id:"christmas-bonus-kitten-stocking",name:"Christmas Kitten"},
-              {id:"christmas-bonus-toy-train",name:"Toy Train"},
-              {id:"christmas-bonus-village-snow-globe",name:"Snow Globe"},
-            ].map(item => (
-              <a key={item.id} href="/christmas-coloring-bonus" aria-label={"See free " + item.name + " coloring page"} style={{display:"block",textDecoration:"none",color:"#652C46",minWidth:0}}>
-                <img src={"/christmas-bonus/"+item.id+".svg"} alt={item.name + " coloring page preview"} loading="lazy" style={{width:"100%",height:"auto",display:"block",background:"white",border:"1px solid #D6C7BC",borderRadius:4}}/>
-                <span style={{display:"block",fontSize:14,fontWeight:700,marginTop:7}}>{item.name}</span>
-              </a>
-            ))}
-          </div>
-          <a href="/christmas-coloring-bonus" style={{display:"inline-block",background:"#652C46",color:"white",padding:"12px 22px",borderRadius:24,textDecoration:"none",fontWeight:700}}>View &amp; Print All 6 Free Pages →</a>
-        </section>
-      )}
       {collection === "holiday" || collection === "animals" ? (
         <section aria-label={collection === "animals" ? "Choose an animal collection" : "Choose a holiday"} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: "22px", maxWidth: "850px", margin: "35px auto" }}>
           {(collection === "animals" ? [
