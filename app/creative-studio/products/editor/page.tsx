@@ -361,6 +361,25 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const draftKey = "novea-keepsake-working-draft-v1";
   useEffect(() => {
     try {
+      const fromStudio = sessionStorage.getItem("novea-studio-product-handoff-v1");
+      if (fromStudio && !new URLSearchParams(window.location.search).has("saved")) {
+        const transfer = JSON.parse(fromStudio) as {src?:string;width?:number;height?:number};
+        if (typeof transfer.src !== "string" || !/^data:image\/png;base64,/.test(transfer.src) ||
+            transfer.src.length > 4_500_000 || typeof transfer.width !== "number" || typeof transfer.height !== "number" ||
+            !Number.isFinite(transfer.width) || !Number.isFinite(transfer.height) ||
+            transfer.width < 1 || transfer.height < 1 || transfer.width > 5000 || transfer.height > 5000)
+          throw new Error("Transferred artwork is invalid.");
+        const aspect = transfer.width / transfer.height;
+        const scale = Math.max(10,Math.min(92,92 * aspect * PRINT_HEIGHT / PRINT_WIDTH));
+        const photo:DesignObject = {id:1,type:"photo",src:transfer.src,x:50,y:50,scale,rotation:0,
+          font:"Arial",color:"#222222",bold:false,italic:false,fit:"contain",aspect};
+        setObjects([photo]);
+        nextId.current = 2;
+        setBackground("transparent");
+        sessionStorage.removeItem("novea-studio-product-handoff-v1");
+        setDraftReady(true);
+        return;
+      }
       const raw = sessionStorage.getItem(draftKey);
       if (raw && !new URLSearchParams(window.location.search).has("saved")) {
         const d = JSON.parse(raw);

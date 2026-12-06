@@ -214,6 +214,30 @@ export default function MousePadPage() {
   const drag = useRef<DragState | null>(null);
   const imageUrls = useRef<string[]>([]);
 
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("novea-studio-product-handoff-v1");
+      if (!raw) return;
+      const transfer = JSON.parse(raw) as {src?:string;width?:number;height?:number};
+      if (typeof transfer.src !== "string" || !/^data:image\/png;base64,/.test(transfer.src) ||
+          transfer.src.length > 4_500_000 || typeof transfer.width !== "number" || typeof transfer.height !== "number" ||
+          !Number.isFinite(transfer.width) || !Number.isFinite(transfer.height) ||
+          transfer.width < 1 || transfer.height < 1 || transfer.width > 5000 || transfer.height > 5000)
+        throw new Error("Could not import the colored artwork.");
+      const aspect = transfer.width / transfer.height;
+      const scale = Math.max(10,Math.min(92,92 * aspect * PRINT_HEIGHT / PRINT_WIDTH));
+      const photo:DesignObject = {id:1,type:"photo",src:transfer.src,x:50,y:50,scale,rotation:0,
+        font:"Arial",color:"#222222",bold:false,italic:false,fit:"contain",aspect};
+      setObjects([photo]);
+      setSelected(null);
+      nextId.current = 2;
+      sessionStorage.removeItem("novea-studio-product-handoff-v1");
+      setMessage("Your colored artwork was added. Adjust its placement before checkout.");
+    } catch {
+      setError("Could not import the colored artwork. Download it from Creative Studio and upload it here.");
+    }
+  }, []);
+
   const active = objects.find(
     (obj) => obj.id === selected
   );

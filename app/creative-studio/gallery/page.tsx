@@ -6,10 +6,78 @@ export const metadata = {
 };
 
 const designs = [
-  { name: "Butterfly Garden", id: "butterfly-garden" },
-  { name: "Christmas Magic", id: "christmas-magic" },
-  { name: "Cozy Winter Cottage", id: "cozy-winter-cottage" },
-  { name: "Woodland Fox", id: "woodland-fox" },
+  {
+    "name": "Butterfly Garden",
+    "id": "butterfly-garden",
+    "category": "Everyday",
+    "image": "/freebies/downloads/butterfly-garden.png"
+  },
+  {
+    "name": "Christmas Magic",
+    "id": "christmas-magic",
+    "category": "Christmas",
+    "image": "/freebies/downloads/christmas-magic.png"
+  },
+  {
+    "name": "Cozy Winter Cottage",
+    "id": "cozy-winter-cottage",
+    "category": "Winter",
+    "image": "/freebies/downloads/cozy-winter-cottage.png"
+  },
+  {
+    "name": "Woodland Fox",
+    "id": "woodland-fox",
+    "category": "Animals",
+    "image": "/freebies/downloads/woodland-fox.png"
+  },
+  {
+    "name": "Snowman Smiles",
+    "id": "online-christmas-snowman",
+    "category": "Christmas",
+    "image": "/creative-studio/designs/online-christmas-snowman.svg"
+  },
+  {
+    "name": "Holiday Stocking",
+    "id": "online-christmas-stocking",
+    "category": "Christmas",
+    "image": "/creative-studio/designs/online-christmas-stocking.svg"
+  },
+  {
+    "name": "Cozy Christmas Cocoa",
+    "id": "online-christmas-cocoa",
+    "category": "Christmas",
+    "image": "/creative-studio/designs/online-christmas-cocoa.svg"
+  },
+  {
+    "name": "New Year's Fireworks",
+    "id": "online-nye-fireworks",
+    "category": "New Year's Eve",
+    "image": "/creative-studio/designs/online-nye-fireworks.svg"
+  },
+  {
+    "name": "Midnight Party Hats",
+    "id": "online-nye-party-hats",
+    "category": "New Year's Eve",
+    "image": "/creative-studio/designs/online-nye-party-hats.svg"
+  },
+  {
+    "name": "New Year's City",
+    "id": "online-nye-city",
+    "category": "New Year's Eve",
+    "image": "/creative-studio/designs/online-nye-city.svg"
+  },
+  {
+    "name": "Peace & Hope Dove",
+    "id": "online-mlk-peace",
+    "category": "MLK Day",
+    "image": "/creative-studio/designs/online-mlk-peace.svg"
+  },
+  {
+    "name": "Dream Big, Be Kind",
+    "id": "online-mlk-together",
+    "category": "MLK Day",
+    "image": "/creative-studio/designs/online-mlk-together.svg"
+  }
 ];
 
 export default function GalleryPage() {
@@ -26,8 +94,8 @@ export default function GalleryPage() {
 
       <header className="gallery-heading">
         <h1>Color a Design</h1>
-        <p>Choose one of these four free designs to color online. Click <strong>Start Coloring</strong> to open the interactive editor.</p>
-        <p>Other designs in the Coloring Pages shop are printable downloads, not online coloring pages.</p>
+        <p>Choose from 12 free designs: Christmas, New Year’s Eve, MLK Day and everyday favorites.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
+        <p>No printing or payment needed to color. Merchandise is optional and priced separately; purchase availability depends on the product.</p>
       </header>
 
       <section className="gallery-grid">
@@ -38,10 +106,10 @@ export default function GalleryPage() {
             className="design-card"
           >
             <img
-              src={`/freebies/downloads/${design.id}.png`}
+              src={design.image}
               alt={design.name}
             />
-            <h2>{design.name}</h2>
+            <span className="design-category">{design.category}</span><h2>{design.name}</h2>
             <span className="color-button">Start Coloring</span>
           </Link>
         ))}
@@ -120,6 +188,8 @@ export default function GalleryPage() {
           object-fit: contain;
           background: white;
         }
+
+        .design-category { display: inline-block; padding: 5px 10px; margin-top: 12px; background: #F5EDE3; border-radius: 99px; font-size: 12px; color: #652C46; font-weight: 700; }
 
         .design-card h2 {
           font-family: Georgia, serif;

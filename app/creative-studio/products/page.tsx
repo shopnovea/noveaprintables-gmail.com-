@@ -1475,6 +1475,8 @@ function OrnamentsSection() {
 
 export default function KeepsakeProducts(){
  const [category,setCategory]=useState("All");
+ const [fromStudio,setFromStudio]=useState(false);
+ useEffect(()=>{setFromStudio(new URLSearchParams(window.location.search).get("fromStudio")==="1");},[]);
  const byCategory = publishedProducts.filter(p => p.category === category);
  function selectCategory(next:string) {
    setCategory(next);
@@ -1482,7 +1484,7 @@ export default function KeepsakeProducts(){
  }
  return <main style={{maxWidth:1200,margin:"0 auto",padding:"28px 18px 60px",color:"#333"}}>
  <Link href="/creative-studio">← Back to Creative Studio</Link>
- <header style={{textAlign:"center",padding:"32px 12px",background:"#EEE5D8",borderRadius:16,margin:"20px 0"}}>
+ <header style={{textAlign:"center",padding:"32px 12px",background:"#EEE5D8",borderRadius:16,margin:"20px 0"}}>{fromStudio && <p role="status" style={{margin:"0 auto 14px",maxWidth:750,background:"#FFFFFF",border:"1px solid #477D6A",padding:"14px",borderRadius:12,fontWeight:700}}>Your colored artwork is ready. Choose an item below and it will appear in its editor. Only eligible products offer checkout.</p>}
    <h1 style={{fontSize:36,margin:"0 0 12px"}}>Create a Keepsake</h1>
    <p>Choose a product. Make it yours.</p>
    <p>Personalize ornaments, keychains, magnets and more with your own artwork. Physical merchandise is priced separately from shipping. US shipping is shown before payment for eligible products. The currently available mouse pad retains free US shipping.</p>
