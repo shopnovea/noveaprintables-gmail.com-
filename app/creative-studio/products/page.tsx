@@ -1244,6 +1244,21 @@ const unmatchedSupplierTitles = new Set([
 ]);
 const publishedProducts = products.filter(p=>!unmatchedSupplierTitles.has(p.title));
 const categories = Array.from(new Set(publishedProducts.map(p=>p.category))).sort();
+/** Already-approved styles, made visible individually instead of hidden in dropdowns. */
+const featuredGiftTitles = [
+  "Ceramic Ornament, 4 Shapes",
+  "Acrylic Ornament with Ribbon",
+  "Wooden Ornaments",
+  "Acrylic Keychain",
+  "Heart Keychain",
+  "Die-Cut Magnet",
+] as const;
+const featuredGifts = featuredGiftTitles.flatMap(title => {
+  const product = publishedProducts.find(p => p.title === title);
+  return product ? [product] : [];
+});
+const expandedCategories = new Set(["Ornaments", "Keychains", "Magnets"]);
+
 function optionFields(p:Product, value:string):Record<string,string> {
  if(p.category==="Puzzles") { const m=value.match(/^(\d+) pcs \(([^)]+)\)$/); if(m)return {"Piece count":m[1],Orientation:m[2]}; }
  if(p.category==="Stickers") {const [Size,Finish]=value.split(" / ");return {Size,Finish};}
@@ -1350,15 +1365,74 @@ function CategoryCard({category}:{category:string}) {
  const p=styles[selected];
  return <div style={{display:"flex",flexDirection:"column",minWidth:0,gap:8,height:"100%"}}><h2 style={{fontSize:26,margin:"0 0 4px"}}>{category}</h2><ProductCard key={category+":"+selected} product={p} stylePicker={styles.length>1?<label style={{fontSize:16,fontWeight:600}}>Choose a style<select value={selected} onChange={e=>setSelected(Number(e.target.value))} style={{display:"block",width:"100%",marginTop:6,fontSize:16,padding:10,border:"1px solid #bbb",borderRadius:8,background:"white",color:"#333"}}>{styles.map((item,i)=><option key={i} value={i}>{item.title}</option>)}</select></label>:null}/></div>;
 }
+
+function FeaturedGiftCard({product}:{product:Product}) {
+  return (
+    <div style={{display:"flex",flexDirection:"column",minWidth:0,gap:8,height:"100%"}}>
+      <p style={{fontSize:13,fontWeight:700,letterSpacing:"0.07em",textTransform:"uppercase",color:"#652C46",margin:"0 0 4px"}}>
+        {product.category}
+      </p>
+      <ProductCard product={product} stylePicker={null} />
+    </div>
+  );
+}
+
 export default function KeepsakeProducts(){
  const [category,setCategory]=useState("All");
+ const byCategory = publishedProducts.filter(p => p.category === category);
  return <main style={{maxWidth:1200,margin:"0 auto",padding:"28px 18px 60px",color:"#333"}}>
  <Link href="/creative-studio">← Back to Creative Studio</Link>
- <header style={{textAlign:"center",padding:"32px 12px",background:"#EEE5D8",borderRadius:16,margin:"20px 0"}}><h1 style={{fontSize:36,margin:"0 0 12px"}}>Create a Keepsake</h1><p>Choose a product. Make it yours.</p><p>Physical merchandise is priced separately from shipping. US shipping is shown before payment for eligible products. The currently available mouse pad retains free US shipping.</p></header>
- <nav aria-label="Product categories" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:8,marginBottom:28}}>{["All",...categories].map(c=><button key={c} onClick={()=>setCategory(c)} aria-pressed={category===c} style={{fontSize:16,padding:"10px 15px",border:"1px solid #a8b5bd",borderRadius:24,background:category===c?"#BFD3E3":"white",color:"#333",cursor:"pointer"}}>{c}</button>)}</nav>
- <p style={{fontSize:15,color:"#666"}}>Choose a style to view its supplier photographs. Photos are examples and may not show the exact selected size, shape or finish.</p>
- <div className="keepsake-grid" style={{marginTop:24}}>{categories.filter(c=>category==="All"||category===c).map(c=><CategoryCard key={c} category={c}/>)}</div>
- <style jsx>{` .keepsake-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; align-items:stretch; grid-auto-rows:1fr; } @media(max-width:900px){.keepsake-grid{grid-template-columns:repeat(2,minmax(0,1fr));}} @media(max-width:580px){.keepsake-grid{grid-template-columns:minmax(0,1fr);}} `}</style>
+ <header style={{textAlign:"center",padding:"32px 12px",background:"#EEE5D8",borderRadius:16,margin:"20px 0"}}>
+   <h1 style={{fontSize:36,margin:"0 0 12px"}}>Create a Keepsake</h1>
+   <p>Choose a product. Make it yours.</p>
+   <p>Personalize ornaments, keychains, magnets and more with your own artwork. Physical merchandise is priced separately from shipping. US shipping is shown before payment for eligible products. The currently available mouse pad retains free US shipping.</p>
+ </header>
+ <nav aria-label="Product categories" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:8,marginBottom:28}}>
+   {["All",...categories].map(c=><button type="button" key={c} onClick={()=>setCategory(c)} aria-pressed={category===c}
+     style={{fontSize:16,padding:"10px 15px",border:"1px solid #a8b5bd",borderRadius:24,background:category===c?"#BFD3E3":"white",color:"#333",cursor:"pointer"}}>
+     {c}
+   </button>)}
+ </nav>
+ {category==="All" ? <>
+   <section aria-labelledby="gift-highlights-title">
+     <p style={{color:"#80546B",fontWeight:700,letterSpacing:"0.1em",fontSize:13,margin:"0 0 8px"}}>PERSONALIZED GIFT IDEAS</p>
+     <h2 id="gift-highlights-title" style={{fontFamily:"Georgia, serif",color:"#652C46",fontSize:"clamp(26px,3vw,36px)",fontWeight:400,margin:"0 0 12px"}}>
+       Ornaments & little keepsakes
+     </h2>
+     <p style={{color:"#604F55",lineHeight:1.6,margin:"0 0 24px"}}>
+       Discover more styles you can personalize. Select the shape, size or finish before continuing to your design.
+     </p>
+     <div className="keepsake-grid">
+       {featuredGifts.map(product=><FeaturedGiftCard key={product.title} product={product}/>)}
+     </div>
+     <div className="gift-discovery-links">
+       <button type="button" onClick={()=>setCategory("Ornaments")}>See all ornament styles →</button>
+       <button type="button" onClick={()=>setCategory("Keychains")}>See all keychains →</button>
+       <button type="button" onClick={()=>setCategory("Magnets")}>See all magnets →</button>
+     </div>
+   </section>
+   <section aria-labelledby="more-gift-types">
+     <h2 id="more-gift-types" style={{fontFamily:"Georgia, serif",color:"#652C46",fontSize:30,fontWeight:400,margin:"10px 0 20px"}}>More things to make your own</h2>
+     <div className="keepsake-grid">
+       {categories.filter(c=>!expandedCategories.has(c)).map(c=><CategoryCard key={c} category={c}/>)}
+     </div>
+   </section>
+ </> : <>
+   <h2 style={{fontFamily:"Georgia, serif",color:"#652C46",fontWeight:400,fontSize:30,margin:"0 0 10px"}}>{category}</h2>
+   <p style={{color:"#604F55",lineHeight:1.6,margin:"0 0 24px"}}>
+     {expandedCategories.has(category) ? "Explore every available style in this collection. Each product has its own options and personalization workspace." : "Select a style and personalize it with your artwork."}
+   </p>
+   <div className="keepsake-grid">
+     {expandedCategories.has(category)
+       ? byCategory.map(product=><FeaturedGiftCard key={product.title} product={product}/>)
+       : <CategoryCard key={category} category={category}/>}
+   </div>
+   <div className="gift-discovery-links">
+     <button type="button" onClick={()=>setCategory("All")}>← Back to all gifts</button>
+   </div>
+ </>}
+ <p style={{fontSize:13,color:"#666",marginTop:24}}>Product photographs come from suppliers and may not show the exact selected size, shape or finish. Purchasing remains subject to supplier availability and checkout checks.</p>
+ <style>{'.keepsake-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; align-items:stretch; grid-auto-rows:1fr; } .gift-discovery-links { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:23px 0 48px; } .gift-discovery-links button { padding:11px 18px; border:1px solid #BF9DAE; border-radius:24px; color:#652C46; font-size:15px; font-weight:700; background:white; cursor:pointer; min-height:44px; } .gift-discovery-links button:hover { background:#EADCE5; } @media(max-width:900px){.keepsake-grid{grid-template-columns:repeat(2,minmax(0,1fr));}} @media(max-width:580px){.keepsake-grid{grid-template-columns:minmax(0,1fr);}}'}</style>
  <footer style={{textAlign:"center",padding:"20px 12px 34px",fontSize:14,color:"#652C46",borderTop:"1px solid #E8DAC6"}}>
   Contact Us: <a href="mailto:noveaprintables@gmail.com" style={{color:"inherit",textDecoration:"underline"}}>noveaprintables@gmail.com</a>
  </footer>
