@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import {
   getKeepsakeMode,
+  getFulfillmentMode,
   getKeepsakeProduct,
 } from "../../../lib/keepsake-config";
 
@@ -127,9 +128,13 @@ export async function POST(request: Request) {
     if (typeof requestedProduct !== "string" || !/^merch-[1-9][0-9]{1,8}$/.test(requestedProduct)) {
       return NextResponse.json({ error: "This merchandise option is unavailable." }, {status:409});
     }
-    // The owner must explicitly enable this once the verified live webhook
-    // and manual Printify fulfillment flow are available.
-    if (orderMode !== "live" || process.env.MERCH_LIVE_CHECKOUT_ENABLED !== "true") {
+    // Use the same production release gate as merchandise checkout and
+    // per-variant availability. A legacy, differently named flag prevented
+    // approved customers from uploading artwork even when checkout was live.
+    // Never accept paid merchandise artwork when manual fulfillment is off.
+    if (orderMode !== "live" ||
+        process.env.MERCH_CHECKOUT_ENABLED !== "true" ||
+        getFulfillmentMode() !== "manual") {
       return NextResponse.json({ error: "Merchandise checkout is not activated." }, {status:503});
     }
     const productType = requestedProduct;

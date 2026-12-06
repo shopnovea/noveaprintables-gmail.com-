@@ -94,7 +94,7 @@ export default function Home() {
           <a href="/activity-center">ACTIVITY CENTER</a>
           <a href="/calendars">CALENDARS</a>
           <a href="/coloring-pages">COLORING PAGES</a>
-          <a href="/creative-studio">CREATIVE STUDIO <span className="studio-new">NEW</span></a>
+          <a href="/creative-studio">CREATIVE STUDIO</a>
           <a href="/creative-studio/products">PERSONALIZED GIFTS</a>
           <a href="/pricing">PRICING</a>
           <a href="#about">ABOUT</a>
@@ -155,7 +155,6 @@ export default function Home() {
             <article className="product" key={product.name}>
               <a href={product.href} className="product-link" aria-label={`View ${product.category}`}>
                 <div className="product-art" style={{ backgroundColor: product.color }}>
-                  {product.href === "/creative-studio" && <span className="studio-new studio-new-card">NEW</span>}
                   <span className="product-emoji" aria-hidden="true">{product.emoji}</span>
                   <span className="collection-label">{product.category}</span>
                 </div>
@@ -778,19 +777,6 @@ export default function Home() {
         main#home .about { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 8px 16px; margin: 12px auto 0; }
         main#home .about p { max-width: 680px; font-family: Arial, sans-serif; }
         main#home footer .about { margin: 16px auto 12px; width: 100%; }
-        main .studio-new { display: inline-block; background: #652C46; color: #FFFFFF; border-radius: 20px; padding: 2px 7px; font: bold .65rem/1.4 Arial, sans-serif; letter-spacing: .04em; vertical-align: middle; }
-        main .studio-new-card { position: absolute; top: 8px; right: 8px; z-index: 1; }
-
-        /* A gentle, accessible pulse draws attention without rapid flashing. */
-        @keyframes noveaNewPulse {
-          0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 rgba(101, 44, 70, 0); }
-          50% { opacity: .62; transform: scale(1.07); box-shadow: 0 0 10px rgba(101, 44, 70, .32); }
-        }
-        main .studio-new { animation: noveaNewPulse 2s ease-in-out infinite; transform-origin: center; }
-        @media (prefers-reduced-motion: reduce) {
-          main .studio-new { animation: none; }
-        }
-
         /* Compact homepage announcement, not another large product card. */
         main .keepsake-feature {
           padding: 20px 20px 12px;

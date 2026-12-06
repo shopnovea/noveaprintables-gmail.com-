@@ -10,9 +10,16 @@ export async function GET() {
   const disabled = () => NextResponse.json({ enabled: false }, {
     headers: { "Cache-Control": "private, no-store" }
   });
+  // Keep the public status consistent with artwork upload, variant checks
+  // and Stripe checkout. False positives must never advertise a sellable item.
+  const stripeKey = process.env.STRIPE_SECRET_KEY?.trim();
   if (process.env.MERCH_CHECKOUT_ENABLED !== "true" ||
       getKeepsakeMode() !== "live" || getFulfillmentMode() !== "manual" ||
-      !process.env.KEEPSAKE_WEBHOOK_SECRET?.startsWith("whsec_")) return disabled();
+      !process.env.KEEPSAKE_WEBHOOK_SECRET?.trim().startsWith("whsec_") ||
+      !(stripeKey?.startsWith("sk_live_") || stripeKey?.startsWith("rk_live_")) ||
+      !process.env.KEEPSAKE_OWNER_EMAIL?.trim() ||
+      !process.env.PRINTIFY_API_TOKEN?.trim() ||
+      !/^[0-9]+$/.test(process.env.printify_shop_id?.trim() ?? "")) return disabled();
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
