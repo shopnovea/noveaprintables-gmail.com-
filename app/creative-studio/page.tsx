@@ -1,162 +1,174 @@
+
 import Link from "next/link";
 import "./studio.css";
 
 export const metadata = {
-  title: "Creative Studio | NOVÉA ODELIS",
-  description: "Create, color and upload your artwork online for free, then explore personalized gifts. Make something yours in NOVÉA Creative Studio.",
+  title: "Creative Studio | Create & Personalize Gifts | NOVÉA ODELIS",
+  description: "Color online, create your own artwork, or upload a photo for free. Explore personalized T-shirts, puzzles, ornaments, totes and other thoughtful gifts at NOVÉA ODELIS.",
 };
 
-const ways = [
+const inspiration = [
   {
-    number: "01",
-    title: "Color a design",
-    description: "Choose a NOVÉA coloring page and fill it with your own colors.",
-    href: "/creative-studio/gallery",
-    action: "Start coloring",
-    symbol: "◉",
+    title: "T-Shirts",
+    image: "https://images.printify.com/66d81786ae1f0775ec0aef82",
+    alt: "Classic crew-neck T-shirt product reference",
   },
   {
-    number: "02",
-    title: "Start with a blank canvas",
-    description: "Draw, add text, and turn your ideas into something original.",
-    href: "/creative-studio/editor",
-    action: "Open the editor",
-    symbol: "✳",
+    title: "Puzzles",
+    image: "https://images.printify.com/66d577f15dc25f4b0f00e7a5",
+    alt: "Jigsaw puzzle product reference",
   },
   {
-    number: "03",
-    title: "Upload your own",
-    description: "Make something with a photo, a child's drawing, or your artwork.",
-    href: "/creative-studio/editor?mode=upload",
-    action: "Upload artwork",
-    symbol: "↥",
+    title: "Ornaments",
+    image: "https://images.printify.com/66d6e0d0333cb662f000fa9c",
+    alt: "Ceramic ornament product reference",
+  },
+  {
+    title: "Tote Bags",
+    image: "https://images.printify.com/66cdad7e4535d849640e155b",
+    alt: "Canvas tote bag product reference",
   },
 ];
 
-const gifts = [
-  { name: "T-Shirts", photo: "https://images.printify.com/66d81786ae1f0775ec0aef82", subtitle: "Wear your design" },
-  { name: "Puzzles", photo: "https://images.printify.com/66d577f15dc25f4b0f00e7a5", subtitle: "Make a memory" },
-  { name: "Ornaments", photo: "https://images.printify.com/66d6e0d0333cb662f000fa9c", subtitle: "Celebrate a moment" },
-  { name: "Tote Bags", photo: "https://images.printify.com/66cdad7e4535d849640e155b", subtitle: "Carry your creativity" },
+const pathways = [
+  {
+    symbol: "🎨",
+    title: "Color a Design",
+    description: "Choose a NOVÉA coloring page and add your own colors online.",
+    callToAction: "Start Coloring",
+    href: "/creative-studio/gallery",
+    css: "studio-path--color",
+  },
+  {
+    symbol: "🖍️",
+    title: "Create Your Own",
+    description: "Begin with a blank canvas and bring your ideas to life.",
+    callToAction: "Start Creating",
+    href: "/creative-studio/editor",
+    css: "studio-path--draw",
+  },
+  {
+    symbol: "📷",
+    title: "Upload Your Artwork",
+    description: "Personalize a favorite photo, a child's drawing, or artwork you made.",
+    callToAction: "Upload Artwork",
+    href: "/creative-studio/editor?mode=upload",
+    css: "studio-path--upload",
+  },
 ];
 
 export default function CreativeStudioPage() {
   return (
-    <main className="novea-modern-studio">
-      <header className="ns-header">
-        <Link className="ns-logo" href="/">NOVÉA<span>.</span><small>ODELIS</small></Link>
-        <nav className="ns-header-links" aria-label="Creative Studio navigation">
-          <Link className="ns-header-current" href="/creative-studio" aria-current="page">Creative Studio</Link>
-          <Link href="/creative-studio/products">Shop Gifts</Link>
-          <Link href="/my-designs">My Designs</Link>
+    <main className="novea-studio">
+      <div className="studio-wrap">
+        <nav className="studio-topbar" aria-label="Creative Studio navigation">
+          <Link className="studio-back" href="/">← Back to NOVÉA</Link>
+          <Link className="studio-saved" href="/my-designs">My Designs</Link>
         </nav>
-      </header>
 
-      <section className="ns-hero" aria-labelledby="ns-hero-title">
-        <div className="ns-hero-content">
-          <p className="ns-eyebrow"><span className="ns-line" /> WELCOME TO YOUR CREATIVE SPACE</p>
-          <h1 id="ns-hero-title">Create freely.<br /><em>Make it yours.</em></h1>
-          <p className="ns-lead">
-            An idea, a favorite photo, a little drawing. Start wherever you like.
-            Explore a free space to create, and turn your artwork into a personalized gift if you choose.
-          </p>
-          <div className="ns-buttons">
-            <Link href="/creative-studio/editor" className="ns-button ns-button-primary">Start Creating — Free <span aria-hidden="true">↗</span></Link>
-            <Link href="/creative-studio/products" className="ns-button ns-button-outline">Explore Gifts <span aria-hidden="true">→</span></Link>
-          </div>
-          <p className="ns-meta">Artwork creation is free. Physical products cost extra. Sign in to save editable designs.</p>
-        </div>
-        <div className="ns-hero-art">
-          <div className="ns-visual-title"><span /> FROM IDEA TO SOMETHING REAL</div>
-          <div className="ns-visual-grid">
-            <div className="ns-visual-product ns-visual-main">
-              <img src="https://images.printify.com/66d81786ae1f0775ec0aef82" alt="T-shirt product reference" />
-              <strong>YOUR DESIGN. YOUR STYLE.</strong>
-            </div>
-            <div className="ns-visual-product">
-              <img src="https://images.printify.com/66d577f15dc25f4b0f00e7a5" alt="Jigsaw puzzle product reference" />
-              <strong>PUZZLES</strong>
-            </div>
-            <div className="ns-visual-product">
-              <img src="https://images.printify.com/66d6e0d0333cb662f000fa9c" alt="Ornament product reference" />
-              <strong>KEEPSAKES</strong>
-            </div>
-          </div>
-          <p className="ns-photo-note">Supplier product examples, not completed personalized designs.</p>
-        </div>
-      </section>
-
-      <section className="ns-create" aria-labelledby="ns-create-title">
-        <div className="ns-inner">
-          <div className="ns-heading">
-            <div>
-              <p className="ns-eyebrow">PICK YOUR STARTING POINT</p>
-              <h2 id="ns-create-title">There's no one way<br />to be creative.</h2>
-            </div>
-            <p>Choose whatever feels right. Each option opens a free creative tool.</p>
-          </div>
-          <div className="ns-way-grid">
-            {ways.map((way) => (
-              <Link key={way.number} href={way.href} className="ns-way">
-                <span className="ns-way-top"><b>{way.number}</b><span className="ns-way-symbol" aria-hidden="true">{way.symbol}</span></span>
-                <h3>{way.title}</h3>
-                <p>{way.description}</p>
-                <span className="ns-way-action">{way.action}<span aria-hidden="true">↗</span></span>
+        <section className="studio-hero" aria-labelledby="studio-hero-title">
+          <div>
+            <span className="studio-kicker">Welcome to NOVÉA Creative Studio</span>
+            <h1 id="studio-hero-title">Imagine it. <em>Create it.</em> Make it yours.</h1>
+            <p className="studio-lede">
+              Color online, draw something new, or turn a favorite photo into your own creation.
+              Then explore personalized gifts that bring your artwork into everyday life.
+            </p>
+            <div className="studio-actions">
+              <Link className="studio-button studio-button-primary" href="/creative-studio/editor">
+                Create for Free →
               </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="ns-products" aria-labelledby="ns-products-title">
-        <div className="ns-inner">
-          <div className="ns-heading">
-            <div>
-              <p className="ns-eyebrow">THE PERSONALIZED GIFT SHOP</p>
-              <h2 id="ns-products-title">Don't just make it.<br /><em>Keep it. Gift it.</em></h2>
-            </div>
-            <div className="ns-shop-copy">
-              <p>Turn a child's drawing, a family photo, or something you made into a product they can hold onto.</p>
-              <Link href="/creative-studio/products" className="ns-button ns-button-primary">Shop Personalized Gifts <span aria-hidden="true">↗</span></Link>
-            </div>
-          </div>
-          <div className="ns-gift-grid">
-            {gifts.map((gift) => (
-              <Link className="ns-gift-card" href="/creative-studio/products" key={gift.name}>
-                <div className="ns-gift-photo"><img src={gift.photo} alt={gift.name + " product reference"} loading="lazy" /></div>
-                <strong>{gift.name}<span aria-hidden="true">↗</span></strong>
-                <small>{gift.subtitle}</small>
+              <Link className="studio-button studio-button-secondary" href="/creative-studio/products">
+                Shop Personalized Gifts
               </Link>
-            ))}
-          </div>
-          <p className="ns-product-note">Product images are illustrative references. Personalization, options, and checkout availability depend on the selected product.</p>
-        </div>
-      </section>
-
-      <section className="ns-how" aria-labelledby="ns-how-title">
-        <div className="ns-inner">
-          <div className="ns-heading">
-            <div>
-              <p className="ns-eyebrow">THE SIMPLE PROCESS</p>
-              <h2 id="ns-how-title">Three steps. All yours.</h2>
             </div>
+            <p className="studio-smallprint">
+              Creating artwork is free. Personalized products are sold separately.
+              Sign in to save editable designs.
+            </p>
           </div>
-          <div className="ns-step-grid">
-            <div><span>01 / CREATE</span><h3>Make it or upload it.</h3><p>Start with a blank canvas, a coloring page, or your own art.</p></div>
-            <div><span>02 / PERSONALIZE</span><h3>Find its perfect place.</h3><p>Browse products and position your artwork on the design surface.</p></div>
-            <div><span>03 / REVIEW</span><h3>Make the final call.</h3><p>Check the product, design, and total before deciding to order.</p></div>
-          </div>
-        </div>
-      </section>
 
-      <div className="ns-finish">
-        <div><strong>Made by you. Made for someone.</strong><p>Ready for your next little idea?</p></div>
-        <Link href="/creative-studio/editor" className="ns-button ns-button-primary">Open the Editor <span aria-hidden="true">↗</span></Link>
+          <div className="studio-showcase" aria-label="Personalized product inspiration">
+            <div className="studio-showcase-label">Your ideas can become gifts</div>
+            <div className="studio-showcase-grid">
+              {inspiration.map((item) => (
+                <div className="studio-preview" key={item.title}>
+                  <div className="studio-preview-photo">
+                    <img src={item.image} alt={item.alt} loading="lazy" />
+                  </div>
+                  <p>{item.title}</p>
+                </div>
+              ))}
+            </div>
+            <p className="studio-showcase-note">
+              Product references for inspiration. Final designs and previews depend on the selected product.
+            </p>
+          </div>
+        </section>
       </div>
-      <footer className="ns-footer">
-        <span>© 2026 NOVÉA ODELIS</span>
-        <div><Link href="/">Home</Link><Link href="/creative-studio/products">Personalized Gifts</Link><Link href="/privacy-policy">Privacy</Link><a href="mailto:noveaprintables@gmail.com">Contact Us: noveaprintables@gmail.com</a></div>
-      </footer>
+
+      <section className="studio-section" aria-labelledby="studio-choose-title">
+        <div className="studio-wrap">
+          <div className="studio-section-heading">
+            <h2 id="studio-choose-title">How would you like to create?</h2>
+            <p>No experience needed. Pick the way you enjoy creating most.</p>
+          </div>
+          <div className="studio-pathways">
+            {pathways.map((path) => (
+              <Link key={path.title} href={path.href} className={`studio-path ${path.css}`}>
+                <span className="studio-path-icon" aria-hidden="true">{path.symbol}</span>
+                <h3>{path.title}</h3>
+                <p>{path.description}</p>
+                <span className="studio-path-link">{path.callToAction} →</span>
+              </Link>
+            ))}
+          </div>
+
+          <section className="studio-gift" aria-labelledby="studio-gift-title">
+            <div>
+              <h3 id="studio-gift-title">Give your creativity a place in the world. 🎁</h3>
+              <p>
+                Turn a child's drawing, a family photo, or your own design into a thoughtful
+                gift. Explore ornaments, T-shirts, totes, puzzles, and more.
+              </p>
+            </div>
+            <Link className="studio-button studio-button-primary" href="/creative-studio/products">
+              Explore Personalized Gifts →
+            </Link>
+          </section>
+        </div>
+      </section>
+
+      <section className="studio-steps-section" aria-labelledby="studio-how-title">
+        <div className="studio-wrap">
+          <div className="studio-section-heading">
+            <h2 id="studio-how-title">From idea to keepsake</h2>
+            <p>Three simple steps to make something uniquely yours.</p>
+          </div>
+          <div className="studio-steps">
+            <div className="studio-step">
+              <span className="studio-step-number">1</span>
+              <h3>Create or upload</h3>
+              <p>Make a design, color a picture, or use artwork you already love.</p>
+            </div>
+            <div className="studio-step">
+              <span className="studio-step-number">2</span>
+              <h3>Choose a product</h3>
+              <p>Explore personalized gifts and preview how your artwork could look.</p>
+            </div>
+            <div className="studio-step">
+              <span className="studio-step-number">3</span>
+              <h3>Review and order</h3>
+              <p>Check the selected design, product options, and total before paying.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <p className="studio-bottom">Your creativity. Your colors. Your imagination. ♡</p>
+      <p style={{textAlign:"center",fontSize:14,padding:"0 18px 28px",margin:0,color:"#652C46"}}>
+        Contact Us: <a href="mailto:noveaprintables@gmail.com" style={{textDecoration:"underline",color:"inherit"}}>noveaprintables@gmail.com</a>
+      </p>
     </main>
   );
 }
