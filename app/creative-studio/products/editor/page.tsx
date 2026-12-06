@@ -1181,14 +1181,23 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
       <button type="button" onClick={() => { if (window.confirm("Clear the working artwork? Saved designs will not be deleted.")) { setObjects([]); setSelected(null); setSavedId(null); setDesignTitle(defaultTitle); setBackground("#ffffff"); } }}>Start a New Design</button>
       <h1>Personalize {displayName}</h1><p className="note" style={{textAlign:"center"}}>{product.option} · {product.position}</p>
       <p aria-live="polite" style={{textAlign:"center",fontSize:20,fontWeight:700}}>{displayPriceText}</p>
-      <p className="intro">
-        Make it yours with photos, artwork, names and
-        special messages.
-      </p>
+      <section aria-labelledby="novea-create-steps" style={{maxWidth:1150,margin:"18px auto 26px",background:"#FFFFFF",border:"1px solid #EADBC8",borderRadius:16,padding:"20px 24px"}}>
+        <h2 id="novea-create-steps" style={{fontSize:24,color:"#652C46",margin:"0 0 14px",textAlign:"center"}}>How to make your {displayName}</h2>
+        <ol style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12,listStyle:"none",padding:0,margin:0}}>
+          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>1. Add your picture</strong>Click <strong>Upload Photo or Artwork</strong> below, choose a saved design, or use the artwork you brought from Creative Studio.</li>
+          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>2. Make it yours</strong>Drag the image on the editing workspace to move it. Drag the corner handles to resize. Add text in the customization panel if you like.</li>
+          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>3. Check the preview</strong>Scroll down to <strong>Confirm Your Design</strong>, click <strong>Prepare Final Artwork</strong>, and check the confirmation box.</li>
+          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>4. Order, if available</strong>Sign in, check US shipping, then click <strong>Continue to Secure Checkout</strong>. If checkout is unavailable, you can still save your design.</li>
+        </ol>
+        <p role="status" style={{fontWeight:700,color:"#477D6A",margin:"16px 0 8px",textAlign:"center"}}>
+          {hasArtwork ? "✓ Your artwork is on this item. Move or resize it below, then review your design." : "Start here: click Upload Photo or Artwork below. Creating a design is free."}
+        </p>
+        {hasArtwork && <p style={{textAlign:"center",margin:0}}><a href="#novea-confirm-design" style={{color:"#652C46",fontWeight:700}}>Go to Review &amp; Order ↓</a></p>}
+      </section>
 
       <div className="workspace">
         <section className="preview-section">
-          <h2>Your Editing Workspace</h2>
+          <h2>Your Editing Workspace — Move &amp; Resize Here</h2>
           <div style={{textAlign:"center",marginBottom:16}}><button className="primary" onClick={()=>fileRef.current?.click()}>Upload Photo or Artwork</button></div>
 
           <div className="preview-toolbar">
@@ -1812,8 +1821,8 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             </div>
           </section>
 
-          <section className="approval-panel">
-            <h2>Confirm Your Design</h2>
+          <section className="approval-panel" id="novea-confirm-design" style={{scrollMarginTop:24}}>
+            <h2>Step 3: Confirm Your Design</h2>
             <p>Review your workspace, selected option, {fabricProduct ? "fabric color" : "printed background"} and personalized preview. Prepare the full-resolution artwork before confirming.</p>
             <button className="primary" disabled={!hasArtwork || proofLoading || importing || testingCheckout} onClick={prepareProof}>{proofLoading ? "Preparing Print Preview..." : "Prepare Final Artwork"}</button>
             {proofCurrent && proof && <><p className="note">Full-resolution artwork prepared. Review the workspace and product preview above before confirming.</p>{canCheckout && <img src={proof.url} alt="Final print artwork" style={{width:"100%",height:"auto",border:"1px solid #d7d0c8"}}/>}</>}
@@ -1842,6 +1851,9 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             {mousePadCheckout && <p className="note"><strong>$14.99 — Free US shipping</strong></p>}
             <p className="note">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized product."}</p>
             <p className="note"><a href="/my-designs" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account"}</a></p>
+            <p className="note" role="status" style={{fontWeight:700,color:"#652C46"}}>
+              {!hasArtwork ? "To order: upload or add your artwork first." : !proofCurrent ? "Next: click Prepare Final Artwork above." : !approved ? "Next: check the design confirmation box above." : !accountEmail ? "Next: sign in using My Designs." : !mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)) ? "Next: click Estimate US Shipping above." : "Your design is confirmed. You can continue to secure checkout."}
+            </p>
             <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved || (!mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)))} onClick={() => startCheckout(false)}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
             <p className="note">Download or save your design before leaving. Payment is processed by Stripe. Orders are reviewed before manufacturing.</p>
           </> : <p className="note">Design preview only. Purchasing is not enabled for this product.</p>}

@@ -1008,14 +1008,23 @@ export default function MousePadPage() {
       )}
 
 
-      <p className="intro">
-        Make it yours with photos, artwork, names and
-        special messages.
-      </p>
+      <section aria-labelledby="novea-mouse-steps" style={{maxWidth:1150,margin:"18px auto 26px",background:"#FFFFFF",border:"1px solid #EADBC8",borderRadius:16,padding:"20px 24px"}}>
+        <h2 id="novea-mouse-steps" style={{fontSize:24,color:"#652C46",margin:"0 0 14px",textAlign:"center"}}>How to make your mouse pad</h2>
+        <ol style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12,listStyle:"none",padding:0,margin:0}}>
+          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>1. Add a picture</strong>In the customization tools below, open <strong>Upload Artwork or Photo</strong> or <strong>Choose from My Designs</strong>. Your colored Creative Studio artwork appears automatically if you brought it here.</li>
+          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>2. Adjust your design</strong>Drag the photo across the mouse pad preview to move it. Use the corners to resize or choose <strong>Fill Product</strong> or <strong>Fit Artwork</strong>.</li>
+          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>3. Confirm your artwork</strong>Scroll to <strong>Confirm Your Design</strong>. Click <strong>Generate Final Print Preview</strong>, review it, and check the approval box.</li>
+          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>4. Finish your order</strong>Sign in, choose US shipping, and click <strong>Continue to Secure Checkout</strong>. Stripe handles payment.</li>
+        </ol>
+        <p role="status" style={{fontWeight:700,color:"#477D6A",margin:"16px 0 8px",textAlign:"center"}}>
+          {hasArtwork ? "✓ Your artwork is on the mouse pad. Adjust it below, then review the final preview." : "Start below: upload a photo, choose a saved design, or add artwork from Creative Studio."}
+        </p>
+        {hasArtwork && <p style={{textAlign:"center",margin:0}}><a href="#novea-confirm-mousepad" style={{color:"#652C46",fontWeight:700}}>Go to Review &amp; Order ↓</a></p>}
+      </section>
 
       <div className="workspace">
         <section className="preview-section">
-          <h2>Your Product Preview</h2>
+          <h2>Your Mouse Pad Preview — Move &amp; Resize Here</h2>
 
           <div className="preview-toolbar">
             <button
@@ -1601,8 +1610,8 @@ export default function MousePadPage() {
             </div>
           </details>
 
-          <section className="approval-panel">
-            <h2>Confirm Your Design</h2>
+          <section className="approval-panel" id="novea-confirm-mousepad" style={{scrollMarginTop:24}}>
+            <h2>Step 3: Confirm Your Design</h2>
             <p>Generate and review the exact print artwork, including spelling, placement, colors and image quality.</p>
             <button className="primary" disabled={!hasArtwork || proofLoading || importing || testingCheckout} onClick={prepareProof}>{proofLoading ? "Preparing Print Preview..." : "Generate Final Print Preview"}</button>
             {proofCurrent && proof && <img src={proof.url} alt="Final print artwork" style={{width: "100%", height: "auto", marginTop: 12, border: "1px solid #d7d0c8"}} />}
@@ -1627,6 +1636,9 @@ export default function MousePadPage() {
             <p className="note"><strong>Total before tax: {shippingMethod === "standard" ? "$16.19" : "$14.99"}</strong></p>
             <p className="note">US shipping only. Standard shipping rates are verified at checkout. Final delivery may vary.</p>
           </section>}
+          <p className="note" role="status" style={{fontWeight:700,color:"#652C46"}}>
+            {!hasArtwork ? "To order: add a picture or text first." : !proofCurrent ? "Next: Generate Final Print Preview above." : !approved ? "Next: check the design confirmation box above." : !accountEmail ? "Next: sign in using My Designs." : "Your design is confirmed. You can continue to secure checkout."}
+          </p>
           <button className="checkout" disabled={testingCheckout || importing || proofLoading || !accountReady || !accountEmail || !approved || verification?.kind === "pending" || verification?.kind === "error"} onClick={startCheckout}>
             {testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}
           </button>

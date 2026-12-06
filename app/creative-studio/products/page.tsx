@@ -1372,8 +1372,9 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
 
  <div style={{minHeight:32,display:"flex",justifyContent:"center",gap:10,alignItems:"center",visibility:images.length>1?"visible":"hidden"}}><button type="button" aria-label="Previous supplier photo" onClick={()=>setPhoto(i=>(i+images.length-1)%images.length)}>‹</button><span style={{fontSize:16}}>Photo {photo+1} of {images.length}</span><button type="button" aria-label="Next supplier photo" onClick={()=>setPhoto(i=>(i+1)%images.length)}>›</button></div><div style={{minHeight:76}}>{stylePicker}</div><h3 style={{fontSize:20,margin:0,minHeight:48}}>{p.category==="Stickers"?"Personalized Stickers":p.title}</h3><p style={{fontSize:16,lineHeight:1.6,margin:0,minHeight:"4.8em",display:"-webkit-box",WebkitLineClamp:3,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{p.description}</p><details style={{fontSize:15,lineHeight:1.5}}><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p>{p.category==="T-Shirts"&&<p>Supplier examples may show other colors. Front artwork preview available; back artwork and sizing charts pending.</p>}</details>
  <p aria-live="polite" style={{fontSize:20,fontWeight:700,margin:0}}>{price!==null ? priceLabel(price) : "Price not set"}</p>
+ <p style={{fontSize:14,color:"#652C46",fontWeight:700,margin:"0 0 -6px"}}>Step 1: Choose your size or option below</p>
  <div style={{minHeight:130}}><VariantSelectors product={p} option={option} onChange={v=>{setOption(v);setPhoto(0);}} /></div>
- <div style={{marginTop:"auto",paddingTop:8,display:"flex",flexDirection:"column",minHeight:100,justifyContent:"flex-end"}}>{live?<><Link href="/creative-studio/products/mouse-pad" style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Personalize</Link><p style={{textAlign:"center",fontSize:14}}>$14.99 · Free US shipping</p></>:<><Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`} style={{display:"block",textAlign:"center",background:canOrder?"#652C46":"#536c7c",color:"white",padding:12,borderRadius:8}}>{canOrder?"Personalize & Order":"Create a Design"}</Link><p style={{textAlign:"center",fontSize:14}}>{canOrder?"Ordering enabled · supplier cost and shipping rechecked before payment":"Design and save your artwork"}</p>{!canOrder&&<p style={{textAlign:"center",fontSize:13,color:"#666",marginTop:0}}>Checkout not available for this option</p>}</>}</div>
+ <div style={{marginTop:"auto",paddingTop:8,display:"flex",flexDirection:"column",minHeight:100,justifyContent:"flex-end"}}>{live?<><Link href="/creative-studio/products/mouse-pad" style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Customize This Item →</Link><p style={{textAlign:"center",fontSize:14}}>Next: add or upload your artwork. $14.99 · Free US shipping</p></>:<><Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`} style={{display:"block",textAlign:"center",background:canOrder?"#652C46":"#536c7c",color:"white",padding:12,borderRadius:8}}>Customize This Item →</Link><p style={{textAlign:"center",fontSize:14}}>{canOrder?"Next: add a photo or text, then review and checkout.":"Next: add a photo or text and save your design."}</p>{!canOrder&&<p style={{textAlign:"center",fontSize:13,color:"#666",marginTop:0}}>Checkout not available for this option</p>}</>}</div>
  </article>;
 }
 function CategoryCard({category}:{category:string}) {
@@ -1486,9 +1487,25 @@ export default function KeepsakeProducts(){
  <Link href="/creative-studio">← Back to Creative Studio</Link>
  <header style={{textAlign:"center",padding:"32px 12px",background:"#EEE5D8",borderRadius:16,margin:"20px 0"}}>{fromStudio && <p role="status" style={{margin:"0 auto 14px",maxWidth:750,background:"#FFFFFF",border:"1px solid #477D6A",padding:"14px",borderRadius:12,fontWeight:700}}>Your colored artwork is ready. Choose an item below and it will appear in its editor. Only eligible products offer checkout.</p>}
    <h1 style={{fontSize:36,margin:"0 0 12px"}}>Create a Keepsake</h1>
-   <p>Choose a product. Make it yours.</p>
-   <p>Personalize ornaments, keychains, magnets and more with your own artwork. Physical merchandise is priced separately from shipping. US shipping is shown before payment for eligible products. The currently available mouse pad retains free US shipping.</p>
+   <p>Choose an item, add your picture, and make it your own.</p>
+   <p>Magnets, ornaments, keychains, mouse pads and more. Creating a design is free; items and shipping are charged only if you decide to order.</p>
+   <div style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:10,marginTop:15}}>
+     <button type="button" onClick={()=>selectCategory("Magnets")} style={{background:"#652C46",color:"white",border:0,borderRadius:25,padding:"12px 20px",fontSize:16,fontWeight:700,cursor:"pointer"}}>Make a Magnet →</button>
+     <button type="button" onClick={()=>selectCategory("Ornaments")} style={{background:"white",color:"#652C46",border:"1px solid #652C46",borderRadius:25,padding:"12px 20px",fontSize:16,fontWeight:700,cursor:"pointer"}}>See Ornaments</button>
+   </div>
  </header>
+ <section aria-labelledby="novea-how-to-title" style={{background:"#FFFFFF",border:"1px solid #EADBC8",borderRadius:16,padding:"18px 22px",marginBottom:26}}>
+   <h2 id="novea-how-to-title" style={{color:"#652C46",fontSize:25,margin:"0 0 14px",textAlign:"center"}}>How to make your personalized item</h2>
+   <ol style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12,margin:0,padding:0,listStyle:"none"}}>
+     {[
+       ["1. Pick a product","For a magnet, choose Magnets. Pick the style and size you like."],
+       ["2. Open the designer","Click Customize This Item to open your editing workspace."],
+       ["3. Add your design","Upload a photo, add text, or use the picture you colored in Creative Studio. Move and resize it."],
+       ["4. Review and order","Prepare the final artwork, confirm it, sign in, check shipping, and go to secure checkout if available."]
+     ].map(([heading,description])=><li key={heading} style={{background:"#FCF5EB",borderRadius:12,padding:"14px 16px",lineHeight:1.5}}><strong style={{display:"block",color:"#652C46",marginBottom:7}}>{heading}</strong><span>{description}</span></li>)}
+   </ol>
+   <p style={{textAlign:"center",fontSize:14,color:"#604F55",margin:"13px 0 0"}}>You can design for free. Checkout appears only for supplier-approved options; shipping and any taxes are shown before payment.</p>
+ </section>
  <nav id="gift-catalog" aria-label="Product categories" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:8,marginBottom:28,scrollMarginTop:20}}>
    {["All",...categories].map(c=><button type="button" key={c} onClick={()=>selectCategory(c)} aria-pressed={category===c}
      style={{fontSize:16,padding:"10px 15px",border:"1px solid #a8b5bd",borderRadius:24,background:category===c?"#BFD3E3":"white",color:"#333",cursor:"pointer"}}>
