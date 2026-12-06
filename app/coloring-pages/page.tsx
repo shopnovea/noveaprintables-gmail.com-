@@ -529,6 +529,11 @@ export default function ColoringPages() {
       </header>
       <div className="shop-back"><button type="button" disabled={loading} onClick={() => { window.location.assign("/#shop"); }}>← Back to Shop</button></div>
       <h1 className="shop-title">Coloring Pages</h1>
+      <section aria-label="How coloring pages work" style={{maxWidth:730,margin:"12px auto 22px",padding:"18px 20px",background:"#F5EDE3",border:"1px solid #DCC9B3",borderRadius:14,textAlign:"center"}}>
+        <p style={{margin:"0 0 12px"}}><strong>These coloring pages are for printing.</strong> Choose pictures below to buy and download printable PDFs. Selecting them does not open an online coloring tool.</p>
+        <a href="/creative-studio/gallery" style={{display:"inline-block",background:"#652C46",color:"#FFF7ED",padding:"12px 20px",borderRadius:25,fontWeight:700,textDecoration:"none"}}>🎨 Want to Color Online? Try Creative Studio →</a>
+        <p style={{fontSize:14,margin:"10px 0 0"}}>Four free designs currently support online coloring.</p>
+      </section>
       <h2 style={{ fontFamily: "Georgia, serif", fontSize: "clamp(24px, 5vw, 36px)", fontWeight: "normal", margin: "12px 0" }}>Build Your Bundle</h2>
       <section className="bundle-picker" aria-label="Choose your bundle">
         {bundles.map(item => (

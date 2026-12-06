@@ -26,8 +26,8 @@ export default function GalleryPage() {
 
       <header className="gallery-heading">
         <h1>Color a Design</h1>
-        <p>Choose a picture and bring it to life with your favorite colors.</p>
-        <p>Free to color. Make it yours.</p>
+        <p>Choose one of these four free designs to color online. Click <strong>Start Coloring</strong> to open the interactive editor.</p>
+        <p>Other designs in the Coloring Pages shop are printable downloads, not online coloring pages.</p>
       </header>
 
       <section className="gallery-grid">
