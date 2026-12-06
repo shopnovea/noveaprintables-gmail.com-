@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import {
   getKeepsakeMode,
+  getFulfillmentMode,
   getKeepsakeProduct,
 } from "../../../lib/keepsake-config";
 
@@ -132,6 +133,17 @@ export async function POST(request: Request) {
     }
 
     const productType = requestedProduct;
+    // This is the upload route used by the actual merchandise editor.
+    // Match checkout's production release settings, but leave the
+    // independent owner-only test path and existing mouse-pad flow intact.
+    if (!testMode && productType.startsWith("merch-") &&
+        (orderMode !== "live" || process.env.MERCH_CHECKOUT_ENABLED !== "true" ||
+         getFulfillmentMode() !== "manual")) {
+      return NextResponse.json(
+        {error:"Merchandise ordering is not currently available."},
+        {status:503}
+      );
+    }
     let config;
     try {
       // The server allowlist, never a browser-supplied price or print size,
