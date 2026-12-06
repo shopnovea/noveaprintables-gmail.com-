@@ -155,7 +155,7 @@ export default function CreativeStudioPage() {
       </div>
       <footer className="ns-footer">
         <span>© 2026 NOVÉA ODELIS</span>
-        <div><Link href="/">Home</Link><Link href="/creative-studio/products">Personalized Gifts</Link><Link href="/privacy-policy">Privacy</Link></div>
+        <div><Link href="/">Home</Link><Link href="/creative-studio/products">Personalized Gifts</Link><Link href="/privacy-policy">Privacy</Link><a href="mailto:noveaprintables@gmail.com">Contact Us: noveaprintables@gmail.com</a></div>
       </footer>
     </main>
   );

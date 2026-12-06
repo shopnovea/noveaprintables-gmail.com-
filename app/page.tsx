@@ -237,7 +237,7 @@ export default function Home() {
         <div className="nh-footer-bottom">
           <span>© 2026 NOVÉA ODELIS</span>
           <div><a href="/privacy-policy">Privacy</a><a href="/terms-of-use">Terms</a><a href="/refund-policy">Refunds</a></div>
-          <a href="mailto:noveaprintables@gmail.com">Questions? Get in touch</a>
+          <a href="mailto:noveaprintables@gmail.com">Contact Us: noveaprintables@gmail.com</a>
         </div>
       </footer>
     </main>

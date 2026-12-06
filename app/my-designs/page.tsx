@@ -753,8 +753,14 @@ export default function MyDesigns() {
         )}
 
       </div>
+      <footer className="designs-contact-footer">
+        <span>© 2026 NOVÉA ODELIS</span>
+        <a href="mailto:noveaprintables@gmail.com">Contact Us: noveaprintables@gmail.com</a>
+      </footer>
 
       <style>{`
+        .my-designs .designs-contact-footer { max-width:1240px; margin:64px auto 0; padding:25px 0 0; border-top:1px solid #DCE4EB; display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px 28px; color:#566578; font-size:.88rem; }
+        .my-designs .designs-contact-footer a { color:#3E57D2; font-weight:800; overflow-wrap:anywhere; text-decoration:underline; text-underline-offset:3px; }
         .my-designs {
           min-height: 80vh;
           background: #FCF5EB;

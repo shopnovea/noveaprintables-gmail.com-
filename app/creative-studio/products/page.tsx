@@ -1394,7 +1394,7 @@ export default function KeepsakeProducts() {
   <footer className="nov-shop-footer">
     <div className="nov-shop-footer-inner">
       <div><strong>NOVÉA ODELIS</strong><p>Imagine it. Create it. Make it yours.</p></div>
-      <Link href="/creative-studio">Back to Creative Studio ↗</Link>
+      <div style={{display:"flex",flexDirection:"column",gap:8,alignItems:"flex-start"}}><Link href="/creative-studio">Back to Creative Studio ↗</Link><a href="mailto:noveaprintables@gmail.com">Contact Us: noveaprintables@gmail.com</a></div>
     </div>
   </footer>
  </main>;
