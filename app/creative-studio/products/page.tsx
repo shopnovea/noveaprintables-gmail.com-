@@ -1257,7 +1257,27 @@ const featuredGifts = featuredGiftTitles.flatMap(title => {
   const product = publishedProducts.find(p => p.title === title);
   return product ? [product] : [];
 });
-const expandedCategories = new Set(["Ornaments", "Keychains", "Magnets"]);
+/** More already-configured supplier styles; discovery tiles do not claim checkout availability. */
+const moreGiftTitles = [
+ "Glass Ornaments",
+ "Aluminum Ornaments, 1pc",
+ "Ceramic Ornament, 1-Pack",
+ "Rectangle Photo Keyring",
+ "Round Stainless Steel Keychain",
+ "Porcelain Square Magnet",
+ "Ceramic Coaster",
+ "Cork Back Coaster",
+ "Corkwood Coaster Set",
+ "Large Cotton Canvas Tote",
+ "Premium Crew Neck",
+ "Premium V-Neck",
+] as const;
+const moreGifts = moreGiftTitles.flatMap(title => {
+ const product = publishedProducts.find(p => p.title === title);
+ return product ? [product] : [];
+});
+const expandedCategories = new Set(categories);
+
 
 function optionFields(p:Product, value:string):Record<string,string> {
  if(p.category==="Puzzles") { const m=value.match(/^(\d+) pcs \(([^)]+)\)$/); if(m)return {"Piece count":m[1],Orientation:m[2]}; }
@@ -1380,6 +1400,10 @@ function FeaturedGiftCard({product}:{product:Product}) {
 export default function KeepsakeProducts(){
  const [category,setCategory]=useState("All");
  const byCategory = publishedProducts.filter(p => p.category === category);
+ function selectCategory(next:string) {
+   setCategory(next);
+   window.requestAnimationFrame(() => document.getElementById("gift-catalog")?.scrollIntoView({ behavior:"smooth",block:"start" }));
+ }
  return <main style={{maxWidth:1200,margin:"0 auto",padding:"28px 18px 60px",color:"#333"}}>
  <Link href="/creative-studio">← Back to Creative Studio</Link>
  <header style={{textAlign:"center",padding:"32px 12px",background:"#EEE5D8",borderRadius:16,margin:"20px 0"}}>
@@ -1387,10 +1411,10 @@ export default function KeepsakeProducts(){
    <p>Choose a product. Make it yours.</p>
    <p>Personalize ornaments, keychains, magnets and more with your own artwork. Physical merchandise is priced separately from shipping. US shipping is shown before payment for eligible products. The currently available mouse pad retains free US shipping.</p>
  </header>
- <nav aria-label="Product categories" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:8,marginBottom:28}}>
-   {["All",...categories].map(c=><button type="button" key={c} onClick={()=>setCategory(c)} aria-pressed={category===c}
+ <nav id="gift-catalog" aria-label="Product categories" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:8,marginBottom:28,scrollMarginTop:20}}>
+   {["All",...categories].map(c=><button type="button" key={c} onClick={()=>selectCategory(c)} aria-pressed={category===c}
      style={{fontSize:16,padding:"10px 15px",border:"1px solid #a8b5bd",borderRadius:24,background:category===c?"#BFD3E3":"white",color:"#333",cursor:"pointer"}}>
-     {c}
+     {c === "All" ? "All Products" : c + " (" + publishedProducts.filter(p=>p.category===c).length + ")"}
    </button>)}
  </nav>
  {category==="All" ? <>
@@ -1406,9 +1430,35 @@ export default function KeepsakeProducts(){
        {featuredGifts.map(product=><FeaturedGiftCard key={product.title} product={product}/>)}
      </div>
      <div className="gift-discovery-links">
-       <button type="button" onClick={()=>setCategory("Ornaments")}>See all ornament styles →</button>
-       <button type="button" onClick={()=>setCategory("Keychains")}>See all keychains →</button>
-       <button type="button" onClick={()=>setCategory("Magnets")}>See all magnets →</button>
+       <button type="button" onClick={()=>selectCategory("Ornaments")}>See all ornament styles →</button>
+       <button type="button" onClick={()=>selectCategory("Keychains")}>See all keychains →</button>
+       <button type="button" onClick={()=>selectCategory("Magnets")}>See all magnets →</button>
+     </div>
+   </section>
+   <section aria-labelledby="discover-more-gifts" style={{margin:"16px 0 48px"}}>
+     <p style={{fontSize:13,letterSpacing:"0.1em",fontWeight:800,color:"#80546B",margin:"0 0 8px"}}>MORE TO PERSONALIZE</p>
+     <h2 id="discover-more-gifts" style={{fontFamily:"Georgia, serif",fontSize:"clamp(26px,3vw,36px)",fontWeight:400,color:"#652C46",margin:"0 0 10px"}}>
+       More gift styles to explore
+     </h2>
+     <p style={{maxWidth:820,color:"#604F55",lineHeight:1.65,margin:"0 0 24px"}}>
+       Discover glass and aluminum ornaments, photo keyrings, coasters, canvas totes and T-shirts.
+       Select a product to see its styles, personalization options and current order availability.
+     </p>
+     <div className="gift-discovery-grid">
+       {moreGifts.map(product=>(
+         <button key={product.title} type="button" className="gift-discovery-card"
+           onClick={()=>selectCategory(product.category)}
+           aria-label={"Explore "+product.title+" in "+product.category}>
+           <span className="gift-discovery-photo">
+             {product.images.length > 0 ?
+               <img src={product.images[0]} loading="lazy" alt={product.title+" supplier product example"} /> :
+               <span>{product.category}</span>}
+           </span>
+           <span className="gift-discovery-category">{product.category}</span>
+           <strong className="gift-discovery-name">{product.title}</strong>
+           <span className="gift-discovery-action">View styles <span aria-hidden="true">↗</span></span>
+         </button>
+       ))}
      </div>
    </section>
    <section aria-labelledby="more-gift-types">
@@ -1420,7 +1470,7 @@ export default function KeepsakeProducts(){
  </> : <>
    <h2 style={{fontFamily:"Georgia, serif",color:"#652C46",fontWeight:400,fontSize:30,margin:"0 0 10px"}}>{category}</h2>
    <p style={{color:"#604F55",lineHeight:1.6,margin:"0 0 24px"}}>
-     {expandedCategories.has(category) ? "Explore every available style in this collection. Each product has its own options and personalization workspace." : "Select a style and personalize it with your artwork."}
+     Explore each personalized style separately. Choose options to view the design workspace. Checkout is shown only when the supplier and pricing checks pass.
    </p>
    <div className="keepsake-grid">
      {expandedCategories.has(category)
@@ -1428,11 +1478,11 @@ export default function KeepsakeProducts(){
        : <CategoryCard key={category} category={category}/>}
    </div>
    <div className="gift-discovery-links">
-     <button type="button" onClick={()=>setCategory("All")}>← Back to all gifts</button>
+     <button type="button" onClick={()=>selectCategory("All")}>← Back to all gifts</button>
    </div>
  </>}
  <p style={{fontSize:13,color:"#666",marginTop:24}}>Product photographs come from suppliers and may not show the exact selected size, shape or finish. Purchasing remains subject to supplier availability and checkout checks.</p>
- <style>{'.keepsake-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; align-items:stretch; grid-auto-rows:1fr; } .gift-discovery-links { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:23px 0 48px; } .gift-discovery-links button { padding:11px 18px; border:1px solid #BF9DAE; border-radius:24px; color:#652C46; font-size:15px; font-weight:700; background:white; cursor:pointer; min-height:44px; } .gift-discovery-links button:hover { background:#EADCE5; } @media(max-width:900px){.keepsake-grid{grid-template-columns:repeat(2,minmax(0,1fr));}} @media(max-width:580px){.keepsake-grid{grid-template-columns:minmax(0,1fr);}}'}</style>
+ <style>{'.keepsake-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; align-items:stretch; grid-auto-rows:1fr; } .gift-discovery-links { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:23px 0 48px; } .gift-discovery-links button { padding:11px 18px; border:1px solid #BF9DAE; border-radius:24px; color:#652C46; font-size:15px; font-weight:700; background:white; cursor:pointer; min-height:44px; } .gift-discovery-links button:hover { background:#EADCE5; } .gift-discovery-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;} .gift-discovery-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;border:1px solid #E8DAC6;border-radius:14px;padding:12px;background:#fff;color:#492D35;min-width:0;cursor:pointer;font-family:inherit;box-shadow:0 4px 13px #652C460A;} .gift-discovery-card:hover{border-color:#B992A3;box-shadow:0 8px 20px #652C4616;} .gift-discovery-card:focus-visible{outline:3px solid #80546B;outline-offset:3px;} .gift-discovery-photo{display:grid;place-items:center;width:100%;height:160px;background:#FAF6F1;border-radius:9px;overflow:hidden;} .gift-discovery-photo img{width:100%;height:100%;object-fit:contain;padding:8px;box-sizing:border-box;} .gift-discovery-category{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:#8D5A74;font-weight:700;margin-top:12px;} .gift-discovery-name{font-size:17px;line-height:1.35;flex:1;margin-top:6px;} .gift-discovery-action{font-size:14px;color:#652C46;font-weight:800;margin-top:13px;} @media(max-width:900px){.keepsake-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.gift-discovery-grid{grid-template-columns:repeat(3,minmax(0,1fr));}} @media(max-width:580px){.keepsake-grid{grid-template-columns:minmax(0,1fr);}.gift-discovery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}.gift-discovery-photo{height:125px;}.gift-discovery-name{font-size:15px;}}'}</style>
  <footer style={{textAlign:"center",padding:"20px 12px 34px",fontSize:14,color:"#652C46",borderTop:"1px solid #E8DAC6"}}>
   Contact Us: <a href="mailto:noveaprintables@gmail.com" style={{color:"inherit",textDecoration:"underline"}}>noveaprintables@gmail.com</a>
  </footer>
