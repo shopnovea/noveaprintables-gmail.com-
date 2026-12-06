@@ -603,7 +603,7 @@ export default function ColoringPages() {
               {id:"christmas-bonus-village-snow-globe",name:"Snow Globe"},
             ].map(item => (
               <a key={item.id} href="/christmas-coloring-bonus" aria-label={"See free " + item.name + " coloring page"} style={{display:"block",textDecoration:"none",color:"#652C46",minWidth:0}}>
-                <img src={"/christmas-bonus/"+item.id+".svg"} alt={item.name + " coloring page preview"} loading="lazy" style={{width:"100%",height:"auto",display:"block",background:"white",border:"1px solid #D6C7BC",borderRadius:4}}/>
+                <img src={"/christmas-bonus/previews/"+item.id+"-preview.svg"} alt={item.name + " coloring page preview"} loading="lazy" style={{width:"100%",height:"auto",display:"block",background:"white",border:"1px solid #D6C7BC",borderRadius:4}}/>
                 <span style={{display:"block",fontSize:14,fontWeight:700,marginTop:7}}>{item.name}</span>
               </a>
             ))}

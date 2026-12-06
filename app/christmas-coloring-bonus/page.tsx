@@ -27,21 +27,22 @@ export default function ChristmasBonusColoring() {
           <p className="christmas-kicker">NEW FREE PRINTABLES · CHRISTMAS</p>
           <h1>Hand-Drawn Christmas<br /><em>Coloring Pages</em></h1>
           <p>Enjoy a little extra holiday creativity. These new designs are free to download or print, with expressive black outlines, cheerful details, and plenty of space to color.</p>
-          <p className="christmas-print-note">Each design is formatted for letter-size printing (8.5 × 11 inches). Open a design in your browser to print it or save it as a PDF.</p>
+          <p className="christmas-print-note">The previews and printable PDFs show the same uncolored black outlines. Each PDF is US Letter size (8.5 × 11 inches).</p>
         </header>
         <section className="christmas-grid" aria-label="Christmas coloring downloads">
           {pages.map((item) => {
-            const src = '/christmas-bonus/' + item.id + '.svg';
+            const preview = '/christmas-bonus/previews/' + item.id + '-preview.svg';
+            const printable = '/christmas-bonus/printables/' + item.id + '.pdf';
             return (
               <article key={item.id} className="christmas-card">
-                <a href={src} target="_blank" rel="noopener noreferrer" aria-label={'Open printable ' + item.name}>
-                  <img src={src} width={255} height={330} loading="lazy" alt={item.name + ' black and white Christmas coloring page'} />
+                <a href={preview} target="_blank" rel="noopener noreferrer" aria-label={'View black-and-white preview of ' + item.name}>
+                  <img src={preview} width={255} height={330} loading="lazy" alt={item.name + ' black and white Christmas coloring page preview, no color fill'} />
                 </a>
                 <h2>{item.name}</h2>
                 <p>{item.note}</p>
                 <div className="christmas-actions">
-                  <a href={src} target="_blank" rel="noopener noreferrer" className="christmas-print">Open &amp; Print ↗</a>
-                  <a href={src} download={item.id + '.svg'} className="christmas-download">Save Coloring Page</a>
+                  <a href={printable} target="_blank" rel="noopener noreferrer" className="christmas-print">Open Printable PDF ↗</a>
+                  <a href={printable} download={item.id + '.pdf'} className="christmas-download">Download PDF</a>
                 </div>
               </article>
             );
@@ -49,7 +50,7 @@ export default function ChristmasBonusColoring() {
         </section>
         <div className="christmas-help">
           <strong>How to print</strong>
-          <p>Choose <em>Open &amp; Print</em>, then use your browser's Print command (Ctrl+P or Command+P). Choose your printer or <em>Save as PDF</em>. Set paper size to Letter and choose Fit to Page.</p>
+          <p>Choose <em>Open Printable PDF</em> to preview and print, or choose <em>Download PDF</em> to save the page. Print on US Letter paper (8.5 × 11 inches) using Fit to Page. All images remain black-and-white with no color fill.</p>
           <Link href="/coloring-pages?collection=christmas">Browse the original Christmas bundle collection →</Link>
         </div>
       </div>
