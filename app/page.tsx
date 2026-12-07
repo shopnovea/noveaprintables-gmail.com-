@@ -20,7 +20,7 @@ const homeSections = [
     id: "personalized-gifts",
     eyebrow: "THOUGHTFUL GIFTS",
     title: "Personalized Gifts",
-    description: "Turn your favorite artwork into a magnet, keychain, coaster or another keepsake. Explore budget-friendly options and see shipping before payment.",
+    description: "Turn a favorite photo, your own artwork, or a child’s drawing into something personal: T-shirts, tote bags, puzzles, mouse pads, ornaments, magnets, keychains and coasters. Choose the style, size and color you love, then review product prices and shipping before you order.",
     color: "#BFD3E3",
     emoji: "🎁",
     links: [
