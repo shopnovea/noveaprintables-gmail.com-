@@ -1,9 +1,11 @@
 import type { SupplierPhotoResult } from "./supplierPhoto";
 
 /**
- * Real Printify imagery only; no SVG illustrations.
- * For wooden ornaments, isolate one cell of Printify's 3×2 photograph
- * so a single-ornament purchase is never presented as a six-piece set.
+ * Always display the complete supplier photograph with breathing room.
+ * The four wooden-ornament shapes that come from Printify's six-shape
+ * composite use a zoomed-out 3×2 crop so the ribbon and the ornament
+ * are not cut off at the edge of their individual cell.
+ * No invented product illustrations or cropped-out purchase quantities.
  */
 export default function SupplierPhotoDisplay({
   photo, alt
@@ -13,18 +15,41 @@ export default function SupplierPhotoDisplay({
       Supplier photo unavailable for this option
     </p>;
   }
+
   if (photo.crop) {
     const {column,row}=photo.crop;
-    return <div style={{position:"relative",height:"100%",width:"100%",
-        display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden"}}>
-      <div style={{height:"100%",aspectRatio:"2 / 3",maxWidth:"100%",
-        overflow:"hidden",position:"relative"}}>
-        <img src={photo.url} alt={alt}
-          style={{position:"absolute",width:"300%",height:"200%",maxWidth:"none",
-            objectFit:"fill",left:"-"+column*100+"%",top:"-"+row*100+"%"}} />
+    // Each cell occupies one third of the composite width and half its
+    // height. Use 82% zoom so ~9% extra image around each edge remains
+    // visible instead of slicing off the loop, ribbon or lower tip.
+    const zoom=0.82;
+    const imgWidth=300*zoom;
+    const imgHeight=200*zoom;
+    const left=50-(column+0.5)*100*zoom;
+    const top=50-(row+0.5)*100*zoom;
+
+    return <div style={{
+      display:"flex",alignItems:"center",justifyContent:"center",
+      height:"100%",width:"100%",padding:12,boxSizing:"border-box",
+      overflow:"hidden",
+    }}>
+      <div style={{
+        position:"relative",height:"100%",maxWidth:"100%",
+        aspectRatio:"2 / 3",overflow:"hidden",borderRadius:7,
+      }}>
+        <img src={photo.url} alt={alt} loading="lazy"
+          style={{
+            position:"absolute",width:imgWidth+"%",height:imgHeight+"%",
+            maxWidth:"none",objectFit:"fill",
+            left:left+"%",top:top+"%",
+          }}/>
       </div>
     </div>;
   }
+
   return <img src={photo.url} alt={alt} loading="lazy"
-    style={{display:"block",width:"100%",height:"100%",objectFit:"contain"}}/>;
+    style={{
+      display:"block",width:"100%",height:"100%",
+      objectFit:"contain",objectPosition:"center",
+      boxSizing:"border-box",padding:12,
+    }}/>;
 }
