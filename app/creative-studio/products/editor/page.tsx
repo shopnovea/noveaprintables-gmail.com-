@@ -218,10 +218,6 @@ export default function UniversalPage() {
   const colorName=category==="T-Shirts"?
     product.option.split(" / ").pop()||"":
     category==="Tote Bags"?product.option.split(" / ").slice(1).join(" / "):"";
-  const shade=approximateFabricColors[colorName] ||
-    ({"Deep Black":"#28282b","Deep Red":"#a53e40","River Blue Navy":"#303d59",
-       "Storm Grey":"#9b9c9d","Natural/ Black":"#d9c9ae","Natural/ Navy":"#d9c9ae",
-       "Natural/ True Royal":"#d9c9ae","True Royal":"#315eab"} as Record<string,string>)[colorName];
 
 
   return <>
@@ -232,7 +228,7 @@ export default function UniversalPage() {
         <p style={{margin:"0 0 18px",fontSize:14,color:"#604f55"}}>Choose a category, product and option. The selection below updates before you personalize it.</p>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:20,alignItems:"start"}}>
           <div style={{background:"white",border:"1px solid #eadbd0",borderRadius:14,padding:18,display:"grid",gap:12}}>
-            <div style={{height:280,position:"relative",background:"#f8f5f0",borderRadius:10,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",minWidth:0,minHeight:0}}>
+            <div style={{height:280,position:"relative",isolation:"isolate",background:"#f8f5f0",borderRadius:10,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",minWidth:0,minHeight:0}}>
               <SupplierPhotoDisplay photo={supplierPhoto}
                 alt={product.name+" — "+product.option+" — "+referenceNote}/>
               <ProductSelectionOverlay name={product.name} option={product.option}/>
