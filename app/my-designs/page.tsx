@@ -17,6 +17,7 @@ type Design = {
 export default function MyDesigns() {
   const [user, setUser] = useState<User | null>(null);
   const [returningToDesign, setReturningToDesign] = useState(false);
+  const [hasRecentEditor,setHasRecentEditor] = useState(false);
   const [returnToDesignHref,setReturnToDesignHref] = useState("/creative-studio/products/editor");
   const [designs, setDesigns] = useState<Design[]>([]);
   const [email, setEmail] = useState("");
@@ -43,7 +44,7 @@ export default function MyDesigns() {
         const target=new URL(saved,window.location.origin);
         if(target.origin===window.location.origin &&
           ["/creative-studio/editor","/creative-studio/products/editor","/creative-studio/products/mouse-pad"].includes(target.pathname))
-          setReturnToDesignHref(target.pathname+target.search);
+          { setReturnToDesignHref(target.pathname+target.search); setHasRecentEditor(true); }
       }
     }catch{}
   }, []);
@@ -339,7 +340,7 @@ export default function MyDesigns() {
           <p>Your creativity. Your collection. Your space.</p>
         </header>
 
-        {returningToDesign && (
+        {(returningToDesign || hasRecentEditor) && (
           <section role="status" style={{background:"#f7eae1",border:"1px solid #dbbfc4",borderRadius:14,padding:"18px 22px",margin:"12px auto 22px",maxWidth:660,textAlign:"center",color:"#652c46"}}>
             <h2 style={{fontSize:21,margin:"0 0 8px"}}>{user ? "You're signed in — return to your design" : "Sign in, then return to your design"}</h2>
             <p style={{fontSize:16,lineHeight:1.6,margin:"0 0 14px"}}>
