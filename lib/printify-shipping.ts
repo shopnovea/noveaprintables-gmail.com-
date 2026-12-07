@@ -94,7 +94,8 @@ export function buildShippingAddress(
 }
 
 export async function getCheapestShipping(
-  request: ShippingRequest
+  request: ShippingRequest,
+  paidShippingMethod?: 1 | 2 | 3 | 4
 ) {
   if (getFulfillmentMode() !== "manual") {
     throw new Error(
@@ -214,11 +215,17 @@ export async function getCheapestShipping(
     (a, b) => a.costCents - b.costCents
   );
 
-  const cheapest = options[0];
+  // For prepaid upgrades, the exact Stripe-confirmed service is mandatory.
+  // Never silently downgrade a paying customer to a cheaper service.
+  const cheapest = paidShippingMethod === undefined
+    ? options[0]
+    : options.find(option => option.method === paidShippingMethod);
 
   if (!cheapest) {
     throw new Error(
-      "No eligible shipping quote is available."
+      paidShippingMethod === undefined
+        ? "No eligible shipping quote is available."
+        : "Customer-selected paid shipping service is unavailable for this address."
     );
   }
 

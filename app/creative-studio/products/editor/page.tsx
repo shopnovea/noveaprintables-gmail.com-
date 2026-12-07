@@ -346,14 +346,20 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const PRINT_WIDTH=product.width, PRINT_HEIGHT=product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
   const productType="keepsake-"+product.id;
   const displayPrice = displayPrices[product.id];
-  const displayPriceText = product.id === "71923" && displayPrice !== undefined ? `${new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"}).format(displayPrice/100)} — Free US shipping` : displayPrice !== undefined ? `${new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"}).format(displayPrice/100)} + shipping · Design and save now` : "Design and save your artwork";
   const [shippingPreview, setShippingPreview] = useState<{
     productName:string;variantId:number;itemPriceCents:number;
     estimatedShippingCents:number;estimatedTotalCents:number;
-    shippingMethod:string;disclaimer:string;
+    shippingMethod:string;disclaimer:string;includedBasicUSShipping?:boolean;
   } | null>(null);
   const [shippingPreviewLoading, setShippingPreviewLoading] = useState(false);
   const [shippingPreviewError, setShippingPreviewError] = useState("");
+  const displayPriceText=product.id==="71923"&&displayPrice!==undefined
+    ? displayMoney(displayPrice)+" — Free US shipping"
+    : shippingPreview?.variantId===Number(product.id)
+      ? displayMoney(shippingPreview.itemPriceCents)+" — Free basic US shipping"
+      : displayPrice!==undefined
+        ? "Item from "+displayMoney(displayPrice)+" · check all-in US price below"
+        : "Design and save your artwork";
   async function checkDraftShipping() {
     if (shippingPreviewLoading || product.id === "71923") return;
     setShippingPreviewLoading(true);
@@ -369,7 +375,8 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
         data.variantId!==Number(product.id) || data.productName!==product.name ||
         !Number.isSafeInteger(data.itemPriceCents) ||
         !Number.isSafeInteger(data.estimatedShippingCents) ||
-        data.estimatedTotalCents !== data.itemPriceCents+data.estimatedShippingCents)
+        data.estimatedTotalCents !== data.itemPriceCents+data.estimatedShippingCents ||
+        data.includedBasicUSShipping!==true || data.estimatedShippingCents!==0)
         throw new Error(data.error || "Shipping estimate is not available for this option.");
       setShippingPreview(data);
     } catch(err) {
@@ -1954,25 +1961,25 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             {approved && <p className="success" role="status">Design confirmed.</p>}
           </section>
       {!mousePadCheckout && displayPrice !== undefined && <div style={{textAlign:"center",margin:"18px auto",maxWidth:490,padding:16,border:"1px solid #d7d0c8",borderRadius:12}}>
-        {displayPrice !== undefined && <p><strong>Item estimate: {displayMoney(displayPrice)}</strong> + shipping</p>}
+        {displayPrice !== undefined && <p><strong>Starting item price: {displayMoney(displayPrice)}</strong></p><p className="note">Basic US shipping is included in the final merchandise price. Check the all-in price below before ordering.</p>}
         <button type="button" onClick={checkDraftShipping} disabled={shippingPreviewLoading}>
-          {shippingPreviewLoading ? "Checking US shipping..." : "Estimate US Shipping"}
+          {shippingPreviewLoading ? "Checking included US delivery..." : "Check Price with Free US Shipping"}
         </button>
         {shippingPreview && shippingPreview.variantId === Number(product.id) && shippingPreview.productName === product.name && <div aria-live="polite" style={{textAlign:"left",marginTop:12}}>
-          <p>Item: {displayMoney(shippingPreview.itemPriceCents)}</p>
-          <p>{shippingPreview.shippingMethod === "economy" ? "Economy" : "Standard"} US shipping estimate: {displayMoney(shippingPreview.estimatedShippingCents)}</p>
-          <p><strong>Estimated subtotal: {displayMoney(shippingPreview.estimatedTotalCents)}</strong></p>
+          <p><strong>Product and included basic US shipping: {displayMoney(shippingPreview.itemPriceCents)}</strong></p>
+          <p>Included: {shippingPreview.shippingMethod==="economy"?"Economy":"Standard"} delivery — FREE</p>
+          <p>Faster shipping, if supported by this product, can be selected for an extra charge at checkout.</p>
           <p className="note">Before taxes. {shippingPreview.disclaimer}</p>
         </div>}
         {shippingPreviewError && <p className="error" role="alert">{shippingPreviewError}</p>}
-        <p className="note">Shipping is an estimate for one US item. {canCheckout ? "Confirm your artwork above, then continue to secure checkout. Orders are reviewed before printing." : "Ordering is not currently available for this product option."}</p>
+        <p className="note">The price includes basic US delivery for one item. Taxes and optional faster delivery are extra. {canCheckout ? "Confirm your artwork above, then continue to secure checkout. Orders are reviewed before printing." : "Ordering is not currently available for this product option."}</p>
       </div>}
           {canCheckout ? <>
             {mousePadCheckout && <p className="note"><strong>$14.99 — Free US shipping</strong></p>}
             <p className="note">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized product."}</p>
             <p className="note"><a href="/my-designs" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account"}</a></p>
             <p className="note" role="status" style={{fontWeight:700,color:"#652C46"}}>
-              {!hasArtwork ? "To order: upload or add your artwork first." : !proofCurrent ? "Next: click Prepare Final Artwork above." : !approved ? "Next: check the design confirmation box above." : !accountEmail ? "Next: sign in using My Designs." : !mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)) ? "Next: click Estimate US Shipping above." : "Your design is confirmed. You can continue to secure checkout."}
+              {!hasArtwork ? "To order: upload or add your artwork first." : !proofCurrent ? "Next: click Prepare Final Artwork above." : !approved ? "Next: check the design confirmation box above." : !accountEmail ? "Next: sign in using My Designs." : !mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)) ? "Next: check the shipping-included price above." : "Your design is confirmed. You can continue to secure checkout."}
             </p>
             <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved || (!mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)))} onClick={() => startCheckout(false)}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
             <p className="note">Download or save your design before leaving. Payment is processed by Stripe. Orders are reviewed before manufacturing.</p>

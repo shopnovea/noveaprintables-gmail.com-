@@ -60,11 +60,15 @@ export async function GET(request: Request) {
     if (extra) {
       const verified = await verifyAdditionalSupplierSku(extra);
       return NextResponse.json({
-        available:true,variantId,itemPriceCents:verified.itemPriceCents,
+        available:true,variantId,
+        itemPriceCents:verified.itemPriceCents+verified.estimatedShippingCents,
+        includedBasicUSShipping:true,shippingMethod:verified.shippingMethod,
       },{headers});
     }
     return NextResponse.json({
-      available: true, variantId, itemPriceCents: matches[0].itemPriceCents,
+      available: true, variantId,
+      itemPriceCents: matches[0].itemPriceCents+matches[0].estimatedShippingCents,
+      includedBasicUSShipping:true,shippingMethod:matches[0].shippingMethod,
     }, { headers });
   } catch (error) {
     // Never reveal supplier internals to shoppers, but retain a safe reason

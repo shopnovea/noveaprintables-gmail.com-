@@ -1399,15 +1399,23 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
  const selectedVariantId=variantIds[p.title]?.[p.options.indexOf(option)] ?? null;
  const shippingReference=selectedVariantId!==null ? shippingReferenceCents[selectedVariantId] : undefined;
  const [canOrder,setCanOrder]=useState(false);
+ const [confirmedPrice,setConfirmedPrice]=useState<{id:number;price:number}|null>(null);
+ const displayedPrice=confirmedPrice?.id===Number(selectedVariantId)
+   ? confirmedPrice.price
+   : price!==null&&shippingReference!==undefined?price+shippingReference:price;
  useEffect(()=>{
    let active=true;
    setCanOrder(false);
+   setConfirmedPrice(null);
    if(live||!selectedVariantId)return ()=>{active=false;};
    fetch("/api/merch-availability?variantId="+encodeURIComponent(selectedVariantId),{
      cache:"no-store"
    }).then(r=>r.ok?r.json():null).then(data=>{
-     if(active)setCanOrder(data?.available===true &&
-       data?.variantId===Number(selectedVariantId));
+     if(!active)return;
+     const valid=data?.available===true&&data?.variantId===Number(selectedVariantId)&&
+       data?.includedBasicUSShipping===true&&Number.isSafeInteger(data?.itemPriceCents);
+     setCanOrder(valid);
+     if(valid)setConfirmedPrice({id:Number(selectedVariantId),price:data.itemPriceCents});
    }).catch(()=>{if(active)setCanOrder(false);});
    return ()=>{active=false;};
  },[live,selectedVariantId]);
@@ -1465,14 +1473,14 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
    </div>}
  {stylePicker ? <div>{stylePicker}</div> : null}<h3 style={{fontSize:20,margin:0,minHeight:48}}>{isWooden?"Wooden Ornament — 1 Piece":isOvalCeramic?"Ceramic Oval Ornament — 1 Piece":p.title==="Porcelain Square Magnet"?"Porcelain Square Magnet — 2″ × 2″":p.category==="Stickers"?"Personalized Stickers":p.title}</h3><p style={{fontSize:14,lineHeight:1.5,margin:0,color:"#604F55",minHeight:"3em"}}>{isWooden?"Personalize one solid-wood ornament in the shape you choose. Six shape options; each purchase is for one ornament.":isOvalCeramic?"One personalized oval ceramic ornament. This supplier has higher shipping costs than the four-shape ceramic collection.":p.description.slice(0,115)}{!isWooden&&!isOvalCeramic&&p.description.length>115?"…":""}</p><details style={{fontSize:15,lineHeight:1.5}}><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p>{p.category==="T-Shirts"&&<p>Supplier examples may show other colors. Front artwork preview available; back artwork and sizing charts pending.</p>}</details>
  <div>
- <p aria-live="polite" style={{fontSize:20,fontWeight:700,margin:0}}>{price!==null ? priceLabel(price) : "Price not set"}{isWooden&&<span style={{fontSize:13,fontWeight:600,marginLeft:8}}>for ONE ornament</span>}</p>
+ <p aria-live="polite" style={{fontSize:20,fontWeight:700,margin:0}}>{displayedPrice!==null ? priceLabel(displayedPrice) : "Price not set"}{isWooden&&<span style={{fontSize:13,fontWeight:600,marginLeft:8}}>for ONE ornament</span>}</p>
  {live && <p style={{fontSize:14,margin:"5px 0 0",color:"#477D6A",fontWeight:700}}>Free US shipping · Combined: $14.99</p>}
- {!live && price!==null && shippingReference!==undefined &&
-   <p style={{fontSize:13,margin:"5px 0 0",color:"#66515A",lineHeight:1.45}}>
-     US catalog shipping {priceLabel(shippingReference)} · Combined reference {priceLabel(price+shippingReference)}
+ {!live && displayedPrice!==null &&
+   <p style={{fontSize:13,margin:"5px 0 0",color:"#477D6A",fontWeight:700,lineHeight:1.45}}>
+    {confirmedPrice?.id===Number(selectedVariantId)||shippingReference!==undefined
+      ? "Free basic US shipping included · Optional faster delivery at checkout"
+      : "Starting item price · See all-in US price in designer"}
    </p>}
- {!live && shippingReference===undefined &&
-   <p style={{fontSize:13,margin:"5px 0 0",color:"#66515A"}}>Shipping shown before payment</p>}
  </div>
  {p.title==="Porcelain Square Magnet" &&
   <div style={{border:"1px solid #e8dacd",borderRadius:10,padding:12,background:"#fcf6ee",fontSize:13,lineHeight:1.6,color:"#604f55"}}>
@@ -1480,7 +1488,7 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
     This glossy porcelain version is only 2″ × 2″. Other materials come in several sizes.
     <Link href="/creative-studio/products/editor?variant=76774"
       style={{display:"block",color:"#652C46",fontWeight:700,marginTop:5}}>
-      Try a 2″ × 2″ die-cut magnet — {priceLabel(approvedStylePreviewPrices["76774"])} item price
+      Try a 2″ × 2″ die-cut magnet — starting at {priceLabel(approvedStylePreviewPrices["76774"])} before included delivery
     </Link>
     <span style={{display:"block"}}>Die-cut magnets also come in 3″, 4″, 5″ and 6″ sizes. Shipping is verified before payment.</span>
   </div>}
@@ -1737,7 +1745,7 @@ export default function KeepsakeProducts() {
          onClick={()=>navigate(category,currentPage+1)}>Next →</button>
      </nav>}
    </section>
-   <p className="novea-note">Product photos are supplier examples and may not show the exact color, size or shape you selected. Check your selected options before opening the editor. Shipping and final price are verified before payment. Only eligible variants can be ordered.</p>
+   <p className="novea-note">Product photos are supplier examples and may not show the exact color, size or shape selected. Basic US shipping is included in verified merchandise prices. Faster delivery may be available for an additional charge at checkout. Taxes and final prices are confirmed before payment. Only eligible variants can be ordered.</p>
    <footer className="novea-footer">Questions? <a href="mailto:noveaprintables@gmail.com">Contact NOVÉA ODELIS</a></footer>
    <style>{`
       .novea-shop{max-width:1200px;margin:auto;padding:25px 18px 60px;color:#393531}

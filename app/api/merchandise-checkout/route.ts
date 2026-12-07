@@ -7,6 +7,7 @@ import type { ApprovedMerchSku } from "../../../lib/keepsake-approved-merch";
 import { additionalApprovedVariant, additionalMinimumPrice, verifyAdditionalSupplierSku } from "../../../lib/additional-approved-merch";
 import { verifyCurrentSupplierSku } from "../../../lib/merch-supplier-verification";
 import { getFulfillmentMode, getKeepsakeMode, getKeepsakeStripeKey } from "../../../lib/keepsake-config";
+import { includedUSShippingTiers } from "../../../lib/merch-shipping-included";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -114,9 +115,13 @@ export async function POST(request: Request) {
     // Only one US item; the catalog estimate is a ceiling, not an
     // address-specific guarantee. Never charge if current supplier pricing
     // exceeds the owner-approved allowance.
+    // Move the approved basic US shipping into the item price, instead of
+    // collecting it as a separate charge. The all-in base total does not
+    // increase over the former item + basic shipping total.
     const subtotal = sku.itemPriceCents;
-    const shipping = sku.estimatedShippingCents;
-    const total = subtotal + shipping;
+    const includedShipping = sku.estimatedShippingCents;
+    const displayPrice = subtotal + includedShipping;
+    const total = displayPrice;
     const fee = Math.ceil(total * 0.029) + 30;
     if (subtotal - sku.productionCostCents - fee < 500)
       return json({ error: "Supplier pricing requires review." }, 409);
@@ -127,6 +132,23 @@ export async function POST(request: Request) {
         return json({ error: "This supplier option or shipping rate has changed. Checkout is paused for this product." }, 409);
       }
     }
+    const deliveryTiers=await includedUSShippingTiers(sku);
+    const shippingOptions:Stripe.Checkout.SessionCreateParams.ShippingOption[]=
+      deliveryTiers.map(t=>({
+        shipping_rate_data:{
+          type:"fixed_amount",
+          display_name:t.extraCents===0
+            ? "FREE US "+(t.method==="economy"?"Economy":"Standard")+" Shipping"
+            : "US "+(t.method==="priority"?"Priority":"Standard")+" (faster)",
+          fixed_amount:{amount:t.extraCents,currency:"usd"},
+          metadata:{
+            novea_variant:String(variantId),novea_method:t.method,
+            novea_printify:String(t.printifyMethod),
+            novea_supplier_cents:String(t.supplierCents),
+            novea_extra_cents:String(t.extraCents)
+          }
+        }
+      }));
     const stripe = new Stripe(stripeKey);
     const approvedAt = new Date().toISOString();
     const metadata = {
@@ -138,8 +160,13 @@ export async function POST(request: Request) {
       design_approved: "true", design_approved_at: approvedAt,
       approved_artwork_hash: body.artworkHash, approval_version: "1",
       test_order: String(testMode), fulfillment: "disabled", order_mode: testMode ? "test" : "live",
+      // Keep original approved SKU amounts for paid webhook verification;
+      // all-in item amount and selected upgrade are independently verified.
       price_cents: String(subtotal), supplier_cost_cents: String(sku.productionCostCents),
-      shipping_cents: String(shipping), shipping_method: sku.shippingMethod,
+      shipping_cents: String(includedShipping), shipping_method: sku.shippingMethod,
+      shipping_policy: "included-basic-v1",
+      included_shipping_cents: String(includedShipping),
+      delivery_tiers: JSON.stringify(deliveryTiers),
       quantity: "1", currency: "usd"
     };
     const session = await stripe.checkout.sessions.create({
@@ -147,16 +174,14 @@ export async function POST(request: Request) {
       customer_email: user.email, client_reference_id: user.id,
       line_items: [{ price_data: { currency: "usd", product_data: {
         name: "NOVÉA Personalized " + sku.title + " — " + sku.option,
-        description: "Personalized merchandise, one item." }, unit_amount: subtotal }, quantity: 1 }],
+        description: "Personalized merchandise, one item. Basic US shipping included." }, unit_amount: displayPrice }, quantity: 1 }],
       phone_number_collection: { enabled: true },
       shipping_address_collection: { allowed_countries: ["US"] },
-      shipping_options: [{ shipping_rate_data: { type: "fixed_amount",
-        display_name: "US " + (sku.shippingMethod === "economy" ? "Economy" : "Standard") + " Shipping",
-        fixed_amount: { amount: shipping, currency: "usd" } } }],
+      shipping_options: shippingOptions,
       metadata, payment_intent_data: { metadata },
       success_url: testMode ? "https://noveaodelis.com/admin?merch_test_session={CHECKOUT_SESSION_ID}" : "https://noveaodelis.com/my-orders?checkout=success&session_id={CHECKOUT_SESSION_ID}",
       cancel_url: "https://noveaodelis.com/creative-studio/products/editor?variant=" + variantId + (testMode ? "&checkout=test_cancelled" : "&checkout=cancelled")
-    }, { idempotencyKey: (testMode ? "merch-test-" : "merch-live-") + user.id + "-" + body.artworkId + "-" + variantId });
+    }, { idempotencyKey: (testMode ? "merch-test-" : "merch-live-") + user.id + "-" + body.artworkId + "-" + variantId + "-included-basic-v1" });
     if (!session.url) return json({ error: "Unable to start payment." }, 503);
     return json({ success: true, url: session.url, testMode,
       orderMode: testMode ? "test" : "live", artworkId: body.artworkId });

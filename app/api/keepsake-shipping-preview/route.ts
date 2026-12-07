@@ -102,14 +102,16 @@ export async function GET(request:Request) {
     if(!quote)throw new Error("No US rate is available for this option.");
     return NextResponse.json({
       productName:selected.title,variantId:id,variantOption:selected.option,
-      itemPriceCents:selected.priceCents,
-      estimatedShippingCents:quote.amount,
+      itemPriceCents:selected.priceCents+quote.amount,
+      estimatedShippingCents:0,
       estimatedTotalCents:selected.priceCents+quote.amount,
+      includedBasicUSShipping:true,
+      includedSupplierShippingCents:quote.amount,
       shippingMethod:quote.method,
       country:"US",currency:"USD",quantity:1,
       supplierMultipleUSRates:quote.multipleRates,
       handlingDays:quote.handling,estimateOnly:true,checkoutEnabled:false,
-      disclaimer:"Illustrative first-item US catalog shipping only. Actual checkout is available solely for owner-approved, registered variants while current supplier price and shipping checks pass.",
+      disclaimer:"Basic US delivery is included in the displayed price. Faster delivery may be offered at a verified additional cost in secure checkout. One US item only; availability and final price are rechecked before payment.",
     },{headers});
   }catch{
     return NextResponse.json({

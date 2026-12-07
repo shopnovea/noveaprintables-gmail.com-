@@ -35,8 +35,51 @@ export async function recordPaidMerchandise(
     typeof payment.latest_charge!=="object"||!payment.latest_charge)
   return reply({error:"Live payment confirmation incomplete."},409);
  const pmeta=payment.metadata??{};
- const shippingCents=Number(meta.shipping_cents),production=Number(meta.supplier_cost_cents);
+ const baseShipping=Number(meta.shipping_cents),production=Number(meta.supplier_cost_cents);
+ const included=meta.shipping_policy==="included-basic-v1";
  const productPrice=sku.itemPriceCents;
+ let shippingCents=baseShipping;
+ let chargedShipping=baseShipping;
+ let selectedPrintifyMethod:number|null=null;
+ if(included){
+   const rateId=typeof session.shipping_cost?.shipping_rate==="string"
+     ?session.shipping_cost.shipping_rate
+     :session.shipping_cost?.shipping_rate?.id;
+   if(!rateId)return reply({error:"Selected shipping service missing."},409);
+   let tiers:Array<{method:string;printifyMethod:number;supplierCents:number;extraCents:number}>;
+   try{tiers=JSON.parse(meta.delivery_tiers||"");}catch{
+     return reply({error:"Approved shipping options are missing."},409);
+   }
+   if(!Array.isArray(tiers)||tiers.length<1||tiers.length>3||
+      tiers[0].method!==sku.shippingMethod||tiers[0].supplierCents!==sku.estimatedShippingCents||
+      tiers[0].extraCents!==0||tiers[0].printifyMethod!==(sku.shippingMethod==="economy"?4:1)||
+      !tiers.every(t=>["economy","standard","priority"].includes(t.method)&&
+        Number.isSafeInteger(t.supplierCents)&&t.supplierCents>=0&&t.supplierCents<=10000&&
+        Number.isSafeInteger(t.extraCents)&&t.extraCents>=0&&t.extraCents<=10000&&
+        t.supplierCents===sku.estimatedShippingCents+t.extraCents&&
+        t.printifyMethod===(t.method==="economy"?4:t.method==="priority"?2:1)))
+     return reply({error:"Shipping quote validation failed."},409);
+   const rate=await stripe.shippingRates.retrieve(rateId);
+   const chosen=tiers.find(t=>rate.metadata?.novea_method===t.method);
+   if(!chosen||rate.type!=="fixed_amount"||
+      rate.fixed_amount?.currency!=="usd"||
+      rate.fixed_amount?.amount!==chosen.extraCents||
+      rate.metadata?.novea_variant!==String(variantId)||
+      rate.metadata?.novea_supplier_cents!==String(chosen.supplierCents)||
+      rate.metadata?.novea_extra_cents!==String(chosen.extraCents)||
+      rate.metadata?.novea_printify!==String(chosen.printifyMethod)||
+      meta.included_shipping_cents!==String(sku.estimatedShippingCents))
+     return reply({error:"Selected shipping upgrade mismatch."},409);
+   // Internally allocate the included basic delivery to shipping so the
+   // existing registered product price and order ledger remain consistent.
+   // Stripe shows the entire base amount as the product price, with only an
+   // optional faster service as a distinct charge.
+   shippingCents=chosen.supplierCents;
+   chargedShipping=chosen.extraCents;
+   selectedPrintifyMethod=chosen.printifyMethod;
+ } else if(meta.shipping_policy){
+   return reply({error:"Unknown shipping policy."},409);
+ }
  const expectedTotal=productPrice+shippingCents;
  const fee=Math.ceil(expectedTotal*0.029)+30;
  if(meta.product!==productType||meta.merch_title!==sku.title||
@@ -50,10 +93,10 @@ export async function recordPaidMerchandise(
     meta.shipping_method!==sku.shippingMethod||
     !Number.isSafeInteger(shippingCents)||shippingCents<0||shippingCents>10000||
     !Number.isSafeInteger(production)||production!==sku.productionCostCents||
-    shippingCents!==sku.estimatedShippingCents||
+    baseShipping!==sku.estimatedShippingCents||
     productPrice-production-fee<500||session.amount_total!==expectedTotal||
     payment.amount_received!==expectedTotal||session.currency!=="usd"||payment.currency!=="usd"||
-    session.shipping_cost?.amount_total!==shippingCents ||
+    session.shipping_cost?.amount_total!==chargedShipping ||
     !Object.entries(meta).every(([k,v])=>pmeta[k]===v))
   return reply({error:"Merchandise price or order metadata mismatch."},409);
  const charge=payment.latest_charge;
@@ -92,7 +135,7 @@ export async function recordPaidMerchandise(
     products[0].status!=="active"||Math.round(Number(products[0].price)*100)!==expectedBase)
   return reply({error:"Merchandise product record requires review."},503);
  async function currentOrder(){return admin.from("orders")
-  .select("id,buyer_id,is_test,stripe_payment_intent_id,artwork_path,approved_artwork_hash,approval_version")
+  .select("id,buyer_id,is_test,stripe_payment_intent_id,artwork_path,approved_artwork_hash,approval_version,printify_shipping_method")
   .eq("stripe_session_id",session.id).maybeSingle();}
  const prior=await currentOrder();
  if(prior.error)return reply({error:"Merchandise order lookup failed."},503);
@@ -105,6 +148,14 @@ export async function recordPaidMerchandise(
   const shipping=await admin.from("order_shipping").select("order_id")
     .eq("order_id",prior.data.id).maybeSingle();
   if(shipping.error||!shipping.data)return reply({error:"Merchandise shipping reconciliation required."},503);
+  if(included&&prior.data.printify_shipping_method!==selectedPrintifyMethod){
+    if(prior.data.printify_shipping_method!==null)
+      return reply({error:"Paid shipping service requires review."},409);
+    const saved=await admin.from("orders").update({printify_shipping_method:selectedPrintifyMethod})
+      .eq("id",prior.data.id).is("printify_shipping_method",null)
+      .select("id").maybeSingle();
+    if(saved.error||!saved.data)return reply({error:"Unable to preserve paid shipping speed."},503);
+  }
   return reply({received:true,alreadyRecorded:true,orderId:prior.data.id,fulfillmentEnabled:false});
  }
  const {data:art,error:artError}=await admin.storage.from("customer-artwork").download(path);
@@ -154,6 +205,13 @@ export async function recordPaidMerchandise(
  if(insertError||typeof orderId!=="string"){
   console.error("Merchandise order recording failed:",insertError?.code??"invalid_order_id");
   return reply({error:"Merchandise payment requires manual order reconciliation."},503);
+ }
+ if(included){
+   const saved=await admin.from("orders").update({printify_shipping_method:selectedPrintifyMethod})
+     .eq("id",orderId).is("printify_shipping_method",null)
+     .select("id").maybeSingle();
+   if(saved.error||!saved.data)
+     return reply({error:"Paid order delivery selection must be reconciled."},503);
  }
  if (!testMode) notifyPartiesOfNewOrder({
   buyerId: buyer,

@@ -138,14 +138,15 @@ export async function createPrintifyOrder(
 
   const productId = order.printify_product_id!;
 
+  const isMerch = /^merch-[1-9][0-9]{1,8}$/.test(order.product_type);
+  const paidMethod=isMerch&&[1,2,3,4].includes(order.printify_shipping_method??0)
+    ?order.printify_shipping_method as 1|2|3|4:undefined;
   const quote = await getCheapestShipping({
     productId,
     variantId: product.variantId,
     quantity: order.quantity,
     shipping,
-  });
-
-  const isMerch = /^merch-[1-9][0-9]{1,8}$/.test(order.product_type);
+  },paidMethod);
   if (isMerch) {
     // The customer's captured total is the ONLY spending budget. Re-check
     // supplier costs for their actual destination; preserve at least $5
