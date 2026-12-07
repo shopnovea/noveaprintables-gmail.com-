@@ -1244,6 +1244,10 @@ const variantIds: Record<string, string[]> = {"Soapstone Car Coaster": ["105476"
 const unmatchedSupplierTitles = new Set([
   "MDF Square Coaster",
   "Ceramic Ornaments, 1-Side Print",
+  // Two-sided Canadian-supplied circle duplicates the more affordable US
+  // single-sided circle; the current editor supports front art only.
+  // Keep its SKU mapping intact, but omit this duplicate from the storefront.
+  "Ceramic Ornament, 1-Pack",
 ]);
 const publishedProducts = products.filter(p=>!unmatchedSupplierTitles.has(p.title));
 const categories = Array.from(new Set(publishedProducts.map(p=>p.category))).sort();
@@ -1391,11 +1395,19 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
    return ()=>{active=false;};
  },[live,selectedVariantId]);
  return <article style={{background:"white",border:"1px solid #ded8d1",borderRadius:16,padding:18,minWidth:0,display:"flex",flexDirection:"column",flex:1,gap:12,fontSize:16}}>
- <div style={{height:280,width:"100%",position:"relative",background:"#f5f2ee",borderRadius:10,overflow:"hidden",display:"grid",placeItems:"center"}}>
+ <div style={{
+   height:280,width:"100%",maxWidth:p.title==="Porcelain Square Magnet"?280:undefined,
+   aspectRatio:p.title==="Porcelain Square Magnet"?"1 / 1":undefined,
+   marginLeft:"auto",marginRight:"auto",position:"relative",
+   background:"#f5f2ee",borderRadius:10,overflow:"hidden",
+   display:"flex",alignItems:"center",justifyContent:"center",
+   minHeight:0,minWidth:0,
+ }}>
    <SupplierPhotoDisplay photo={displayPhoto}
      alt={p.title+" — "+option+" — "+photoInfo}/>
  </div>
- {images.length>1 && !isWooden && <div style={{display:"flex",justifyContent:"center",gap:12,alignItems:"center",minHeight:32}}>
+ {images.length>1 && !isWooden && !(p.category==="Ornaments" && (matchedPhoto.kind==="exact"||matchedPhoto.kind==="cropped")) &&
+   p.title!=="Porcelain Square Magnet" && <div style={{display:"flex",justifyContent:"center",gap:12,alignItems:"center",minHeight:32}}>
    <button type="button" aria-label="Previous supplier photo" onClick={()=>setBrowsedPhoto({option,index:(photo+images.length-1)%images.length})}>‹</button>
    <span style={{fontSize:13}}>Photo {photo+1} of {images.length}</span>
    <button type="button" aria-label="Next supplier photo" onClick={()=>setBrowsedPhoto({option,index:(photo+1)%images.length})}>›</button>
@@ -1405,7 +1417,7 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
    <span>{photoInfo}</span>
    {isWooden&&<span style={{fontWeight:700,color:"#652C46"}}>One wooden ornament per order selection. Six shapes to choose from — NOT a set of six.</span>}
  </div>
- {stylePicker ? <div>{stylePicker}</div> : null}<h3 style={{fontSize:20,margin:0,minHeight:48}}>{isWooden?"Wooden Ornament — 1 Piece":p.category==="Stickers"?"Personalized Stickers":p.title}</h3><p style={{fontSize:14,lineHeight:1.5,margin:0,color:"#604F55",minHeight:"3em"}}>{isWooden?"Personalize one solid-wood ornament in the shape you choose. Six shape options; each purchase is for one ornament.":p.description.slice(0,115)}{!isWooden&&p.description.length>115?"…":""}</p><details style={{fontSize:15,lineHeight:1.5}}><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p>{p.category==="T-Shirts"&&<p>Supplier examples may show other colors. Front artwork preview available; back artwork and sizing charts pending.</p>}</details>
+ {stylePicker ? <div>{stylePicker}</div> : null}<h3 style={{fontSize:20,margin:0,minHeight:48}}>{isWooden?"Wooden Ornament — 1 Piece":p.title==="Porcelain Square Magnet"?"Porcelain Square Magnet — 2″ × 2″":p.category==="Stickers"?"Personalized Stickers":p.title}</h3><p style={{fontSize:14,lineHeight:1.5,margin:0,color:"#604F55",minHeight:"3em"}}>{isWooden?"Personalize one solid-wood ornament in the shape you choose. Six shape options; each purchase is for one ornament.":p.description.slice(0,115)}{!isWooden&&p.description.length>115?"…":""}</p><details style={{fontSize:15,lineHeight:1.5}}><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p>{p.category==="T-Shirts"&&<p>Supplier examples may show other colors. Front artwork preview available; back artwork and sizing charts pending.</p>}</details>
  <div>
  <p aria-live="polite" style={{fontSize:20,fontWeight:700,margin:0}}>{price!==null ? priceLabel(price) : "Price not set"}{isWooden&&<span style={{fontSize:13,fontWeight:600,marginLeft:8}}>for ONE ornament</span>}</p>
  {live && <p style={{fontSize:14,margin:"5px 0 0",color:"#477D6A",fontWeight:700}}>Free US shipping · Combined: $14.99</p>}
@@ -1416,6 +1428,16 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
  {!live && shippingReference===undefined &&
    <p style={{fontSize:13,margin:"5px 0 0",color:"#66515A"}}>Shipping shown before payment</p>}
  </div>
+ {p.title==="Porcelain Square Magnet" &&
+  <div style={{border:"1px solid #e8dacd",borderRadius:10,padding:12,background:"#fcf6ee",fontSize:13,lineHeight:1.6,color:"#604f55"}}>
+    <strong style={{display:"block",color:"#652C46"}}>Want a more affordable magnet?</strong>
+    This glossy porcelain version is only 2″ × 2″. Other materials come in several sizes.
+    <Link href="/creative-studio/products/editor?variant=76774"
+      style={{display:"block",color:"#652C46",fontWeight:700,marginTop:5}}>
+      Try a 2″ × 2″ die-cut magnet — {priceLabel(approvedStylePreviewPrices["76774"])} item price
+    </Link>
+    <span style={{display:"block"}}>Die-cut magnets also come in 3″, 4″, 5″ and 6″ sizes. Shipping is verified before payment.</span>
+  </div>}
  <p style={{fontSize:14,color:"#652C46",fontWeight:700,margin:"0 0 -6px"}}>Choose your size, color or option</p>
  <div style={{minHeight:92}}><VariantSelectors product={p} option={option} onChange={v=>{setOption(v);setBrowsedPhoto(null);}} /></div>
  <div style={{marginTop:"auto",paddingTop:8,display:"flex",flexDirection:"column",minHeight:100,justifyContent:"flex-end"}}>{live?<><Link href="/creative-studio/products/mouse-pad" style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Customize This Item →</Link><p style={{textAlign:"center",fontSize:14}}>Next: add or upload your artwork. $14.99 · Free US shipping</p></>:<><Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`} style={{display:"block",textAlign:"center",background:canOrder?"#652C46":"#536c7c",color:"white",padding:12,borderRadius:8}}>Customize This Item →</Link><p style={{textAlign:"center",fontSize:14}}>{canOrder?"Next: add a photo or text, then review and checkout.":"Next: add a photo or text and save your design."}</p>{!canOrder&&<p style={{textAlign:"center",fontSize:13,color:"#666",marginTop:0}}>Checkout not available for this option</p>}</>}</div>
