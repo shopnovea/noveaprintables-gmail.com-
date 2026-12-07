@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supplierPhotoForOption } from "./supplierPhoto";
+import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 
 type Product = {category:string;title:string;images:string[];description:string;options:string[]};
 const products: Product[] = [
@@ -1359,11 +1360,18 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
  // Only reset the browsed photo when the customer changes the actual variant.
  const [browsedPhoto,setBrowsedPhoto]=useState<{option:string;index:number}|null>(null);
  const matchedPhoto=supplierPhotoForOption(p.title,option,images);
- const photo=browsedPhoto?.option===option?browsedPhoto.index:matchedPhoto.index;
- const viewingMatchedPhoto=browsedPhoto?.option!==option;
- const photoInfo=!viewingMatchedPhoto?"Other supplier photo — may not match this variation.":
-   matchedPhoto.kind==="exact"?"Photo of selected shape (from supplier)":
-   matchedPhoto.kind==="assortment"?"Supplier photo shows all available shapes, including your selection":
+ const isWooden=p.title==="Wooden Ornaments";
+ // Wooden ornaments are always pictured one at a time. The supplier's
+ // six-shape montage must never appear as a full photo of the product sold.
+ const photo=browsedPhoto?.option===option&&!isWooden?browsedPhoto.index:matchedPhoto.index;
+ const browsing=browsedPhoto?.option===option&&!isWooden;
+ const displayPhoto=browsing
+   ? {url:images[photo]||null,index:photo,kind:"general" as const}
+   : matchedPhoto;
+ const photoInfo=browsing?"Additional supplier photo — may depict another option.":
+   matchedPhoto.kind==="exact"?"Real supplier photo of the selected shape.":
+   matchedPhoto.kind==="cropped"?"Real supplier photo showing only your selected ornament.":
+   matchedPhoto.kind==="assortment"?"Supplier assortment photo; shown for reference only.":
    "Supplier example — may show another color, shape or size.";
  const live=p.title==="Personalized Mouse Pad";
  const price=estimatedPrice(p,option);
@@ -1384,23 +1392,22 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
  },[live,selectedVariantId]);
  return <article style={{background:"white",border:"1px solid #ded8d1",borderRadius:16,padding:18,minWidth:0,display:"flex",flexDirection:"column",flex:1,gap:12,fontSize:16}}>
  <div style={{height:230,width:"100%",position:"relative",background:"#f5f2ee",borderRadius:10,overflow:"hidden",display:"grid",placeItems:"center"}}>
-   {images.length>0
-     ? <img src={images[photo]} key={p.title+":"+option+":"+photo} alt={p.title+" — "+photoInfo} loading="lazy"
-         style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"contain"}}/>
-     : <p style={{textAlign:"center",fontSize:14,color:"#66515A",padding:18}}>Supplier photo not available</p>}
+   <SupplierPhotoDisplay photo={displayPhoto}
+     alt={p.title+" — "+option+" — "+photoInfo}/>
  </div>
- {images.length>1 && <div style={{display:"flex",justifyContent:"center",gap:12,alignItems:"center",minHeight:32}}>
+ {images.length>1 && !isWooden && <div style={{display:"flex",justifyContent:"center",gap:12,alignItems:"center",minHeight:32}}>
    <button type="button" aria-label="Previous supplier photo" onClick={()=>setBrowsedPhoto({option,index:(photo+images.length-1)%images.length})}>‹</button>
    <span style={{fontSize:13}}>Photo {photo+1} of {images.length}</span>
    <button type="button" aria-label="Next supplier photo" onClick={()=>setBrowsedPhoto({option,index:(photo+1)%images.length})}>›</button>
  </div>}
  <div aria-live="polite" style={{display:"grid",gap:3,fontSize:13,lineHeight:1.45,color:"#604F55"}}>
-   <strong style={{color:"#652C46"}}>Selected: {option}</strong>
+   <strong style={{color:"#652C46"}}>{isWooden?"1 ornament — selected shape: "+option.split(" / ")[0]:"Selected: "+option}</strong>
    <span>{photoInfo}</span>
+   {isWooden&&<span style={{fontWeight:700,color:"#652C46"}}>One wooden ornament per order selection. Six shapes to choose from — NOT a set of six.</span>}
  </div>
- {stylePicker ? <div>{stylePicker}</div> : null}<h3 style={{fontSize:20,margin:0,minHeight:48}}>{p.category==="Stickers"?"Personalized Stickers":p.title}</h3><p style={{fontSize:14,lineHeight:1.5,margin:0,color:"#604F55",minHeight:"3em"}}>{p.description.slice(0,115)}{p.description.length>115?"…":""}</p><details style={{fontSize:15,lineHeight:1.5}}><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p>{p.category==="T-Shirts"&&<p>Supplier examples may show other colors. Front artwork preview available; back artwork and sizing charts pending.</p>}</details>
+ {stylePicker ? <div>{stylePicker}</div> : null}<h3 style={{fontSize:20,margin:0,minHeight:48}}>{isWooden?"Wooden Ornament — 1 Piece":p.category==="Stickers"?"Personalized Stickers":p.title}</h3><p style={{fontSize:14,lineHeight:1.5,margin:0,color:"#604F55",minHeight:"3em"}}>{isWooden?"Personalize one solid-wood ornament in the shape you choose. Six shape options; each purchase is for one ornament.":p.description.slice(0,115)}{!isWooden&&p.description.length>115?"…":""}</p><details style={{fontSize:15,lineHeight:1.5}}><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p>{p.category==="T-Shirts"&&<p>Supplier examples may show other colors. Front artwork preview available; back artwork and sizing charts pending.</p>}</details>
  <div>
- <p aria-live="polite" style={{fontSize:20,fontWeight:700,margin:0}}>{price!==null ? priceLabel(price) : "Price not set"}</p>
+ <p aria-live="polite" style={{fontSize:20,fontWeight:700,margin:0}}>{price!==null ? priceLabel(price) : "Price not set"}{isWooden&&<span style={{fontSize:13,fontWeight:600,marginLeft:8}}>for ONE ornament</span>}</p>
  {live && <p style={{fontSize:14,margin:"5px 0 0",color:"#477D6A",fontWeight:700}}>Free US shipping · Combined: $14.99</p>}
  {!live && price!==null && shippingReference!==undefined &&
    <p style={{fontSize:13,margin:"5px 0 0",color:"#66515A",lineHeight:1.45}}>
