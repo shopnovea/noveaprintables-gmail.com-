@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import VariantPreview from "./VariantPreview";
 type Product = {category:string;title:string;images:string[];description:string;options:string[]};
 const products: Product[] = [
   {
@@ -1373,9 +1374,33 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
    return ()=>{active=false;};
  },[live,selectedVariantId]);
  return <article style={{background:"white",border:"1px solid #ded8d1",borderRadius:16,padding:18,minWidth:0,display:"flex",flexDirection:"column",flex:1,gap:12,fontSize:16}}>
- <div style={{height:230,width:"100%",position:"relative",background:"#f5f2ee",borderRadius:10,overflow:"hidden",display:"grid",placeItems:"center"}}>{images.length>0?<img src={images[photo]} alt={p.title+" supplier product example"} loading="lazy" style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"contain"}}/>:<span>{p.title}</span>}</div>
+ <div aria-live="polite" style={{height:230,width:"100%",position:"relative",background:"#f5f2ee",borderRadius:10,overflow:"hidden",display:"grid",placeItems:"center"}}>
+ {p.options.length>1
+ ? <VariantPreview key={selectedVariantId??option} category={p.category} name={p.title} option={option}/>
+ : images.length>0
+ ? <img src={images[photo]} alt={p.title+" supplier product example"} loading="lazy" style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"contain"}}/>
+ : <VariantPreview category={p.category} name={p.title} option={option}/>}
+ </div>
 
- <div style={{minHeight:32,display:"flex",justifyContent:"center",gap:10,alignItems:"center",visibility:images.length>1?"visible":"hidden"}}><button type="button" aria-label="Previous supplier photo" onClick={()=>setPhoto(i=>(i+images.length-1)%images.length)}>‹</button><span style={{fontSize:16}}>Photo {photo+1} of {images.length}</span><button type="button" aria-label="Next supplier photo" onClick={()=>setPhoto(i=>(i+1)%images.length)}>›</button></div>{stylePicker ? <div>{stylePicker}</div> : null}<h3 style={{fontSize:20,margin:0,minHeight:48}}>{p.category==="Stickers"?"Personalized Stickers":p.title}</h3><p style={{fontSize:14,lineHeight:1.5,margin:0,color:"#604F55",minHeight:"3em"}}>{p.description.slice(0,115)}{p.description.length>115?"…":""}</p><details style={{fontSize:15,lineHeight:1.5}}><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p>{p.category==="T-Shirts"&&<p>Supplier examples may show other colors. Front artwork preview available; back artwork and sizing charts pending.</p>}</details>
+ {images.length>0 && p.options.length>1
+ ? <details style={{fontSize:13,color:"#604F55"}}>
+     <summary style={{cursor:"pointer",color:"#652C46",fontWeight:600}}>View supplier photos</summary>
+     <div style={{marginTop:8,background:"#f7f2ef",borderRadius:9,height:190,display:"grid",placeItems:"center"}}>
+       <img src={images[photo]} alt={p.title+" general supplier example; may differ from selected option"} loading="lazy"
+         style={{width:"100%",height:"100%",objectFit:"contain"}}/>
+     </div>
+     {images.length>1 && <div style={{display:"flex",justifyContent:"center",alignItems:"center",gap:12,marginTop:6}}>
+       <button type="button" aria-label="Previous supplier photo" onClick={()=>setPhoto(i=>(i+images.length-1)%images.length)}>‹</button>
+       <span>Photo {photo+1} of {images.length}</span>
+       <button type="button" aria-label="Next supplier photo" onClick={()=>setPhoto(i=>(i+1)%images.length)}>›</button>
+     </div>}
+     <p style={{fontSize:12}}>Supplier examples may show a different option. Your selected option is pictured above as an illustration.</p>
+   </details>
+ : images.length>1 && <div style={{minHeight:32,display:"flex",justifyContent:"center",gap:10,alignItems:"center"}}>
+     <button type="button" aria-label="Previous supplier photo" onClick={()=>setPhoto(i=>(i+images.length-1)%images.length)}>‹</button>
+     <span style={{fontSize:13}}>Photo {photo+1} of {images.length}</span>
+     <button type="button" aria-label="Next supplier photo" onClick={()=>setPhoto(i=>(i+1)%images.length)}>›</button>
+   </div>}{stylePicker ? <div>{stylePicker}</div> : null}<h3 style={{fontSize:20,margin:0,minHeight:48}}>{p.category==="Stickers"?"Personalized Stickers":p.title}</h3><p style={{fontSize:14,lineHeight:1.5,margin:0,color:"#604F55",minHeight:"3em"}}>{p.description.slice(0,115)}{p.description.length>115?"…":""}</p><details style={{fontSize:15,lineHeight:1.5}}><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p>{p.category==="T-Shirts"&&<p>Supplier examples may show other colors. Front artwork preview available; back artwork and sizing charts pending.</p>}</details>
  <div>
  <p aria-live="polite" style={{fontSize:20,fontWeight:700,margin:0}}>{price!==null ? priceLabel(price) : "Price not set"}</p>
  {live && <p style={{fontSize:14,margin:"5px 0 0",color:"#477D6A",fontWeight:700}}>Free US shipping · Combined: $14.99</p>}
