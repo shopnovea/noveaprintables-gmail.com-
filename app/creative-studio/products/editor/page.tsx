@@ -307,12 +307,12 @@ export default function UniversalPage() {
                 {options.map(p=><option value={p.id} key={p.id}>{p.option}</option>)}
               </select>
             </label>
-            <p style={{fontSize:13,lineHeight:1.5,color:"#604f55",margin:0}}>The preview and editing workspace below update for the product and option you choose. Save your artwork before switching products.</p>
+            <p style={{fontSize:13,lineHeight:1.5,color:"#604f55",margin:0}}>You can also change the color, size or shape beside your finished preview. Your artwork stays in the editor; review it and reconfirm before checkout.</p>
           </div>
         </div>
       </div>
     </section>
-    <ProductEditor key={product.id} product={product}/>
+    <ProductEditor product={product} availableProducts={availableProducts} onSelectProduct={chooseProduct}/>
   </>;
 }
 // Supplier photographs are style references, not verified blank mockup templates.
@@ -360,7 +360,7 @@ function TotePreview({name,option,artwork,ratio}:{name:string;option:string;artw
     <p className="note">Illustrative tote preview. Artwork follows the printable area; fabric and placement may differ in the finished item.</p>
   </div>;
 }
-function ProductEditor({product}:{product:typeof catalog[number]}) {
+function ProductEditor({product,availableProducts,onSelectProduct}:{product:typeof catalog[number];availableProducts:typeof catalog;onSelectProduct:(id:string)=>void}) {
   const PRINT_WIDTH=product.width, PRINT_HEIGHT=product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
   const productType="keepsake-"+product.id;
   const displayPrice = displayPrices[product.id];
@@ -441,6 +441,27 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const included = newSpecialtyIds.has(product.id) ? "One personalized product" : product.id === "71923" ? "One mouse pad" : /puzzle/i.test(product.name) ? `One puzzle (${product.option.split(" ")[0]} pieces)` : /set of 4|corkwood coaster set/i.test(product.name) ? "4 coasters" : quantityMatch ? `${quantityMatch[1]} item(s)` : "Quantity to be confirmed before purchase";
   const displayName = product.name === "Kiss-Cut Stickers" ? "Personalized Stickers" : customerProductName(product.name);
   const defaultTitle="My "+customerProductName(product.name);
+  // Offer a full selection again at the finished-product step, not just at the beginning.
+  const selectableProducts = availableProducts.some(item => item.id === product.id)
+    ? availableProducts : [...availableProducts,product];
+  const finalCategory = editorCategory(product.name);
+  const finalCategories = editorCategoryOrder.filter(category =>
+    selectableProducts.some(item => editorCategory(item.name) === category));
+  const finalStyles = Array.from(new Set(selectableProducts
+    .filter(item => editorCategory(item.name) === finalCategory).map(item => item.name)))
+    .sort((a,b) => editorOptionCollator.compare(customerProductName(a),customerProductName(b)));
+  const finalOptions = selectableProducts.filter(item => item.name === product.name).sort(sortEditorVariants);
+  const currentShirtParts = product.option.split(" / ");
+  const hasShirtOptions = finalCategory === "T-Shirts" && currentShirtParts.length === 2 &&
+    finalOptions.some(item => item.option.includes(" / "));
+  const shirtSize = currentShirtParts[0] || "";
+  const shirtColor = currentShirtParts[1] || "";
+  const shirtSizes = Array.from(new Set(finalOptions.map(item => item.option.split(" / ")[0]))).sort(
+    (a,b) => sortEditorVariants({option:a} as typeof catalog[number],{option:b} as typeof catalog[number]));
+  const shirtColors = Array.from(new Set(finalOptions
+    .filter(item => item.option.startsWith(shirtSize+" / "))
+    .map(item => item.option.split(" / ")[1]).filter(Boolean)))
+    .sort((a,b) => editorOptionCollator.compare(a,b));
   const [objects, setObjects] = useState<DesignObject[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [draftReady, setDraftReady] = useState(false);
@@ -490,9 +511,36 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
     }).catch(() => { if (active) setMerchTestCheckoutEnabled(false); });
     return () => { active = false; };
   }, [accountEmail, mousePadCheckout, displayPrice]);
-  const proofCurrent = proof !== null && proof.objects === objects && proof.background === background && proof.owner === accountEmail;
+  // A previous product's print proof must never approve a newly selected variant.
+  const layoutRef = useRef({id:product.id,width:PRINT_WIDTH,height:PRINT_HEIGHT});
+  const proofCurrent = layoutRef.current.id === product.id &&
+    proof !== null && proof.objects === objects && proof.background === background && proof.owner === accountEmail;
   const approved = approval !== null && approval.objects === objects && approval.background === background && approval.owner === accountEmail && proofCurrent && approval.blob === proof?.blob;
   useEffect(() => { setApproval(null); }, [objects, background, accountEmail]);
+  useEffect(() => {
+    const previous = layoutRef.current;
+    if (previous.id === product.id) return;
+    layoutRef.current = {id:product.id,width:PRINT_WIDTH,height:PRINT_HEIGHT};
+    const oldRatio = previous.width / previous.height;
+    const nextRatio = PRINT_WIDTH / PRINT_HEIGHT;
+    // Preserve the artwork as editable layers across size, color, shape and even product changes.
+    // Resize fitted photos for the new printing proportions; keep manual positions and text.
+    setObjects(previousObjects => previousObjects.map(obj => {
+      if (obj.type !== "photo") return {...obj};
+      const photoAspect = obj.aspect || oldRatio;
+      if (obj.fit === "cover" && Math.abs(photoAspect-oldRatio) < .025)
+        return {...obj,aspect:nextRatio};
+      const oldFit = Math.min(1,photoAspect/oldRatio);
+      const newFit = Math.min(1,photoAspect/nextRatio);
+      return {...obj,scale:Math.max(3,Math.min(200,obj.scale*newFit/Math.max(oldFit,.001)))};
+    }));
+    setApproval(null);
+    setProof(null);
+    setSelected(null);
+    setSavedId(null);
+    setCheckoutError("");
+    setMessage("Your artwork was kept. Review its placement on this option, then confirm again.");
+  }, [product.id,PRINT_WIDTH,PRINT_HEIGHT]);
   const [accountReady, setAccountReady] = useState(false);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [savedDesigns, setSavedDesigns] = useState<{id: string; title: string; thumbnail: string | null; product_type: string}[]>([]);
@@ -1285,6 +1333,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const [liveError, setLiveError] = useState(false);
   useEffect(() => {
     let cancelled = false;
+    setLivePreview(null);
     const timer = window.setTimeout(async () => {
       try {
         const blob = await generatePrintArtwork(true);
@@ -1295,7 +1344,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
       } catch { if (!cancelled) setLiveError(true); }
     }, 60);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [objects, background]);
+  }, [objects, background, PRINT_WIDTH, PRINT_HEIGHT, product.id]);
 
   // A single confirmation click also prepares the full-resolution print file.
   // Checkout still requires an approved blob matching the unchanged design.
@@ -1458,6 +1507,24 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
         <section className="preview-section" id="novea-edit-workspace" style={{scrollMarginTop:24}}>
           <h2>Your Editing Workspace — Move &amp; Resize Here</h2>
           <div style={{textAlign:"center",marginBottom:16}}><button className="primary" onClick={()=>fileRef.current?.click()}>Upload Photo or Artwork</button></div>
+          <p style={{textAlign:"center",fontWeight:700,margin:"10px 0 0"}}>Choose how the photo fits your product</p>
+            <div aria-label="Photo placement options" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:9,margin:"10px auto 6px"}}>
+              <button type="button" disabled={!placementPhoto || importing || testingCheckout}
+                onClick={() => { void applyPhotoPlacement("cover"); }}
+                style={{flex:"1 1 165px",maxWidth:240,minHeight:46,padding:"11px 14px",borderRadius:10,border:"1px solid #652c46",fontWeight:700,background:placementPhoto?.fit === "cover" ? "#652c46" : "#fff",color:placementPhoto?.fit === "cover" ? "#fff" : "#652c46",cursor:"pointer"}}>
+                Fill Entire Product
+              </button>
+              <button type="button" disabled={!placementPhoto || importing || testingCheckout}
+                onClick={() => { void applyPhotoPlacement("contain"); }}
+                style={{flex:"1 1 165px",maxWidth:240,minHeight:46,padding:"11px 14px",borderRadius:10,border:"1px solid #652c46",fontWeight:700,background:placementPhoto?.fit === "contain" ? "#652c46" : "#fff",color:placementPhoto?.fit === "contain" ? "#fff" : "#652c46",cursor:"pointer"}}>
+                Show Full Photo
+              </button>
+            </div>
+            <p className="note" style={{textAlign:"center",margin:"6px 0 18px"}}>
+              Fill enlarges the photo to cover the whole printable area (edges may crop). Show Full Photo keeps every edge visible.
+            </p>
+
+
 
           <div className="preview-toolbar">
             <button
@@ -2025,6 +2092,56 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
 
           <section className="approval-panel">
             <h2>Your Finished Product</h2>
+            <div style={{border:"1px solid #eadbd0",borderRadius:12,padding:"16px",margin:"14px 0 20px",background:"#fffdf9"}}>
+              <h3 style={{margin:"0 0 8px",color:"#652c46"}}>Change Color, Shape or Product</h3>
+              <p className="note" style={{margin:"0 0 14px"}}>Try other options with the same artwork. Your design stays here, but please review its placement and confirm again before ordering.</p>
+              <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(175px,1fr))",gap:12}}>
+                <label style={{display:"grid",gap:6,fontWeight:700}}>Category
+                  <select value={finalCategory} onChange={e=>{
+                    const next=selectableProducts.filter(item => editorCategory(item.name) === e.target.value)
+                      .sort((a,b)=>editorOptionCollator.compare(a.name,b.name)||sortEditorVariants(a,b))[0];
+                    if(next)onSelectProduct(next.id);
+                  }} style={{width:"100%",padding:10,border:"1px solid #ccbcb0",borderRadius:8,background:"white"}}>
+                    {finalCategories.map(category=><option key={category} value={category}>{category}</option>)}
+                  </select>
+                </label>
+                <label style={{display:"grid",gap:6,fontWeight:700}}>Product
+                  <select value={product.name} onChange={e=>{
+                    const next=selectableProducts.filter(item=>item.name===e.target.value).sort(sortEditorVariants)[0];
+                    if(next)onSelectProduct(next.id);
+                  }} style={{width:"100%",padding:10,border:"1px solid #ccbcb0",borderRadius:8,background:"white"}}>
+                    {finalStyles.map(name=><option key={name} value={name}>{customerProductName(name)}</option>)}
+                  </select>
+                </label>
+                {hasShirtOptions ? <>
+                  <label style={{display:"grid",gap:6,fontWeight:700}}>Shirt size
+                    <select value={shirtSize} onChange={e=>{
+                      const next=finalOptions.find(item=>item.option===e.target.value+" / "+shirtColor)
+                        || finalOptions.find(item=>item.option.startsWith(e.target.value+" / "));
+                      if(next)onSelectProduct(next.id);
+                    }} style={{width:"100%",padding:10,border:"1px solid #ccbcb0",borderRadius:8,background:"white"}}>
+                      {shirtSizes.map(size=><option key={size} value={size}>{size}</option>)}
+                    </select>
+                  </label>
+                  <label style={{display:"grid",gap:6,fontWeight:700}}>Shirt color
+                    <select value={shirtColor} onChange={e=>{
+                      const next=finalOptions.find(item=>item.option===shirtSize+" / "+e.target.value);
+                      if(next)onSelectProduct(next.id);
+                    }} style={{width:"100%",padding:10,border:"1px solid #ccbcb0",borderRadius:8,background:"white"}}>
+                      {shirtColors.map(color=><option key={color} value={color}>{color}</option>)}
+                    </select>
+                  </label>
+                </> : <label style={{display:"grid",gap:6,fontWeight:700}}>Size, color or shape
+                  <select value={product.id} onChange={e=>onSelectProduct(e.target.value)}
+                    style={{width:"100%",padding:10,border:"1px solid #ccbcb0",borderRadius:8,background:"white"}}>
+                    {finalOptions.map(item=><option key={item.id} value={item.id}>{item.option}</option>)}
+                  </select>
+                </label>}
+              </div>
+              <p aria-live="polite" style={{fontSize:14,margin:"12px 0 0",color:"#652c46"}}>
+                Selected: {customerProductName(product.name)} — {product.option}
+              </p>
+            </div>
             <h3>Live Personalized Preview</h3>
             <div style={{margin:"16px auto",maxWidth: fabricProduct ? 520 : /sticker|keychain|keyring/i.test(product.name)?200:/coaster|magnet|ornament/i.test(product.name)?240:340}}>
               {livePreview && shirtPhoto ? <ShirtPreview name={product.name} option={product.option} artwork={proofCurrent && proof ? proof.url : livePreview} ratio={RATIO}/> : livePreview && isTote ? <TotePreview name={product.name} option={product.option} artwork={livePreview} ratio={RATIO}/> : livePreview ? <svg viewBox={`0 0 120 ${ornament || keyring ? 160 : 120}`} role="img" aria-label={`Illustrative ${shape} ${displayName} with your artwork`} style={{width:"100%",display:"block"}}>
@@ -2040,22 +2157,6 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
               {liveError && <p className="error" role="status">Preview could not update. Last available preview shown.</p>}
               {!fabricProduct && <p className="note">Illustrative shape preview, not to scale. Actual hardware, material appearance, cut lines and print placement may vary.</p>}
             </div>
-            <div aria-label="Photo placement options" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:9,margin:"16px auto 6px"}}>
-              <button type="button" disabled={!placementPhoto || importing || testingCheckout}
-                onClick={() => { void applyPhotoPlacement("cover"); }}
-                style={{flex:"1 1 165px",maxWidth:240,minHeight:46,padding:"11px 14px",borderRadius:10,border:"1px solid #652c46",fontWeight:700,background:placementPhoto?.fit === "cover" ? "#652c46" : "#fff",color:placementPhoto?.fit === "cover" ? "#fff" : "#652c46",cursor:"pointer"}}>
-                Fill Entire Product
-              </button>
-              <button type="button" disabled={!placementPhoto || importing || testingCheckout}
-                onClick={() => { void applyPhotoPlacement("contain"); }}
-                style={{flex:"1 1 165px",maxWidth:240,minHeight:46,padding:"11px 14px",borderRadius:10,border:"1px solid #652c46",fontWeight:700,background:placementPhoto?.fit === "contain" ? "#652c46" : "#fff",color:placementPhoto?.fit === "contain" ? "#fff" : "#652c46",cursor:"pointer"}}>
-                Show Full Photo
-              </button>
-            </div>
-            <p className="note" style={{textAlign:"center",margin:"6px 0 18px"}}>
-              Fill enlarges the photo to cover the whole printable area (edges may crop). Show Full Photo keeps every edge visible.
-            </p>
-
             <p><strong>{displayName}</strong></p>
             <h3>What's Included</h3>
             <p>Selected option: {product.option}</p>
@@ -2092,8 +2193,8 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
               <span>I confirm the selected product option, {fabricProduct ? "fabric color" : "printed background"} and artwork for this design.</span>
             </label>
             {proofLoading && <p className="note" role="status">Preparing your confirmed artwork for printing…</p>}
-            <p className="note">Changes to your design require a new confirmation.</p>
-            {approved && <p className="success" role="status">Design confirmed.</p>}
+            {!approved && hasArtwork && <p className="note">Please confirm again after any artwork or product change.</p>}
+            {approved && <p className="success" role="status">✓ Design confirmed.</p>}
           </section>
       {!mousePadCheckout && shippingPreviewError && (
         <p className="error" role="alert">
