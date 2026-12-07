@@ -1,0 +1,68 @@
+/**
+ * Real product imagery only. These URLs are already in NOVÉA's Printify
+ * supplier catalog and have been visually checked against their shapes.
+ * Never infer a photo from the Printify variant array position:
+ * product images and SKU variant arrays have DIFFERENT orders.
+ *
+ * An "assortment" photo shows several real variants together and is used
+ * only when the supplier has no isolated photograph of the selected shape.
+ */
+type PhotoMatch = { url: string; kind: "exact" | "assortment" };
+export type SupplierPhotoResult = {
+  url: string | null;
+  index: number;
+  kind: "exact" | "assortment" | "general" | "missing";
+};
+
+const printify = "https://images.printify.com/";
+const photoMap: Record<string, Record<string, {id: string; kind: "exact" | "assortment"}>> = {
+  "Ceramic Ornament, 4 Shapes": {
+    "Circle": {id:"66dadb61a9991ba7c400ab41",kind:"exact"},
+    "Star": {id:"65575ff0c7b047a5330ddc26",kind:"exact"},
+    "Heart": {id:"6a62f6f01aca7870dc0b7931",kind:"exact"},
+    "Snowflake": {id:"6a62f6f191599227920354f0",kind:"exact"},
+  },
+  "Ceramic Ornament, 1-Pack": {
+    "Circle": {id:"66d6e0d0333cb662f000fa9c",kind:"exact"},
+    "Oval": {id:"630f6f1fa64d41e1ca0d242e",kind:"exact"},
+  },
+  "Wooden Ornaments": {
+    "Heart": {id:"66d70a43650830a5b305c266",kind:"exact"},
+    "Tree": {id:"67ee2d713577acad400e5f82",kind:"exact"},
+    // Real supplier image displaying all six wooden shapes,
+    // including the oval, bell, star and Christmas stocking.
+    "Oval": {id:"64c26de87b5f101ff502c593",kind:"assortment"},
+    "Bell": {id:"64c26de87b5f101ff502c593",kind:"assortment"},
+    "Star": {id:"64c26de87b5f101ff502c593",kind:"assortment"},
+    "Christmas Stocking": {id:"64c26de87b5f101ff502c593",kind:"assortment"},
+  },
+  "Acrylic Keychain": {
+    "Circle": {id:"6ae0868d8e650da769077882",kind:"exact"},
+    "Heart": {id:"6ae0868e84966619630a9f13",kind:"exact"},
+    "Square": {id:"6ae0868ec9f01f1ea10e1912",kind:"exact"},
+  },
+};
+
+/** Read shape from the actual catalog option label, not from numeric SKU IDs. */
+function shapeKey(name:string,option:string):string {
+  if(!photoMap[name])return "";
+  return option.split(" / ")[0].trim();
+}
+
+/** Shared by the catalog cards and the Creative Studio editor selector. */
+export function supplierPhotoForOption(
+  name:string,
+  option:string,
+  images:readonly string[],
+  genericPhoto?:string,
+):SupplierPhotoResult {
+  const entry=photoMap[name]?.[shapeKey(name,option)];
+  if(entry){
+    const url=printify+entry.id;
+    const index=images.indexOf(url);
+    // Use only the exact photo already present in NOVÉA's supplier data.
+    if(index>=0)return {url,index,kind:entry.kind};
+  }
+  const url=images[0]||genericPhoto||null;
+  return {url,index:0,kind:url?"general":"missing"};
+}
