@@ -7,6 +7,7 @@ import { supplierPhotoForOption } from "../supplierPhoto";
 import SupplierPhotoDisplay from "../SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "../photoForSelectedProduct";
 import ProductSelectionOverlay from "../ProductSelectionOverlay";
+import { selectedColor } from "../productSelectionColor";
 
 import { supabase } from "../../../../lib/supabase";
 
@@ -215,9 +216,7 @@ export default function UniversalPage() {
       ? "Real supplier photo of this ONE selected ornament."
       : "Real supplier photo example. The selected color, size, or puzzle option is shown separately; the photo may show a different variation.";
   const isWooden=product.name==="Wooden Ornaments";
-  const colorName=category==="T-Shirts"?
-    product.option.split(" / ").pop()||"":
-    category==="Tote Bags"?product.option.split(" / ").slice(1).join(" / "):"";
+  const colorName=selectedColor(product.name,product.option)||"";
 
 
   return <>
