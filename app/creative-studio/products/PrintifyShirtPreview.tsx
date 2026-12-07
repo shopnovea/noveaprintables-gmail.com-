@@ -19,13 +19,13 @@ type PreviewState = {id:number;src:string|null;ready:boolean};
 export default function PrintifyShirtPreview({
  name,option,variantId,fallbackPhoto,
 }:{
- name:string;option:string;variantId:number|null;fallbackPhoto:string|null;
+ name:string;option:string;variantId:number|string|null;fallbackPhoto:string|null;
 }){
  const [preview,setPreview]=useState<PreviewState>({id:0,src:null,ready:false});
  const [imageError,setImageError]=useState(false);
  const [showPrintArea,setShowPrintArea]=useState(true);
  const [showReference,setShowReference]=useState(false);
- const id=variantId||0;
+ const id=Number(variantId)||0;
  const color=selectedColor(name,option)||"Not specified";
  const size=option.split(" / ")[0]?.trim()||"";
  const officialSrc=preview.id===id&&preview.ready&&!imageError?preview.src:null;
