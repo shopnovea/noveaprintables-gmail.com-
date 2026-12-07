@@ -1,11 +1,11 @@
-import { colorSwatchColor, selectedColor } from "./productSelectionColor";
+import { selectedColor } from "./productSelectionColor";
 
 /**
  * Real T-shirt supplier photos must remain unmodified: never tint the entire
  * photograph to suggest a precise fabric color. Display selected garment size
  * and color as text when an exact real variant photo is unavailable.
- * Single-color totes retain their existing approximate tint preview;
- * two-tone totes retain their unmodified supplier photography.
+ * Tote supplier photographs remain unmodified too: artificial dark overlays
+ * obscure black bags and can make the product appear different from reality.
  */
 export default function ProductSelectionOverlay({name,option}:{
   name:string;option:string;
@@ -19,30 +19,9 @@ export default function ProductSelectionOverlay({name,option}:{
 
   const [size]=option.split(" / ");
   const twoTone=isTote&&Boolean(color&&color.includes("/"));
-  const tintable=Boolean(color&&isTote&&!twoTone);
-  const fabricColor=color?colorSwatchColor(color):"#e8dfd2";
-  const rgb=/^#([0-9a-f]{6})$/i.exec(fabricColor);
-  const lum=rgb?((parseInt(rgb[1].slice(0,2),16)*0.2126)
-    +(parseInt(rgb[1].slice(2,4),16)*0.7152)
-    +(parseInt(rgb[1].slice(4,6),16)*0.0722)):210;
-  // Darker colors need additional shading on the garment, not only a hue
-  // blend (which preserves the lightness of a white supplier sample).
-  const shadeOpacity = lum < 105 ? 0.86 : lum < 155 ? 0.66 : lum < 200 ? 0.32 : 0;
   const heading=isPuzzle?option:isMouse?"9″ × 8″ rectangle":isShirt?"Size "+size:"";
 
   return <>
-    {tintable&&<div aria-hidden="true" style={{
-      position:"absolute",inset:0,zIndex:1,
-      background:fabricColor,
-      mixBlendMode:"color",opacity:0.95,
-      pointerEvents:"none",borderRadius:9,
-    }}/>}
-    {tintable&&shadeOpacity>0&&<div aria-hidden="true" style={{
-      position:"absolute",inset:0,zIndex:1,pointerEvents:"none",
-      background:fabricColor,mixBlendMode:"multiply",opacity:shadeOpacity,
-      maskImage:"radial-gradient(ellipse 63% 71% at 50% 52%, black 30%, transparent 100%)",
-      WebkitMaskImage:"radial-gradient(ellipse 63% 71% at 50% 52%, black 30%, transparent 100%)",
-    }}/>}
     <div aria-live="polite" style={{
       position:"absolute",right:9,top:9,zIndex:2,
       border:"1px solid #e4d7d0",borderRadius:9,background:"#fffdf7f0",
@@ -52,7 +31,7 @@ export default function ProductSelectionOverlay({name,option}:{
     }}>
       {heading&&<div>{heading}</div>}
       {color&&<div style={{marginTop:heading?4:0}}>Color: {color}</div>}
-      {tintable&&<div style={{fontSize:10,fontWeight:400,marginTop:2}}>Approximate color preview</div>}
+      {isTote&&!twoTone&&<div style={{fontSize:10,fontWeight:400,marginTop:2}}>Supplier photo; selected color shown above</div>}
       {twoTone&&<div style={{fontSize:10,fontWeight:400,marginTop:2}}>Supplier photo example</div>}
     </div>
   </>;
