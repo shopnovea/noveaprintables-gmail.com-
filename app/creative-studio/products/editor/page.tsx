@@ -567,6 +567,31 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
     return () => subscription.unsubscribe();
   }, []);
 
+  // Let the whole artwork scroll into view before pinning its bottom edge.
+  // A negative sticky offset handles workspaces taller than the viewport;
+  // shorter workspaces stay fully visible with a normal top margin.
+  const stickyWorkspaceRef = useRef<HTMLElement>(null);
+  const [stickyWorkspaceTop, setStickyWorkspaceTop] = useState(20);
+  useEffect(() => {
+    const card = stickyWorkspaceRef.current;
+    if (!card) return;
+    const updateStickyPosition = () => {
+      const cardHeight = card.getBoundingClientRect().height;
+      const viewportHeight = window.innerHeight;
+      const nextTop = Math.min(20, viewportHeight - cardHeight - 20);
+      setStickyWorkspaceTop(current =>
+        Math.abs(current - nextTop) < 1 ? current : nextTop);
+    };
+    updateStickyPosition();
+    const observer = new ResizeObserver(updateStickyPosition);
+    observer.observe(card);
+    window.addEventListener("resize", updateStickyPosition);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateStickyPosition);
+    };
+  }, []);
+
   const previewRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const nextId = useRef(1);
@@ -1500,7 +1525,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
       </section>
 
       <div className="workspace">
-        <section className="preview-section" id="novea-edit-workspace" style={{scrollMarginTop:24}}>
+        <section ref={stickyWorkspaceRef} className="preview-section" id="novea-edit-workspace" style={{scrollMarginTop:24,top:stickyWorkspaceTop}}>
           <h2>Your Editing Workspace — Move &amp; Resize Here</h2>
           <div style={{textAlign:"center",marginBottom:16}}><button className="primary" onClick={()=>fileRef.current?.click()}>Upload Photo or Artwork</button></div>
           <p style={{textAlign:"center",fontWeight:700,margin:"10px 0 0"}}>Choose how the photo fits your product</p>
@@ -2278,7 +2303,8 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
 
         .preview-section {
           position: sticky;
-          top: 100px;
+          top: 20px;
+          align-self: start;
         }
 
         h2 {
