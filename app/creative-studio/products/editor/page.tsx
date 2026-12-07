@@ -237,6 +237,9 @@ export default function UniversalPage() {
         <Link href="/creative-studio/products" style={{color:"#652c46",fontSize:14}}>← Browse product categories</Link>
         <h2 style={{fontFamily:"Georgia, serif",color:"#652c46",margin:"13px 0 7px",fontSize:27}}>Your selected product</h2>
         <p style={{margin:"0 0 18px",fontSize:14,color:"#604f55"}}>Choose a category, product and option. The selection below updates before you personalize it.</p>
+        <a href="#novea-edit-workspace" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"13px 20px",margin:"0 0 20px",borderRadius:12,background:"#652c46",color:"#ffffff",fontSize:16,fontWeight:700,textDecoration:"none",boxShadow:"0 3px 8px rgba(101,44,70,.15)",minHeight:48}}>
+          ↓ Scroll Down to Personalize Your Product
+        </a>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:20,alignItems:"start"}}>
           <div style={{background:"white",border:"1px solid #eadbd0",borderRadius:14,padding:18,display:"grid",gap:12}}>
             <div style={{height:280,position:"relative",isolation:"isolate",background:"#f8f5f0",borderRadius:10,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",minWidth:0,minHeight:0}}>
@@ -1409,7 +1412,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
       </section>
 
       <div className="workspace">
-        <section className="preview-section">
+        <section className="preview-section" id="novea-edit-workspace" style={{scrollMarginTop:24}}>
           <h2>Your Editing Workspace — Move &amp; Resize Here</h2>
           <div style={{textAlign:"center",marginBottom:16}}><button className="primary" onClick={()=>fileRef.current?.click()}>Upload Photo or Artwork</button></div>
 
