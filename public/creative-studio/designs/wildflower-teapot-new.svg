@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1040" viewBox="0 0 800 1040">
+<title>Wildflower Teapot — original NOVÉA coloring page</title>
+<rect width="800" height="1040" fill="white"/>
+<g fill="none" stroke="#242424" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+<!-- Lively growing flower stalks -->
+<path d="M401 512Q388 340 308 228M416 504Q463 348 523 232M395 510Q320 343 186 328M416 504Q533 360 631 338M405 498Q414 320 407 148"/>
+<path d="M369 384Q320 355 312 313Q348 313 369 384Z" fill="white"/>
+<path d="M453 367Q501 333 493 296Q457 313 453 367Z" fill="white"/>
+<path d="M314 362Q284 333 252 345Q267 371 314 362Z" fill="white"/>
+<path d="M529 366Q572 341 568 309Q535 318 529 366Z" fill="white"/>
+<path d="M410 310Q374 278 384 246Q413 255 410 310Z" fill="white"/>
+<path d="M367 381Q342 348 316 316M454 366Q478 331 491 299M411 307Q394 271 385 251"/>
+<!-- Large blooming daisies, closed petals -->
+<g transform="translate(308 209) rotate(-9)">
+<path d="M-10 -12Q-32 -33 -14 -66Q2 -76 13 -57Q24 -34 12 -12Q41 -35 63 -10Q70 9 47 16Q28 22 14 13Q36 38 11 61Q-6 72 -19 48Q-27 31 -13 14Q-45 28 -62 9Q-70 -10 -46 -19Q-30 -22 -10 -12Z" fill="white"/>
+<circle r="17" fill="white"/><circle r="7"/><path d="M0 -14V-9M12 -7L9 -4M11 9L7 7M-10 10L-7 5M-11 -8L-7 -4"/>
+</g>
+<g transform="translate(523 218) rotate(21)">
+<path d="M-10 -12Q-32 -33 -14 -65Q2 -75 13 -57Q24 -34 12 -12Q40 -35 62 -10Q70 9 47 16Q28 22 14 13Q36 38 11 60Q-6 72 -19 48Q-27 31 -13 14Q-45 28 -62 9Q-70 -10 -46 -19Q-30 -22 -10 -12Z" fill="white"/>
+<circle r="17" fill="white"/><circle r="7"/>
+</g>
+<!-- Elegant tulip at left and right -->
+<path d="M157 327Q139 287 159 260Q170 276 183 277Q203 254 214 265Q237 303 195 335Q176 346 157 327Z" fill="white"/>
+<path d="M162 265Q170 298 190 315Q206 288 213 265"/>
+<path d="M601 343Q591 308 612 282Q621 295 631 301Q655 280 669 297Q682 335 645 351Q620 359 601 343Z" fill="white"/>
+<path d="M611 286Q623 326 635 331Q655 306 662 295"/>
+<!-- Center bud, small flowers -->
+<path d="M378 158Q355 129 379 111Q391 131 404 130Q421 108 437 126Q458 155 428 174Q401 188 378 158Z" fill="white"/>
+<path d="M391 123Q399 156 412 164Q422 143 429 129"/>
+<path d="M170 502Q151 470 117 458M620 497Q666 471 696 444"/>
+<path d="M141 472Q123 447 101 447Q100 467 141 472Z" fill="white"/>
+<path d="M645 481Q680 470 686 456Q656 450 645 481Z" fill="white"/>
+<!-- Gentle butterfly -->
+<g transform="translate(160 176) rotate(-14)">
+<path d="M-5 -3Q-33 -60 -66 -24Q-75 -4 -55 11Q-69 38 -43 48Q-14 50 -4 12Z" fill="white"/>
+<path d="M5 -3Q33 -60 66 -24Q75 -4 55 11Q69 38 43 48Q14 50 4 12Z" fill="white"/>
+<path d="M0 -15Q8 0 0 31Q-8 0 0 -15Z" fill="white"/>
+<path d="M-3 -13Q-10 -30 -23 -31M3 -13Q10 -30 23 -31"/>
+<path d="M-20 -11Q-40 -25 -47 -9M20 -11Q40 -25 47 -9"/>
+</g>
+<g transform="translate(675 202) rotate(17)">
+<path d="M0 0Q-23 -40 -48 -21Q-59 -5 -37 13Q-52 30 -24 37Q-9 34 0 15Z" fill="white"/>
+<path d="M0 0Q23 -40 48 -21Q59 -5 37 13Q52 30 24 37Q9 34 0 15Z" fill="white"/>
+<path d="M0 -9Q5 7 0 27Q-5 7 0 -9Z" fill="white"/>
+</g>
+<!-- Porcelain teapot with soft organic silhouette -->
+<path d="M282 484Q256 469 253 438Q255 408 294 404Q382 378 476 402Q539 405 550 443Q557 469 533 495Z" fill="white"/>
+<path d="M314 406Q393 385 484 406M279 459Q400 479 539 459"/>
+<path d="M281 484Q256 545 250 618Q244 775 340 812Q406 842 462 809Q560 771 551 613Q549 535 525 483Z" fill="white"/>
+<path d="M281 500Q398 530 526 500"/>
+<path d="M320 794Q398 818 487 794"/>
+<!-- Handle curls -->
+<path d="M551 540Q626 488 667 533Q710 583 680 660Q654 716 586 697Q553 689 545 659L557 625Q579 660 614 653Q647 649 652 607Q657 571 626 566Q597 562 554 574Z" fill="white"/>
+<path d="M562 552Q610 522 647 558"/>
+<!-- Elegant teapot pouring spout -->
+<path d="M255 535Q190 512 177 474Q166 450 141 462Q147 488 166 502Q169 560 247 599Z" fill="white"/>
+<path d="M162 482Q190 522 234 548M187 517Q213 543 235 559"/>
+<!-- Floral teapot decoration -->
+<path d="M338 626Q378 587 422 600Q466 610 473 659Q484 719 417 740Q361 756 330 702Q312 658 338 626Z"/>
+<path d="M344 640Q382 610 428 633M344 703Q396 741 457 704"/>
+<path d="M390 653Q371 634 380 617Q403 626 398 653Q419 630 437 647Q442 665 413 669Q434 683 423 699Q403 708 398 679Q383 704 367 695Q356 676 390 665Z" fill="white"/>
+<circle cx="401" cy="667" r="11" fill="white"/>
+<path d="M359 678Q335 664 327 654M440 689Q460 681 473 678"/>
+<!-- Teacup and saucer on table -->
+<path d="M78 849Q403 841 726 850M79 870Q401 861 726 870"/>
+<path d="M501 785Q557 773 616 786L605 831Q559 847 515 828Z" fill="white"/>
+<ellipse cx="559" cy="789" rx="60" ry="13" fill="white"/>
+<path d="M617 786Q665 769 664 804Q654 826 609 817"/>
+<ellipse cx="562" cy="843" rx="96" ry="14"/>
+<path d="M524 766Q519 744 532 726M544 764Q538 744 552 729"/>
+<!-- Biscuits -->
+<ellipse cx="262" cy="849" rx="101" ry="19"/>
+<path d="M229 843Q214 812 245 791Q276 768 312 795Q331 819 310 845Z" fill="white"/>
+<circle cx="245" cy="813" r="5"/><circle cx="275" cy="795" r="5"/><circle cx="305" cy="817" r="4"/>
+<path d="M183 857Q166 842 175 826Q194 810 214 837"/>
+<!-- Tiny surrounding leafy flourishes -->
+<path d="M123 784Q105 752 92 734M658 796Q684 762 702 740"/>
+<path d="M111 765Q85 759 83 742Q101 743 111 765Z" fill="white"/>
+<path d="M680 769Q704 759 714 740Q683 739 680 769Z" fill="white"/>
+</g></svg>
