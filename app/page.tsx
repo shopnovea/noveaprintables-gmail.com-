@@ -116,7 +116,7 @@ export default function Home() {
         <p>Color online, upload a family photo or use a child's drawing. Creating is free — make it a personalized gift whenever you're ready.</p>
         <div className="keepsake-choices">
           <a href="/creative-studio/products" className="keepsake-link">Shop Personalized Gifts <span aria-hidden="true">→</span></a>
-          <a href="/creative-studio" className="keepsake-link keepsake-link-outline">Explore Free Creative Studio</a>
+          <a href="/creative-studio/gallery" className="keepsake-link keepsake-link-outline">Color Online for Free</a>
         </div>
         <div className="keepsake-examples" aria-label="Personalized gift ideas">
           <a href="/creative-studio/products">
@@ -139,6 +139,15 @@ export default function Home() {
         <p className="keepsake-samples-note">Illustrative supplier product examples — add your own artwork in the studio.</p>
       </section>
 
+
+      <section aria-labelledby="novea-gift-ideas-heading" style={{maxWidth:1090,margin:"24px auto 40px",padding:"26px 24px",background:"#F5EDE3",border:"1px solid #E5D8CF",borderRadius:18,display:"flex",gap:18,alignItems:"center",justifyContent:"space-between",flexWrap:"wrap"}}>
+        <div style={{flex:"1 1 320px",minWidth:0}}>
+          <p style={{margin:"0 0 8px",fontSize:12,fontWeight:800,letterSpacing:2,color:"#80546B"}}>NEW · PERSONALIZED GIFT IDEAS</p>
+          <h2 id="novea-gift-ideas-heading" style={{fontFamily:"Georgia,serif",fontSize:"clamp(24px,3vw,34px)",fontWeight:400,margin:"0 0 8px",color:"#652C46"}}>Make a little gift with a big meaning.</h2>
+          <p style={{margin:0,lineHeight:1.6}}>Turn a photo or your free online coloring into a magnet, ornament, keychain, and more. Choose a product, add your art, and see the preview before you decide to order.</p>
+        </div>
+        <a href="/gift-ideas" style={{display:"inline-block",textAlign:"center",padding:"15px 24px",background:"#652C46",borderRadius:28,color:"#FFF7ED",fontWeight:700,textDecoration:"none",flex:"0 1 auto"}}>See Gift Ideas →</a>
+      </section>
 
       <section className="shop-small-callout" aria-labelledby="shop-small-heading">
         <span className="shop-small-heart" aria-hidden="true">♡</span>
@@ -175,6 +184,7 @@ export default function Home() {
           <div className="about-heart" aria-hidden="true">♡</div>
         </section>
         <a className="pinterest-footer" href="https://www.pinterest.com/noveaodelis/" target="_blank" rel="noopener noreferrer"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0a12 12 0 0 0-4.37 23.18c-.06-.95-.01-2.09.24-3.12l1.54-6.51s-.38-.78-.38-1.93c0-1.81 1.05-3.16 2.35-3.16 1.11 0 1.65.83 1.65 1.83 0 1.11-.71 2.78-1.08 4.32-.31 1.29.65 2.35 1.92 2.35 2.3 0 4.07-2.43 4.07-5.93 0-3.1-2.23-5.27-5.42-5.27-3.69 0-5.85 2.77-5.85 5.63 0 1.12.43 2.32.97 2.97.11.13.12.24.09.37l-.36 1.47c-.06.24-.19.29-.44.17-1.64-.76-2.66-3.16-2.66-5.09 0-4.14 3.01-7.95 8.68-7.95 4.56 0 8.1 3.25 8.1 7.59 0 4.53-2.85 8.18-6.81 8.18-1.33 0-2.58-.69-3.01-1.5l-.82 3.11c-.3 1.14-1.11 2.57-1.65 3.44A12 12 0 1 0 12 0Z"/></svg> Follow us on Pinterest</a>
+        <p style={{textAlign:"center",margin:"10px auto 16px"}}><a href="https://www.instagram.com/noveaodelis/" target="_blank" rel="noopener noreferrer" style={{color:"#652C46",textDecoration:"underline",fontWeight:700}}>Follow NOVÉA on Instagram</a></p>
         <div className="footer-policies" role="navigation" aria-label="Website policies">
           <a href="/privacy-policy">Privacy Policy</a>
           <a href="/terms-of-use">Terms of Use</a>

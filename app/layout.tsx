@@ -5,8 +5,16 @@ import BackToTop from "./BackToTop";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://noveaodelis.com"),
-  title: "NOVÉA ODELIS PRINTABLES",
-  description: "Discover coloring pages, puzzles, mazes, educational worksheets and creative activities for kids and adults. Enjoy free printables and instant PDF bundles.",
+  title: "NOVÉA ODELIS | Personalized Gifts, Free Online Coloring & Printables",
+  description: "Color online for free, upload your artwork and create personalized magnets, ornaments, keychains and more at NOVÉA ODELIS. Explore digital calendars and printable activities too.",
+  openGraph: {
+    type: "website",
+    url: "https://noveaodelis.com/",
+    siteName: "NOVÉA ODELIS",
+    title: "NOVÉA ODELIS | Personalized Gifts & Free Online Coloring",
+    description: "Make something meaningful with your own photo or artwork. Explore personalized gifts, free online coloring and creative activities.",
+  },
+  twitter: { card: "summary" },
   robots: {
     index: true,
     follow: true,
@@ -28,7 +36,11 @@ const structuredData = {
       name: "NOVÉA ODELIS PRINTABLES",
       alternateName: "NOVÉA ODELIS",
       url: "https://noveaodelis.com/",
-      description: "Thoughtfully designed digital coloring pages, educational worksheets, puzzles, mazes and creative activities for children and adults.",
+      description: "A creative online shop for personalized gifts, free online coloring, printable activities and digital calendars.",
+      sameAs: [
+        "https://www.instagram.com/noveaodelis/",
+        "https://www.pinterest.com/noveaodelis/"
+      ],
       email: "noveaprintables@gmail.com",
       slogan: "Inspired by Life. Created with Love.",
     },

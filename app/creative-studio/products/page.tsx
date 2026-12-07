@@ -1477,10 +1477,22 @@ function OrnamentsSection() {
 export default function KeepsakeProducts(){
  const [category,setCategory]=useState("All");
  const [fromStudio,setFromStudio]=useState(false);
- useEffect(()=>{setFromStudio(new URLSearchParams(window.location.search).get("fromStudio")==="1");},[]);
+ useEffect(()=>{
+   const params=new URLSearchParams(window.location.search);
+   setFromStudio(params.get("fromStudio")==="1");
+   const requested=params.get("category");
+   if(requested && categories.includes(requested)) {
+     setCategory(requested);
+     window.requestAnimationFrame(()=>document.getElementById("gift-catalog")?.scrollIntoView({block:"start"}));
+   }
+ },[]);
  const byCategory = publishedProducts.filter(p => p.category === category);
  function selectCategory(next:string) {
    setCategory(next);
+   const url=new URL(window.location.href);
+   if(next==="All") url.searchParams.delete("category");
+   else url.searchParams.set("category",next);
+   window.history.replaceState(null,"",url.toString());
    window.requestAnimationFrame(() => document.getElementById("gift-catalog")?.scrollIntoView({ behavior:"smooth",block:"start" }));
  }
  return <main style={{maxWidth:1200,margin:"0 auto",padding:"28px 18px 60px",color:"#333"}}>
