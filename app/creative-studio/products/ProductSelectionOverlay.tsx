@@ -22,14 +22,28 @@ export default function ProductSelectionOverlay({name,option}:{
   const [size]=option.split(" / ");
   const twoTone=isTote&&Boolean(color&&color.includes("/"));
   const tintable=Boolean(color&&(isShirt||isTote)&&!twoTone);
+  const fabricColor=color?colorSwatchColor(color):"#e8dfd2";
+  const rgb=/^#([0-9a-f]{6})$/i.exec(fabricColor);
+  const lum=rgb?((parseInt(rgb[1].slice(0,2),16)*0.2126)
+    +(parseInt(rgb[1].slice(2,4),16)*0.7152)
+    +(parseInt(rgb[1].slice(4,6),16)*0.0722)):210;
+  // Darker colors need additional shading on the garment, not only a hue
+  // blend (which preserves the lightness of a white supplier sample).
+  const shadeOpacity=lum<105?.86:lum<155?.66:lum<200?.32:0;
   const heading=isPuzzle?option:isMouse?"9″ × 8″ rectangle":isShirt?"Size "+size:"";
 
   return <>
     {tintable&&<div aria-hidden="true" style={{
       position:"absolute",inset:0,zIndex:1,
-      background:colorSwatchColor(color!),
+      background:fabricColor,
       mixBlendMode:"color",opacity:0.95,
       pointerEvents:"none",borderRadius:9,
+    }}/>}
+    {tintable&&shadeOpacity>0&&<div aria-hidden="true" style={{
+      position:"absolute",inset:0,zIndex:1,pointerEvents:"none",
+      background:fabricColor,mixBlendMode:"multiply",opacity:shadeOpacity,
+      maskImage:"radial-gradient(ellipse 63% 71% at 50% 52%, black 30%, transparent 100%)",
+      WebkitMaskImage:"radial-gradient(ellipse 63% 71% at 50% 52%, black 30%, transparent 100%)",
     }}/>}
     <div aria-live="polite" style={{
       position:"absolute",right:9,top:9,zIndex:2,
