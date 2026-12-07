@@ -14,7 +14,7 @@ export const SPECIALTY_CATALOG: SpecialtyCatalogProduct[] = [
   {
     "category": "Ornaments",
     "title": "Double-Sided Metal Ornaments",
-    "description": "Glossy white aluminum ornament printed on both sides, with a red hanging ribbon. Choose bell, tree, round or oval. Each order is one ornament. Product illustration shown until supplier mockups are approved.",
+    "description": "Glossy white aluminum ornament printed on both sides, with a red hanging ribbon. Choose bell, tree, round or oval. Each order is one ornament. Product image is an illustration; the finished item may differ.",
     "options": [
       "Bell",
       "Tree",
@@ -97,7 +97,7 @@ export const SPECIALTY_CATALOG: SpecialtyCatalogProduct[] = [
   {
     "category": "Ornaments",
     "title": "Crystal Glass Ornament",
-    "description": "Clear crystal glass ornament with a red ribbon. One-sided UV printing. This provider ships from China.",
+    "description": "Clear crystal glass ornament with a red ribbon. One-sided UV printing.",
     "options": [
       "Round",
       "Heart"
@@ -111,7 +111,7 @@ export const SPECIALTY_CATALOG: SpecialtyCatalogProduct[] = [
   {
     "category": "Ornaments",
     "title": "Custom Shaped Ornament",
-    "description": "One-sided custom-shaped acrylic ornament with a gold ribbon. This provider ships from China.",
+    "description": "One-sided custom-shaped acrylic ornament with a gold ribbon.",
     "options": [
       "One size"
     ],
@@ -124,7 +124,7 @@ export const SPECIALTY_CATALOG: SpecialtyCatalogProduct[] = [
   {
     "category": "Ornaments",
     "title": "Custom Cut Acrylic Ornament",
-    "description": "Clear custom-cut acrylic ornament with a red ribbon and one-sided print visible through the back. The supplier is based in the United States.",
+    "description": "Clear custom-cut acrylic ornament with a red ribbon and one-sided print visible through the back.",
     "options": [
       "3″ × 3″"
     ],
@@ -180,7 +180,7 @@ export const SPECIALTY_CATALOG: SpecialtyCatalogProduct[] = [
     "title": "Stitched Edge Desk Mat",
     "description": "Personalized desk mat with rubber backing, multiple sizes and several stitched-edge finish options.",
     "options": [
-      "Five supplier sizes"
+      "Available sizes"
     ],
     "images": [
       "https://images.printify.com/api/catalog/6a2bc48002dd4b041907b933?s=520"
@@ -193,7 +193,7 @@ export const SPECIALTY_CATALOG: SpecialtyCatalogProduct[] = [
     "title": "LED Gaming Mouse Pad",
     "description": "Extended personalized mouse pad with LED-lit edging, available in multiple sizes. Supplier ships from China.",
     "options": [
-      "Four supplier sizes"
+      "Four sizes"
     ],
     "images": [
       "https://images.printify.com/api/catalog/66d1bbb668d01e40720ffd05?s=520"

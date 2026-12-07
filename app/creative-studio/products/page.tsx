@@ -8,6 +8,7 @@ import ProductSelectionOverlay from "./ProductSelectionOverlay";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
 import { SPECIALTY_CATALOG } from "../../../lib/specialty-catalog";
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
+import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
 
 
 type Product = {category:string;title:string;images:string[];description:string;options:string[];specialty?:boolean;blueprintId?:number};
@@ -1365,12 +1366,13 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
  const displayPhoto=browsing
    ? {url:images[photo]||null,index:photo,kind:"general" as const}
    : matchedPhoto;
- const photoInfo=isShirt?"Printify blank shirt preview shows the selected color if available; a general supplier photo is used otherwise.":
-   browsing?"Additional supplier photo — may depict another option.":
-   matchedPhoto.kind==="exact"?"Real supplier photo of the selected shape.":
-   matchedPhoto.kind==="cropped"?"Real supplier photo showing only your selected ornament.":
-   matchedPhoto.kind==="assortment"?"Supplier assortment photo; shown for reference only.":
-   "Supplier example — may show another color, shape or size.";
+ const photoInfo=isShirt?"The photo may not depict the selected fabric color exactly.":
+   browsing?"Additional product photo; may depict another option.":
+   matchedPhoto.kind==="exact"?"Photo of selected shape.":
+   matchedPhoto.kind==="cropped"?"Photo focused on the selected shape.":
+   matchedPhoto.kind==="assortment"?"Product photo includes multiple shapes.":
+   "Photo may show another color, shape or size.";
+ const info=shopperInfo(p.title);
  const live=p.title==="Personalized Mouse Pad";
  const lessExpensive=p.title==="Aluminum Ornaments, 1pc"
    ?{id:91407,label:"Double-sided metal ornament",price:"$18.99"}
@@ -1454,24 +1456,24 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
  </div>
  {images.length>1 && !isWooden && !isShirt && !(p.category==="Ornaments" && (matchedPhoto.kind==="exact"||matchedPhoto.kind==="cropped")) &&
    p.title!=="Porcelain Square Magnet" && <div style={{display:"flex",justifyContent:"center",gap:12,alignItems:"center",minHeight:32}}>
-   <button type="button" aria-label="Previous supplier photo" onClick={()=>setBrowsedPhoto({option,index:(photo+images.length-1)%images.length})}>‹</button>
+   <button type="button" aria-label="Previous product photo" onClick={()=>setBrowsedPhoto({option,index:(photo+images.length-1)%images.length})}>‹</button>
    <span style={{fontSize:13}}>Photo {photo+1} of {images.length}</span>
-   <button type="button" aria-label="Next supplier photo" onClick={()=>setBrowsedPhoto({option,index:(photo+1)%images.length})}>›</button>
+   <button type="button" aria-label="Next product photo" onClick={()=>setBrowsedPhoto({option,index:(photo+1)%images.length})}>›</button>
  </div>}
  {isShirt&&images.length>0&&<details style={{
    fontSize:13,background:"#fcf7f1",border:"1px solid #e8dacd",borderRadius:9,
    padding:"9px 11px",color:"#604f55"
  }}>
    <summary style={{cursor:"pointer",color:"#652c46",fontWeight:700}}>
-     View real supplier T-shirt photographs
+     View more T-shirt photographs
    </summary>
    <div style={{display:"flex",gap:8,overflowX:"auto",padding:"12px 0 6px"}}>
      {images.slice(0,8).map((src,i)=><img key={src} src={src}
-       loading="lazy" alt={p.title+" supplier example "+(i+1)}
+       loading="lazy" alt={p.title+" additional product photo "+(i+1)}
        style={{width:110,height:110,objectFit:"contain",background:"white",
          border:"1px solid #e8dacd",borderRadius:7,flexShrink:0}}/>)}
    </div>
-   <p style={{margin:"4px 0 0"}}>These are genuine supplier photographs, not a digitally colored or illustrated mockup. The selected size and color are stated separately; an exact color photograph may be unavailable.</p>
+   <p style={{margin:"4px 0 0"}}>Additional product photographs may show other colors or artwork. Your exact fabric color is shown in the selected option.</p>
  </details>}
  <div aria-live="polite" style={{display:"grid",gap:3,fontSize:13,lineHeight:1.4,color:"#604F55"}}>
    <strong className="novea-selected-option" title={option} style={{color:"#652C46"}}>{isWooden?"One ornament · "+option.split(" / ")[0]:"Selected: "+option}</strong>
@@ -1480,19 +1482,20 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
  {stylePicker ? <div>{stylePicker}</div> : null}<h3 className="novea-card-title" style={{fontSize:19,lineHeight:1.3,margin:0}}>{isWooden?"Wooden Ornament — 1 Piece":isOvalCeramic?"Ceramic Oval Ornament — 1 Piece":p.title==="Porcelain Square Magnet"?"Porcelain Square Magnet — 2″ × 2″":p.category==="Stickers"?"Personalized Stickers":p.title}</h3><details className="novea-product-details">
    <summary>Product details <span aria-hidden="true">⌄</span></summary>
    <div className="novea-product-details-panel">
-     <p>{isWooden?"One personalized solid-wood ornament in your selected shape; one ornament per order.":isOvalCeramic?"One personalized oval ceramic ornament. This supplier has higher basic U.S. shipping costs than some alternatives.":p.description}</p>
-     <p><strong>Supplier image:</strong> {photoInfo}</p>
-     {live&&<p><strong>One 9″ × 8″ mouse pad</strong> per purchase. Other mouse pads and desk mats are available in this collection.</p>}
-     {p.category==="T-Shirts"&&<p>Supplier examples may depict another fabric color. Artwork is applied to the front; sizing charts and back print options are not yet supported.</p>}
-     {lessExpensive&&<p><strong>Prefer a lower-cost option?</strong>{" "}
+     <p className="novea-product-summary">{info?.summary??p.description}</p>
+     {info?.material&&<p><strong>Material:</strong> {info.material}</p>}
+     <p><strong>Selected size/style:</strong> {option}</p>
+     <p><strong>What's included:</strong> {includedProduct(p.title,option)}</p>
+     {info?.features&&<ul>{info.features.map(feature=><li key={feature}>{feature}</li>)}</ul>}
+     <p><strong>Personalize it:</strong> Add your own photo, artwork, or text in the design editor, then review your finished design.</p>
+     {info?.note&&<p><strong>Good to know:</strong> {info.note}</p>}
+     {p.category==="T-Shirts"&&<p>Photos may differ from the selected fabric color. The current editor customizes the front of the shirt.</p>}
+     {lessExpensive&&<p><strong>Want another option?</strong>{" "}
        <Link href={"/creative-studio/products/editor?variant="+lessExpensive.id}>
-         {lessExpensive.label} · {lessExpensive.price} incl. basic U.S. shipping
-       </Link>. Check the exact option and live availability before paying.
-     </p>}
-     {p.title==="Porcelain Square Magnet"&&<p>
-       <Link href="/creative-studio/products/editor?variant=76774">Explore a less expensive die-cut magnet</Link>.
-       Offered sizes and shipping vary.
-     </p>}
+         {lessExpensive.label} · {lessExpensive.price} with basic U.S. shipping included
+       </Link>. Price and availability are verified before payment.</p>}
+     {p.title==="Porcelain Square Magnet"&&<p><Link href="/creative-studio/products/editor?variant=76774">See flexible die-cut magnets</Link> in other sizes.</p>}
+     <p><strong>Delivery:</strong> Basic U.S. shipping is included in the displayed price. Optional faster delivery may cost extra; taxes are determined at checkout.</p>
    </div>
  </details>
  {displayOptions.length>1&&<>
@@ -1509,7 +1512,7 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
    Basic US shipping included · Before taxes
  </p>}
  {!live&&displayedPrice!==null&&!canOrder&&<p style={{fontSize:12,margin:"3px 0 0",color:"#604F55"}}>
-   Current supplier quote; checkout price and availability will be verified before payment.
+   Price and availability are verified again before payment.
  </p>}
  <div className="novea-card-action" style={{display:"flex",flexDirection:"column",gap:4}}>{live?<><Link href="/creative-studio/products/mouse-pad" style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Customize This Item →</Link><p style={{textAlign:"center",fontSize:14}}>Next: add or upload your artwork. $14.99 · Free US shipping</p></>:<><Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`} style={{display:"block",textAlign:"center",background:canOrder?"#652C46":"#536c7c",color:"white",padding:12,borderRadius:8}}>Customize This Item →</Link><p style={{textAlign:"center",fontSize:14}}>{canOrder?"Next: add a photo or text, then review and checkout.":"Next: add a photo or text and save your design."}</p>{!canOrder&&<p style={{textAlign:"center",fontSize:13,color:"#666",marginTop:0}}>Checkout not available for this option</p>}</>}</div>
  </div>
@@ -1543,6 +1546,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
   const [available,setAvailable]=useState(false);
   const [loading,setLoading]=useState(true);
   const variant=choices.find(x=>x.variantId===selected);
+  const info=shopperInfo(p.title);
   useEffect(()=>{
     let active=true;
     setAvailable(false);setLoading(true);
@@ -1559,17 +1563,22 @@ function SpecialtyProductCard({product:p}:{product:Product}){
     <div className="novea-specialty-image">
       {photoFailed
         ? <span role="img" aria-label={p.category} className="novea-specialty-placeholder">{p.category==="Ornaments"?"🎄":"🖱️"}</span>
-        : <img src={p.images[0]} alt={p.title+" supplier product reference"}
+        : <img src={p.images[0]} alt={p.title+" product image"}
             loading="lazy" onError={()=>setPhotoFailed(true)}/>}
     </div>
     <h3>{p.title}</h3>
     <details className="novea-product-details">
       <summary>Product details <span aria-hidden="true">⌄</span></summary>
       <div className="novea-product-details-panel">
-        <p>{p.description}</p>
-        <p>The supplier reference image may show a different option. Your exact choice is shown in the selector.</p>
-        {variant?.printPositions.length===2&&<p>Personalized artwork is applied identically to BOTH sides.</p>}
-        {p.title==="Engraved Leatherette Ornament"&&<p>Engraving is monochrome, not full-color photo printing.</p>}
+        <p className="novea-product-summary">{info?.summary??p.description}</p>
+        {info?.material&&<p><strong>Material:</strong> {info.material}</p>}
+        <p><strong>Selected size/style:</strong> {variant?.option??"Choose an option"}</p>
+        <p><strong>What's included:</strong> {includedProduct(p.title,variant?.option??"")}</p>
+        {info?.features&&<ul>{info.features.map(feature=><li key={feature}>{feature}</li>)}</ul>}
+        <p><strong>Personalize it:</strong> Add your own photo, artwork, or text, then confirm the final design.</p>
+        {info?.note&&<p><strong>Good to know:</strong> {info.note}</p>}
+        <p><strong>Product images:</strong> Reference examples may not match the exact color, size, shape or artwork in your selected option.</p>
+        <p><strong>Delivery:</strong> Basic U.S. shipping is included in the displayed price. Optional faster delivery may cost extra; taxes are determined at checkout.</p>
       </div>
     </details>
     {choices.length>1?<>
@@ -1707,7 +1716,7 @@ export default function KeepsakeProducts() {
          onClick={()=>navigate(category,currentPage+1)}>Next →</button>
      </nav>}
    </section>
-   <p className="novea-note">Product photos are supplier examples and may not show the exact color, size or shape selected. Basic US shipping is included in verified merchandise prices. Faster delivery may be available for an additional charge at checkout. Taxes and final prices are confirmed before payment. Only eligible variants can be ordered.</p>
+   <p className="novea-note">Product photos are examples and may not show the exact color, size or shape selected. Basic US shipping is included in verified merchandise prices. Faster delivery may be available for an additional charge at checkout. Taxes and final prices are confirmed before payment. Only eligible variants can be ordered.</p>
    <footer className="novea-footer">Questions? <a href="mailto:noveaprintables@gmail.com">Contact NOVÉA ODELIS</a></footer>
    <style>{`
       .novea-shop{max-width:1200px;margin:auto;padding:25px 18px 60px;color:#393531}
@@ -1766,9 +1775,12 @@ export default function KeepsakeProducts() {
       .novea-product-details summary{cursor:pointer;color:#652c46;padding:10px 12px;font-size:14px;font-weight:700;list-style-position:inside;display:flex;justify-content:space-between;align-items:center;gap:10px}
       .novea-product-details summary:focus-visible{outline:3px solid #a0708e;outline-offset:2px}
       .novea-product-details[open] summary span{transform:rotate(180deg)}
-      .novea-product-details-panel{position:absolute;top:calc(100% + 3px);left:0;right:0;max-height:220px;overflow-y:auto;overscroll-behavior:contain;background:#fffdfb;border:1px solid #ccb5bf;border-radius:9px;padding:12px 14px;box-shadow:0 9px 22px rgba(54,27,43,.18);z-index:6;color:#493b44;font-size:13px;line-height:1.5}
+      .novea-product-details-panel{position:absolute;top:calc(100% + 3px);left:0;right:0;max-height:315px;overflow-y:auto;overscroll-behavior:contain;background:#fffdfb;border:1px solid #ccb5bf;border-radius:9px;padding:12px 14px;box-shadow:0 9px 22px rgba(54,27,43,.18);z-index:6;color:#493b44;font-size:13px;line-height:1.5}
       .novea-product-details-panel p{margin:0 0 10px}
       .novea-product-details-panel p:last-child{margin-bottom:0}
+      .novea-product-details-panel .novea-product-summary{font-weight:600;color:#52384b}
+      .novea-product-details-panel ul{margin:6px 0 12px;padding-left:22px}
+      .novea-product-details-panel li{margin-bottom:5px}
       .novea-product-details-panel a{color:#652c46;font-weight:700;text-decoration:underline}
       .novea-product-slot:has(.novea-product-details[open]){z-index:8}
       .novea-options-label{font-size:13px;color:#652c46;font-weight:700;margin:0}

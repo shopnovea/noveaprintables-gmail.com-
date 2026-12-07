@@ -320,7 +320,7 @@ function ShirtPreview({name, option, artwork, ratio}:{name:string;option:string;
       </svg>
       <img src={artwork} alt="Your artwork on shirt" style={{position:"absolute",left:"50%",top:"55%",width:"40%",maxHeight:"65%",aspectRatio:ratio,objectFit:"contain",transform:"translate(-50%,-50%)",pointerEvents:"none"}}/>
     </div> : <img src={artwork} alt="Your artwork only; fabric color unavailable" style={{width:"100%",maxHeight:300,objectFit:"contain"}}/>}
-    <p className="note">{tint ? "Illustrative shirt preview with approximate fabric color; not a supplier mockup." : "Fabric color preview unavailable for this option."} Selected option: {option}. Actual print placement and color may vary.</p>
+    <p className="note">{tint ? "Illustrative shirt preview with approximate fabric color." : "Fabric color preview unavailable for this option."} Selected option: {option}. Actual print placement and color may vary.</p>
   </div>;
 }
 function toteColors(option:string) {
@@ -344,7 +344,7 @@ function TotePreview({name,option,artwork,ratio}:{name:string;option:string;artw
       {panel && <><path d={`M${left+5} ${bottom-30} H${right-5} V${bottom} H${left+5} Z`} fill={handles}/><path d={`M${left+20} ${top} V${bottom-20} M${right-20} ${top} V${bottom-20}`} stroke={handles} strokeWidth="12"/><path d={`M${left+27} ${top+25} H${right-27} V${top+25+printHeight+10} H${left+27} Z`} fill={body} stroke="#8b8273" strokeWidth="1"/><path d={`M${left+27} ${top+25} H${right-27}`} stroke={handles} strokeWidth="5"/></>}
       <image href={artwork} x={(300-actualWidth)/2} y={printY} width={actualWidth} height={printHeight} preserveAspectRatio="none"/>
     </svg>
-    <p className="note">Illustrative tote preview. Artwork follows the printable area; pocket, fabric and placement are approximate, not a verified supplier mockup.</p>
+    <p className="note">Illustrative tote preview. Artwork follows the printable area; fabric and placement may differ in the finished item.</p>
   </div>;
 }
 function ProductEditor({product}:{product:typeof catalog[number]}) {
@@ -1947,7 +1947,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
           <section className="approval-panel">
             <h2>Your Finished Product</h2>
 
-            {showReference && <><img key={product.referenceImage} src={product.referenceImage} alt={`${product.name} supplier product reference`} style={{width:"100%",maxHeight:210,objectFit:"contain",background:"white"}}/><p className="note">Supplier reference photo — example artwork may differ.</p></>}
+            {showReference && <><img key={product.referenceImage} src={product.referenceImage} alt={`${product.name} product image`} style={{width:"100%",maxHeight:210,objectFit:"contain",background:"white"}}/><p className="note">Product image is an example; your finished artwork may differ.</p></>}
             <p><strong>{displayName}</strong></p>
             <h3>What's Included</h3>
             <p>Selected option: {product.option}</p>
@@ -1957,7 +1957,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             <p>Quantity: {included}</p>
             <p>Current design surface: {product.position}</p>
             <p>Artwork: {PRINT_WIDTH} × {PRINT_HEIGHT} pixels</p>
-            {/sticker/i.test(product.name) && <p>Kiss-cut sticker: peels from a backing sheet. The final cut line and transparent areas require supplier confirmation.</p>}
+            {/sticker/i.test(product.name) && <p>Kiss-cut sticker: peels from a backing sheet. Cut lines and transparent areas can vary from the preview.</p>}
             <p>{displayPriceText}</p>
             {newSpecialtyIds.has(product.id) &&
               SPECIALTY_SALE_OPTIONS.find(x=>String(x.variantId)===product.id)?.printPositions.length===2&&
@@ -1983,7 +1983,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
                 </g>
               </svg> : <p className="note">Preparing live preview...</p>}
               {liveError && <p className="error" role="status">Preview could not update. Last available preview shown.</p>}
-              {!fabricProduct && <p className="note">Illustrative shape preview, not a supplier mockup or to scale. Exact hardware, material, cut lines and print placement are not verified.</p>}
+              {!fabricProduct && <p className="note">Illustrative shape preview, not to scale. Actual hardware, material appearance, cut lines and print placement may vary.</p>}
             </div>
           </section>
 
@@ -1994,7 +1994,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             {proofCurrent && proof && <><p className="note">Full-resolution artwork prepared. Review the workspace and product preview above before confirming.</p>{canCheckout && <img src={proof.url} alt="Final print artwork" style={{width:"100%",height:"auto",border:"1px solid #d7d0c8"}}/>}</>}
             {newSpecialtyIds.has(product.id)&&
               SPECIALTY_SALE_OPTIONS.find(x=>String(x.variantId)===product.id)?.printPositions.length===2&&
-              <p className="note">Printify will apply this identical design to BOTH sides. The mockup shows one side only.</p>}
+              <p className="note">The same confirmed design prints on BOTH sides. The preview shows one side.</p>}
             <label className="approval-label">
               <input type="checkbox" checked={approved} disabled={!proofCurrent || proofLoading || testingCheckout || importing} onChange={e => setApproval(e.target.checked && proofCurrent && proof ? { objects, background, owner: accountEmail, blob: proof.blob } : null)} />
               <span>I confirm the selected product option, {fabricProduct ? "fabric color" : "printed background"} and artwork for this design.</span>
