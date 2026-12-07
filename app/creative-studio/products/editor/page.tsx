@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import Link from "next/link";
 import { supplierPhotoForOption } from "../supplierPhoto";
+import SupplierPhotoDisplay from "../SupplierPhotoDisplay";
 
 import { supabase } from "../../../../lib/supabase";
 
@@ -201,10 +202,11 @@ export default function UniversalPage() {
   const supplierPhoto=supplierPhotoForOption(product.name,product.option,[],product.referenceImage || shirtPhotos[product.name] || "");
   const reference=supplierPhoto.url || "";
   const referenceNote=supplierPhoto.kind==="exact"
-    ? "Actual supplier photo of the selected shape."
-    : supplierPhoto.kind==="assortment"
-      ? "Real supplier photo showing the available shapes, including your choice."
+    ? "Real supplier photo of the selected shape."
+    : supplierPhoto.kind==="cropped"
+      ? "Real supplier photo of this ONE selected ornament."
       : "Actual supplier example photo. The color, size or shape may differ from your selection.";
+  const isWooden=product.name==="Wooden Ornaments";
   const colorName=category==="T-Shirts"?
     product.option.split(" / ").pop()||"":
     category==="Tote Bags"?product.option.split(" / ").slice(1).join(" / "):"";
@@ -223,14 +225,13 @@ export default function UniversalPage() {
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:20,alignItems:"start"}}>
           <div style={{background:"white",border:"1px solid #eadbd0",borderRadius:14,padding:18,display:"grid",gap:12}}>
             <div style={{height:220,background:"#f8f5f0",borderRadius:10,display:"grid",placeItems:"center",overflow:"hidden"}}>
-              {reference
-                ? <img key={product.name+"-"+reference} src={reference}
-                     alt={product.name+" — "+referenceNote} style={{height:"100%",width:"100%",objectFit:"contain"}}/>
-                : <p style={{fontSize:14,color:"#66515a",textAlign:"center",padding:18}}>Supplier photo not available for this product</p>}
+              <SupplierPhotoDisplay photo={supplierPhoto}
+                alt={product.name+" — "+product.option+" — "+referenceNote}/>
             </div>
             <div aria-live="polite">
-              <strong style={{display:"block",fontSize:19,color:"#652c46"}}>{product.name}</strong>
+              <strong style={{display:"block",fontSize:19,color:"#652c46"}}>{isWooden?"Wooden Ornament — 1 Piece":product.name}</strong>
               <span style={{display:"block",fontSize:14,marginTop:6}}>Selected: {product.option}</span>
+              {isWooden&&<p style={{fontSize:14,fontWeight:700,color:"#652c46",lineHeight:1.5,margin:"9px 0 0"}}>ONE wooden ornament in the chosen shape — not a set of six.</p>}
               {colorName&&<span style={{display:"flex",alignItems:"center",gap:7,fontSize:14,marginTop:9}}>
                  {shade&&<span aria-hidden="true" style={{background:shade,width:23,height:23,border:"1px solid #999",borderRadius:"50%"}}/>}
                  Color: {colorName}
