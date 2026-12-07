@@ -1509,7 +1509,6 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
  {!live&&displayedPrice!==null&&!canOrder&&<p style={{fontSize:12,margin:"3px 0 0",color:"#604F55"}}>
    Current supplier quote; checkout price and availability will be verified before payment.
  </p>}
- </div>
  <div className="novea-card-action" style={{display:"flex",flexDirection:"column",gap:4}}>{live?<><Link href="/creative-studio/products/mouse-pad" style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Customize This Item →</Link><p style={{textAlign:"center",fontSize:14}}>Next: add or upload your artwork. $14.99 · Free US shipping</p></>:<><Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`} style={{display:"block",textAlign:"center",background:canOrder?"#652C46":"#536c7c",color:"white",padding:12,borderRadius:8}}>Customize This Item →</Link><p style={{textAlign:"center",fontSize:14}}>{canOrder?"Next: add a photo or text, then review and checkout.":"Next: add a photo or text and save your design."}</p>{!canOrder&&<p style={{textAlign:"center",fontSize:13,color:"#666",marginTop:0}}>Checkout not available for this option</p>}</>}</div>
  </div>
  </article>;
