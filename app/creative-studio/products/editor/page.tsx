@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import Link from "next/link";
+import { supplierPhotoForOption } from "../supplierPhoto";
 
 import { supabase } from "../../../../lib/supabase";
 
@@ -197,7 +198,13 @@ export default function UniversalPage() {
   function firstOption(style:string){
     return availableProducts.filter(p=>p.name===style).sort(sortEditorVariants)[0];
   }
-  const reference=product.referenceImage || shirtPhotos[product.name] || "";
+  const supplierPhoto=supplierPhotoForOption(product.name,product.option,[],product.referenceImage || shirtPhotos[product.name] || "");
+  const reference=supplierPhoto.url || "";
+  const referenceNote=supplierPhoto.kind==="exact"
+    ? "Actual supplier photo of the selected shape."
+    : supplierPhoto.kind==="assortment"
+      ? "Real supplier photo showing the available shapes, including your choice."
+      : "Actual supplier example photo. The color, size or shape may differ from your selection.";
   const colorName=category==="T-Shirts"?
     product.option.split(" / ").pop()||"":
     category==="Tote Bags"?product.option.split(" / ").slice(1).join(" / "):"";
@@ -218,7 +225,7 @@ export default function UniversalPage() {
             <div style={{height:220,background:"#f8f5f0",borderRadius:10,display:"grid",placeItems:"center",overflow:"hidden"}}>
               {reference
                 ? <img key={product.name+"-"+reference} src={reference}
-                     alt={product.name+" real supplier example; selected variant may look different"} style={{height:"100%",width:"100%",objectFit:"contain"}}/>
+                     alt={product.name+" — "+referenceNote} style={{height:"100%",width:"100%",objectFit:"contain"}}/>
                 : <p style={{fontSize:14,color:"#66515a",textAlign:"center",padding:18}}>Supplier photo not available for this product</p>}
             </div>
             <div aria-live="polite">
@@ -231,7 +238,7 @@ export default function UniversalPage() {
             </div>
             
             <p style={{margin:0,color:"#66515a",fontSize:12,lineHeight:1.5}}>
-              {reference ? "Actual supplier photo; it may not match this exact color, shape or size. Check your selection before ordering." : "No supplier photo available for this item. Your selected option is listed above."}
+              {reference ? referenceNote : "No supplier photo available for this item. Your selected option is listed above."}
             </p>
           </div>
           <div style={{background:"white",border:"1px solid #eadbd0",borderRadius:14,padding:18,display:"grid",gap:15}}>
