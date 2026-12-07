@@ -135,47 +135,128 @@ const hiddenUntilSupplierVerified = new Set([
   "MDF Square Coaster",
   "Ceramic Ornaments, 1-Side Print",
 ]);
-export default function UniversalPage() {
-  const [variant,setVariant] = useState<string | null>(null);
-  const [ready,setReady] = useState(false);
-  const [productSearch,setProductSearch] = useState("");
-  const [pickerOpen,setPickerOpen] = useState(false);
-  const [activeOption,setActiveOption] = useState(0);
-  const pickerRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { const close = (e: MouseEvent) => { if (!pickerRef.current?.contains(e.target as Node)) setPickerOpen(false); }; document.addEventListener("mousedown",close); return () => document.removeEventListener("mousedown",close); }, []);
-  useEffect(() => { if (pickerOpen) document.getElementById(`product-choice-${activeOption}`)?.scrollIntoView({block:"nearest"}); }, [activeOption,pickerOpen]);
-  const matchingProducts = catalog.filter(p =>
-    !hiddenUntilSupplierVerified.has(p.name) &&
-    productSearch.toLowerCase().trim().split(/\s+/).every(word =>
-      `${p.name} ${p.option}`.toLowerCase().includes(word))
-  ).sort((a,b)=>{
-    const byName=editorOptionCollator.compare(a.name,b.name);
-    if(byName!==0)return byName;
-    if(/crew neck|v-neck/i.test(a.name)){
-      const sizeA=a.option.split(" / ")[0].toUpperCase();
-      const sizeB=b.option.split(" / ")[0].toUpperCase();
-      const indexA=editorApparelSizes.indexOf(sizeA);
-      const indexB=editorApparelSizes.indexOf(sizeB);
-      if(indexA>=0&&indexB>=0&&indexA!==indexB)return indexA-indexB;
-    }
-    return editorOptionCollator.compare(a.option,b.option);
-  });
-  useEffect(() => {
-    const sync = () => { const id = new URLSearchParams(window.location.search).get("variant"); setVariant(id && catalog.some(p => p.id === id) ? id : null); setReady(true); };
-    sync(); window.addEventListener("popstate",sync); return () => window.removeEventListener("popstate",sync);
-  }, []);
-  const product = catalog.find(p=>p.id===variant);
-  if (!ready) return <p style={{textAlign:"center"}}>Loading selected product…</p>;
-  if (!product) return <div style={{padding:30,textAlign:"center"}}><h2>Select a product</h2><p>The selected product could not be loaded.</p><a href="/creative-studio/products">Return to Create a Keepsake</a></div>;
-  const chooseProduct = (id: string) => { const url=new URL(window.location.href); url.searchParams.set("variant",id); url.searchParams.delete("saved"); window.history.replaceState(null,"",url.toString()); setVariant(id); setPickerOpen(false); setProductSearch(""); };
-  return <><div style={{background:"#fcf5eb",color:"#393531",padding:"20px 24px 0"}}><div ref={pickerRef} style={{maxWidth:900,margin:"0 auto",padding:16,position:"relative"}}>
-    <label htmlFor="product-option-picker">Product and option</label>
-    <div style={{position:"relative"}}>
-      <input id="product-option-picker" role="combobox" aria-expanded={pickerOpen} aria-controls="product-option-list" aria-autocomplete="list" aria-activedescendant={pickerOpen && matchingProducts.length ? `product-choice-${activeOption}` : undefined} autoComplete="off" value={pickerOpen ? productSearch : `${product.name} — ${product.option}`} placeholder="Type a product or option…" onFocus={()=>{if(!pickerOpen){setProductSearch("");setActiveOption(0);setPickerOpen(true);}}} onClick={()=>{if(!pickerOpen){setProductSearch("");setActiveOption(0);setPickerOpen(true);}}} onChange={e=>{setProductSearch(e.target.value);setActiveOption(0);setPickerOpen(true);}} onBlur={e=>{if(!pickerRef.current?.contains(e.relatedTarget as Node))setPickerOpen(false);}} onKeyDown={e=>{if(e.key==="Escape"||e.key==="Tab"){setPickerOpen(false);}else if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();if(!pickerOpen){setProductSearch("");setActiveOption(0);setPickerOpen(true);}else setActiveOption(i=>Math.max(0,Math.min(matchingProducts.length-1,i+(e.key==="ArrowDown"?1:-1))));}else if(e.key==="Enter"&&pickerOpen){e.preventDefault();const match=matchingProducts[activeOption];if(match)chooseProduct(match.id);}}} style={{display:"block",width:"100%",boxSizing:"border-box",padding:"12px 38px 12px 14px",fontSize:16,border:"1px solid #cfc5b9",borderRadius:6,background:"white",color:"#393531"}}/>
-      <button type="button" aria-label="Toggle product options" tabIndex={-1} onMouseDown={e=>e.preventDefault()} onClick={()=>{if(pickerOpen)setPickerOpen(false);else {document.getElementById("product-option-picker")?.focus();setProductSearch("");setActiveOption(0);setPickerOpen(true);}}} style={{position:"absolute",right:4,top:0,height:"100%",width:32,border:0,background:"transparent",cursor:"pointer"}}>▾</button>
-      {pickerOpen && <div id="product-option-list" role="listbox" style={{position:"absolute",top:"100%",left:0,right:0,zIndex:1000,maxHeight:300,overflowY:"auto",background:"white",border:"1px solid #cfc5b9",borderRadius:6,boxShadow:"0 6px 16px #0002"}}>{matchingProducts.length ? matchingProducts.map((p,i)=><div key={p.id} id={`product-choice-${i}`} role="option" aria-selected={p.id===variant} onMouseDown={e=>e.preventDefault()} onClick={()=>chooseProduct(p.id)} style={{padding:"10px 14px",cursor:"pointer",background:i===activeOption?"#e4edf3":"white",borderBottom:"1px solid #eee"}}>{p.name} — {p.option}</div>) : <div style={{padding:12}}>No matching products</div>}</div>}
-    </div></div></div><ProductEditor key={product.id} product={product}/></>;
 
+function editorCategory(name:string):string {
+  if(/coaster/i.test(name)) return "Coasters";
+  if(/keychain|keyring/i.test(name)) return "Keychains";
+  if(/magnet/i.test(name)) return "Magnets";
+  if(/mouse pad/i.test(name)) return "Mouse Pads";
+  if(/ornament/i.test(name)) return "Ornaments";
+  if(/puzzle/i.test(name)) return "Puzzles";
+  if(/sticker/i.test(name)) return "Stickers";
+  if(/tote/i.test(name)) return "Tote Bags";
+  if(/crew neck|v-neck/i.test(name)) return "T-Shirts";
+  return "Other";
+}
+const editorCategoryOrder=["Coasters","Keychains","Magnets","Mouse Pads","Ornaments","Puzzles","Stickers","Tote Bags","T-Shirts"];
+function sortEditorVariants(a:typeof catalog[number],b:typeof catalog[number]):number {
+  if(editorCategory(a.name)==="T-Shirts"){
+    const i=editorApparelSizes.indexOf(a.option.split(" / ")[0].toUpperCase());
+    const j=editorApparelSizes.indexOf(b.option.split(" / ")[0].toUpperCase());
+    if(i>=0&&j>=0&&i!==j)return i-j;
+  }
+  // Natural numeric order for pack quantities, sizes and options.
+  const num=(s:string)=>Number(s.match(/^\d+/)?.[0]??0);
+  if(/^\d+ pc/i.test(a.option) && /^\d+ pc/i.test(b.option))return num(a.option)-num(b.option);
+  return editorOptionCollator.compare(a.option,b.option);
+}
+export default function UniversalPage() {
+  const [variant,setVariant]=useState<string|null>(null);
+  const [ready,setReady]=useState(false);
+  useEffect(()=>{
+    const sync=()=>{
+      const id=new URLSearchParams(window.location.search).get("variant");
+      setVariant(id && catalog.some(p=>p.id===id && !hiddenUntilSupplierVerified.has(p.name))?id:null);
+      setReady(true);
+    };
+    sync();
+    window.addEventListener("popstate",sync);
+    return ()=>window.removeEventListener("popstate",sync);
+  },[]);
+  const product=catalog.find(p=>p.id===variant);
+  const availableProducts=catalog.filter(p=>!hiddenUntilSupplierVerified.has(p.name));
+  if(!ready)return <p style={{textAlign:"center"}}>Loading selected product…</p>;
+  if(!product)return <div style={{padding:30,textAlign:"center"}}>
+     <h2>Select a product</h2><p>Choose a product from our organized collection to start designing.</p>
+     <Link href="/creative-studio/products">Browse all products</Link>
+   </div>;
+
+  function chooseProduct(id:string){
+    const url=new URL(window.location.href);
+    url.searchParams.set("variant",id);
+    url.searchParams.delete("saved");
+    window.history.replaceState(null,"",url.toString());
+    setVariant(id);
+  }
+  const category=editorCategory(product.name);
+  const choices=editorCategoryOrder.filter(c=>availableProducts.some(p=>editorCategory(p.name)===c));
+  const styles=Array.from(new Set(availableProducts.filter(p=>editorCategory(p.name)===category).map(p=>p.name)))
+    .sort((a,b)=>editorOptionCollator.compare(a,b));
+  const options=availableProducts.filter(p=>p.name===product.name).sort(sortEditorVariants);
+  function firstOption(style:string){
+    return availableProducts.filter(p=>p.name===style).sort(sortEditorVariants)[0];
+  }
+  const reference=product.referenceImage || shirtPhotos[product.name] || "";
+  const colorName=category==="T-Shirts"?
+    product.option.split(" / ").pop()||"":
+    category==="Tote Bags"?product.option.split(" / ").slice(1).join(" / "):"";
+  const shade=approximateFabricColors[colorName] ||
+    ({"Deep Black":"#28282b","Deep Red":"#a53e40","River Blue Navy":"#303d59",
+       "Storm Grey":"#9b9c9d","Natural/ Black":"#d9c9ae","Natural/ Navy":"#d9c9ae",
+       "Natural/ True Royal":"#d9c9ae","True Royal":"#315eab"} as Record<string,string>)[colorName];
+  const icon=category==="Mouse Pads"?"🖱️":category==="Puzzles"?"🧩":category==="Magnets"?"🧲":category==="Stickers"?"✨":"🎁";
+
+  return <>
+    <section aria-label="Selected product" style={{background:"#fcf5eb",padding:"20px 18px",color:"#393531"}}>
+      <div style={{maxWidth:980,margin:"0 auto"}}>
+        <Link href="/creative-studio/products" style={{color:"#652c46",fontSize:14}}>← Browse product categories</Link>
+        <h2 style={{fontFamily:"Georgia, serif",color:"#652c46",margin:"13px 0 7px",fontSize:27}}>Your selected product</h2>
+        <p style={{margin:"0 0 18px",fontSize:14,color:"#604f55"}}>Choose a category, product and option. The selection below updates before you personalize it.</p>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:20,alignItems:"start"}}>
+          <div style={{background:"white",border:"1px solid #eadbd0",borderRadius:14,padding:18,display:"grid",gap:12}}>
+            <div style={{height:220,background:"#f8f5f0",borderRadius:10,display:"grid",placeItems:"center",overflow:"hidden"}}>
+              {reference?<img key={product.name+"-"+reference} src={reference} alt={product.name+" supplier example"} style={{height:"100%",width:"100%",objectFit:"contain"}}/>:
+                <span style={{fontSize:65}} role="img" aria-label={category}>{icon}</span>}
+            </div>
+            <div aria-live="polite">
+              <strong style={{display:"block",fontSize:19,color:"#652c46"}}>{product.name}</strong>
+              <span style={{display:"block",fontSize:14,marginTop:6}}>Selected: {product.option}</span>
+              {colorName&&<span style={{display:"flex",alignItems:"center",gap:7,fontSize:14,marginTop:9}}>
+                 {shade&&<span aria-hidden="true" style={{background:shade,width:23,height:23,border:"1px solid #999",borderRadius:"50%"}}/>}
+                 Color: {colorName}
+              </span>}
+            </div>
+            <p style={{margin:0,color:"#66515a",fontSize:12,lineHeight:1.5}}>Illustrative supplier photo; some options share the same example image. Your selected size, color and variant are listed above.</p>
+          </div>
+          <div style={{background:"white",border:"1px solid #eadbd0",borderRadius:14,padding:18,display:"grid",gap:15}}>
+            <label style={{fontWeight:700,fontSize:14,color:"#492d35"}}>1. Product category
+              <select value={category} onChange={e=>{
+                const first=availableProducts.filter(p=>editorCategory(p.name)===e.target.value)
+                  .sort((a,b)=>editorOptionCollator.compare(a.name,b.name)||sortEditorVariants(a,b))[0];
+                if(first)chooseProduct(first.id);
+              }} style={{display:"block",width:"100%",marginTop:7,fontSize:16,padding:12,border:"1px solid #cfc5b9",borderRadius:9,background:"white",color:"#333"}}>
+                {choices.map(c=><option value={c} key={c}>{c}</option>)}
+              </select>
+            </label>
+            <label style={{fontWeight:700,fontSize:14,color:"#492d35"}}>2. Choose a product
+              <select value={product.name} onChange={e=>{const first=firstOption(e.target.value);if(first)chooseProduct(first.id);}}
+                style={{display:"block",width:"100%",marginTop:7,fontSize:16,padding:12,border:"1px solid #cfc5b9",borderRadius:9,background:"white",color:"#333"}}>
+                {styles.map(name=><option value={name} key={name}>{name}</option>)}
+              </select>
+            </label>
+            <label style={{fontWeight:700,fontSize:14,color:"#492d35"}}>3. Size, color or style
+              <select value={product.id} onChange={e=>chooseProduct(e.target.value)}
+                style={{display:"block",width:"100%",marginTop:7,fontSize:16,padding:12,border:"1px solid #cfc5b9",borderRadius:9,background:"white",color:"#333"}}>
+                {options.map(p=><option value={p.id} key={p.id}>{p.option}</option>)}
+              </select>
+            </label>
+            <p style={{fontSize:13,lineHeight:1.5,color:"#604f55",margin:0}}>The preview and editing workspace below update for the product and option you choose. Save your artwork before switching products.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <ProductEditor key={product.id} product={product}/>
+  </>;
 }
 // Supplier photographs are style references, not verified blank mockup templates.
 const shirtPhotos: Record<string,string> = {
