@@ -1244,10 +1244,8 @@ const variantIds: Record<string, string[]> = {"Soapstone Car Coaster": ["105476"
 const unmatchedSupplierTitles = new Set([
   "MDF Square Coaster",
   "Ceramic Ornaments, 1-Side Print",
-  // Two-sided Canadian-supplied circle duplicates the more affordable US
-  // single-sided circle; the current editor supports front art only.
-  // Keep its SKU mapping intact, but omit this duplicate from the storefront.
-  "Ceramic Ornament, 1-Pack",
+  // The second ceramic supplier has an Oval option; the Circle option
+  // is redundant alongside the more affordable 4-shape ceramic product.
 ]);
 const publishedProducts = products.filter(p=>!unmatchedSupplierTitles.has(p.title));
 const categories = Array.from(new Set(publishedProducts.map(p=>p.category))).sort();
@@ -1360,7 +1358,15 @@ function estimatedPrice(p: Product, option: string): number | null {
 function priceLabel(cents:number) { return new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"}).format(cents/100); }
 function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.ReactNode}) {
  const images=Array.from(new Set(p.images));
- const [option,setOption]=useState(()=>initialProductOption(p));
+ // Show the unique oval from the second ceramic supplier; its circle
+ // duplicates the four-shape ornament. Keep original SKU index intact.
+ const isOvalCeramic=p.title==="Ceramic Ornament, 1-Pack";
+ const displayOptions=isOvalCeramic
+   ? p.options.filter(o=>o.startsWith("Oval / "))
+   : p.options;
+ const [option,setOption]=useState(()=>isOvalCeramic?
+   p.options.find(o=>o.startsWith("Oval / "))||initialProductOption(p):
+   initialProductOption(p));
  // Only reset the browsed photo when the customer changes the actual variant.
  const [browsedPhoto,setBrowsedPhoto]=useState<{option:string;index:number}|null>(null);
  const matchedPhoto=supplierPhotoForOption(p.title,option,images);
@@ -1417,7 +1423,7 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
    <span>{photoInfo}</span>
    {isWooden&&<span style={{fontWeight:700,color:"#652C46"}}>One wooden ornament per order selection. Six shapes to choose from — NOT a set of six.</span>}
  </div>
- {stylePicker ? <div>{stylePicker}</div> : null}<h3 style={{fontSize:20,margin:0,minHeight:48}}>{isWooden?"Wooden Ornament — 1 Piece":p.title==="Porcelain Square Magnet"?"Porcelain Square Magnet — 2″ × 2″":p.category==="Stickers"?"Personalized Stickers":p.title}</h3><p style={{fontSize:14,lineHeight:1.5,margin:0,color:"#604F55",minHeight:"3em"}}>{isWooden?"Personalize one solid-wood ornament in the shape you choose. Six shape options; each purchase is for one ornament.":p.description.slice(0,115)}{!isWooden&&p.description.length>115?"…":""}</p><details style={{fontSize:15,lineHeight:1.5}}><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p>{p.category==="T-Shirts"&&<p>Supplier examples may show other colors. Front artwork preview available; back artwork and sizing charts pending.</p>}</details>
+ {stylePicker ? <div>{stylePicker}</div> : null}<h3 style={{fontSize:20,margin:0,minHeight:48}}>{isWooden?"Wooden Ornament — 1 Piece":isOvalCeramic?"Ceramic Oval Ornament — 1 Piece":p.title==="Porcelain Square Magnet"?"Porcelain Square Magnet — 2″ × 2″":p.category==="Stickers"?"Personalized Stickers":p.title}</h3><p style={{fontSize:14,lineHeight:1.5,margin:0,color:"#604F55",minHeight:"3em"}}>{isWooden?"Personalize one solid-wood ornament in the shape you choose. Six shape options; each purchase is for one ornament.":isOvalCeramic?"One personalized oval ceramic ornament. This supplier has higher shipping costs than the four-shape ceramic collection.":p.description.slice(0,115)}{!isWooden&&!isOvalCeramic&&p.description.length>115?"…":""}</p><details style={{fontSize:15,lineHeight:1.5}}><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p>{p.category==="T-Shirts"&&<p>Supplier examples may show other colors. Front artwork preview available; back artwork and sizing charts pending.</p>}</details>
  <div>
  <p aria-live="polite" style={{fontSize:20,fontWeight:700,margin:0}}>{price!==null ? priceLabel(price) : "Price not set"}{isWooden&&<span style={{fontSize:13,fontWeight:600,marginLeft:8}}>for ONE ornament</span>}</p>
  {live && <p style={{fontSize:14,margin:"5px 0 0",color:"#477D6A",fontWeight:700}}>Free US shipping · Combined: $14.99</p>}
@@ -1439,7 +1445,7 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
     <span style={{display:"block"}}>Die-cut magnets also come in 3″, 4″, 5″ and 6″ sizes. Shipping is verified before payment.</span>
   </div>}
  <p style={{fontSize:14,color:"#652C46",fontWeight:700,margin:"0 0 -6px"}}>Choose your size, color or option</p>
- <div style={{minHeight:92}}><VariantSelectors product={p} option={option} onChange={v=>{setOption(v);setBrowsedPhoto(null);}} /></div>
+ <div style={{minHeight:92}}><VariantSelectors product={isOvalCeramic?{...p,options:displayOptions}:p} option={option} onChange={v=>{setOption(v);setBrowsedPhoto(null);}} /></div>
  <div style={{marginTop:"auto",paddingTop:8,display:"flex",flexDirection:"column",minHeight:100,justifyContent:"flex-end"}}>{live?<><Link href="/creative-studio/products/mouse-pad" style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Customize This Item →</Link><p style={{textAlign:"center",fontSize:14}}>Next: add or upload your artwork. $14.99 · Free US shipping</p></>:<><Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`} style={{display:"block",textAlign:"center",background:canOrder?"#652C46":"#536c7c",color:"white",padding:12,borderRadius:8}}>Customize This Item →</Link><p style={{textAlign:"center",fontSize:14}}>{canOrder?"Next: add a photo or text, then review and checkout.":"Next: add a photo or text and save your design."}</p>{!canOrder&&<p style={{textAlign:"center",fontSize:13,color:"#666",marginTop:0}}>Checkout not available for this option</p>}</>}</div>
  </article>;
 }
