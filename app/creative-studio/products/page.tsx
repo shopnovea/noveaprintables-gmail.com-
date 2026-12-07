@@ -1597,33 +1597,61 @@ function OrnamentsSection() {
 
 
 const categorySequence = ["Coasters","Keychains","Magnets","Mouse Pads","Ornaments","Puzzles","Stickers","Tote Bags","T-Shirts"];
+const PRODUCTS_PER_PAGE = 6;
+
 export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
+ const [page,setPage]=useState(1);
  const [fromStudio,setFromStudio]=useState(false);
  const organizedCategories=categorySequence.filter(c=>publishedProducts.some(p=>p.category===c));
- const sortedProducts=[...publishedProducts].sort((a,b)=>a.title.localeCompare(b.title,"en-US",{numeric:true}));
+ const sortedProducts=[...publishedProducts].sort((a,b)=>{
+   const group=categorySequence.indexOf(a.category)-categorySequence.indexOf(b.category);
+   return group||a.title.localeCompare(b.title,"en-US",{numeric:true});
+ });
+ const filteredProducts=category==="All"
+   ?sortedProducts
+   :sortedProducts.filter(p=>p.category===category);
+ const totalPages=Math.max(1,Math.ceil(filteredProducts.length/PRODUCTS_PER_PAGE));
+ const currentPage=Math.min(Math.max(1,page),totalPages);
+ const first=(currentPage-1)*PRODUCTS_PER_PAGE;
+ const pageProducts=filteredProducts.slice(first,first+PRODUCTS_PER_PAGE);
+ const pages=Array.from({length:totalPages},(_,i)=>i+1);
+ const firstShown=filteredProducts.length?first+1:0;
+ const lastShown=Math.min(first+PRODUCTS_PER_PAGE,filteredProducts.length);
 
  useEffect(()=>{
-   const params=new URLSearchParams(window.location.search);
-   setFromStudio(params.get("fromStudio")==="1");
-   const next=params.get("category");
-   if(next && organizedCategories.includes(next)){
-     setCategory(next);
-     window.requestAnimationFrame(()=>document.getElementById("gift-catalog")?.scrollIntoView({block:"start"}));
-   }else if(window.location.hash==="#budget-friendly"){
-     window.requestAnimationFrame(()=>document.getElementById("budget-friendly")?.scrollIntoView({block:"start"}));
+   function syncFromUrl(){
+     const params=new URLSearchParams(window.location.search);
+     setFromStudio(params.get("fromStudio")==="1");
+     const selected=params.get("category");
+     setCategory(selected&&categorySequence.includes(selected)?"All"===selected?"All":selected:"All");
+     const requested=Number(params.get("page"));
+     setPage(Number.isSafeInteger(requested)&&requested>0?requested:1);
    }
+   syncFromUrl();
+   window.addEventListener("popstate",syncFromUrl);
+   if(window.location.hash==="#budget-friendly"){
+     window.requestAnimationFrame(()=>document.getElementById("budget-friendly")?.scrollIntoView({block:"start"}));
+   } else if(new URLSearchParams(window.location.search).has("category")){
+     window.requestAnimationFrame(()=>document.getElementById("gift-catalog")?.scrollIntoView({block:"start"}));
+   }
+   return ()=>window.removeEventListener("popstate",syncFromUrl);
  },[]);
 
- function selectCategory(next:string){
-   setCategory(next);
+ function navigate(nextCategory:string,nextPage:number){
+   const targetPage=nextCategory!==category?1:Math.max(1,nextPage);
+   setCategory(nextCategory);
+   setPage(targetPage);
    const url=new URL(window.location.href);
-   if(next==="All")url.searchParams.delete("category"); else url.searchParams.set("category",next);
+   if(nextCategory==="All")url.searchParams.delete("category");
+   else url.searchParams.set("category",nextCategory);
+   if(targetPage===1)url.searchParams.delete("page");
+   else url.searchParams.set("page",String(targetPage));
    url.hash="";
-   window.history.replaceState(null,"",url.toString());
-   window.requestAnimationFrame(()=>document.getElementById("gift-catalog")?.scrollIntoView({behavior:"smooth",block:"start"}));
+   window.history.pushState(null,"",url.toString());
+   window.requestAnimationFrame(()=>document.getElementById("product-results")?.scrollIntoView({behavior:"smooth",block:"start"}));
  }
- const shown=category==="All"?organizedCategories:[category];
+
  return <main className="novea-shop">
    <Link href="/creative-studio" className="novea-back">← Back to Creative Studio</Link>
    <header className="novea-hero">
@@ -1638,31 +1666,46 @@ export default function KeepsakeProducts() {
      <span><b>3</b> Review & checkout</span>
    </div>
    <nav id="gift-catalog" className="novea-category-nav" aria-label="Product categories">
-     <button type="button" aria-pressed={category==="All"} className={category==="All"?"selected":""} onClick={()=>selectCategory("All")}>All products</button>
-     {organizedCategories.map(c=><button type="button" aria-pressed={category===c} className={category===c?"selected":""} key={c} onClick={()=>selectCategory(c)}>
+     <button type="button" aria-pressed={category==="All"} className={category==="All"?"selected":""}
+       onClick={()=>navigate("All",1)}>All products ({publishedProducts.length})</button>
+     {organizedCategories.map(c=><button type="button" aria-pressed={category===c} className={category===c?"selected":""} key={c}
+       onClick={()=>navigate(c,1)}>
        {c} <small>({publishedProducts.filter(p=>p.category===c).length})</small>
      </button>)}
    </nav>
-   {category==="All" && <section id="budget-friendly" className="novea-budget" aria-labelledby="novea-budget-title">
+   {category==="All"&&currentPage===1&&<section id="budget-friendly" className="novea-budget" aria-labelledby="novea-budget-title">
       <div><p className="novea-eyebrow">GREAT LITTLE GIFTS</p><h2 id="novea-budget-title">Budget-friendly favorites</h2>
       <p>Small personalized items, with costs and US shipping references shown before ordering.</p></div>
       <div className="novea-budget-links">
-        {["Keychains","Magnets","Coasters","Mouse Pads"].map(c=><button key={c} type="button" onClick={()=>selectCategory(c)}>{c} →</button>)}
+        {["Keychains","Magnets","Coasters","Mouse Pads"].map(c=><button key={c} type="button" onClick={()=>navigate(c,1)}>{c} →</button>)}
       </div>
    </section>}
-   {shown.map(c=>{
-     const items=sortedProducts.filter(p=>p.category===c);
-     return <section className="novea-category" key={c} aria-label={c}>
-       <div className="novea-section-title">
-         <div><h2>{c}</h2><p>{items.length} {items.length===1?"product":"products"} available to personalize</p></div>
-         {category==="All"&&<button type="button" onClick={()=>selectCategory(c)}>See {c} only →</button>}
+   <section id="product-results" className="novea-category" aria-label={category==="All"?"All personalized products":category}>
+     <div className="novea-section-title">
+       <div>
+         <h2>{category==="All"?"Shop all products":category}</h2>
+         <p role="status" aria-live="polite">
+           Showing {firstShown}–{lastShown} of {filteredProducts.length} products · Page {currentPage} of {totalPages}
+         </p>
        </div>
-       <div className="novea-product-grid">
-         {items.map(p=><ProductCard key={p.title} product={p} stylePicker={null}/>)}
-       </div>
-     </section>;
-   })}
-   {category!=="All" && <button className="novea-all" onClick={()=>selectCategory("All")} type="button">← Back to all product categories</button>}
+       {category!=="All"&&<button type="button" onClick={()=>navigate("All",1)}>View all products →</button>}
+     </div>
+     <div className={"novea-product-grid"+(pageProducts.length===4?" grid-four":"")}>
+       {pageProducts.map(p=><div className="novea-product-slot" key={p.title}>
+         {category==="All"&&<span className="novea-product-category">{p.category}</span>}
+         <ProductCard product={p} stylePicker={null}/>
+       </div>)}
+     </div>
+     {totalPages>1&&<nav className="novea-pagination" aria-label="Product pages">
+       <button type="button" disabled={currentPage===1}
+         onClick={()=>navigate(category,currentPage-1)}>← Previous</button>
+       {pages.map(n=><button type="button" key={n} aria-current={n===currentPage?"page":undefined}
+         className={n===currentPage?"active":""}
+         aria-label={"Page "+n} onClick={()=>navigate(category,n)}>{n}</button>)}
+       <button type="button" disabled={currentPage===totalPages}
+         onClick={()=>navigate(category,currentPage+1)}>Next →</button>
+     </nav>}
+   </section>
    <p className="novea-note">Product photos are supplier examples and may not show the exact color, size or shape you selected. Check your selected options before opening the editor. Shipping and final price are verified before payment. Only eligible variants can be ordered.</p>
    <footer className="novea-footer">Questions? <a href="mailto:noveaprintables@gmail.com">Contact NOVÉA ODELIS</a></footer>
    <style>{`
@@ -1689,13 +1732,22 @@ export default function KeepsakeProducts() {
       .novea-category{margin:26px 0 43px}
       .novea-section-title{display:flex;justify-content:space-between;gap:15px;align-items:end;flex-wrap:wrap;margin:0 0 18px}
       .novea-section-title p{font-size:13px;color:#604f55;margin:0}
-      .novea-product-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}
-      .novea-product-grid>article{min-width:0}
+      .novea-product-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:18px;align-items:stretch}
+      .novea-product-slot{min-width:0;flex:1 1 calc((100% - 36px)/3);display:flex;flex-direction:column;gap:7px}
+      .novea-product-slot:only-child{max-width:520px}
+      .novea-product-slot>article{width:100%;flex:1}
+      .novea-product-grid.grid-four>.novea-product-slot{flex-basis:calc((100% - 18px)/2)}
+      .novea-product-category{color:#80546b;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:0 3px}
+      .novea-pagination{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:30px 0 12px}
+      .novea-pagination button{border:1px solid #bda8b0;background:white;color:#652c46;border-radius:10px;min-width:44px;min-height:44px;padding:8px 13px;font-size:14px;font-weight:700;cursor:pointer}
+      .novea-pagination button.active{background:#652c46;color:white;border-color:#652c46}
+      .novea-pagination button:disabled{opacity:.42;cursor:not-allowed}
+      #product-results{scroll-margin-top:18px}
       .novea-note{font-size:13px;line-height:1.55;color:#604f55}
       .novea-footer{text-align:center;border-top:1px solid #e8dac6;padding:22px;font-size:14px}
       .novea-footer a{color:#652c46}
-      @media(max-width:950px){.novea-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-      @media(max-width:580px){.novea-product-grid{grid-template-columns:1fr}.novea-hero{padding:25px 14px}.novea-instructions{flex-direction:column;align-items:center}.novea-budget{padding:17px}}
+      @media(max-width:950px){.novea-product-slot{flex-basis:calc((100% - 18px)/2)}}
+      @media(max-width:580px){.novea-product-slot,.novea-product-grid.grid-four>.novea-product-slot{flex-basis:100%}.novea-hero{padding:25px 14px}.novea-instructions{flex-direction:column;align-items:center}.novea-budget{padding:17px}}
    `}</style>
  </main>;
 }
