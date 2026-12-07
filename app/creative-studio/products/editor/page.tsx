@@ -13,6 +13,8 @@ import { productPhotoGalleries } from "../productPhotoGalleries";
 import { selectedColor } from "../productSelectionColor";
 
 import { supabase } from "../../../../lib/supabase";
+import { uploadApprovedPrintArtwork } from "../../../../lib/upload-approved-print-artwork";
+import { LARGE_ARTWORK_LIMIT } from "../../../../lib/artwork-limits";
 import {SPECIALTY_EDITOR_OPTIONS} from "../../../../lib/specialty-editor-options";
 import {SPECIALTY_SALE_OPTIONS} from "../../../../lib/specialty-sale-data";
 import {customerProductName} from "../../../../lib/customer-product-name";
@@ -1363,8 +1365,8 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
     const confirmedOwner = accountEmail;
     try {
       const blob = await generatePrintArtwork();
-      if (blob.size > 4 * 1024 * 1024)
-        throw new Error("Print artwork exceeds 4 MB. Try a simpler image.");
+      if (blob.size > LARGE_ARTWORK_LIMIT)
+        throw new Error("This artwork is larger than 35 MB. Please choose a smaller photo.");
       setProof({objects: confirmedObjects, background: confirmedBackground, owner: confirmedOwner, blob, url: URL.createObjectURL(blob)});
       setApproval({objects: confirmedObjects, background: confirmedBackground, owner: confirmedOwner, blob});
     } catch (err) {
@@ -1395,23 +1397,11 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
       }
       const authorization = `Bearer ${session.access_token}`;
       const blob = approval.blob;
-      if (blob.size > 4 * 1024 * 1024) {
-        throw new Error("Artwork exceeds the 4 MB upload limit. Try a simpler image.");
-      }
-      const form = new FormData();
       const checkoutType = mousePadCheckout ? "mouse-pad" : "merch-" + product.id;
-      form.append("artwork", blob, checkoutType + ".png");
-      form.append("productType", checkoutType);
-      form.append("variantId", product.id);
-      const upload = await fetch("/api/artwork-upload", {
-        method: "POST",
-        headers: { Authorization: authorization,
-          ...(testCheckout ? {"x-novea-test-checkout": "true"} : {}) },
-        body: form,
-        cache: "no-store",
-      });
-      const saved = await upload.json();
-      if (!upload.ok || saved.success !== true || saved.productType !== checkoutType || typeof saved.testMode !== "boolean" || typeof saved.artworkId !== "string" || typeof saved.artworkHash !== "string" || !/^[0-9a-f]{64}$/.test(saved.artworkHash)) {
+      const saved = await uploadApprovedPrintArtwork(
+        blob,checkoutType,product.id,session.access_token,testCheckout
+      );
+      if (saved.success !== true || saved.productType !== checkoutType || typeof saved.testMode !== "boolean" || typeof saved.artworkId !== "string" || typeof saved.artworkHash !== "string" || !/^[0-9a-f]{64}$/.test(saved.artworkHash)) {
         throw new Error(saved.error || "Unable to save artwork.");
       }
       const response = await fetch(mousePadCheckout ? "/api/keepsake-checkout" : "/api/merchandise-checkout", {
