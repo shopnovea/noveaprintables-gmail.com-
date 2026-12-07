@@ -1,3 +1,4 @@
+import { LARGE_ARTWORK_LIMIT } from "../../../lib/artwork-limits";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { createHash } from "node:crypto";
@@ -109,7 +110,7 @@ export async function POST(request: Request) {
     const { data: artworkFile, error: artworkError } = await admin.storage.from("customer-artwork").download(artworkPath);
     if (artworkError || !artworkFile) return json({ error: "Approved artwork could not be verified." }, 409);
     const artwork = Buffer.from(await artworkFile.arrayBuffer());
-    if (artwork.length < 33 || artwork.length > 4 * 1024 * 1024 ||
+    if (artwork.length < 33 || artwork.length > LARGE_ARTWORK_LIMIT ||
         !artwork.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ||
         artwork.toString("ascii",12,16) !== "IHDR" ||
         artwork.readUInt32BE(16) !== sku.printWidth ||
