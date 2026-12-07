@@ -213,6 +213,31 @@ export default function MousePadPage() {
   useEffect(() => {
     try { window.localStorage.setItem("novea-return-to-design-v1","/creative-studio/products/mouse-pad"); } catch {}
   }, []);
+  // Let the whole artwork scroll into view before pinning its bottom edge.
+  // A negative sticky offset handles workspaces taller than the viewport;
+  // shorter workspaces stay fully visible with a normal top margin.
+  const stickyWorkspaceRef = useRef<HTMLElement>(null);
+  const [stickyWorkspaceTop, setStickyWorkspaceTop] = useState(20);
+  useEffect(() => {
+    const card = stickyWorkspaceRef.current;
+    if (!card) return;
+    const updateStickyPosition = () => {
+      const cardHeight = card.getBoundingClientRect().height;
+      const viewportHeight = window.innerHeight;
+      const nextTop = Math.min(20, viewportHeight - cardHeight - 20);
+      setStickyWorkspaceTop(current =>
+        Math.abs(current - nextTop) < 1 ? current : nextTop);
+    };
+    updateStickyPosition();
+    const observer = new ResizeObserver(updateStickyPosition);
+    observer.observe(card);
+    window.addEventListener("resize", updateStickyPosition);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateStickyPosition);
+    };
+  }, []);
+
   const previewRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const nextId = useRef(1);
@@ -1043,7 +1068,7 @@ export default function MousePadPage() {
       </section>
 
       <div className="workspace">
-        <section className="preview-section">
+        <section ref={stickyWorkspaceRef} className="preview-section" style={{top:stickyWorkspaceTop}}>
           <h2>Your Mouse Pad Preview — Move &amp; Resize Here</h2>
           <p style={{fontWeight:700,textAlign:"center",margin:"10px 0 3px"}}>Choose how your photo fits the mouse pad</p>
           <div aria-label="Photo placement options" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:9,margin:"8px auto 6px"}}>
@@ -1704,7 +1729,8 @@ export default function MousePadPage() {
 
         .preview-section {
           position: sticky;
-          top: 100px;
+          top: 20px;
+          align-self: start;
         }
 
         h2 {
