@@ -1347,7 +1347,7 @@ function VariantSelectors({product:p,option,onChange}:{product:Product;option:st
  })}</div>;
 }
 function priceLabel(cents:number) { return new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"}).format(cents/100); }
-function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.ReactNode}) {
+function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;stylePicker:React.ReactNode;toteSizePicker?:React.ReactNode}) {
  const images=Array.from(new Set(p.images));
  // Show the unique oval from the second ceramic supplier; its circle
  // duplicates the four-shape ornament. Keep original SKU index intact.
@@ -1480,7 +1480,7 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
    </div>
    <p style={{margin:"4px 0 0"}}>Additional product photographs may show other colors or artwork. Your exact fabric color is shown in the selected option.</p>
  </details>}
- {stylePicker ? <div>{stylePicker}</div> : null}<h3 className="novea-card-title" style={{fontSize:19,lineHeight:1.3,margin:0}}>{isWooden?"Wooden Ornament — 1 Piece":isOvalCeramic?"Ceramic Oval Ornament — 1 Piece":p.title==="Porcelain Square Magnet"?"Porcelain Square Magnet — 2″ × 2″":p.category==="Stickers"?"Personalized Stickers":p.title}</h3>
+ {stylePicker ? <div>{stylePicker}</div> : null}<h3 className="novea-card-title" style={{fontSize:19,lineHeight:1.3,margin:0}}>{isWooden?"Wooden Ornament — 1 Piece":isOvalCeramic?"Ceramic Oval Ornament — 1 Piece":p.title==="Porcelain Square Magnet"?"Porcelain Square Magnet — 2″ × 2″":p.category==="Stickers"?"Personalized Stickers":p.title==="Medium Cotton Canvas Tote"?"Tote Bag":p.title==="Large Cotton Canvas Tote"?"Large Tote Bag":p.title}</h3>
  <details className="novea-product-details">
    <summary>Product details <span aria-hidden="true">⌄</span></summary>
    <div className="novea-product-details-panel">
@@ -1516,6 +1516,7 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
           option={option} onChange={v=>{setOption(v);setBrowsedPhoto(null);}} />}
    </div>
  </>}
+ {toteSizePicker && <div className="novea-tote-size-picker" style={{background:"#f9f3ed",border:"1px solid #e4d5ca",borderRadius:12,padding:"12px 14px",marginTop:8}}>{toteSizePicker}</div>}
  <div className="novea-card-purchase">
  <p aria-live="polite" role="status" style={{fontSize:20,fontWeight:700,margin:0}}>
    {displayedPrice!==null?priceLabel(displayedPrice):
@@ -1556,24 +1557,21 @@ function ToteSizeGroupCard() {
   const title=size==="Medium"?"Medium Cotton Canvas Tote":"Large Cotton Canvas Tote";
   const selected=publishedProducts.find(p=>p.title===title);
   if(!selected)return null;
-  return <div style={{display:"flex",flexDirection:"column",gap:10,height:"100%",minWidth:0}}>
-    <label style={{display:"block",background:"#f9f3ed",border:"1px solid #e4d5ca",
-      borderRadius:12,padding:"12px 14px",fontWeight:700,color:"#652C46"}}>
-      Canvas tote size
-      <select aria-label="Choose medium or large cotton canvas tote"
-        value={size} onChange={event=>setSize(event.target.value as "Medium"|"Large")}
-        style={{display:"block",width:"100%",padding:"11px 12px",marginTop:7,
-          border:"1px solid #cdb9be",borderRadius:8,background:"#fff",
-          fontSize:16,color:"#393339"}}>
-        <option value="Medium">Medium — 13.25″ H × 12″ W</option>
-        <option value="Large">Large — 16.5″ H × 14″ W</option>
-      </select>
-      <span style={{display:"block",fontSize:12,fontWeight:400,color:"#655660",marginTop:6}}>
-        Price, product photo and available colors update with your chosen size.
-      </span>
-    </label>
-    <ProductCard key={title} product={selected} stylePicker={null}/>
-  </div>;
+  return <ProductCard key={title} product={selected} stylePicker={null}
+    toteSizePicker={
+      <label style={{display:"block",fontWeight:700,color:"#652C46"}}>
+        Choose tote size
+        <select aria-label="Choose tote bag size" value={size}
+          onChange={event=>setSize(event.target.value as "Medium"|"Large")}
+          style={{display:"block",width:"100%",padding:"11px 12px",marginTop:7,
+            border:"1px solid #cdb9be",borderRadius:8,background:"#fff",
+            fontSize:16,color:"#393339"}}>
+          <option value="Medium">Medium — 13.25″ H × 12″ W</option>
+          <option value="Large">Large — 16.5″ H × 14″ W</option>
+        </select>
+      </label>
+    }
+  />;
 }
 
 function FeaturedGiftCard({product}:{product:Product}) {
