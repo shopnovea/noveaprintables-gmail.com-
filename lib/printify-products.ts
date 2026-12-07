@@ -97,7 +97,7 @@ export async function createPersonalizedProduct(
 
         visible: false,
 
-        is_economy_shipping_enabled: product.shippingPreference === "cheapest",
+        is_economy_shipping_enabled: product.shippingPreference === "cheapest" && product.basicShippingMethod !== "standard",
 
         variants: [
           {

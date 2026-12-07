@@ -31,6 +31,7 @@ export type KeepsakeProduct = {
   shippingPreference: "cheapest";
   printPosition: string;
   printPositions?: string[];
+  basicShippingMethod?: "economy" | "standard";
   enabled: boolean;
 };
 
@@ -136,6 +137,7 @@ export function getKeepsakeProduct(
       shippingPreference: "cheapest",
       printPosition: sku.printPosition,
       printPositions: sku.printPositions,
+      basicShippingMethod: sku.shippingMethod,
       enabled: true,
     };
     }
