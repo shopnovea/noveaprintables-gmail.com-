@@ -70,7 +70,7 @@ const INFO:Record<string,ShopperInfo>={
   },
   "Rectangle Photo Keyring": {
     "summary": "Rectangular personalized photo keyring.",
-    "material": "Metal frame and photo insert",
+    "material": null,
     "features": [
       "Swivel attachment",
       "Glossy silver-tone option"
@@ -417,7 +417,7 @@ export function shopperInfo(title:string):ShopperInfo|null{return INFO[title]??n
 export function includedProduct(title:string,option:string){
   if(title==="Corkwood Coaster Set"||title==="Hardboard Coasters with Cork Bottom (Set of 4)")return "4 coasters";
   if(title==="Ceramic Ornament, 4 Shapes")return "1 ornament in the chosen shape";
-  const m=option.match(/(?:^|\\s|\\/)(\\d+)\\s*(?:pcs?|pieces?)(?:\\b|$)/i);
+  const m=option.match(/(\d+)\s*(?:pcs?|pieces?)\b/i);
   if(m){const n=Number(m[1]);if(n>0&&n<1000)return n+" "+(/ornament/i.test(title)?"ornament":/coaster/i.test(title)?"coaster":"item")+(n===1?"":"s");}
   if(/Ornament/.test(title))return "1 ornament";
   if(/Puzzle/.test(title))return "1 puzzle";
