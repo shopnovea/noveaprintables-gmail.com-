@@ -1255,6 +1255,7 @@ const variantIds: Record<string, string[]> = {"Soapstone Car Coaster": ["105476"
 const unmatchedSupplierTitles = new Set([
   "MDF Square Coaster",
   "Ceramic Ornaments, 1-Side Print",
+  "Ceramic Ornament, 1-Pack", // Retired expensive one-sided oval; replacement needs exact two-sided review.
   // The second ceramic supplier has an Oval option; the Circle option
   // is redundant alongside the more affordable 4-shape ceramic product.
 ]);

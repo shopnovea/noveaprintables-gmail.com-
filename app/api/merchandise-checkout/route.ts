@@ -70,6 +70,7 @@ export async function POST(request: Request) {
         body.designApproved !== true || body.approvalVersion !== "1")
       return json({ error: "Select an approved merchandise variant and approve your design." }, 400);
     const variantId = Number(match[1]);
+    if (variantId === 69369) return json({error:"This one-sided ceramic oval has been retired. Please choose a current ornament."},409);
     const matches = [...getApprovedMerchCatalog(),...specialtySaleSkus()].filter(v => v.variantId === variantId);
     const extra = matches.length === 0 ? additionalApprovedVariant(variantId) : null;
     let sku: ApprovedMerchSku | null = matches.length === 1

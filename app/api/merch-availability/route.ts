@@ -20,6 +20,7 @@ export async function GET(request: Request) {
   const rawId = new URL(request.url).searchParams.get("variantId");
   if (!rawId || !/^[1-9][0-9]{1,8}$/.test(rawId)) return unavailable();
   const variantId = Number(rawId);
+  if (variantId === 69369) return unavailable(); // One-sided oval retired; no new checkout.
   const approved = [...getApprovedMerchCatalog(),...specialtySaleSkus()];
   const matches = approved.filter(v => v.variantId === variantId);
   const extra = matches.length === 0 ? additionalApprovedVariant(variantId) : null;

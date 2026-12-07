@@ -114,6 +114,41 @@ async function authorizedRequest(path: string) {
 }
 
 export default function AdminPage() {
+  const [ceramicCostLoading,setCeramicCostLoading]=useState(false);
+  const [ceramicCostResult,setCeramicCostResult]=useState("");
+  async function reviewCeramicSwitch(){
+    if(ceramicCostLoading)return;
+    if(!window.confirm("Review the four two-sided ceramic ornament shapes and U.S. shipping? This may create one HIDDEN DO NOT PRINT cost-review template, but no purchase or customer order."))return;
+    setCeramicCostLoading(true);setCeramicCostResult("");
+    try{
+      const {data}=await supabase.auth.getSession();
+      if(!data.session?.access_token)throw new Error("Please sign in as the NOVÉA owner.");
+      const response=await fetch("/api/admin/review-two-sided-ceramic",{
+        method:"POST",headers:{Authorization:"Bearer "+data.session.access_token,
+          "Content-Type":"application/json"},
+        body:JSON.stringify({confirmNoPurchaseReview:true}),cache:"no-store"
+      });
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||"Ceramic two-sided price review is unavailable.");
+      const rows=(result.variants??[]).map((x:{
+        shape:string;variantId:number;option:string;productionCostCents:number;
+        basicUSShippingCents:number;minimumRetailDollars:string;printPositions:string[];
+        printWidth:number;printHeight:number;shippingMethod:string
+      })=>[x.shape+" — "+x.option,"Variant "+x.variantId,
+        "Print "+x.printPositions.join("+")+" "+x.printWidth+"×"+x.printHeight,
+        "Cost $"+(x.productionCostCents/100).toFixed(2),
+        "US shipping $"+(x.basicUSShippingCents/100).toFixed(2)+" ("+x.shippingMethod+")",
+        "Minimum shipping-included retail "+x.minimumRetailDollars].join(" | "));
+      setCeramicCostResult([
+        result.status,"Four shapes verified: "+result.allFourShapesVerified,
+        "Blueprint "+result.blueprintId+" / Print provider "+result.providerId,
+        ...rows,
+        "NO CUSTOMER CHARGE / NO MANUFACTURING. Not yet offered for purchase.",
+        "Paste this report into ChatGPT to complete the replacement."
+      ].join("\n"));
+    }catch(e){setCeramicCostResult("Ceramic switch review: "+(e instanceof Error?e.message:"Unavailable"))}
+    finally{setCeramicCostLoading(false)}
+  }
   const [specialtyActivationLoading,setSpecialtyActivationLoading]=useState(false);
   const [specialtyActivationResult,setSpecialtyActivationResult]=useState("");
   async function activateSpecialtyProducts(){
@@ -1548,6 +1583,20 @@ export default function AdminPage() {
           background: "#E0E6D9"
         }}>
           <h2 id="order-management">Order Management</h2>
+          <div style={{border:"1px solid #ccb5bf",borderRadius:12,padding:14,margin:"14px 0 24px",background:"#FFF9F6"}}>
+            <h3 style={{margin:"0 0 8px",fontSize:18}}>Switch to Two-Sided Ceramic Ornaments</h3>
+            <p style={{fontSize:14}}>The $31.99 one-sided ceramic oval is removed from new sales. Compare the four-shape, two-sided ceramic alternative using exact production costs and U.S. shipping. No payments or manufacturing.</p>
+            <button type="button" style={buttonStyle} onClick={reviewCeramicSwitch}
+              disabled={ceramicCostLoading}>
+              {ceramicCostLoading?"Reviewing two-sided ceramic costs...":"Review Two-Sided Ceramic — No Purchase"}
+            </button>
+            {ceramicCostResult&&<textarea aria-label="Two-sided ceramic cost review report"
+              readOnly rows={10} value={ceramicCostResult}
+              style={{display:"block",width:"100%",boxSizing:"border-box",marginTop:12,
+                padding:12,fontFamily:"monospace",fontSize:13}}/>}
+            {ceramicCostResult&&<button type="button" style={{...buttonStyle,marginTop:8}}
+              onClick={()=>navigator.clipboard?.writeText(ceramicCostResult)}>Copy Ceramic Review Report</button>}
+          </div>
           <button type="button" style={{...buttonStyle,marginBottom:12}} onClick={checkFullProductionReadiness}
             disabled={productionAuditLoading}>
             {productionAuditLoading?"Checking production setup...":"Check Full Merchandise Production Readiness"}
