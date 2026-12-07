@@ -114,6 +114,60 @@ async function authorizedRequest(path: string) {
 }
 
 export default function AdminPage() {
+  const [newStyleAuditLoading,setNewStyleAuditLoading]=useState(false);
+  const [newStyleAuditProgress,setNewStyleAuditProgress]=useState("");
+  const [newStyleAuditReport,setNewStyleAuditReport]=useState("");
+  async function auditNewOrnamentsAndMousePads(){
+    if(newStyleAuditLoading)return;
+    setNewStyleAuditLoading(true);
+    setNewStyleAuditReport("");
+    setNewStyleAuditProgress("Checking the 14 new ornament and mouse-pad styles…");
+    const lines:string[]=[];
+    try{
+      for(let offset=0;offset<14;offset+=2){
+        const result=await authorizedRequest(
+          "/api/admin/ornament-mousepad-audit?offset="+offset);
+        if(result.readOnly!==true||!Array.isArray(result.results))
+          throw new Error("Unexpected supplier verification response.");
+        for(const product of result.results as Array<{
+          title:string;status:string;blueprintId:number;checkoutEnabled:boolean;
+          candidates:Array<{providerName:string;providerId:number;
+            usShippableVariants:number;printableVariants:number;
+            samples:Array<{variantId:number;option:string;
+              printWidth:number;printHeight:number;basicUSShippingCents:number;
+              shippingMethod:string}>}>;
+        }>){
+          lines.push(product.title+" | "+product.status);
+          if(product.candidates.length){
+            const best=product.candidates[0];
+            lines.push("  Supplier: "+best.providerName+" (ID "+best.providerId+")"+
+              " | Printable: "+best.printableVariants+
+              " | US shippable: "+best.usShippableVariants);
+            for(const v of best.samples.slice(0,3))
+              lines.push("  Variant "+v.variantId+" | "+v.option+
+                " | print "+v.printWidth+"×"+v.printHeight+
+                " | "+v.shippingMethod+" US shipping $"+
+                (v.basicUSShippingCents/100).toFixed(2));
+          }
+          lines.push("");
+        }
+        setNewStyleAuditReport(lines.join("\n"));
+        setNewStyleAuditProgress(
+          "Reviewed "+Math.min(offset+2,14)+" of 14 newer styles.");
+      }
+      lines.push("Supplier candidates are NOT authorized merchandise listings.");
+      lines.push("Remaining: approve exact variants, costs, prices, artwork areas, "+
+        "Printify templates, product registration and fulfillment.");
+      lines.push("This review did not create a purchase, supplier order or manufacturing charge.");
+      setNewStyleAuditReport(lines.join("\n"));
+      setNewStyleAuditProgress("Read-only supplier review complete.");
+    }catch(err){
+      setNewStyleAuditProgress(err instanceof Error?err.message:
+        "Supplier verification did not complete.");
+    }finally{
+      setNewStyleAuditLoading(false);
+    }
+  }
   const [health, setHealth] = useState<Health | null>(null);
   const [liveMousePadAuditLoading, setLiveMousePadAuditLoading] = useState(false);
   const [liveMousePadAudit, setLiveMousePadAudit] = useState("");
@@ -1223,6 +1277,28 @@ export default function AdminPage() {
           </section>
         )}
 
+        <section style={panelStyle} aria-labelledby="ornament-mousepad-audit">
+          <h2 id="ornament-mousepad-audit">Ornaments & Mouse Pads — Supplier Readiness</h2>
+          <p>We have 15 ornament styles and 6 mouse-pad/desk-mat styles on the site.
+             Seven already use configured product paths; the 14 newer styles still
+             need exact supplier variants, production costs, shipping and print areas
+             approved before checkout can be enabled.</p>
+          <button type="button" style={buttonStyle}
+            disabled={newStyleAuditLoading} onClick={auditNewOrnamentsAndMousePads}>
+            {newStyleAuditLoading?"Checking suppliers…":
+              "Check All 14 New Styles — No Purchases"}
+          </button>
+          {newStyleAuditProgress&&<p role="status">{newStyleAuditProgress}</p>}
+          {newStyleAuditReport&&<pre style={{
+            whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:12,
+            border:"1px solid #DDD5CC",borderRadius:8,background:"#FCF9F4",
+            padding:14,lineHeight:1.7,maxHeight:480,overflowY:"auto"
+          }}>{newStyleAuditReport}</pre>}
+          <p style={{fontSize:13}}>This is a read-only owner review. It never
+             creates Printify products, charges customers or submits orders.
+             Supplier candidates do not become sellable until the checkout
+             and fulfillment requirements are verified.</p>
+        </section>
         <section style={panelStyle}>
           <h2>Printify Connection</h2>
 
