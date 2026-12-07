@@ -14,6 +14,24 @@ type Product = {category:string;title:string;images:string[];description:string;
 const specialtyProducts: Product[] = [
   {
     "category": "Ornaments",
+    "title": "Double-Sided Metal Ornaments",
+    "description": "Glossy white aluminum ornament printed on both sides, with a red hanging ribbon. Choose bell, tree, round or oval. Each order is one ornament. Product illustration shown until supplier mockups are approved.",
+    "options": ["Bell", "Tree", "Round", "Oval"],
+    "images": ["/creative-studio/products/metal-ornaments-illustration.svg"],
+    "specialty": true,
+    "blueprintId": 1182
+  },
+  {
+    "category": "Ornaments",
+    "title": "Engraved Leatherette Ornament",
+    "description": "Textured faux-leather ornament personalized by laser engraving. Choose a round, oval or tree shape; suitable for names and simple artwork, not full-color photo printing.",
+    "options": ["Round", "Oval", "Tree"],
+    "images": ["https://images.printify.com/api/catalog/6926d06ec61488c02e0f0a02.png"],
+    "specialty": true,
+    "blueprintId": 2756
+  },
+  {
+    "category": "Ornaments",
     "title": "Crystal Glass Ornament — Engraved",
     "description": "Engraved crystal ornament with a frosted finish. For names and simple single-color designs; laser engraving cannot reproduce full-color photographs.",
     "options": [
