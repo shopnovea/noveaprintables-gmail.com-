@@ -1537,129 +1537,107 @@ function OrnamentsSection() {
   </section>;
 }
 
-export default function KeepsakeProducts(){
+
+const categorySequence = ["Coasters","Keychains","Magnets","Mouse Pads","Ornaments","Puzzles","Stickers","Tote Bags","T-Shirts"];
+export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
  const [fromStudio,setFromStudio]=useState(false);
+ const organizedCategories=categorySequence.filter(c=>publishedProducts.some(p=>p.category===c));
+ const sortedProducts=[...publishedProducts].sort((a,b)=>a.title.localeCompare(b.title,"en-US",{numeric:true}));
+
  useEffect(()=>{
    const params=new URLSearchParams(window.location.search);
    setFromStudio(params.get("fromStudio")==="1");
-   const requested=params.get("category");
-   if(requested && categories.includes(requested)) {
-     setCategory(requested);
+   const next=params.get("category");
+   if(next && organizedCategories.includes(next)){
+     setCategory(next);
      window.requestAnimationFrame(()=>document.getElementById("gift-catalog")?.scrollIntoView({block:"start"}));
+   }else if(window.location.hash==="#budget-friendly"){
+     window.requestAnimationFrame(()=>document.getElementById("budget-friendly")?.scrollIntoView({block:"start"}));
    }
  },[]);
- const byCategory = publishedProducts.filter(p => p.category === category);
- function selectCategory(next:string) {
+
+ function selectCategory(next:string){
    setCategory(next);
    const url=new URL(window.location.href);
-   if(next==="All") url.searchParams.delete("category");
-   else url.searchParams.set("category",next);
+   if(next==="All")url.searchParams.delete("category"); else url.searchParams.set("category",next);
+   url.hash="";
    window.history.replaceState(null,"",url.toString());
-   window.requestAnimationFrame(() => document.getElementById("gift-catalog")?.scrollIntoView({ behavior:"smooth",block:"start" }));
+   window.requestAnimationFrame(()=>document.getElementById("gift-catalog")?.scrollIntoView({behavior:"smooth",block:"start"}));
  }
- return <main style={{maxWidth:1200,margin:"0 auto",padding:"28px 18px 60px",color:"#333"}}>
- <Link href="/creative-studio">← Back to Creative Studio</Link>
- <header style={{textAlign:"center",padding:"32px 12px",background:"#EEE5D8",borderRadius:16,margin:"20px 0"}}>{fromStudio && <p role="status" style={{margin:"0 auto 14px",maxWidth:750,background:"#FFFFFF",border:"1px solid #477D6A",padding:"14px",borderRadius:12,fontWeight:700}}>Your colored artwork is ready. Choose an item below and it will appear in its editor. Only eligible products offer checkout.</p>}
-   <p style={{fontSize:13,letterSpacing:"0.1em",fontWeight:800,color:"#652C46",margin:"0 0 12px",textTransform:"uppercase"}}>Beautifully Personal. Refreshingly Affordable.</p>
-   <h1 style={{fontSize:36,margin:"0 0 12px"}}>Create a Keepsake</h1>
-   <p>Choose an item, add your picture, and make it your own.</p>
-   <p>Magnets, ornaments, keychains, mouse pads and more. Designing is free, and buying is always optional. Explore budget-friendly gifts and compare item costs and shipping before payment.</p>
-   <div style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:10,marginTop:15}}>
-     <button type="button" onClick={()=>document.getElementById("budget-friendly")?.scrollIntoView({behavior:"smooth",block:"start"})} style={{background:"#477D6A",color:"white",border:0,borderRadius:25,padding:"12px 20px",fontSize:16,fontWeight:700,cursor:"pointer"}}>Budget-Friendly Gifts →</button>
-     <button type="button" onClick={()=>selectCategory("Magnets")} style={{background:"#652C46",color:"white",border:0,borderRadius:25,padding:"12px 20px",fontSize:16,fontWeight:700,cursor:"pointer"}}>Make a Magnet →</button>
-     <button type="button" onClick={()=>selectCategory("Ornaments")} style={{background:"white",color:"#652C46",border:"1px solid #652C46",borderRadius:25,padding:"12px 20px",fontSize:16,fontWeight:700,cursor:"pointer"}}>See Ornaments</button>
+ const shown=category==="All"?organizedCategories:[category];
+ return <main className="novea-shop">
+   <Link href="/creative-studio" className="novea-back">← Back to Creative Studio</Link>
+   <header className="novea-hero">
+     <p className="novea-eyebrow">NOVÉA ODELIS · CUSTOMIZED GIFTS</p>
+     <h1>Make something your own</h1>
+     <p>Choose a product, add a favorite photo or artwork, and personalize it. Designing is free — order only when you're happy.</p>
+     {fromStudio&&<p role="status" className="novea-studio-message">Your Creative Studio artwork is ready. Pick the product you'd like to personalize.</p>}
+   </header>
+   <div className="novea-instructions" aria-label="Shopping steps">
+     <span><b>1</b> Choose a product</span>
+     <span><b>2</b> Customize your design</span>
+     <span><b>3</b> Review & checkout</span>
    </div>
- </header>
- <section aria-labelledby="novea-how-to-title" style={{background:"#FFFFFF",border:"1px solid #EADBC8",borderRadius:16,padding:"18px 22px",marginBottom:26}}>
-   <h2 id="novea-how-to-title" style={{color:"#652C46",fontSize:25,margin:"0 0 14px",textAlign:"center"}}>How to make your personalized item</h2>
-   <ol style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12,margin:0,padding:0,listStyle:"none"}}>
-     {[
-       ["1. Pick a product","For a magnet, choose Magnets. Pick the style and size you like."],
-       ["2. Open the designer","Click Customize This Item to open your editing workspace."],
-       ["3. Add your design","Upload a photo, add text, or use the picture you colored in Creative Studio. Move and resize it."],
-       ["4. Review and order","Prepare the final artwork, confirm it, sign in, check shipping, and go to secure checkout if available."]
-     ].map(([heading,description])=><li key={heading} style={{background:"#FCF5EB",borderRadius:12,padding:"14px 16px",lineHeight:1.5}}><strong style={{display:"block",color:"#652C46",marginBottom:7}}>{heading}</strong><span>{description}</span></li>)}
-   </ol>
-   <p style={{textAlign:"center",fontSize:14,color:"#604F55",margin:"13px 0 0"}}>You can design for free. Checkout appears only for supplier-approved options; shipping and any taxes are shown before payment.</p>
- </section>
- <nav id="gift-catalog" aria-label="Product categories" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:8,marginBottom:28,scrollMarginTop:20}}>
-   {["All",...categories].map(c=><button type="button" key={c} onClick={()=>selectCategory(c)} aria-pressed={category===c}
-     style={{fontSize:16,padding:"10px 15px",border:"1px solid #a8b5bd",borderRadius:24,background:category===c?"#BFD3E3":"white",color:"#333",cursor:"pointer"}}>
-     {c === "All" ? "All Products" : c + " (" + publishedProducts.filter(p=>p.category===c).length + ")"}
-   </button>)}
- </nav>
- {category==="All" ? <>
-   <BudgetFriendlyGifts />
-   <OrnamentsSection />
-   <section aria-labelledby="gift-highlights-title">
-     <p style={{color:"#80546B",fontWeight:700,letterSpacing:"0.1em",fontSize:13,margin:"0 0 8px"}}>PERSONALIZED GIFT IDEAS</p>
-     <h2 id="gift-highlights-title" style={{fontFamily:"Georgia, serif",color:"#652C46",fontSize:"clamp(26px,3vw,36px)",fontWeight:400,margin:"0 0 12px"}}>
-       Keychains & little keepsakes
-     </h2>
-     <p style={{color:"#604F55",lineHeight:1.6,margin:"0 0 24px"}}>
-       Explore small, personalized gifts, from keychains to custom magnets.
-     </p>
-     <div className="keepsake-grid">
-       {featuredGifts.filter(product=>product.category!=="Ornaments").map(product=><FeaturedGiftCard key={product.title} product={product}/>)}
-     </div>
-     <div className="gift-discovery-links">
-       <button type="button" onClick={()=>selectCategory("Keychains")}>See all keychains →</button>
-       <button type="button" onClick={()=>selectCategory("Magnets")}>See all magnets →</button>
-     </div>
-   </section>
-   <section aria-labelledby="discover-more-gifts" style={{margin:"16px 0 48px"}}>
-     <p style={{fontSize:13,letterSpacing:"0.1em",fontWeight:800,color:"#80546B",margin:"0 0 8px"}}>MORE TO PERSONALIZE</p>
-     <h2 id="discover-more-gifts" style={{fontFamily:"Georgia, serif",fontSize:"clamp(26px,3vw,36px)",fontWeight:400,color:"#652C46",margin:"0 0 10px"}}>
-       More gift styles to explore
-     </h2>
-     <p style={{maxWidth:820,color:"#604F55",lineHeight:1.65,margin:"0 0 24px"}}>
-       Discover glass and aluminum ornaments, photo keyrings, coasters, canvas totes and T-shirts.
-       Select a product to see its styles, personalization options and current order availability.
-     </p>
-     <div className="gift-discovery-grid">
-       {moreGifts.map(product=>(
-         <button key={product.title} type="button" className="gift-discovery-card"
-           onClick={()=>selectCategory(product.category)}
-           aria-label={"Explore "+product.title+" in "+product.category}>
-           <span className="gift-discovery-photo">
-             {product.images.length > 0 ?
-               <img src={product.images[0]} loading="lazy" alt={product.title+" supplier product example"} /> :
-               <span>{product.category}</span>}
-           </span>
-           <span className="gift-discovery-category">{product.category}</span>
-           <strong className="gift-discovery-name">{product.title}</strong>
-           <span className="gift-discovery-action">View styles <span aria-hidden="true">↗</span></span>
-         </button>
-       ))}
-     </div>
-   </section>
-   <section aria-labelledby="more-gift-types">
-     <h2 id="more-gift-types" style={{fontFamily:"Georgia, serif",color:"#652C46",fontSize:30,fontWeight:400,margin:"10px 0 20px"}}>More things to make your own</h2>
-     <div className="keepsake-grid">
-       {categories.filter(c=>!["Ornaments","Keychains","Magnets"].includes(c)).map(c=><CategoryCard key={c} category={c}/>)}
-     </div>
-   </section>
- </> : <>
-   {category==="Ornaments" ? <OrnamentsSection /> : <>
-     <h2 style={{fontFamily:"Georgia, serif",color:"#652C46",fontWeight:400,fontSize:30,margin:"0 0 10px"}}>{category}</h2>
-     <p style={{color:"#604F55",lineHeight:1.6,margin:"0 0 24px"}}>
-       Explore each personalized style separately. Choose options to view the design workspace. Checkout is shown only when the supplier and pricing checks pass.
-     </p>
-     <div className="keepsake-grid">
-       {expandedCategories.has(category)
-         ? byCategory.map(product=><FeaturedGiftCard key={product.title} product={product}/>)
-         : <CategoryCard key={category} category={category}/>}
-     </div>
-   </>}
-   <div className="gift-discovery-links">
-     <button type="button" onClick={()=>selectCategory("All")}>← Back to all gifts</button>
-   </div>
- </>}
- <p style={{fontSize:13,color:"#666",marginTop:24}}>Product photographs come from suppliers and may not show the exact selected size, shape or finish. Purchasing remains subject to supplier availability and checkout checks.</p>
- <style>{'.budget-gifts{background:#FCF5EB;border:1px solid #E8DAC6;border-radius:18px;padding:26px 22px;margin:0 0 42px;scroll-margin-top:24px;}.budget-eyebrow{font-weight:800;font-size:12px;letter-spacing:.1em;color:#80546B;margin:0 0 10px;}.budget-gifts h2{font-family:Georgia,serif;font-weight:400;color:#652C46;font-size:clamp(25px,3vw,36px);margin:0 0 12px;}.budget-intro{max-width:780px;font-size:16px;line-height:1.6;margin:0 0 22px;color:#604F55;}.budget-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;}.budget-item{display:flex;flex-direction:column;background:white;border:1px solid #E4D4C7;border-radius:14px;padding:17px;min-width:0;}.budget-emoji{font-size:29px;line-height:1.2;}.budget-item h3{font-family:Georgia,serif;font-size:18px;color:#652C46;font-weight:400;margin:12px 0 5px;min-height:2.5em;}.budget-total{font-weight:800;font-size:23px;color:#254A3F;margin:5px 0;}.budget-total small{display:block;font-size:12px;font-weight:600;color:#66515A;}.budget-breakdown{font-size:13px;line-height:1.5;color:#604F55;margin:5px 0 15px;flex:1;}.budget-link{display:block;text-align:center;border-radius:26px;background:#652C46;color:white;padding:12px 9px;font-weight:700;font-size:13px;text-decoration:none;}.budget-link:hover{background:#854260;}.budget-link:focus-visible{outline:3px solid #477D6A;outline-offset:3px;}.budget-note{margin:17px 0 0;font-size:13px;color:#604F55;line-height:1.5;}@media(max-width:900px){.budget-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}@media(max-width:550px){.budget-gifts{padding:17px 12px;}.budget-grid{gap:9px;}.budget-item{padding:12px;}.budget-item h3{font-size:16px;}.budget-total{font-size:20px;}.budget-link{padding:12px 6px;font-size:12px;}} .ornament-requests{margin:22px 0 48px;padding:24px 0 12px;border-top:1px solid #E8DAC6;}.ornament-requests-eyebrow{font-size:12px;font-weight:800;color:#80546B;letter-spacing:.1em;margin:0 0 9px;}.ornament-requests h2{font-family:Georgia,serif;font-size:clamp(25px,3vw,35px);font-weight:400;color:#652C46;margin:0 0 12px;}.ornament-requests-intro{color:#604F55;max-width:860px;line-height:1.65;margin:0 0 24px;font-size:15px;}.ornament-requests-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;}.ornament-request-card{min-width:0;display:flex;flex-direction:column;gap:9px;background:white;border:1px solid #E8DAC6;border-radius:14px;padding:13px;color:#492D35;}.ornament-request-photo{height:230px;background:#F8F3EE;display:grid;place-items:center;border-radius:9px;overflow:hidden;}.ornament-request-photo img{width:100%;height:100%;object-fit:contain;}.ornament-request-label{font-size:12px;color:#80546B;font-weight:700;}.ornament-request-card h3{font-family:Georgia,serif;font-size:18px;line-height:1.35;color:#652C46;font-weight:400;margin:0;}.ornament-request-card p{font-size:14px;line-height:1.55;margin:0 0 8px;flex:1;}.ornament-request-contact{display:block;text-align:center;background:#652C46;color:white;text-decoration:none;border-radius:24px;padding:12px 9px;font-weight:700;font-size:13px;}.ornament-request-contact:focus-visible,.ornament-request-detail:focus-visible{outline:3px solid #80546B;outline-offset:2px;}.ornament-request-contact:hover{background:#854260;}.ornament-request-detail{display:block;text-align:center;color:#652C46;font-size:12px;text-decoration:underline;margin:1px 0 3px;}.ornament-requests-note{font-size:12px;color:#765E65;margin:12px 0 0;}.ornament-request-card h3{min-height:2.8em;}@media(max-width:980px){.ornament-requests-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}@media(max-width:550px){.ornament-requests{margin-top:12px;padding-top:20px;}.ornament-requests-grid{gap:11px;}.ornament-request-card{padding:10px;}.ornament-request-photo{height:125px;}.ornament-request-card h3{font-size:15px;}.ornament-request-card p{font-size:12px;}.ornament-request-contact{font-size:12px;padding:11px 5px;}} .keepsake-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; align-items:stretch; grid-auto-rows:1fr; } .gift-discovery-links { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:23px 0 48px; } .gift-discovery-links button { padding:11px 18px; border:1px solid #BF9DAE; border-radius:24px; color:#652C46; font-size:15px; font-weight:700; background:white; cursor:pointer; min-height:44px; } .gift-discovery-links button:hover { background:#EADCE5; } .gift-discovery-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;} .gift-discovery-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;border:1px solid #E8DAC6;border-radius:14px;padding:12px;background:#fff;color:#492D35;min-width:0;cursor:pointer;font-family:inherit;box-shadow:0 4px 13px #652C460A;} .gift-discovery-card:hover{border-color:#B992A3;box-shadow:0 8px 20px #652C4616;} .gift-discovery-card:focus-visible{outline:3px solid #80546B;outline-offset:3px;} .gift-discovery-photo{display:grid;place-items:center;width:100%;height:160px;background:#FAF6F1;border-radius:9px;overflow:hidden;} .gift-discovery-photo img{width:100%;height:100%;object-fit:contain;padding:8px;box-sizing:border-box;} .gift-discovery-category{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:#8D5A74;font-weight:700;margin-top:12px;} .gift-discovery-name{font-size:17px;line-height:1.35;flex:1;margin-top:6px;} .gift-discovery-action{font-size:14px;color:#652C46;font-weight:800;margin-top:13px;} @media(max-width:900px){.keepsake-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.gift-discovery-grid{grid-template-columns:repeat(3,minmax(0,1fr));}} @media(max-width:580px){.keepsake-grid{grid-template-columns:minmax(0,1fr);}.gift-discovery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}.gift-discovery-photo{height:125px;}.gift-discovery-name{font-size:15px;}}'}</style>
- <footer style={{textAlign:"center",padding:"20px 12px 34px",fontSize:14,color:"#652C46",borderTop:"1px solid #E8DAC6"}}>
-  Contact Us: <a href="mailto:noveaprintables@gmail.com" style={{color:"inherit",textDecoration:"underline"}}>noveaprintables@gmail.com</a>
- </footer>
+   <nav id="gift-catalog" className="novea-category-nav" aria-label="Product categories">
+     <button type="button" aria-pressed={category==="All"} className={category==="All"?"selected":""} onClick={()=>selectCategory("All")}>All products</button>
+     {organizedCategories.map(c=><button type="button" aria-pressed={category===c} className={category===c?"selected":""} key={c} onClick={()=>selectCategory(c)}>
+       {c} <small>({publishedProducts.filter(p=>p.category===c).length})</small>
+     </button>)}
+   </nav>
+   {category==="All" && <section id="budget-friendly" className="novea-budget" aria-labelledby="novea-budget-title">
+      <div><p className="novea-eyebrow">GREAT LITTLE GIFTS</p><h2 id="novea-budget-title">Budget-friendly favorites</h2>
+      <p>Small personalized items, with costs and US shipping references shown before ordering.</p></div>
+      <div className="novea-budget-links">
+        {["Keychains","Magnets","Coasters","Mouse Pads"].map(c=><button key={c} type="button" onClick={()=>selectCategory(c)}>{c} →</button>)}
+      </div>
+   </section>}
+   {shown.map(c=>{
+     const items=sortedProducts.filter(p=>p.category===c);
+     return <section className="novea-category" key={c} aria-label={c}>
+       <div className="novea-section-title">
+         <div><h2>{c}</h2><p>{items.length} {items.length===1?"product":"products"} available to personalize</p></div>
+         {category==="All"&&<button type="button" onClick={()=>selectCategory(c)}>See {c} only →</button>}
+       </div>
+       <div className="novea-product-grid">
+         {items.map(p=><ProductCard key={p.title} product={p} stylePicker={null}/>)}
+       </div>
+     </section>;
+   })}
+   {category!=="All" && <button className="novea-all" onClick={()=>selectCategory("All")} type="button">← Back to all product categories</button>}
+   <p className="novea-note">Product photos are supplier examples and may not show the exact color, size or shape you selected. Check your selected options before opening the editor. Shipping and final price are verified before payment. Only eligible variants can be ordered.</p>
+   <footer className="novea-footer">Questions? <a href="mailto:noveaprintables@gmail.com">Contact NOVÉA ODELIS</a></footer>
+   <style>{'
+      .novea-shop{max-width:1200px;margin:auto;padding:25px 18px 60px;color:#393531}
+      .novea-shop *{box-sizing:border-box}
+      .novea-back{color:#652c46;text-decoration:underline;font-size:14px}
+      .novea-hero{background:#eee5d8;text-align:center;padding:34px 18px;border-radius:16px;margin:18px 0}
+      .novea-eyebrow{font-size:12px;letter-spacing:.12em;font-weight:800;color:#80546b;margin:0 0 10px}
+      .novea-hero h1{font:normal clamp(29px,4vw,43px) Georgia,serif;color:#652c46;margin:0 0 12px}
+      .novea-hero>p:not(.novea-eyebrow){line-height:1.65;max-width:700px;margin:0 auto}
+      .novea-studio-message{background:white;padding:12px;border-radius:10px;margin-top:15px!important}
+      .novea-instructions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;border:1px solid #e8dac6;background:#fcf7f1;padding:13px;border-radius:12px;margin-bottom:23px}
+      .novea-instructions span{display:flex;align-items:center;gap:8px;padding:5px 12px;font-size:14px}
+      .novea-instructions b{width:25px;height:25px;border-radius:50%;background:#eadce5;color:#652c46;display:grid;place-items:center}
+      .novea-category-nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;scroll-margin-top:20px;margin:0 0 27px}
+      .novea-category-nav button{font:600 14px inherit;border:1px solid #bda8b0;border-radius:25px;background:white;color:#652c46;padding:11px 15px;min-height:44px;cursor:pointer}
+      .novea-category-nav button.selected{background:#652c46;color:white;border-color:#652c46}
+      .novea-category-nav small{font-size:12px;opacity:.8}
+      .novea-budget{scroll-margin-top:18px;background:#fcf5eb;border:1px solid #e8dac6;border-radius:15px;padding:20px 22px;margin:0 0 38px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+      .novea-budget h2,.novea-section-title h2{font:normal clamp(24px,3vw,33px) Georgia,serif;color:#652c46;margin:0 0 8px}
+      .novea-budget p:last-child{margin:0;font-size:14px;color:#604f55;line-height:1.55}
+      .novea-budget-links{display:flex;gap:8px;flex-wrap:wrap}
+      .novea-budget-links button,.novea-section-title button,.novea-all{border:1px solid #b68fa1;background:white;border-radius:24px;color:#652c46;padding:11px 15px;min-height:43px;font-weight:700;cursor:pointer}
+      .novea-category{margin:26px 0 43px}
+      .novea-section-title{display:flex;justify-content:space-between;gap:15px;align-items:end;flex-wrap:wrap;margin:0 0 18px}
+      .novea-section-title p{font-size:13px;color:#604f55;margin:0}
+      .novea-product-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}
+      .novea-product-grid>article{min-width:0}
+      .novea-note{font-size:13px;line-height:1.55;color:#604f55}
+      .novea-footer{text-align:center;border-top:1px solid #e8dac6;padding:22px;font-size:14px}
+      .novea-footer a{color:#652c46}
+      @media(max-width:950px){.novea-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @media(max-width:580px){.novea-product-grid{grid-template-columns:1fr}.novea-hero{padding:25px 14px}.novea-instructions{flex-direction:column;align-items:center}.novea-budget{padding:17px}}
+   '}</style>
  </main>;
 }
