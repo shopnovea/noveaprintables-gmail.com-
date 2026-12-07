@@ -658,6 +658,34 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
     setMessage("");
   }
 
+  // One photo placement action for the workspace and finished-product preview.
+  // Prefer the selected photo, otherwise use the topmost photo in the design.
+  const placementPhoto = active?.type === "photo" ? active :
+    [...objects].reverse().find(obj => obj.type === "photo");
+  async function applyPhotoPlacement(mode: "cover" | "contain") {
+    const target = placementPhoto;
+    if (!target?.src || checkoutLock.current || importing || testingCheckout) return;
+    if (mode === "cover") {
+      updateObject(target.id, {
+        fit: "cover", aspect: RATIO, scale: 100, x: 50, y: 50, rotation: 0
+      });
+      setSelected(target.id);
+      return;
+    }
+    try {
+      const image = await loadImage(target.src);
+      const imageAspect = image.naturalWidth / image.naturalHeight;
+      updateObject(target.id, {
+        fit: "contain", aspect: imageAspect,
+        scale: 92 * Math.min(1, imageAspect / RATIO),
+        x: 50, y: 50, rotation: 0
+      });
+      setSelected(target.id);
+    } catch {
+      setError("Unable to fit this photo. Please upload it again.");
+    }
+  }
+
   function deleteObject(id: number) {
     setObjects((previous) =>
       previous.filter((obj) => obj.id !== id)
@@ -1736,41 +1764,11 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
                   <label>Photo placement: fit the whole image, or fill the print area.</label>
 
                   <div className="button-row">
-                    <button
-                      onClick={() => {
-                        updateObject(active.id, {
-                          fit: "cover",
-                          aspect: RATIO,
-                          scale: 100,
-                          x: 50,
-                          y: 50,
-                          rotation: 0,
-                        });
-                        selectObject(active.id);
-                      }}
-                    >
-                      Fill Product (may crop edges)
+                    <button type="button" onClick={() => { void applyPhotoPlacement("cover"); }}>
+                      Fill Entire Product
                     </button>
-
-                    <button
-                      onClick={() => {
-                        const target = active;
-                        if (!target.src) return;
-                        void loadImage(target.src).then(image => {
-                          const imageAspect = image.naturalWidth / image.naturalHeight;
-                          updateObject(target.id, {
-                            fit: "contain",
-                            aspect: imageAspect,
-                            scale: 92 * Math.min(1, imageAspect / RATIO),
-                            x: 50,
-                            y: 50,
-                            rotation: 0,
-                          });
-                          selectObject(target.id);
-                        }).catch(() => setError("Unable to fit this photo."));
-                      }}
-                    >
-                      Fit Whole Photo
+                    <button type="button" onClick={() => { void applyPhotoPlacement("contain"); }}>
+                      Show Full Photo
                     </button>
                   </div>
                 </>
@@ -2042,6 +2040,21 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
               {liveError && <p className="error" role="status">Preview could not update. Last available preview shown.</p>}
               {!fabricProduct && <p className="note">Illustrative shape preview, not to scale. Actual hardware, material appearance, cut lines and print placement may vary.</p>}
             </div>
+            <div aria-label="Photo placement options" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:9,margin:"16px auto 6px"}}>
+              <button type="button" disabled={!placementPhoto || importing || testingCheckout}
+                onClick={() => { void applyPhotoPlacement("cover"); }}
+                style={{flex:"1 1 165px",maxWidth:240,minHeight:46,padding:"11px 14px",borderRadius:10,border:"1px solid #652c46",fontWeight:700,background:placementPhoto?.fit === "cover" ? "#652c46" : "#fff",color:placementPhoto?.fit === "cover" ? "#fff" : "#652c46",cursor:"pointer"}}>
+                Fill Entire Product
+              </button>
+              <button type="button" disabled={!placementPhoto || importing || testingCheckout}
+                onClick={() => { void applyPhotoPlacement("contain"); }}
+                style={{flex:"1 1 165px",maxWidth:240,minHeight:46,padding:"11px 14px",borderRadius:10,border:"1px solid #652c46",fontWeight:700,background:placementPhoto?.fit === "contain" ? "#652c46" : "#fff",color:placementPhoto?.fit === "contain" ? "#fff" : "#652c46",cursor:"pointer"}}>
+                Show Full Photo
+              </button>
+            </div>
+            <p className="note" style={{textAlign:"center",margin:"6px 0 18px"}}>
+              Fill enlarges the photo to cover the whole printable area (edges may crop). Show Full Photo keeps every edge visible.
+            </p>
 
             <p><strong>{displayName}</strong></p>
             <h3>What's Included</h3>
