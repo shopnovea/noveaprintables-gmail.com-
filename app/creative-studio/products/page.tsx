@@ -1391,7 +1391,7 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
    return ()=>{active=false;};
  },[live,selectedVariantId]);
  return <article style={{background:"white",border:"1px solid #ded8d1",borderRadius:16,padding:18,minWidth:0,display:"flex",flexDirection:"column",flex:1,gap:12,fontSize:16}}>
- <div style={{height:230,width:"100%",position:"relative",background:"#f5f2ee",borderRadius:10,overflow:"hidden",display:"grid",placeItems:"center"}}>
+ <div style={{height:280,width:"100%",position:"relative",background:"#f5f2ee",borderRadius:10,overflow:"hidden",display:"grid",placeItems:"center"}}>
    <SupplierPhotoDisplay photo={displayPhoto}
      alt={p.title+" — "+option+" — "+photoInfo}/>
  </div>
