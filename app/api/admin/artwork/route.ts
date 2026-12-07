@@ -1,3 +1,4 @@
+import { LARGE_ARTWORK_LIMIT } from "../../../../lib/artwork-limits";
 
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
@@ -129,7 +130,7 @@ export async function GET(request: Request) {
 
     if (
       bytes.length < 33 ||
-      bytes.length > 4 * 1024 * 1024 ||
+      bytes.length > LARGE_ARTWORK_LIMIT ||
       !bytes.subarray(0, 8).equals(signature) ||
       bytes.toString("ascii", 12, 16) !== "IHDR"
     ) {
