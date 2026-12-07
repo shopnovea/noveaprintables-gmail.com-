@@ -1852,7 +1852,7 @@ export default function KeepsakeProducts() {
       .novea-product-details-panel a{color:#652c46;font-weight:700;text-decoration:underline}
       .novea-product-slot:has(.novea-product-details[open]){z-index:8}
       .novea-options-label{font-size:13px;color:#652c46;font-weight:700;margin:0}
-      .novea-card-options{max-height:112px;min-height:45px;overflow:visible}
+      .novea-card-options{max-height:none;min-height:45px;overflow:visible}
       .novea-card-options label{font-size:14px!important}
       .novea-card-options select{font-size:14px!important;padding:8px!important}
       .novea-card-purchase{margin-top:auto;display:flex;flex-direction:column;gap:7px;padding-top:10px;flex-shrink:0}
