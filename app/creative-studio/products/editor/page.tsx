@@ -7,6 +7,7 @@ import { supplierPhotoForOption } from "../supplierPhoto";
 import SupplierPhotoDisplay from "../SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "../photoForSelectedProduct";
 import ProductSelectionOverlay from "../ProductSelectionOverlay";
+import PrintifyShirtPreview from "../PrintifyShirtPreview";
 
 import { productPhotoGalleries } from "../productPhotoGalleries";
 import { selectedColor } from "../productSelectionColor";
@@ -231,9 +232,14 @@ export default function UniversalPage() {
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:20,alignItems:"start"}}>
           <div style={{background:"white",border:"1px solid #eadbd0",borderRadius:14,padding:18,display:"grid",gap:12}}>
             <div style={{height:280,position:"relative",isolation:"isolate",background:"#f8f5f0",borderRadius:10,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",minWidth:0,minHeight:0}}>
-              <SupplierPhotoDisplay photo={supplierPhoto}
-                alt={product.name+" — "+product.option+" — "+referenceNote}/>
-              <ProductSelectionOverlay name={product.name} option={product.option}/>
+              {isShirt
+                ? <PrintifyShirtPreview name={product.name} option={product.option}
+                    variantId={Number(product.id)} fallbackPhoto={reference}/>
+                : <>
+                    <SupplierPhotoDisplay photo={supplierPhoto}
+                      alt={product.name+" — "+product.option+" — "+referenceNote}/>
+                    <ProductSelectionOverlay name={product.name} option={product.option}/>
+                  </>}
             </div>
             <div aria-live="polite">
               <strong style={{display:"block",fontSize:19,color:"#652c46"}}>{isWooden?"Wooden Ornament — 1 Piece":product.name}</strong>
@@ -257,7 +263,7 @@ export default function UniversalPage() {
               </div>
             </details>}
             <p style={{margin:0,color:"#66515a",fontSize:12,lineHeight:1.5}}>
-              {isShirt?"Actual supplier photograph of this T-shirt style. Color and size may differ from the selected option, which is listed above."
+              {isShirt?"Printify front view shows the selected shirt color when the supplier has an exact blank view. The dashed box marks approximate FRONT artwork placement, not a production proof."
                 : reference ? referenceNote : "No supplier photo available for this item. Your selected option is listed above."}
             </p>
           </div>
