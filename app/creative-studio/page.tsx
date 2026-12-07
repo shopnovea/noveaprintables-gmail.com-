@@ -7,27 +7,16 @@ export const metadata = {
   description: "Color online, create your own artwork, or upload a photo. Explore personalized T-shirts, puzzles, ornaments, totes and other thoughtful gifts at NOVÉA ODELIS.",
 };
 
-const inspiration = [
-  {
-    title: "T-Shirts",
-    image: "https://images.printify.com/66d81786ae1f0775ec0aef82",
-    alt: "Classic crew-neck T-shirt product reference",
-  },
-  {
-    title: "Puzzles",
-    image: "https://images.printify.com/66d577f15dc25f4b0f00e7a5",
-    alt: "Jigsaw puzzle product reference",
-  },
-  {
-    title: "Ornaments",
-    image: "https://images.printify.com/66d6e0d0333cb662f000fa9c",
-    alt: "Ceramic ornament product reference",
-  },
-  {
-    title: "Tote Bags",
-    image: "https://images.printify.com/66cdad7e4535d849640e155b",
-    alt: "Canvas tote bag product reference",
-  },
+const giftCategories = [
+  "Coasters",
+  "Keychains",
+  "Magnets",
+  "Mouse Pads",
+  "Ornaments",
+  "Puzzles",
+  "Stickers",
+  "Tote Bags",
+  "T-Shirts",
 ];
 
 const pathways = [
@@ -88,20 +77,26 @@ export default function CreativeStudioPage() {
             </p>
           </div>
 
-          <div className="studio-showcase" aria-label="Personalized product inspiration">
-            <div className="studio-showcase-label">Your ideas can become gifts</div>
-            <div className="studio-showcase-grid">
-              {inspiration.map((item) => (
-                <div className="studio-preview" key={item.title}>
-                  <div className="studio-preview-photo">
-                    <img src={item.image} alt={item.alt} loading="lazy" />
-                  </div>
-                  <p>{item.title}</p>
+          <div className="studio-showcase" aria-label="Explore all personalized product categories">
+            <div className="studio-showcase-label">More than just a few gifts</div>
+            <h2 style={{fontFamily:"Georgia, serif",fontSize:"clamp(1.7rem, 3vw, 2.45rem)",fontWeight:400,lineHeight:1.2,color:"#652C46",textAlign:"center",margin:"14px 0 12px"}}>
+              Your art belongs on so much more.
+            </h2>
+            <p style={{fontSize:16,lineHeight:1.6,textAlign:"center",color:"#604F55",margin:"0 auto 22px",maxWidth:460}}>
+              Explore our full collection of personalized gifts, with styles and options to choose from in every category.
+            </p>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10}}>
+              {giftCategories.map((category) => (
+                <div key={category} style={{background:"#fffdf9",border:"1px solid #e5d5d2",borderRadius:14,padding:"14px 10px",textAlign:"center",fontSize:15,fontWeight:700,color:"#652C46"}}>
+                  {category}
                 </div>
               ))}
             </div>
-            <p className="studio-showcase-note">
-              Product references for inspiration. Final designs and previews depend on the selected product.
+            <Link className="studio-button studio-button-primary" href="/creative-studio/products" style={{display:"flex",width:"100%",marginTop:22}}>
+              Browse All Personalized Products →
+            </Link>
+            <p className="studio-showcase-note" style={{fontSize:13,lineHeight:1.5}}>
+              See the complete selection and available options in our product catalog.
             </p>
           </div>
         </section>
