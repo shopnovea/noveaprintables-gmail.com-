@@ -1325,6 +1325,10 @@ function VariantSelectors({product:p,option,onChange}:{product:Product;option:st
 // Owner-approved item prices for new styles, shown for browsing only.
 // Checkout remains disabled until verified fulfillment and order records work.
 const approvedStylePreviewPrices: Record<string,number> = {"68983":1299,"69368":1299,"69369":1399,"69370":1299,"71689":1299,"72762":1699,"72872":2099,"72960":1499,"72961":1499,"72962":1499,"72963":1499,"72964":1499,"72965":1499,"74001":1899,"74403":1299,"74404":1299,"74633":1299,"76255":1499,"76256":1499,"76774":1099,"76775":1199,"76776":1299,"76777":1399,"76778":1499,"99089":1899,"102659":9299,"102660":17999,"102661":84599,"102662":42699,"103042":2199,"109346":1499,"109347":1499,"109684":1099,"109685":1299,"109686":1199,"109687":1299,"109688":1299,"109689":1399,"147910":899,"148390":899,"149194":899,"149519":2699,"242348":4499,"242349":4499,"242351":4499,"242352":5499,"242353":5499,"243784":1499,"243785":1499,"243786":1499};
+// Shipping amounts below are owner-reviewed US single-item supplier catalog references.
+// They are for comparison in the shop only, not quotes or payment calculations.
+// Checkout re-verifies current exact-variant shipping and margins server-side.
+const shippingReferenceCents: Record<string,number> = {"68983":589,"69368":1709,"69369":1709,"69370":589,"71689":589,"72762":459,"72872":579,"72960":479,"72961":479,"72962":479,"72963":479,"72964":479,"72965":479,"74001":559,"74403":589,"74404":589,"74633":589,"76255":2479,"76256":2479,"76774":529,"76775":529,"76776":529,"76777":529,"76778":529,"99089":619,"102659":619,"102660":729,"102661":1669,"102662":829,"103042":589,"109346":459,"109347":459,"109684":529,"109685":529,"109686":529,"109687":529,"109688":529,"109689":529,"147910":949,"148390":759,"149194":759,"149519":579,"242348":959,"242349":959,"242351":959,"242352":1219,"242353":1219,"243784":829,"243785":829,"243786":829};
 function estimatedPrice(p: Product, option: string): number | null {
  const chosenIndex=p.options.indexOf(option);
  const variantForOption=chosenIndex>=0?variantIds[p.title]?.[chosenIndex]:undefined;
@@ -1354,6 +1358,7 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
  const live=p.title==="Personalized Mouse Pad";
  const price=estimatedPrice(p,option);
  const selectedVariantId=variantIds[p.title]?.[p.options.indexOf(option)] ?? null;
+ const shippingReference=selectedVariantId!==null ? shippingReferenceCents[selectedVariantId] : undefined;
  const [canOrder,setCanOrder]=useState(false);
  useEffect(()=>{
    let active=true;
@@ -1371,7 +1376,16 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
  <div style={{height:230,width:"100%",position:"relative",background:"#f5f2ee",borderRadius:10,overflow:"hidden",display:"grid",placeItems:"center"}}>{images.length>0?<img src={images[photo]} alt={p.title+" supplier product example"} loading="lazy" style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"contain"}}/>:<span>{p.title}</span>}</div>
 
  <div style={{minHeight:32,display:"flex",justifyContent:"center",gap:10,alignItems:"center",visibility:images.length>1?"visible":"hidden"}}><button type="button" aria-label="Previous supplier photo" onClick={()=>setPhoto(i=>(i+images.length-1)%images.length)}>‹</button><span style={{fontSize:16}}>Photo {photo+1} of {images.length}</span><button type="button" aria-label="Next supplier photo" onClick={()=>setPhoto(i=>(i+1)%images.length)}>›</button></div><div style={{minHeight:76}}>{stylePicker}</div><h3 style={{fontSize:20,margin:0,minHeight:48}}>{p.category==="Stickers"?"Personalized Stickers":p.title}</h3><p style={{fontSize:16,lineHeight:1.6,margin:0,minHeight:"4.8em",display:"-webkit-box",WebkitLineClamp:3,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{p.description}</p><details style={{fontSize:15,lineHeight:1.5}}><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p>{p.category==="T-Shirts"&&<p>Supplier examples may show other colors. Front artwork preview available; back artwork and sizing charts pending.</p>}</details>
+ <div>
  <p aria-live="polite" style={{fontSize:20,fontWeight:700,margin:0}}>{price!==null ? priceLabel(price) : "Price not set"}</p>
+ {live && <p style={{fontSize:14,margin:"5px 0 0",color:"#477D6A",fontWeight:700}}>Free US shipping · Combined: $14.99</p>}
+ {!live && price!==null && shippingReference!==undefined &&
+   <p style={{fontSize:13,margin:"5px 0 0",color:"#66515A",lineHeight:1.45}}>
+     US catalog shipping {priceLabel(shippingReference)} · Combined reference {priceLabel(price+shippingReference)}
+   </p>}
+ {!live && shippingReference===undefined &&
+   <p style={{fontSize:13,margin:"5px 0 0",color:"#66515A"}}>Shipping shown before payment</p>}
+ </div>
  <p style={{fontSize:14,color:"#652C46",fontWeight:700,margin:"0 0 -6px"}}>Step 1: Choose your size or option below</p>
  <div style={{minHeight:130}}><VariantSelectors product={p} option={option} onChange={v=>{setOption(v);setPhoto(0);}} /></div>
  <div style={{marginTop:"auto",paddingTop:8,display:"flex",flexDirection:"column",minHeight:100,justifyContent:"flex-end"}}>{live?<><Link href="/creative-studio/products/mouse-pad" style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Customize This Item →</Link><p style={{textAlign:"center",fontSize:14}}>Next: add or upload your artwork. $14.99 · Free US shipping</p></>:<><Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`} style={{display:"block",textAlign:"center",background:canOrder?"#652C46":"#536c7c",color:"white",padding:12,borderRadius:8}}>Customize This Item →</Link><p style={{textAlign:"center",fontSize:14}}>{canOrder?"Next: add a photo or text, then review and checkout.":"Next: add a photo or text and save your design."}</p>{!canOrder&&<p style={{textAlign:"center",fontSize:13,color:"#666",marginTop:0}}>Checkout not available for this option</p>}</>}</div>
@@ -1393,6 +1407,55 @@ function FeaturedGiftCard({product}:{product:Product}) {
       <ProductCard product={product} stylePicker={null} />
     </div>
   );
+}
+
+// Curated by one-item US product+shipping catalog reference, rather than sticker price alone.
+// Prices are not a shipping quote, a discount, or permission to bypass checkout safeguards.
+const budgetPicks = [
+  {name:"Personalized Mouse Pad",variant:"71923",icon:"🖱️",shipping:0},
+  {name:"Die-Cut Magnet",variant:"76774",icon:"🧲"},
+  {name:"Custom Shape Magnet",variant:"109684",icon:"🧲"},
+  {name:"Square Keychain",variant:"148390",icon:"🔑"},
+  {name:"Round Stainless Steel Keychain",variant:"149194",icon:"🔑"},
+  {name:"Cork Back Coaster",variant:"71689",icon:"☕"},
+  {name:"Ceramic Ornament — Star",variant:"68983",icon:"⭐"},
+  {name:"Wooden Ornament — Stocking",variant:"72960",icon:"🎄"},
+] as const;
+function BudgetFriendlyGifts(){
+  const ranked=budgetPicks.map(p=>{
+    const item=p.variant==="71923" ? 1499 : approvedStylePreviewPrices[p.variant];
+    const ship=p.variant==="71923" ? 0 : shippingReferenceCents[p.variant];
+    return {...p,item,ship,total:item+ship};
+  }).filter(p=>Number.isSafeInteger(p.item)&&Number.isSafeInteger(p.ship))
+    .sort((a,b)=>a.total-b.total);
+  return <section id="budget-friendly" aria-labelledby="budget-gift-title"
+      className="budget-gifts">
+    <p className="budget-eyebrow">LOWER-COST PERSONALIZED GIFTS</p>
+    <h2 id="budget-gift-title">Make something meaningful, spend less</h2>
+    <p className="budget-intro">Our affordable picks are ordered by the
+      <strong> combined item and US catalog shipping reference</strong>, not just
+      the item's price. Color and design online for free. Only pay if you decide
+      to order a personalized product.</p>
+    <div className="budget-grid">
+      {ranked.map((gift)=><article key={gift.variant} className="budget-item">
+        <span aria-hidden="true" className="budget-emoji">{gift.icon}</span>
+        <h3>{gift.name}</h3>
+        <p className="budget-total">{priceLabel(gift.total)} <small>combined reference</small></p>
+        <p className="budget-breakdown">
+          Item {priceLabel(gift.item)} · {gift.ship===0?"Free US shipping":("US shipping "+priceLabel(gift.ship))}
+        </p>
+        <Link className="budget-link" href={gift.variant==="71923"
+          ?"/creative-studio/products/mouse-pad"
+          :`/creative-studio/products/editor?variant=${gift.variant}`}>
+          Customize This Item →
+        </Link>
+      </article>)}
+    </div>
+    <p className="budget-note">Prices and US shipping references are for one
+       item before taxes. Checkout only opens for verified supplier options,
+       and the current shipping and final amount are confirmed before payment.
+       The listed totals are not guaranteed quotes.</p>
+  </section>;
 }
 
 /** Supplier-confirmed ornament styles offered as inquiries until retail registration is complete.
@@ -1502,6 +1565,7 @@ export default function KeepsakeProducts(){
    <p>Choose an item, add your picture, and make it your own.</p>
    <p>Magnets, ornaments, keychains, mouse pads and more. Creating a design is free; items and shipping are charged only if you decide to order.</p>
    <div style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:10,marginTop:15}}>
+     <button type="button" onClick={()=>document.getElementById("budget-friendly")?.scrollIntoView({behavior:"smooth",block:"start"})} style={{background:"#477D6A",color:"white",border:0,borderRadius:25,padding:"12px 20px",fontSize:16,fontWeight:700,cursor:"pointer"}}>Budget-Friendly Gifts →</button>
      <button type="button" onClick={()=>selectCategory("Magnets")} style={{background:"#652C46",color:"white",border:0,borderRadius:25,padding:"12px 20px",fontSize:16,fontWeight:700,cursor:"pointer"}}>Make a Magnet →</button>
      <button type="button" onClick={()=>selectCategory("Ornaments")} style={{background:"white",color:"#652C46",border:"1px solid #652C46",borderRadius:25,padding:"12px 20px",fontSize:16,fontWeight:700,cursor:"pointer"}}>See Ornaments</button>
    </div>
@@ -1525,6 +1589,7 @@ export default function KeepsakeProducts(){
    </button>)}
  </nav>
  {category==="All" ? <>
+   <BudgetFriendlyGifts />
    <OrnamentsSection />
    <section aria-labelledby="gift-highlights-title">
      <p style={{color:"#80546B",fontWeight:700,letterSpacing:"0.1em",fontSize:13,margin:"0 0 8px"}}>PERSONALIZED GIFT IDEAS</p>
@@ -1591,7 +1656,7 @@ export default function KeepsakeProducts(){
    </div>
  </>}
  <p style={{fontSize:13,color:"#666",marginTop:24}}>Product photographs come from suppliers and may not show the exact selected size, shape or finish. Purchasing remains subject to supplier availability and checkout checks.</p>
- <style>{'.ornament-requests{margin:22px 0 48px;padding:24px 0 12px;border-top:1px solid #E8DAC6;}.ornament-requests-eyebrow{font-size:12px;font-weight:800;color:#80546B;letter-spacing:.1em;margin:0 0 9px;}.ornament-requests h2{font-family:Georgia,serif;font-size:clamp(25px,3vw,35px);font-weight:400;color:#652C46;margin:0 0 12px;}.ornament-requests-intro{color:#604F55;max-width:860px;line-height:1.65;margin:0 0 24px;font-size:15px;}.ornament-requests-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;}.ornament-request-card{min-width:0;display:flex;flex-direction:column;gap:9px;background:white;border:1px solid #E8DAC6;border-radius:14px;padding:13px;color:#492D35;}.ornament-request-photo{height:230px;background:#F8F3EE;display:grid;place-items:center;border-radius:9px;overflow:hidden;}.ornament-request-photo img{width:100%;height:100%;object-fit:contain;}.ornament-request-label{font-size:12px;color:#80546B;font-weight:700;}.ornament-request-card h3{font-family:Georgia,serif;font-size:18px;line-height:1.35;color:#652C46;font-weight:400;margin:0;}.ornament-request-card p{font-size:14px;line-height:1.55;margin:0 0 8px;flex:1;}.ornament-request-contact{display:block;text-align:center;background:#652C46;color:white;text-decoration:none;border-radius:24px;padding:12px 9px;font-weight:700;font-size:13px;}.ornament-request-contact:focus-visible,.ornament-request-detail:focus-visible{outline:3px solid #80546B;outline-offset:2px;}.ornament-request-contact:hover{background:#854260;}.ornament-request-detail{display:block;text-align:center;color:#652C46;font-size:12px;text-decoration:underline;margin:1px 0 3px;}.ornament-requests-note{font-size:12px;color:#765E65;margin:12px 0 0;}.ornament-request-card h3{min-height:2.8em;}@media(max-width:980px){.ornament-requests-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}@media(max-width:550px){.ornament-requests{margin-top:12px;padding-top:20px;}.ornament-requests-grid{gap:11px;}.ornament-request-card{padding:10px;}.ornament-request-photo{height:125px;}.ornament-request-card h3{font-size:15px;}.ornament-request-card p{font-size:12px;}.ornament-request-contact{font-size:12px;padding:11px 5px;}} .keepsake-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; align-items:stretch; grid-auto-rows:1fr; } .gift-discovery-links { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:23px 0 48px; } .gift-discovery-links button { padding:11px 18px; border:1px solid #BF9DAE; border-radius:24px; color:#652C46; font-size:15px; font-weight:700; background:white; cursor:pointer; min-height:44px; } .gift-discovery-links button:hover { background:#EADCE5; } .gift-discovery-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;} .gift-discovery-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;border:1px solid #E8DAC6;border-radius:14px;padding:12px;background:#fff;color:#492D35;min-width:0;cursor:pointer;font-family:inherit;box-shadow:0 4px 13px #652C460A;} .gift-discovery-card:hover{border-color:#B992A3;box-shadow:0 8px 20px #652C4616;} .gift-discovery-card:focus-visible{outline:3px solid #80546B;outline-offset:3px;} .gift-discovery-photo{display:grid;place-items:center;width:100%;height:160px;background:#FAF6F1;border-radius:9px;overflow:hidden;} .gift-discovery-photo img{width:100%;height:100%;object-fit:contain;padding:8px;box-sizing:border-box;} .gift-discovery-category{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:#8D5A74;font-weight:700;margin-top:12px;} .gift-discovery-name{font-size:17px;line-height:1.35;flex:1;margin-top:6px;} .gift-discovery-action{font-size:14px;color:#652C46;font-weight:800;margin-top:13px;} @media(max-width:900px){.keepsake-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.gift-discovery-grid{grid-template-columns:repeat(3,minmax(0,1fr));}} @media(max-width:580px){.keepsake-grid{grid-template-columns:minmax(0,1fr);}.gift-discovery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}.gift-discovery-photo{height:125px;}.gift-discovery-name{font-size:15px;}}'}</style>
+ <style>{'.budget-gifts{background:#FCF5EB;border:1px solid #E8DAC6;border-radius:18px;padding:26px 22px;margin:0 0 42px;scroll-margin-top:24px;}.budget-eyebrow{font-weight:800;font-size:12px;letter-spacing:.1em;color:#80546B;margin:0 0 10px;}.budget-gifts h2{font-family:Georgia,serif;font-weight:400;color:#652C46;font-size:clamp(25px,3vw,36px);margin:0 0 12px;}.budget-intro{max-width:780px;font-size:16px;line-height:1.6;margin:0 0 22px;color:#604F55;}.budget-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;}.budget-item{display:flex;flex-direction:column;background:white;border:1px solid #E4D4C7;border-radius:14px;padding:17px;min-width:0;}.budget-emoji{font-size:29px;line-height:1.2;}.budget-item h3{font-family:Georgia,serif;font-size:18px;color:#652C46;font-weight:400;margin:12px 0 5px;min-height:2.5em;}.budget-total{font-weight:800;font-size:23px;color:#254A3F;margin:5px 0;}.budget-total small{display:block;font-size:12px;font-weight:600;color:#66515A;}.budget-breakdown{font-size:13px;line-height:1.5;color:#604F55;margin:5px 0 15px;flex:1;}.budget-link{display:block;text-align:center;border-radius:26px;background:#652C46;color:white;padding:12px 9px;font-weight:700;font-size:13px;text-decoration:none;}.budget-link:hover{background:#854260;}.budget-link:focus-visible{outline:3px solid #477D6A;outline-offset:3px;}.budget-note{margin:17px 0 0;font-size:13px;color:#604F55;line-height:1.5;}@media(max-width:900px){.budget-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}@media(max-width:550px){.budget-gifts{padding:17px 12px;}.budget-grid{gap:9px;}.budget-item{padding:12px;}.budget-item h3{font-size:16px;}.budget-total{font-size:20px;}.budget-link{padding:12px 6px;font-size:12px;}} .ornament-requests{margin:22px 0 48px;padding:24px 0 12px;border-top:1px solid #E8DAC6;}.ornament-requests-eyebrow{font-size:12px;font-weight:800;color:#80546B;letter-spacing:.1em;margin:0 0 9px;}.ornament-requests h2{font-family:Georgia,serif;font-size:clamp(25px,3vw,35px);font-weight:400;color:#652C46;margin:0 0 12px;}.ornament-requests-intro{color:#604F55;max-width:860px;line-height:1.65;margin:0 0 24px;font-size:15px;}.ornament-requests-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;}.ornament-request-card{min-width:0;display:flex;flex-direction:column;gap:9px;background:white;border:1px solid #E8DAC6;border-radius:14px;padding:13px;color:#492D35;}.ornament-request-photo{height:230px;background:#F8F3EE;display:grid;place-items:center;border-radius:9px;overflow:hidden;}.ornament-request-photo img{width:100%;height:100%;object-fit:contain;}.ornament-request-label{font-size:12px;color:#80546B;font-weight:700;}.ornament-request-card h3{font-family:Georgia,serif;font-size:18px;line-height:1.35;color:#652C46;font-weight:400;margin:0;}.ornament-request-card p{font-size:14px;line-height:1.55;margin:0 0 8px;flex:1;}.ornament-request-contact{display:block;text-align:center;background:#652C46;color:white;text-decoration:none;border-radius:24px;padding:12px 9px;font-weight:700;font-size:13px;}.ornament-request-contact:focus-visible,.ornament-request-detail:focus-visible{outline:3px solid #80546B;outline-offset:2px;}.ornament-request-contact:hover{background:#854260;}.ornament-request-detail{display:block;text-align:center;color:#652C46;font-size:12px;text-decoration:underline;margin:1px 0 3px;}.ornament-requests-note{font-size:12px;color:#765E65;margin:12px 0 0;}.ornament-request-card h3{min-height:2.8em;}@media(max-width:980px){.ornament-requests-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}@media(max-width:550px){.ornament-requests{margin-top:12px;padding-top:20px;}.ornament-requests-grid{gap:11px;}.ornament-request-card{padding:10px;}.ornament-request-photo{height:125px;}.ornament-request-card h3{font-size:15px;}.ornament-request-card p{font-size:12px;}.ornament-request-contact{font-size:12px;padding:11px 5px;}} .keepsake-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; align-items:stretch; grid-auto-rows:1fr; } .gift-discovery-links { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:23px 0 48px; } .gift-discovery-links button { padding:11px 18px; border:1px solid #BF9DAE; border-radius:24px; color:#652C46; font-size:15px; font-weight:700; background:white; cursor:pointer; min-height:44px; } .gift-discovery-links button:hover { background:#EADCE5; } .gift-discovery-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;} .gift-discovery-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;border:1px solid #E8DAC6;border-radius:14px;padding:12px;background:#fff;color:#492D35;min-width:0;cursor:pointer;font-family:inherit;box-shadow:0 4px 13px #652C460A;} .gift-discovery-card:hover{border-color:#B992A3;box-shadow:0 8px 20px #652C4616;} .gift-discovery-card:focus-visible{outline:3px solid #80546B;outline-offset:3px;} .gift-discovery-photo{display:grid;place-items:center;width:100%;height:160px;background:#FAF6F1;border-radius:9px;overflow:hidden;} .gift-discovery-photo img{width:100%;height:100%;object-fit:contain;padding:8px;box-sizing:border-box;} .gift-discovery-category{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:#8D5A74;font-weight:700;margin-top:12px;} .gift-discovery-name{font-size:17px;line-height:1.35;flex:1;margin-top:6px;} .gift-discovery-action{font-size:14px;color:#652C46;font-weight:800;margin-top:13px;} @media(max-width:900px){.keepsake-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.gift-discovery-grid{grid-template-columns:repeat(3,minmax(0,1fr));}} @media(max-width:580px){.keepsake-grid{grid-template-columns:minmax(0,1fr);}.gift-discovery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}.gift-discovery-photo{height:125px;}.gift-discovery-name{font-size:15px;}}'}</style>
  <footer style={{textAlign:"center",padding:"20px 12px 34px",fontSize:14,color:"#652C46",borderTop:"1px solid #E8DAC6"}}>
   Contact Us: <a href="mailto:noveaprintables@gmail.com" style={{color:"inherit",textDecoration:"underline"}}>noveaprintables@gmail.com</a>
  </footer>
