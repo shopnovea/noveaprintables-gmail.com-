@@ -130,7 +130,7 @@ export default function Home() {
           <a href="/pricing">PRICING</a>
           <a href="#about">ABOUT</a>
           <a href="/free-printables">FREE PRINTABLES</a>
-          <a href="/my-designs">{accountLabel}</a>
+          <a href="/my-designs" className="account-nav-link">{accountLabel === "SIGN IN" ? "LOG IN" : accountLabel}</a>
           {accountLabel !== "SIGN IN" && (
             <button type="button" className="account-sign-out" onClick={signOut} disabled={signingOut}>
               {signingOut ? "SIGNING OUT…" : "SIGN OUT"}
@@ -147,6 +147,9 @@ export default function Home() {
         <p>Color online, make your own art or add a favorite photo. Choose a personalized gift or a printable whenever you're ready.</p>
         <div className="keepsake-choices">
           <a href="/creative-studio" className="keepsake-link">Start Creating <span aria-hidden="true">→</span></a>
+          <a href="/my-designs" className="keepsake-link keepsake-link-outline account-hero-link">
+            {accountLabel === "SIGN IN" ? "Log In / Create Account" : "My Account / My Designs"}
+          </a>
         </div>
       </section>
 
@@ -909,6 +912,27 @@ export default function Home() {
         main .home-order-note { text-align: center; font-size: .85rem; line-height: 1.5; color: #765E65; margin: 17px auto 0; }
         @media (max-width: 850px) { main .home-pathways-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
         @media (max-width: 600px) { main .home-pathways-grid { grid-template-columns: 1fr; gap: 13px; } main .home-pathways { padding: 0 14px; margin-bottom: 24px; } main .home-pathway-symbol { height: 72px; } main .home-pathway-content { padding: 15px 18px 18px; } }
+        /* Make account access easy to find without crowding the primary navigation. */
+        .header nav a.account-nav-link {
+          background: #652C46;
+          color: #FFF7ED;
+          font-weight: 700;
+        }
+        .header nav a.account-nav-link:hover,
+        .header nav a.account-nav-link:focus-visible {
+          background: #854260;
+          color: #FFFFFF;
+        }
+        main .keepsake-choices .account-hero-link {
+          background: #FFFFFF;
+          color: #652C46;
+          border: 1px solid #BA95A6;
+          box-sizing: border-box;
+        }
+        main .keepsake-choices .account-hero-link:hover {
+          background: #F5EDE3;
+          color: #652C46;
+        }
         .header nav .account-sign-out { background: #EADBC8; color: #652C46; border: 0; border-radius: 30px; padding: 10px 18px; text-align: center; min-height: 44px; font: inherit; font-size: .875rem; letter-spacing: inherit; cursor: pointer; }
         .header nav .account-sign-out:hover { background: #DECBB3; }
         .header nav .account-sign-out:disabled { opacity: .6; cursor: wait; }
