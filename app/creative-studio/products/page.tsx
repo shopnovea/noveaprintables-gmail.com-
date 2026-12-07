@@ -10,7 +10,7 @@ import { SPECIALTY_CATALOG } from "../../../lib/specialty-catalog";
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
 import {customerProductName} from "../../../lib/customer-product-name";
-import VariantOrnamentPreview,{hasVariantOrnamentPreview} from "./VariantOrnamentPreview";
+import RealOrnamentPhoto,{hasRealOrnamentPhoto} from "./RealOrnamentPhoto";
 
 
 type Product = {category:string;title:string;images:string[];description:string;options:string[];specialty?:boolean;blueprintId?:number};
@@ -1565,8 +1565,8 @@ function SpecialtyProductCard({product:p}:{product:Product}){
   },[selected,variant?.retailCents]);
   return <article className="novea-specialty-card novea-equal-card">
     <div className="novea-specialty-image">
-      {hasVariantOrnamentPreview(p.title)&&variant
-        ?<VariantOrnamentPreview title={p.title} option={variant.option}/>
+      {hasRealOrnamentPhoto(p.title)&&variant
+        ?<RealOrnamentPhoto title={p.title} option={variant.option}/>
         :photoFailed
           ?<span role="img" aria-label={p.category} className="novea-specialty-placeholder">
              {p.category==="Ornaments"?"🎄":"🖱️"}
@@ -1597,7 +1597,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
         {info?.features&&<ul>{info.features.map(feature=><li key={feature}>{feature}</li>)}</ul>}
         <p><strong>Personalize it:</strong> Add your own photo, artwork, or text, then confirm the final design.</p>
         {info?.note&&<p><strong>Good to know:</strong> {info.note}</p>}
-        <p><strong>Product images:</strong> Reference examples may not match the exact color, size, shape or artwork in your selected option.</p>
+        <p><strong>Product photos:</strong> Genuine product-gallery photos. If an exact variation photo is unavailable, the pictured example is identified below the image.</p>
         <p><strong>Delivery:</strong> Basic U.S. shipping is included in the displayed price. Optional faster delivery may cost extra; taxes are determined at checkout.</p>
       </div>
     </details>

@@ -14,7 +14,7 @@ export const SPECIALTY_CATALOG: SpecialtyCatalogProduct[] = [
   {
     "category": "Ornaments",
     "title": "Double-Sided Metal Ornaments",
-    "description": "Glossy white aluminum ornament printed on both sides, with a red hanging ribbon. Choose bell, tree, round or oval. Each order is one ornament. Product image is an illustration; the finished item may differ.",
+    "description": "Glossy white aluminum ornament printed on both sides, with a red hanging ribbon. Choose bell, tree, round, oval, Benelux or Berlin. Each order is one ornament. Product photos show genuine examples; variation availability may differ.",
     "options": [
       "Bell",
       "Tree",
@@ -22,7 +22,7 @@ export const SPECIALTY_CATALOG: SpecialtyCatalogProduct[] = [
       "Oval"
     ],
     "images": [
-      "/creative-studio/products/metal-ornaments-illustration.svg"
+      "https://images.printify.com/api/catalog/66d09e91eb9bbcfb440fabe2?s=520"
     ],
     "specialty": true,
     "blueprintId": 1182
