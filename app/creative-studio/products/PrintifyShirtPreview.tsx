@@ -31,6 +31,9 @@ export default function PrintifyShirtPreview({
  const officialSrc=preview.id===id&&preview.ready&&!imageError?preview.src:null;
  const src=officialSrc||fallbackPhoto;
  const hasExactBlank=!!officialSrc;
+ const shownSrc=officialSrc&&!showReference
+   ?officialSrc+"&area="+(showPrintArea?"1":"0")
+   :showReference?fallbackPhoto||src:src;
 
  useEffect(()=>{
    setImageError(false);
@@ -43,7 +46,8 @@ export default function PrintifyShirtPreview({
    }).then(async r=>r.ok?(await r.json() as SupplierBlank):{src:null})
      .then(data=>{
        if(controller.signal.aborted)return;
-       const candidate=typeof data.src==="string"&&data.src.startsWith("https://images.printify.com/")
+       const candidate=typeof data.src==="string"&&
+         /^\/api\/shirt-variant-preview\?variantId=\d+&format=svg$/.test(data.src)
          ? data.src:null;
        setPreview({id,src:candidate,ready:true});
      }).catch(()=>{
@@ -57,10 +61,10 @@ export default function PrintifyShirtPreview({
    background:"#f7f5f1",boxSizing:"border-box",
  }}>
    <div style={{position:"relative",minHeight:0,flex:1,margin:"8px 8px 3px"}}>
-     {src ? <img src={showReference?fallbackPhoto||src:src}
+     {src ? <img src={shownSrc}
        key={(showReference?"reference":src)+"-"+id}
        alt={hasExactBlank&&!showReference
-         ? "Printify blank front-view for "+name+", "+color+", size "+size
+         ? "Printify blank front-view for "+name+", "+color+", size "+size+"; actual supplier print-area box"
          : "Printify supplier example of "+name+" (may be a different color)"}
        loading="lazy" onError={()=>setImageError(true)}
        style={{
@@ -71,13 +75,6 @@ export default function PrintifyShirtPreview({
          display:"grid",placeItems:"center",color:"#66515a",fontSize:12,padding:12,textAlign:"center"}}>
          {preview.ready?"Supplier preview unavailable":"Loading selected shirt preview…"}
        </div>}
-     {hasExactBlank&&!showReference&&showPrintArea&&<div aria-label="Approximate printable area on the front of the shirt"
-       style={{
-         position:"absolute",left:"32%",top:"30%",width:"36%",height:"42%",
-         border:"2px dashed #fff",outline:"1px dashed #533f42",
-         boxSizing:"border-box",pointerEvents:"none",
-         filter:"drop-shadow(0 1px 2px #0005)",
-       }}/>}
      <div aria-live="polite" style={{
        position:"absolute",top:5,right:5,zIndex:2,
        fontSize:11,color:"#492D35",fontWeight:700,
