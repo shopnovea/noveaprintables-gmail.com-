@@ -353,13 +353,15 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   } | null>(null);
   const [shippingPreviewLoading, setShippingPreviewLoading] = useState(false);
   const [shippingPreviewError, setShippingPreviewError] = useState("");
+  const verifiedPreview=shippingPreview?.variantId===Number(product.id)&&shippingPreview.productName===product.name
+    ? shippingPreview : null;
   const displayPriceText=product.id==="71923"&&displayPrice!==undefined
-    ? displayMoney(displayPrice)+" — Free US shipping"
-    : shippingPreview?.variantId===Number(product.id)
-      ? displayMoney(shippingPreview.itemPriceCents)+" — Free basic US shipping"
-      : displayPrice!==undefined
-        ? "Item from "+displayMoney(displayPrice)+" · check all-in US price below"
-        : "Design and save your artwork";
+    ? displayMoney(displayPrice)+" — Basic US shipping included"
+    : verifiedPreview
+      ? displayMoney(verifiedPreview.itemPriceCents)+" — US shipping included"
+      : shippingPreviewLoading
+        ? "Checking price with basic US shipping..."
+        : "Confirm the price including US shipping below";
   async function checkDraftShipping() {
     if (shippingPreviewLoading || product.id === "71923") return;
     setShippingPreviewLoading(true);
@@ -385,6 +387,14 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
       setShippingPreviewLoading(false);
     }
   }
+  // Request the all-in price when a customer opens a product so that
+  // a shipping-excluded base amount cannot be mistaken for the sale price.
+  useEffect(() => {
+    if (product.id === "71923") return;
+    void checkDraftShipping();
+    // A new product selection should trigger its own verified supplier quote.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product.id]);
   function displayMoney(cents:number) {
     return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
   }
@@ -1960,19 +1970,27 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             <p className="note">Changes to your design require a new confirmation.</p>
             {approved && <p className="success" role="status">Design confirmed.</p>}
           </section>
-      {!mousePadCheckout && displayPrice !== undefined && <div style={{textAlign:"center",margin:"18px auto",maxWidth:490,padding:16,border:"1px solid #d7d0c8",borderRadius:12}}>
-        {displayPrice !== undefined && <><p><strong>Starting item price: {displayMoney(displayPrice)}</strong></p><p className="note">Basic US shipping is included in the final merchandise price. Check the all-in price below before ordering.</p></>}
-        <button type="button" onClick={checkDraftShipping} disabled={shippingPreviewLoading}>
-          {shippingPreviewLoading ? "Checking included US delivery..." : "Check Price with Free US Shipping"}
-        </button>
-        {shippingPreview && shippingPreview.variantId === Number(product.id) && shippingPreview.productName === product.name && <div aria-live="polite" style={{textAlign:"left",marginTop:12}}>
-          <p><strong>Product and included basic US shipping: {displayMoney(shippingPreview.itemPriceCents)}</strong></p>
-          <p>Included: {shippingPreview.shippingMethod==="economy"?"Economy":"Standard"} delivery — FREE</p>
-          <p>Faster shipping, if supported by this product, can be selected for an extra charge at checkout.</p>
-          <p className="note">Before taxes. {shippingPreview.disclaimer}</p>
-        </div>}
+      {!mousePadCheckout && displayPrice !== undefined && <div style={{textAlign:"center",margin:"18px auto",maxWidth:490,padding:18,border:"1px solid #d7d0c8",borderRadius:12}}>
+        {verifiedPreview ? <>
+          <p style={{fontSize:22,fontWeight:700,color:"#652C46",margin:"6px 0"}}>
+            {displayMoney(verifiedPreview.itemPriceCents)}
+          </p>
+          <p style={{fontWeight:700,margin:"5px 0 10px"}}>For {included.toLowerCase()} · Basic US shipping included</p>
+          <p style={{margin:"0 0 8px"}}>
+            {verifiedPreview.shippingMethod==="economy"?"Economy":"Standard"} US delivery is already part of this price; it will not be added again at checkout.
+          </p>
+          <p className="note">Before taxes. Optional faster delivery may cost extra. Final price and availability are verified before payment.</p>
+        </> : <p role="status" style={{fontWeight:600}}>
+          {shippingPreviewLoading ? "Checking the total price with US shipping..." : "The US delivery-inclusive price is not yet confirmed."}
+        </p>}
         {shippingPreviewError && <p className="error" role="alert">{shippingPreviewError}</p>}
-        <p className="note">The price includes basic US delivery for one item. Taxes and optional faster delivery are extra. {canCheckout ? "Confirm your artwork above, then continue to secure checkout. Orders are reviewed before printing." : "Ordering is not currently available for this product option."}</p>
+        <button type="button" onClick={checkDraftShipping} disabled={shippingPreviewLoading}>
+          {shippingPreviewLoading ? "Checking price..." : "Recheck price with US shipping"}
+        </button>
+        {product.id==="149519" && <p className="note" style={{marginTop:15}}>
+          Looking for a more affordable 4-piece set? <a href="/creative-studio/products/editor?variant=72872">See the Corkwood Coaster Set</a>.
+        </p>}
+        {!canCheckout && <p className="note">Ordering is not currently available for this product option.</p>}
       </div>}
           {canCheckout ? <>
             {mousePadCheckout && <p className="note"><strong>$14.99 — Free US shipping</strong></p>}
