@@ -5,6 +5,7 @@ import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
 import ProductSelectionOverlay from "./ProductSelectionOverlay";
+import PrintifyShirtPreview from "./PrintifyShirtPreview";
 
 
 type Product = {category:string;title:string;images:string[];description:string;options:string[]};
@@ -1387,7 +1388,7 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
  const displayPhoto=browsing
    ? {url:images[photo]||null,index:photo,kind:"general" as const}
    : matchedPhoto;
- const photoInfo=isShirt?"Genuine supplier T-shirt photo; color may differ from your selected option.":
+ const photoInfo=isShirt?"Printify blank shirt preview shows the selected color if available; a general supplier photo is used otherwise.":
    browsing?"Additional supplier photo — may depict another option.":
    matchedPhoto.kind==="exact"?"Real supplier photo of the selected shape.":
    matchedPhoto.kind==="cropped"?"Real supplier photo showing only your selected ornament.":
@@ -1419,9 +1420,14 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
    display:"flex",alignItems:"center",justifyContent:"center",
    minHeight:0,minWidth:0,
  }}>
-   <SupplierPhotoDisplay photo={displayPhoto}
-     alt={p.title+" — "+option+" — "+photoInfo}/>
-   <ProductSelectionOverlay name={p.title} option={option}/>
+   {isShirt
+     ? <PrintifyShirtPreview name={p.title} option={option}
+         variantId={selectedVariantId} fallbackPhoto={displayPhoto.url}/>
+     : <>
+         <SupplierPhotoDisplay photo={displayPhoto}
+           alt={p.title+" — "+option+" — "+photoInfo}/>
+         <ProductSelectionOverlay name={p.title} option={option}/>
+       </>}
  </div>
  {images.length>1 && !isWooden && !isShirt && !(p.category==="Ornaments" && (matchedPhoto.kind==="exact"||matchedPhoto.kind==="cropped")) &&
    p.title!=="Porcelain Square Magnet" && <div style={{display:"flex",justifyContent:"center",gap:12,alignItems:"center",minHeight:32}}>
