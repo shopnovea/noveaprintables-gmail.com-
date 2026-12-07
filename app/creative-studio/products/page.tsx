@@ -1495,8 +1495,10 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
      </p>}
    </div>
  </details>
- <p className="novea-options-label">Choose your size, color or option</p>
- <div className="novea-card-options"><VariantSelectors product={isOvalCeramic?{...p,options:displayOptions}:p} option={option} onChange={v=>{setOption(v);setBrowsedPhoto(null);}} /></div>
+ {displayOptions.length>1&&<>
+   <p className="novea-options-label">Choose size, color or style</p>
+   <div className="novea-card-options"><VariantSelectors product={isOvalCeramic?{...p,options:displayOptions}:p} option={option} onChange={v=>{setOption(v);setBrowsedPhoto(null);}} /></div>
+ </>}
  <div className="novea-card-purchase">
  <p aria-live="polite" role="status" style={{fontSize:20,fontWeight:700,margin:0}}>
    {displayedPrice!==null?priceLabel(displayedPrice):
@@ -1570,14 +1572,16 @@ function SpecialtyProductCard({product:p}:{product:Product}){
         {p.title==="Engraved Leatherette Ornament"&&<p>Engraving is monochrome, not full-color photo printing.</p>}
       </div>
     </details>
-    <label style={{fontSize:13,fontWeight:700,color:"#652C46"}} htmlFor={"specialty-"+p.blueprintId}>
-      Choose size or style
-    </label>
-    <select id={"specialty-"+p.blueprintId} value={selected}
-      style={{padding:"10px",border:"1px solid #ba95a6",borderRadius:8,maxWidth:"100%",width:"100%"}}
-      onChange={e=>setSelected(Number(e.target.value))}>
-      {choices.map(x=><option key={x.variantId} value={x.variantId}>{x.option}</option>)}
-    </select>
+    {choices.length>1?<>
+      <label style={{fontSize:13,fontWeight:700,color:"#652C46"}} htmlFor={"specialty-"+p.blueprintId}>
+        Choose size or style
+      </label>
+      <select id={"specialty-"+p.blueprintId} value={selected}
+        style={{padding:"10px",border:"1px solid #ba95a6",borderRadius:8,maxWidth:"100%",width:"100%"}}
+        onChange={e=>setSelected(Number(e.target.value))}>
+        {choices.map(x=><option key={x.variantId} value={x.variantId}>{x.option}</option>)}
+      </select>
+    </>:<p className="novea-single-option">Style: {choices[0]?.option??"One size"}</p>}
     <div className="novea-specialty-bottom">
       {variant?.printPositions.length===2&&
         <p className="novea-specialty-status">Same personalized design on both sides.</p>}
@@ -1775,6 +1779,7 @@ export default function KeepsakeProducts() {
       .novea-card-action{padding-top:0}
       .novea-card-action a{font-size:14px;font-weight:700}
       .novea-specialty-card select{font-size:14px!important}
+      .novea-specialty-card .novea-single-option{font-size:13px;color:#652c46;font-weight:700;margin:3px 0}
       .novea-specialty-card p.novea-specialty-status{font-size:12px}
 
       .novea-specialty-card .novea-specialty-status{font-size:12px}
