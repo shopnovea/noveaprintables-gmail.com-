@@ -1673,7 +1673,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
                 <button disabled={saving || importing || !hasArtwork} onClick={() => saveProductDesign(true)}>Save as New Design</button>
               </div>
               <p className="note">{savedId ? "Save Design updates this product design. Save as New Design creates a separate copy." : "Your product design will be saved separately from the original artwork."}</p>
-            </> : <p className="note"><Link href="/my-designs" target="_blank">Sign in</Link> to save an editable design.</p>}
+            </> : <p className="note"><Link href="/my-designs?from=design" target="_blank">Sign in</Link> to save an editable design.</p>}
           </div>
           {message && (
             <p className="success" role="status">
@@ -1695,10 +1695,10 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             <summary>Choose from My Designs</summary>
             <div className="tool-content">
               {!accountReady ? <p>Checking account...</p> : !accountId ? (
-                <p><a href="/my-designs" target="_blank" rel="noopener noreferrer">Sign in / Create Account</a> to choose saved artwork.</p>
+                <p><a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">Sign in / Create Account</a> to choose saved artwork.</p>
               ) : designsLoading ? <p>Loading your designs...</p> : (
                 <>
-                  {savedDesigns.length === 0 && !designsError && <p>No saved designs yet. <a href="/my-designs" target="_blank" rel="noopener noreferrer">Open My Designs</a>.</p>}
+                  {savedDesigns.length === 0 && !designsError && <p>No saved designs yet. <a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">Open My Designs</a>.</p>}
                   <div className="saved-grid">
                     {savedDesigns.map(design => (
                       <button key={design.id} className="saved-card" disabled={importing} onClick={() => importSavedDesign(design.id)}>
@@ -2109,7 +2109,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
           {canCheckout ? <>
             {mousePadCheckout && <p className="note"><strong>$14.99 — Free US shipping</strong></p>}
             <p className="note">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized product."}</p>
-            <p className="note"><a href="/my-designs" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account (new tab)"}</a>
+            <p className="note"><a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account (new tab)"}</a>
               {!accountEmail&&" · After signing in, return to this tab. Your artwork should still be here."}</p>
             <p className="note" role="status" style={{fontWeight:700,color:"#652C46"}}>
               {!hasArtwork ? "To order: upload or add your artwork first." : !approved ? "Next: check the design confirmation box above." : !accountEmail ? "Next: sign in using My Designs." : !mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)) ? "US shipping-inclusive pricing is being verified." : "Your design is confirmed. You can continue to secure checkout."}
