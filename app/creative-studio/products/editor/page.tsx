@@ -1402,7 +1402,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
         blob,checkoutType,product.id,session.access_token,testCheckout
       );
       if (saved.success !== true || saved.productType !== checkoutType || typeof saved.testMode !== "boolean" || typeof saved.artworkId !== "string" || typeof saved.artworkHash !== "string" || !/^[0-9a-f]{64}$/.test(saved.artworkHash)) {
-        throw new Error(saved.error || "Unable to save artwork.");
+        throw new Error("Unable to verify the approved print artwork.");
       }
       const response = await fetch(mousePadCheckout ? "/api/keepsake-checkout" : "/api/merchandise-checkout", {
         method: "POST",
