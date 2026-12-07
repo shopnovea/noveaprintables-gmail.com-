@@ -84,6 +84,12 @@ export async function GET(request:Request) {
       try{parsed=new URL(file.src);}catch{continue;}
       if(parsed.protocol!=="https:"||parsed.hostname!=="images.printify.com")
         continue;
+      if(new URL(request.url).searchParams.get("inspect")==="1"){
+        const asset=await fetch(parsed.toString(),{signal:AbortSignal.timeout(8000)});
+        const markup=asset.ok?await asset.text():"";
+        return NextResponse.json({src:parsed.toString(),exact:true,contentType:asset.headers.get("content-type"),
+          length:markup.length,head:markup.slice(0,3600)},{headers:{"Cache-Control":"no-store"}});
+      }
       return NextResponse.json({src:parsed.toString(),exact:true,position:"front"},{headers:cacheHeaders});
     }
     return NextResponse.json({src:null,exact:false},{headers:cacheHeaders});
