@@ -433,7 +433,6 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const shape = /heart/.test(shapeText) ? "heart" : /snowflake/.test(shapeText) ? "snowflake" : /stocking/.test(shapeText) ? "stocking" : /tree/.test(shapeText) ? "tree" : /bell/.test(shapeText) ? "bell" : /star/.test(shapeText) ? "star" : /round|circle|keyring tag|soapstone car coaster/.test(shapeText) ? "round" : /oval/.test(shapeText) ? "oval" : "rectangle";
   const ornament = /ornament/i.test(product.name), keyring = /keychain|keyring/i.test(product.name);
   const outline = shape === "star" ? "M50 2 L65 34 L99 39 L74 64 L80 98 L50 82 L20 98 L26 64 L1 39 L35 34 Z" : shape === "heart" ? "M50 96 C40 84 2 56 2 29 C2 2 34 -5 50 20 C66 -5 98 2 98 29 C98 56 60 84 50 96 Z" : shape === "tree" ? "M50 2 L75 33 L65 33 L87 61 L75 61 L98 85 L59 85 L59 99 L41 99 L41 85 L2 85 L25 61 L13 61 L35 33 L25 33 Z" : shape === "bell" ? "M50 3 C25 3 20 25 20 55 L5 83 L95 83 L80 55 C80 25 75 3 50 3 Z M42 86 Q50 105 58 86 Z" : shape === "stocking" ? "M40 2 H91 V61 Q91 98 45 98 H20 Q0 98 3 78 Q5 61 40 60 Z" : shape === "snowflake" ? Array.from({length:12},(_,i)=>{const a=i*Math.PI/6-Math.PI/2,r=i%2?23:49;return `${i?'L':'M'}${50+r*Math.cos(a)} ${50+r*Math.sin(a)}`}).join(' ')+" Z" : shape === "round" || shape === "oval" ? "M50 1 A49 49 0 1 1 49.99 1 Z" : "M1 1 H99 V99 H1 Z";
-  const showReference = !!product.referenceImage && !ornament && !keyring && (isTote || catalog.filter(p=>p.name===product.name).length===1);
 
   const quantityMatch = product.option.match(/(\d+)\s*(?:pcs?|pieces?)/i);
   const included = newSpecialtyIds.has(product.id) ? "One personalized product" : product.id === "71923" ? "One mouse pad" : /puzzle/i.test(product.name) ? `One puzzle (${product.option.split(" ")[0]} pieces)` : /set of 4|corkwood coaster set/i.test(product.name) ? "4 coasters" : quantityMatch ? `${quantityMatch[1]} item(s)` : "Quantity to be confirmed before purchase";
@@ -2005,29 +2004,22 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
 
           <section className="approval-panel">
             <h2>Your Finished Product</h2>
+            <h3>Live Personalized Preview</h3>
+            <div style={{margin:"16px auto",maxWidth: fabricProduct ? 520 : /sticker|keychain|keyring/i.test(product.name)?200:/coaster|magnet|ornament/i.test(product.name)?240:340}}>
+              {livePreview && shirtPhoto ? <ShirtPreview name={product.name} option={product.option} artwork={proofCurrent && proof ? proof.url : livePreview} ratio={RATIO}/> : livePreview && isTote ? <TotePreview name={product.name} option={product.option} artwork={livePreview} ratio={RATIO}/> : livePreview ? <svg viewBox={`0 0 120 ${ornament || keyring ? 160 : 120}`} role="img" aria-label={`Illustrative ${shape} ${displayName} with your artwork`} style={{width:"100%",display:"block"}}>
+                <defs><clipPath id="product-outline"><path d={outline}/></clipPath></defs>
+                {ornament && <path d="M60 57 C59 40 40 30 43 15 C47 -1 76 4 76 22 C76 35 63 43 60 57" fill="none" stroke="#a58a50" strokeWidth="2.5"/>}
+                {keyring && <><circle cx="60" cy="20" r="15" fill="none" stroke="#92979a" strokeWidth="4"/><circle cx="60" cy="42" r="7" fill="none" stroke="#92979a" strokeWidth="3"/></>}
+                <g transform={`translate(${shape === "rectangle" && RATIO < 1 ? 60-50*RATIO : 10} ${ornament || keyring ? 55 : 10}) scale(${shape === "rectangle" ? Math.min(1,RATIO) : 1} ${shape === "oval" ? .78 : shape === "rectangle" ? Math.min(1,1/RATIO) : 1})`}>
+                  <path d={outline} fill="#eee" stroke={keyring ? "#92979a" : "#d7d0c8"} strokeWidth="3"/>
+                  <image href={livePreview} width="100" height="100" preserveAspectRatio="none" clipPath="url(#product-outline)"/>
+                  {(ornament || keyring) && <circle cx="50" cy={shape === "heart" ? 24 : 9} r="2.5" fill="#777"/>}
+                </g>
+              </svg> : <p className="note">Preparing live preview...</p>}
+              {liveError && <p className="error" role="status">Preview could not update. Last available preview shown.</p>}
+              {!fabricProduct && <p className="note">Illustrative shape preview, not to scale. Actual hardware, material appearance, cut lines and print placement may vary.</p>}
+            </div>
 
-            {showReference && (product.name === "Gaming Mouse Pad" ? (
-              <div>
-                <div style={{position:"relative",width:"100%",maxWidth:210,aspectRatio:"1 / 1",margin:"auto",background:"#fff"}}>
-                  <img key={product.referenceImage} src={product.referenceImage} alt="Gaming Mouse Pad with black stitched border" style={{display:"block",width:"100%",height:"100%",objectFit:"contain"}}/>
-                  {livePreview && hasArtwork && (
-                    <img
-                      src={livePreview}
-                      alt="Your current personalized artwork on the Gaming Mouse Pad"
-                      style={{
-                        position:"absolute",left:"10.7%",top:"17.5%",width:"78.6%",height:"65.5%",
-                        borderRadius:5,objectFit:"fill",pointerEvents:"none"
-                      }}
-                    />
-                  )}
-                </div>
-                <p className="note">{hasArtwork
-                  ? "Live personalized mockup — your design updates here as you edit. Product shape, print placement and colors are illustrative."
-                  : "Upload a photo or add text to see it on the mouse pad."}</p>
-              </div>
-            ) : (
-              <><img key={product.referenceImage} src={product.referenceImage} alt={`${product.name} supplier example`} style={{width:"100%",maxHeight:210,objectFit:"contain",background:"white"}}/><p className="note">Supplier product example. Your personalized preview updates below.</p></>
-            ))}
             <p><strong>{displayName}</strong></p>
             <h3>What's Included</h3>
             <p>Selected option: {product.option}</p>
@@ -2050,21 +2042,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
                 Laser engraving creates a single-color engraved result, not full-color
                 photo printing. The preview illustrates placement only.
               </p>}
-            <h3>Live Personalized Preview</h3>
-            <div style={{margin:"16px auto",maxWidth: fabricProduct ? 520 : /sticker|keychain|keyring/i.test(product.name)?200:/coaster|magnet|ornament/i.test(product.name)?240:340}}>
-              {livePreview && shirtPhoto ? <ShirtPreview name={product.name} option={product.option} artwork={proofCurrent && proof ? proof.url : livePreview} ratio={RATIO}/> : livePreview && isTote ? <TotePreview name={product.name} option={product.option} artwork={livePreview} ratio={RATIO}/> : livePreview ? <svg viewBox={`0 0 120 ${ornament || keyring ? 160 : 120}`} role="img" aria-label={`Illustrative ${shape} ${displayName} with your artwork`} style={{width:"100%",display:"block"}}>
-                <defs><clipPath id="product-outline"><path d={outline}/></clipPath></defs>
-                {ornament && <path d="M60 57 C59 40 40 30 43 15 C47 -1 76 4 76 22 C76 35 63 43 60 57" fill="none" stroke="#a58a50" strokeWidth="2.5"/>}
-                {keyring && <><circle cx="60" cy="20" r="15" fill="none" stroke="#92979a" strokeWidth="4"/><circle cx="60" cy="42" r="7" fill="none" stroke="#92979a" strokeWidth="3"/></>}
-                <g transform={`translate(${shape === "rectangle" && RATIO < 1 ? 60-50*RATIO : 10} ${ornament || keyring ? 55 : 10}) scale(${shape === "rectangle" ? Math.min(1,RATIO) : 1} ${shape === "oval" ? .78 : shape === "rectangle" ? Math.min(1,1/RATIO) : 1})`}>
-                  <path d={outline} fill="#eee" stroke={keyring ? "#92979a" : "#d7d0c8"} strokeWidth="3"/>
-                  <image href={livePreview} width="100" height="100" preserveAspectRatio="none" clipPath="url(#product-outline)"/>
-                  {(ornament || keyring) && <circle cx="50" cy={shape === "heart" ? 24 : 9} r="2.5" fill="#777"/>}
-                </g>
-              </svg> : <p className="note">Preparing live preview...</p>}
-              {liveError && <p className="error" role="status">Preview could not update. Last available preview shown.</p>}
-              {!fabricProduct && <p className="note">Illustrative shape preview, not to scale. Actual hardware, material appearance, cut lines and print placement may vary.</p>}
-            </div>
+
           </section>
 
           <section className="approval-panel" id="novea-confirm-design" style={{scrollMarginTop:24}}>
