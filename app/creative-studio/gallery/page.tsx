@@ -29,55 +29,8 @@ const designs = [
     "id": "woodland-fox",
     "category": "Animals",
     "image": "/freebies/downloads/woodland-fox.png"
-  },
-  {
-    "name": "Snowman Smiles",
-    "id": "online-christmas-snowman",
-    "category": "Christmas",
-    "image": "/creative-studio/designs/online-christmas-snowman.svg"
-  },
-  {
-    "name": "Holiday Stocking",
-    "id": "online-christmas-stocking",
-    "category": "Christmas",
-    "image": "/creative-studio/designs/online-christmas-stocking.svg"
-  },
-  {
-    "name": "Cozy Christmas Cocoa",
-    "id": "online-christmas-cocoa",
-    "category": "Christmas",
-    "image": "/creative-studio/designs/online-christmas-cocoa.svg"
-  },
-  {
-    "name": "New Year's Fireworks",
-    "id": "online-nye-fireworks",
-    "category": "New Year's Eve",
-    "image": "/creative-studio/designs/online-nye-fireworks.svg"
-  },
-  {
-    "name": "Midnight Party Hats",
-    "id": "online-nye-party-hats",
-    "category": "New Year's Eve",
-    "image": "/creative-studio/designs/online-nye-party-hats.svg"
-  },
-  {
-    "name": "New Year's City",
-    "id": "online-nye-city",
-    "category": "New Year's Eve",
-    "image": "/creative-studio/designs/online-nye-city.svg"
-  },
-  {
-    "name": "Peace & Hope Dove",
-    "id": "online-mlk-peace",
-    "category": "MLK Day",
-    "image": "/creative-studio/designs/online-mlk-peace.svg"
-  },
-  {
-    "name": "Dream Big, Be Kind",
-    "id": "online-mlk-together",
-    "category": "MLK Day",
-    "image": "/creative-studio/designs/online-mlk-together.svg"
   }
+
 ];
 
 export default function GalleryPage() {
@@ -94,7 +47,7 @@ export default function GalleryPage() {
 
       <header className="gallery-heading">
         <h1>Color a Design</h1>
-        <p>Choose from 12 free designs: Christmas, New Year’s Eve, MLK Day and everyday favorites.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
+        <p>Choose a design to color online: Butterfly Garden, Christmas Magic, Cozy Winter Cottage, or Woodland Fox.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
         <p>No printing or payment needed to color. Merchandise is optional and priced separately; purchase availability depends on the product.</p>
       </header>
 
