@@ -9,6 +9,7 @@ import PrintifyShirtPreview from "./PrintifyShirtPreview";
 import { SPECIALTY_CATALOG } from "../../../lib/specialty-catalog";
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
+import {customerProductName} from "../../../lib/customer-product-name";
 
 
 type Product = {category:string;title:string;images:string[];description:string;options:string[];specialty?:boolean;blueprintId?:number};
@@ -1263,8 +1264,8 @@ const publishedProducts = products.filter(p=>!unmatchedSupplierTitles.has(p.titl
 const categories = Array.from(new Set(publishedProducts.map(p=>p.category))).sort();
 /** Already-approved styles, made visible individually instead of hidden in dropdowns. */
 const featuredGiftTitles = [
-  "Two-Sided Ceramic Ornament",
   "Ceramic Ornament, 4 Shapes",
+  "Two-Sided Ceramic Ornament",
   "Acrylic Ornament with Ribbon",
   "Wooden Ornaments",
   "Acrylic Keychain",
@@ -1533,7 +1534,7 @@ function FeaturedGiftCard({product}:{product:Product}) {
       <p style={{fontSize:13,fontWeight:700,letterSpacing:"0.07em",textTransform:"uppercase",color:"#652C46",margin:"0 0 4px"}}>
         {product.category}
       </p>
-      <ProductCard product={product} stylePicker={null} />
+      {product.specialty?<SpecialtyProductCard product={product}/>:<ProductCard product={product} stylePicker={null}/>}
     </div>
   );
 }
@@ -1568,7 +1569,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
         : <img src={p.images[0]} alt={p.title+" product image"}
             loading="lazy" onError={()=>setPhotoFailed(true)}/>}
     </div>
-    <h3>{p.title}</h3>
+    <h3>{customerProductName(p.title)}</h3>
     <details className="novea-product-details">
       <summary>Product details <span aria-hidden="true">⌄</span></summary>
       <div className="novea-product-details-panel">
@@ -1633,7 +1634,7 @@ export default function KeepsakeProducts() {
  const organizedCategories=categorySequence.filter(c=>publishedProducts.some(p=>p.category===c));
  const sortedProducts=[...publishedProducts].sort((a,b)=>{
    const group=categorySequence.indexOf(a.category)-categorySequence.indexOf(b.category);
-   return group||a.title.localeCompare(b.title,"en-US",{numeric:true});
+   return group||customerProductName(a.title).localeCompare(customerProductName(b.title),"en-US",{numeric:true});
  });
  const filteredProducts=category==="All"
    ?sortedProducts
