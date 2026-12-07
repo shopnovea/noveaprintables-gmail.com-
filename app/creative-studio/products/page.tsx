@@ -7,6 +7,7 @@ import { photoForSelectedProduct } from "./photoForSelectedProduct";
 import ProductSelectionOverlay from "./ProductSelectionOverlay";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
 import { SPECIALTY_CATALOG } from "../../../lib/specialty-catalog";
+import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 
 
 type Product = {category:string;title:string;images:string[];description:string;options:string[];specialty?:boolean;blueprintId?:number};
@@ -1530,29 +1531,58 @@ function FeaturedGiftCard({product}:{product:Product}) {
 
 function SpecialtyProductCard({product:p}:{product:Product}){
   const [photoFailed,setPhotoFailed]=useState(false);
-  const subject=encodeURIComponent("NOVÉA product request: "+p.title);
-  const body=encodeURIComponent("Hello NOVÉA, I would like to personalize the "+p.title+
-    ". Please confirm available product options, the full US price including basic delivery, and how to order.");
+  const choices=SPECIALTY_SALE_OPTIONS.filter(v=>v.title===p.title);
+  const [selected,setSelected]=useState(choices[0]?.variantId??0);
+  const [available,setAvailable]=useState(false);
+  const [loading,setLoading]=useState(true);
+  const variant=choices.find(x=>x.variantId===selected);
+  useEffect(()=>{
+    let active=true;
+    setAvailable(false);setLoading(true);
+    fetch("/api/merch-availability?variantId="+selected,{cache:"no-store"})
+      .then(r=>r.ok?r.json():null)
+      .then(data=>{if(active)setAvailable(data?.available===true&&
+        data?.variantId===selected&&data?.includedBasicUSShipping===true&&
+        data?.itemPriceCents===variant?.retailCents);})
+      .catch(()=>{if(active)setAvailable(false)})
+      .finally(()=>{if(active)setLoading(false)});
+    return()=>{active=false};
+  },[selected,variant?.retailCents]);
   return <article className="novea-specialty-card">
     <div className="novea-specialty-image">
       {photoFailed
         ? <span role="img" aria-label={p.category} className="novea-specialty-placeholder">{p.category==="Ornaments"?"🎄":"🖱️"}</span>
-        : <img src={p.images[0]} alt={p.title+" supplier sample, without custom artwork"}
+        : <img src={p.images[0]} alt={p.title+" supplier product reference"}
             loading="lazy" onError={()=>setPhotoFailed(true)}/>}
     </div>
     <h3>{p.title}</h3>
-    <p className="novea-specialty-option">{p.options.join(" · ")}</p>
     <p>{p.description}</p>
+    <label style={{fontSize:13,fontWeight:700,color:"#652C46"}} htmlFor={"specialty-"+p.blueprintId}>
+      Choose size or style
+    </label>
+    <select id={"specialty-"+p.blueprintId} value={selected}
+      style={{padding:"10px",border:"1px solid #ba95a6",borderRadius:8,maxWidth:"100%",width:"100%"}}
+      onChange={e=>setSelected(Number(e.target.value))}>
+      {choices.map(x=><option key={x.variantId} value={x.variantId}>{x.option}</option>)}
+    </select>
     <div className="novea-specialty-bottom">
-      <p className="novea-specialty-price">Price to be confirmed with basic US shipping included</p>
-      <p className="novea-specialty-status">Personalized checkout pending exact supplier and printing verification.</p>
-      <a className="novea-specialty-contact"
-        href={"mailto:noveaprintables@gmail.com?subject="+subject+"&body="+body}>
-        Ask to Order This Style
-      </a>
-      <a className="novea-specialty-design" href="/creative-studio/editor">
-        Create & Save Your Artwork
-      </a>
+      {variant?.printPositions.length===2&&
+        <p className="novea-specialty-status">Same personalized design on both sides.</p>}
+      {p.title==="Engraved Leatherette Ornament"&&
+        <p className="novea-specialty-status">Laser engraving is monochrome, not full-color printing.</p>}
+      <p aria-live="polite" className="novea-specialty-price">
+        {loading?"Checking current price…":available&&variant
+          ?priceLabel(variant.retailCents):"Price available when checkout opens"}
+      </p>
+      {available?<p className="novea-specialty-status">
+        Basic US shipping included · Optional faster delivery may cost extra
+      </p>:<p className="novea-specialty-status">
+        This exact option is not yet activated for checkout. You can create and save artwork.
+      </p>}
+      <Link className="novea-specialty-contact"
+        href={"/creative-studio/products/editor?variant="+selected}>
+        {available?"Personalize & Order":"Personalize & Save Design"}
+      </Link>
     </div>
   </article>;
 }

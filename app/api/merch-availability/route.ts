@@ -4,6 +4,8 @@ import { createClient } from "@supabase/supabase-js";
 import { getApprovedMerchCatalog } from "../../../lib/keepsake-approved-merch";
 import { getFulfillmentMode, getKeepsakeMode, KEEPSAKE_PRODUCTS } from "../../../lib/keepsake-config";
 import { additionalApprovedVariant, additionalMinimumPrice, verifyAdditionalSupplierSku } from "../../../lib/additional-approved-merch";
+import {specialtySaleSkus,isSpecialtyVariant} from "../../../lib/specialty-sale";
+import {verifyCurrentSupplierSku} from "../../../lib/merch-supplier-verification";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +20,7 @@ export async function GET(request: Request) {
   const rawId = new URL(request.url).searchParams.get("variantId");
   if (!rawId || !/^[1-9][0-9]{1,8}$/.test(rawId)) return unavailable();
   const variantId = Number(rawId);
-  const approved = getApprovedMerchCatalog();
+  const approved = [...getApprovedMerchCatalog(),...specialtySaleSkus()];
   const matches = approved.filter(v => v.variantId === variantId);
   const extra = matches.length === 0 ? additionalApprovedVariant(variantId) : null;
   if (matches.length !== 1 && !extra) return unavailable();
@@ -65,6 +67,11 @@ export async function GET(request: Request) {
         itemPriceCents:roundMerchTotalTo99(verified.itemPriceCents,verified.estimatedShippingCents),
         includedBasicUSShipping:true,shippingMethod:verified.shippingMethod,
       },{headers});
+    }
+    if(isSpecialtyVariant(variantId)) {
+      // A fresh supplier/template cost check is mandatory before showing
+      // the new ornaments or mouse pads as purchasable.
+      await verifyCurrentSupplierSku(matches[0]);
     }
     return NextResponse.json({
       available: true, variantId,

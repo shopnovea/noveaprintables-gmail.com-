@@ -2,6 +2,7 @@
 import "server-only";
 import { getApprovedMerchSku, getApprovedMerchCatalog } from "./keepsake-approved-merch";
 import { additionalApprovedVariant } from "./additional-approved-merch";
+import {specialtySaleSku} from "./specialty-sale";
 
 export type KeepsakeMode =
   | "disabled"
@@ -29,6 +30,7 @@ export type KeepsakeProduct = {
   maxFulfillmentCostCents: number;
   shippingPreference: "cheapest";
   printPosition: string;
+  printPositions?: string[];
   enabled: boolean;
 };
 
@@ -109,7 +111,8 @@ export function getKeepsakeProduct(
     // Exactly one approved style must own the supplier variant.
     // Never accept unpriced styles or a browser-provided price.
     const matches = getApprovedMerchCatalog().filter(s => s.variantId === variantId);
-    const sku = matches.length === 1 ? getApprovedMerchSku(matches[0].title, variantId) : null;
+    const specialty=specialtySaleSku(variantId);
+    const sku = specialty ?? (matches.length === 1 ? getApprovedMerchSku(matches[0].title, variantId) : null);
     if (sku) {
     const processingFee = Math.round((sku.itemPriceCents + sku.estimatedShippingCents) * 0.029) + 30;
     const maximumCost = sku.itemPriceCents + sku.estimatedShippingCents - processingFee - 500;
@@ -132,6 +135,7 @@ export function getKeepsakeProduct(
       maxFulfillmentCostCents: maximumCost,
       shippingPreference: "cheapest",
       printPosition: sku.printPosition,
+      printPositions: sku.printPositions,
       enabled: true,
     };
     }

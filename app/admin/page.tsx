@@ -114,6 +114,32 @@ async function authorizedRequest(path: string) {
 }
 
 export default function AdminPage() {
+  const [specialtyActivationLoading,setSpecialtyActivationLoading]=useState(false);
+  const [specialtyActivationResult,setSpecialtyActivationResult]=useState("");
+  async function activateSpecialtyProducts(){
+    if(specialtyActivationLoading)return;
+    setSpecialtyActivationLoading(true);setSpecialtyActivationResult("");
+    try{
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session)throw new Error("Sign in as the verified NOVÉA owner.");
+      const response=await fetch("/api/admin/activate-specialty-merch",{
+        method:"POST",headers:{Authorization:"Bearer "+session.access_token,
+          "Content-Type":"application/json"},cache:"no-store",
+        body:JSON.stringify({confirmed:true,expectedStyles:14,expectedVariants:67,
+          sameArtworkBothSides:true,engravingMonochromeAcknowledged:true})
+      });
+      const data=await response.json();
+      if(!response.ok||data.success!==true)
+        throw new Error(data.error||"Specialty registration needs review.");
+      setSpecialtyActivationResult(
+        "SUCCESS: "+data.activatedStyles+" styles / "+data.eligibleVariants+
+        " variants registered. Newly created: "+data.registered+
+        "; already active: "+data.alreadyActive+
+        ". Each purchase still requires current supplier verification and manual fulfillment.");
+    }catch(err){setSpecialtyActivationResult(err instanceof Error?err.message:
+      "Product registration did not complete.");}
+    finally{setSpecialtyActivationLoading(false);}
+  }
   const [specialtyPricingLoading,setSpecialtyPricingLoading]=useState(false);
   const [specialtyPricingProgress,setSpecialtyPricingProgress]=useState("");
   const [specialtyPricingReport,setSpecialtyPricingReport]=useState("");
@@ -1369,6 +1395,23 @@ export default function AdminPage() {
             background:"#FCF9F4",borderRadius:8,padding:14,
             maxHeight:500,overflowY:"auto",lineHeight:1.6
           }}>{specialtyPricingReport}</pre>}
+          <hr style={{border:0,borderTop:"1px solid #ddd5cc",margin:"20px 0"}}/>
+          <h3>Activate 14 Cost-Verified Styles</h3>
+          <p>Registers 67 exact merchandise options at the reviewed .99 prices,
+            including basic US shipping. All variants still require a fresh
+            supplier/template/US shipping and cost check before Stripe accepts
+            payment. Production stays manual. The same design is applied to BOTH
+            sides on two-sided ornaments; engraved leatherette is monochrome.</p>
+          <button type="button" style={buttonStyle}
+            disabled={specialtyActivationLoading||specialtyPricingLoading}
+            onClick={activateSpecialtyProducts}>
+            {specialtyActivationLoading?"Checking registrations…":
+              "Activate 14 Reviewed Styles — No Purchase"}
+          </button>
+          {specialtyActivationResult&&<p role="status" style={{
+            whiteSpace:"pre-wrap",fontWeight:700,
+            color:specialtyActivationResult.startsWith("SUCCESS")?"#426747":"#A33"
+          }}>{specialtyActivationResult}</p>}
           <p style={{fontSize:13}}>This is a read-only owner review. It never
              creates Printify products, charges customers or submits orders.
              Supplier candidates do not become sellable until the checkout

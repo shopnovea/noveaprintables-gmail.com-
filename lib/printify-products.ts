@@ -107,25 +107,18 @@ export async function createPersonalizedProduct(
           },
         ],
 
+        // Multi-sided specialty ornaments use the SAME explicitly approved
+        // customer artwork on both printable sides. A single artwork file must
+        // match the exact dimensions of every listed Printify placeholder.
         print_areas: [
           {
             variant_ids: [product.variantId],
-
-            placeholders: [
-              {
-                position: product.printPosition,
-
-                images: [
-                  {
-                    id: artwork.id,
-                    x: 0.5,
-                    y: 0.5,
-                    scale: 1,
-                    angle: 0,
-                  },
-                ],
-              },
-            ],
+            placeholders: (product.printPositions??[product.printPosition]).map(
+              position=>({
+                position,
+                images:[{id:artwork.id,x:0.5,y:0.5,scale:1,angle:0}]
+              })
+            ),
           },
         ],
       }

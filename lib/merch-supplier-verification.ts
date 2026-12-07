@@ -1,6 +1,7 @@
 import "server-only";
 import { getPrintifyConfig, printifyRequest } from "./printify";
 import type { ApprovedMerchSku } from "./keepsake-approved-merch";
+import {isSpecialtyVariant} from "./specialty-sale";
 
 type Variant = {
   id: number;
@@ -47,7 +48,9 @@ async function verifiedProductionCost(sku: ApprovedMerchSku): Promise<number> {
   // Approved SKUs belong to the unpriced-cost-template workflow, not the
   // separate legacy checkout-candidate template workflow. Match only the
   // dedicated hidden price-verification template for the approved style.
-  const expectedTitle = "NOVÉA INTERNAL UNPRICED DO NOT PRINT — " + sku.title;
+  const expectedTitle = (isSpecialtyVariant(sku.variantId)
+    ? "NOVÉA INTERNAL SPECIALTY DO NOT PRINT — "
+    : "NOVÉA INTERNAL UNPRICED DO NOT PRINT — ") + sku.title;
   const matched: ShopProduct[] = [];
   for (let page = 1; page <= 10; page++) {
     const result = await printifyRequest<ShopPage>(
@@ -91,9 +94,9 @@ export async function verifyCurrentSupplierSku(sku: ApprovedMerchSku) {
   ]);
   const variants = list(catalog).filter(v => v.id === sku.variantId);
   if (variants.length !== 1 || variants[0].is_available === false ||
-      !variants[0].placeholders?.some(p =>
-        p.position === sku.printPosition &&
-        p.width === sku.printWidth && p.height === sku.printHeight))
+      !(sku.printPositions??[sku.printPosition]).every(position=>
+        variants[0].placeholders?.some(p=>p.position===position &&
+          p.width===sku.printWidth && p.height===sku.printHeight)))
     throw new Error("Supplier variant or print area has changed.");
 
   const rates = (shipping.data ?? [])

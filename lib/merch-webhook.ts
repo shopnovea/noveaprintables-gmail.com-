@@ -8,6 +8,7 @@ import { paidAdditionalSku, additionalMinimumPrice } from "./additional-approved
 import { getKeepsakeProduct } from "./keepsake-config";
 import { notifyPartiesOfNewOrder } from "./owner-order-alert";
 import { roundMerchTotalTo99 } from "./merch-pricing";
+import {specialtySaleSku,specialtySaleSkus} from "./specialty-sale";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function reply(data:object,status=200){return NextResponse.json(data,{status,headers:{"Cache-Control":"no-store"}});}
@@ -23,8 +24,8 @@ export async function recordPaidMerchandise(
  const variantId=Number(m[1]);
  const session=await stripe.checkout.sessions.retrieve(raw.id,{expand:["payment_intent.latest_charge"]});
  const meta=session.metadata??{};
- const matches=getApprovedMerchCatalog().filter(v=>v.variantId===variantId);
- const sku=matches.length===1?getApprovedMerchSku(matches[0].title,variantId):
+ const matches=[...getApprovedMerchCatalog(),...specialtySaleSkus()].filter(v=>v.variantId===variantId);
+ const sku=matches.length===1?(specialtySaleSku(variantId)??getApprovedMerchSku(matches[0].title,variantId)):
    paidAdditionalSku(variantId,meta);
  if(!sku)return reply({error:"Merchandise product or paid supplier quote is not approved."},409);
  const config=getKeepsakeProduct(productType);
@@ -137,7 +138,8 @@ export async function recordPaidMerchandise(
   return reply({error:"Merchandise seller verification failed."},503);
  const {data:products,error:productError}=await admin.from("products")
   .select("id,seller_id,title,price,status").eq("seller_id",mouse.seller_id).eq("title",sku.title).limit(2);
- const existingPrices=getApprovedMerchCatalog().filter(v=>v.title===sku.title).map(v=>v.itemPriceCents);
+ const existingPrices=[...getApprovedMerchCatalog(),...specialtySaleSkus()]
+  .filter(v=>v.title===sku.title).map(v=>v.itemPriceCents);
  const expectedBase=existingPrices.length?Math.min(...existingPrices):additionalMinimumPrice(sku.title);
  if(productError||products?.length!==1||products[0].id!==meta.product_id||
     products[0].status!=="active"||Math.round(Number(products[0].price)*100)!==expectedBase)

@@ -9,6 +9,7 @@ import { verifyCurrentSupplierSku } from "../../../lib/merch-supplier-verificati
 import { getFulfillmentMode, getKeepsakeMode, getKeepsakeStripeKey } from "../../../lib/keepsake-config";
 import { includedUSShippingTiers } from "../../../lib/merch-shipping-included";
 import { roundMerchTotalTo99 } from "../../../lib/merch-pricing";
+import {specialtySaleSku,specialtySaleSkus} from "../../../lib/specialty-sale";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -69,10 +70,10 @@ export async function POST(request: Request) {
         body.designApproved !== true || body.approvalVersion !== "1")
       return json({ error: "Select an approved merchandise variant and approve your design." }, 400);
     const variantId = Number(match[1]);
-    const matches = getApprovedMerchCatalog().filter(v => v.variantId === variantId);
+    const matches = [...getApprovedMerchCatalog(),...specialtySaleSkus()].filter(v => v.variantId === variantId);
     const extra = matches.length === 0 ? additionalApprovedVariant(variantId) : null;
     let sku: ApprovedMerchSku | null = matches.length === 1
-      ? getApprovedMerchSku(matches[0].title, variantId) : null;
+      ? specialtySaleSku(variantId) ?? getApprovedMerchSku(matches[0].title, variantId) : null;
     if (extra) {
       try {
         // This owner-approved variant price is ONLY usable if present-day
@@ -98,7 +99,8 @@ export async function POST(request: Request) {
       .select("id,seller_id,title,price,status").eq("seller_id", mouse.seller_id)
       .eq("title", sku.title).limit(2);
     const basePrice = extra ? additionalMinimumPrice(sku.title)
-      : Math.min(...getApprovedMerchCatalog().filter(v => v.title === sku.title).map(v => v.itemPriceCents));
+      : Math.min(...[...getApprovedMerchCatalog(),...specialtySaleSkus()]
+          .filter(v => v.title === sku.title).map(v => v.itemPriceCents));
     if (productError || registered?.length !== 1 || registered[0].status !== "active" ||
         Math.round(Number(registered[0].price) * 100) !== basePrice)
       return json({ error: "This product is not yet registered for checkout." }, 503);
