@@ -7,6 +7,8 @@ import { supplierPhotoForOption } from "../supplierPhoto";
 import SupplierPhotoDisplay from "../SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "../photoForSelectedProduct";
 import ProductSelectionOverlay from "../ProductSelectionOverlay";
+import TShirtColorPreview from "../TShirtColorPreview";
+import { productPhotoGalleries } from "../productPhotoGalleries";
 import { selectedColor } from "../productSelectionColor";
 
 import { supabase } from "../../../../lib/supabase";
@@ -216,6 +218,7 @@ export default function UniversalPage() {
       ? "Real supplier photo of this ONE selected ornament."
       : "Real supplier photo example. The selected color, size, or puzzle option is shown separately; the photo may show a different variation.";
   const isWooden=product.name==="Wooden Ornaments";
+  const isShirt=category==="T-Shirts";
   const colorName=selectedColor(product.name,product.option)||"";
 
 
@@ -228,9 +231,12 @@ export default function UniversalPage() {
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:20,alignItems:"start"}}>
           <div style={{background:"white",border:"1px solid #eadbd0",borderRadius:14,padding:18,display:"grid",gap:12}}>
             <div style={{height:280,position:"relative",isolation:"isolate",background:"#f8f5f0",borderRadius:10,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",minWidth:0,minHeight:0}}>
-              <SupplierPhotoDisplay photo={supplierPhoto}
-                alt={product.name+" — "+product.option+" — "+referenceNote}/>
-              <ProductSelectionOverlay name={product.name} option={product.option}/>
+              {isShirt ? <TShirtColorPreview name={product.name} option={product.option}/> :
+                <>
+                  <SupplierPhotoDisplay photo={supplierPhoto}
+                    alt={product.name+" — "+product.option+" — "+referenceNote}/>
+                  <ProductSelectionOverlay name={product.name} option={product.option}/>
+                </>}
             </div>
             <div aria-live="polite">
               <strong style={{display:"block",fontSize:19,color:"#652c46"}}>{isWooden?"Wooden Ornament — 1 Piece":product.name}</strong>
@@ -241,8 +247,21 @@ export default function UniversalPage() {
               </span>}
             </div>
             
+            {isShirt&&<details style={{fontSize:13,color:"#604f55",lineHeight:1.5}}>
+              <summary style={{cursor:"pointer",color:"#652c46",fontWeight:700}}>
+                View real supplier T-shirt photographs
+              </summary>
+              <div style={{display:"flex",gap:8,overflowX:"auto",padding:"12px 0"}}>
+                {(productPhotoGalleries[product.name]||[]).slice(0,8).map((url,index)=>
+                  <img key={url} src={url} alt={product.name+" supplier example "+(index+1)}
+                    loading="lazy" style={{width:112,height:112,objectFit:"contain",
+                      background:"white",border:"1px solid #e8dacd",borderRadius:8,flexShrink:0}}/>
+                )}
+              </div>
+            </details>}
             <p style={{margin:0,color:"#66515a",fontSize:12,lineHeight:1.5}}>
-              {reference ? referenceNote : "No supplier photo available for this item. Your selected option is listed above."}
+              {isShirt?"Approximate full T-shirt color illustration. Actual supplier fabric shades and fit may vary."
+                : reference ? referenceNote : "No supplier photo available for this item. Your selected option is listed above."}
             </p>
           </div>
           <div style={{background:"white",border:"1px solid #eadbd0",borderRadius:14,padding:18,display:"grid",gap:15}}>
