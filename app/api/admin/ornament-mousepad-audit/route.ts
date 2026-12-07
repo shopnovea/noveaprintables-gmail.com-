@@ -21,7 +21,7 @@ type ShippingResponse = {data?:Array<{attributes?:{
 }}>} ;
 
 async function supplierGet<T>(path:string):Promise<T>{
-  if(!path.startsWith("/catalog/")||path.includes(".."))
+  if(!/^\/v[12]\/catalog\//.test(path)||path.includes(".."))
     throw new Error("Unsupported supplier catalog path.");
   const {token}=getPrintifyConfig();
   const response=await fetch("https://api.printify.com"+path,{
