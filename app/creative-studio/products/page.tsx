@@ -1411,7 +1411,7 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
  <div style={{
    height:280,width:"100%",maxWidth:p.title==="Porcelain Square Magnet"?280:undefined,
    aspectRatio:p.title==="Porcelain Square Magnet"?"1 / 1":undefined,
-   marginLeft:"auto",marginRight:"auto",position:"relative",
+   marginLeft:"auto",marginRight:"auto",position:"relative",isolation:"isolate",
    background:"#f5f2ee",borderRadius:10,overflow:"hidden",
    display:"flex",alignItems:"center",justifyContent:"center",
    minHeight:0,minWidth:0,
