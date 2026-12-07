@@ -16,6 +16,7 @@ import { supabase } from "../../../../lib/supabase";
 import {SPECIALTY_EDITOR_OPTIONS} from "../../../../lib/specialty-editor-options";
 import {SPECIALTY_SALE_OPTIONS} from "../../../../lib/specialty-sale-data";
 import {customerProductName} from "../../../../lib/customer-product-name";
+import {readLocalDesign,writeLocalDesign} from "../../../../lib/local-design-backup";
 import RealOrnamentPhoto,{hasRealOrnamentPhoto} from "../RealOrnamentPhoto";
 const newSpecialtyIds=new Set(SPECIALTY_SALE_OPTIONS.map(x=>String(x.variantId)));
 
@@ -521,8 +522,9 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
   const draggedLayer = useRef<number | null>(null);
   const imageUrls = useRef<string[]>([]);
 
-  // Tab-local working copy; never writes to saved_designs.
+  // Store a return-after-login backup outside the current tab.
   const draftKey = "novea-keepsake-working-draft-v1";
+  const [localBackupChecked,setLocalBackupChecked]=useState(false);
   useEffect(() => {
     try {
       const fromStudio = sessionStorage.getItem("novea-studio-product-handoff-v1");
@@ -570,6 +572,52 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
       setDraftWarning("");
     } catch { try { sessionStorage.removeItem(draftKey); } catch {} setDraftWarning("Your working design is too large or browser storage is unavailable. Save your design before switching products or refreshing."); }
   }, [draftReady, objects, storedBackground, PRINT_WIDTH, PRINT_HEIGHT]);
+
+  useEffect(()=>{
+    if(!draftReady)return;
+    let active=true;
+    const saved=new URLSearchParams(window.location.search).has("saved");
+    if(saved){setLocalBackupChecked(true);return;}
+    void (async()=>{
+      try{
+        // The existing tab draft restores first. If that tab was closed or
+        // the user signed in elsewhere, fall back to persistent local storage.
+        if(objects.length===0){
+          const d=await readLocalDesign<{
+            objects:DesignObject[];background:string;width:number;height:number
+          }>(draftKey);
+          if(active&&d&&Array.isArray(d.objects)&&d.objects.length>0&&
+             d.width>0&&d.height>0){
+            const factor=Math.min(PRINT_WIDTH/d.width,PRINT_HEIGHT/d.height);
+            const layers=d.objects.map(o=>({...o,
+              x:50+(o.x-50)*d.width*factor/PRINT_WIDTH,
+              y:50+(o.y-50)*d.height*factor/PRINT_HEIGHT,
+              scale:o.scale*d.width*factor/PRINT_WIDTH,
+              aspect:o.aspect||d.width/d.height
+            }));
+            setObjects(layers);
+            nextId.current=Math.max(0,...layers.map(o=>o.id))+1;
+            if(d.background==="transparent"||/^#[0-9a-f]{6}$/i.test(d.background))
+              setBackground(d.background);
+            setDraftWarning("");
+            setMessage("Your previous working design was restored. Review it before checkout.");
+          }
+        }
+      }catch{}
+      finally{if(active)setLocalBackupChecked(true);}
+    })();
+    return()=>{active=false;};
+  },[draftReady]);
+  useEffect(()=>{
+    if(!localBackupChecked||new URLSearchParams(window.location.search).has("saved"))return;
+    const state={objects,background:storedBackground,width:PRINT_WIDTH,height:PRINT_HEIGHT};
+    const timer=window.setTimeout(()=>{
+      void writeLocalDesign(draftKey,state).then(()=>setDraftWarning("")).catch(()=>{
+        setDraftWarning("Browser backup is unavailable. Download your design before leaving.");
+      });
+    },350);
+    return()=>window.clearTimeout(timer);
+  },[localBackupChecked,objects,storedBackground,PRINT_WIDTH,PRINT_HEIGHT]);
 
   const active = objects.find(
     (obj) => obj.id === selected
@@ -1340,7 +1388,9 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
         ← Try Another Product
       </Link>
 
-      <p className="note">Your working design follows you between universal editor products in this browser tab. Save it for long-term access.</p>
+      <p className="note">Your working design is backed up automatically in this browser while you edit.
+        If you need to sign in, open My Designs in a new tab, then return to this editor.
+        Saved account designs are separate and still require choosing Save Design.</p>
       {draftWarning && <p role="alert">{draftWarning}</p>}
       <button type="button" onClick={() => { if (window.confirm("Clear the working artwork? Saved designs will not be deleted.")) { setObjects([]); setSelected(null); setSavedId(null); setDesignTitle(defaultTitle); setBackground("#ffffff"); } }}>Start a New Design</button>
       <h1>Personalize {displayName}</h1><p className="note" style={{textAlign:"center"}}>{product.option} · {product.position}</p>
@@ -2036,7 +2086,8 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
           {canCheckout ? <>
             {mousePadCheckout && <p className="note"><strong>$14.99 — Free US shipping</strong></p>}
             <p className="note">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized product."}</p>
-            <p className="note"><a href="/my-designs" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account"}</a></p>
+            <p className="note"><a href="/my-designs" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account (new tab)"}</a>
+              {!accountEmail&&" · After signing in, return to this tab. Your artwork should still be here."}</p>
             <p className="note" role="status" style={{fontWeight:700,color:"#652C46"}}>
               {!hasArtwork ? "To order: upload or add your artwork first." : !proofCurrent ? "Next: click Prepare Final Artwork above." : !approved ? "Next: check the design confirmation box above." : !accountEmail ? "Next: sign in using My Designs." : !mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)) ? "Next: check the shipping-included price above." : "Your design is confirmed. You can continue to secure checkout."}
             </p>
