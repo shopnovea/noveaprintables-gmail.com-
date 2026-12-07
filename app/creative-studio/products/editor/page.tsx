@@ -2050,9 +2050,9 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
 
           <section className="approval-panel" id="novea-confirm-design" style={{scrollMarginTop:24}}>
             <h2>Step 3: Confirm Your Design</h2>
-            <p>Review your workspace, selected option, {fabricProduct ? "fabric color" : "printed background"} and personalized preview. Prepare the full-resolution artwork before confirming.</p>
+            <p>Check your personalized preview above, then prepare the artwork and tick the confirmation box below.</p>
             <button className="primary" disabled={!hasArtwork || proofLoading || importing || testingCheckout} onClick={prepareProof}>{proofLoading ? "Preparing Print Preview..." : "Prepare Final Artwork"}</button>
-            {proofCurrent && proof && <><p className="note">Full-resolution artwork prepared. Review the workspace and product preview above before confirming.</p>{canCheckout && <img src={proof.url} alt="Final print artwork" style={{width:"100%",height:"auto",border:"1px solid #d7d0c8"}}/>}</>}
+            {proofCurrent && proof && <p className="note" role="status">Final artwork prepared. Check the box below when you are satisfied with the product preview above.</p>}
             {newSpecialtyIds.has(product.id)&&
               SPECIALTY_SALE_OPTIONS.find(x=>String(x.variantId)===product.id)?.printPositions.length===2&&
               <p className="note">The same confirmed design prints on BOTH sides. The preview shows one side.</p>}
