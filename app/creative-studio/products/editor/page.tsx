@@ -224,7 +224,7 @@ export default function UniversalPage() {
         <p style={{margin:"0 0 18px",fontSize:14,color:"#604f55"}}>Choose a category, product and option. The selection below updates before you personalize it.</p>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:20,alignItems:"start"}}>
           <div style={{background:"white",border:"1px solid #eadbd0",borderRadius:14,padding:18,display:"grid",gap:12}}>
-            <div style={{height:280,background:"#f8f5f0",borderRadius:10,display:"grid",placeItems:"center",overflow:"hidden"}}>
+            <div style={{height:280,position:"relative",background:"#f8f5f0",borderRadius:10,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",minWidth:0,minHeight:0}}>
               <SupplierPhotoDisplay photo={supplierPhoto}
                 alt={product.name+" — "+product.option+" — "+referenceNote}/>
             </div>
