@@ -17,6 +17,17 @@ export type SupplierPhotoResult = {
 
 const printify = "https://images.printify.com/";
 const photoMap: Record<string, Record<string, {id: string; kind: "exact" | "assortment" | "cropped"; crop?:{column:0|1|2;row:0|1}}>> = {
+  // Shape-specific photographs from Printify's supplier galleries:
+  // 480 Cork Back Coaster (Printed Mint) and 1523 Ceramic Coaster (WOYC).
+  // Catalog SKU ordering and image ordering are independent.
+  "Cork Back Coaster": {
+    "Square": {id:"66d5c1b8b827aa477403b425",kind:"exact"},
+    "Round": {id:"61fcde4e51095f1234446eff",kind:"exact"},
+  },
+  "Ceramic Coaster": {
+    "Round": {id:"67b341b83b4deee9ed080364",kind:"exact"},
+    "Square": {id:"67b341b9b5d69468f90ab1c3",kind:"exact"},
+  },
   "Ceramic Ornament, 4 Shapes": {
     "Circle": {id:"66dadb61a9991ba7c400ab41",kind:"exact"},
     "Star": {id:"65575ff0c7b047a5330ddc26",kind:"exact"},
