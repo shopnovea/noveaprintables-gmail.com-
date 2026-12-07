@@ -1049,6 +1049,24 @@ export default function MousePadPage() {
       <div className="workspace">
         <section className="preview-section">
           <h2>Your Mouse Pad Preview — Move &amp; Resize Here</h2>
+          <p style={{fontWeight:700,textAlign:"center",margin:"10px 0 3px"}}>Choose how your photo fits the mouse pad</p>
+          <div aria-label="Photo placement options" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:9,margin:"8px auto 6px"}}>
+              <button type="button" disabled={!placementPhoto || importing || testingCheckout}
+                onClick={() => { void applyPhotoPlacement("cover"); }}
+                style={{flex:"1 1 165px",maxWidth:240,minHeight:46,padding:"11px 14px",borderRadius:10,border:"1px solid #652c46",fontWeight:700,background:placementPhoto?.fit === "cover" ? "#652c46" : "#fff",color:placementPhoto?.fit === "cover" ? "#fff" : "#652c46",cursor:"pointer"}}>
+                Fill Entire Product
+              </button>
+              <button type="button" disabled={!placementPhoto || importing || testingCheckout}
+                onClick={() => { void applyPhotoPlacement("contain"); }}
+                style={{flex:"1 1 165px",maxWidth:240,minHeight:46,padding:"11px 14px",borderRadius:10,border:"1px solid #652c46",fontWeight:700,background:placementPhoto?.fit === "contain" ? "#652c46" : "#fff",color:placementPhoto?.fit === "contain" ? "#fff" : "#652c46",cursor:"pointer"}}>
+                Show Full Photo
+              </button>
+            </div>
+            <p className="note" style={{textAlign:"center",margin:"6px 0 18px"}}>
+              Fill enlarges the photo to cover the whole printable area (edges may crop). Show Full Photo keeps every edge visible.
+            </p>
+
+          
 
           <div className="preview-toolbar">
             <button
@@ -1223,23 +1241,7 @@ export default function MousePadPage() {
             ))}
           </div>
 
-            <div aria-label="Photo placement options" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:9,margin:"16px auto 6px"}}>
-              <button type="button" disabled={!placementPhoto || importing || testingCheckout}
-                onClick={() => { void applyPhotoPlacement("cover"); }}
-                style={{flex:"1 1 165px",maxWidth:240,minHeight:46,padding:"11px 14px",borderRadius:10,border:"1px solid #652c46",fontWeight:700,background:placementPhoto?.fit === "cover" ? "#652c46" : "#fff",color:placementPhoto?.fit === "cover" ? "#fff" : "#652c46",cursor:"pointer"}}>
-                Fill Entire Product
-              </button>
-              <button type="button" disabled={!placementPhoto || importing || testingCheckout}
-                onClick={() => { void applyPhotoPlacement("contain"); }}
-                style={{flex:"1 1 165px",maxWidth:240,minHeight:46,padding:"11px 14px",borderRadius:10,border:"1px solid #652c46",fontWeight:700,background:placementPhoto?.fit === "contain" ? "#652c46" : "#fff",color:placementPhoto?.fit === "contain" ? "#fff" : "#652c46",cursor:"pointer"}}>
-                Show Full Photo
-              </button>
-            </div>
-            <p className="note" style={{textAlign:"center",margin:"6px 0 18px"}}>
-              Fill enlarges the photo to cover the whole printable area (edges may crop). Show Full Photo keeps every edge visible.
-            </p>
-
-          <p className="note">
+            <p className="note">
             Click an object to select it. Drag to move,
             use corners to resize and ↻ to rotate.
           </p>
@@ -1633,8 +1635,8 @@ export default function MousePadPage() {
               <span>I have reviewed my design and confirm that everything is correct and ready for printing.</span>
             </label>
             {proofLoading && <p className="note" role="status">Preparing your confirmed artwork for printing…</p>}
-            <p className="note">Changes to your design require a new confirmation.</p>
-            {approved && <p className="success" role="status">Design confirmed.</p>}
+            {!approved && hasArtwork && <p className="note">Please confirm again after any artwork change.</p>}
+            {approved && <p className="success" role="status">✓ Design confirmed.</p>}
           </section>
           <p className="note"><strong>$14.99 — Free Economy US shipping</strong></p>
           <p className="note" role="status">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized mouse pad."}</p>
