@@ -10,6 +10,7 @@ import { SPECIALTY_CATALOG } from "../../../lib/specialty-catalog";
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
 import {customerProductName} from "../../../lib/customer-product-name";
+import VariantOrnamentPreview,{hasVariantOrnamentPreview} from "./VariantOrnamentPreview";
 
 
 type Product = {category:string;title:string;images:string[];description:string;options:string[];specialty?:boolean;blueprintId?:number};
@@ -1564,10 +1565,14 @@ function SpecialtyProductCard({product:p}:{product:Product}){
   },[selected,variant?.retailCents]);
   return <article className="novea-specialty-card novea-equal-card">
     <div className="novea-specialty-image">
-      {photoFailed
-        ? <span role="img" aria-label={p.category} className="novea-specialty-placeholder">{p.category==="Ornaments"?"🎄":"🖱️"}</span>
-        : <img src={p.images[0]} alt={p.title+" product image"}
-            loading="lazy" onError={()=>setPhotoFailed(true)}/>}
+      {hasVariantOrnamentPreview(p.title)&&variant
+        ?<VariantOrnamentPreview title={p.title} option={variant.option}/>
+        :photoFailed
+          ?<span role="img" aria-label={p.category} className="novea-specialty-placeholder">
+             {p.category==="Ornaments"?"🎄":"🖱️"}
+           </span>
+          :<img src={p.images[0]} alt={p.title+" example product image"}
+             loading="lazy" onError={()=>setPhotoFailed(true)}/>}
     </div>
     <h3>{customerProductName(p.title)}</h3>
     <details className="novea-product-details">
@@ -1584,6 +1589,11 @@ function SpecialtyProductCard({product:p}:{product:Product}){
              selected===111549?"3.15 long × 2.99 wide × 0.16 thick":"Choose a shape"}
           </p>}
         <p><strong>What's included:</strong> {includedProduct(p.title,variant?.option??"")}</p>
+        {p.title==="Double-Sided Metal Ornaments"&&
+          <p><strong>Gift packaging:</strong> {variant?.option.includes("White Gift Packaging")
+            ?"White gift packaging is included in this selection."
+            :"Not included; choose a gift-packaging option if desired."}
+          The ornament and ribbon are included either way.</p>}
         {info?.features&&<ul>{info.features.map(feature=><li key={feature}>{feature}</li>)}</ul>}
         <p><strong>Personalize it:</strong> Add your own photo, artwork, or text, then confirm the final design.</p>
         {info?.note&&<p><strong>Good to know:</strong> {info.note}</p>}
@@ -1598,10 +1608,40 @@ function SpecialtyProductCard({product:p}:{product:Product}){
       <select id={"specialty-"+p.blueprintId} value={selected}
         style={{padding:"10px",border:"1px solid #ba95a6",borderRadius:8,maxWidth:"100%",width:"100%"}}
         onChange={e=>setSelected(Number(e.target.value))}>
-        {choices.map(x=><option key={x.variantId} value={x.variantId}>{x.option}</option>)}
+        {p.title==="Double-Sided Metal Ornaments"
+          ?<>
+            <optgroup label="Ornament and ribbon">
+              {choices.filter(x=>!x.option.includes("White Gift Packaging"))
+                .map(x=><option key={x.variantId} value={x.variantId}>
+                  {x.option.split(" / ")[0]} · {priceLabel(x.retailCents)}
+                </option>)}
+            </optgroup>
+            <optgroup label="Ornament, ribbon and white gift packaging">
+              {choices.filter(x=>x.option.includes("White Gift Packaging"))
+                .map(x=><option key={x.variantId} value={x.variantId}>
+                  {x.option.split(" / ")[0]} · {priceLabel(x.retailCents)}
+                </option>)}
+            </optgroup>
+          </>
+          :p.title==="Engraved Leatherette Ornament"
+            ?["Round","Oval","Tree"].map(shape=>
+              <optgroup key={shape} label={shape+" shape"}>
+                {choices.filter(x=>x.option.startsWith(shape+" / "))
+                  .map(x=><option key={x.variantId} value={x.variantId}>
+                    {x.option.split(" / ")[1]} · {priceLabel(x.retailCents)}
+                  </option>)}
+              </optgroup>)
+            :choices.map(x=><option key={x.variantId} value={x.variantId}>{x.option}</option>)
+        }
       </select>
     </>:<p className="novea-single-option">Style: {choices[0]?.option??"One size"}</p>}
     <div className="novea-specialty-bottom">
+      {p.title==="Double-Sided Metal Ornaments"&&variant&&
+        <p className="novea-specialty-status">
+          {variant.option.includes("White Gift Packaging")
+            ?"Includes one ornament, hanging ribbon and optional white gift packaging."
+            :"Includes one ornament and a hanging ribbon. Gift packaging is optional."}
+        </p>}
       {variant?.printPositions.length===2&&
         <p className="novea-specialty-status">Same personalized design on both sides.</p>}
       {p.title==="Engraved Leatherette Ornament"&&
@@ -1767,7 +1807,7 @@ export default function KeepsakeProducts() {
 
       .novea-specialty-card{background:white;border:1px solid #ded8d1;border-radius:16px;padding:18px;width:100%;min-width:0;flex:1;display:flex;flex-direction:column;gap:11px}
       .novea-specialty-image{height:225px;width:100%;min-height:225px;display:grid;place-items:center;overflow:hidden;background:#f5f2ee;border-radius:10px}
-      .novea-specialty-image img{width:100%;height:100%;object-fit:contain}
+      .novea-specialty-image img{width:100%;height:100%;object-fit:contain;object-position:center}
       .novea-specialty-placeholder{font-size:64px}
       .novea-specialty-card h3{font-size:20px;line-height:1.3;color:#652c46;margin:0}
       .novea-specialty-card p{font-size:14px;color:#604f55;line-height:1.5;margin:0}

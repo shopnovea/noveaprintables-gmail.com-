@@ -294,7 +294,7 @@ const INFO:Record<string,ShopperInfo>={
       "Red hanging ribbon",
       "Multiple festive shapes"
     ],
-    "note": "The same design prints on both sides."
+    "note": "Each selection contains ONE glossy white aluminum ornament plus a separate red hanging ribbon. The same artwork prints on both sides. Optional white gift packaging is an upgrade; it does not add another ornament. Wipe clean with a soft, damp cloth."
   },
   "Engraved Leatherette Ornament": {
     "summary": "Textured engraved keepsake.",
