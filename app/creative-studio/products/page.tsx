@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
+import { photoForSelectedProduct } from "./photoForSelectedProduct";
+import ProductSelectionOverlay from "./ProductSelectionOverlay";
 
 type Product = {category:string;title:string;images:string[];description:string;options:string[]};
 const products: Product[] = [
@@ -202,7 +204,7 @@ const products: Product[] = [
   {
     "category": "Mouse Pads",
     "title": "Personalized Mouse Pad",
-    "images": [],
+    "images": ["https://images.printify.com/api/catalog/66f500b4ffa7a451b407d272.png"],
     "description": "Create a personalized 9 × 8 inch rectangular mouse pad.",
     "options": [
       "9 × 8 inches"
@@ -1286,7 +1288,12 @@ function optionFields(p:Product, value:string):Record<string,string> {
  if(p.category==="Stickers") {const [Size,Finish]=value.split(" / ");return {Size,Finish};}
  if(p.category==="Magnets") return {Shape:p.title.includes("Die-Cut")?"Die-cut":p.title.includes("Custom Shape")?"Custom shape":"Square",Size:value};
  if(p.category==="T-Shirts") {const [Size,Color]=value.split(" / ");return {Size,Color};}
- if(p.category==="Tote Bags") {const [a,b]=value.split(" / ");return a.toLowerCase()==="one size"?{Size:a,Color:b}:{Color:a,Size:b};}
+ if(p.category==="Tote Bags") {
+   const split=value.indexOf(" / ");
+   const first=split<0?value:value.slice(0,split);
+   const rest=split<0?"":value.slice(split+3);
+   return first.toLowerCase()==="one size"?{Size:first,Color:rest}:{Color:first,Size:rest};
+ }
  if(p.title==="Soapstone Car Coaster") {const [Size,Quantity]=value.split(" / ");return {Size,Quantity};}
  if(p.title==="Glass Ornaments") {const [Quantity,Shape,Size]=value.split(" / ");return {Shape,Size,Quantity};}
  if(p.title==="Cork Back Coaster") {const [Shape,Size,Material]=value.split(" / ");return {Shape,Size,Material};}
@@ -1369,7 +1376,7 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
    initialProductOption(p));
  // Only reset the browsed photo when the customer changes the actual variant.
  const [browsedPhoto,setBrowsedPhoto]=useState<{option:string;index:number}|null>(null);
- const matchedPhoto=supplierPhotoForOption(p.title,option,images);
+ const matchedPhoto=photoForSelectedProduct(p.title,option,images,p.options);
  const isWooden=p.title==="Wooden Ornaments";
  // Wooden ornaments are always pictured one at a time. The supplier's
  // six-shape montage must never appear as a full photo of the product sold.
@@ -1411,6 +1418,7 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
  }}>
    <SupplierPhotoDisplay photo={displayPhoto}
      alt={p.title+" — "+option+" — "+photoInfo}/>
+   <ProductSelectionOverlay name={p.title} option={option}/>
  </div>
  {images.length>1 && !isWooden && !(p.category==="Ornaments" && (matchedPhoto.kind==="exact"||matchedPhoto.kind==="cropped")) &&
    p.title!=="Porcelain Square Magnet" && <div style={{display:"flex",justifyContent:"center",gap:12,alignItems:"center",minHeight:32}}>
@@ -1423,6 +1431,14 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
    <span>{photoInfo}</span>
    {isWooden&&<span style={{fontWeight:700,color:"#652C46"}}>One wooden ornament per order selection. Six shapes to choose from — NOT a set of six.</span>}
  </div>
+ {live&&<div style={{fontSize:13,color:"#604f55",lineHeight:1.5}}>
+    <strong>9″ × 8″ rectangle</strong> is the currently available mouse-pad style.
+    <a href={"mailto:noveaprintables@gmail.com?subject="+encodeURIComponent("NOVÉA: Other mouse pad styles")}
+      style={{display:"block",color:"#652c46",fontWeight:700,marginTop:5}}>
+      Ask about round or larger mouse pads
+    </a>
+    <span>Other styles need supplier, pricing, and shipping approval before checkout.</span>
+   </div>}
  {stylePicker ? <div>{stylePicker}</div> : null}<h3 style={{fontSize:20,margin:0,minHeight:48}}>{isWooden?"Wooden Ornament — 1 Piece":isOvalCeramic?"Ceramic Oval Ornament — 1 Piece":p.title==="Porcelain Square Magnet"?"Porcelain Square Magnet — 2″ × 2″":p.category==="Stickers"?"Personalized Stickers":p.title}</h3><p style={{fontSize:14,lineHeight:1.5,margin:0,color:"#604F55",minHeight:"3em"}}>{isWooden?"Personalize one solid-wood ornament in the shape you choose. Six shape options; each purchase is for one ornament.":isOvalCeramic?"One personalized oval ceramic ornament. This supplier has higher shipping costs than the four-shape ceramic collection.":p.description.slice(0,115)}{!isWooden&&!isOvalCeramic&&p.description.length>115?"…":""}</p><details style={{fontSize:15,lineHeight:1.5}}><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p>{p.category==="T-Shirts"&&<p>Supplier examples may show other colors. Front artwork preview available; back artwork and sizing charts pending.</p>}</details>
  <div>
  <p aria-live="polite" style={{fontSize:20,fontWeight:700,margin:0}}>{price!==null ? priceLabel(price) : "Price not set"}{isWooden&&<span style={{fontSize:13,fontWeight:600,marginLeft:8}}>for ONE ornament</span>}</p>
@@ -1630,9 +1646,7 @@ export default function KeepsakeProducts() {
    }
    syncFromUrl();
    window.addEventListener("popstate",syncFromUrl);
-   if(window.location.hash==="#budget-friendly"){
-     window.requestAnimationFrame(()=>document.getElementById("budget-friendly")?.scrollIntoView({block:"start"}));
-   } else if(new URLSearchParams(window.location.search).has("category")){
+   if(new URLSearchParams(window.location.search).has("category")){
      window.requestAnimationFrame(()=>document.getElementById("gift-catalog")?.scrollIntoView({block:"start"}));
    }
    return ()=>window.removeEventListener("popstate",syncFromUrl);
@@ -1673,13 +1687,6 @@ export default function KeepsakeProducts() {
        {c} <small>({publishedProducts.filter(p=>p.category===c).length})</small>
      </button>)}
    </nav>
-   {category==="All"&&currentPage===1&&<section id="budget-friendly" className="novea-budget" aria-labelledby="novea-budget-title">
-      <div><p className="novea-eyebrow">GREAT LITTLE GIFTS</p><h2 id="novea-budget-title">Budget-friendly favorites</h2>
-      <p>Small personalized items, with costs and US shipping references shown before ordering.</p></div>
-      <div className="novea-budget-links">
-        {["Keychains","Magnets","Coasters","Mouse Pads"].map(c=><button key={c} type="button" onClick={()=>navigate(c,1)}>{c} →</button>)}
-      </div>
-   </section>}
    <section id="product-results" className="novea-category" aria-label={category==="All"?"All personalized products":category}>
      <div className="novea-section-title">
        <div>
@@ -1690,7 +1697,7 @@ export default function KeepsakeProducts() {
        </div>
        {category!=="All"&&<button type="button" onClick={()=>navigate("All",1)}>View all products →</button>}
      </div>
-     <div className={"novea-product-grid"+(pageProducts.length===4?" grid-four":"")}>
+     <div className="novea-product-grid">
        {pageProducts.map(p=><div className="novea-product-slot" key={p.title}>
          {category==="All"&&<span className="novea-product-category">{p.category}</span>}
          <ProductCard product={p} stylePicker={null}/>
@@ -1732,11 +1739,12 @@ export default function KeepsakeProducts() {
       .novea-category{margin:26px 0 43px}
       .novea-section-title{display:flex;justify-content:space-between;gap:15px;align-items:end;flex-wrap:wrap;margin:0 0 18px}
       .novea-section-title p{font-size:13px;color:#604f55;margin:0}
-      .novea-product-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:18px;align-items:stretch}
-      .novea-product-slot{min-width:0;flex:1 1 calc((100% - 36px)/3);display:flex;flex-direction:column;gap:7px}
-      .novea-product-slot:only-child{max-width:520px}
+      .novea-product-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px;align-items:stretch}
+      .novea-product-slot{grid-column:span 2;min-width:0;display:flex;flex-direction:column;gap:7px}
       .novea-product-slot>article{width:100%;flex:1}
-      .novea-product-grid.grid-four>.novea-product-slot{flex-basis:calc((100% - 18px)/2)}
+      .novea-product-slot:last-child:nth-child(3n + 1){grid-column:3 / span 2}
+      .novea-product-slot:nth-last-child(2):nth-child(3n + 1){grid-column:2 / span 2}
+      .novea-product-slot:last-child:nth-child(3n + 2){grid-column:4 / span 2}
       .novea-product-category{color:#80546b;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:0 3px}
       .novea-pagination{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:30px 0 12px}
       .novea-pagination button{border:1px solid #bda8b0;background:white;color:#652c46;border-radius:10px;min-width:44px;min-height:44px;padding:8px 13px;font-size:14px;font-weight:700;cursor:pointer}
@@ -1746,8 +1754,8 @@ export default function KeepsakeProducts() {
       .novea-note{font-size:13px;line-height:1.55;color:#604f55}
       .novea-footer{text-align:center;border-top:1px solid #e8dac6;padding:22px;font-size:14px}
       .novea-footer a{color:#652c46}
-      @media(max-width:950px){.novea-product-slot{flex-basis:calc((100% - 18px)/2)}}
-      @media(max-width:580px){.novea-product-slot,.novea-product-grid.grid-four>.novea-product-slot{flex-basis:100%}.novea-hero{padding:25px 14px}.novea-instructions{flex-direction:column;align-items:center}.novea-budget{padding:17px}}
+      @media(max-width:950px){.novea-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.novea-product-slot{grid-column:auto!important}}
+      @media(max-width:580px){.novea-product-grid{grid-template-columns:minmax(0,1fr)}.novea-product-slot{grid-column:auto!important}.novea-hero{padding:25px 14px}.novea-instructions{flex-direction:column;align-items:center}.novea-budget{padding:17px}}
    `}</style>
  </main>;
 }
