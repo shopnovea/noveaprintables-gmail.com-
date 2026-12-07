@@ -8,8 +8,8 @@ import type { SupplierPhotoResult } from "./supplierPhoto";
  * No invented product illustrations or cropped-out purchase quantities.
  */
 export default function SupplierPhotoDisplay({
-  photo, alt
-}: {photo: SupplierPhotoResult; alt: string}) {
+  photo, alt, imageZoom = 1
+}: {photo: SupplierPhotoResult; alt: string; imageZoom?: number}) {
   if (!photo.url) {
     return <p style={{color:"#66515a",textAlign:"center",padding:18,fontSize:14}}>
       Supplier photo unavailable for this option
@@ -60,7 +60,9 @@ export default function SupplierPhotoDisplay({
       style={{
         display:"block",width:"100%",height:"100%",maxWidth:"100%",
         maxHeight:"100%",minHeight:0,minWidth:0,flex:"0 1 auto",
-        objectFit:"contain",objectPosition:"center",boxSizing:"border-box"
+        objectFit:"contain",objectPosition:"center",boxSizing:"border-box",
+        transform:imageZoom > 1 ? `scale(${Math.min(imageZoom,1.5)})` : undefined,
+        transformOrigin:"center",
       }}/>
   </div>;
 }
