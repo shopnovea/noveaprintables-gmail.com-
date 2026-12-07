@@ -13,10 +13,22 @@ const designs = [
     "image": "/freebies/downloads/butterfly-garden.png"
   },
   {
+    "name": "Christmas Cottage",
+    "id": "christmas-cottage-2026",
+    "category": "Christmas",
+    "image": "/creative-studio/designs/christmas-cottage-2026.webp"
+  },
+  {
     "name": "Christmas Magic",
     "id": "christmas-magic",
     "category": "Christmas",
     "image": "/freebies/downloads/christmas-magic.png"
+  },
+  {
+    "name": "Christmas Woodland Friends",
+    "id": "christmas-woodland-friends-2026",
+    "category": "Christmas",
+    "image": "/creative-studio/designs/christmas-woodland-friends-2026.webp"
   },
   {
     "name": "Cozy Winter Cottage",
@@ -25,34 +37,22 @@ const designs = [
     "image": "/freebies/downloads/cozy-winter-cottage.png"
   },
   {
+    "name": "New Year's Celebration",
+    "id": "new-years-celebration-2026",
+    "category": "New Year's",
+    "image": "/creative-studio/designs/new-years-celebration-2026.webp"
+  },
+  {
+    "name": "New Year's Eve Fireworks",
+    "id": "new-years-eve-fireworks-2026",
+    "category": "New Year's",
+    "image": "/creative-studio/designs/new-years-eve-fireworks-2026.webp"
+  },
+  {
     "name": "Woodland Fox",
     "id": "woodland-fox",
     "category": "Animals",
     "image": "/freebies/downloads/woodland-fox.png"
-  },
-  {
-    "name": "Cozy Reading Nook",
-    "id": "cozy-reading-nook",
-    "category": "Cozy Moments",
-    "image": "/creative-studio/designs/reading-nook-new.svg"
-  },
-  {
-    "name": "Wildflower Teapot",
-    "id": "wildflower-teapot",
-    "category": "Flowers & Nature",
-    "image": "/creative-studio/designs/wildflower-teapot-new.svg"
-  },
-  {
-    "name": "Seaside Cottage",
-    "id": "seaside-cottage",
-    "category": "Seaside",
-    "image": "/creative-studio/designs/seaside-cottage-new.svg"
-  },
-  {
-    "name": "Mushroom Hollow",
-    "id": "mushroom-hollow",
-    "category": "Woodland",
-    "image": "/creative-studio/designs/mushroom-hollow-new.svg"
   }
 ];
 
@@ -70,7 +70,7 @@ export default function GalleryPage() {
 
       <header className="gallery-heading">
         <h1>Color a Design</h1>
-        <p>Explore eight original coloring designs, from cozy corners and flower gardens to woodland friends and seaside scenes. Pick one to make it your own.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
+        <p>Discover Christmas and New Year’s coloring pages alongside our original favorites. Choose a design to color online, then make it yours.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
         <p>No printing or payment needed to color. Merchandise is optional and priced separately; purchase availability depends on the product.</p>
       </header>
 
