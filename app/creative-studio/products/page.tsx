@@ -5,7 +5,7 @@ import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
 import ProductSelectionOverlay from "./ProductSelectionOverlay";
-import TShirtColorPreview from "./TShirtColorPreview";
+
 
 type Product = {category:string;title:string;images:string[];description:string;options:string[]};
 const products: Product[] = [
@@ -1387,7 +1387,7 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
  const displayPhoto=browsing
    ? {url:images[photo]||null,index:photo,kind:"general" as const}
    : matchedPhoto;
- const photoInfo=isShirt?"Approximate T-shirt color mockup. Open supplier photos below for real product references.":
+ const photoInfo=isShirt?"Genuine supplier T-shirt photo; color may differ from your selected option.":
    browsing?"Additional supplier photo — may depict another option.":
    matchedPhoto.kind==="exact"?"Real supplier photo of the selected shape.":
    matchedPhoto.kind==="cropped"?"Real supplier photo showing only your selected ornament.":
@@ -1419,13 +1419,9 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
    display:"flex",alignItems:"center",justifyContent:"center",
    minHeight:0,minWidth:0,
  }}>
-   {isShirt
-     ? <TShirtColorPreview name={p.title} option={option}/>
-     : <>
-       <SupplierPhotoDisplay photo={displayPhoto}
-         alt={p.title+" — "+option+" — "+photoInfo}/>
-       <ProductSelectionOverlay name={p.title} option={option}/>
-       </>}
+   <SupplierPhotoDisplay photo={displayPhoto}
+     alt={p.title+" — "+option+" — "+photoInfo}/>
+   <ProductSelectionOverlay name={p.title} option={option}/>
  </div>
  {images.length>1 && !isWooden && !isShirt && !(p.category==="Ornaments" && (matchedPhoto.kind==="exact"||matchedPhoto.kind==="cropped")) &&
    p.title!=="Porcelain Square Magnet" && <div style={{display:"flex",justifyContent:"center",gap:12,alignItems:"center",minHeight:32}}>
@@ -1446,7 +1442,7 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
        style={{width:110,height:110,objectFit:"contain",background:"white",
          border:"1px solid #e8dacd",borderRadius:7,flexShrink:0}}/>)}
    </div>
-   <p style={{margin:"4px 0 0"}}>Photographs show supplier examples. The colored shirt above is an approximate preview, not a fabric-color guarantee.</p>
+   <p style={{margin:"4px 0 0"}}>These are genuine supplier photographs, not a digitally colored or illustrated mockup. The selected size and color are stated separately; an exact color photograph may be unavailable.</p>
  </details>}
  <div aria-live="polite" style={{display:"grid",gap:3,fontSize:13,lineHeight:1.45,color:"#604F55"}}>
    <strong style={{color:"#652C46"}}>{isWooden?"1 ornament — selected shape: "+option.split(" / ")[0]:"Selected: "+option}</strong>
