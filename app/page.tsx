@@ -6,9 +6,9 @@ import { supabase } from "../lib/supabase";
 const homeSections = [
   {
     id: "create-for-free",
-    eyebrow: "MAKE ART FOR FREE",
+    eyebrow: "CREATE YOUR OWN ART",
     title: "Creative Studio",
-    description: "Color one of our designs, make something new, or upload your own photo. Create for free before deciding whether to order anything.",
+    description: "Color one of our designs, make something new, or upload your own photo. Explore Creative Studio and make something personal.",
     color: "#EADCE5",
     emoji: "🎨",
     links: [
@@ -24,7 +24,7 @@ const homeSections = [
     color: "#BFD3E3",
     emoji: "🎁",
     links: [
-      {label: "Browse Budget-Friendly Gifts", href: "/creative-studio/products#budget-friendly"},
+      {label: "Browse Budget-Friendly Gifts", href: "/creative-studio/products"},
       {label: "See All Personalized Gifts", href: "/creative-studio/products"},
     ],
   },
@@ -145,10 +145,9 @@ export default function Home() {
       <section className="keepsake-feature" aria-labelledby="keepsake-headline">
         <span className="keepsake-kicker">WELCOME TO NOVÉA ODELIS</span>
         <h1 id="keepsake-headline">Create Something Personal. <em>Keep It Affordable.</em></h1>
-        <p>Color online, make your own art or add a favorite photo. Creativity starts free. Choose a personalized gift or a printable whenever you're ready.</p>
+        <p>Color online, make your own art or add a favorite photo. Choose a personalized gift or a printable whenever you're ready.</p>
         <div className="keepsake-choices">
-          <a href="/creative-studio" className="keepsake-link">Start Creating for Free <span aria-hidden="true">→</span></a>
-          <a href="/creative-studio/products#budget-friendly" className="keepsake-link keepsake-link-outline">Browse Affordable Gifts</a>
+          <a href="/creative-studio" className="keepsake-link">Start Creating <span aria-hidden="true">→</span></a>
         </div>
       </section>
 
