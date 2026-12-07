@@ -8,7 +8,170 @@ import ProductSelectionOverlay from "./ProductSelectionOverlay";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
 
 
-type Product = {category:string;title:string;images:string[];description:string;options:string[]};
+type Product = {category:string;title:string;images:string[];description:string;options:string[];specialty?:boolean;blueprintId?:number};
+// Real supplier catalog styles. These are visible for discovery, but MUST NOT
+// enter Stripe checkout without exact approved variant, shipping and fulfillment.
+const specialtyProducts: Product[] = [
+  {
+    "category": "Ornaments",
+    "title": "Crystal Glass Ornament — Engraved",
+    "description": "Engraved crystal ornament with a frosted finish. For names and simple single-color designs; laser engraving cannot reproduce full-color photographs.",
+    "options": [
+      "Round or heart"
+    ],
+    "images": [
+      "https://images.printify.com/api/catalog/6a05ddcf9d130728a60e32b4?s=520"
+    ],
+    "specialty": true,
+    "blueprintId": 2671
+  },
+  {
+    "category": "Ornaments",
+    "title": "Pewter Snowflake Photo Ornament",
+    "description": "Silver-tone snowflake keepsake with a circular photo insert.",
+    "options": [
+      "Snowflake photo insert"
+    ],
+    "images": [
+      "https://images.printify.com/api/catalog/66f4fb317a0f7a1aac0a3382?s=520"
+    ],
+    "specialty": true,
+    "blueprintId": 530
+  },
+  {
+    "category": "Ornaments",
+    "title": "Classic Christmas Ball Ornament",
+    "description": "Festive ball ornament with a personalized printable area and a hanging ribbon.",
+    "options": [
+      "Christmas ball"
+    ],
+    "images": [
+      "https://images.printify.com/api/catalog/66d707469138a291110a81c2?s=520"
+    ],
+    "specialty": true,
+    "blueprintId": 681
+  },
+  {
+    "category": "Ornaments",
+    "title": "Personalized Sled Ornament",
+    "description": "Little sled ornament with red runners and a personalized central image panel.",
+    "options": [
+      "Sled"
+    ],
+    "images": [
+      "https://images.printify.com/api/catalog/66c461f6c8fe28208306d8d3?s=520"
+    ],
+    "specialty": true,
+    "blueprintId": 1469
+  },
+  {
+    "category": "Ornaments",
+    "title": "Crystal Glass Ornament",
+    "description": "Clear crystal glass ornament with a red ribbon. One-sided UV printing. This provider ships from China.",
+    "options": [
+      "Round",
+      "Heart"
+    ],
+    "images": [
+      "https://images.printify.com/api/catalog/67ff7d001c8e8a65160783b7?s=520"
+    ],
+    "specialty": true,
+    "blueprintId": 1611
+  },
+  {
+    "category": "Ornaments",
+    "title": "Custom Shaped Ornament",
+    "description": "One-sided custom-shaped acrylic ornament with a gold ribbon. This provider ships from China.",
+    "options": [
+      "One size"
+    ],
+    "images": [
+      "https://images.printify.com/api/catalog/672a24e4d01cbc6556097562?s=520"
+    ],
+    "specialty": true,
+    "blueprintId": 1636
+  },
+  {
+    "category": "Ornaments",
+    "title": "Custom Cut Acrylic Ornament",
+    "description": "Clear custom-cut acrylic ornament with a red ribbon and one-sided print visible through the back. The supplier is based in the United States.",
+    "options": [
+      "3″ × 3″"
+    ],
+    "images": [
+      "https://images.printify.com/api/catalog/67067b9bd3b085728a07dc92?s=520"
+    ],
+    "specialty": true,
+    "blueprintId": 1621
+  },
+  {
+    "category": "Mouse Pads",
+    "title": "Gaming Mouse Pad",
+    "description": "Custom gaming mouse pad with black stitched edging and a non-slip backing.",
+    "options": [
+      "9″ × 7″"
+    ],
+    "images": [
+      "https://images.printify.com/api/catalog/66d70177db800a6d3c023d75?s=520"
+    ],
+    "specialty": true,
+    "blueprintId": 663
+  },
+  {
+    "category": "Mouse Pads",
+    "title": "Non-Slip Gaming Mouse Pad",
+    "description": "Personalized mouse pad with a grippy underside and a smooth printable fabric surface.",
+    "options": [
+      "9.5″ × 8″"
+    ],
+    "images": [
+      "https://images.printify.com/api/catalog/66d98fe19f88355afa0d89e2?s=520"
+    ],
+    "specialty": true,
+    "blueprintId": 820
+  },
+  {
+    "category": "Mouse Pads",
+    "title": "Desk Mat",
+    "description": "Larger neoprene desk mat with a non-slip underside. Make personalized artwork that covers a wider work area.",
+    "options": [
+      "18″ × 12″",
+      "22″ × 12″",
+      "32″ × 16″"
+    ],
+    "images": [
+      "https://images.printify.com/api/catalog/66dad443b15b9466730e1f92?s=520"
+    ],
+    "specialty": true,
+    "blueprintId": 488
+  },
+  {
+    "category": "Mouse Pads",
+    "title": "Stitched Edge Desk Mat",
+    "description": "Personalized desk mat with rubber backing, multiple sizes and several stitched-edge finish options.",
+    "options": [
+      "Five supplier sizes"
+    ],
+    "images": [
+      "https://images.printify.com/api/catalog/6a2bc48002dd4b041907b933?s=520"
+    ],
+    "specialty": true,
+    "blueprintId": 10665
+  },
+  {
+    "category": "Mouse Pads",
+    "title": "LED Gaming Mouse Pad",
+    "description": "Extended personalized mouse pad with LED-lit edging, available in multiple sizes. Supplier ships from China.",
+    "options": [
+      "Four supplier sizes"
+    ],
+    "images": [
+      "https://images.printify.com/api/catalog/66d1bbb668d01e40720ffd05?s=520"
+    ],
+    "specialty": true,
+    "blueprintId": 969
+  }
+];
 const products: Product[] = [
   {
     "category": "Coasters",
@@ -1251,7 +1414,7 @@ const unmatchedSupplierTitles = new Set([
   // The second ceramic supplier has an Oval option; the Circle option
   // is redundant alongside the more affordable 4-shape ceramic product.
 ]);
-const publishedProducts = products.filter(p=>!unmatchedSupplierTitles.has(p.title));
+const publishedProducts = products.filter(p=>!unmatchedSupplierTitles.has(p.title)).concat(specialtyProducts);
 const categories = Array.from(new Set(publishedProducts.map(p=>p.category))).sort();
 /** Already-approved styles, made visible individually instead of hidden in dropdowns. */
 const featuredGiftTitles = [
@@ -1520,76 +1683,41 @@ function FeaturedGiftCard({product}:{product:Product}) {
   );
 }
 
-/** Supplier-confirmed ornament styles offered as inquiries until retail registration is complete.
- * Do not add these to variantIds, approved allowlists, or payment flows without an exact SKU audit.
- */
-const additionalOrnaments = [
-  {
-    name:"Crystal Glass Ornament — Laser Engraved",
-    subtitle:"Engraved crystal · Round or heart",
-    description:"Clear faceted crystal with a permanent, frosted engraving. Best for names, dates and simple monochrome artwork—not full-color printing.",
-    photo:"https://images.printify.com/api/catalog/6a05ddcf9d130728a60e32b4?s=520",
 
-    blueprintId:2671
-  },
-  {
-    name:"Pewter Snowflake Photo Ornament",
-    subtitle:"Silver-tone snowflake · Photo insert",
-    description:"A distinctive snowflake shape with a circular print area. Personalize with a photo, name or holiday artwork.",
-    photo:"https://images.printify.com/api/catalog/66f4fb317a0f7a1aac0a3382?s=520",
 
-    blueprintId:530
-  },
-  {
-    name:"Classic Christmas Ball Ornament",
-    subtitle:"Glossy ceramic · Gold ribbon",
-    description:"A traditional Christmas ball with a personalized printed insert and festive detail on the back.",
-    photo:"https://images.printify.com/api/catalog/66d707469138a291110a81c2?s=520",
 
-    blueprintId:681
-  },
-  {
-    name:"Personalized Christmas Sled Ornament",
-    subtitle:"Wood-look sled · Red runners",
-    description:"A little sled with red metal runners, a custom printed panel and a twine hanger. A memorable family gift.",
-    photo:"https://images.printify.com/api/catalog/66c461f6c8fe28208306d8d3?s=520",
-
-    blueprintId:1469
-  }
-] as const;
-
-function OrnamentsSection() {
-  return <section className="ornament-requests" aria-labelledby="ornament-collection-title">
-    <p className="ornament-requests-eyebrow">MORE PERSONALIZED ORNAMENTS</p>
-    <h2 id="ornament-collection-title">Explore Four Additional Ornament Styles</h2>
-    <p className="ornament-requests-intro">
-      In addition to our configured ornaments above, we're preparing these specialty styles.
-      Their current personalization options and pricing must be verified before online
-      checkout can open. You can ask NOVÉA about any style directly.
-    </p>
-    <div className="ornament-request-grid">
-      {additionalOrnaments.map(item => (
-        <article key={item.blueprintId} className="ornament-request-card">
-          <div className="ornament-request-photo">
-            <img src={item.photo} alt={item.name+" — sample product without custom artwork"} loading="lazy" />
-          </div>
-          <span className="ornament-request-label">{item.subtitle}</span>
-          <h3>{item.name}</h3>
-          <p>{item.description}</p>
-          <p className="ornament-request-notice">Price and customization options pending supplier verification.</p>
-          <a className="ornament-request-contact"
-             href={"mailto:noveaprintables@gmail.com?subject="+encodeURIComponent("NOVÉA ornament inquiry: "+item.name)
-               +"&body="+encodeURIComponent("Hello NOVÉA, I'm interested in the "+item.name+". Please let me know the available personalization options, price and US shipping.")}>
-            Ask NOVÉA About This Ornament
-          </a>
-        </article>
-      ))}
+function SpecialtyProductCard({product:p}:{product:Product}){
+  const [photoFailed,setPhotoFailed]=useState(false);
+  const subject=encodeURIComponent("NOVÉA product request: "+p.title);
+  const body=encodeURIComponent("Hello NOVÉA, I would like to personalize the "+p.title+
+    ". Please confirm available product options, the full US price including basic delivery, and how to order.");
+  return <article className="novea-specialty-card">
+    <div className="novea-specialty-image">
+      {photoFailed
+        ? <span role="img" aria-label={p.category} className="novea-specialty-placeholder">{p.category==="Ornaments"?"🎄":"🖱️"}</span>
+        : <img src={p.images[0]} alt={p.title+" supplier sample, without custom artwork"}
+            loading="lazy" onError={()=>setPhotoFailed(true)}/>}
     </div>
-  </section>;
+    <h3>{p.title}</h3>
+    <p className="novea-specialty-option">{p.options.join(" · ")}</p>
+    <p>{p.description}</p>
+    <div className="novea-specialty-bottom">
+      <p className="novea-specialty-price">Price to be confirmed with basic US shipping included</p>
+      <p className="novea-specialty-status">Personalized checkout pending exact supplier and printing verification.</p>
+      <a className="novea-specialty-contact"
+        href={"mailto:noveaprintables@gmail.com?subject="+subject+"&body="+body}>
+        Ask to Order This Style
+      </a>
+      <a className="novea-specialty-design" href="/creative-studio/editor">
+        Create & Save Your Artwork
+      </a>
+    </div>
+  </article>;
 }
 
 const categorySequence = ["Coasters","Keychains","Magnets","Mouse Pads","Ornaments","Puzzles","Stickers","Tote Bags","T-Shirts"];
 const PRODUCTS_PER_PAGE = 6;
+const COLLECTION_PER_PAGE = 18;
 
 export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
@@ -1603,10 +1731,11 @@ export default function KeepsakeProducts() {
  const filteredProducts=category==="All"
    ?sortedProducts
    :sortedProducts.filter(p=>p.category===category);
- const totalPages=Math.max(1,Math.ceil(filteredProducts.length/PRODUCTS_PER_PAGE));
+ const perPage=category==="Ornaments"||category==="Mouse Pads"?COLLECTION_PER_PAGE:PRODUCTS_PER_PAGE;
+ const totalPages=Math.max(1,Math.ceil(filteredProducts.length/perPage));
  const currentPage=Math.min(Math.max(1,page),totalPages);
- const first=(currentPage-1)*PRODUCTS_PER_PAGE;
- const pageProducts=filteredProducts.slice(first,first+PRODUCTS_PER_PAGE);
+ const first=(currentPage-1)*perPage;
+ const pageProducts=filteredProducts.slice(first,first+perPage);
  const pages=Array.from({length:totalPages},(_,i)=>i+1);
  const firstShown=filteredProducts.length?first+1:0;
  const lastShown=Math.min(first+PRODUCTS_PER_PAGE,filteredProducts.length);
@@ -1660,7 +1789,7 @@ export default function KeepsakeProducts() {
        onClick={()=>navigate("All",1)}>All products ({publishedProducts.length})</button>
      {organizedCategories.map(c=><button type="button" aria-pressed={category===c} className={category===c?"selected":""} key={c}
        onClick={()=>navigate(c,1)}>
-       {c} <small>({publishedProducts.filter(p=>p.category===c).length}{c==="Ornaments"?" + 4 specialty":""})</small>
+       {c} <small>({publishedProducts.filter(p=>p.category===c).length})</small>
      </button>)}
    </nav>
    <section id="product-results" className="novea-category" aria-label={category==="All"?"All personalized products":category}>
@@ -1676,7 +1805,7 @@ export default function KeepsakeProducts() {
      <div className="novea-product-grid">
        {pageProducts.map(p=><div className="novea-product-slot" key={p.title}>
          {category==="All"&&<span className="novea-product-category">{p.category}</span>}
-         <ProductCard product={p} stylePicker={null}/>
+         {p.specialty?<SpecialtyProductCard product={p}/>:<ProductCard product={p} stylePicker={null}/>}
        </div>)}
      </div>
      {totalPages>1&&<nav className="novea-pagination" aria-label="Product pages">
@@ -1689,7 +1818,6 @@ export default function KeepsakeProducts() {
          onClick={()=>navigate(category,currentPage+1)}>Next →</button>
      </nav>}
    </section>
-   {(category==="Ornaments"||category==="All")&&<OrnamentsSection/>}
    <p className="novea-note">Product photos are supplier examples and may not show the exact color, size or shape selected. Basic US shipping is included in verified merchandise prices. Faster delivery may be available for an additional charge at checkout. Taxes and final prices are confirmed before payment. Only eligible variants can be ordered.</p>
    <footer className="novea-footer">Questions? <a href="mailto:noveaprintables@gmail.com">Contact NOVÉA ODELIS</a></footer>
    <style>{`
@@ -1728,22 +1856,21 @@ export default function KeepsakeProducts() {
       .novea-pagination button.active{background:#652c46;color:white;border-color:#652c46}
       .novea-pagination button:disabled{opacity:.42;cursor:not-allowed}
       #product-results{scroll-margin-top:18px}
-      .ornament-requests{margin:18px 0 38px;padding:24px;background:#fcf7f1;border:1px solid #eadbc8;border-radius:18px}
-      .ornament-requests-eyebrow{font-size:12px;font-weight:800;letter-spacing:.1em;color:#80546b;margin:0 0 5px}
-      .ornament-requests h2{font:normal clamp(24px,3vw,32px) Georgia,serif;color:#652c46;margin:0 0 8px}
-      .ornament-requests-intro{max-width:790px;font-size:14px;line-height:1.6;color:#604f55;margin:0 0 18px}
-      .ornament-request-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-      .ornament-request-card{background:#fff;min-width:0;border:1px solid #eadbc8;border-radius:13px;padding:14px;display:flex;flex-direction:column;gap:9px}
-      .ornament-request-photo{height:172px;display:grid;place-items:center;overflow:hidden;background:#faf8f5;border-radius:9px}
-      .ornament-request-photo img{width:100%;height:100%;object-fit:contain}
-      .ornament-request-label{font-size:12px;font-weight:700;color:#80546b}
-      .ornament-request-card h3{font-size:18px;line-height:1.3;color:#652c46;margin:0}
-      .ornament-request-card p{font-size:13px;line-height:1.55;color:#604f55;margin:0}
-      .ornament-request-card .ornament-request-notice{font-size:12px;font-weight:650}
-      .ornament-request-contact{display:block;text-align:center;text-decoration:none;background:#652c46;color:white;border-radius:9px;padding:11px 9px;font-size:13px;font-weight:700;margin-top:auto}
-      .ornament-request-contact:hover{background:#854260}
-      @media(max-width:950px){.ornament-request-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-      @media(max-width:580px){.ornament-request-grid{grid-template-columns:1fr}.ornament-requests{padding:16px}}
+
+      .novea-specialty-card{background:white;border:1px solid #ded8d1;border-radius:16px;padding:18px;width:100%;min-width:0;flex:1;display:flex;flex-direction:column;gap:11px}
+      .novea-specialty-image{height:280px;width:100%;min-height:0;display:grid;place-items:center;overflow:hidden;background:#f5f2ee;border-radius:10px}
+      .novea-specialty-image img{width:100%;height:100%;object-fit:contain}
+      .novea-specialty-placeholder{font-size:64px}
+      .novea-specialty-card h3{font-size:20px;line-height:1.3;color:#652c46;margin:0}
+      .novea-specialty-card p{font-size:14px;color:#604f55;line-height:1.5;margin:0}
+      .novea-specialty-card .novea-specialty-option{font-weight:700;color:#652c46}
+      .novea-specialty-bottom{display:flex;flex-direction:column;gap:11px;margin-top:auto}
+      .novea-specialty-card .novea-specialty-price{font-weight:700;font-size:16px;color:#652c46}
+      .novea-specialty-card .novea-specialty-status{font-size:12px}
+      .novea-specialty-contact{display:block;padding:12px;text-align:center;font-size:14px;font-weight:700;color:white;text-decoration:none;background:#652c46;border-radius:8px}
+      .novea-specialty-contact:hover{background:#854260;color:white}
+      .novea-specialty-design{display:block;text-align:center;padding:9px;color:#652c46;border:1px solid #ba95a6;border-radius:8px;text-decoration:none;font-weight:700;font-size:13px}
+      .novea-specialty-design:hover{background:#f5ede3}
       .novea-note{font-size:13px;line-height:1.55;color:#604f55}
       .novea-footer{text-align:center;border-top:1px solid #e8dac6;padding:22px;font-size:14px}
       .novea-footer a{color:#652c46}
