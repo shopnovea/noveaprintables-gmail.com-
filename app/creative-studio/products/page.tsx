@@ -1343,7 +1343,7 @@ function VariantSelectors({product:p,option,onChange}:{product:Product;option:st
  const candidates=p.options.filter(v=>keys.slice(0,index).every(k=>optionFields(p,v)[k]===fields[k]));
  const choices=Array.from(new Set(candidates.map(v=>optionFields(p,v)[key]))).filter(Boolean)
     .sort((a,b)=>compareOptionField(key,a,b));
- return choices.length>1?<label key={key} style={{fontSize:16,fontWeight:600}}>{key}<select value={fields[key]} onChange={e=>{const matches=candidates.filter(v=>optionFields(p,v)[key]===e.target.value);const best=matches.find(v=>keys.slice(index+1).every(k=>optionFields(p,v)[k]===fields[k]))||matches[0];if(best)onChange(best);}} style={{display:"block",width:"100%",marginTop:4,fontSize:16,padding:10,border:"1px solid #bbb",borderRadius:8,background:"white",color:"#333"}}>{choices.map(v=><option key={v} value={v}>{v}</option>)}</select></label>:<p key={key} style={{margin:0,fontSize:16}}><strong>{key}:</strong> {fields[key]}</p>;
+ return choices.length>1?<label key={key} style={{fontSize:16,fontWeight:600}}>{key}<select value={fields[key]} onChange={e=>{const matches=candidates.filter(v=>optionFields(p,v)[key]===e.target.value);const best=matches.find(v=>keys.slice(index+1).every(k=>optionFields(p,v)[k]===fields[k]))||matches[0];if(best)onChange(best);}} style={{display:"block",width:"100%",marginTop:4,fontSize:16,padding:10,border:"1px solid #bbb",borderRadius:8,background:"white",color:"#333"}}>{choices.map(v=><option key={v} value={v}>{v}</option>)}</select></label>:<p key={key} style={{margin:0,fontSize:16}}><strong>{key}:</strong> {key==="Size"&&p.title==="Medium Cotton Canvas Tote"?"Medium":key==="Size"&&p.title==="Large Cotton Canvas Tote"?"Large":fields[key]}</p>;
  })}</div>;
 }
 function priceLabel(cents:number) { return new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"}).format(cents/100); }
@@ -1486,7 +1486,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
    <div className="novea-product-details-panel">
      <p className="novea-product-summary">{info?.summary??p.description}</p>
      {info?.material&&<p><strong>Material:</strong> {info.material}</p>}
-     <p><strong>Selected size/style:</strong> {option}</p>
+     <p><strong>Selected size/style:</strong> {p.title==="Medium Cotton Canvas Tote"?option.replace(/^One size/,"Medium"):p.title==="Large Cotton Canvas Tote"?option.replace(/^One size/,"Large"):option}</p>
      <p><strong>What's included:</strong> {includedProduct(p.title,option)}</p>
      {info?.features&&<ul>{info.features.map(feature=><li key={feature}>{feature}</li>)}</ul>}
      <p><strong>Personalize it:</strong> Add your own photo, artwork, or text in the design editor, then review your finished design.</p>
