@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { roundMerchTotalTo99 } from "../../../lib/merch-pricing";
 import { createClient } from "@supabase/supabase-js";
 import { getApprovedMerchCatalog } from "../../../lib/keepsake-approved-merch";
 import { getFulfillmentMode, getKeepsakeMode, KEEPSAKE_PRODUCTS } from "../../../lib/keepsake-config";
@@ -61,13 +62,13 @@ export async function GET(request: Request) {
       const verified = await verifyAdditionalSupplierSku(extra);
       return NextResponse.json({
         available:true,variantId,
-        itemPriceCents:verified.itemPriceCents+verified.estimatedShippingCents,
+        itemPriceCents:roundMerchTotalTo99(verified.itemPriceCents,verified.estimatedShippingCents),
         includedBasicUSShipping:true,shippingMethod:verified.shippingMethod,
       },{headers});
     }
     return NextResponse.json({
       available: true, variantId,
-      itemPriceCents: matches[0].itemPriceCents+matches[0].estimatedShippingCents,
+      itemPriceCents: roundMerchTotalTo99(matches[0].itemPriceCents,matches[0].estimatedShippingCents),
       includedBasicUSShipping:true,shippingMethod:matches[0].shippingMethod,
     }, { headers });
   } catch (error) {

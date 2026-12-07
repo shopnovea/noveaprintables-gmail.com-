@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { roundMerchTotalTo99 } from "../../../lib/merch-pricing";
 import { getPrintifyConfig } from "../../../lib/printify";
 import { KEEPSAKE_CHECKOUT_CANDIDATES } from "../../../lib/keepsake-checkout-candidates";
 import { KEEPSAKE_PROPOSED_RETAIL } from "../../../lib/keepsake-proposed-retail";
@@ -102,9 +103,9 @@ export async function GET(request:Request) {
     if(!quote)throw new Error("No US rate is available for this option.");
     return NextResponse.json({
       productName:selected.title,variantId:id,variantOption:selected.option,
-      itemPriceCents:selected.priceCents+quote.amount,
+      itemPriceCents:roundMerchTotalTo99(selected.priceCents,quote.amount),
       estimatedShippingCents:0,
-      estimatedTotalCents:selected.priceCents+quote.amount,
+      estimatedTotalCents:roundMerchTotalTo99(selected.priceCents,quote.amount),
       includedBasicUSShipping:true,
       includedSupplierShippingCents:quote.amount,
       shippingMethod:quote.method,

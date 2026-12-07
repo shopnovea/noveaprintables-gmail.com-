@@ -420,6 +420,7 @@ export default function MyOrders() {
 
                   const shipping =
                     Number(order.shipping_amount || 0);
+                  const basicIncluded=order.product_name?.endsWith(" · Basic US shipping included")===true;
 
                   return (
 
@@ -477,7 +478,7 @@ export default function MyOrders() {
                         <div className="product-details">
 
                           <h3>
-                            {order.product_name ||
+                            {order.product_name?.replace(" · Basic US shipping included","") ||
                               "NOVÉA Product"}
                           </h3>
 
@@ -488,34 +489,25 @@ export default function MyOrders() {
                         </div>
 
                         <strong>
-                          {money(subtotal)}
+                          {money(basicIncluded ? subtotal+shipping : subtotal)}
                         </strong>
 
                       </div>
 
                       <div className="price-summary">
-
-                        <div>
-                          <span>Subtotal</span>
-                          <span>{money(subtotal)}</span>
-                        </div>
-
-                        <div>
-                          <span>Shipping</span>
-                          <span>
-                            {shipping === 0
-                              ? "Free"
-                              : money(shipping)}
-                          </span>
-                        </div>
-
+                        {basicIncluded ? <>
+                          <div><span>Merchandise with basic US shipping</span>
+                            <span>{money(subtotal+shipping)}</span></div>
+                          <div><span>Basic US shipping</span><span>Included</span></div>
+                          <p className="order-date">If faster delivery was selected, its charge is part of the final total shown here.</p>
+                        </> : <>
+                          <div><span>Subtotal</span><span>{money(subtotal)}</span></div>
+                          <div><span>Shipping</span><span>{shipping===0?"Free":money(shipping)}</span></div>
+                        </>}
                         <div className="total">
-                          <strong>Order subtotal + shipping</strong>
-                          <strong>
-                            {money(subtotal + shipping)}
-                          </strong>
+                          <strong>Order total before tax</strong>
+                          <strong>{money(subtotal+shipping)}</strong>
                         </div>
-
                       </div>
 
                       <div className="shipping-box">

@@ -8,6 +8,7 @@ import { additionalApprovedVariant, additionalMinimumPrice, verifyAdditionalSupp
 import { verifyCurrentSupplierSku } from "../../../lib/merch-supplier-verification";
 import { getFulfillmentMode, getKeepsakeMode, getKeepsakeStripeKey } from "../../../lib/keepsake-config";
 import { includedUSShippingTiers } from "../../../lib/merch-shipping-included";
+import { roundMerchTotalTo99 } from "../../../lib/merch-pricing";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -120,10 +121,11 @@ export async function POST(request: Request) {
     // increase over the former item + basic shipping total.
     const subtotal = sku.itemPriceCents;
     const includedShipping = sku.estimatedShippingCents;
-    const displayPrice = subtotal + includedShipping;
+    const displayPrice = roundMerchTotalTo99(subtotal,includedShipping);
+    const roundingCents=displayPrice-subtotal-includedShipping;
     const total = displayPrice;
     const fee = Math.ceil(total * 0.029) + 30;
-    if (subtotal - sku.productionCostCents - fee < 500)
+    if (subtotal + roundingCents - sku.productionCostCents - fee < 500)
       return json({ error: "Supplier pricing requires review." }, 409);
     if (!extra) {
       try {
@@ -164,7 +166,9 @@ export async function POST(request: Request) {
       // all-in item amount and selected upgrade are independently verified.
       price_cents: String(subtotal), supplier_cost_cents: String(sku.productionCostCents),
       shipping_cents: String(includedShipping), shipping_method: sku.shippingMethod,
-      shipping_policy: "included-basic-v1",
+      shipping_policy: "included-basic-99-v1",
+      rounding_cents: String(roundingCents),
+      checkout_display_price_cents: String(displayPrice),
       included_shipping_cents: String(includedShipping),
       delivery_tiers: JSON.stringify(deliveryTiers),
       quantity: "1", currency: "usd"
@@ -181,7 +185,7 @@ export async function POST(request: Request) {
       metadata, payment_intent_data: { metadata },
       success_url: testMode ? "https://noveaodelis.com/admin?merch_test_session={CHECKOUT_SESSION_ID}" : "https://noveaodelis.com/my-orders?checkout=success&session_id={CHECKOUT_SESSION_ID}",
       cancel_url: "https://noveaodelis.com/creative-studio/products/editor?variant=" + variantId + (testMode ? "&checkout=test_cancelled" : "&checkout=cancelled")
-    }, { idempotencyKey: (testMode ? "merch-test-" : "merch-live-") + user.id + "-" + body.artworkId + "-" + variantId + "-included-basic-v1" });
+    }, { idempotencyKey: (testMode ? "merch-test-" : "merch-live-") + user.id + "-" + body.artworkId + "-" + variantId + "-included-basic-99-v1" });
     if (!session.url) return json({ error: "Unable to start payment." }, 503);
     return json({ success: true, url: session.url, testMode,
       orderMode: testMode ? "test" : "live", artworkId: body.artworkId });

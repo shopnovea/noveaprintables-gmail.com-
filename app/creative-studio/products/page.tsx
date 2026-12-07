@@ -5,6 +5,7 @@ import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
 import ProductSelectionOverlay from "./ProductSelectionOverlay";
+import { roundMerchTotalTo99 } from "../../../lib/merch-pricing";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
 
 
@@ -1402,7 +1403,7 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
  const [confirmedPrice,setConfirmedPrice]=useState<{id:number;price:number}|null>(null);
  const displayedPrice=confirmedPrice?.id===Number(selectedVariantId)
    ? confirmedPrice.price
-   : price!==null&&shippingReference!==undefined?price+shippingReference:price;
+   : price!==null&&shippingReference!==undefined?roundMerchTotalTo99(price,shippingReference):price;
  useEffect(()=>{
    let active=true;
    setCanOrder(false);

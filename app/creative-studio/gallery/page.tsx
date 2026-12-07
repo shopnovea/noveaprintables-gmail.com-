@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { newerGalleryDesignIds, softEdgeDesignIds } from "../../../lib/gallery-image-framing";
 
 export const metadata = {
   title: "Color a Design | NOVÉA Creative Studio",
@@ -153,11 +154,11 @@ export default function GalleryPage() {
             href={`/creative-studio/editor?design=${design.id}`}
             className="design-card"
           >
-            <img
-              src={design.image}
-              alt={design.name}
-              loading="lazy"
-            />
+<div className={"design-art-frame"+
+              (newerGalleryDesignIds.has(design.id)?" framed":"")+
+              (softEdgeDesignIds.has(design.id)?" soft-edge":"")}>
+              <img src={design.image} alt={design.name} loading="lazy"/>
+            </div>
             <span className="design-category">{design.category}</span><h2>{design.name}</h2>
             <span className="color-button">Start Coloring</span>
           </Link>
@@ -231,11 +232,22 @@ export default function GalleryPage() {
           box-shadow: 0 5px 18px #652C4622;
         }
 
-        .design-card img {
-          width: 100%;
-          aspect-ratio: 3 / 4;
-          object-fit: contain;
-          background: white;
+        .design-art-frame{
+          position:relative;width:100%;aspect-ratio:3 / 4;
+          overflow:hidden;background:#fff;
+          display:grid;place-items:center;
+        }
+        .design-art-frame img{
+          display:block;width:100%;height:100%;
+          object-fit:contain;background:#fff;
+        }
+        .design-art-frame.framed{padding:8px;box-sizing:border-box}
+        .design-art-frame.soft-edge::after{
+          content:"";position:absolute;inset:8px;
+          pointer-events:none;
+          background:
+            linear-gradient(to right,#fff 0%,transparent 4%,transparent 96%,#fff 100%),
+            linear-gradient(to bottom,#fff 0%,transparent 4%,transparent 96%,#fff 100%);
         }
 
         .design-category { display: inline-block; padding: 5px 10px; margin-top: 12px; background: #F5EDE3; border-radius: 99px; font-size: 12px; color: #652C46; font-weight: 700; }

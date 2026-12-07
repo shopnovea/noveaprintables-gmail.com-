@@ -7,6 +7,7 @@ import { getApprovedMerchSku,getApprovedMerchCatalog } from "./keepsake-approved
 import { paidAdditionalSku, additionalMinimumPrice } from "./additional-approved-merch";
 import { getKeepsakeProduct } from "./keepsake-config";
 import { notifyPartiesOfNewOrder } from "./owner-order-alert";
+import { roundMerchTotalTo99 } from "./merch-pricing";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function reply(data:object,status=200){return NextResponse.json(data,{status,headers:{"Cache-Control":"no-store"}});}
@@ -36,8 +37,15 @@ export async function recordPaidMerchandise(
   return reply({error:"Live payment confirmation incomplete."},409);
  const pmeta=payment.metadata??{};
  const baseShipping=Number(meta.shipping_cents),production=Number(meta.supplier_cost_cents);
- const included=meta.shipping_policy==="included-basic-v1";
+ const rounded99=meta.shipping_policy==="included-basic-99-v1";
+ const included=meta.shipping_policy==="included-basic-v1"||rounded99;
  const productPrice=sku.itemPriceCents;
+ const verifiedTotal=rounded99?roundMerchTotalTo99(productPrice,sku.estimatedShippingCents)
+   :productPrice+sku.estimatedShippingCents;
+ const roundingCents=verifiedTotal-productPrice-sku.estimatedShippingCents;
+ if(rounded99&&(meta.rounding_cents!==String(roundingCents)||
+   meta.checkout_display_price_cents!==String(verifiedTotal)))
+   return reply({error:"Rounded merchandise price does not match checkout."},409);
  let shippingCents=baseShipping;
  let chargedShipping=baseShipping;
  let selectedPrintifyMethod:number|null=null;
@@ -80,7 +88,7 @@ export async function recordPaidMerchandise(
  } else if(meta.shipping_policy){
    return reply({error:"Unknown shipping policy."},409);
  }
- const expectedTotal=productPrice+shippingCents;
+ const expectedTotal=productPrice+shippingCents+roundingCents;
  const fee=Math.ceil(expectedTotal*0.029)+30;
  if(meta.product!==productType||meta.merch_title!==sku.title||
     meta.blueprint_id!==String(sku.blueprintId)||meta.provider_id!==String(sku.providerId)||
@@ -94,7 +102,7 @@ export async function recordPaidMerchandise(
     !Number.isSafeInteger(shippingCents)||shippingCents<0||shippingCents>10000||
     !Number.isSafeInteger(production)||production!==sku.productionCostCents||
     baseShipping!==sku.estimatedShippingCents||
-    productPrice-production-fee<500||session.amount_total!==expectedTotal||
+    productPrice+roundingCents-production-fee<500||session.amount_total!==expectedTotal||
     payment.amount_received!==expectedTotal||session.currency!=="usd"||payment.currency!=="usd"||
     session.shipping_cost?.amount_total!==chargedShipping ||
     !Object.entries(meta).every(([k,v])=>pmeta[k]===v))
@@ -179,8 +187,12 @@ export async function recordPaidMerchandise(
   return reply({error:"Complete US shipping information is required."},503);
  const order={
   buyer_id:buyer,seller_id:mouse.seller_id,product_id:products[0].id,
-  product_name:config.name,product_type:productType,quantity:1,
-  item_price:productPrice/100,shipping_amount:shippingCents/100,
+  product_name:rounded99?config.name+" · Basic US shipping included":config.name,
+  product_type:productType,quantity:1,
+  // Retain the approved base item price for existing database and
+  // fulfillment validations. The internal shipping allocation includes
+  // the rounding increment; Stripe charges $0 for basic delivery.
+  item_price:productPrice/100,shipping_amount:(shippingCents+roundingCents)/100,
   stripe_session_id:session.id,stripe_payment_intent_id:payment.id,
   artwork_path:path,design_approved_at:meta.design_approved_at,
   approved_artwork_hash:meta.approved_artwork_hash,approval_version:"1",
