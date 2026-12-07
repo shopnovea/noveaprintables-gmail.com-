@@ -1607,7 +1607,7 @@ export default function KeepsakeProducts() {
    {category!=="All" && <button className="novea-all" onClick={()=>selectCategory("All")} type="button">← Back to all product categories</button>}
    <p className="novea-note">Product photos are supplier examples and may not show the exact color, size or shape you selected. Check your selected options before opening the editor. Shipping and final price are verified before payment. Only eligible variants can be ordered.</p>
    <footer className="novea-footer">Questions? <a href="mailto:noveaprintables@gmail.com">Contact NOVÉA ODELIS</a></footer>
-   <style>{'
+   <style>{`
       .novea-shop{max-width:1200px;margin:auto;padding:25px 18px 60px;color:#393531}
       .novea-shop *{box-sizing:border-box}
       .novea-back{color:#652c46;text-decoration:underline;font-size:14px}
@@ -1620,7 +1620,7 @@ export default function KeepsakeProducts() {
       .novea-instructions span{display:flex;align-items:center;gap:8px;padding:5px 12px;font-size:14px}
       .novea-instructions b{width:25px;height:25px;border-radius:50%;background:#eadce5;color:#652c46;display:grid;place-items:center}
       .novea-category-nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;scroll-margin-top:20px;margin:0 0 27px}
-      .novea-category-nav button{font:600 14px inherit;border:1px solid #bda8b0;border-radius:25px;background:white;color:#652c46;padding:11px 15px;min-height:44px;cursor:pointer}
+      .novea-category-nav button{font-size:14px;font-weight:600;border:1px solid #bda8b0;border-radius:25px;background:white;color:#652c46;padding:11px 15px;min-height:44px;cursor:pointer}
       .novea-category-nav button.selected{background:#652c46;color:white;border-color:#652c46}
       .novea-category-nav small{font-size:12px;opacity:.8}
       .novea-budget{scroll-margin-top:18px;background:#fcf5eb;border:1px solid #e8dac6;border-radius:15px;padding:20px 22px;margin:0 0 38px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
@@ -1638,6 +1638,6 @@ export default function KeepsakeProducts() {
       .novea-footer a{color:#652c46}
       @media(max-width:950px){.novea-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
       @media(max-width:580px){.novea-product-grid{grid-template-columns:1fr}.novea-hero{padding:25px 14px}.novea-instructions{flex-direction:column;align-items:center}.novea-budget{padding:17px}}
-   '}</style>
+   `}</style>
  </main>;
 }
