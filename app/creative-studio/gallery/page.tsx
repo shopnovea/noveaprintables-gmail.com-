@@ -29,8 +29,31 @@ const designs = [
     "id": "woodland-fox",
     "category": "Animals",
     "image": "/freebies/downloads/woodland-fox.png"
+  },
+  {
+    "name": "Cozy Reading Nook",
+    "id": "cozy-reading-nook",
+    "category": "Cozy Moments",
+    "image": "/creative-studio/designs/reading-nook-new.svg"
+  },
+  {
+    "name": "Wildflower Teapot",
+    "id": "wildflower-teapot",
+    "category": "Flowers & Nature",
+    "image": "/creative-studio/designs/wildflower-teapot-new.svg"
+  },
+  {
+    "name": "Seaside Cottage",
+    "id": "seaside-cottage",
+    "category": "Seaside",
+    "image": "/creative-studio/designs/seaside-cottage-new.svg"
+  },
+  {
+    "name": "Mushroom Hollow",
+    "id": "mushroom-hollow",
+    "category": "Woodland",
+    "image": "/creative-studio/designs/mushroom-hollow-new.svg"
   }
-
 ];
 
 export default function GalleryPage() {
@@ -47,7 +70,7 @@ export default function GalleryPage() {
 
       <header className="gallery-heading">
         <h1>Color a Design</h1>
-        <p>Choose a design to color online: Butterfly Garden, Christmas Magic, Cozy Winter Cottage, or Woodland Fox.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
+        <p>Explore eight original coloring designs, from cozy corners and flower gardens to woodland friends and seaside scenes. Pick one to make it your own.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
         <p>No printing or payment needed to color. Merchandise is optional and priced separately; purchase availability depends on the product.</p>
       </header>
 
