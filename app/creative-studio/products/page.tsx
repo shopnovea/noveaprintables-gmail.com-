@@ -1454,7 +1454,8 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
          variantId={selectedVariantId} fallbackPhoto={displayPhoto.url}/>
      : <>
          <SupplierPhotoDisplay photo={displayPhoto}
-           alt={p.title+" — "+option+" — "+photoInfo}/>
+           alt={p.title+" — "+option+" — "+photoInfo}
+           imageZoom={p.title==="Large Cotton Canvas Tote" ? 1.42 : 1}/>
          <ProductSelectionOverlay name={p.title} option={option}/>
        </>}
  </div>
