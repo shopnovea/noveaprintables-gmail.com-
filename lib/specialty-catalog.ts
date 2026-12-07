@@ -200,7 +200,7 @@ export const SPECIALTY_CATALOG: SpecialtyCatalogProduct[] = [
     ],
     "specialty": true,
     "blueprintId": 969
-  }
+  },
   {
     "category": "Ornaments",
     "title": "Two-Sided Ceramic Ornament",
