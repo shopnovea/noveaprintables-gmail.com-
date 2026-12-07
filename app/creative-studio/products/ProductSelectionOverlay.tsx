@@ -29,7 +29,7 @@ export default function ProductSelectionOverlay({name,option}:{
     +(parseInt(rgb[1].slice(4,6),16)*0.0722)):210;
   // Darker colors need additional shading on the garment, not only a hue
   // blend (which preserves the lightness of a white supplier sample).
-  const shadeOpacity=lum<105?.86:lum<155?.66:lum<200?.32:0;
+  const shadeOpacity = lum < 105 ? 0.86 : lum < 155 ? 0.66 : lum < 200 ? 0.32 : 0;
   const heading=isPuzzle?option:isMouse?"9″ × 8″ rectangle":isShirt?"Size "+size:"";
 
   return <>
