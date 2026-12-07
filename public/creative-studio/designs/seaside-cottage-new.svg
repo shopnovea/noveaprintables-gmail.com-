@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1040" viewBox="0 0 800 1040">
+<title>Seaside Cottage — original NOVÉA coloring page</title><rect width="800" height="1040" fill="white"/>
+<g fill="none" stroke="#242424" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
+<!-- Floating summer clouds and a warm open sky -->
+<path d="M86 220Q75 192 101 183Q109 154 139 162Q154 139 181 153Q198 162 201 180Q231 180 227 205Q223 220 204 221Z" fill="white"/>
+<path d="M557 205Q543 174 570 167Q581 137 608 152Q629 132 654 151Q670 160 671 175Q699 175 701 199Q696 210 676 211Z" fill="white"/>
+<circle cx="399" cy="157" r="42"/>
+<path d="M398 101V91M398 223V234M344 157H331M453 157H467M361 121L350 111M437 120L447 109"/>
+<path d="M76 315Q166 281 249 314Q329 286 408 308Q523 272 620 311Q675 298 723 310"/>
+<path d="M76 345Q200 322 322 351Q452 326 524 347Q615 330 724 354"/>
+<!-- A tiny sailboat visible beyond the cottage -->
+<path d="M112 329V263M109 270L82 316H110Z" fill="white"/>
+<path d="M119 267L154 315H119Z" fill="white"/>
+<path d="M78 326H160Q150 348 91 347Z" fill="white"/>
+<path d="M85 356Q129 363 179 356M97 371Q130 377 167 370"/>
+<!-- Cottage with gently curved roof -->
+<path d="M183 494Q257 400 364 371Q461 333 551 397Q612 437 640 493L611 511Q555 451 459 438Q364 419 264 477L210 516Z" fill="white"/>
+<path d="M236 474Q358 375 465 404Q552 420 604 479"/>
+<path d="M277 441Q292 427 309 425M333 407Q354 393 370 394M390 385Q409 378 427 383M451 389Q472 393 488 401M506 414Q526 422 543 435"/>
+<path d="M229 490Q216 631 223 758L605 758Q609 619 596 486" fill="white"/>
+<path d="M249 510Q241 623 245 739M579 512Q593 632 580 739"/>
+<!-- Brick chimney -->
+<path d="M489 365L492 315H545L543 391" fill="white"/>
+<path d="M491 318H550M491 343H545"/>
+<!-- Welcoming arched door -->
+<path d="M342 759V623Q344 565 400 564Q459 562 463 621V760Z" fill="white"/>
+<path d="M360 754V624Q366 588 401 584Q438 591 444 625V754"/>
+<circle cx="424" cy="688" r="7"/>
+<path d="M342 623Q402 612 463 624"/>
+<path d="M351 757H459"/>
+<!-- Casement windows -->
+<path d="M252 652V568Q252 540 280 535H310Q338 537 338 568V655Z" fill="white"/>
+<path d="M269 549H323V642H269ZM296 549V642M269 595H323"/>
+<path d="M470 652V570Q470 540 499 535H534Q564 538 564 569V652Z" fill="white"/>
+<path d="M486 551H549V641H486ZM516 551V641M486 594H549"/>
+<!-- Small shutter detailing and flower boxes -->
+<path d="M231 554H246V651H231ZM570 556H586V652H570Z" fill="white"/>
+<path d="M249 650H341L330 676H259Z" fill="white"/>
+<path d="M466 651H569L557 676H478Z" fill="white"/>
+<path d="M266 649Q253 623 265 611Q284 619 278 640Q296 609 314 624Q321 643 293 647Z" fill="white"/>
+<circle cx="280" cy="637" r="8" fill="white"/>
+<path d="M487 648Q471 627 486 613Q500 625 500 637Q514 610 530 620Q546 642 520 649Z" fill="white"/>
+<circle cx="508" cy="639" r="8" fill="white"/>
+<path d="M246 535Q263 532 273 536M563 533Q576 530 581 536"/>
+<!-- Wandering stone pathway, large open stepping stones -->
+<path d="M351 758Q303 804 285 857Q260 928 233 953"/>
+<path d="M454 758Q499 799 520 858Q541 921 571 953"/>
+<ellipse cx="401" cy="793" rx="42" ry="11" fill="white"/>
+<ellipse cx="399" cy="834" rx="58" ry="15" fill="white"/>
+<ellipse cx="396" cy="882" rx="76" ry="18" fill="white"/>
+<ellipse cx="396" cy="939" rx="103" ry="19" fill="white"/>
+<!-- Picket fence and distant greenery -->
+<path d="M94 791V727L111 711L129 726V787M147 786V712L164 696L181 711V786M196 789V731L211 716L229 729V791"/>
+<path d="M87 748Q158 740 232 750"/>
+<path d="M594 786V731L610 715L629 731V790M647 784V710L664 697L682 713V782M696 789V728L713 714L730 729V790"/>
+<path d="M592 748Q661 739 733 748"/>
+<path d="M81 830Q164 808 237 823M585 826Q655 809 738 830"/>
+<!-- The low flowering border -->
+<path d="M138 792Q130 733 118 693M197 795Q204 728 215 681M619 799Q604 735 594 690M672 797Q684 737 697 698"/>
+<path d="M126 754Q102 741 101 725Q130 733 126 754Z" fill="white"/>
+<path d="M193 747Q220 730 220 712Q191 715 193 747Z" fill="white"/>
+<path d="M610 753Q582 739 584 718Q614 730 610 753Z" fill="white"/>
+<path d="M682 750Q710 731 710 715Q684 720 682 750Z" fill="white"/>
+<path d="M100 689Q90 673 102 658Q112 663 115 679Q120 656 135 660Q145 676 124 690Q144 694 140 709Q124 718 117 703Q101 718 91 708Q87 699 100 689Z" fill="white"/>
+<circle cx="116" cy="693" r="8" fill="white"/>
+<path d="M194 675Q182 660 195 645Q210 651 211 665Q222 644 235 652Q245 666 228 678Q244 686 238 698Q224 703 215 689Q204 704 190 691Q187 681 194 675Z" fill="white"/>
+<circle cx="214" cy="680" r="8" fill="white"/>
+<path d="M578 681Q565 662 577 649Q592 650 597 671Q608 646 624 656Q633 669 618 683Q633 697 623 706Q609 709 599 695Q587 711 572 699Q566 690 578 681Z" fill="white"/>
+<circle cx="597" cy="683" r="8" fill="white"/>
+<path d="M673 697Q655 674 671 659Q687 658 691 679Q705 659 719 670Q721 686 707 696Q718 708 705 715Q688 719 686 701Q676 715 662 709Q652 704 673 697Z" fill="white"/>
+<circle cx="687" cy="695" r="8" fill="white"/>
+<!-- Bird calls and shoreline texture -->
+<path d="M593 265Q607 248 624 264Q642 248 655 266M664 289Q679 272 691 290Q706 277 718 292"/>
+<path d="M93 888Q130 876 158 889M613 880Q670 869 706 888"/>
+<path d="M110 879Q102 867 104 853M125 881Q136 859 141 852M661 878Q656 852 649 849M674 881Q681 858 692 849"/>
+</g></svg>
