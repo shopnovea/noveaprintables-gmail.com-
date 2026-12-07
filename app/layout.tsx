@@ -6,13 +6,13 @@ import BackToTop from "./BackToTop";
 export const metadata: Metadata = {
   metadataBase: new URL("https://noveaodelis.com"),
   title: "NOVÉA ODELIS | Personalized Gifts, Free Online Coloring & Printables",
-  description: "Color online for free, upload your artwork and create personalized magnets, ornaments, keychains and more at NOVÉA ODELIS. Explore digital calendars and printable activities too.",
+  description: "NOVÉA ODELIS: Beautifully Personal. Refreshingly Affordable. Color online for free and explore thoughtfully priced personalized gifts, digital calendars and printable activities.",
   openGraph: {
     type: "website",
     url: "https://noveaodelis.com/",
     siteName: "NOVÉA ODELIS",
     title: "NOVÉA ODELIS | Personalized Gifts & Free Online Coloring",
-    description: "Make something meaningful with your own photo or artwork. Explore personalized gifts, free online coloring and creative activities.",
+    description: "Beautifully Personal. Refreshingly Affordable. Create and color online for free, then explore personalized gifts and creative activities at NOVÉA ODELIS.",
   },
   twitter: { card: "summary" },
   robots: {
@@ -42,7 +42,7 @@ const structuredData = {
         "https://www.pinterest.com/noveaodelis/"
       ],
       email: "noveaprintables@gmail.com",
-      slogan: "Inspired by Life. Created with Love.",
+      slogan: "Beautifully Personal. Refreshingly Affordable.",
     },
     {
       "@type": "WebSite",

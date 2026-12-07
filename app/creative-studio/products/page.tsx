@@ -1561,9 +1561,10 @@ export default function KeepsakeProducts(){
  return <main style={{maxWidth:1200,margin:"0 auto",padding:"28px 18px 60px",color:"#333"}}>
  <Link href="/creative-studio">← Back to Creative Studio</Link>
  <header style={{textAlign:"center",padding:"32px 12px",background:"#EEE5D8",borderRadius:16,margin:"20px 0"}}>{fromStudio && <p role="status" style={{margin:"0 auto 14px",maxWidth:750,background:"#FFFFFF",border:"1px solid #477D6A",padding:"14px",borderRadius:12,fontWeight:700}}>Your colored artwork is ready. Choose an item below and it will appear in its editor. Only eligible products offer checkout.</p>}
+   <p style={{fontSize:13,letterSpacing:"0.1em",fontWeight:800,color:"#652C46",margin:"0 0 12px",textTransform:"uppercase"}}>Beautifully Personal. Refreshingly Affordable.</p>
    <h1 style={{fontSize:36,margin:"0 0 12px"}}>Create a Keepsake</h1>
    <p>Choose an item, add your picture, and make it your own.</p>
-   <p>Magnets, ornaments, keychains, mouse pads and more. Creating a design is free; items and shipping are charged only if you decide to order.</p>
+   <p>Magnets, ornaments, keychains, mouse pads and more. Designing is free, and buying is always optional. Explore budget-friendly gifts and compare item costs and shipping before payment.</p>
    <div style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:10,marginTop:15}}>
      <button type="button" onClick={()=>document.getElementById("budget-friendly")?.scrollIntoView({behavior:"smooth",block:"start"})} style={{background:"#477D6A",color:"white",border:0,borderRadius:25,padding:"12px 20px",fontSize:16,fontWeight:700,cursor:"pointer"}}>Budget-Friendly Gifts →</button>
      <button type="button" onClick={()=>selectCategory("Magnets")} style={{background:"#652C46",color:"white",border:0,borderRadius:25,padding:"12px 20px",fontSize:16,fontWeight:700,cursor:"pointer"}}>Make a Magnet →</button>

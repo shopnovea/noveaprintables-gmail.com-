@@ -88,7 +88,7 @@ export default function Home() {
 
       <header className="header">
         <a href="#home" className="logo">NOVÉA ODELIS<span className="logo-subtitle">PRINTABLES</span></a>
-        <p className="brand-tagline">Inspired by Life. Created with Love.</p>
+        <p className="brand-tagline">Beautifully Personal. Refreshingly Affordable.</p>
 
         <nav aria-label="Main navigation">
           <a href="/activity-center">ACTIVITY CENTER</a>
@@ -113,9 +113,9 @@ export default function Home() {
       <section className="keepsake-feature" aria-labelledby="keepsake-headline">
         <span className="keepsake-kicker">CREATE SOMETHING PERSONAL</span>
         <h1 id="keepsake-headline">Your Artwork. <em>Their Favorite Gift.</em></h1>
-        <p>Color online, upload a family photo or use a child's drawing. Creating is free — make it a personalized gift whenever you're ready.</p>
+        <p>Color online, upload a family photo or use a child's drawing. Creating is free — and when you're ready, explore thoughtfully priced gifts that make your artwork personal.</p>
         <div className="keepsake-choices">
-          <a href="/creative-studio/products" className="keepsake-link">Shop Personalized Gifts <span aria-hidden="true">→</span></a>
+          <a href="/creative-studio/products#budget-friendly" className="keepsake-link">Shop Affordable Gift Ideas <span aria-hidden="true">→</span></a>
           <a href="/creative-studio/gallery" className="keepsake-link keepsake-link-outline">Color Online for Free</a>
         </div>
         <div className="keepsake-examples" aria-label="Personalized gift ideas">
@@ -152,8 +152,8 @@ export default function Home() {
       <section className="shop-small-callout" aria-labelledby="shop-small-heading">
         <span className="shop-small-heart" aria-hidden="true">♡</span>
         <div>
-          <h2 id="shop-small-heading">Small Business. Big Creativity. <em>Thoughtful Prices.</em></h2>
-          <p>Skip the big-box feel. Discover personalized gifts, affordable printables, and free creative tools — all made to help you create something meaningful on a budget.</p>
+          <h2 id="shop-small-heading">Beautifully Personal. <em>Refreshingly Affordable.</em></h2>
+          <p>At NOVÉA, thoughtful gifts don't need a big budget. Color or create online for free, then choose an optional personalized keepsake at a price that makes sense to you. Product prices and shipping are shown before payment.</p>
         </div>
       </section>
 
@@ -180,7 +180,7 @@ export default function Home() {
         <a href="#home" className="logo">NOVÉA ODELIS<span className="logo-subtitle">PRINTABLES</span></a>
         <section className="about" id="about">
           <h2>Inspired by Life. <em>Created with Love.</em></h2>
-          <p>At NOVÉA ODELIS, we believe the little things make a beautiful difference. Discover creativity, simplicity and inspiration for every age, every season and every chapter of life.</p>
+          <p>At NOVÉA ODELIS, we believe the little things make a beautiful difference. Create and color online for free, explore personalized gifts with thoughtful prices, and find creativity for every age, season and chapter of life.</p>
           <div className="about-heart" aria-hidden="true">♡</div>
         </section>
         <a className="pinterest-footer" href="https://www.pinterest.com/noveaodelis/" target="_blank" rel="noopener noreferrer"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0a12 12 0 0 0-4.37 23.18c-.06-.95-.01-2.09.24-3.12l1.54-6.51s-.38-.78-.38-1.93c0-1.81 1.05-3.16 2.35-3.16 1.11 0 1.65.83 1.65 1.83 0 1.11-.71 2.78-1.08 4.32-.31 1.29.65 2.35 1.92 2.35 2.3 0 4.07-2.43 4.07-5.93 0-3.1-2.23-5.27-5.42-5.27-3.69 0-5.85 2.77-5.85 5.63 0 1.12.43 2.32.97 2.97.11.13.12.24.09.37l-.36 1.47c-.06.24-.19.29-.44.17-1.64-.76-2.66-3.16-2.66-5.09 0-4.14 3.01-7.95 8.68-7.95 4.56 0 8.1 3.25 8.1 7.59 0 4.53-2.85 8.18-6.81 8.18-1.33 0-2.58-.69-3.01-1.5l-.82 3.11c-.3 1.14-1.11 2.57-1.65 3.44A12 12 0 1 0 12 0Z"/></svg> Follow us on Pinterest</a>
