@@ -16,6 +16,7 @@ type Design = {
 
 export default function MyDesigns() {
   const [user, setUser] = useState<User | null>(null);
+  const [returningToDesign, setReturningToDesign] = useState(false);
   const [designs, setDesigns] = useState<Design[]>([]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -32,6 +33,10 @@ export default function MyDesigns() {
   const [emailSent, setEmailSent] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [deleting, setDeleting] = useState<string | null>(null);
+
+  useEffect(() => {
+    setReturningToDesign(new URLSearchParams(window.location.search).get("from") === "design");
+  }, []);
 
   useEffect(() => {
     const { data: { subscription } } =
@@ -323,6 +328,17 @@ export default function MyDesigns() {
           <h1>My Designs</h1>
           <p>Your creativity. Your collection. Your space.</p>
         </header>
+
+        {returningToDesign && (
+          <section role="status" style={{background:"#f7eae1",border:"1px solid #dbbfc4",borderRadius:14,padding:"18px 22px",margin:"12px auto 22px",maxWidth:660,textAlign:"center",color:"#652c46"}}>
+            <h2 style={{fontSize:21,margin:"0 0 8px"}}>{user ? "You're signed in — return to your design" : "Sign in, then return to your design"}</h2>
+            <p style={{fontSize:16,lineHeight:1.6,margin:0}}>
+              {user
+                ? "Your unfinished artwork is in the original NOVÉA tab. Switch back to that tab to save your design or continue your order."
+                : "Keep your original NOVÉA design tab open. After signing in here, return to it to save your design or continue your order. Creating an account may require email verification."}
+            </p>
+          </section>
+        )}
 
         {loading ? (
           <p className="center">Loading your account...</p>
