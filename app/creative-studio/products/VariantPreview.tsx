@@ -14,6 +14,7 @@ const specialToteColors:Record<string,string> = {
 };
 function shapeFromOption(name:string, option:string):string {
   const s=(name+" "+option).toLowerCase();
+  if(/car coaster/i.test(name))return "round";
   if(/snowflake/.test(s))return "snowflake";
   if(/christmas stocking/.test(s))return "stocking";
   if(/\bheart\b/.test(s))return "heart";
@@ -105,6 +106,12 @@ export default function VariantPreview({category,name,option}:Props){
   const fill=isWood?"#cda87a":isGlass||isAcrylic?"#e2ecf0":isMetal?"#d8dce0":
     isPorcelain?"#fafafa":isSticker?"#ffffff":isCoaster?"#f1e6d9":"#f7f5f2";
   const scale=sizeScale(option,category);
+  const dimensions=option.match(/(\d+(?:\.\d+)?)\s*(?:["″])?\s*[×x]\s*(\d+(?:\.\d+)?)/i);
+  const aspect=dimensions?Number(dimensions[1])/Number(dimensions[2]):1;
+  const stretchX=(category==="Magnets"||category==="Stickers")?Math.min(1.22,Math.max(.83,Math.pow(aspect,.35))):1;
+  const stretchY=(category==="Magnets"||category==="Stickers")?Math.min(1.22,Math.max(.83,Math.pow(1/aspect,.35))):1;
+  const garmentSize=category==="T-Shirts"?option.split(" / ")[0]:"";
+  const stickerTransparent=isSticker&&/transparent/i.test(option);
   const shirtColor=rgbColor(color||"White");
   const toteColor=rgbColor(color||"Natural");
   const toteTrim=rgbColor(trim||color||"Natural");
@@ -158,8 +165,15 @@ export default function VariantPreview({category,name,option}:Props){
           {isOrnament?<path d="M151 66 C135 28 158 12 172 36 C184 55 166 69 150 67" stroke="#b38c42" strokeWidth="4" fill="none"/>:
             <><circle cx="151" cy="39" r="22" stroke="#9da0a4" strokeWidth="8" fill="none"/><path d="M151 63 V82" stroke="#9da0a4" strokeWidth="6"/></>}
         </>}
-        {isSticker&&<rect x="63" y="50" width="174" height="176" rx="8" fill="#e4e0dd"/>}
-        <VariantShape shape={shape} fill={fill} stroke={isMetal?"#afb5ba":isWood?"#8f6d4d":"#bcb4ad"}/>
+        {isSticker&&<g>
+          <rect x="63" y="50" width="174" height="176" rx="8" fill="#e4e0dd"/>
+          {Array.from({length:8},(_,i)=>Array.from({length:8},(_,j)=>(i+j)%2===0?
+            <rect key={i+"-"+j} x={63+i*21.75} y={50+j*22} width="21.75" height="22" fill="#cdd1d6"/>:null))}
+        </g>}
+        <g transform={"translate(150 136) scale("+stretchX+" "+stretchY+") translate(-150 -136)"}>
+          <VariantShape shape={shape} fill={stickerTransparent?"#ffffff88":fill}
+            stroke={isMetal?"#afb5ba":isWood?"#8f6d4d":"#bcb4ad"}/>
+        </g>
         {(isOrnament||isKeychain)&&<circle cx="150" cy="75" r="4" fill="#a79a8d"/>}
         {isCoaster&&<path d="M93 184 Q150 215 206 184" fill="none" stroke="#aa8f79" strokeWidth="4" opacity=".4"/>}
         {isSticker&&<text x="150" y="146" textAnchor="middle" fill="#ad7c8d" fontSize="42">✦</text>}
@@ -168,6 +182,12 @@ export default function VariantPreview({category,name,option}:Props){
       {!isShirt&&!isTote&&!isPuzzle&&!isMouse&&!needsShape&&<g>
         <rect x="77" y="60" width="146" height="136" rx="14" fill="#f5e4dd" stroke="#bea5aa" strokeWidth="2"/>
         <text x="150" y="143" textAnchor="middle" fontSize="52" fill="#876776">✦</text>
+      </g>}
+      {(count>1&&!isPuzzle || garmentSize) && <g>
+        <rect x="229" y="12" width="59" height="30" rx="15" fill="#652c46" />
+        <text x="258.5" y="32" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="bold">
+          {garmentSize || "×"+count}
+        </text>
       </g>}
     </svg>
     <div style={{flex:"0 0 auto",fontSize:12,fontWeight:700,lineHeight:1.35,color:"#652c46",textAlign:"center",padding:"2px 4px 0",maxWidth:"100%"}}>
