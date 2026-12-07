@@ -1,3 +1,4 @@
+import { LARGE_ARTWORK_LIMIT } from "../../../../lib/artwork-limits";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
@@ -89,7 +90,7 @@ export async function GET(request: Request) {
         if (!artworkError && artwork) {
           const bytes = Buffer.from(await artwork.arrayBuffer());
           artworkVerified =
-            bytes.length >= 33 && bytes.length <= 4 * 1024 * 1024 &&
+            bytes.length >= 33 && bytes.length <= LARGE_ARTWORK_LIMIT &&
             bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) &&
             bytes.toString("ascii",12,16) === "IHDR" &&
             bytes.readUInt32BE(16) === 2925 && bytes.readUInt32BE(20) === 2502 &&
