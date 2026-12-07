@@ -13,10 +13,28 @@ const designs = [
     "image": "/freebies/downloads/butterfly-garden.png"
   },
   {
+    "name": "Cheerful Snowman",
+    "id": "cheerful-snowman-new",
+    "category": "Winter",
+    "image": "/api/coloring-gallery/cheerful-snowman"
+  },
+  {
+    "name": "Christmas Bells and Blooms",
+    "id": "christmas-bells-and-blooms",
+    "category": "Christmas",
+    "image": "/api/coloring-gallery/christmas-bells-and-blooms"
+  },
+  {
     "name": "Christmas Cottage",
     "id": "christmas-cottage-2026",
     "category": "Christmas",
     "image": "/creative-studio/designs/christmas-cottage-2026.webp"
+  },
+  {
+    "name": "Christmas Fireside Cat",
+    "id": "christmas-fireside-cat",
+    "category": "Christmas",
+    "image": "/api/coloring-gallery/christmas-fireside-cat"
   },
   {
     "name": "Christmas Magic",
@@ -25,16 +43,58 @@ const designs = [
     "image": "/freebies/downloads/christmas-magic.png"
   },
   {
+    "name": "Christmas Snowy Cabin",
+    "id": "christmas-snowy-cabin",
+    "category": "Christmas",
+    "image": "/api/coloring-gallery/christmas-snowy-cabin"
+  },
+  {
+    "name": "Christmas Tree Companions",
+    "id": "christmas-tree-companions",
+    "category": "Christmas",
+    "image": "/api/coloring-gallery/christmas-tree-companions"
+  },
+  {
     "name": "Christmas Woodland Friends",
     "id": "christmas-woodland-friends-2026",
     "category": "Christmas",
     "image": "/creative-studio/designs/christmas-woodland-friends-2026.webp"
   },
   {
+    "name": "Cozy Cup of Cocoa",
+    "id": "cozy-cup-of-cocoa",
+    "category": "Cozy Moments",
+    "image": "/api/coloring-gallery/cozy-cup-of-cocoa"
+  },
+  {
     "name": "Cozy Winter Cottage",
     "id": "cozy-winter-cottage",
     "category": "Winter",
     "image": "/freebies/downloads/cozy-winter-cottage.png"
+  },
+  {
+    "name": "Daisy Meadow",
+    "id": "daisy-meadow",
+    "category": "Nature",
+    "image": "/api/coloring-gallery/daisy-meadow"
+  },
+  {
+    "name": "Holiday Ornaments",
+    "id": "holiday-ornaments",
+    "category": "Christmas",
+    "image": "/api/coloring-gallery/holiday-ornaments"
+  },
+  {
+    "name": "Lighthouse by the Sea",
+    "id": "lighthouse-by-the-sea",
+    "category": "Seaside",
+    "image": "/api/coloring-gallery/lighthouse-by-the-sea"
+  },
+  {
+    "name": "Midnight Celebration",
+    "id": "midnight-celebration",
+    "category": "New Year's",
+    "image": "/api/coloring-gallery/midnight-celebration"
   },
   {
     "name": "New Year's Celebration",
@@ -47,6 +107,18 @@ const designs = [
     "id": "new-years-eve-fireworks-2026",
     "category": "New Year's",
     "image": "/creative-studio/designs/new-years-eve-fireworks-2026.webp"
+  },
+  {
+    "name": "Owl in the Pines",
+    "id": "owl-in-the-pines",
+    "category": "Woodland",
+    "image": "/api/coloring-gallery/owl-in-the-pines"
+  },
+  {
+    "name": "Seaside Escape",
+    "id": "seaside-escape",
+    "category": "Seaside",
+    "image": "/api/coloring-gallery/seaside-escape"
   },
   {
     "name": "Woodland Fox",
@@ -69,8 +141,8 @@ export default function GalleryPage() {
       </nav>
 
       <header className="gallery-heading">
-        <h1>Color a Design</h1>
-        <p>Discover Christmas and New Year’s coloring pages alongside our original favorites. Choose a design to color online, then make it yours.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
+        <h1>Color a Design</h1><p><strong>20 pictures to choose from · A–Z</strong></p>
+        <p>Explore 20 coloring pages, alphabetically arranged: Christmas and New Year celebrations, cozy winter moments, animals and nature. Pick a picture to color online.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
         <p>No printing or payment needed to color. Merchandise is optional and priced separately; purchase availability depends on the product.</p>
       </header>
 
@@ -84,6 +156,7 @@ export default function GalleryPage() {
             <img
               src={design.image}
               alt={design.name}
+              loading="lazy"
             />
             <span className="design-category">{design.category}</span><h2>{design.name}</h2>
             <span className="color-button">Start Coloring</span>
