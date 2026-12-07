@@ -1,3 +1,4 @@
+import { LARGE_ARTWORK_LIMIT } from "./artwork-limits";
 
 import "server-only";
 
@@ -33,7 +34,7 @@ export async function uploadApprovedArtwork(
 
   if (
     bytes.length < 33 ||
-    bytes.length > 4 * 1024 * 1024
+    bytes.length > LARGE_ARTWORK_LIMIT
   ) {
     throw new Error("Invalid artwork file size.");
   }
