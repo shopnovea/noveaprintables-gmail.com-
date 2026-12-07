@@ -1,14 +1,29 @@
 /**
- * Consistent, display-only framing for the newer NOVÉA coloring artwork.
+ * Consistent, display-only framing for all NOVÉA Color a Design artwork.
  * Keep the original image files intact. The exact same normalized page is
  * used by Creative Studio thumbnails and the coloring editor.
  */
 export const newerGalleryDesignIds = new Set([
-  "cheerful-snowman-new", "christmas-bells-and-blooms",
-  "christmas-fireside-cat", "christmas-snowy-cabin",
-  "christmas-tree-companions", "cozy-cup-of-cocoa",
-  "daisy-meadow", "holiday-ornaments", "lighthouse-by-the-sea",
-  "midnight-celebration", "owl-in-the-pines", "seaside-escape",
+  "butterfly-garden",
+  "cheerful-snowman-new",
+  "christmas-bells-and-blooms",
+  "christmas-cottage-2026",
+  "christmas-fireside-cat",
+  "christmas-magic",
+  "christmas-snowy-cabin",
+  "christmas-tree-companions",
+  "christmas-woodland-friends-2026",
+  "cozy-cup-of-cocoa",
+  "cozy-winter-cottage",
+  "daisy-meadow",
+  "holiday-ornaments",
+  "lighthouse-by-the-sea",
+  "midnight-celebration",
+  "new-years-celebration-2026",
+  "new-years-eve-fireworks-2026",
+  "owl-in-the-pines",
+  "seaside-escape",
+  "woodland-fox",
 ]);
 
 export const softEdgeDesignIds = new Set([
@@ -67,8 +82,10 @@ export function frameGalleryDesign(
   ctx.fillRect(0, 0, out.width, out.height);
 
   // Fit both portrait and landscape motifs without stretching either one.
-  const usableWidth = out.width * 0.84;
-  const usableHeight = out.height * 0.79;
+  // Keep every original motif fully visible in a single portrait safe area.
+  // Margin is intentionally larger than the gallery thumbnail frame.
+  const usableWidth = out.width * 0.79;
+  const usableHeight = out.height * 0.78;
   const scale = Math.min(usableWidth / artWidth, usableHeight / artHeight);
   const offsetX = (out.width - artWidth * scale) / 2 - left * scale;
   const offsetY = (out.height - artHeight * scale) / 2 - top * scale;

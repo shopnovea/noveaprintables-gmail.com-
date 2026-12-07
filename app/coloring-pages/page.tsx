@@ -673,18 +673,24 @@ export default function ColoringPages() {
                 fontFamily: "inherit",
               }}
             >
-              <span style={{ display: "block", backgroundColor: "transparent", padding: "0", borderRadius: "0", outline: isSelected ? "3px solid #652C46" : "none", outlineOffset: "3px" }}>
-              <img
-                src={encodeURI(picture.image)}
-                loading="lazy"
-                alt={`${picture.name} coloring page preview`}
-                style={{
-                  display: "block",
-                  width: "100%",
-                  height: "auto",
-                  borderRadius: "0",
-                }}
-              />
+              <span style={{
+                display:"grid",placeItems:"center",width:"100%",
+                aspectRatio:"8.5 / 11",boxSizing:"border-box",
+                backgroundColor:"#fff",padding:"5.5%",
+                border:"1px solid #E9E1D9",borderRadius:7,
+                overflow:"hidden",
+                outline:isSelected?"3px solid #652C46":"none",outlineOffset:3
+              }}>
+                <img
+                  src={encodeURI(picture.image)}
+                  loading="lazy"
+                  alt={`${picture.name} coloring page preview`}
+                  style={{
+                    display:"block",width:"100%",height:"100%",
+                    maxWidth:"100%",maxHeight:"100%",objectFit:"contain",
+                    objectPosition:"center",borderRadius:0
+                  }}
+                />
               </span>
 
               <span
