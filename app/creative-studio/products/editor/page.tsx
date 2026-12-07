@@ -252,7 +252,8 @@ export default function UniversalPage() {
                       variantId={Number(product.id)} fallbackPhoto={reference}/>
                   :<>
                      <SupplierPhotoDisplay photo={supplierPhoto}
-                       alt={product.name+" — "+product.option+" — "+referenceNote}/>
+                       alt={product.name+" — "+product.option+" — "+referenceNote}
+                       imageZoom={product.name==="Large Cotton Canvas Tote" ? 1.42 : 1}/>
                      <ProductSelectionOverlay name={product.name} option={product.option}/>
                    </>}
             </div>
