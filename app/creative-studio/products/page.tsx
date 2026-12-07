@@ -1548,6 +1548,34 @@ function CategoryCard({category}:{category:string}) {
  return <div style={{display:"flex",flexDirection:"column",minWidth:0,gap:8,height:"100%"}}><h2 style={{fontSize:26,margin:"0 0 4px"}}>{category}</h2><ProductCard key={category+":"+selected} product={p} stylePicker={styles.length>1?<label style={{fontSize:16,fontWeight:600}}>Choose a style<select value={selected} onChange={e=>setSelected(Number(e.target.value))} style={{display:"block",width:"100%",marginTop:6,fontSize:16,padding:10,border:"1px solid #bbb",borderRadius:8,background:"white",color:"#333"}}>{styles.map((item,i)=><option key={i} value={i}>{item.title}</option>)}</select></label>:null}/></div>;
 }
 
+/** Medium and Large use different real supplier SKUs, prices and photos.
+ * A shared tile keeps the two sizes together without changing checkout identity.
+ */
+function ToteSizeGroupCard() {
+  const [size,setSize]=useState<"Medium"|"Large">("Medium");
+  const title=size==="Medium"?"Medium Cotton Canvas Tote":"Large Cotton Canvas Tote";
+  const selected=publishedProducts.find(p=>p.title===title);
+  if(!selected)return null;
+  return <div style={{display:"flex",flexDirection:"column",gap:10,height:"100%",minWidth:0}}>
+    <label style={{display:"block",background:"#f9f3ed",border:"1px solid #e4d5ca",
+      borderRadius:12,padding:"12px 14px",fontWeight:700,color:"#652C46"}}>
+      Canvas tote size
+      <select aria-label="Choose medium or large cotton canvas tote"
+        value={size} onChange={event=>setSize(event.target.value as "Medium"|"Large")}
+        style={{display:"block",width:"100%",padding:"11px 12px",marginTop:7,
+          border:"1px solid #cdb9be",borderRadius:8,background:"#fff",
+          fontSize:16,color:"#393339"}}>
+        <option value="Medium">Medium — 13.25″ H × 12″ W</option>
+        <option value="Large">Large — 16.5″ H × 14″ W</option>
+      </select>
+      <span style={{display:"block",fontSize:12,fontWeight:400,color:"#655660",marginTop:6}}>
+        Price, product photo and available colors update with your chosen size.
+      </span>
+    </label>
+    <ProductCard key={title} product={selected} stylePicker={null}/>
+  </div>;
+}
+
 function FeaturedGiftCard({product}:{product:Product}) {
   return (
     <div style={{display:"flex",flexDirection:"column",minWidth:0,gap:8,height:"100%"}}>
@@ -1691,7 +1719,9 @@ export default function KeepsakeProducts() {
  const [page,setPage]=useState(1);
  const [fromStudio,setFromStudio]=useState(false);
  const organizedCategories=categorySequence.filter(c=>publishedProducts.some(p=>p.category===c));
- const sortedProducts=[...publishedProducts].sort((a,b)=>{
+ // The two canvas tote sizes share one catalog tile, not two separate pages.
+ const catalogDisplayProducts=publishedProducts.filter(p=>p.title!=="Large Cotton Canvas Tote");
+ const sortedProducts=[...catalogDisplayProducts].sort((a,b)=>{
    const group=categorySequence.indexOf(a.category)-categorySequence.indexOf(b.category);
    return group||customerProductName(a.title).localeCompare(customerProductName(b.title),"en-US",{numeric:true});
  });
@@ -1753,10 +1783,10 @@ export default function KeepsakeProducts() {
    </div>
    <nav id="gift-catalog" className="novea-category-nav" aria-label="Product categories">
      <button type="button" aria-pressed={category==="All"} className={category==="All"?"selected":""}
-       onClick={()=>navigate("All",1)}>All products ({publishedProducts.length})</button>
+       onClick={()=>navigate("All",1)}>All products ({catalogDisplayProducts.length})</button>
      {organizedCategories.map(c=><button type="button" aria-pressed={category===c} className={category===c?"selected":""} key={c}
        onClick={()=>navigate(c,1)}>
-       {c} <small>({publishedProducts.filter(p=>p.category===c).length})</small>
+       {c} <small>({catalogDisplayProducts.filter(p=>p.category===c).length})</small>
      </button>)}
    </nav>
    <section id="product-results" className="novea-category" aria-label={category==="All"?"All personalized products":category}>
@@ -1772,7 +1802,10 @@ export default function KeepsakeProducts() {
      <div className="novea-product-grid">
        {pageProducts.map(p=><div className="novea-product-slot" key={p.title}>
          {category==="All"&&<span className="novea-product-category">{p.category}</span>}
-         {p.specialty?<SpecialtyProductCard product={p}/>:<ProductCard product={p} stylePicker={null}/>}
+         {p.title==="Medium Cotton Canvas Tote"
+           ?<ToteSizeGroupCard/>
+           :p.specialty?<SpecialtyProductCard product={p}/>:<ProductCard product={p} stylePicker={null}/>}
+
        </div>)}
      </div>
      {totalPages>1&&<nav className="novea-pagination" aria-label="Product pages">
