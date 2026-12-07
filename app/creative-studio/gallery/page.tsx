@@ -65,7 +65,7 @@ const designs = [
     "name": "Cozy Cup of Cocoa",
     "id": "cozy-cup-of-cocoa",
     "category": "Cozy Moments",
-    "image": "/api/coloring-gallery/cozy-cup-of-cocoa"
+    "image": "/creative-studio/designs/cozy-cup-of-cocoa-detailed.svg"
   },
   {
     "name": "Cozy Winter Cottage",
@@ -77,19 +77,19 @@ const designs = [
     "name": "Daisy Meadow",
     "id": "daisy-meadow",
     "category": "Nature",
-    "image": "/api/coloring-gallery/daisy-meadow"
+    "image": "/creative-studio/designs/daisy-meadow-detailed.svg"
   },
   {
     "name": "Holiday Ornaments",
     "id": "holiday-ornaments",
     "category": "Christmas",
-    "image": "/api/coloring-gallery/holiday-ornaments"
+    "image": "/creative-studio/designs/holiday-ornaments-detailed.svg"
   },
   {
     "name": "Lighthouse by the Sea",
     "id": "lighthouse-by-the-sea",
     "category": "Seaside",
-    "image": "/api/coloring-gallery/lighthouse-by-the-sea"
+    "image": "/creative-studio/designs/lighthouse-by-the-sea-detailed.svg"
   },
   {
     "name": "Midnight Celebration",
@@ -113,13 +113,13 @@ const designs = [
     "name": "Owl in the Pines",
     "id": "owl-in-the-pines",
     "category": "Woodland",
-    "image": "/api/coloring-gallery/owl-in-the-pines"
+    "image": "/creative-studio/designs/owl-in-the-pines-detailed.svg"
   },
   {
     "name": "Seaside Escape",
     "id": "seaside-escape",
     "category": "Seaside",
-    "image": "/api/coloring-gallery/seaside-escape"
+    "image": "/creative-studio/designs/seaside-escape-detailed.svg"
   },
   {
     "name": "Woodland Fox",
@@ -221,7 +221,8 @@ export default function GalleryPage() {
           overflow: hidden;
           box-sizing: border-box;
           background: #FFFFFF;
-          border: 1px solid #EADBC8;
+          border: 0;
+          box-shadow: 0 1px 8px #652C4614;
           border-radius: 14px;
           padding: 14px;
           text-align: center;
