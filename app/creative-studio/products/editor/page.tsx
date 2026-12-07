@@ -576,6 +576,12 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
 
   // Store a return-after-login backup outside the current tab.
   const draftKey = "novea-keepsake-working-draft-v1";
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("novea-return-to-design-v1",
+        "/creative-studio/products/editor?variant="+encodeURIComponent(product.id));
+    } catch {}
+  }, [product.id]);
   const [localBackupChecked,setLocalBackupChecked]=useState(false);
   useEffect(() => {
     try {
