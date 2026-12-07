@@ -60,8 +60,10 @@ export function supplierPhotoForOption(
   if(entry){
     const url=printify+entry.id;
     const index=images.indexOf(url);
-    // Use only the exact photo already present in NOVÉA's supplier data.
-    if(index>=0)return {url,index,kind:entry.kind};
+    // The editor stores one general reference image per SKU, while the
+    // catalog stores the full supplier gallery. Both use the same verified URLs.
+    if(index>=0 || (images.length===0 && !!genericPhoto))
+      return {url,index:Math.max(index,0),kind:entry.kind};
   }
   const url=images[0]||genericPhoto||null;
   return {url,index:0,kind:url?"general":"missing"};
