@@ -320,11 +320,13 @@ export default function AdminPage() {
 
   const [emailDiagnosticLoading,setEmailDiagnosticLoading]=useState(false);
   const [emailDiagnosticResult,setEmailDiagnosticResult]=useState("");
+  const [emailDiagnosticId,setEmailDiagnosticId]=useState("");
   async function testOwnerEmailDelivery() {
     if(emailDiagnosticLoading)return;
     if(!window.confirm("Send one NOVÉA email delivery check to your owner inbox? No payments or Printify orders will be created."))return;
     setEmailDiagnosticLoading(true);
     setEmailDiagnosticResult("");
+    setEmailDiagnosticId("");
     try {
       const {data}=await supabase.auth.getSession();
       if(!data.session?.access_token)throw new Error("Please sign in to the NOVÉA owner account.");
@@ -338,10 +340,13 @@ export default function AdminPage() {
       if(!response.ok)throw new Error(result.error||
         "Resend could not accept the diagnostic email.");
       if(result.accepted!==true)throw new Error("Resend did not confirm acceptance.");
+      if(typeof result.emailId==="string" && /^[0-9a-f-]{36}$/i.test(result.emailId))
+        setEmailDiagnosticId(result.emailId);
       setEmailDiagnosticResult(
-        "Resend accepted your email delivery check to "+result.recipient+". "+
-        "Please check your inbox and spam folder. "+
-        "Only the email arriving proves delivery to your address."
+        "Resend accepted the send request for "+result.recipient+
+        ", but delivery is NOT verified. Open Resend → Emails to look for this subject "+
+        "and check whether it shows Delivered, Bounced, or Suppressed. "+
+        "Check Gmail All Mail, Spam, and the correct account."
       );
     } catch(err) {
       setEmailDiagnosticResult("Email check needs attention: "+
@@ -1560,6 +1565,16 @@ export default function AdminPage() {
               {emailDiagnosticLoading?"Checking Resend...":"Send One Owner Email Test — No Purchase"}
             </button>
             {emailDiagnosticResult&&<p role="status" style={{fontSize:14,marginTop:12}}>{emailDiagnosticResult}</p>}
+            {emailDiagnosticId&&<p style={{fontSize:13,marginTop:8}}>
+              <strong>Resend email ID:</strong> <code style={{overflowWrap:"anywhere"}}>{emailDiagnosticId}</code>
+              {" "}<button type="button" style={{...buttonStyle,fontSize:12,padding:"5px 9px"}}
+                onClick={()=>navigator.clipboard?.writeText(emailDiagnosticId)}>Copy ID</button>
+            </p>}
+            <p style={{fontSize:13,margin:"9px 0"}}>
+              <a href="https://resend.com/emails" target="_blank" rel="noopener noreferrer">
+                Open Resend Emails — check delivery, bounce, or suppression status
+              </a>
+            </p>
             <p style={{fontSize:13,marginTop:10}}>
               <a href="https://resend.com/domains" target="_blank" rel="noopener noreferrer">
                 Check the exact Verified status in Resend Domains
