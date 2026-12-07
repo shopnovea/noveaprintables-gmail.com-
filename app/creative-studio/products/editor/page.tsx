@@ -5,6 +5,8 @@ import type { PointerEvent } from "react";
 import Link from "next/link";
 import { supplierPhotoForOption } from "../supplierPhoto";
 import SupplierPhotoDisplay from "../SupplierPhotoDisplay";
+import { photoForSelectedProduct } from "../photoForSelectedProduct";
+import ProductSelectionOverlay from "../ProductSelectionOverlay";
 
 import { supabase } from "../../../../lib/supabase";
 
@@ -205,13 +207,13 @@ export default function UniversalPage() {
   function firstOption(style:string){
     return availableProducts.filter(p=>p.name===style).sort(sortEditorVariants)[0];
   }
-  const supplierPhoto=supplierPhotoForOption(product.name,product.option,[],product.referenceImage || shirtPhotos[product.name] || "");
+  const supplierPhoto=photoForSelectedProduct(product.name,product.option,[],options.map(p=>p.option),product.referenceImage || shirtPhotos[product.name] || "");
   const reference=supplierPhoto.url || "";
   const referenceNote=supplierPhoto.kind==="exact"
     ? "Real supplier photo of the selected shape."
     : supplierPhoto.kind==="cropped"
       ? "Real supplier photo of this ONE selected ornament."
-      : "Actual supplier example photo. The color, size or shape may differ from your selection.";
+      : "Real supplier photo example. The selected color, size, or puzzle option is shown separately; the photo may show a different variation.";
   const isWooden=product.name==="Wooden Ornaments";
   const colorName=category==="T-Shirts"?
     product.option.split(" / ").pop()||"":
@@ -233,6 +235,7 @@ export default function UniversalPage() {
             <div style={{height:280,position:"relative",background:"#f8f5f0",borderRadius:10,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",minWidth:0,minHeight:0}}>
               <SupplierPhotoDisplay photo={supplierPhoto}
                 alt={product.name+" — "+product.option+" — "+referenceNote}/>
+              <ProductSelectionOverlay name={product.name} option={product.option}/>
             </div>
             <div aria-live="polite">
               <strong style={{display:"block",fontSize:19,color:"#652c46"}}>{isWooden?"Wooden Ornament — 1 Piece":product.name}</strong>
