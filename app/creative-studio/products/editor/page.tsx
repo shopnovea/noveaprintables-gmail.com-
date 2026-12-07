@@ -2006,7 +2006,28 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
           <section className="approval-panel">
             <h2>Your Finished Product</h2>
 
-            {showReference && <><img key={product.referenceImage} src={product.referenceImage} alt={`${product.name} product image`} style={{width:"100%",maxHeight:210,objectFit:"contain",background:"white"}}/><p className="note">Product image is an example; your finished artwork may differ.</p></>}
+            {showReference && (product.name === "Gaming Mouse Pad" ? (
+              <div>
+                <div style={{position:"relative",width:"100%",maxWidth:210,aspectRatio:"1 / 1",margin:"auto",background:"#fff"}}>
+                  <img key={product.referenceImage} src={product.referenceImage} alt="Gaming Mouse Pad with black stitched border" style={{display:"block",width:"100%",height:"100%",objectFit:"contain"}}/>
+                  {livePreview && hasArtwork && (
+                    <img
+                      src={livePreview}
+                      alt="Your current personalized artwork on the Gaming Mouse Pad"
+                      style={{
+                        position:"absolute",left:"10.7%",top:"17.5%",width:"78.6%",height:"65.5%",
+                        borderRadius:5,objectFit:"fill",pointerEvents:"none"
+                      }}
+                    />
+                  )}
+                </div>
+                <p className="note">{hasArtwork
+                  ? "Live personalized mockup — your design updates here as you edit. Product shape, print placement and colors are illustrative."
+                  : "Upload a photo or add text to see it on the mouse pad."}</p>
+              </div>
+            ) : (
+              <><img key={product.referenceImage} src={product.referenceImage} alt={`${product.name} supplier example`} style={{width:"100%",maxHeight:210,objectFit:"contain",background:"white"}}/><p className="note">Supplier product example. Your personalized preview updates below.</p></>
+            ))}
             <p><strong>{displayName}</strong></p>
             <h3>What's Included</h3>
             <p>Selected option: {product.option}</p>
