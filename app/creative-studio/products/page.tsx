@@ -1372,6 +1372,13 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
    matchedPhoto.kind==="assortment"?"Supplier assortment photo; shown for reference only.":
    "Supplier example — may show another color, shape or size.";
  const live=p.title==="Personalized Mouse Pad";
+ const lessExpensive=p.title==="Aluminum Ornaments, 1pc"
+   ?{id:91407,label:"Double-sided metal ornament",price:"$18.99"}
+   :p.title==="Ceramic Ornament, 1-Pack"
+   ?{id:69370,label:"Ceramic circle ornament",price:"$18.99"}
+   :p.title==="Acrylic Ornament with Ribbon"
+   ?{id:112676,label:"Custom-cut acrylic ornament",price:"$16.99"}
+   :null;
  const selectedVariantId=variantIds[p.title]?.[p.options.indexOf(option)] ?? null;
  const [canOrder,setCanOrder]=useState(false);
  const [priceLoading,setPriceLoading]=useState(true);
@@ -1472,14 +1479,22 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
    {isWooden&&<span style={{fontWeight:700,color:"#652C46"}}>One wooden ornament per order selection. Six shapes to choose from — NOT a set of six.</span>}
  </div>
  {live&&<div style={{fontSize:13,color:"#604f55",lineHeight:1.5}}>
-    <strong>9″ × 8″ rectangle</strong> is the currently available mouse-pad style.
-    <a href={"mailto:noveaprintables@gmail.com?subject="+encodeURIComponent("NOVÉA: Other mouse pad styles")}
-      style={{display:"block",color:"#652c46",fontWeight:700,marginTop:5}}>
-      Ask about round or larger mouse pads
-    </a>
-    <span>Other styles need supplier, pricing, and shipping approval before checkout.</span>
+    <strong>9″ × 8″ rectangle</strong> · One mouse pad per order.
+    <span style={{display:"block"}}>More gaming mouse pads and desk mats are available in the Mouse Pads collection.</span>
    </div>}
- {stylePicker ? <div>{stylePicker}</div> : null}<h3 style={{fontSize:20,margin:0,minHeight:48}}>{isWooden?"Wooden Ornament — 1 Piece":isOvalCeramic?"Ceramic Oval Ornament — 1 Piece":p.title==="Porcelain Square Magnet"?"Porcelain Square Magnet — 2″ × 2″":p.category==="Stickers"?"Personalized Stickers":p.title}</h3><p style={{fontSize:14,lineHeight:1.5,margin:0,color:"#604F55",minHeight:"3em"}}>{isWooden?"Personalize one solid-wood ornament in the shape you choose. Six shape options; each purchase is for one ornament.":isOvalCeramic?"One personalized oval ceramic ornament. This supplier has higher shipping costs than the four-shape ceramic collection.":p.description.slice(0,115)}{!isWooden&&!isOvalCeramic&&p.description.length>115?"…":""}</p><details style={{fontSize:15,lineHeight:1.5}}><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p>{p.category==="T-Shirts"&&<p>Supplier examples may show other colors. Front artwork preview available; back artwork and sizing charts pending.</p>}</details>
+ {stylePicker ? <div>{stylePicker}</div> : null}<h3 style={{fontSize:20,lineHeight:1.3,margin:0}}>{isWooden?"Wooden Ornament — 1 Piece":isOvalCeramic?"Ceramic Oval Ornament — 1 Piece":p.title==="Porcelain Square Magnet"?"Porcelain Square Magnet — 2″ × 2″":p.category==="Stickers"?"Personalized Stickers":p.title}</h3><div className="novea-visible-details" style={{fontSize:14,lineHeight:1.55,color:"#604F55"}}>
+   <strong style={{display:"block",color:"#652C46",marginBottom:4}}>Product details</strong>
+   <p style={{margin:0}}>{isWooden?"Personalize one solid-wood ornament in the shape you choose. Six shape options; each purchase is for one ornament.":isOvalCeramic?"One personalized oval ceramic ornament. This supplier has higher shipping costs than the four-shape ceramic collection.":p.description}</p>
+   {p.category==="T-Shirts"&&<p style={{marginTop:6}}>Supplier examples may show another color. Front artwork preview available; back artwork and sizing charts pending.</p>}
+ </div>
+ {lessExpensive&&<div style={{background:"#FCF5EB",border:"1px solid #E8DAC6",padding:"10px 12px",borderRadius:9,fontSize:13,lineHeight:1.55,color:"#604F55"}}>
+   <strong style={{display:"block",color:"#652C46"}}>Looking for a lower price?</strong>
+   <Link href={"/creative-studio/products/editor?variant="+lessExpensive.id}
+      style={{color:"#652C46",fontWeight:700,textDecoration:"underline"}}>
+      Try the {lessExpensive.label} · {lessExpensive.price} with basic US shipping included
+   </Link>
+   <span style={{display:"block",fontSize:12}}>Final price and availability checked before payment.</span>
+ </div>
  <div>
  <p aria-live="polite" role="status" style={{fontSize:20,fontWeight:700,margin:0}}>
    {displayedPrice!==null?priceLabel(displayedPrice):
@@ -1504,8 +1519,8 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
     <span style={{display:"block"}}>Die-cut magnets also come in 3″, 4″, 5″ and 6″ sizes. Shipping is verified before payment.</span>
   </div>}
  <p style={{fontSize:14,color:"#652C46",fontWeight:700,margin:"0 0 -6px"}}>Choose your size, color or option</p>
- <div style={{minHeight:92}}><VariantSelectors product={isOvalCeramic?{...p,options:displayOptions}:p} option={option} onChange={v=>{setOption(v);setBrowsedPhoto(null);}} /></div>
- <div style={{marginTop:"auto",paddingTop:8,display:"flex",flexDirection:"column",minHeight:100,justifyContent:"flex-end"}}>{live?<><Link href="/creative-studio/products/mouse-pad" style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Customize This Item →</Link><p style={{textAlign:"center",fontSize:14}}>Next: add or upload your artwork. $14.99 · Free US shipping</p></>:<><Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`} style={{display:"block",textAlign:"center",background:canOrder?"#652C46":"#536c7c",color:"white",padding:12,borderRadius:8}}>Customize This Item →</Link><p style={{textAlign:"center",fontSize:14}}>{canOrder?"Next: add a photo or text, then review and checkout.":"Next: add a photo or text and save your design."}</p>{!canOrder&&<p style={{textAlign:"center",fontSize:13,color:"#666",marginTop:0}}>Checkout not available for this option</p>}</>}</div>
+ <div><VariantSelectors product={isOvalCeramic?{...p,options:displayOptions}:p} option={option} onChange={v=>{setOption(v);setBrowsedPhoto(null);}} /></div>
+ <div style={{marginTop:4,paddingTop:8,display:"flex",flexDirection:"column",gap:4}}>{live?<><Link href="/creative-studio/products/mouse-pad" style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Customize This Item →</Link><p style={{textAlign:"center",fontSize:14}}>Next: add or upload your artwork. $14.99 · Free US shipping</p></>:<><Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`} style={{display:"block",textAlign:"center",background:canOrder?"#652C46":"#536c7c",color:"white",padding:12,borderRadius:8}}>Customize This Item →</Link><p style={{textAlign:"center",fontSize:14}}>{canOrder?"Next: add a photo or text, then review and checkout.":"Next: add a photo or text and save your design."}</p>{!canOrder&&<p style={{textAlign:"center",fontSize:13,color:"#666",marginTop:0}}>Checkout not available for this option</p>}</>}</div>
  </article>;
 }
 function CategoryCard({category}:{category:string}) {
@@ -1556,7 +1571,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
             loading="lazy" onError={()=>setPhotoFailed(true)}/>}
     </div>
     <h3>{p.title}</h3>
-    <p>{p.description}</p>
+    <div className="novea-visible-details"><strong>Product details</strong><p>{p.description}</p></div>
     <label style={{fontSize:13,fontWeight:700,color:"#652C46"}} htmlFor={"specialty-"+p.blueprintId}>
       Choose size or style
     </label>
@@ -1610,7 +1625,7 @@ export default function KeepsakeProducts() {
  const pageProducts=filteredProducts.slice(first,first+perPage);
  const pages=Array.from({length:totalPages},(_,i)=>i+1);
  const firstShown=filteredProducts.length?first+1:0;
- const lastShown=Math.min(first+PRODUCTS_PER_PAGE,filteredProducts.length);
+ const lastShown=Math.min(first+perPage,filteredProducts.length);
 
  useEffect(()=>{
    function syncFromUrl(){
@@ -1716,9 +1731,9 @@ export default function KeepsakeProducts() {
       .novea-category{margin:26px 0 43px}
       .novea-section-title{display:flex;justify-content:space-between;gap:15px;align-items:end;flex-wrap:wrap;margin:0 0 18px}
       .novea-section-title p{font-size:13px;color:#604f55;margin:0}
-      .novea-product-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px;align-items:stretch}
-      .novea-product-slot{grid-column:span 2;min-width:0;display:flex;flex-direction:column;gap:7px}
-      .novea-product-slot>article{width:100%;flex:1}
+      .novea-product-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px;align-items:start}
+      .novea-product-slot{grid-column:span 2;min-width:0;display:flex;flex-direction:column;gap:7px;align-self:start}
+      .novea-product-slot>article{width:100%;height:auto!important;flex:0 0 auto!important}
       .novea-product-slot:last-child:nth-child(3n + 1){grid-column:3 / span 2}
       .novea-product-slot:nth-last-child(2):nth-child(3n + 1){grid-column:2 / span 2}
       .novea-product-slot:last-child:nth-child(3n + 2){grid-column:4 / span 2}
@@ -1736,8 +1751,12 @@ export default function KeepsakeProducts() {
       .novea-specialty-card h3{font-size:20px;line-height:1.3;color:#652c46;margin:0}
       .novea-specialty-card p{font-size:14px;color:#604f55;line-height:1.5;margin:0}
       .novea-specialty-card .novea-specialty-option{font-weight:700;color:#652c46}
-      .novea-specialty-bottom{display:flex;flex-direction:column;gap:11px;margin-top:auto}
-      .novea-specialty-card .novea-specialty-price{font-weight:700;font-size:16px;color:#652c46}
+      .novea-specialty-bottom{display:flex;flex-direction:column;gap:9px;margin-top:6px}
+      .novea-specialty-card .novea-specialty-price{font-weight:700;font-size:19px;color:#652c46}
+      .novea-visible-details{background:#faf8f5;border-radius:9px;padding:10px 12px}
+      .novea-visible-details strong{display:block;color:#652c46;margin-bottom:4px;font-size:14px}
+      .novea-visible-details p{margin:0;color:#604f55;font-size:14px;line-height:1.5}
+      .novea-product-slot .novea-specialty-card{flex:0 0 auto}
       .novea-specialty-card .novea-specialty-status{font-size:12px}
       .novea-specialty-contact{display:block;padding:12px;text-align:center;font-size:14px;font-weight:700;color:white;text-decoration:none;background:#652c46;border-radius:8px}
       .novea-specialty-contact:hover{background:#854260;color:white}
