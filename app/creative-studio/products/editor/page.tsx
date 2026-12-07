@@ -241,9 +241,8 @@ export default function UniversalPage() {
               <strong style={{display:"block",fontSize:19,color:"#652c46"}}>{isWooden?"Wooden Ornament — 1 Piece":product.name}</strong>
               <span style={{display:"block",fontSize:14,marginTop:6}}>Selected: {product.option}</span>
               {isWooden&&<p style={{fontSize:14,fontWeight:700,color:"#652c46",lineHeight:1.5,margin:"9px 0 0"}}>ONE wooden ornament in the chosen shape — not a set of six.</p>}
-              {colorName&&<span style={{display:"flex",alignItems:"center",gap:7,fontSize:14,marginTop:9}}>
-                 {shade&&<span aria-hidden="true" style={{background:shade,width:23,height:23,border:"1px solid #999",borderRadius:"50%"}}/>}
-                 Color: {colorName}
+              {colorName&&<span style={{display:"block",fontSize:14,marginTop:9}}>
+                 Selected color: <strong>{colorName}</strong>
               </span>}
             </div>
             
