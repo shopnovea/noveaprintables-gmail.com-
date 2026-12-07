@@ -903,12 +903,15 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
         reader.onerror = () => reject(new Error("Unable to read image"));
         reader.readAsDataURL(file);
       });
-      await loadImage(src);
+      const image = await loadImage(src);
+      const imageAspect = image.naturalWidth / image.naturalHeight;
+      // Preserve the complete uploaded image inside the printable area on first placement.
+      const fitScale = 92 * Math.min(1, imageAspect / RATIO);
       const id = nextId.current++;
-      const photo: DesignObject = {id, type: "photo", src, x: 50, y: 50, scale: 100, rotation: 0, font: "Arial", color: "#222222", bold: false, italic: false, fit: "contain", aspect: RATIO};
+      const photo: DesignObject = {id, type: "photo", src, x: 50, y: 50, scale: fitScale, rotation: 0, font: "Arial", color: "#222222", bold: false, italic: false, fit: "contain", aspect: imageAspect};
       setObjects(previous => [...previous, photo]);
       selectObject(id);
-      setMessage("Photo added. Drag to move or use the corners to resize.");
+      setMessage("Whole photo added without cropping. Choose Fill Product to cover the entire print area (edges may crop), or drag the corners to resize.");
     } catch {
       setError("Unable to open this photo. Try another PNG, JPG or WebP image.");
     }
@@ -1730,7 +1733,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
 
               {active?.type === "photo" && (
                 <>
-                  <label>Photo placement</label>
+                  <label>Photo placement: fit the whole image, or fill the print area.</label>
 
                   <div className="button-row">
                     <button
@@ -1746,23 +1749,28 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
                         selectObject(active.id);
                       }}
                     >
-                      Fill Product
+                      Fill Product (may crop edges)
                     </button>
 
                     <button
                       onClick={() => {
-                        updateObject(active.id, {
-                          fit: "contain",
-                          aspect: RATIO,
-                          scale: 100,
-                          x: 50,
-                          y: 50,
-                          rotation: 0,
-                        });
-                        selectObject(active.id);
+                        const target = active;
+                        if (!target.src) return;
+                        void loadImage(target.src).then(image => {
+                          const imageAspect = image.naturalWidth / image.naturalHeight;
+                          updateObject(target.id, {
+                            fit: "contain",
+                            aspect: imageAspect,
+                            scale: 92 * Math.min(1, imageAspect / RATIO),
+                            x: 50,
+                            y: 50,
+                            rotation: 0,
+                          });
+                          selectObject(target.id);
+                        }).catch(() => setError("Unable to fit this photo."));
                       }}
                     >
-                      Fit Artwork
+                      Fit Whole Photo
                     </button>
                   </div>
                 </>
