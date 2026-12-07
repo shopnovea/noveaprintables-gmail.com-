@@ -26,11 +26,6 @@ export const newerGalleryDesignIds = new Set([
   "woodland-fox",
 ]);
 
-export const softEdgeDesignIds = new Set([
-  "christmas-bells-and-blooms", "christmas-fireside-cat",
-  "christmas-snowy-cabin", "christmas-tree-companions",
-]);
-
 /**
  * Detect the actual line art (rather than centering its white source page),
  * fit it in a consistent portrait canvas, and preserve generous clear margins.
@@ -84,36 +79,15 @@ export function frameGalleryDesign(
   // Fit both portrait and landscape motifs without stretching either one.
   // Keep every original motif fully visible in a single portrait safe area.
   // Margin is intentionally larger than the gallery thumbnail frame.
-  const usableWidth = out.width * 0.79;
-  const usableHeight = out.height * 0.78;
+  const usableWidth = out.width * 0.76;
+  const usableHeight = out.height * 0.76;
   const scale = Math.min(usableWidth / artWidth, usableHeight / artHeight);
   const offsetX = (out.width - artWidth * scale) / 2 - left * scale;
   const offsetY = (out.height - artHeight * scale) / 2 - top * scale;
   ctx.drawImage(source, offsetX, offsetY, width * scale, height * scale);
 
-  // Feather only the actual source boundaries of four illustrations whose
-  // outlines were truncated in the original, without cropping their subjects.
-  if (softEdgeDesignIds.has(id)) {
-    const edge = Math.max(10, Math.min(28, Math.round(18 * scale)));
-    const sx = offsetX, sy = offsetY;
-    const sw = width * scale, sh = height * scale;
-    ctx.save();
-    const fade = (x: number, y: number, w: number, h: number,
-      vertical: boolean, reversed: boolean) => {
-      const gradient = vertical
-        ? ctx.createLinearGradient(0, y, 0, y + h)
-        : ctx.createLinearGradient(x, 0, x + w, 0);
-      gradient.addColorStop(0, reversed ? "rgba(255,255,255,0)" : "#ffffff");
-      gradient.addColorStop(1, reversed ? "#ffffff" : "rgba(255,255,255,0)");
-      ctx.fillStyle = gradient;
-      ctx.fillRect(x, y, w, h);
-    };
-    fade(sx, sy, edge, sh, false, false);
-    fade(sx + sw - edge, sy, edge, sh, false, true);
-    fade(sx, sy, sw, edge, true, false);
-    fade(sx, sy + sh - edge, sw, edge, true, true);
-    ctx.restore();
-  }
+  // Preserve the source edges and their details instead of fading them out.
+  // An originally cut-off drawing needs an artwork replacement; edge fading cannot restore it.
 
   try {
     return out.toDataURL("image/png");
