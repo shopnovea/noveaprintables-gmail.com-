@@ -201,4 +201,20 @@ export const SPECIALTY_CATALOG: SpecialtyCatalogProduct[] = [
     "specialty": true,
     "blueprintId": 969
   }
+  {
+    "category": "Ornaments",
+    "title": "Two-Sided Ceramic Ornament",
+    "description": "Make a ceramic holiday keepsake with your favorite photo, drawing, or message on both sides. Includes a gold hanging cord.",
+    "options": [
+      "Circle / One size",
+      "Heart / One size",
+      "Oval / One size",
+      "Star / One size"
+    ],
+    "images": [
+      "https://images.printify.com/api/catalog/67af3084f37afede890d2fc2?s=520"
+    ],
+    "specialty": true,
+    "blueprintId": 1599
+  }
 ];

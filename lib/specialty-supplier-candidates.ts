@@ -18,6 +18,7 @@ const PROVIDER_IDS:Record<string,number> = {
   "Desk Mat":1,
   "Stitched Edge Desk Mat":99,
   "LED Gaming Mouse Pad":90,
+  "Two-Sided Ceramic Ornament":48,
 };
 export const SPECIALTY_SUPPLIER_CANDIDATES = SPECIALTY_CATALOG.map(style=>({
   title:style.title, category:style.category, blueprintId:style.blueprintId,

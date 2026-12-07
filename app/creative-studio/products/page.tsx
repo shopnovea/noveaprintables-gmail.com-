@@ -1263,6 +1263,7 @@ const publishedProducts = products.filter(p=>!unmatchedSupplierTitles.has(p.titl
 const categories = Array.from(new Set(publishedProducts.map(p=>p.category))).sort();
 /** Already-approved styles, made visible individually instead of hidden in dropdowns. */
 const featuredGiftTitles = [
+  "Two-Sided Ceramic Ornament",
   "Ceramic Ornament, 4 Shapes",
   "Acrylic Ornament with Ribbon",
   "Wooden Ornaments",
@@ -1574,6 +1575,13 @@ function SpecialtyProductCard({product:p}:{product:Product}){
         <p className="novea-product-summary">{info?.summary??p.description}</p>
         {info?.material&&<p><strong>Material:</strong> {info.material}</p>}
         <p><strong>Selected size/style:</strong> {variant?.option??"Choose an option"}</p>
+        {p.title==="Two-Sided Ceramic Ornament"&&
+          <p><strong>Approx. dimensions (inches):</strong>{" "}
+            {selected===111546?"2.87 long × 2.87 wide × 0.16 thick":
+             selected===111547?"3.07 long × 2.87 wide × 0.16 thick":
+             selected===111548?"3.27 long × 2.32 wide × 0.16 thick":
+             selected===111549?"3.15 long × 2.99 wide × 0.16 thick":"Choose a shape"}
+          </p>}
         <p><strong>What's included:</strong> {includedProduct(p.title,variant?.option??"")}</p>
         {info?.features&&<ul>{info.features.map(feature=><li key={feature}>{feature}</li>)}</ul>}
         <p><strong>Personalize it:</strong> Add your own photo, artwork, or text, then confirm the final design.</p>

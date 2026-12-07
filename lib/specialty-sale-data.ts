@@ -977,5 +977,65 @@ export const SPECIALTY_SALE_OPTIONS = [
     ],
     "printWidth": 10748,
     "printHeight": 4843
+  },
+  {
+    "title": "Two-Sided Ceramic Ornament",
+    "variantId": 111546,
+    "option": "Circle / One size",
+    "productionCostCents": 979,
+    "shippingMethod": "standard",
+    "estimatedShippingCents": 589,
+    "retailCents": 2199,
+    "printPositions": [
+      "back",
+      "front"
+    ],
+    "printWidth": 886,
+    "printHeight": 886
+  },
+  {
+    "title": "Two-Sided Ceramic Ornament",
+    "variantId": 111547,
+    "option": "Heart / One size",
+    "productionCostCents": 979,
+    "shippingMethod": "standard",
+    "estimatedShippingCents": 589,
+    "retailCents": 2199,
+    "printPositions": [
+      "back",
+      "front"
+    ],
+    "printWidth": 945,
+    "printHeight": 886
+  },
+  {
+    "title": "Two-Sided Ceramic Ornament",
+    "variantId": 111548,
+    "option": "Oval / One size",
+    "productionCostCents": 979,
+    "shippingMethod": "standard",
+    "estimatedShippingCents": 589,
+    "retailCents": 2199,
+    "printPositions": [
+      "back",
+      "front"
+    ],
+    "printWidth": 720,
+    "printHeight": 1004
+  },
+  {
+    "title": "Two-Sided Ceramic Ornament",
+    "variantId": 111549,
+    "option": "Star / One size",
+    "productionCostCents": 979,
+    "shippingMethod": "standard",
+    "estimatedShippingCents": 589,
+    "retailCents": 2199,
+    "printPositions": [
+      "back",
+      "front"
+    ],
+    "printWidth": 961,
+    "printHeight": 921
   }
 ] as const;

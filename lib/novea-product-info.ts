@@ -411,6 +411,17 @@ const INFO:Record<string,ShopperInfo>={
       "Multiple sizes"
     ],
     "note": null
+  },
+  "Two-Sided Ceramic Ornament": {
+    "summary": "Personalized ceramic ornament with vibrant artwork on both sides.",
+    "material": "100% ceramic",
+    "features": [
+      "Choose circle, heart, oval, or star",
+      "Gold hanging cord included",
+      "One ornament per selected shape",
+      "Fade-resistant dye-sublimation printing"
+    ],
+    "note": "The SAME approved artwork prints on the front and the back. Clean by wiping with a soft, damp cloth."
   }
 };
 export function shopperInfo(title:string):ShopperInfo|null{return INFO[title]??null;}

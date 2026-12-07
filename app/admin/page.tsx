@@ -114,6 +114,31 @@ async function authorizedRequest(path: string) {
 }
 
 export default function AdminPage() {
+  const [twoSidedActivationLoading,setTwoSidedActivationLoading]=useState(false);
+  const [twoSidedActivationResult,setTwoSidedActivationResult]=useState("");
+  async function activateTwoSidedCeramic(){
+    if(twoSidedActivationLoading)return;
+    if(!window.confirm("Activate four TWO-SIDED ceramic ornaments at $21.99 each, including basic US shipping? The same approved design prints front and back. No purchase or manufacturing occurs."))return;
+    setTwoSidedActivationLoading(true);setTwoSidedActivationResult("");
+    try{
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session?.access_token)throw new Error("Please sign in as the NOVÉA owner.");
+      const r=await fetch("/api/admin/activate-two-sided-ceramic",{
+        method:"POST",headers:{Authorization:"Bearer "+session.access_token,
+        "Content-Type":"application/json"},
+        body:JSON.stringify({confirmed:true,priceCents:2199,variants:[111546,111547,111548,111549],
+          sameArtworkBothSides:true,noSupplierOrder:true}),
+        cache:"no-store"
+      });
+      const result=await r.json();
+      if(!r.ok)throw new Error(result.error||"Could not register the two-sided ceramic ornaments.");
+      if(result.success!==true||result.activatedVariants!==4)
+        throw new Error("Registration has not been verified.");
+      setTwoSidedActivationResult("SUCCESS: Two-sided ceramic ornaments registered. 4 shapes — Circle, Heart, Oval, Star — $21.99 with basic US shipping. "+
+        "New products: "+result.newProducts+". No payment or manufacturing. Live checkout still checks the exact supplier.");
+    }catch(e){setTwoSidedActivationResult("ACTIVATION NEEDS ATTENTION: "+(e instanceof Error?e.message:"Unavailable"))}
+    finally{setTwoSidedActivationLoading(false)}
+  }
   const [ceramicCostLoading,setCeramicCostLoading]=useState(false);
   const [ceramicCostResult,setCeramicCostResult]=useState("");
   async function reviewCeramicSwitch(){
@@ -144,7 +169,7 @@ export default function AdminPage() {
         "Blueprint "+result.blueprintId+" / Print provider "+result.providerId,
         ...rows,
         "NO CUSTOMER CHARGE / NO MANUFACTURING. Not yet offered for purchase.",
-        "Paste this report into ChatGPT to complete the replacement."
+        "All four approved $21.99 options can be registered with the activation button in this panel."
       ].join("\n"));
     }catch(e){setCeramicCostResult("Ceramic switch review: "+(e instanceof Error?e.message:"Unavailable"))}
     finally{setCeramicCostLoading(false)}
@@ -1584,11 +1609,25 @@ export default function AdminPage() {
         }}>
           <h2 id="order-management">Order Management</h2>
           <div style={{border:"1px solid #ccb5bf",borderRadius:12,padding:14,margin:"14px 0 24px",background:"#FFF9F6"}}>
-            <h3 style={{margin:"0 0 8px",fontSize:18}}>Switch to Two-Sided Ceramic Ornaments</h3>
-            <p style={{fontSize:14}}>The $31.99 one-sided ceramic oval is removed from new sales. Compare the four-shape, two-sided ceramic alternative using exact production costs and U.S. shipping. No payments or manufacturing.</p>
-            <button type="button" style={buttonStyle} onClick={reviewCeramicSwitch}
+            <h3 style={{margin:"0 0 8px",fontSize:18}}>Two-Sided Ceramic Ornaments — $21.99</h3>
+            <p style={{fontSize:14}}>All four shapes passed cost review: Circle, Heart, Oval, Star. Each costs $21.99 with basic U.S. shipping. The identical approved design prints on BOTH sides. The former $31.99 one-sided oval is retired.</p>
+            <button type="button" style={buttonStyle} onClick={activateTwoSidedCeramic}
+              disabled={twoSidedActivationLoading}>
+              {twoSidedActivationLoading?"Registering the four ornaments...":
+                "Activate 4 Two-Sided Ceramic Shapes — No Purchase"}
+            </button>
+            {twoSidedActivationResult&&<p role="status"
+              style={{whiteSpace:"pre-wrap",fontSize:14,fontWeight:700,
+                color:twoSidedActivationResult.startsWith("SUCCESS")?"#426747":"#A33"}}>
+                {twoSidedActivationResult}
+              </p>}
+            <p style={{fontSize:13,margin:"12px 0 6px"}}>
+              <a href="/creative-studio/products?category=Ornaments">View the ceramic ornaments in the shop</a>
+            </p>
+            <button type="button" style={{...buttonStyle,background:"#e5e9ee",marginTop:4}}
+              onClick={reviewCeramicSwitch}
               disabled={ceramicCostLoading}>
-              {ceramicCostLoading?"Reviewing two-sided ceramic costs...":"Review Two-Sided Ceramic — No Purchase"}
+              {ceramicCostLoading?"Reviewing two-sided ceramic costs...":"Recheck Two-Sided Ceramic Costs — No Purchase"}
             </button>
             {ceramicCostResult&&<textarea aria-label="Two-sided ceramic cost review report"
               readOnly rows={10} value={ceramicCostResult}

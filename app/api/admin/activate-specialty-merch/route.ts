@@ -26,12 +26,12 @@ export async function POST(request:Request){
   if(body?.confirmed!==true||body?.expectedStyles!==14||body?.expectedVariants!==67||
      body?.sameArtworkBothSides!==true||body?.engravingMonochromeAcknowledged!==true)
     return json({error:"Confirm the 14 style prices, both-sided artwork and engraving limits."},400);
-  const skus=specialtySaleSkus();
+  const skus=specialtySaleSkus().filter(s=>s.title!=="Two-Sided Ceramic Ornament");
   const titles=[...new Set(skus.map(x=>x.title))];
   const codes=new Set(skus.map(x=>x.variantId));
   const old=new Set(getApprovedMerchCatalog().map(x=>x.variantId));
   if(skus.length!==67||titles.length!==14||codes.size!==67||
-    SPECIALTY_CATALOG.length!==14||skus.some(x=>old.has(x.variantId))||
+    SPECIALTY_CATALOG.filter(p=>p.title!=="Two-Sided Ceramic Ornament").length!==14||skus.some(x=>old.has(x.variantId))||
     titles.some(t=>!SPECIALTY_CATALOG.some(p=>p.title===t)))
     return json({error:"Supplier variant coverage needs review. No styles activated."},409);
   const details=titles.map(title=>{

@@ -48,9 +48,11 @@ async function verifiedProductionCost(sku: ApprovedMerchSku): Promise<number> {
   // Approved SKUs belong to the unpriced-cost-template workflow, not the
   // separate legacy checkout-candidate template workflow. Match only the
   // dedicated hidden price-verification template for the approved style.
-  const expectedTitle = (isSpecialtyVariant(sku.variantId)
-    ? "NOVÉA INTERNAL SPECIALTY DO NOT PRINT — "
-    : "NOVÉA INTERNAL UNPRICED DO NOT PRINT — ") + sku.title;
+  const expectedTitle=sku.title==="Two-Sided Ceramic Ornament"
+    ? "NOVÉA INTERNAL CERAMIC 2-SIDE DO NOT PRINT — Ceramic Ornaments, 2-Side Print"
+    : (isSpecialtyVariant(sku.variantId)
+        ? "NOVÉA INTERNAL SPECIALTY DO NOT PRINT — "
+        : "NOVÉA INTERNAL UNPRICED DO NOT PRINT — ") + sku.title;
   const matched: ShopProduct[] = [];
   for (let page = 1; page <= 10; page++) {
     const result = await printifyRequest<ShopPage>(

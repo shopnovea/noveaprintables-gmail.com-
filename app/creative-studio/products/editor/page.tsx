@@ -191,7 +191,7 @@ export default function UniversalPage() {
   // Keep legacy exact-circle links working, but do not offer the redundant
   // high-shipping ceramic Circle in the normal editor product selector.
   const availableProducts=catalog.filter(p=>!hiddenUntilSupplierVerified.has(p.name) &&
-    !(p.name==="Ceramic Ornament, 1-Pack" && p.option.startsWith("Circle /")));
+    p.name!=="Ceramic Ornament, 1-Pack");
   if(!ready)return <p style={{textAlign:"center"}}>Loading selected product…</p>;
   if(!product)return <div style={{padding:30,textAlign:"center"}}>
      <h2>Select a product</h2><p>Choose a product from our organized collection to start designing.</p>
