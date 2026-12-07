@@ -128,7 +128,7 @@ export default function MyDesigns() {
           password,
           options: {
             emailRedirectTo:
-              window.location.origin + "/my-designs",
+              window.location.origin + (returningToDesign ? "/my-designs?from=design" : "/my-designs"),
           },
         });
 
