@@ -1266,17 +1266,29 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [objects, background]);
 
-  async function prepareProof() {
-    if (proofLoading || checkoutLock.current || importing || !hasArtwork) return;
+  // A single confirmation click also prepares the full-resolution print file.
+  // Checkout still requires an approved blob matching the unchanged design.
+  async function confirmDesign(checked: boolean) {
+    if (!checked) { setApproval(null); return; }
+    if (proofLoading || checkoutLock.current || importing || testingCheckout || !hasArtwork) return;
+    setCheckoutError("");
+    if (proofCurrent && proof) {
+      setApproval({ objects, background, owner: accountEmail, blob: proof.blob });
+      return;
+    }
     setApproval(null);
     setProofLoading(true);
-    setCheckoutError("");
+    const confirmedObjects = objects;
+    const confirmedBackground = background;
+    const confirmedOwner = accountEmail;
     try {
       const blob = await generatePrintArtwork();
-      
-      setProof({objects, background, owner: accountEmail, blob, url: URL.createObjectURL(blob)});
+      if (blob.size > 4 * 1024 * 1024)
+        throw new Error("Print artwork exceeds 4 MB. Try a simpler image.");
+      setProof({objects: confirmedObjects, background: confirmedBackground, owner: confirmedOwner, blob, url: URL.createObjectURL(blob)});
+      setApproval({objects: confirmedObjects, background: confirmedBackground, owner: confirmedOwner, blob});
     } catch (err) {
-      setCheckoutError(err instanceof Error ? err.message : "Unable to prepare print preview.");
+      setCheckoutError(err instanceof Error ? err.message : "Unable to prepare your artwork for printing.");
     } finally { setProofLoading(false); }
   }
 
@@ -1402,7 +1414,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
         <ol style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12,listStyle:"none",padding:0,margin:0}}>
           <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>1. Add your picture</strong>Click <strong>Upload Photo or Artwork</strong> below, choose a saved design, or use the artwork you brought from Creative Studio.</li>
           <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>2. Make it yours</strong>Drag the image on the editing workspace to move it. Drag the corner handles to resize. Add text in the customization panel if you like.</li>
-          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>3. Check the preview</strong>Scroll down to <strong>Confirm Your Design</strong>, click <strong>Prepare Final Artwork</strong>, and check the confirmation box.</li>
+          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>3. Confirm your design</strong>Review your design above, then check the confirmation box. Your print artwork prepares automatically.</li>
           <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>4. Order, if available</strong>Sign in, check US shipping, then click <strong>Continue to Secure Checkout</strong>. If checkout is unavailable, you can still save your design.</li>
         </ol>
         <p role="status" style={{fontWeight:700,color:"#477D6A",margin:"16px 0 8px",textAlign:"center"}}>
@@ -2050,16 +2062,15 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
 
           <section className="approval-panel" id="novea-confirm-design" style={{scrollMarginTop:24}}>
             <h2>Step 3: Confirm Your Design</h2>
-            <p>Check your personalized preview above, then prepare the artwork and tick the confirmation box below.</p>
-            <button className="primary" disabled={!hasArtwork || proofLoading || importing || testingCheckout} onClick={prepareProof}>{proofLoading ? "Preparing Print Preview..." : "Prepare Final Artwork"}</button>
-            {proofCurrent && proof && <p className="note" role="status">Final artwork prepared. Check the box below when you are satisfied with the product preview above.</p>}
+            <p>Your design is already visible in the editing workspace and product preview above. Check the box to approve it for printing.</p>
             {newSpecialtyIds.has(product.id)&&
               SPECIALTY_SALE_OPTIONS.find(x=>String(x.variantId)===product.id)?.printPositions.length===2&&
               <p className="note">The same confirmed design prints on BOTH sides. The preview shows one side.</p>}
             <label className="approval-label">
-              <input type="checkbox" checked={approved} disabled={!proofCurrent || proofLoading || testingCheckout || importing} onChange={e => setApproval(e.target.checked && proofCurrent && proof ? { objects, background, owner: accountEmail, blob: proof.blob } : null)} />
+              <input type="checkbox" checked={approved} disabled={!hasArtwork || proofLoading || testingCheckout || importing} onChange={e => { void confirmDesign(e.target.checked); }} />
               <span>I confirm the selected product option, {fabricProduct ? "fabric color" : "printed background"} and artwork for this design.</span>
             </label>
+            {proofLoading && <p className="note" role="status">Preparing your confirmed artwork for printing…</p>}
             <p className="note">Changes to your design require a new confirmation.</p>
             {approved && <p className="success" role="status">Design confirmed.</p>}
           </section>
@@ -2091,7 +2102,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             <p className="note"><a href="/my-designs" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account (new tab)"}</a>
               {!accountEmail&&" · After signing in, return to this tab. Your artwork should still be here."}</p>
             <p className="note" role="status" style={{fontWeight:700,color:"#652C46"}}>
-              {!hasArtwork ? "To order: upload or add your artwork first." : !proofCurrent ? "Next: click Prepare Final Artwork above." : !approved ? "Next: check the design confirmation box above." : !accountEmail ? "Next: sign in using My Designs." : !mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)) ? "Next: check the shipping-included price above." : "Your design is confirmed. You can continue to secure checkout."}
+              {!hasArtwork ? "To order: upload or add your artwork first." : !approved ? "Next: check the design confirmation box above." : !accountEmail ? "Next: sign in using My Designs." : !mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)) ? "Next: check the shipping-included price above." : "Your design is confirmed. You can continue to secure checkout."}
             </p>
             <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved || (!mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)))} onClick={() => startCheckout(false)}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
             <p className="note">Download or save your design before leaving. Payment is processed by Stripe. Orders are reviewed before manufacturing.</p>
