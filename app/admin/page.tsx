@@ -114,6 +114,62 @@ async function authorizedRequest(path: string) {
 }
 
 export default function AdminPage() {
+  const [specialtyPricingLoading,setSpecialtyPricingLoading]=useState(false);
+  const [specialtyPricingProgress,setSpecialtyPricingProgress]=useState("");
+  const [specialtyPricingReport,setSpecialtyPricingReport]=useState("");
+  async function prepareSpecialtyPrices(){
+    if(specialtyPricingLoading)return;
+    setSpecialtyPricingLoading(true);
+    setSpecialtyPricingReport("");
+    const report:string[]=[];
+    try{
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session)throw new Error("Sign in to your owner account.");
+      for(let offset=0;offset<14;offset+=2){
+        setSpecialtyPricingProgress("Reviewing supplier costs for "+
+          Math.min(offset+2,14)+" of 14 styles…");
+        const response=await fetch("/api/admin/prepare-specialty-cost-templates",{
+          method:"POST",
+          headers:{Authorization:"Bearer "+session.access_token,
+            "Content-Type":"application/json"},
+          cache:"no-store",body:JSON.stringify({confirmed:true,offset})
+        });
+        const data=await response.json();
+        if(!response.ok)throw new Error(data.error||
+          "Could not check Printify's current manufacturing costs.");
+        for(const item of data.items as Array<{
+          title:string;status:string;error?:string;variantCount?:number;
+          rows?:Array<{variantId:number;option:string;
+            productionCostCents:number|null;usShippingCents:number;
+            proposedTotalCents:number|null;shippingMethod:string;
+            printWidth:number;printHeight:number;printPositions:string[]}>;
+        }>){
+          report.push(item.title+" | "+item.status+
+            (item.error?" | "+item.error:""));
+          for(const v of item.rows??[]){
+            const dollars=(n:number|null)=>n===null?"NOT VERIFIED":
+              "$"+(n/100).toFixed(2);
+            report.push("  "+v.variantId+" | "+v.option+" | Production "+
+              dollars(v.productionCostCents)+" | "+v.shippingMethod+
+              " US ship "+dollars(v.usShippingCents)+" | Proposed retail "+
+              dollars(v.proposedTotalCents)+" incl. basic US shipping"+
+              " | "+v.printPositions.join("+")+" "+
+              v.printWidth+"×"+v.printHeight);
+          }
+          report.push("");
+        }
+        setSpecialtyPricingReport(report.join("\n"));
+      }
+      report.push("Proposals are NOT live prices or approved checkouts.");
+      report.push("Hidden Printify cost-review templates are NOT customer products.");
+      report.push("No orders, customer payments, production or shipping were created.");
+      setSpecialtyPricingReport(report.join("\n"));
+      setSpecialtyPricingProgress("Supplier cost review finished.");
+    }catch(err){
+      setSpecialtyPricingProgress(err instanceof Error?err.message:
+        "Cost verification requires review.");
+    }finally{setSpecialtyPricingLoading(false);}
+  }
   const [newStyleAuditLoading,setNewStyleAuditLoading]=useState(false);
   const [newStyleAuditProgress,setNewStyleAuditProgress]=useState("");
   const [newStyleAuditReport,setNewStyleAuditReport]=useState("");
@@ -1294,6 +1350,25 @@ export default function AdminPage() {
             border:"1px solid #DDD5CC",borderRadius:8,background:"#FCF9F4",
             padding:14,lineHeight:1.7,maxHeight:480,overflowY:"auto"
           }}>{newStyleAuditReport}</pre>}
+          <hr style={{border:0,borderTop:"1px solid #E1D8CF",margin:"20px 0"}}/>
+          <h3>Manufacturing Costs & Shipping-Included Price Proposals</h3>
+          <p>One owner-only action checks manufacturing costs for the new styles.
+            It can create only hidden, unpublished Printify templates clearly marked
+            DO NOT PRINT. These internal templates are not customer products, and
+            the resulting .99 prices are proposals until approved and integrated
+            into the guarded checkout workflow.</p>
+          <button type="button" style={buttonStyle}
+            disabled={specialtyPricingLoading||newStyleAuditLoading}
+            onClick={prepareSpecialtyPrices}>
+            {specialtyPricingLoading?"Checking manufacturing costs…":
+              "Prepare 14 Cost Reviews — No Purchases"}
+          </button>
+          {specialtyPricingProgress&&<p role="status">{specialtyPricingProgress}</p>}
+          {specialtyPricingReport&&<pre style={{
+            whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:12,
+            background:"#FCF9F4",borderRadius:8,padding:14,
+            maxHeight:500,overflowY:"auto",lineHeight:1.6
+          }}>{specialtyPricingReport}</pre>}
           <p style={{fontSize:13}}>This is a read-only owner review. It never
              creates Printify products, charges customers or submits orders.
              Supplier candidates do not become sellable until the checkout
