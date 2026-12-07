@@ -5,7 +5,6 @@ import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
 import ProductSelectionOverlay from "./ProductSelectionOverlay";
-import { roundMerchTotalTo99 } from "../../../lib/merch-pricing";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
 
 
@@ -1336,35 +1335,6 @@ function VariantSelectors({product:p,option,onChange}:{product:Product;option:st
  return choices.length>1?<label key={key} style={{fontSize:16,fontWeight:600}}>{key}<select value={fields[key]} onChange={e=>{const matches=candidates.filter(v=>optionFields(p,v)[key]===e.target.value);const best=matches.find(v=>keys.slice(index+1).every(k=>optionFields(p,v)[k]===fields[k]))||matches[0];if(best)onChange(best);}} style={{display:"block",width:"100%",marginTop:4,fontSize:16,padding:10,border:"1px solid #bbb",borderRadius:8,background:"white",color:"#333"}}>{choices.map(v=><option key={v} value={v}>{v}</option>)}</select></label>:<p key={key} style={{margin:0,fontSize:16}}><strong>{key}:</strong> {fields[key]}</p>;
  })}</div>;
 }
-// Display estimates only. Checkout pricing remains server-controlled.
-// Owner-approved item prices for new styles, shown for browsing only.
-// Checkout remains disabled until verified fulfillment and order records work.
-const approvedStylePreviewPrices: Record<string,number> = {"68983":1299,"69368":1299,"69369":1399,"69370":1299,"71689":1299,"72762":1699,"72872":2099,"72960":1499,"72961":1499,"72962":1499,"72963":1499,"72964":1499,"72965":1499,"74001":1899,"74403":1299,"74404":1299,"74633":1299,"76255":1499,"76256":1499,"76774":1099,"76775":1199,"76776":1299,"76777":1399,"76778":1499,"99089":1899,"102659":9299,"102660":17999,"102661":84599,"102662":42699,"103042":2199,"109346":1499,"109347":1499,"109684":1099,"109685":1299,"109686":1199,"109687":1299,"109688":1299,"109689":1399,"147910":899,"148390":899,"149194":899,"149519":2699,"242348":4499,"242349":4499,"242351":4499,"242352":5499,"242353":5499,"243784":1499,"243785":1499,"243786":1499};
-// Shipping amounts below are owner-reviewed US single-item supplier catalog references.
-// They are for comparison in the shop only, not quotes or payment calculations.
-// Checkout re-verifies current exact-variant shipping and margins server-side.
-const shippingReferenceCents: Record<string,number> = {"68983":589,"69368":1709,"69369":1709,"69370":589,"71689":589,"72762":459,"72872":579,"72960":479,"72961":479,"72962":479,"72963":479,"72964":479,"72965":479,"74001":559,"74403":589,"74404":589,"74633":589,"76255":2479,"76256":2479,"76774":529,"76775":529,"76776":529,"76777":529,"76778":529,"99089":619,"102659":619,"102660":729,"102661":1669,"102662":829,"103042":589,"109346":459,"109347":459,"109684":529,"109685":529,"109686":529,"109687":529,"109688":529,"109689":529,"147910":949,"148390":759,"149194":759,"149519":579,"242348":959,"242349":959,"242351":959,"242352":1219,"242353":1219,"243784":829,"243785":829,"243786":829};
-function estimatedPrice(p: Product, option: string): number | null {
- const chosenIndex=p.options.indexOf(option);
- const variantForOption=chosenIndex>=0?variantIds[p.title]?.[chosenIndex]:undefined;
- if(variantForOption!==undefined && approvedStylePreviewPrices[variantForOption]!==undefined)
-  return approvedStylePreviewPrices[variantForOption];
- switch (p.title) {
-  case "Soapstone Car Coaster": return option.includes("2pcs") ? 2499 : 1699;
-  case "Hardboard Coasters with Cork Bottom (Set of 4)": return null;
-  case "Rectangle Photo Keyring": return 1999;
-  case "Magnets": return ({'3" × 3"':1399,'4" × 4"':1499,'6" × 6"':1699} as Record<string,number>)[option] ?? null;
-  case "Personalized Mouse Pad": return 1499;
-  case "Puzzle (110, 252, 520, 1014-piece)": return ({110:2499,252:2999,520:3699,1014:5499} as Record<string,number>)[option.split(" ")[0]] ?? null;
-  case "Kiss-Cut Stickers": return ({2:899,3:999,4:1099,6:1299} as Record<string,number>)[option.split('"')[0]] ?? null;
-  case "Cotton Canvas Tote": case "Cotton Canvas Tote Bag": return 2199;
-  case "Classic Crew Neck": case "Premium Crew Neck": case "Classic Women's V-Neck": case "Premium V-Neck": {
-   if (!/^(S|M|L|XL) \//.test(option)) return null;
-   return ({"Classic Crew Neck":2199,"Premium Crew Neck":2499,"Classic Women's V-Neck":2399,"Premium V-Neck":2699} as Record<string,number>)[p.title] ?? null;
-  }
-  default: return null;
- }
-}
 function priceLabel(cents:number) { return new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"}).format(cents/100); }
 function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.ReactNode}) {
  const images=Array.from(new Set(p.images));
@@ -1396,30 +1366,61 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
    matchedPhoto.kind==="assortment"?"Supplier assortment photo; shown for reference only.":
    "Supplier example — may show another color, shape or size.";
  const live=p.title==="Personalized Mouse Pad";
- const price=estimatedPrice(p,option);
  const selectedVariantId=variantIds[p.title]?.[p.options.indexOf(option)] ?? null;
- const shippingReference=selectedVariantId!==null ? shippingReferenceCents[selectedVariantId] : undefined;
  const [canOrder,setCanOrder]=useState(false);
- const [confirmedPrice,setConfirmedPrice]=useState<{id:number;price:number}|null>(null);
- const displayedPrice=confirmedPrice?.id===Number(selectedVariantId)
-   ? confirmedPrice.price
-   : price!==null&&shippingReference!==undefined?roundMerchTotalTo99(price,shippingReference):price;
+ const [priceLoading,setPriceLoading]=useState(true);
+ const [confirmedPrice,setConfirmedPrice]=useState<{id:number;price:number;checkoutVerified:boolean}|null>(null);
+ // Display only a current, variant-specific all-in US amount. Never display an
+ // item-only estimate as the customer's final merchandise price.
+ const displayedPrice=live?1499:
+   confirmedPrice?.id===Number(selectedVariantId)?confirmedPrice.price:null;
  useEffect(()=>{
    let active=true;
    setCanOrder(false);
    setConfirmedPrice(null);
+   setPriceLoading(!live&&!!selectedVariantId);
    if(live||!selectedVariantId)return ()=>{active=false;};
-   fetch("/api/merch-availability?variantId="+encodeURIComponent(selectedVariantId),{
-     cache:"no-store"
-   }).then(r=>r.ok?r.json():null).then(data=>{
-     if(!active)return;
-     const valid=data?.available===true&&data?.variantId===Number(selectedVariantId)&&
-       data?.includedBasicUSShipping===true&&Number.isSafeInteger(data?.itemPriceCents);
-     setCanOrder(valid);
-     if(valid)setConfirmedPrice({id:Number(selectedVariantId),price:data.itemPriceCents});
-   }).catch(()=>{if(active)setCanOrder(false);});
+   async function verifyDisplayedPrice(){
+     try {
+       const id=Number(selectedVariantId);
+       const availabilityResponse=await fetch(
+         "/api/merch-availability?variantId="+encodeURIComponent(selectedVariantId!),{
+           cache:"no-store"
+         }
+       );
+       const availability=availabilityResponse.ok?await availabilityResponse.json():null;
+       if(!active)return;
+       if(availability?.available===true&&availability.variantId===id&&
+          availability.includedBasicUSShipping===true&&
+          Number.isSafeInteger(availability.itemPriceCents)&&availability.itemPriceCents>0){
+         setCanOrder(true);
+         setConfirmedPrice({id,price:availability.itemPriceCents,checkoutVerified:true});
+         return;
+       }
+       // Checkout is not verified for this SKU. A fresh supplier shipping
+       // preview may still provide a truthful browsing amount.
+       const quoteResponse=await fetch(
+         "/api/keepsake-shipping-preview?variantId="+encodeURIComponent(selectedVariantId!)+
+         "&productName="+encodeURIComponent(p.title),{cache:"no-store"}
+       );
+       const quote=quoteResponse.ok?await quoteResponse.json():null;
+       if(!active)return;
+       if(quote?.estimateOnly===true&&quote.variantId===id&&
+          quote.productName===p.title&&quote.includedBasicUSShipping===true&&
+          quote.estimatedShippingCents===0&&
+          quote.estimatedTotalCents===quote.itemPriceCents&&
+          Number.isSafeInteger(quote.itemPriceCents)&&quote.itemPriceCents>0){
+         setConfirmedPrice({id,price:quote.itemPriceCents,checkoutVerified:false});
+       }
+     }catch{
+       // Show "Price temporarily unavailable" rather than an incorrect amount.
+     }finally{
+       if(active)setPriceLoading(false);
+     }
+   }
+   void verifyDisplayedPrice();
    return ()=>{active=false;};
- },[live,selectedVariantId]);
+ },[live,selectedVariantId,p.title]);
  return <article style={{background:"white",border:"1px solid #ded8d1",borderRadius:16,padding:18,minWidth:0,display:"flex",flexDirection:"column",flex:1,gap:12,fontSize:16}}>
  <div style={{
    height:280,width:"100%",maxWidth:p.title==="Porcelain Square Magnet"?280:undefined,
@@ -1474,14 +1475,17 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
    </div>}
  {stylePicker ? <div>{stylePicker}</div> : null}<h3 style={{fontSize:20,margin:0,minHeight:48}}>{isWooden?"Wooden Ornament — 1 Piece":isOvalCeramic?"Ceramic Oval Ornament — 1 Piece":p.title==="Porcelain Square Magnet"?"Porcelain Square Magnet — 2″ × 2″":p.category==="Stickers"?"Personalized Stickers":p.title}</h3><p style={{fontSize:14,lineHeight:1.5,margin:0,color:"#604F55",minHeight:"3em"}}>{isWooden?"Personalize one solid-wood ornament in the shape you choose. Six shape options; each purchase is for one ornament.":isOvalCeramic?"One personalized oval ceramic ornament. This supplier has higher shipping costs than the four-shape ceramic collection.":p.description.slice(0,115)}{!isWooden&&!isOvalCeramic&&p.description.length>115?"…":""}</p><details style={{fontSize:15,lineHeight:1.5}}><summary style={{cursor:"pointer"}}>Product details</summary><p>{p.description}</p>{p.category==="T-Shirts"&&<p>Supplier examples may show other colors. Front artwork preview available; back artwork and sizing charts pending.</p>}</details>
  <div>
- <p aria-live="polite" style={{fontSize:20,fontWeight:700,margin:0}}>{displayedPrice!==null ? priceLabel(displayedPrice) : "Price not set"}{isWooden&&<span style={{fontSize:13,fontWeight:600,marginLeft:8}}>for ONE ornament</span>}</p>
- {live && <p style={{fontSize:14,margin:"5px 0 0",color:"#477D6A",fontWeight:700}}>Free US shipping · Combined: $14.99</p>}
- {!live && displayedPrice!==null &&
-   <p style={{fontSize:13,margin:"5px 0 0",color:"#477D6A",fontWeight:700,lineHeight:1.45}}>
-    {confirmedPrice?.id===Number(selectedVariantId)||shippingReference!==undefined
-      ? "Free basic US shipping included · Optional faster delivery at checkout"
-      : "Starting item price · See all-in US price in designer"}
-   </p>}
+ <p aria-live="polite" role="status" style={{fontSize:20,fontWeight:700,margin:0}}>
+   {displayedPrice!==null?priceLabel(displayedPrice):
+     priceLoading?"Checking current price…":"Price temporarily unavailable"}
+   {isWooden&&<span style={{fontSize:13,fontWeight:600,marginLeft:8}}>for ONE ornament</span>}
+ </p>
+ {displayedPrice!==null&&<p style={{fontSize:13,margin:"5px 0 0",color:"#477D6A",fontWeight:700,lineHeight:1.45}}>
+   Basic US shipping included · Before taxes
+ </p>}
+ {!live&&displayedPrice!==null&&!canOrder&&<p style={{fontSize:12,margin:"3px 0 0",color:"#604F55"}}>
+   Current supplier quote; checkout price and availability will be verified before payment.
+ </p>}
  </div>
  {p.title==="Porcelain Square Magnet" &&
   <div style={{border:"1px solid #e8dacd",borderRadius:10,padding:12,background:"#fcf6ee",fontSize:13,lineHeight:1.6,color:"#604f55"}}>
@@ -1489,7 +1493,7 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
     This glossy porcelain version is only 2″ × 2″. Other materials come in several sizes.
     <Link href="/creative-studio/products/editor?variant=76774"
       style={{display:"block",color:"#652C46",fontWeight:700,marginTop:5}}>
-      Try a 2″ × 2″ die-cut magnet — starting at {priceLabel(approvedStylePreviewPrices["76774"])} before included delivery
+      Explore the 2″ × 2″ die-cut magnet · See current price with US shipping
     </Link>
     <span style={{display:"block"}}>Die-cut magnets also come in 3″, 4″, 5″ and 6″ sizes. Shipping is verified before payment.</span>
   </div>}
@@ -1516,55 +1520,6 @@ function FeaturedGiftCard({product}:{product:Product}) {
   );
 }
 
-// Curated by one-item US product+shipping catalog reference, rather than sticker price alone.
-// Prices are not a shipping quote, a discount, or permission to bypass checkout safeguards.
-const budgetPicks = [
-  {name:"Personalized Mouse Pad",variant:"71923",icon:"🖱️",shipping:0},
-  {name:"Die-Cut Magnet",variant:"76774",icon:"🧲"},
-  {name:"Custom Shape Magnet",variant:"109684",icon:"🧲"},
-  {name:"Square Keychain",variant:"148390",icon:"🔑"},
-  {name:"Round Stainless Steel Keychain",variant:"149194",icon:"🔑"},
-  {name:"Cork Back Coaster",variant:"71689",icon:"☕"},
-  {name:"Ceramic Ornament — Star",variant:"68983",icon:"⭐"},
-  {name:"Wooden Ornament — Stocking",variant:"72960",icon:"🎄"},
-] as const;
-function BudgetFriendlyGifts(){
-  const ranked=budgetPicks.map(p=>{
-    const item=p.variant==="71923" ? 1499 : approvedStylePreviewPrices[p.variant];
-    const ship=p.variant==="71923" ? 0 : shippingReferenceCents[p.variant];
-    return {...p,item,ship,total:item+ship};
-  }).filter(p=>Number.isSafeInteger(p.item)&&Number.isSafeInteger(p.ship))
-    .sort((a,b)=>a.total-b.total);
-  return <section id="budget-friendly" aria-labelledby="budget-gift-title"
-      className="budget-gifts">
-    <p className="budget-eyebrow">LOWER-COST PERSONALIZED GIFTS</p>
-    <h2 id="budget-gift-title">Make something meaningful, spend less</h2>
-    <p className="budget-intro">Our affordable picks are ordered by the
-      <strong> combined item and US catalog shipping reference</strong>, not just
-      the item's price. Color and design online for free. Only pay if you decide
-      to order a personalized product.</p>
-    <div className="budget-grid">
-      {ranked.map((gift)=><article key={gift.variant} className="budget-item">
-        <span aria-hidden="true" className="budget-emoji">{gift.icon}</span>
-        <h3>{gift.name}</h3>
-        <p className="budget-total">{priceLabel(gift.total)} <small>combined reference</small></p>
-        <p className="budget-breakdown">
-          Item {priceLabel(gift.item)} · {gift.ship===0?"Free US shipping":("US shipping "+priceLabel(gift.ship))}
-        </p>
-        <Link className="budget-link" href={gift.variant==="71923"
-          ?"/creative-studio/products/mouse-pad"
-          :`/creative-studio/products/editor?variant=${gift.variant}`}>
-          Customize This Item →
-        </Link>
-      </article>)}
-    </div>
-    <p className="budget-note">Prices and US shipping references are for one
-       item before taxes. Checkout only opens for verified supplier options,
-       and the current shipping and final amount are confirmed before payment.
-       The listed totals are not guaranteed quotes.</p>
-  </section>;
-}
-
 /** Supplier-confirmed ornament styles offered as inquiries until retail registration is complete.
  * Do not add these to variantIds, approved allowlists, or payment flows without an exact SKU audit.
  */
@@ -1574,7 +1529,7 @@ const additionalOrnaments = [
     subtitle:"Engraved crystal · Round or heart",
     description:"Clear faceted crystal with a permanent, frosted engraving. Best for names, dates and simple monochrome artwork—not full-color printing.",
     photo:"https://images.printify.com/api/catalog/6a05ddcf9d130728a60e32b4?s=520",
-    source:"https://printify.com/app/products/2671/generic-brand/crystal-glass-ornaments-engraving",
+
     blueprintId:2671
   },
   {
@@ -1582,7 +1537,7 @@ const additionalOrnaments = [
     subtitle:"Silver-tone snowflake · Photo insert",
     description:"A distinctive snowflake shape with a circular print area. Personalize with a photo, name or holiday artwork.",
     photo:"https://images.printify.com/api/catalog/66f4fb317a0f7a1aac0a3382?s=520",
-    source:"https://printify.com/app/products/530/generic-brand/pewter-snowflake-ornament",
+
     blueprintId:530
   },
   {
@@ -1590,7 +1545,7 @@ const additionalOrnaments = [
     subtitle:"Glossy ceramic · Gold ribbon",
     description:"A traditional Christmas ball with a personalized printed insert and festive detail on the back.",
     photo:"https://images.printify.com/api/catalog/66d707469138a291110a81c2?s=520",
-    source:"https://printify.com/app/products/681/generic-brand/christmas-ball-ornament",
+
     blueprintId:681
   },
   {
@@ -1598,52 +1553,40 @@ const additionalOrnaments = [
     subtitle:"Wood-look sled · Red runners",
     description:"A little sled with red metal runners, a custom printed panel and a twine hanger. A memorable family gift.",
     photo:"https://images.printify.com/api/catalog/66c461f6c8fe28208306d8d3?s=520",
-    source:"https://printify.com/app/products/1469/generic-brand/sled-ornaments",
+
     blueprintId:1469
   }
 ] as const;
 
 function OrnamentsSection() {
-  const configuredOrnaments = publishedProducts.filter(product => product.category === "Ornaments");
   return <section className="ornament-requests" aria-labelledby="ornament-collection-title">
-    <p className="ornament-requests-eyebrow">PERSONALIZED ORNAMENTS</p>
-    <h2 id="ornament-collection-title">Ornaments & Christmas Keepsakes</h2>
+    <p className="ornament-requests-eyebrow">MORE PERSONALIZED ORNAMENTS</p>
+    <h2 id="ornament-collection-title">Explore Four Additional Ornament Styles</h2>
     <p className="ornament-requests-intro">
-      Find all of NOVÉA's ornaments together in one place. Personalize our configured
-      printed ornaments with your artwork, or ask about the four additional specialty
-      styles—including crystal engraving. Checkout depends on current supplier availability.
+      In addition to our configured ornaments above, we're preparing these specialty styles.
+      Their current personalization options and pricing must be verified before online
+      checkout can open. You can ask NOVÉA about any style directly.
     </p>
-    <div className="keepsake-grid">
-      {configuredOrnaments.map(product => (
-        <FeaturedGiftCard key={product.title} product={product} />
-      ))}
+    <div className="ornament-request-grid">
       {additionalOrnaments.map(item => (
         <article key={item.blueprintId} className="ornament-request-card">
           <div className="ornament-request-photo">
-            <img src={item.photo} alt={item.name+" supplier sample, before personalization"} loading="lazy" />
+            <img src={item.photo} alt={item.name+" — sample product without custom artwork"} loading="lazy" />
           </div>
-          <span className="ornament-request-label">SPECIAL ORDER INQUIRY · {item.subtitle}</span>
+          <span className="ornament-request-label">{item.subtitle}</span>
           <h3>{item.name}</h3>
           <p>{item.description}</p>
+          <p className="ornament-request-notice">Price and customization options pending supplier verification.</p>
           <a className="ornament-request-contact"
              href={"mailto:noveaprintables@gmail.com?subject="+encodeURIComponent("NOVÉA ornament inquiry: "+item.name)
-               +"&body="+encodeURIComponent("Hello NOVÉA, I'm interested in the "+item.name+". Please let me know the available personalization options, price and shipping.")}>
-            Ask About This Ornament
-          </a>
-          <a className="ornament-request-detail" href={item.source} target="_blank" rel="noopener noreferrer">
-            View supplier details ↗
+               +"&body="+encodeURIComponent("Hello NOVÉA, I'm interested in the "+item.name+". Please let me know the available personalization options, price and US shipping.")}>
+            Ask NOVÉA About This Ornament
           </a>
         </article>
       ))}
     </div>
-    <p className="ornament-requests-note">
-      The four specialty ornaments are inquiries only, not payment-enabled products.
-      Their exact variants, engraving or printing specifications, prices, and shipping
-      must be approved before checkout is offered.
-    </p>
   </section>;
 }
-
 
 const categorySequence = ["Coasters","Keychains","Magnets","Mouse Pads","Ornaments","Puzzles","Stickers","Tote Bags","T-Shirts"];
 const PRODUCTS_PER_PAGE = 6;
@@ -1717,7 +1660,7 @@ export default function KeepsakeProducts() {
        onClick={()=>navigate("All",1)}>All products ({publishedProducts.length})</button>
      {organizedCategories.map(c=><button type="button" aria-pressed={category===c} className={category===c?"selected":""} key={c}
        onClick={()=>navigate(c,1)}>
-       {c} <small>({publishedProducts.filter(p=>p.category===c).length})</small>
+       {c} <small>({publishedProducts.filter(p=>p.category===c).length}{c==="Ornaments"?" + 4 specialty":""})</small>
      </button>)}
    </nav>
    <section id="product-results" className="novea-category" aria-label={category==="All"?"All personalized products":category}>
@@ -1746,6 +1689,7 @@ export default function KeepsakeProducts() {
          onClick={()=>navigate(category,currentPage+1)}>Next →</button>
      </nav>}
    </section>
+   {(category==="Ornaments"||category==="All")&&<OrnamentsSection/>}
    <p className="novea-note">Product photos are supplier examples and may not show the exact color, size or shape selected. Basic US shipping is included in verified merchandise prices. Faster delivery may be available for an additional charge at checkout. Taxes and final prices are confirmed before payment. Only eligible variants can be ordered.</p>
    <footer className="novea-footer">Questions? <a href="mailto:noveaprintables@gmail.com">Contact NOVÉA ODELIS</a></footer>
    <style>{`
@@ -1784,6 +1728,22 @@ export default function KeepsakeProducts() {
       .novea-pagination button.active{background:#652c46;color:white;border-color:#652c46}
       .novea-pagination button:disabled{opacity:.42;cursor:not-allowed}
       #product-results{scroll-margin-top:18px}
+      .ornament-requests{margin:18px 0 38px;padding:24px;background:#fcf7f1;border:1px solid #eadbc8;border-radius:18px}
+      .ornament-requests-eyebrow{font-size:12px;font-weight:800;letter-spacing:.1em;color:#80546b;margin:0 0 5px}
+      .ornament-requests h2{font:normal clamp(24px,3vw,32px) Georgia,serif;color:#652c46;margin:0 0 8px}
+      .ornament-requests-intro{max-width:790px;font-size:14px;line-height:1.6;color:#604f55;margin:0 0 18px}
+      .ornament-request-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+      .ornament-request-card{background:#fff;min-width:0;border:1px solid #eadbc8;border-radius:13px;padding:14px;display:flex;flex-direction:column;gap:9px}
+      .ornament-request-photo{height:172px;display:grid;place-items:center;overflow:hidden;background:#faf8f5;border-radius:9px}
+      .ornament-request-photo img{width:100%;height:100%;object-fit:contain}
+      .ornament-request-label{font-size:12px;font-weight:700;color:#80546b}
+      .ornament-request-card h3{font-size:18px;line-height:1.3;color:#652c46;margin:0}
+      .ornament-request-card p{font-size:13px;line-height:1.55;color:#604f55;margin:0}
+      .ornament-request-card .ornament-request-notice{font-size:12px;font-weight:650}
+      .ornament-request-contact{display:block;text-align:center;text-decoration:none;background:#652c46;color:white;border-radius:9px;padding:11px 9px;font-size:13px;font-weight:700;margin-top:auto}
+      .ornament-request-contact:hover{background:#854260}
+      @media(max-width:950px){.ornament-request-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @media(max-width:580px){.ornament-request-grid{grid-template-columns:1fr}.ornament-requests{padding:16px}}
       .novea-note{font-size:13px;line-height:1.55;color:#604f55}
       .novea-footer{text-align:center;border-top:1px solid #e8dac6;padding:22px;font-size:14px}
       .novea-footer a{color:#652c46}
