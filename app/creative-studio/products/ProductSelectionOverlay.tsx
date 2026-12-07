@@ -1,13 +1,11 @@
 import { colorSwatchColor, selectedColor } from "./productSelectionColor";
 
 /**
- * Show chosen fabric color ON the real supplier photograph rather than in a
- * decorative dot. Printify does not provide SKU-linked photos for every
- * size/color. A subtle browser color-blend gives a digital color approximation
- * while keeping the fabric detail, folds and silhouette photographic.
- *
- * Two-tone tote bags keep their unmodified supplier photography: coloring
- * the entire bag would incorrectly recolor the natural canvas body.
+ * Real T-shirt supplier photos must remain unmodified: never tint the entire
+ * photograph to suggest a precise fabric color. Display selected garment size
+ * and color as text when an exact real variant photo is unavailable.
+ * Single-color totes retain their existing approximate tint preview;
+ * two-tone totes retain their unmodified supplier photography.
  */
 export default function ProductSelectionOverlay({name,option}:{
   name:string;option:string;
@@ -21,7 +19,7 @@ export default function ProductSelectionOverlay({name,option}:{
 
   const [size]=option.split(" / ");
   const twoTone=isTote&&Boolean(color&&color.includes("/"));
-  const tintable=Boolean(color&&(isShirt||isTote)&&!twoTone);
+  const tintable=Boolean(color&&isTote&&!twoTone);
   const fabricColor=color?colorSwatchColor(color):"#e8dfd2";
   const rgb=/^#([0-9a-f]{6})$/i.exec(fabricColor);
   const lum=rgb?((parseInt(rgb[1].slice(0,2),16)*0.2126)
