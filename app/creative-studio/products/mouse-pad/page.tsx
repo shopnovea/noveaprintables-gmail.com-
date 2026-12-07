@@ -944,7 +944,7 @@ export default function MousePadPage() {
         blob,"mouse-pad","71923",session.access_token
       );
       if (saved.success !== true || typeof saved.testMode !== "boolean" || typeof saved.artworkId !== "string" || typeof saved.artworkHash !== "string" || !/^[0-9a-f]{64}$/.test(saved.artworkHash)) {
-        throw new Error(saved.error || "Unable to save artwork.");
+        throw new Error("Unable to verify the approved print artwork.");
       }
       const response = await fetch("/api/mouse-pad-test-checkout", {
         method: "POST",
