@@ -3,13 +3,45 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 
-const products = [
-  { name: "Activity Center", category: "Activity Center", emoji: "🧩", color: "#C4ACD3", href: "/activity-center" },
-  { name: "Calendars", category: "Calendars", emoji: "📅", color: "#EADBC8", href: "/calendars" },
-  { name: "Coloring Pages", category: "Coloring Pages", emoji: "🖍️", color: "#ADD4C6", href: "/coloring-pages" },
-  { name: "Creative Studio", category: "Creative Studio", emoji: "🎨", color: "#EADCE5", href: "/creative-studio" },
-  { name: "Personalized Gifts", category: "Personalized Gifts", emoji: "🎁", color: "#F3DFCA", href: "/creative-studio/products" },
-  { name: "Free Printables", category: "Free Printables", emoji: "🎁", color: "#BFD3E3", href: "/free-printables" },
+const homeSections = [
+  {
+    id: "create-for-free",
+    eyebrow: "MAKE ART FOR FREE",
+    title: "Creative Studio",
+    description: "Color one of our designs, make something new, or upload your own photo. Create for free before deciding whether to order anything.",
+    color: "#EADCE5",
+    emoji: "🎨",
+    links: [
+      {label: "Open Creative Studio", href: "/creative-studio"},
+      {label: "Color Online", href: "/creative-studio/gallery"},
+    ],
+  },
+  {
+    id: "personalized-gifts",
+    eyebrow: "THOUGHTFUL GIFTS",
+    title: "Personalized Gifts",
+    description: "Turn your favorite artwork into a magnet, keychain, coaster or another keepsake. Explore budget-friendly options and see shipping before payment.",
+    color: "#BFD3E3",
+    emoji: "🎁",
+    links: [
+      {label: "Browse Budget-Friendly Gifts", href: "/creative-studio/products#budget-friendly"},
+      {label: "See All Personalized Gifts", href: "/creative-studio/products"},
+    ],
+  },
+  {
+    id: "printables-calendars",
+    eyebrow: "PRINT AT HOME",
+    title: "Printables & Calendars",
+    description: "Find free printable pages, activities, coloring collections and calendars in one place.",
+    color: "#EEE5D8",
+    emoji: "📅",
+    links: [
+      {label: "Free Printables", href: "/free-printables"},
+      {label: "Coloring Pages", href: "/coloring-pages"},
+      {label: "Activity Center", href: "/activity-center"},
+      {label: "Calendars", href: "/calendars"},
+    ],
+  },
 ];
 
 export default function Home() {
@@ -111,69 +143,37 @@ export default function Home() {
       </header>
 
       <section className="keepsake-feature" aria-labelledby="keepsake-headline">
-        <span className="keepsake-kicker">CREATE SOMETHING PERSONAL</span>
-        <h1 id="keepsake-headline">Your Artwork. <em>Their Favorite Gift.</em></h1>
-        <p>Color online, upload a family photo or use a child's drawing. Creating is free — and when you're ready, explore thoughtfully priced gifts that make your artwork personal.</p>
+        <span className="keepsake-kicker">WELCOME TO NOVÉA ODELIS</span>
+        <h1 id="keepsake-headline">Create Something Personal. <em>Keep It Affordable.</em></h1>
+        <p>Color online, make your own art or add a favorite photo. Creativity starts free. Choose a personalized gift or a printable whenever you're ready.</p>
         <div className="keepsake-choices">
-          <a href="/creative-studio/products#budget-friendly" className="keepsake-link">Shop Affordable Gift Ideas <span aria-hidden="true">→</span></a>
-          <a href="/creative-studio/gallery" className="keepsake-link keepsake-link-outline">Color Online for Free</a>
-        </div>
-        <div className="keepsake-examples" aria-label="Personalized gift ideas">
-          <a href="/creative-studio/products">
-            <img src="https://images.printify.com/66d81786ae1f0775ec0aef82" alt="T-shirt product example" loading="lazy" />
-            <span>T-Shirts</span>
-          </a>
-          <a href="/creative-studio/products">
-            <img src="https://images.printify.com/66d577f15dc25f4b0f00e7a5" alt="Jigsaw puzzle product example" loading="lazy" />
-            <span>Puzzles</span>
-          </a>
-          <a href="/creative-studio/products">
-            <img src="https://images.printify.com/66d6e0d0333cb662f000fa9c" alt="Christmas ornament product example" loading="lazy" />
-            <span>Ornaments</span>
-          </a>
-          <a href="/creative-studio/products">
-            <img src="https://images.printify.com/66cdad7e4535d849640e155b" alt="Tote bag product example" loading="lazy" />
-            <span>Tote Bags</span>
-          </a>
-        </div>
-        <p className="keepsake-samples-note">Illustrative supplier product examples — add your own artwork in the studio.</p>
-      </section>
-
-
-      <section aria-labelledby="novea-gift-ideas-heading" style={{maxWidth:1090,margin:"24px auto 40px",padding:"26px 24px",background:"#F5EDE3",border:"1px solid #E5D8CF",borderRadius:18,display:"flex",gap:18,alignItems:"center",justifyContent:"space-between",flexWrap:"wrap"}}>
-        <div style={{flex:"1 1 320px",minWidth:0}}>
-          <p style={{margin:"0 0 8px",fontSize:12,fontWeight:800,letterSpacing:2,color:"#80546B"}}>NEW · PERSONALIZED GIFT IDEAS</p>
-          <h2 id="novea-gift-ideas-heading" style={{fontFamily:"Georgia,serif",fontSize:"clamp(24px,3vw,34px)",fontWeight:400,margin:"0 0 8px",color:"#652C46"}}>Make a little gift with a big meaning.</h2>
-          <p style={{margin:0,lineHeight:1.6}}>Turn a photo or your free online coloring into a magnet, ornament, keychain, and more. Choose a product, add your art, and see the preview before you decide to order.</p>
-        </div>
-        <a href="/gift-ideas" style={{display:"inline-block",textAlign:"center",padding:"15px 24px",background:"#652C46",borderRadius:28,color:"#FFF7ED",fontWeight:700,textDecoration:"none",flex:"0 1 auto"}}>See Gift Ideas →</a>
-      </section>
-
-      <section className="shop-small-callout" aria-labelledby="shop-small-heading">
-        <span className="shop-small-heart" aria-hidden="true">♡</span>
-        <div>
-          <h2 id="shop-small-heading">Beautifully Personal. <em>Refreshingly Affordable.</em></h2>
-          <p>At NOVÉA, thoughtful gifts don't need a big budget. Color or create online for free, then choose an optional personalized keepsake at a price that makes sense to you. Product prices and shipping are shown before payment.</p>
+          <a href="/creative-studio" className="keepsake-link">Start Creating for Free <span aria-hidden="true">→</span></a>
+          <a href="/creative-studio/products#budget-friendly" className="keepsake-link keepsake-link-outline">Browse Affordable Gifts</a>
         </div>
       </section>
 
-      <section className="shop-section" id="shop">
-
-        <div className="product-grid">
-          {products.map((product) => (
-            <article className="product" key={product.name}>
-              <a href={product.href} className="product-link" aria-label={`View ${product.category}`}>
-                <div className="product-art" style={{ backgroundColor: product.color }}>
-                  <span className="product-emoji" aria-hidden="true">{product.emoji}</span>
-                  <span className="collection-label">{product.category}</span>
+      <section className="home-pathways" id="explore" aria-labelledby="explore-title">
+        <h2 id="explore-title">What would you like to make?</h2>
+        <div className="home-pathways-grid">
+          {homeSections.map((section) => (
+            <article className="home-pathway" id={section.id} key={section.id}>
+              <div className="home-pathway-symbol" style={{ backgroundColor: section.color }} aria-hidden="true">{section.emoji}</div>
+              <div className="home-pathway-content">
+                <span className="home-pathway-eyebrow">{section.eyebrow}</span>
+                <h3>{section.title}</h3>
+                <p>{section.description}</p>
+                <div className="home-pathway-links">
+                  {section.links.map((link, index) => (
+                    <a key={link.href} href={link.href} className={index === 0 ? "home-pathway-primary" : "home-pathway-secondary"}>
+                      {link.label} <span aria-hidden="true">→</span>
+                    </a>
+                  ))}
                 </div>
-              </a>
+              </div>
             </article>
           ))}
         </div>
-
-
-
+        <p className="home-order-note">Online creating and coloring are free. Personalized products, digital purchases and shipping are charged only if you choose to buy.</p>
       </section>
 
       <footer>
@@ -892,6 +892,25 @@ export default function Home() {
           main .shop-small-heart { font-size: 1.75rem; }
           main .shop-small-callout p { font-size: .86rem; }
         }
+        /* A single, clearly grouped homepage directory replaces repeated promotions. */
+        main .home-pathways { max-width: 1180px; margin: 12px auto 38px; padding: 0 20px; scroll-margin-top: 24px; }
+        main .home-pathways > h2 { font-family: Georgia, serif; text-align: center; font-weight: 400; font-size: clamp(1.5rem, 3vw, 2rem); margin: 8px 0 20px; color: #652C46; }
+        main .home-pathways-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
+        main .home-pathway { display: flex; flex-direction: column; overflow: hidden; min-width: 0; background: #FFFFFF; border: 1px solid #E6D5D1; border-radius: 18px; box-shadow: 0 5px 20px #652C4609; }
+        main .home-pathway-symbol { display: grid; place-items: center; font-size: 2.9rem; height: 86px; }
+        main .home-pathway-content { display: flex; flex-direction: column; flex: 1; padding: 18px 20px 22px; }
+        main .home-pathway-eyebrow { color: #80546B; font-size: .71rem; font-weight: 800; letter-spacing: .13em; }
+        main .home-pathway h3 { color: #652C46; font: 400 clamp(1.35rem, 2vw, 1.65rem)/1.25 Georgia,serif; margin: 9px 0 12px; }
+        main .home-pathway p { font-size: .94rem; line-height: 1.55; margin: 0 0 18px; color: #492D35; flex: 1; }
+        main .home-pathway-links { display: flex; flex-direction: column; gap: 9px; align-items: stretch; }
+        main .home-pathway-links a { display: block; border-radius: 24px; padding: 11px 13px; text-align: center; font-size: .88rem; font-weight: 700; line-height: 1.35; }
+        main .home-pathway-primary { color: #FFF7ED; background: #652C46; }
+        main .home-pathway-primary:hover { background: #854260; }
+        main .home-pathway-secondary { color: #652C46; background: #FFF7ED; border: 1px solid #DECBB3; }
+        main .home-pathway-secondary:hover { background: #EADBC8; }
+        main .home-order-note { text-align: center; font-size: .85rem; line-height: 1.5; color: #765E65; margin: 17px auto 0; }
+        @media (max-width: 850px) { main .home-pathways-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+        @media (max-width: 600px) { main .home-pathways-grid { grid-template-columns: 1fr; gap: 13px; } main .home-pathways { padding: 0 14px; margin-bottom: 24px; } main .home-pathway-symbol { height: 72px; } main .home-pathway-content { padding: 15px 18px 18px; } }
         .header nav .account-sign-out { background: #EADBC8; color: #652C46; border: 0; border-radius: 30px; padding: 10px 18px; text-align: center; min-height: 44px; font: inherit; font-size: .875rem; letter-spacing: inherit; cursor: pointer; }
         .header nav .account-sign-out:hover { background: #DECBB3; }
         .header nav .account-sign-out:disabled { opacity: .6; cursor: wait; }
