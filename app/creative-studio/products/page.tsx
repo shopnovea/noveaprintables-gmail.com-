@@ -1494,7 +1494,7 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
       Try the {lessExpensive.label} · {lessExpensive.price} with basic US shipping included
    </Link>
    <span style={{display:"block",fontSize:12}}>Final price and availability checked before payment.</span>
- </div>
+ </div>}
  <div>
  <p aria-live="polite" role="status" style={{fontSize:20,fontWeight:700,margin:0}}>
    {displayedPrice!==null?priceLabel(displayedPrice):
