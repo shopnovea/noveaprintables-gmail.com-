@@ -1,53 +1,106 @@
-/** Display-only clean white framing for newer NOVÉA coloring images.
- * Original four gallery designs and their source files stay untouched.
- * Newer images that were clipped at their original edge get a short
- * white feather to avoid half-drawn rectangular edge lines.
+/**
+ * Consistent, display-only framing for the newer NOVÉA coloring artwork.
+ * Keep the original image files intact. The exact same normalized page is
+ * used by Creative Studio thumbnails and the coloring editor.
  */
 export const newerGalleryDesignIds = new Set([
-  "cheerful-snowman-new","christmas-bells-and-blooms",
-  "christmas-fireside-cat","christmas-snowy-cabin",
-  "christmas-tree-companions","cozy-cup-of-cocoa",
-  "daisy-meadow","holiday-ornaments",
-  "lighthouse-by-the-sea","midnight-celebration",
-  "owl-in-the-pines","seaside-escape"
+  "cheerful-snowman-new", "christmas-bells-and-blooms",
+  "christmas-fireside-cat", "christmas-snowy-cabin",
+  "christmas-tree-companions", "cozy-cup-of-cocoa",
+  "daisy-meadow", "holiday-ornaments", "lighthouse-by-the-sea",
+  "midnight-celebration", "owl-in-the-pines", "seaside-escape",
 ]);
+
 export const softEdgeDesignIds = new Set([
-  "christmas-bells-and-blooms","christmas-fireside-cat",
-  "christmas-snowy-cabin","christmas-tree-companions"
+  "christmas-bells-and-blooms", "christmas-fireside-cat",
+  "christmas-snowy-cabin", "christmas-tree-companions",
 ]);
-/** The online editor gets the SAME clean margins as its gallery thumbnail. */
+
+/**
+ * Detect the actual line art (rather than centering its white source page),
+ * fit it in a consistent portrait canvas, and preserve generous clear margins.
+ * Image data is processed locally in the visitor's browser.
+ */
 export function frameGalleryDesign(
-  original:HTMLImageElement,id:string
-):string|null {
-  if(!newerGalleryDesignIds.has(id))return null;
-  const width=original.naturalWidth,height=original.naturalHeight;
-  if(!width||!height||width>3000||height>3000)return null;
-  const pad=Math.max(16,Math.round(Math.max(width,height)*0.055));
-  const canvas=document.createElement("canvas");
-  canvas.width=width+2*pad;
-  canvas.height=height+2*pad;
-  const ctx=canvas.getContext("2d");
-  if(!ctx)return null;
-  ctx.fillStyle="#ffffff";
-  ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.drawImage(original,pad,pad,width,height);
-  if(softEdgeDesignIds.has(id)){
-    const feather=Math.max(8,Math.round(Math.min(width,height)*0.038));
-    const strips:[
-      number,number,number,number,number,number,number,number
-    ]=[pad,pad,feather,height,pad+width-feather,pad,feather,height];
-    const g1=ctx.createLinearGradient(pad,0,pad+feather,0);
-    g1.addColorStop(0,"white");g1.addColorStop(1,"rgba(255,255,255,0)");
-    ctx.fillStyle=g1;ctx.fillRect(strips[0],strips[1],strips[2],strips[3]);
-    const g2=ctx.createLinearGradient(pad+width-feather,0,pad+width,0);
-    g2.addColorStop(0,"rgba(255,255,255,0)");g2.addColorStop(1,"white");
-    ctx.fillStyle=g2;ctx.fillRect(strips[4],strips[5],strips[6],strips[7]);
-    const g3=ctx.createLinearGradient(0,pad,0,pad+feather);
-    g3.addColorStop(0,"white");g3.addColorStop(1,"rgba(255,255,255,0)");
-    ctx.fillStyle=g3;ctx.fillRect(pad,pad,width,feather);
-    const g4=ctx.createLinearGradient(0,pad+height-feather,0,pad+height);
-    g4.addColorStop(0,"rgba(255,255,255,0)");g4.addColorStop(1,"white");
-    ctx.fillStyle=g4;ctx.fillRect(pad,pad+height-feather,width,feather);
+  original: HTMLImageElement,
+  id: string,
+): string | null {
+  if (!newerGalleryDesignIds.has(id)) return null;
+
+  const width = original.naturalWidth;
+  const height = original.naturalHeight;
+  if (!width || !height || width > 3000 || height > 3000) return null;
+
+  const source = document.createElement("canvas");
+  source.width = width;
+  source.height = height;
+  const sourceCtx = source.getContext("2d", { willReadFrequently: true });
+  if (!sourceCtx) return null;
+  sourceCtx.fillStyle = "#ffffff";
+  sourceCtx.fillRect(0, 0, width, height);
+  sourceCtx.drawImage(original, 0, 0, width, height);
+
+  let left = width, top = height, right = -1, bottom = -1;
+  const pixels = sourceCtx.getImageData(0, 0, width, height).data;
+  // Source images are black lines on white. Ignore faint compression noise.
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      if (pixels[i + 3] < 70) continue;
+      if (Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) > 165) continue;
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (y < top) top = y;
+      if (y > bottom) bottom = y;
+    }
   }
-  try{return canvas.toDataURL("image/png");}catch{return null;}
+  if (right < left || bottom < top) return null;
+
+  const artWidth = right - left + 1;
+  const artHeight = bottom - top + 1;
+  const out = document.createElement("canvas");
+  out.width = 840;
+  out.height = 1080;
+  const ctx = out.getContext("2d");
+  if (!ctx) return null;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, out.width, out.height);
+
+  // Fit both portrait and landscape motifs without stretching either one.
+  const usableWidth = out.width * 0.84;
+  const usableHeight = out.height * 0.79;
+  const scale = Math.min(usableWidth / artWidth, usableHeight / artHeight);
+  const offsetX = (out.width - artWidth * scale) / 2 - left * scale;
+  const offsetY = (out.height - artHeight * scale) / 2 - top * scale;
+  ctx.drawImage(source, offsetX, offsetY, width * scale, height * scale);
+
+  // Feather only the actual source boundaries of four illustrations whose
+  // outlines were truncated in the original, without cropping their subjects.
+  if (softEdgeDesignIds.has(id)) {
+    const edge = Math.max(10, Math.min(28, Math.round(18 * scale)));
+    const sx = offsetX, sy = offsetY;
+    const sw = width * scale, sh = height * scale;
+    ctx.save();
+    const fade = (x: number, y: number, w: number, h: number,
+      vertical: boolean, reversed: boolean) => {
+      const gradient = vertical
+        ? ctx.createLinearGradient(0, y, 0, y + h)
+        : ctx.createLinearGradient(x, 0, x + w, 0);
+      gradient.addColorStop(0, reversed ? "rgba(255,255,255,0)" : "#ffffff");
+      gradient.addColorStop(1, reversed ? "#ffffff" : "rgba(255,255,255,0)");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(x, y, w, h);
+    };
+    fade(sx, sy, edge, sh, false, false);
+    fade(sx + sw - edge, sy, edge, sh, false, true);
+    fade(sx, sy, sw, edge, true, false);
+    fade(sx, sy + sh - edge, sw, edge, true, true);
+    ctx.restore();
+  }
+
+  try {
+    return out.toDataURL("image/png");
+  } catch {
+    return null;
+  }
 }
