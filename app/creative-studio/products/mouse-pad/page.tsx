@@ -1026,7 +1026,7 @@ export default function MousePadPage() {
         <section style={{maxWidth: 850, margin: "16px auto", padding: 20, background: "white", border: "1px solid #d7d0c8", borderRadius: 12, textAlign: "center"}}>
           <strong>Order Confirmation</strong>
           <p role="status" className={verification.kind === "error" ? "error" : verification.kind === "success" ? "success" : "note"}>{verification.text}</p>
-          {verification.kind === "error" && <><p><a href="/my-designs" target="_blank" rel="noopener noreferrer">My Designs / Sign In</a></p><button onClick={() => setVerificationAttempt(n => n + 1)}>Retry Verification</button></>}
+          {verification.kind === "error" && <><p><a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">My Designs / Sign In</a></p><button onClick={() => setVerificationAttempt(n => n + 1)}>Retry Verification</button></>}
           {verification.kind === "success" && <p className="note"><Link href="/my-orders">View My Orders</Link></p>}
         </section>
       )}
@@ -1277,7 +1277,7 @@ export default function MousePadPage() {
                 <button disabled={saving || importing || !hasArtwork} onClick={() => saveProductDesign(true)}>Save as New Design</button>
               </div>
               <p className="note">{savedId ? "Save Design updates this mouse pad. Save as New Design creates a separate copy." : "Your mouse pad will be saved separately from the original artwork."}</p>
-            </> : <p className="note"><Link href="/my-designs" target="_blank">Sign in</Link> to save an editable design.</p>}
+            </> : <p className="note"><Link href="/my-designs?from=design" target="_blank">Sign in</Link> to save an editable design.</p>}
           </div>
           {message && (
             <p className="success" role="status">
@@ -1299,10 +1299,10 @@ export default function MousePadPage() {
             <summary>Choose from My Designs</summary>
             <div className="tool-content">
               {!accountReady ? <p>Checking account...</p> : !accountId ? (
-                <p><a href="/my-designs" target="_blank" rel="noopener noreferrer">Sign in / Create Account</a> to choose saved artwork.</p>
+                <p><a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">Sign in / Create Account</a> to choose saved artwork.</p>
               ) : designsLoading ? <p>Loading your designs...</p> : (
                 <>
-                  {savedDesigns.length === 0 && !designsError && <p>No saved designs yet. <a href="/my-designs" target="_blank" rel="noopener noreferrer">Open My Designs</a>.</p>}
+                  {savedDesigns.length === 0 && !designsError && <p>No saved designs yet. <a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">Open My Designs</a>.</p>}
                   <div className="saved-grid">
                     {savedDesigns.map(design => (
                       <button key={design.id} className="saved-card" disabled={importing} onClick={() => importSavedDesign(design.id)}>
@@ -1638,7 +1638,7 @@ export default function MousePadPage() {
           </section>
           <p className="note"><strong>$14.99 — Free Economy US shipping</strong></p>
           <p className="note" role="status">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized mouse pad."}</p>
-          <p className="note"><a href="/my-designs" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account"}</a></p>
+          <p className="note"><a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account"}</a></p>
           {accountEmail && <section style={{border: "1px solid #d7d0c8", borderRadius: 12, padding: 16, marginBottom: 12}}>
             <h3>Shipping Options</h3>
             <label style={{display: "block", padding: "10px 0"}}>
