@@ -379,7 +379,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
       ? displayMoney(verifiedPreview.itemPriceCents)+" — US shipping included"
       : shippingPreviewLoading
         ? "Checking price with basic US shipping..."
-        : "Confirm the price including US shipping below";
+        : "US shipping-inclusive price not currently available";
   async function checkDraftShipping() {
     if (shippingPreviewLoading || product.id === "71923") return;
     setShippingPreviewLoading(true);
@@ -2095,35 +2095,24 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             <p className="note">Changes to your design require a new confirmation.</p>
             {approved && <p className="success" role="status">Design confirmed.</p>}
           </section>
-      {!mousePadCheckout && displayPrice !== undefined && <div style={{textAlign:"center",margin:"18px auto",maxWidth:490,padding:18,border:"1px solid #d7d0c8",borderRadius:12}}>
-        {verifiedPreview ? <>
-          <p style={{fontSize:22,fontWeight:700,color:"#652C46",margin:"6px 0"}}>
-            {displayMoney(verifiedPreview.itemPriceCents)}
-          </p>
-          <p style={{fontWeight:700,margin:"5px 0 10px"}}>For {included.toLowerCase()} · Basic US shipping included</p>
-          <p style={{margin:"0 0 8px"}}>
-            {verifiedPreview.shippingMethod==="economy"?"Economy":"Standard"} US delivery is already part of this price; it will not be added again at checkout.
-          </p>
-          <p className="note">Before taxes. Optional faster delivery may cost extra. Final price and availability are verified before payment.</p>
-        </> : <p role="status" style={{fontWeight:600}}>
-          {shippingPreviewLoading ? "Checking the total price with US shipping..." : "The US delivery-inclusive price is not yet confirmed."}
-        </p>}
-        {shippingPreviewError && <p className="error" role="alert">{shippingPreviewError}</p>}
-        <button type="button" onClick={checkDraftShipping} disabled={shippingPreviewLoading}>
-          {shippingPreviewLoading ? "Checking price..." : "Recheck price with US shipping"}
-        </button>
-        {product.id==="149519" && <p className="note" style={{marginTop:15}}>
+      {!mousePadCheckout && shippingPreviewError && (
+        <p className="error" role="alert">
+          US shipping-inclusive pricing could not be verified for this option. Checkout is unavailable until pricing is confirmed.
+        </p>
+      )}
+      {product.id==="149519" && (
+        <p className="note">
           Looking for a more affordable 4-piece set? <a href="/creative-studio/products/editor?variant=72872">See the Corkwood Coaster Set</a>.
-        </p>}
-        {!canCheckout && <p className="note">Ordering is not currently available for this product option.</p>}
-      </div>}
+        </p>
+      )}
+      {!canCheckout && <p className="note">Ordering is not currently available for this product option. You can still save your design.</p>}
           {canCheckout ? <>
             {mousePadCheckout && <p className="note"><strong>$14.99 — Free US shipping</strong></p>}
             <p className="note">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized product."}</p>
             <p className="note"><a href="/my-designs" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account (new tab)"}</a>
               {!accountEmail&&" · After signing in, return to this tab. Your artwork should still be here."}</p>
             <p className="note" role="status" style={{fontWeight:700,color:"#652C46"}}>
-              {!hasArtwork ? "To order: upload or add your artwork first." : !approved ? "Next: check the design confirmation box above." : !accountEmail ? "Next: sign in using My Designs." : !mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)) ? "Next: check the shipping-included price above." : "Your design is confirmed. You can continue to secure checkout."}
+              {!hasArtwork ? "To order: upload or add your artwork first." : !approved ? "Next: check the design confirmation box above." : !accountEmail ? "Next: sign in using My Designs." : !mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)) ? "US shipping-inclusive pricing is being verified." : "Your design is confirmed. You can continue to secure checkout."}
             </p>
             <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved || (!mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)))} onClick={() => startCheckout(false)}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
             <p className="note">Download or save your design before leaving. Payment is processed by Stripe. Orders are reviewed before manufacturing.</p>
