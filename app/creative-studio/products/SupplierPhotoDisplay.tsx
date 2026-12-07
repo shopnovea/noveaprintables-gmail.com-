@@ -28,8 +28,9 @@ export default function SupplierPhotoDisplay({
     const top=50-(row+0.5)*100*zoom;
 
     return <div style={{
+      position:"absolute",inset:0,
       display:"flex",alignItems:"center",justifyContent:"center",
-      height:"100%",width:"100%",padding:12,boxSizing:"border-box",
+      padding:16,boxSizing:"border-box",minWidth:0,minHeight:0,
       overflow:"hidden",
     }}>
       <div style={{
@@ -46,10 +47,20 @@ export default function SupplierPhotoDisplay({
     </div>;
   }
 
-  return <img src={photo.url} alt={alt} loading="lazy"
-    style={{
-      display:"block",width:"100%",height:"100%",
-      objectFit:"contain",objectPosition:"center",
-      boxSizing:"border-box",padding:12,
-    }}/>;
+  // Percentage heights in a centered CSS grid can resolve against an
+  // intrinsic image size rather than the card's fixed height. Positioning
+  // the fit box absolutely prevents the bottom of square supplier photos
+  // from being clipped in wide cards (star, circle, tree, etc).
+  return <div style={{
+    position:"absolute",inset:0,boxSizing:"border-box",padding:14,
+    display:"flex",alignItems:"center",justifyContent:"center",
+    minWidth:0,minHeight:0,overflow:"hidden",
+  }}>
+    <img src={photo.url} alt={alt} loading="lazy"
+      style={{
+        display:"block",width:"100%",height:"100%",maxWidth:"100%",
+        maxHeight:"100%",minHeight:0,minWidth:0,flex:"0 1 auto",
+        objectFit:"contain",objectPosition:"center",boxSizing:"border-box"
+      }}/>
+  </div>;
 }
