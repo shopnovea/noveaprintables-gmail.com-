@@ -4,7 +4,7 @@ import "./studio.css";
 
 export const metadata = {
   title: "Creative Studio | Create & Personalize Gifts | NOVÉA ODELIS",
-  description: "Color online, create your own artwork, or upload a photo for free. Explore personalized T-shirts, puzzles, ornaments, totes and other thoughtful gifts at NOVÉA ODELIS.",
+  description: "Color online, create your own artwork, or upload a photo. Explore personalized T-shirts, puzzles, ornaments, totes and other thoughtful gifts at NOVÉA ODELIS.",
 };
 
 const inspiration = [
@@ -76,14 +76,14 @@ export default function CreativeStudioPage() {
             </p>
             <div className="studio-actions">
               <Link className="studio-button studio-button-primary" href="/creative-studio/editor">
-                Create for Free →
+                Start Creating →
               </Link>
               <Link className="studio-button studio-button-secondary" href="/creative-studio/products">
                 Shop Personalized Gifts
               </Link>
             </div>
             <p className="studio-smallprint">
-              Creating artwork is free. Personalized products are sold separately.
+              Create, color, or upload your artwork. Personalized products are sold separately.
               Sign in to save editable designs.
             </p>
           </div>
