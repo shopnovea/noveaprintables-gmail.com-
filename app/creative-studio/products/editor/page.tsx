@@ -177,7 +177,10 @@ export default function UniversalPage() {
     return ()=>window.removeEventListener("popstate",sync);
   },[]);
   const product=catalog.find(p=>p.id===variant);
-  const availableProducts=catalog.filter(p=>!hiddenUntilSupplierVerified.has(p.name));
+  // Keep legacy exact-circle links working, but do not offer the redundant
+  // high-shipping ceramic Circle in the normal editor product selector.
+  const availableProducts=catalog.filter(p=>!hiddenUntilSupplierVerified.has(p.name) &&
+    !(p.name==="Ceramic Ornament, 1-Pack" && p.option.startsWith("Circle /")));
   if(!ready)return <p style={{textAlign:"center"}}>Loading selected product…</p>;
   if(!product)return <div style={{padding:30,textAlign:"center"}}>
      <h2>Select a product</h2><p>Choose a product from our organized collection to start designing.</p>
@@ -195,7 +198,10 @@ export default function UniversalPage() {
   const choices=editorCategoryOrder.filter(c=>availableProducts.some(p=>editorCategory(p.name)===c));
   const styles=Array.from(new Set(availableProducts.filter(p=>editorCategory(p.name)===category).map(p=>p.name)))
     .sort((a,b)=>editorOptionCollator.compare(a,b));
-  const options=availableProducts.filter(p=>p.name===product.name).sort(sortEditorVariants);
+  const options=(product.name==="Ceramic Ornament, 1-Pack" &&
+      product.option.startsWith("Circle /")?
+      catalog.filter(p=>p.name===product.name):
+      availableProducts.filter(p=>p.name===product.name)).sort(sortEditorVariants);
   function firstOption(style:string){
     return availableProducts.filter(p=>p.name===style).sort(sortEditorVariants)[0];
   }
@@ -255,7 +261,7 @@ export default function UniversalPage() {
             <label style={{fontWeight:700,fontSize:14,color:"#492d35"}}>2. Choose a product
               <select value={product.name} onChange={e=>{const first=firstOption(e.target.value);if(first)chooseProduct(first.id);}}
                 style={{display:"block",width:"100%",marginTop:7,fontSize:16,padding:12,border:"1px solid #cfc5b9",borderRadius:9,background:"white",color:"#333"}}>
-                {styles.map(name=><option value={name} key={name}>{name}</option>)}
+                {styles.map(name=><option value={name} key={name}>{name==="Ceramic Ornament, 1-Pack"?"Ceramic Oval Ornament — 1 Piece":name}</option>)}
               </select>
             </label>
             <label style={{fontWeight:700,fontSize:14,color:"#492d35"}}>3. Size, color or style
