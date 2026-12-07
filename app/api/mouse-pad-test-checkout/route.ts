@@ -1,3 +1,4 @@
+import { LARGE_ARTWORK_LIMIT } from "../../../lib/artwork-limits";
 
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
@@ -269,7 +270,7 @@ export async function POST(request: Request) {
 
     if (
       artwork.length < 33 ||
-      artwork.length > 4 * 1024 * 1024 ||
+      artwork.length > LARGE_ARTWORK_LIMIT ||
       !artwork.subarray(0, 8).equals(pngSignature) ||
       artwork.toString("ascii", 12, 16) !== "IHDR" ||
       artwork.readUInt32BE(16) !== config.printWidth ||
