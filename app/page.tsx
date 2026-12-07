@@ -24,7 +24,6 @@ const homeSections = [
     color: "#BFD3E3",
     emoji: "🎁",
     links: [
-      {label: "Browse Budget-Friendly Gifts", href: "/creative-studio/products"},
       {label: "See All Personalized Gifts", href: "/creative-studio/products"},
     ],
   },
