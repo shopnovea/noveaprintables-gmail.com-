@@ -1013,7 +1013,7 @@ export default function MousePadPage() {
         <ol style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12,listStyle:"none",padding:0,margin:0}}>
           <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>1. Add a picture</strong>In the customization tools below, open <strong>Upload Artwork or Photo</strong> or <strong>Choose from My Designs</strong>. Your colored Creative Studio artwork appears automatically if you brought it here.</li>
           <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>2. Adjust your design</strong>Drag the photo across the mouse pad preview to move it. Use the corners to resize or choose <strong>Fill Product</strong> or <strong>Fit Artwork</strong>.</li>
-          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>3. Confirm your artwork</strong>Scroll to <strong>Confirm Your Design</strong>. Click <strong>Generate Final Print Preview</strong>, review it, and check the approval box.</li>
+          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>3. Confirm your artwork</strong>Scroll to <strong>Confirm Your Design</strong>. Click <strong>Generate Final Print Preview</strong>, then check the confirmation box. Your design is shown in the editing workspace above.</li>
           <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>4. Finish your order</strong>Sign in, choose US shipping, and click <strong>Continue to Secure Checkout</strong>. Stripe handles payment.</li>
         </ol>
         <p role="status" style={{fontWeight:700,color:"#477D6A",margin:"16px 0 8px",textAlign:"center"}}>
@@ -1612,9 +1612,9 @@ export default function MousePadPage() {
 
           <section className="approval-panel" id="novea-confirm-mousepad" style={{scrollMarginTop:24}}>
             <h2>Step 3: Confirm Your Design</h2>
-            <p>Generate and review the exact print artwork, including spelling, placement, colors and image quality.</p>
+            <p>Check the design above, then prepare your artwork and confirm it below.</p>
             <button className="primary" disabled={!hasArtwork || proofLoading || importing || testingCheckout} onClick={prepareProof}>{proofLoading ? "Preparing Print Preview..." : "Generate Final Print Preview"}</button>
-            {proofCurrent && proof && <img src={proof.url} alt="Final print artwork" style={{width: "100%", height: "auto", marginTop: 12, border: "1px solid #d7d0c8"}} />}
+            {proofCurrent && proof && <p className="note" role="status">Final artwork prepared. Check the box below once you are satisfied with your design above.</p>}
             <label className="approval-label">
               <input type="checkbox" checked={approved} disabled={!proofCurrent || proofLoading || testingCheckout || importing} onChange={e => setApproval(e.target.checked && proofCurrent && proof ? { objects, background, owner: accountEmail, blob: proof.blob } : null)} />
               <span>I have reviewed my design and confirm that everything is correct and ready for printing.</span>
