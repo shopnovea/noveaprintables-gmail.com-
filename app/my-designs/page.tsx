@@ -17,6 +17,7 @@ type Design = {
 export default function MyDesigns() {
   const [user, setUser] = useState<User | null>(null);
   const [returningToDesign, setReturningToDesign] = useState(false);
+  const [returnToDesignHref,setReturnToDesignHref] = useState("/creative-studio/products/editor");
   const [designs, setDesigns] = useState<Design[]>([]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -36,6 +37,15 @@ export default function MyDesigns() {
 
   useEffect(() => {
     setReturningToDesign(new URLSearchParams(window.location.search).get("from") === "design");
+    try {
+      const saved=window.localStorage.getItem("novea-return-to-design-v1");
+      if(saved){
+        const target=new URL(saved,window.location.origin);
+        if(target.origin===window.location.origin &&
+          ["/creative-studio/editor","/creative-studio/products/editor","/creative-studio/products/mouse-pad"].includes(target.pathname))
+          setReturnToDesignHref(target.pathname+target.search);
+      }
+    }catch{}
   }, []);
 
   useEffect(() => {
@@ -332,10 +342,16 @@ export default function MyDesigns() {
         {returningToDesign && (
           <section role="status" style={{background:"#f7eae1",border:"1px solid #dbbfc4",borderRadius:14,padding:"18px 22px",margin:"12px auto 22px",maxWidth:660,textAlign:"center",color:"#652c46"}}>
             <h2 style={{fontSize:21,margin:"0 0 8px"}}>{user ? "You're signed in — return to your design" : "Sign in, then return to your design"}</h2>
-            <p style={{fontSize:16,lineHeight:1.6,margin:0}}>
+            <p style={{fontSize:16,lineHeight:1.6,margin:"0 0 14px"}}>
               {user
-                ? "Your unfinished artwork is in the original NOVÉA tab. Switch back to that tab to save your design or continue your order."
-                : "Keep your original NOVÉA design tab open. After signing in here, return to it to save your design or continue your order. Creating an account may require email verification."}
+                ? "You're signed in. Continue your design where you left off."
+                : "Sign in here, then use the return link below. Creating an account may require email verification."}
+            </p>
+            <Link href={returnToDesignHref} className="primary" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"13px 22px",borderRadius:12,background:"#652c46",color:"#fff",textDecoration:"none",fontWeight:700,minHeight:46}}>
+              ← Return to My Design
+            </Link>
+            <p style={{fontSize:13,lineHeight:1.5,margin:"12px 0 0"}}>
+              If your original editor tab is still open, use that tab to keep your latest unsaved changes. The return link can restore a backed-up design when available.
             </p>
           </section>
         )}
