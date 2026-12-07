@@ -1961,7 +1961,7 @@ function ProductEditor({product}:{product:typeof catalog[number]}) {
             {approved && <p className="success" role="status">Design confirmed.</p>}
           </section>
       {!mousePadCheckout && displayPrice !== undefined && <div style={{textAlign:"center",margin:"18px auto",maxWidth:490,padding:16,border:"1px solid #d7d0c8",borderRadius:12}}>
-        {displayPrice !== undefined && <p><strong>Starting item price: {displayMoney(displayPrice)}</strong></p><p className="note">Basic US shipping is included in the final merchandise price. Check the all-in price below before ordering.</p>}
+        {displayPrice !== undefined && <><p><strong>Starting item price: {displayMoney(displayPrice)}</strong></p><p className="note">Basic US shipping is included in the final merchandise price. Check the all-in price below before ordering.</p></>}
         <button type="button" onClick={checkDraftShipping} disabled={shippingPreviewLoading}>
           {shippingPreviewLoading ? "Checking included US delivery..." : "Check Price with Free US Shipping"}
         </button>
