@@ -1,3 +1,4 @@
+import { LARGE_ARTWORK_LIMIT } from "./artwork-limits";
 import "server-only";
 import Stripe from "stripe";
 import { NextResponse } from "next/server";
@@ -171,7 +172,7 @@ export async function recordPaidMerchandise(
  const {data:art,error:artError}=await admin.storage.from("customer-artwork").download(path);
  if(artError||!art)return reply({error:"Merchandise artwork retrieval failed."},503);
  const bytes=Buffer.from(await art.arrayBuffer());
- if(bytes.length<33||bytes.length>4*1024*1024||
+ if(bytes.length<33||bytes.length>LARGE_ARTWORK_LIMIT||
     !bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10]))||
     bytes.toString("ascii",12,16)!=="IHDR"||
     bytes.readUInt32BE(16)!==config.printWidth||
