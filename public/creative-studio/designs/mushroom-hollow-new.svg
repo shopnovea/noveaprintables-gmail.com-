@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1040" viewBox="0 0 800 1040">
+<title>Mushroom Hollow — original NOVÉA coloring page</title><rect width="800" height="1040" fill="white"/>
+<g fill="none" stroke="#242424" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+<!-- Overhanging forest greenery -->
+<path d="M91 136Q172 106 268 137M536 133Q624 102 715 137"/>
+<path d="M96 137Q87 197 127 234M678 134Q700 189 665 239"/>
+<path d="M132 162Q112 127 122 104Q148 108 156 150Z" fill="white"/>
+<path d="M158 156Q168 119 193 115Q197 145 158 156Z" fill="white"/>
+<path d="M231 152Q214 115 226 96Q249 105 252 144Z" fill="white"/>
+<path d="M583 159Q570 125 584 110Q602 124 605 154Z" fill="white"/>
+<path d="M619 162Q642 118 668 119Q667 150 619 162Z" fill="white"/>
+<path d="M695 169Q720 136 736 139Q728 172 695 169Z" fill="white"/>
+<!-- Woods and gentle bush line -->
+<path d="M78 681Q164 638 263 666Q350 639 413 658Q515 632 579 667Q676 636 726 686"/>
+<path d="M83 722Q175 702 274 725Q389 699 482 726Q631 702 728 730"/>
+<!-- Tall mushroom roof, organically scalloped -->
+<path d="M258 466Q259 328 374 289Q459 250 531 316Q596 362 621 460Q596 486 559 481Q510 508 466 487Q416 508 359 489Q291 502 258 466Z" fill="white"/>
+<path d="M277 447Q322 408 364 434Q425 410 468 443Q536 416 600 449"/>
+<path d="M298 403Q338 340 396 316M427 298Q492 301 546 371"/>
+<!-- Mossy spots on the mushroom -->
+<ellipse cx="389" cy="359" rx="40" ry="24" fill="white"/>
+<ellipse cx="500" cy="388" rx="29" ry="18" fill="white"/>
+<ellipse cx="335" cy="429" rx="22" ry="15" fill="white"/>
+<circle cx="449" cy="337" r="11" fill="white"/>
+<path d="M380 346Q395 339 404 352M488 388Q498 375 514 383"/>
+<!-- Stalk home -->
+<path d="M344 489Q343 544 332 608Q320 688 328 780Q422 803 553 774Q541 680 538 611Q529 541 538 484Z" fill="white"/>
+<path d="M349 519Q408 532 527 517"/>
+<path d="M340 772Q421 792 543 772"/>
+<!-- Rounded door with wooden panels -->
+<path d="M404 783V660Q409 614 449 615Q485 624 487 665V782Z" fill="white"/>
+<path d="M420 782V664Q422 639 447 636Q473 649 470 665V783"/>
+<circle cx="462" cy="712" r="6"/>
+<path d="M433 646V780M452 637V781"/>
+<!-- Curved little oval window -->
+<ellipse cx="370" cy="593" rx="28" ry="38" fill="white"/>
+<path d="M345 595H394M370 556V631"/>
+<path d="M516 569Q538 572 541 593M520 620Q544 626 544 642"/>
+<!-- A happy curled-up hedgehog with gentle spines -->
+<path d="M100 819Q116 768 136 748L130 726L152 740L169 707L188 732L210 704L222 739L248 722L244 750Q284 769 295 809Q306 842 280 868Q253 888 207 881L150 877Q110 868 100 839Z" fill="white"/>
+<path d="M133 817Q159 773 207 786Q244 786 260 823Q260 855 227 864Q180 874 153 853Z" fill="white"/>
+<circle cx="186" cy="816" r="8" fill="white"/>
+<circle cx="187" cy="816" r="3" fill="#242424" stroke="none"/>
+<circle cx="249" cy="829" r="7" fill="#242424" stroke="none"/>
+<path d="M209 845Q222 855 233 842M139 880L144 889M228 879L234 890"/>
+<path d="M154 743Q169 763 174 781M190 732Q199 752 202 785M227 744Q229 759 235 787"/>
+<!-- Two companion toadstools -->
+<path d="M600 820Q590 766 606 724Q627 709 657 727Q665 770 653 820Z" fill="white"/>
+<path d="M558 721Q565 648 624 635Q690 640 709 717Q680 746 641 732Q600 747 558 721Z" fill="white"/>
+<ellipse cx="610" cy="698" rx="22" ry="13" fill="white"/>
+<ellipse cx="661" cy="678" rx="17" ry="11" fill="white"/>
+<circle cx="638" cy="658" r="8" fill="white"/>
+<path d="M302 815Q314 773 330 740Q347 733 364 749Q373 785 366 823Z" fill="white"/>
+<path d="M287 750Q294 710 335 701Q373 708 387 750Q350 764 327 750Q302 760 287 750Z" fill="white"/>
+<ellipse cx="324" cy="732" rx="12" ry="7" fill="white"/>
+<!-- Curly snail crossing bottom-right -->
+<path d="M569 891Q601 872 642 891Q676 894 691 881Q718 859 728 892Q733 923 692 932H585Q556 925 569 891Z" fill="white"/>
+<circle cx="626" cy="885" r="36" fill="white"/>
+<path d="M636 870Q613 857 600 880Q591 909 627 910Q646 903 642 885Q633 874 624 882Q616 890 625 896"/>
+<path d="M703 878L709 856M722 879L731 861"/>
+<circle cx="709" cy="851" r="5"/><circle cx="732" cy="856" r="5"/>
+<!-- Wildflowers and leaves -->
+<path d="M82 891Q93 824 114 785M286 890Q320 820 321 783M543 865Q521 810 504 775"/>
+<path d="M96 845Q70 834 69 809Q97 818 96 845Z" fill="white"/>
+<path d="M106 822Q130 804 135 781Q101 786 106 822Z" fill="white"/>
+<path d="M305 831Q281 824 275 798Q307 805 305 831Z" fill="white"/>
+<path d="M327 816Q347 800 350 777Q320 788 327 816Z" fill="white"/>
+<path d="M523 830Q543 814 550 791Q519 801 523 830Z" fill="white"/>
+<g transform="translate(114 762) rotate(-9)">
+<path d="M-5 -9Q-22 -30 -7 -45Q8 -47 12 -28Q30 -41 43 -22Q48 -7 25 2Q44 17 27 32Q8 37 2 16Q-14 36 -31 23Q-41 5 -18 -3Z" fill="white"/>
+<circle r="10" fill="white"/></g>
+<g transform="translate(319 761) rotate(15)">
+<path d="M-5 -8Q-23 -32 -8 -44Q10 -45 13 -27Q35 -38 43 -19Q41 -5 25 2Q44 20 26 32Q8 35 3 16Q-16 36 -31 21Q-36 7 -18 -3Z" fill="white"/>
+<circle r="10" fill="white"/></g>
+<g transform="translate(501 754) rotate(-7)">
+<path d="M-4 -9Q-21 -33 -7 -46Q8 -49 13 -28Q32 -39 43 -21Q47 -6 23 2Q43 17 24 32Q7 36 3 16Q-17 32 -29 20Q-39 4 -17 -4Z" fill="white"/>
+<circle r="10" fill="white"/></g>
+<!-- Butterflies fluttering above -->
+<path d="M165 307Q139 260 108 291Q92 314 132 328Q104 356 138 373Q163 365 175 337Q189 369 213 370Q248 356 217 327Q259 309 238 288Q207 263 183 307Z" fill="white"/>
+<path d="M174 309Q185 330 174 351M169 310Q162 295 151 292M180 309Q193 295 202 294"/>
+<path d="M643 455Q615 424 600 443Q586 461 619 472Q604 498 629 506Q649 504 652 481Q662 504 684 501Q703 486 677 475Q711 459 689 441Q665 425 654 454Z" fill="white"/>
+<path d="M650 456Q656 476 648 491M648 457Q643 446 634 443M655 454Q661 444 669 442"/>
+<!-- Forest floor and soft grasses -->
+<path d="M80 931Q171 915 263 935Q397 916 486 937Q625 917 732 939"/>
+<path d="M84 930Q85 916 92 907M102 932Q103 915 116 904M281 936Q276 918 265 913M300 936Q300 913 311 902"/>
+<path d="M535 936Q537 918 549 911M564 938Q564 915 576 905M699 937Q705 917 717 910"/>
+</g></svg>
