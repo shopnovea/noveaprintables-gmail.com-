@@ -506,50 +506,34 @@ export default function MousePadPage() {
     } finally { setImporting(false); }
   }
 
-  function uploadArtwork(file?: File) {
+  async function uploadArtwork(file?: File) {
     if (!file) return;
-
-    if (
-      !["image/png", "image/jpeg", "image/webp"].includes(
-        file.type
-      )
-    ) {
+    if (fileRef.current) fileRef.current.value = "";
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
       setError("Please select a PNG, JPG or WebP image.");
       return;
     }
 
     setError("");
     setMessage("");
-
     const src = URL.createObjectURL(file);
-    imageUrls.current.push(src);
-
-    const id = nextId.current++;
-
-    const photo: DesignObject = {
-      id,
-      type: "photo",
-      src,
-      x: 50,
-      y: 50,
-      scale: 100,
-      rotation: 0,
-      font: "Arial",
-      color: "#222222",
-      bold: false,
-      italic: false,
-      fit: "cover",
-    };
-
-    setObjects((previous) => [
-      photo,
-      ...previous,
-    ]);
-
-    selectObject(id);
-
-    if (fileRef.current) {
-      fileRef.current.value = "";
+    try {
+      const image = await loadImage(src);
+      const imageAspect = image.naturalWidth / image.naturalHeight;
+      const fitScale = 92 * Math.min(1, imageAspect / RATIO);
+      imageUrls.current.push(src);
+      const id = nextId.current++;
+      const photo: DesignObject = {
+        id, type: "photo", src, x: 50, y: 50, scale: fitScale, rotation: 0,
+        font: "Arial", color: "#222222", bold: false, italic: false,
+        fit: "contain", aspect: imageAspect,
+      };
+      setObjects(previous => [photo, ...previous]);
+      selectObject(id);
+      setMessage("Whole photo added without cropping. Choose Fill Product to cover the entire mouse pad (edges may crop).");
+    } catch {
+      URL.revokeObjectURL(src);
+      setError("Unable to open this photo. Try another PNG, JPG or WebP image.");
     }
   }
 
@@ -1024,7 +1008,7 @@ export default function MousePadPage() {
         <h2 id="novea-mouse-steps" style={{fontSize:24,color:"#652C46",margin:"0 0 14px",textAlign:"center"}}>How to make your mouse pad</h2>
         <ol style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12,listStyle:"none",padding:0,margin:0}}>
           <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>1. Add a picture</strong>In the customization tools below, open <strong>Upload Artwork or Photo</strong> or <strong>Choose from My Designs</strong>. Your colored Creative Studio artwork appears automatically if you brought it here.</li>
-          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>2. Adjust your design</strong>Drag the photo across the mouse pad preview to move it. Use the corners to resize or choose <strong>Fill Product</strong> or <strong>Fit Artwork</strong>.</li>
+          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>2. Adjust your design</strong>Drag the photo across the mouse pad preview to move it. Use the corners to resize, choose <strong>Fit Whole Photo</strong> to show everything, or <strong>Fill Product</strong> to cover the mouse pad (edges can crop).</li>
           <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>3. Confirm your artwork</strong>Review your design in the workspace above, then check the confirmation box. The print file prepares automatically.</li>
           <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>4. Finish your order</strong>Sign in, choose US shipping, and click <strong>Continue to Secure Checkout</strong>. Stripe handles payment.</li>
         </ol>
@@ -1337,7 +1321,7 @@ export default function MousePadPage() {
 
               {active?.type === "photo" && (
                 <>
-                  <label>Photo placement</label>
+                  <label>Photo placement: fit the whole image, or fill the mouse pad.</label>
 
                   <div className="button-row">
                     <button
@@ -1353,23 +1337,28 @@ export default function MousePadPage() {
                         selectObject(active.id);
                       }}
                     >
-                      Fill Product
+                      Fill Product (may crop edges)
                     </button>
 
                     <button
                       onClick={() => {
-                        updateObject(active.id, {
-                          fit: "contain",
-                          aspect: RATIO,
-                          scale: 100,
-                          x: 50,
-                          y: 50,
-                          rotation: 0,
-                        });
-                        selectObject(active.id);
+                        const target = active;
+                        if (!target.src) return;
+                        void loadImage(target.src).then(image => {
+                          const imageAspect = image.naturalWidth / image.naturalHeight;
+                          updateObject(target.id, {
+                            fit: "contain",
+                            aspect: imageAspect,
+                            scale: 92 * Math.min(1, imageAspect / RATIO),
+                            x: 50,
+                            y: 50,
+                            rotation: 0,
+                          });
+                          selectObject(target.id);
+                        }).catch(() => setError("Unable to fit this photo."));
                       }}
                     >
-                      Fit Artwork
+                      Fit Whole Photo
                     </button>
                   </div>
                 </>
