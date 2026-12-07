@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import Link from "next/link";
 import { supabase } from "../../../../lib/supabase";
+import { uploadApprovedPrintArtwork } from "../../../../lib/upload-approved-print-artwork";
+import { LARGE_ARTWORK_LIMIT } from "../../../../lib/artwork-limits";
 
 const PRINT_WIDTH = 2925;
 const PRINT_HEIGHT = 2502;
@@ -908,8 +910,8 @@ export default function MousePadPage() {
     const confirmedOwner = accountEmail;
     try {
       const blob = await generatePrintArtwork();
-      if (blob.size > 4 * 1024 * 1024)
-        throw new Error("Print artwork exceeds 4 MB. Try a simpler image.");
+      if (blob.size > LARGE_ARTWORK_LIMIT)
+        throw new Error("This artwork is larger than 35 MB. Please choose a smaller photo.");
       setProof({objects: confirmedObjects, background: confirmedBackground, owner: confirmedOwner, blob, url: URL.createObjectURL(blob)});
       setApproval({objects: confirmedObjects, background: confirmedBackground, owner: confirmedOwner, blob});
     } catch (err) {
@@ -938,19 +940,10 @@ export default function MousePadPage() {
       }
       const authorization = `Bearer ${session.access_token}`;
       const blob = approval.blob;
-      if (blob.size > 4 * 1024 * 1024) {
-        throw new Error("Artwork exceeds the 4 MB upload limit. Try a simpler image.");
-      }
-      const form = new FormData();
-      form.append("artwork", blob, "mouse-pad.png");
-      const upload = await fetch("/api/artwork-upload", {
-        method: "POST",
-        headers: { Authorization: authorization },
-        body: form,
-        cache: "no-store",
-      });
-      const saved = await upload.json();
-      if (!upload.ok || saved.success !== true || typeof saved.testMode !== "boolean" || typeof saved.artworkId !== "string" || typeof saved.artworkHash !== "string" || !/^[0-9a-f]{64}$/.test(saved.artworkHash)) {
+      const saved = await uploadApprovedPrintArtwork(
+        blob,"mouse-pad","71923",session.access_token
+      );
+      if (saved.success !== true || typeof saved.testMode !== "boolean" || typeof saved.artworkId !== "string" || typeof saved.artworkHash !== "string" || !/^[0-9a-f]{64}$/.test(saved.artworkHash)) {
         throw new Error(saved.error || "Unable to save artwork.");
       }
       const response = await fetch("/api/mouse-pad-test-checkout", {
