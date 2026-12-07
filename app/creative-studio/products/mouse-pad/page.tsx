@@ -210,6 +210,9 @@ export default function MousePadPage() {
     return () => subscription.unsubscribe();
   }, []);
 
+  useEffect(() => {
+    try { window.localStorage.setItem("novea-return-to-design-v1","/creative-studio/products/mouse-pad"); } catch {}
+  }, []);
   const previewRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const nextId = useRef(1);
