@@ -1479,11 +1479,8 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
    </div>
    <p style={{margin:"4px 0 0"}}>Additional product photographs may show other colors or artwork. Your exact fabric color is shown in the selected option.</p>
  </details>}
- <div aria-live="polite" style={{display:"grid",gap:3,fontSize:13,lineHeight:1.4,color:"#604F55"}}>
-   <strong className="novea-selected-option" title={option} style={{color:"#652C46"}}>{isWooden?"One ornament · "+option.split(" / ")[0]:"Selected: "+option}</strong>
- </div>
-
- {stylePicker ? <div>{stylePicker}</div> : null}<h3 className="novea-card-title" style={{fontSize:19,lineHeight:1.3,margin:0}}>{isWooden?"Wooden Ornament — 1 Piece":isOvalCeramic?"Ceramic Oval Ornament — 1 Piece":p.title==="Porcelain Square Magnet"?"Porcelain Square Magnet — 2″ × 2″":p.category==="Stickers"?"Personalized Stickers":p.title}</h3><details className="novea-product-details">
+ {stylePicker ? <div>{stylePicker}</div> : null}<h3 className="novea-card-title" style={{fontSize:19,lineHeight:1.3,margin:0}}>{isWooden?"Wooden Ornament — 1 Piece":isOvalCeramic?"Ceramic Oval Ornament — 1 Piece":p.title==="Porcelain Square Magnet"?"Porcelain Square Magnet — 2″ × 2″":p.category==="Stickers"?"Personalized Stickers":p.title}</h3>
+ <details className="novea-product-details">
    <summary>Product details <span aria-hidden="true">⌄</span></summary>
    <div className="novea-product-details-panel">
      <p className="novea-product-summary">{info?.summary??p.description}</p>
@@ -1504,7 +1501,19 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
  </details>
  {displayOptions.length>1&&<>
    <p className="novea-options-label">Choose size, color or style</p>
-   <div className="novea-card-options"><VariantSelectors product={isOvalCeramic?{...p,options:displayOptions}:p} option={option} onChange={v=>{setOption(v);setBrowsedPhoto(null);}} /></div>
+   <div className="novea-card-options">
+     {p.category==="Ornaments"
+       ?<select aria-label={"Select "+p.title+" shape or quantity"}
+           value={option} onChange={e=>{setOption(e.target.value);setBrowsedPhoto(null);}}
+           style={{display:"block",width:"100%",boxSizing:"border-box",borderRadius:8,
+             border:"1px solid #b894a6",background:"#fff",color:"#393339",
+             padding:"10px 12px",fontSize:14,minHeight:42}}>
+           {[...displayOptions].sort((a,b)=>a.localeCompare(b,"en-US",{numeric:true}))
+             .map(o=><option key={o} value={o}>{o}</option>)}
+         </select>
+       :<VariantSelectors product={isOvalCeramic?{...p,options:displayOptions}:p}
+          option={option} onChange={v=>{setOption(v);setBrowsedPhoto(null);}} />}
+   </div>
  </>}
  <div className="novea-card-purchase">
  <p aria-live="polite" role="status" style={{fontSize:20,fontWeight:700,margin:0}}>
@@ -1518,7 +1527,16 @@ function ProductCard({product:p,stylePicker}:{product:Product;stylePicker:React.
  {!live&&displayedPrice!==null&&!canOrder&&<p style={{fontSize:12,margin:"3px 0 0",color:"#604F55"}}>
    Price and availability are verified again before payment.
  </p>}
- <div className="novea-card-action" style={{display:"flex",flexDirection:"column",gap:4}}>{live?<><Link href="/creative-studio/products/mouse-pad" style={{display:"block",textAlign:"center",background:"#536c7c",color:"white",padding:12,borderRadius:8}}>Customize This Item →</Link><p style={{textAlign:"center",fontSize:14}}>Next: add or upload your artwork. $14.99 · Free US shipping</p></>:<><Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`} style={{display:"block",textAlign:"center",background:canOrder?"#652C46":"#536c7c",color:"white",padding:12,borderRadius:8}}>Customize This Item →</Link><p style={{textAlign:"center",fontSize:14}}>{canOrder?"Next: add a photo or text, then review and checkout.":"Next: add a photo or text and save your design."}</p>{!canOrder&&<p style={{textAlign:"center",fontSize:13,color:"#666",marginTop:0}}>Checkout not available for this option</p>}</>}</div>
+ <div className="novea-card-action" style={{display:"flex",flexDirection:"column",gap:4}}>
+   {live
+     ?<Link href="/creative-studio/products/mouse-pad"
+        className="novea-purchase-link">Personalize &amp; Order</Link>
+     :<Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`}
+        className="novea-purchase-link"
+        style={{background:canOrder?"#652C46":"#536c7c"}}>
+        {canOrder?"Personalize & Order":"Personalize & Save Design"}
+      </Link>}
+ </div>
  </div>
  </article>;
 }
@@ -1794,7 +1812,7 @@ export default function KeepsakeProducts() {
       .novea-section-title p{font-size:13px;color:#604f55;margin:0}
       .novea-product-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px;align-items:stretch}
       .novea-product-slot{grid-column:span 2;min-width:0;display:flex;flex-direction:column;gap:7px;align-self:stretch;position:relative}
-      .novea-product-slot>article{width:100%;height:710px!important;min-height:710px;max-height:710px;flex:1 1 auto!important}
+      .novea-product-slot>article{width:100%;height:auto!important;min-height:615px;max-height:none;flex:1 1 auto!important}
       .novea-product-slot:last-child:nth-child(3n + 1){grid-column:3 / span 2}
       .novea-product-slot:nth-last-child(2):nth-child(3n + 1){grid-column:2 / span 2}
       .novea-product-slot:last-child:nth-child(3n + 2){grid-column:4 / span 2}
@@ -1805,14 +1823,14 @@ export default function KeepsakeProducts() {
       .novea-pagination button:disabled{opacity:.42;cursor:not-allowed}
       #product-results{scroll-margin-top:18px}
 
-      .novea-specialty-card{background:white;border:1px solid #ded8d1;border-radius:16px;padding:18px;width:100%;min-width:0;flex:1;display:flex;flex-direction:column;gap:11px}
-      .novea-specialty-image{height:225px;width:100%;min-height:225px;display:grid;place-items:center;overflow:hidden;background:#f5f2ee;border-radius:10px}
-      .novea-specialty-image img{width:100%;height:100%;object-fit:contain;object-position:center}
+      .novea-specialty-card{background:white;border:1px solid #ded8d1;border-radius:16px;padding:16px;width:100%;min-width:0;flex:1;display:flex;flex-direction:column;gap:9px}
+      .novea-specialty-image{height:225px;width:100%;min-height:225px;max-height:225px;flex:0 0 225px;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#f5f2ee;border-radius:10px;box-sizing:border-box}
+      .novea-specialty-image>img{position:absolute;inset:12px;width:calc(100% - 24px);height:calc(100% - 24px);max-width:calc(100% - 24px);max-height:calc(100% - 24px);min-width:0;min-height:0;object-fit:contain;object-position:center;display:block}
       .novea-specialty-placeholder{font-size:64px}
       .novea-specialty-card h3{font-size:20px;line-height:1.3;color:#652c46;margin:0}
       .novea-specialty-card p{font-size:14px;color:#604f55;line-height:1.5;margin:0}
       .novea-specialty-card .novea-specialty-option{font-weight:700;color:#652c46}
-      .novea-specialty-bottom{display:flex;flex-direction:column;gap:8px;margin-top:auto}
+      .novea-specialty-bottom{display:flex;flex-direction:column;gap:6px;margin-top:auto;padding-top:8px}
       .novea-specialty-card .novea-specialty-price{font-weight:700;font-size:19px;color:#652c46}
       .novea-visible-details{background:#faf8f5;border-radius:9px;padding:10px 12px}
       .novea-visible-details strong{display:block;color:#652c46;margin-bottom:4px;font-size:14px}
@@ -1834,12 +1852,14 @@ export default function KeepsakeProducts() {
       .novea-product-details-panel a{color:#652c46;font-weight:700;text-decoration:underline}
       .novea-product-slot:has(.novea-product-details[open]){z-index:8}
       .novea-options-label{font-size:13px;color:#652c46;font-weight:700;margin:0}
-      .novea-card-options{max-height:112px;min-height:55px;overflow-y:auto;overscroll-behavior:contain}
+      .novea-card-options{max-height:112px;min-height:45px;overflow:visible}
       .novea-card-options label{font-size:14px!important}
       .novea-card-options select{font-size:14px!important;padding:8px!important}
-      .novea-card-purchase{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+      .novea-card-purchase{margin-top:auto;display:flex;flex-direction:column;gap:7px;padding-top:10px;flex-shrink:0}
       .novea-card-action{padding-top:0}
       .novea-card-action a{font-size:14px;font-weight:700}
+      .novea-purchase-link{display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;background:#652C46;color:#fff!important;border-radius:8px;padding:12px 10px;min-height:44px;line-height:1.35}
+      .novea-purchase-link:hover{background:#864663;color:#fff!important}
       .novea-specialty-card select{font-size:14px!important}
       .novea-specialty-card .novea-single-option{font-size:13px;color:#652c46;font-weight:700;margin:3px 0}
       .novea-specialty-card p.novea-specialty-status{font-size:12px}
@@ -1853,7 +1873,7 @@ export default function KeepsakeProducts() {
       .novea-footer{text-align:center;border-top:1px solid #e8dac6;padding:22px;font-size:14px}
       .novea-footer a{color:#652c46}
       @media(max-width:950px){.novea-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.novea-product-slot{grid-column:auto!important}}
-      @media(max-width:580px){.novea-product-slot>article{height:700px!important;min-height:700px;max-height:700px}.novea-product-grid{grid-template-columns:minmax(0,1fr)}.novea-product-slot{grid-column:auto!important}.novea-hero{padding:25px 14px}.novea-instructions{flex-direction:column;align-items:center}.novea-budget{padding:17px}}
+      @media(max-width:580px){.novea-product-slot>article{height:auto!important;min-height:600px;max-height:none}.novea-product-grid{grid-template-columns:minmax(0,1fr)}.novea-product-slot{grid-column:auto!important}.novea-hero{padding:25px 14px}.novea-instructions{flex-direction:column;align-items:center}.novea-budget{padding:17px}}
    `}</style>
  </main>;
 }

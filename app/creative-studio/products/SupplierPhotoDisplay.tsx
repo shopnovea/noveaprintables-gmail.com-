@@ -18,10 +18,10 @@ export default function SupplierPhotoDisplay({
 
   if (photo.crop) {
     const {column,row}=photo.crop;
-    // Each cell occupies one third of the composite width and half its
-    // height. Use 82% zoom so ~9% extra image around each edge remains
-    // visible instead of slicing off the loop, ribbon or lower tip.
-    const zoom=0.82;
+    // Crop the exact selected cell of the 3x2 genuine product photograph.
+    // Showing more than one cell leaks the NEXT shape into the picture,
+    // making one ornament look like a bundle of products.
+    const zoom=1;
     const imgWidth=300*zoom;
     const imgHeight=200*zoom;
     const left=50-(column+0.5)*100*zoom;
