@@ -59,7 +59,7 @@ function validatePaidOrder(order: Order, shipping: Shipping) {
   }
   const pathPrefix = `live/${order.product_type}/${order.buyer_id}/`;
   const artworkId = typeof order.artwork_path === "string"
-    ? order.artwork_path.slice(pathPrefix.length).replace(/\\.png$/, "") : "";
+    ? (order.artwork_path.endsWith(".png") ? order.artwork_path.slice(pathPrefix.length, -4) : "") : "";
   if (!order.artwork_path?.startsWith(pathPrefix) ||
       !UUID.test(artworkId) ||
       order.artwork_path !== pathPrefix + artworkId + ".png") {
