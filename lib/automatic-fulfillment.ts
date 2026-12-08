@@ -15,8 +15,8 @@ const BLOCKED_ORDER = "d3d33981-90c9-4ac9-bd07-908f1b8bad5a";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Use a broad server-side Supabase client type: runtime validations guard all external side effects.
 type DB = any;
-type Order = Record<string, any>;
-type Shipping = Record<string, any>;
+type Order = any;
+type Shipping = any;
 type Progress = { orderId: string; result: string };
 
 // All production charges are initiated only by the scheduled server-side
