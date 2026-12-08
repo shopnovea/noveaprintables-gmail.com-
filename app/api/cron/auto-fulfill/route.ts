@@ -33,7 +33,7 @@ export async function GET(request: Request) {
     return reply({ enabled: false, attempted: 0, note: "Automatic fulfillment is not enabled." });
   }
   const since = process.env.NOVEA_AUTOFULFILL_SINCE || "";
-  if (!/^20\\d{2}-\\d{2}-\\d{2}T/.test(since) || !Number.isFinite(Date.parse(since))) {
+  if (!/^20\d{2}-\d{2}-\d{2}T/.test(since) || !Number.isFinite(Date.parse(since))) {
     return reply({ error: "Automatic fulfillment start date is not configured." }, 503);
   }
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
