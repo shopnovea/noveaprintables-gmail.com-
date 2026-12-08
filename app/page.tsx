@@ -118,7 +118,7 @@ export default function Home() {
       </div>
 
       <header className="header">
-        <a href="#home" className="logo">NOVÉA ODELIS<span className="logo-subtitle">PRINTABLES</span></a>
+        <a href="#home" className="logo" aria-label="NOVÉA ODELIS Printables"><span className="logo-name">NOVÉA ODELIS</span><span className="logo-subtitle">PRINTABLES</span></a>
         <p className="brand-tagline">Beautifully Personal. Refreshingly Affordable.</p>
 
         <nav aria-label="Main navigation">
@@ -178,7 +178,7 @@ export default function Home() {
       </section>
 
       <footer>
-        <a href="#home" className="logo">NOVÉA ODELIS<span className="logo-subtitle">PRINTABLES</span></a>
+        <a href="#home" className="logo" aria-label="NOVÉA ODELIS Printables"><span className="logo-name">NOVÉA ODELIS</span><span className="logo-subtitle">PRINTABLES</span></a>
         <section className="about" id="about">
           <h2>Inspired by Life. <em>Created with Love.</em></h2>
           <p>At NOVÉA ODELIS, we believe the little things make a beautiful difference. Create and color online for free, explore personalized gifts with thoughtful prices, and find creativity for every age, season and chapter of life.</p>
@@ -194,7 +194,7 @@ export default function Home() {
         <p className="footer-questions"><strong>QUESTIONS</strong><br />
           <a href="mailto:noveaprintables@gmail.com">noveaprintables@gmail.com</a>
         </p>
-        <span>© 2026 NOVÉA ODELIS PRINTABLES. ALL RIGHTS RESERVED.</span>
+        <small className="footer-copyright">© 2026 NOVÉA ODELIS PRINTABLES. ALL RIGHTS RESERVED.</small>
       </footer>
 
       <style>{`
@@ -586,7 +586,7 @@ export default function Home() {
         .footer-policies a, .footer-questions a { color: #652C46; text-decoration: underline; text-underline-offset: .2em; display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
         .footer-questions { margin: 16px auto 24px; color: #652C46; }
 
-        footer span {
+        .footer-copyright {
           font-size: 0.875rem;
           letter-spacing: 1px;
           color: #492D35;
@@ -649,7 +649,7 @@ export default function Home() {
           }
         }
         body { line-height: 1.6; }
-        .announcement, .hero-note, .category, .preview-label, footer span { font-size: .875rem; letter-spacing: .05em; }
+        .announcement, .hero-note, .category, .preview-label, .footer-copyright { font-size: .875rem; letter-spacing: .05em; }
         nav, .benefits, .primary-button, .view-link { font-size: 1rem; }
         nav a { padding: .5rem 0; }
         a:focus-visible, button:focus-visible { outline: 3px solid #652C46; outline-offset: 4px; }
@@ -937,6 +937,60 @@ export default function Home() {
         .header nav .account-sign-out:hover { background: #DECBB3; }
         .header nav .account-sign-out:disabled { opacity: .6; cursor: wait; }
         @media (max-width: 480px) { .header nav .account-sign-out { padding: 10px 12px; } }
+
+        /* Consistent NOVÉA wordmark: protect accents, spacing, and mobile fit. */
+        .header .logo, footer .logo {
+          display: inline-flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          width: fit-content;
+          max-width: 100%;
+          margin-inline: auto;
+          color: #652C46;
+          overflow-wrap: normal;
+          text-decoration: none;
+          line-height: 1.14;
+        }
+        .header .logo-name, footer .logo-name {
+          display: block;
+          font-family: Georgia, "Times New Roman", serif;
+          font-weight: 600;
+          font-size: clamp(1.5rem, 4vw, 3.15rem);
+          letter-spacing: .025em;
+          white-space: nowrap;
+          text-align: center;
+        }
+        .header .logo-subtitle, footer .logo-subtitle {
+          display: block;
+          font-family: Arial, Helvetica, sans-serif;
+          font-size: clamp(.66rem, 1.3vw, .85rem);
+          font-weight: 700;
+          letter-spacing: .24em;
+          text-align: center;
+          white-space: nowrap;
+          margin-top: 8px;
+        }
+        .header .logo-subtitle { display: flex; }
+        .footer-copyright {
+          display: block;
+          font-family: Arial, Helvetica, sans-serif;
+          font-size: .78rem;
+          letter-spacing: .04em;
+          line-height: 1.5;
+        }
+        @media(max-width: 600px) {
+          .header .logo-name, footer .logo-name {
+            font-size: clamp(1.45rem, 7vw, 2.35rem);
+            letter-spacing: .015em;
+          }
+          .header .logo-subtitle, footer .logo-subtitle {
+            font-size: .72rem;
+            letter-spacing: .2em;
+          }
+          .header .logo { max-width: calc(100vw - 28px); }
+          .header .pinterest-header { position: static; }
+        }
       `}</style>
     </main>
   );
