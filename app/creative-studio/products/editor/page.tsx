@@ -269,7 +269,7 @@ export default function UniversalPage() {
                   :<>
                      <SupplierPhotoDisplay photo={supplierPhoto}
                        alt={product.name+" — "+product.option+" — "+referenceNote}
-                       imageZoom={product.name==="Large Cotton Canvas Tote" ? 1.42 : 1}/>
+                       imageZoom={1}/>
                      <ProductSelectionOverlay name={product.name} option={product.option}/>
                    </>}
             </div>
