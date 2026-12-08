@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import Link from "next/link";
+import AutoCloseProductDetails from "../AutoCloseProductDetails";
 import { supabase } from "../../../../lib/supabase";
 import { uploadApprovedPrintArtwork } from "../../../../lib/upload-approved-print-artwork";
 import { LARGE_ARTWORK_LIMIT } from "../../../../lib/artwork-limits";
@@ -1825,7 +1826,7 @@ export default function MousePadPage() {
             </div>
           </details>
 
-          <details>
+          <AutoCloseProductDetails>
             <summary>Product Details</summary>
 
             <div className="tool-content">
@@ -1834,7 +1835,7 @@ export default function MousePadPage() {
               <p>Full-color printed surface</p>
               <p>Artwork: 2925 × 2502 pixels</p>
             </div>
-          </details>
+          </AutoCloseProductDetails>
 
           <section className="approval-panel" id="novea-confirm-mousepad" style={{scrollMarginTop:24}}>
             <h2>Step 3: Confirm Your Design</h2>

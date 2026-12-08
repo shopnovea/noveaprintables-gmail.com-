@@ -5,6 +5,7 @@ import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
+import AutoCloseProductDetails from "./AutoCloseProductDetails";
 import { SPECIALTY_CATALOG } from "../../../lib/specialty-catalog";
 import { SELECTED_NEW_ARRIVALS } from "../../../lib/selected-new-arrivals";
 import { PRODUCT_EXPANSION_PREVIEWS } from "../../../lib/product-expansion-previews";
@@ -1629,7 +1630,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
     The photographed model may wear a different color.
   </p>}
  {stylePicker ? <div>{stylePicker}</div> : null}<h3 className="novea-card-title" style={{fontSize:19,lineHeight:1.3,margin:0}}>{isWooden?"Wooden Ornament — 1 Piece":isOvalCeramic?"Ceramic Oval Ornament — 1 Piece":p.title==="Porcelain Square Magnet"?"Porcelain Square Magnet — 2″ × 2″":p.category==="Stickers"?"Personalized Stickers":p.title==="Medium Cotton Canvas Tote"?"Tote Bag":p.title==="Large Cotton Canvas Tote"?"Large Tote Bag":p.title}</h3>
- <details className="novea-product-details">
+ <AutoCloseProductDetails className="novea-product-details">
    <summary>Product details <span aria-hidden="true">⌄</span></summary>
    <div className="novea-product-details-panel">
      <p className="novea-product-summary">{info?.summary??p.description}</p>
@@ -1647,7 +1648,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
      {p.title==="Porcelain Square Magnet"&&<p><Link href="/creative-studio/products/editor?variant=76774">See flexible die-cut magnets</Link> in other sizes.</p>}
      <p><strong>Delivery:</strong> Basic U.S. shipping is included in the displayed price. Optional faster delivery may cost extra; taxes are determined at checkout.</p>
    </div>
- </details>
+ </AutoCloseProductDetails>
  {displayOptions.length>1&&<>
    <p className="novea-options-label">Choose size, color or style</p>
    <div className="novea-card-options">
@@ -1842,14 +1843,14 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
         ?" photograph matched to the chosen option."
         :" example may depict another color, finish or option."}
     </p>}
-    <details className="novea-product-details">
+    <AutoCloseProductDetails className="novea-product-details">
       <summary>Product details <span aria-hidden="true">⌄</span></summary>
       <div className="novea-product-details-panel">
         <p>{p.description}</p>
         <p>Supplier photos are examples; your artwork, color, and exact size
           are confirmed in the design editor before checkout.</p>
       </div>
-    </details>
+    </AutoCloseProductDetails>
     {supplierOptions.length>1&&<label style={{display:"block",fontSize:14,fontWeight:600}}>
       Choose size and finish
       <select value={selectedOption} onChange={e=>{
@@ -1955,7 +1956,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
              loading="lazy" onError={()=>setPhotoFailed(true)}/>}
     </div>
     <h3>{customerProductName(p.title)}</h3>
-    <details className="novea-product-details">
+    <AutoCloseProductDetails className="novea-product-details">
       <summary>Product details <span aria-hidden="true">⌄</span></summary>
       <div className="novea-product-details-panel">
         <p className="novea-product-summary">{info?.summary??p.description}</p>
@@ -1980,7 +1981,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
         <p><strong>Product photos:</strong> Genuine product-gallery photos. If an exact variation photo is unavailable, the pictured example is identified below the image.</p>
         <p><strong>Delivery:</strong> Basic U.S. shipping is included in the displayed price. Optional faster delivery may cost extra; taxes are determined at checkout.</p>
       </div>
-    </details>
+    </AutoCloseProductDetails>
     {choices.length>1?<>
       <label style={{fontSize:13,fontWeight:700,color:"#652C46"}} htmlFor={"specialty-"+p.blueprintId}>
         Choose size or style
