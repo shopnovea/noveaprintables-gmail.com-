@@ -1829,7 +1829,8 @@ export default function AdminPage() {
                       <p style={{ color: "#426747" }}>Approved for production: {new Date(order.fulfillment_approved_at).toLocaleString()}</p>
                     ) : (
                       <div>
-                        <p>Review the approved artwork and shipping details before approving.</p>
+                        <p><strong>Customer approval is already recorded.</strong> This is a separate owner decision to release the paid order for production. First click <strong>View Approved Artwork</strong> above and compare the exact stored print file with what the customer ordered. Do not approve if the artwork differs.</p>
+                        {preview?.orderId !== order.id && <p style={{color:"#8B3149",fontWeight:700}}>Production approval remains locked until you open and inspect this order's saved artwork.</p>}
                         <button style={buttonStyle} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading || previewLoading !== null || preview?.orderId !== order.id || order.status !== "paid" || !order.shipping || !order.design_approved_at || order.fulfillment_status !== "not_submitted" || !!order.printify_order_id} onClick={() => approveOrder(order)}>
                           {approving === order.id ? "Recording approval..." : "Approve for Production"}
                         </button>
