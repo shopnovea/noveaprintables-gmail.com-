@@ -332,7 +332,7 @@ export default function AdminPage() {
             providerCountry:string|null;printableVariants:number;
             usShippableVariants:number;samples:Array<{
               variantId:number;option:string;position:string;
-              width:number;height:number;shippingMethod:string;usShippingCents:number}>}
+              width:number;height:number;shippingMethod:string;usShippingCents:number}>}>
         }>){
           lines.push(item.title+" — "+
             (item.readyForPricing?"SUPPLIER CANDIDATES FOUND":"NEEDS SUPPLIER REVIEW"));
