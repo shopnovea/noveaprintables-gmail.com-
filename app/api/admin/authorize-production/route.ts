@@ -74,7 +74,7 @@ export async function POST(request: Request) {
       return reply({ error: "Access denied." }, 403);
     }
 
-    if (getFulfillmentMode() !== "manual") {
+    if (getFulfillmentMode() === "disabled") {
       return reply({
         error: "Manual fulfillment is not enabled."
       }, 403);
