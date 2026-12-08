@@ -1291,7 +1291,20 @@ const unmatchedSupplierTitles = new Set([
   // The second ceramic supplier has an Oval option; the Circle option
   // is redundant alongside the more affordable 4-shape ceramic product.
 ]);
-const publishedProducts = products.filter(p=>!unmatchedSupplierTitles.has(p.title)).concat(specialtyProducts, reviewProducts);
+// Public shopping displays supplier-priced styles, not unpriced concept
+// previews. Keep source records in reviewProducts for future owner approval.
+const pricedPreviewTitles=new Set([
+  ...EXPANSION_SELLABLE_OPTIONS.map(v=>v.title),
+  ...NEXT_SCREEN_11_CANDIDATES.map(v=>v.title),
+  ...FINAL_SIX_OPTIONS.map(v=>v.title),
+]);
+const approvedSpecialtyTitles=new Set(SPECIALTY_SALE_OPTIONS.map(v=>v.title));
+const publishedProducts = products
+  .filter(p=>!unmatchedSupplierTitles.has(p.title))
+  .concat(
+    specialtyProducts.filter(p=>approvedSpecialtyTitles.has(p.title)),
+    reviewProducts.filter(p=>pricedPreviewTitles.has(p.title))
+  );
 const categories = Array.from(new Set(publishedProducts.map(p=>p.category))).sort();
 /** Already-approved styles, made visible individually instead of hidden in dropdowns. */
 const featuredGiftTitles = [
@@ -1683,7 +1696,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
     {NEXT_SCREEN_11_CANDIDATES.some(v=>v.variantId===selected&&v.printPositions.length>1)&&<p style={{fontSize:12,color:"#604f55",margin:"6px 0"}}>Your approved artwork prints on both sides of this bag.</p>}
     <div className="novea-specialty-bottom">
       <p className="novea-specialty-price" aria-live="polite">
-        {available&&price!==null?priceLabel(price):"Price temporarily unavailable"}
+        {available&&price!==null?priceLabel(price):"Currently unavailable to order"}
       </p>
       {available
         ?<p className="novea-specialty-status">Basic U.S. shipping included · Before taxes</p>
