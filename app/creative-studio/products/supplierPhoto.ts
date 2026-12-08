@@ -79,8 +79,10 @@ export function supplierPhotoForOption(
     const index=images.indexOf(url);
     // The editor stores one general reference image per SKU, while the
     // catalog stores the full supplier gallery. Both use the same verified URLs.
-    if(index>=0 || (images.length===0 && !!genericPhoto))
-      return {url,index:Math.max(index,0),kind:entry.kind,crop:entry.crop};
+    // The verified exact shape image belongs to the supplier even if it
+    // is not in the shortened gallery array or uses a different ?s= query.
+    // Never fall back to a mismatched general photo in that case.
+    return {url,index:Math.max(index,0),kind:entry.kind,crop:entry.crop};
   }
   const url=images[0]||genericPhoto||null;
   return {url,index:0,kind:url?"general":"missing"};
