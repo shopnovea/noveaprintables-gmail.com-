@@ -13,6 +13,8 @@ type Variant={id:number;title?:string;is_available?:boolean;
   placeholders?:Array<{position?:string;width?:number;height?:number}>};
 type VariantResponse=Variant[]|{variants?:Variant[]};
 type Methods={data?:Array<{attributes?:{name?:string}}>} ;
+type LegacyShipping={profiles?:Array<{variant_ids?:number[];countries?:string[];
+  first_item?:{currency?:string;cost?:number}}>} ;
 type Rates={data?:Array<{attributes?:{shippingType?:string;variantId?:number;
   country?:{code?:string};
   shippingCost?:{firstItem?:{amount?:number;currency?:string}}}}>} ;
@@ -46,14 +48,16 @@ function area(v:Variant){
 }
 async function providerReport(blueprintId:number,provider:Provider){
  const path="/catalog/blueprints/"+blueprintId+"/print_providers/"+provider.id;
- const [raw,methods]=await Promise.all([
+ const [raw,methods,detail]=await Promise.all([
    supplier<VariantResponse>("/v1"+path+"/variants.json"),
-   supplier<Methods>("/v2"+path+"/shipping.json")
+   supplier<Methods>("/v2"+path+"/shipping.json"),
+   supplier<Provider>("/v1"+path+".json")
  ]);
  const variants=(Array.isArray(raw)?raw:raw.variants??[])
    .filter(v=>Number.isSafeInteger(v.id)&&v.id>0&&v.is_available!==false&&!!area(v));
  const allowed=new Set((methods.data??[]).map(m=>m.attributes?.name));
  const usRates=new Map<number,{method:"economy"|"standard";cents:number}>();
+ let shippingRateSource="v2 per-SKU";
  for(const method of (["economy","standard"] as const)){
    if(!allowed.has(method))continue;
    const data=await supplier<Rates>("/v2"+path+"/shipping/"+method+".json");
@@ -69,9 +73,32 @@ async function providerReport(blueprintId:number,provider:Provider){
        usRates.set(id,{method,cents:cost.amount!});
    }
  }
+ // Some blueprint/provider combinations have only the older V1 shipping
+ // profile, even when V2 economy/standard produces no matching US rows.
+ // V1 is explicitly a provisional supplier candidate and is not a checkout quote.
+ if(usRates.size===0){
+   try{
+     const legacy=await supplier<LegacyShipping>("/v1"+path+"/shipping.json");
+     for(const profile of legacy.profiles??[]){
+       const amount=profile.first_item?.cost;
+       if(!profile.countries?.includes("US")||
+         profile.first_item?.currency!=="USD"||
+         !Number.isSafeInteger(amount)||(amount??-1)<0)continue;
+       for(const id of profile.variant_ids??[]){
+         const before=usRates.get(id);
+         if(!before||amount!>before.cents)
+           usRates.set(id,{method:"standard",cents:amount!});
+       }
+     }
+     if(usRates.size>0)shippingRateSource="v1 provisional US profile";
+   }catch{/* No verified legacy shipping; leave the candidate blocked. */}
+ }
  const eligible=variants.filter(v=>usRates.has(v.id));
- return {providerId:provider.id,provider:provider.title,
-   providerCountry:provider.country??provider.location?.country??null,
+ const returnCountry=detail.location?.country??detail.country??null;
+ return {providerId:provider.id,provider:detail.title||provider.title,
+   providerReturnAddressCountry:returnCountry,
+   isPrintifyChoice:provider.id===99,
+   shippingRateSource,
    printableVariants:variants.length,usShippableVariants:eligible.length,
    samples:eligible.slice(0,4).map(v=>{
      const a=area(v)!,shipping=usRates.get(v.id)!;
@@ -120,7 +147,7 @@ export async function GET(request:Request){
    readOnly:true,offset,processed:items.length,total:PRODUCT_EXPANSION_PREVIEWS.length,
    nextOffset:offset+items.length<PRODUCT_EXPANSION_PREVIEWS.length?
      offset+items.length:null,results,
-   missingToApprove:["Verify U.S. manufacturing origin",
+   missingToApprove:["Verify U.S. manufacturing origin (a return address alone does not prove manufacturing location)",
      "Verify actual per-variant production cost using a hidden supplier template",
      "Verify print-area and customer editor",
      "Approve .99 retail price covering basic shipping, fees and margin",
