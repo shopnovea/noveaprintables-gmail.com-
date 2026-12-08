@@ -1,5 +1,6 @@
 import "server-only";
 import { after } from "next/server";
+import { getFulfillmentMode } from "./keepsake-config";
 import { customerAllowsOrderEmail, customerUnsubscribeLinks } from "./order-email-preferences";
 
 type PaidOrder = {
@@ -83,13 +84,13 @@ export function notifyPartiesOfNewOrder(order: PaidOrder): void {
           "",
           "Product: " + name,
           "Amount paid: " + total,
-          "Status: Paid — awaiting owner review and Printify production",
+          getFulfillmentMode() === "automatic" ? "Status: Paid — automatic production checks queued. Exceptions will need owner review." : "Status: Paid — awaiting owner review and Printify production",
           "Order ID: " + order.orderId,
           "",
           "Review the order and approved artwork:",
           "https://noveaodelis.com/admin",
           "",
-          "This email does not authorize production."
+          "This is an owner notification, not a request to charge Printify."
         ].join("\n")
       ));
     } else {
@@ -113,7 +114,7 @@ export function notifyPartiesOfNewOrder(order: PaidOrder): void {
           "Order reference: " + order.orderId,
           "Order status: Paid — awaiting production",
           "",
-          "Your personalized product will be reviewed before it is sent",
+          getFulfillmentMode() === "automatic" ? "The approved design will be automatically checked before printing." : "Your personalized product will be reviewed before it is sent",
           "for printing and shipping. This is an order confirmation,",
           "not a shipping confirmation.",
           "",
