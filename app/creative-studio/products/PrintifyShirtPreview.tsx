@@ -24,20 +24,24 @@ export default function PrintifyShirtPreview({
  const [preview,setPreview]=useState<PreviewState>({id:0,src:null,ready:false});
  const [imageError,setImageError]=useState(false);
  const [showPrintArea,setShowPrintArea]=useState(true);
- const [showReference,setShowReference]=useState(false);
+ const [showTechnical,setShowTechnical]=useState(false);
  const id=Number(variantId)||0;
  const color=selectedColor(name,option)||"Not specified";
  const size=option.split(" / ")[0]?.trim()||"";
  const officialSrc=preview.id===id&&preview.ready&&!imageError?preview.src:null;
  const src=officialSrc||fallbackPhoto;
  const hasExactBlank=!!officialSrc;
- const shownSrc=officialSrc&&!showReference
+ // The REAL supplier catalog photo is always the first image.
+ // The synthetic SVG garment/print-area view is secondary, on demand.
+ const shownSrc=showTechnical&&officialSrc
    ?officialSrc+"&area="+(showPrintArea?"1":"0")
-   :showReference?fallbackPhoto||src:src;
+   :fallbackPhoto||officialSrc;
+ const usingTechnical=!!(showTechnical&&officialSrc);
+ const usingSupplier=!!(fallbackPhoto&&!usingTechnical);
 
  useEffect(()=>{
    setImageError(false);
-   setShowReference(false);
+   setShowTechnical(false);
    if(!id){setPreview({id,src:null,ready:true});return;}
    const controller=new AbortController();
    setPreview({id,src:null,ready:false});
@@ -61,11 +65,12 @@ export default function PrintifyShirtPreview({
    background:"#f7f5f1",boxSizing:"border-box",
  }}>
    <div style={{position:"relative",minHeight:0,flex:1,margin:"8px 8px 3px"}}>
-     {src ? <img src={shownSrc}
-       key={(showReference?"reference":src)+"-"+id}
-       alt={hasExactBlank&&!showReference
-         ? "Printify blank front-view for "+name+", "+color+", size "+size+"; actual supplier print-area box"
-         : "Printify supplier example of "+name+" (may be a different color)"}
+     {shownSrc ? <img src={shownSrc}
+       key={(usingTechnical?"technical:":"supplier:")+shownSrc+"-"+id}
+       alt={usingTechnical
+         ? "Printify blank front-view for "+name+", "+color+", size "+size+"; print-area box"
+         : "Actual Printify supplier apparel photograph for "+name+
+           " (photographed garment color may differ from selected "+color+")"}
        loading="lazy" onError={()=>setImageError(true)}
        style={{
          position:"absolute",inset:0,width:"100%",height:"100%",
@@ -76,7 +81,7 @@ export default function PrintifyShirtPreview({
          {preview.ready?"Supplier preview unavailable":"Loading selected shirt preview…"}
        </div>}
      <div aria-live="polite" style={{
-       position:"absolute",top:5,right:5,zIndex:2,
+       position:"absolute",bottom:5,right:5,zIndex:2,
        fontSize:11,color:"#492D35",fontWeight:700,
        padding:"6px 8px",lineHeight:1.35,background:"#fffdf6ed",
        borderRadius:8,border:"1px solid #e7dad0",
@@ -89,10 +94,10 @@ export default function PrintifyShirtPreview({
      display:"flex",alignItems:"center",justifyContent:"center",
      gap:12,padding:"2px 6px 8px",fontSize:11,color:"#604f55",flexWrap:"wrap",
    }}>
-     <span>{hasExactBlank&&!showReference
-       ? "Printify front view · selected color"
-       : "Real supplier product photograph · color may differ"}</span>
-     {hasExactBlank&&!showReference&&<button type="button"
+     <span>{usingSupplier
+       ? "Actual supplier apparel photo · example color"
+       : "Printify front view · selected color"}</span>
+     {usingTechnical&&<button type="button"
        style={{background:"white",border:"1px solid #cbbec3",borderRadius:6,
          padding:"3px 7px",color:"#652C46",cursor:"pointer"}}
        onClick={()=>setShowPrintArea(v=>!v)}>
@@ -101,8 +106,8 @@ export default function PrintifyShirtPreview({
      {hasExactBlank&&fallbackPhoto&&<button type="button"
        style={{background:"white",border:"1px solid #cbbec3",borderRadius:6,
          padding:"3px 7px",color:"#652C46",cursor:"pointer"}}
-       onClick={()=>setShowReference(v=>!v)}>
-       {showReference?"Show front view":"Supplier photo"}
+       onClick={()=>setShowTechnical(v=>!v)}>
+       {usingTechnical?"Show real supplier photo":"See selected color & print area"}
      </button>}
    </div>
  </div>;
