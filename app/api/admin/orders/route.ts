@@ -356,7 +356,7 @@ export async function GET(request: Request) {
         shippingComplete;
 
       const canTransferArtwork =
-        fulfillmentMode === "manual" &&
+        fulfillmentMode !== "disabled" &&
         eligibleLiveOrder &&
         order.fulfillment_status === "not_submitted" &&
         order.artwork_transfer_status === "not_uploaded" &&
@@ -374,7 +374,7 @@ export async function GET(request: Request) {
         );
 
       const canCreatePrintifyOrder =
-        fulfillmentMode === "manual" &&
+        fulfillmentMode !== "disabled" &&
         eligibleLiveOrder &&
         productCreationAvailable &&
         order.fulfillment_status === "not_submitted" &&
@@ -385,7 +385,7 @@ export async function GET(request: Request) {
         !order.printify_external_id;
 
       const canAuthorizeProduction =
-        fulfillmentMode === "manual" &&
+        fulfillmentMode !== "disabled" &&
         eligibleLiveOrder &&
         costsVerified &&
         withinCostLimit &&
