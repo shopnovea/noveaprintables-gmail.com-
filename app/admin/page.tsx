@@ -403,6 +403,75 @@ export default function AdminPage() {
       setMasterAuditStatus(error instanceof Error?error.message:"Supplier lookup unavailable.");
     }finally{setMasterAuditLoading(false);}
   }
+  const [next11Loading,setNext11Loading]=useState(false);
+  const [next11Status,setNext11Status]=useState("");
+  const [next11Report,setNext11Report]=useState("");
+  async function activateNext11ScreenProducts(){
+    if(next11Loading)return;
+    if(!window.confirm(
+      "Enable real customer checkout for the 11 next screenshot products "+
+      "ONLY where a current U.S.-address fixed supplier, the exact Printify "+
+      "cost, complete artwork positions and U.S. shipping all pass? "+
+      "Prices already include basic U.S. shipping. This step registers "+
+      "eligible items ACTIVE for real purchases; manufacturing stays "+
+      "MANUAL and requires separate approval. NO payment or production "+
+      "order is created by this activation. A U.S. provider return address "+
+      "does not independently certify manufacturing origin. Continue?"
+    ))return;
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session?.access_token){
+      setNext11Status("Sign in to your NOVÉA owner account.");
+      return;
+    }
+    setNext11Loading(true);
+    setNext11Status("Verifying next batch supplier records...");
+    const lines:string[]=[
+      "NOVÉA — NEXT 11 LIVE PRODUCT ACTIVATION",
+      "Only verified exact Printify products; manual fulfillment; no purchases.",
+      "Provider U.S. address + U.S. delivery verified, not a factory-origin certificate.",""
+    ];
+    try{
+      for(let offset=0;offset<11;offset+=2){
+        const response=await fetch("/api/admin/activate-next-screen-11",{
+          method:"POST",
+          headers:{"Content-Type":"application/json",
+            Authorization:"Bearer "+session.access_token},
+          body:JSON.stringify({
+            confirmed:"activate_next_verified_us_provider_styles",
+            expectedStyles:11,offset
+          }),
+          cache:"no-store"
+        });
+        const data=await response.json();
+        if(!response.ok||!Array.isArray(data.results)||
+          data.processed!==data.results.length)
+          throw new Error(data.error||"Supplier activation response incomplete.");
+        for(const row of data.results as Array<{
+          title:string;status:string;reason?:string;
+          allVariants?:number;firstVariant?:number
+        }>){
+          lines.push(row.title+" — "+row.status.toUpperCase());
+          if(row.reason)lines.push("  "+row.reason);
+          if(row.allVariants)lines.push("  "+row.allVariants+" exact design/checkout variant(s)");
+          lines.push("");
+        }
+        setNext11Status("Checked "+Math.min(offset+2,11)+" / 11 products.");
+        setNext11Report(lines.join("\n"));
+      }
+      lines.push("Check live availability before promoting products.",
+        "Customer orders require separate MANUAL manufacturing approval.",
+        "No payments or supplier production orders were created.");
+      setNext11Report(lines.join("\n"));
+      setNext11Status("Activation review finished. Inspect ACTIVATE/HOLD results.");
+    }catch(error){
+      const reason=error instanceof Error?error.message:
+        "Owner activation stopped.";
+      lines.push("STOPPED — "+reason,
+        "Earlier verified batches may be active; rerunning is safe.");
+      setNext11Report(lines.join("\n"));
+      setNext11Status("Activation stopped: "+reason);
+    }finally{setNext11Loading(false);}
+  }
   const [next13Loading,setNext13Loading]=useState(false);
   const [next13Status,setNext13Status]=useState("");
   const [next13Report,setNext13Report]=useState("");
@@ -1943,6 +2012,41 @@ export default function AdminPage() {
               <button type="button" style={{...buttonStyle,marginTop:8}}
                 onClick={()=>navigator.clipboard?.writeText(masterAuditReport)}>
                 Copy 26-Product Report
+              </button>
+            </>}
+          </div>
+          <div style={{padding:16,background:"#F7FCF9",
+            border:"1px solid #A5CCBA",borderRadius:12,marginBottom:18}}>
+            <h3 style={{marginTop:0,color:"#315F46"}}>
+              Activate 11 New Screenshot Products — Verified U.S. Providers
+            </h3>
+            <p style={{fontSize:14}}>
+              The owner cost report identified exact candidates for 11 products,
+              including Promotional Tote (Monster Digital), stickers,
+              magnets, bottle opener and wrapping paper. Their printing
+              dimensions, decoration methods, artwork editor, checkout, and
+              paid-order recorder are now connected. The action below checks
+              current supplier U.S. address, exact cost, print positions
+              and U.S. shipping before each eligible style becomes orderable.
+              Cotton Tote Bag and Gift Wrapping Paper Rolls remain blocked.
+              U.S. provider return addresses are not factory-origin certification.
+              No orders or manufacturing occur during activation.
+            </p>
+            <button type="button" style={buttonStyle} disabled={next11Loading}
+              onClick={activateNext11ScreenProducts}>
+              {next11Loading?"Verifying and activating product styles...":
+                "Activate 11 Verified Screenshot Products — No Purchase"}
+            </button>
+            {next11Status&&<p role="status">{next11Status}</p>}
+            {next11Report&&<>
+              <textarea aria-label="Next 11 product activation report"
+                readOnly value={next11Report} rows={19}
+                style={{display:"block",width:"100%",boxSizing:"border-box",
+                  padding:12,marginTop:10,fontFamily:"monospace",
+                  border:"1px solid #A5CCBA",borderRadius:8}}/>
+              <button type="button" style={{...buttonStyle,marginTop:8}}
+                onClick={()=>navigator.clipboard?.writeText(next11Report)}>
+                Copy Next 11 Live Product Report
               </button>
             </>}
           </div>
