@@ -12,6 +12,7 @@ import { roundMerchTotalTo99 } from "./merch-pricing";
 import {specialtySaleSku,specialtySaleSkus} from "./specialty-sale";
 import {expansionSaleSku,expansionSaleSkus} from "./expansion-sale";
 import {nextScreen11Sku,nextScreen11Skus} from "./next-screen-11-sale";
+import {finalSixSku,finalSixSkus} from "./final-six-sale";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function reply(data:object,status=200){return NextResponse.json(data,{status,headers:{"Cache-Control":"no-store"}});}
@@ -27,8 +28,8 @@ export async function recordPaidMerchandise(
  const variantId=Number(m[1]);
  const session=await stripe.checkout.sessions.retrieve(raw.id,{expand:["payment_intent.latest_charge"]});
  const meta=session.metadata??{};
- const matches=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus()].filter(v=>v.variantId===variantId);
- const sku=matches.length===1?(nextScreen11Sku(variantId)??expansionSaleSku(variantId)??specialtySaleSku(variantId)??getApprovedMerchSku(matches[0].title,variantId)):
+ const matches=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus()].filter(v=>v.variantId===variantId);
+ const sku=matches.length===1?(finalSixSku(variantId)??nextScreen11Sku(variantId)??expansionSaleSku(variantId)??specialtySaleSku(variantId)??getApprovedMerchSku(matches[0].title,variantId)):
    paidAdditionalSku(variantId,meta);
  if(!sku)return reply({error:"Merchandise product or paid supplier quote is not approved."},409);
  const config=getKeepsakeProduct(productType);
@@ -141,7 +142,7 @@ export async function recordPaidMerchandise(
   return reply({error:"Merchandise seller verification failed."},503);
  const {data:products,error:productError}=await admin.from("products")
   .select("id,seller_id,title,price,status").eq("seller_id",mouse.seller_id).eq("title",sku.title).limit(2);
- const existingPrices=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus()]
+ const existingPrices=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus()]
   .filter(v=>v.title===sku.title).map(v=>v.itemPriceCents);
  const expectedBase=existingPrices.length?Math.min(...existingPrices):additionalMinimumPrice(sku.title);
  if(productError||products?.length!==1||products[0].id!==meta.product_id||
