@@ -6,7 +6,7 @@ import {useState} from "react";
  * photos. Only label a pictured variant exact when the photo has been
  * visually checked for that shape/finish. All approved SKUs remain selectable.
  */
-type Picture={url:string;pictured:string;exact:boolean};
+type Picture={url:string|null;pictured:string;exact:boolean};
 const gallery={
   metalRound:"https://images.printify.com/api/catalog/66d09e91eb9bbcfb440fabe2?s=520",
   metalBell:"https://images.printify.com/api/catalog/67ee2e09dba012ac200f84f2?s=520",
@@ -51,7 +51,11 @@ export function realOrnamentPicture(title:string,option:string):Picture|null{
       ?{url:gallery.glassHeart,pictured:"Heart",exact:true}
       :{url:gallery.glassRound,pictured:"Round",exact:true};
   }
-  return {url:gallery.ceramicRound,pictured:"Circle",exact:shape==="Circle"};
+  // Only the Circle photograph is verified as belonging to blueprint 1599.
+  // Do not falsely show a Circle as the Heart, Oval, or Star that a customer
+  // selected. A shape-specific photo can be added once Printify supplies it.
+  if(shape==="Circle")return {url:gallery.ceramicRound,pictured:"Circle",exact:true};
+  return {url:null,pictured:shape,exact:false};
 }
 
 export default function RealOrnamentPhoto({title,option}:{title:string;option:string}){
@@ -64,19 +68,26 @@ export default function RealOrnamentPhoto({title,option}:{title:string;option:st
   return <div style={{width:"100%",height:"100%",display:"flex",flexDirection:"column",
     alignItems:"center",justifyContent:"center",minWidth:0,minHeight:0,boxSizing:"border-box",
     background:"#f7f5f2",borderRadius:10,padding:"8px 10px 6px",overflow:"hidden"}}>
-      {failedUrl===data.url
-        ?<div role="status" style={{flex:1,display:"grid",placeItems:"center",
-            fontSize:13,color:"#66535b",textAlign:"center",padding:12}}>
-           Product photo temporarily unavailable. Selected: {option}
-         </div>
+      {!data.url || failedUrl===data.url
+        ?<div role="status" style={{flex:"1 1 auto",display:"grid",placeItems:"center",
+            fontSize:13,color:"#66535b",textAlign:"center",padding:16,
+            minHeight:0,width:"100%",boxSizing:"border-box"}}>
+            {data.url
+              ?<>Supplier photo temporarily unavailable. Selected: {option}.</>
+              :<>Selected: {option}. A verified supplier photograph for this exact
+                   { " " }{data.pictured.toLowerCase()} shape is not yet available.
+                   We will not show another shape as your selection.</>}
+          </div>
         :<img key={data.url} src={data.url} alt={label} loading="lazy"
           onError={()=>setFailedUrl(data.url)}
           style={{display:"block",width:"100%",maxWidth:"100%",height:"100%",
             minHeight:0,flex:"1 1 auto",objectFit:"contain",objectPosition:"center"}}/>}
       <div aria-live="polite" style={{flex:"0 0 auto",marginTop:5,maxWidth:"100%",
         color:"#684d5d",textAlign:"center",lineHeight:1.28,fontSize:11.5}}>
-        {data.exact?"Actual product photo · "+data.pictured:
-          "Actual product photo · "+data.pictured+" (selected option may look different)"}
+        {!data.url
+          ?"Exact supplier photo not supplied for "+data.pictured
+          :data.exact?"Actual product photo · "+data.pictured
+          :"Actual product photo · "+data.pictured+" (selected option may look different)"}
         {packing&&<span style={{display:"block"}}>White gift packaging included, not shown</span>}
       </div>
     </div>;
