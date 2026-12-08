@@ -1,7 +1,9 @@
-/** Owner's verified Printify cost-report candidates from 2026-12-08.
- * Prices are PROPOSALS; these products are NOT for sale solely because they
- * appear in this file. Client-safe catalog data has NO supplier wholesale costs.
- * Production country has not been independently certified.
+/** Exact Printify catalog print sizes and positions were checked against
+ * the selected blueprint/provider/variant on December 8, 2026.
+ * This list is CLIENT-SAFE: no wholesale costs or API secrets.
+ * These are NOT purchasable unless NOVÉA's checkout checks the hidden
+ * supplier template cost, a current U.S. shipping rate and ACTIVE seller
+ * registration. A U.S. provider return address is NOT proof of origin.
  */
 export const NEXT_SCREEN_11_CANDIDATES = [
   {
@@ -11,7 +13,15 @@ export const NEXT_SCREEN_11_CANDIDATES = [
     "variantId": 316229,
     "retailCents": 2899,
     "shippingMethod": "economy",
-    "category": "Tote Bags"
+    "category": "Tote Bags",
+    "option": "One size / Azalea",
+    "printWidth": 3000,
+    "printHeight": 3600,
+    "printPositions": [
+      "front_dtg",
+      "back_dtg"
+    ],
+    "decorationMethod": "dtg"
   },
   {
     "title": "Large Eco Tote",
@@ -20,7 +30,15 @@ export const NEXT_SCREEN_11_CANDIDATES = [
     "variantId": 119667,
     "retailCents": 3599,
     "shippingMethod": "economy",
-    "category": "Tote Bags"
+    "category": "Tote Bags",
+    "option": "One size / Black",
+    "printWidth": 3000,
+    "printHeight": 3000,
+    "printPositions": [
+      "front",
+      "back"
+    ],
+    "decorationMethod": "dtg"
   },
   {
     "title": "Clear Stadium Tote",
@@ -29,7 +47,15 @@ export const NEXT_SCREEN_11_CANDIDATES = [
     "variantId": 149428,
     "retailCents": 3899,
     "shippingMethod": "economy",
-    "category": "Tote Bags"
+    "category": "Tote Bags",
+    "option": "One size / Clear / Black",
+    "printWidth": 2100,
+    "printHeight": 2100,
+    "printPositions": [
+      "front",
+      "back"
+    ],
+    "decorationMethod": "uv"
   },
   {
     "title": "Adjustable Tote Bag (AOP)",
@@ -38,7 +64,14 @@ export const NEXT_SCREEN_11_CANDIDATES = [
     "variantId": 98547,
     "retailCents": 3099,
     "shippingMethod": "economy",
-    "category": "Tote Bags"
+    "category": "Tote Bags",
+    "option": "16 × 16 inches",
+    "printWidth": 2625,
+    "printHeight": 5250,
+    "printPositions": [
+      "all"
+    ],
+    "decorationMethod": "dye-sublimation"
   },
   {
     "title": "Canvas Lunch Bag With Strap",
@@ -47,7 +80,14 @@ export const NEXT_SCREEN_11_CANDIDATES = [
     "variantId": 91358,
     "retailCents": 2299,
     "shippingMethod": "economy",
-    "category": "Tote Bags"
+    "category": "Tote Bags",
+    "option": "8 × 12.5 × 5.5 inches / Natural",
+    "printWidth": 1500,
+    "printHeight": 1500,
+    "printPositions": [
+      "front"
+    ],
+    "decorationMethod": "dtg"
   },
   {
     "title": "Round Stickers, Indoor/Outdoor",
@@ -56,7 +96,14 @@ export const NEXT_SCREEN_11_CANDIDATES = [
     "variantId": 75125,
     "retailCents": 1399,
     "shippingMethod": "economy",
-    "category": "Stickers"
+    "category": "Stickers",
+    "option": "2 × 2 inches / Round / White",
+    "printWidth": 529,
+    "printHeight": 529,
+    "printPositions": [
+      "front"
+    ],
+    "decorationMethod": "uv"
   },
   {
     "title": "Square Stickers, Indoor/Outdoor",
@@ -65,7 +112,14 @@ export const NEXT_SCREEN_11_CANDIDATES = [
     "variantId": 75378,
     "retailCents": 1399,
     "shippingMethod": "economy",
-    "category": "Stickers"
+    "category": "Stickers",
+    "option": "2 × 2 inches / Square / White",
+    "printWidth": 638,
+    "printHeight": 638,
+    "printPositions": [
+      "front"
+    ],
+    "decorationMethod": "uv"
   },
   {
     "title": "Car Magnets",
@@ -74,7 +128,14 @@ export const NEXT_SCREEN_11_CANDIDATES = [
     "variantId": 105489,
     "retailCents": 1399,
     "shippingMethod": "economy",
-    "category": "Magnets"
+    "category": "Magnets",
+    "option": "5 × 5 inches / Rectangle",
+    "printWidth": 1650,
+    "printHeight": 1650,
+    "printPositions": [
+      "front"
+    ],
+    "decorationMethod": "dye-sublimation"
   },
   {
     "title": "Bottle Opener",
@@ -83,7 +144,14 @@ export const NEXT_SCREEN_11_CANDIDATES = [
     "variantId": 72401,
     "retailCents": 1999,
     "shippingMethod": "economy",
-    "category": "Accessories"
+    "category": "Accessories",
+    "option": "One size / White",
+    "printWidth": 768,
+    "printHeight": 768,
+    "printPositions": [
+      "front"
+    ],
+    "decorationMethod": "digital-printing"
   },
   {
     "title": "Gift Wrap Papers",
@@ -92,7 +160,14 @@ export const NEXT_SCREEN_11_CANDIDATES = [
     "variantId": 82082,
     "retailCents": 1999,
     "shippingMethod": "economy",
-    "category": "Gift Wrap & Packaging"
+    "category": "Gift Wrap & Packaging",
+    "option": "30 × 20 inches / Matte",
+    "printWidth": 6100,
+    "printHeight": 4000,
+    "printPositions": [
+      "front"
+    ],
+    "decorationMethod": "digital-printing"
   },
   {
     "title": "Wrapping Papers",
@@ -101,6 +176,13 @@ export const NEXT_SCREEN_11_CANDIDATES = [
     "variantId": 102987,
     "retailCents": 2299,
     "shippingMethod": "economy",
-    "category": "Gift Wrap & Packaging"
+    "category": "Gift Wrap & Packaging",
+    "option": "30 × 36 inches / Glossy",
+    "printWidth": 9075,
+    "printHeight": 10800,
+    "printPositions": [
+      "front"
+    ],
+    "decorationMethod": "digital-printing"
   }
 ] as const;
