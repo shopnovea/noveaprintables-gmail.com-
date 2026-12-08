@@ -311,6 +311,57 @@ export default function AdminPage() {
       setNewStyleAuditLoading(false);
     }
   }
+  const [expansionLoading,setExpansionLoading]=useState(false);
+  const [expansionProgress,setExpansionProgress]=useState("");
+  const [expansionReport,setExpansionReport]=useState("");
+  async function reviewExpansion(){
+    if(expansionLoading)return;
+    setExpansionLoading(true);setExpansionReport("");
+    setExpansionProgress("Reviewing 13 new product styles...");
+    const lines:string[]=["NOVÉA — NEW PUZZLES, STICKERS & TOTES",
+      "Live supplier & US-shipping checks — NO PURCHASES",""];
+    try{
+      for(let offset=0;offset<13;offset+=2){
+        const result=await authorizedRequest(
+          "/api/admin/audit-product-expansion?offset="+offset);
+        if(result.readOnly!==true||!Array.isArray(result.results))
+          throw new Error("The supplier check returned incomplete data.");
+        for(const item of result.results as Array<{
+          title:string;error?:string;readyForPricing:boolean;
+          candidates:Array<{provider:string;providerId:number;
+            providerCountry:string|null;printableVariants:number;
+            usShippableVariants:number;samples:Array<{
+              variantId:number;option:string;position:string;
+              width:number;height:number;shippingMethod:string;usShippingCents:number}>}
+        }>){
+          lines.push(item.title+" — "+
+            (item.readyForPricing?"SUPPLIER CANDIDATES FOUND":"NEEDS SUPPLIER REVIEW"));
+          if(item.error)lines.push("  "+item.error);
+          for(const supplier of item.candidates.slice(0,2)){
+            lines.push("  "+supplier.provider+" (#"+supplier.providerId+")"+
+              " | US shippable: "+supplier.usShippableVariants+
+              " | manufacturing location: "+(supplier.providerCountry??"not verified"));
+            for(const v of supplier.samples.slice(0,2))
+              lines.push("    SKU "+v.variantId+" — "+v.option+
+                " — "+v.position+" "+v.width+"×"+v.height+
+                " — "+v.shippingMethod+" US shipping $"+
+                (v.usShippingCents/100).toFixed(2));
+          }
+          lines.push("");
+        }
+        setExpansionProgress("Reviewed "+Math.min(offset+2,13)+"/13...");
+        setExpansionReport(lines.join("\n"));
+      }
+      lines.push("NO SKUS ACTIVATED. To approve: confirm US origin, exact supplier"+
+        " costs, retail prices, print area, checkout and fulfillment.");
+      setExpansionProgress("Read-only supplier review finished.");
+      setExpansionReport(lines.join("\n"));
+    }catch(err){
+      setExpansionReport(lines.join("\n"));
+      setExpansionProgress(err instanceof Error?err.message:
+        "Supplier audit could not finish.");
+    }finally{setExpansionLoading(false);}
+  }
   const [health, setHealth] = useState<Health | null>(null);
   const [liveMousePadAuditLoading, setLiveMousePadAuditLoading] = useState(false);
   const [liveMousePadAudit, setLiveMousePadAudit] = useState("");
@@ -1525,6 +1576,33 @@ export default function AdminPage() {
 
         <section style={panelStyle}>
           <h2>Printify Product Catalog</h2>
+          <div style={{background:"#F0F6FB",border:"1px solid #A9C6DB",
+            borderRadius:12,padding:16,marginBottom:18}}>
+            <h3 style={{marginTop:0,color:"#345B75"}}>
+              Approve new puzzles, stickers and totes
+            </h3>
+            <p>Start with a live, read-only check of all 13 new styles.
+              This verifies available printing options and basic U.S. shipping.
+              It does not approve retail prices, take payments or place orders.</p>
+            <button type="button" style={buttonStyle}
+              disabled={expansionLoading} onClick={reviewExpansion}>
+              {expansionLoading?"Checking Printify suppliers...":
+                "Check 13 New Product Suppliers — No Purchases"}
+            </button>
+            {expansionProgress&&<p role="status" style={{fontSize:14}}>
+              {expansionProgress}</p>}
+            {expansionReport&&<>
+              <textarea readOnly aria-label="Supplier review results"
+                value={expansionReport} rows={14}
+                style={{boxSizing:"border-box",display:"block",width:"100%",
+                  padding:12,border:"1px solid #C5D7E1",borderRadius:8,
+                  fontFamily:"monospace",fontSize:13,marginTop:12}}/>
+              <button type="button" style={{...buttonStyle,marginTop:9}}
+                onClick={()=>navigator.clipboard?.writeText(expansionReport)}>
+                Copy Supplier Report
+              </button>
+            </>}
+          </div>
           <p>Read-only lookup of keepsake products and suppliers. No orders or production charges.</p>
           <button style={buttonStyle} onClick={() => loadCatalog(false)} disabled={catalogLoading}>
             {catalogLoading ? "Loading catalog..." : "Load Printify Catalog"}
