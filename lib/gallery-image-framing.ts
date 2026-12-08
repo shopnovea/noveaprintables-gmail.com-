@@ -13,16 +13,10 @@ export const newerGalleryDesignIds = new Set([
   "christmas-snowy-cabin",
   "christmas-tree-companions",
   "christmas-woodland-friends-2026",
-  "cozy-cup-of-cocoa",
   "cozy-winter-cottage",
-  "daisy-meadow",
-  "holiday-ornaments",
-  "lighthouse-by-the-sea",
   "midnight-celebration",
   "new-years-celebration-2026",
   "new-years-eve-fireworks-2026",
-  "owl-in-the-pines",
-  "seaside-escape",
   "woodland-fox",
 ]);
 
