@@ -4,7 +4,6 @@ import Link from "next/link";
 import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
-import ProductSelectionOverlay from "./ProductSelectionOverlay";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
 import { SPECIALTY_CATALOG } from "../../../lib/specialty-catalog";
 import { SELECTED_NEW_ARRIVALS } from "../../../lib/selected-new-arrivals";
@@ -1501,7 +1500,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
          <SupplierPhotoDisplay photo={displayPhoto}
            alt={p.title+" — "+option+" — "+photoInfo}
            imageZoom={1}/>
-         <ProductSelectionOverlay name={p.title} option={option}/>
+
        </>}
  </div>
  {thumbnailGallery&&images.length>1&&<div className="novea-photo-thumbnails" aria-label={"More supplier photos of "+p.title}>
