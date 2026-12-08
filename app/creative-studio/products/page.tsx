@@ -1482,7 +1482,8 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  // Show the unique oval from the second ceramic supplier; its circle
  // duplicates the four-shape ornament. Keep original SKU index intact.
  const isOvalCeramic=p.title==="Ceramic Ornament, 1-Pack";
- const availableOptions=compactOptions(p);
+ const [rejectedOptions,setRejectedOptions]=useState<string[]>([]);
+ const availableOptions=compactOptions(p).filter(o=>!rejectedOptions.includes(o));
  const displayOptions=isOvalCeramic
    ? availableOptions.filter(o=>o.startsWith("Oval / "))
    : availableOptions;
@@ -1529,6 +1530,13 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
    setConfirmedPrice(null);
    setPriceLoading(!live&&!!selectedVariantId);
    if(live||!selectedVariantId)return ()=>{active=false;};
+   const previousPrice=verifiedCatalogPrices.get(Number(selectedVariantId));
+   if(previousPrice){
+     setCanOrder(true);
+     setConfirmedPrice({id:Number(selectedVariantId),price:previousPrice,checkoutVerified:true});
+     setPriceLoading(false);
+     return()=>{active=false};
+   }
    async function verifyDisplayedPrice(){
      try {
        const id=Number(selectedVariantId);
@@ -1543,7 +1551,14 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
           availability.includedBasicUSShipping===true&&
           Number.isSafeInteger(availability.itemPriceCents)&&availability.itemPriceCents>0){
          setCanOrder(true);
+         verifiedCatalogPrices.set(id,availability.itemPriceCents);
          setConfirmedPrice({id,price:availability.itemPriceCents,checkoutVerified:true});
+         return;
+       }
+       const initialOption=compactOptions(p)[0];
+       if(option!==initialOption){
+         setRejectedOptions(old=>old.includes(option)?old:[...old,option]);
+         setOption(initialOption);
          return;
        }
        // Checkout is not verified for this SKU. A fresh supplier shipping
@@ -1562,7 +1577,11 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
          setConfirmedPrice({id,price:quote.itemPriceCents,checkoutVerified:false});
        }
      }catch{
-       // Show "Price temporarily unavailable" rather than an incorrect amount.
+       const initialOption=compactOptions(p)[0];
+       if(active&&option!==initialOption){
+         setRejectedOptions(old=>old.includes(option)?old:[...old,option]);
+         setOption(initialOption);
+       }
      }finally{
        if(active)setPriceLoading(false);
      }
@@ -1747,9 +1766,10 @@ const wrappingCatalogOptions:Record<string,string[]> = {
 };
 function NewArrivalProductCard({product:p}:{product:Product}) {
   const choices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS].filter(v=>v.title===p.title);
+  const [rejectedVariants,setRejectedVariants]=useState<number[]>([]);
   // Never show a choice that lacks an exact approved variant ID.
   const supplierOptions=(wrappingCatalogOptions[p.title]??choices.map(v=>v.option))
-    .filter(option=>choices.some(v=>v.option===option));
+    .filter(option=>choices.some(v=>v.option===option&&!rejectedVariants.includes(v.variantId)));
   const [selectedOptionName,setSelectedOptionName]=useState<string>(choices[0]?.option??supplierOptions[0]??"");
   const selectedOption=selectedOptionName||supplierOptions[0]||"";
   const approvedChoice=choices.find(v=>v.option===selectedOption);
@@ -1767,6 +1787,11 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
     let active=true;
     setAvailable(false);setPrice(null);setChecking(true);
     if(!selected){setChecking(false);return()=>{active=false};}
+    const cachedPrice=verifiedCatalogPrices.get(selected);
+    if(cachedPrice){
+      setPrice(cachedPrice);setAvailable(true);setChecking(false);
+      return()=>{active=false};
+    }
     fetch("/api/merch-availability?variantId="+selected,{cache:"no-store"})
       .then(r=>r.ok?r.json():null)
       .then(v=>{
@@ -1774,13 +1799,17 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
         if(v?.available===true&&v.variantId===selected&&
            v.includedBasicUSShipping===true&&
            Number.isSafeInteger(v.itemPriceCents)&&v.itemPriceCents>0){
+          verifiedCatalogPrices.set(selected,v.itemPriceCents);
           setPrice(v.itemPriceCents);setAvailable(true);
         } else if(selected!==choices[0]?.variantId&&choices[0]){
+          setRejectedVariants(old=>old.includes(selected)?old:[...old,selected]);
           setSelectedOptionName(choices[0].option);
         }
       }).catch(()=>{
-        if(active&&selected!==choices[0]?.variantId&&choices[0])
+        if(active&&selected!==choices[0]?.variantId&&choices[0]){
+          setRejectedVariants(old=>old.includes(selected)?old:[...old,selected]);
           setSelectedOptionName(choices[0].option);
+        }
       }).finally(()=>{if(active)setChecking(false)});
     return()=>{active=false};
   },[selected]);
@@ -1864,8 +1893,10 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
 
 function SpecialtyProductCard({product:p}:{product:Product}){
   const [photoFailed,setPhotoFailed]=useState(false);
+  const [rejectedVariants,setRejectedVariants]=useState<number[]>([]);
   const choices=compactSpecialtyOptions(
-    p.title,SPECIALTY_SALE_OPTIONS.filter(v=>v.title===p.title));
+    p.title,SPECIALTY_SALE_OPTIONS.filter(v=>v.title===p.title))
+    .filter(v=>!rejectedVariants.includes(v.variantId));
   const [selected,setSelected]=useState(choices[0]?.variantId??0);
   const [available,setAvailable]=useState(false);
   const [loading,setLoading]=useState(true);
@@ -1874,15 +1905,41 @@ function SpecialtyProductCard({product:p}:{product:Product}){
   useEffect(()=>{
     let active=true;
     setAvailable(false);setLoading(true);
+    const cachedPrice=verifiedCatalogPrices.get(selected);
+    if(cachedPrice){
+      setAvailable(true);setLoading(false);
+      return()=>{active=false};
+    }
     fetch("/api/merch-availability?variantId="+selected,{cache:"no-store"})
       .then(r=>r.ok?r.json():null)
-      .then(data=>{if(active)setAvailable(data?.available===true&&
-        data?.variantId===selected&&data?.includedBasicUSShipping===true&&
-        data?.itemPriceCents===variant?.retailCents);})
-      .catch(()=>{if(active)setAvailable(false)})
+      .then(data=>{
+        if(!active)return;
+        const valid=data?.available===true&&data.variantId===selected&&
+          data.includedBasicUSShipping===true&&
+          Number.isSafeInteger(data.itemPriceCents)&&data.itemPriceCents>0;
+        setAvailable(valid);
+        if(valid)verifiedCatalogPrices.set(selected,data.itemPriceCents);
+        else if(selected!==compactSpecialtyOptions(p.title,
+            SPECIALTY_SALE_OPTIONS.filter(v=>v.title===p.title))[0]?.variantId){
+          setRejectedVariants(old=>old.includes(selected)?old:[...old,selected]);
+          const first=compactSpecialtyOptions(p.title,
+            SPECIALTY_SALE_OPTIONS.filter(v=>v.title===p.title))[0];
+          if(first)setSelected(first.variantId);
+        }
+      })
+      .catch(()=>{
+        if(!active)return;
+        setAvailable(false);
+        const first=compactSpecialtyOptions(p.title,
+          SPECIALTY_SALE_OPTIONS.filter(v=>v.title===p.title))[0];
+        if(first&&selected!==first.variantId){
+          setRejectedVariants(old=>old.includes(selected)?old:[...old,selected]);
+          setSelected(first.variantId);
+        }
+      })
       .finally(()=>{if(active)setLoading(false)});
     return()=>{active=false};
-  },[selected,variant?.retailCents]);
+  },[selected,p.title]);
   return <article className="novea-specialty-card novea-equal-card">
     <div className="novea-specialty-image">
       {hasRealOrnamentPhoto(p.title)&&variant
@@ -1969,7 +2026,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
         <p className="novea-specialty-status">Laser engraving is monochrome, not full-color printing.</p>}
       <p aria-live="polite" className="novea-specialty-price">
         {loading?"Checking current price…":available&&variant
-          ?priceLabel(variant.retailCents):"Checking selected option…"}
+          ?priceLabel(verifiedCatalogPrices.get(selected)??variant.retailCents):"Checking selected option…"}
       </p>
       {available?<p className="novea-specialty-status">
         Basic US shipping included · Optional faster delivery may cost extra
@@ -1992,6 +2049,8 @@ const categorySequence = ["Accessories","Baby & Kids","Clothing","Coasters","Gif
 const PRODUCTS_PER_PAGE = 6;
 const COLLECTION_PER_PAGE = 18;
 
+
+const verifiedCatalogPrices=new Map<number,number>();
 
 /** Read-only supplier and checkout check before displaying a merchandise card.
  * A database registration by itself is not authorization to sell a variant. */
@@ -2026,6 +2085,7 @@ function VerifiedCatalogCard({product,onUnavailable,children}:{
          valid=data?.available===true&&data.variantId===id&&
            data.includedBasicUSShipping===true&&
            Number.isSafeInteger(data.itemPriceCents)&&data.itemPriceCents>0;
+         if(valid)verifiedCatalogPrices.set(id,data.itemPriceCents);
        }
      }catch{/* Fail closed without exposing a broken checkout link. */}
      if(!active)return;
