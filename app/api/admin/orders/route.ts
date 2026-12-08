@@ -172,6 +172,11 @@ export async function GET(request: Request) {
     const fulfillmentMode = getFulfillmentMode();
 
     const results = (orders || []).map((order) => {
+      // Owner's Dec 5 live-payment verification purchase. Keep the Stripe
+      // and accounting record intact, but never treat it as a production job.
+      // All four fulfillment mutation routes already reject this exact ID.
+      const excludedFromProduction =
+        order.id.toLowerCase() === "d3d33981-90c9-4ac9-bd07-908f1b8bad5a";
       const address =
         shipping.find(
           (item) => item.order_id === order.id
@@ -337,6 +342,7 @@ export async function GET(request: Request) {
       // =====================================
 
       const eligibleLiveOrder =
+        !excludedFromProduction &&
         order.is_test === false &&
         order.status === "paid" &&
         Number(order.amount_paid_cents) > 0 &&
@@ -404,6 +410,7 @@ export async function GET(request: Request) {
 
       return {
         ...order,
+        excludedFromProduction,
 
         shipping: address,
         shippingComplete,
