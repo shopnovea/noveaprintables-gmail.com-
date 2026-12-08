@@ -377,6 +377,10 @@ function TotePreview({name,option,artwork,ratio}:{name:string;option:string;artw
 function ProductEditor({product,availableProducts,onSelectProduct}:{product:typeof catalog[number];availableProducts:typeof catalog;onSelectProduct:(id:string)=>void}) {
   const PRINT_WIDTH=product.width, PRINT_HEIGHT=product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
   const productType="keepsake-"+product.id;
+  const printsBothSides=NEXT_SCREEN_11_CANDIDATES.some(v=>
+    v.variantId===Number(product.id)&&v.printPositions.length===2)||
+    SPECIALTY_SALE_OPTIONS.some(v=>v.variantId===Number(product.id)&&
+      v.printPositions.length===2);
   const displayPrice = displayPrices[product.id];
   const [shippingPreview, setShippingPreview] = useState<{
     productName:string;variantId:number;itemPriceCents:number;
@@ -2221,8 +2225,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
             <p>Artwork: {PRINT_WIDTH} × {PRINT_HEIGHT} pixels</p>
             {/sticker/i.test(product.name) && <p>Kiss-cut sticker: peels from a backing sheet. Cut lines and transparent areas can vary from the preview.</p>}
             <p>{displayPriceText}</p>
-            {newSpecialtyIds.has(product.id) &&
-              SPECIALTY_SALE_OPTIONS.find(x=>String(x.variantId)===product.id)?.printPositions.length===2&&
+            {printsBothSides&&
               <p style={{fontWeight:700,color:"#652C46"}}>
                 This design will be applied identically to the front and back.
                 Confirm the same artwork on both sides before ordering.
@@ -2238,8 +2241,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
           <section className="approval-panel" id="novea-confirm-design" style={{scrollMarginTop:24}}>
             <h2>Step 3: Confirm Your Design</h2>
             <p>Your design is already visible in the editing workspace and product preview above. Check the box to approve it for printing.</p>
-            {newSpecialtyIds.has(product.id)&&
-              SPECIALTY_SALE_OPTIONS.find(x=>String(x.variantId)===product.id)?.printPositions.length===2&&
+            {printsBothSides&&
               <p className="note">The same confirmed design prints on BOTH sides. The preview shows one side.</p>}
             <label className="approval-label">
               <input type="checkbox" checked={approved} disabled={!hasArtwork || proofLoading || testingCheckout || importing} onChange={e => { void confirmDesign(e.target.checked); }} />
