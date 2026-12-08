@@ -1,6 +1,6 @@
 import {NextResponse} from "next/server";
 import {createHash,timingSafeEqual} from "node:crypto";
-import {getPrintifyConfig} from "../../../../../lib/printify";
+import {getPrintifyConfig} from "../../../../lib/printify";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export const maxDuration=60;
