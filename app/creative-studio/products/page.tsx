@@ -1671,6 +1671,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
      priceLoading?"Checking current price…":"Price temporarily unavailable"}
    {isWooden&&<span style={{fontSize:13,fontWeight:600,marginLeft:8}}>for ONE ornament</span>}
  </p>
+ {displayedPrice!==null&&<p style={{fontSize:12,margin:"4px 0 0",fontWeight:650,color:"#652C46"}}>Finished personalized product · No design fee</p>}
  {displayedPrice!==null&&<p style={{fontSize:13,margin:"5px 0 0",color:"#477D6A",fontWeight:700,lineHeight:1.45}}>
    Basic US shipping included · Before taxes
  </p>}
@@ -1877,6 +1878,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
         {available&&price!==null?priceLabel(price):
           checking?"Checking current price…":"Checking selected option…"}
       </p>
+      {available&&price!==null&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
       {available
         ?<p className="novea-specialty-status">Basic U.S. shipping included · Before taxes</p>
         :<p className="novea-specialty-status">
@@ -2028,6 +2030,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
         {loading?"Checking current price…":available&&variant
           ?priceLabel(verifiedCatalogPrices.get(selected)??variant.retailCents):"Checking selected option…"}
       </p>
+      {available&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
       {available?<p className="novea-specialty-status">
         Basic US shipping included · Optional faster delivery may cost extra
       </p>:<p className="novea-specialty-status">
@@ -2169,6 +2172,7 @@ export default function KeepsakeProducts() {
      <p className="novea-eyebrow">NOVÉA ODELIS · CUSTOMIZED GIFTS</p>
      <h1>Make something your own</h1>
      <p>Choose a product, add a favorite photo or artwork, and personalize it. Designing is free — order only when you're happy.</p>
+     <p className="novea-finished-price-note"><strong>What the prices mean:</strong> Each listed price is for the finished product with your personal design added — not a design fee. Create your design for free and pay only if you choose to order. Basic U.S. shipping is included in verified prices; taxes and optional faster delivery are extra.</p>
      {fromStudio&&<p role="status" className="novea-studio-message">Your Creative Studio artwork is ready. Pick the product you'd like to personalize.</p>}
    </header>
    <div className="novea-instructions" aria-label="Shopping steps">
@@ -2226,6 +2230,7 @@ export default function KeepsakeProducts() {
       .novea-eyebrow{font-size:12px;letter-spacing:.12em;font-weight:800;color:#80546b;margin:0 0 10px}
       .novea-hero h1{font:normal clamp(29px,4vw,43px) Georgia,serif;color:#652c46;margin:0 0 12px}
       .novea-hero>p:not(.novea-eyebrow){line-height:1.65;max-width:700px;margin:0 auto}
+      .novea-hero .novea-finished-price-note{max-width:800px!important;margin:16px auto 0!important;padding:12px 16px;border:1px solid #d9c5c1;border-radius:10px;background:#fffdfb;color:#593449;font-size:14px}
       .novea-studio-message{background:white;padding:12px;border-radius:10px;margin-top:15px!important}
       .novea-instructions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;border:1px solid #e8dac6;background:#fcf7f1;padding:13px;border-radius:12px;margin-bottom:23px}
       .novea-instructions span{display:flex;align-items:center;gap:8px;padding:5px 12px;font-size:14px}
