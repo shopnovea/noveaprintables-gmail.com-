@@ -12,6 +12,7 @@ import { PRODUCT_EXPANSION_PREVIEWS } from "../../../lib/product-expansion-previ
 import { EXTRA_OWNER_PREVIEWS } from "../../../lib/extra-owner-product-previews";
 import { EXPANSION_SELLABLE_OPTIONS } from "../../../lib/expansion-sellable-options";
 import { NEXT_SCREEN_11_CANDIDATES } from "../../../lib/next-screen-11-candidates";
+import { FINAL_SIX_OPTIONS } from "../../../lib/final-six-options";
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
 import {customerProductName} from "../../../lib/customer-product-name";
@@ -1621,7 +1622,7 @@ function FeaturedGiftCard({product}:{product:Product}) {
  * Customers may save general artwork now, but cannot order this exact item.
  */
 function NewArrivalProductCard({product:p}:{product:Product}) {
-  const choices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES].filter(v=>v.title===p.title);
+  const choices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS].filter(v=>v.title===p.title);
   const [selected,setSelected]=useState<number>(choices[0]?.variantId??0);
   const [photoFailed,setPhotoFailed]=useState(false);
   const [photoIndex,setPhotoIndex]=useState(0);
