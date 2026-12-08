@@ -381,6 +381,11 @@ function TotePreview({name,option,artwork,ratio}:{name:string;option:string;artw
 }
 function ProductEditor({product,availableProducts,onSelectProduct}:{product:typeof catalog[number];availableProducts:typeof catalog;onSelectProduct:(id:string)=>void}) {
   const PRINT_WIDTH=product.width, PRINT_HEIGHT=product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
+  // The supplier's 1.5 x 72-inch ribbon area is exceptionally narrow.
+  // Magnify only the editing view horizontally; the downloaded and
+  // confirmed artwork retains its exact 1136 x 21600 print dimensions.
+  const ribbonMagnified=product.name==="Ribbon" &&
+    PRINT_WIDTH===1136 && PRINT_HEIGHT===21600;
   const productType="keepsake-"+product.id;
   const printsBothSides=NEXT_SCREEN_11_CANDIDATES.some(v=>
     v.variantId===Number(product.id)&&v.printPositions.length===2)||
@@ -1567,6 +1572,13 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
       <div className="workspace">
         <section ref={stickyWorkspaceRef} className="preview-section" id="novea-edit-workspace" style={{scrollMarginTop:24,top:stickyWorkspaceTop}}>
           <h2>Your Editing Workspace — Move &amp; Resize Here</h2>
+          {ribbonMagnified&&<p className="note" role="note"
+            style={{textAlign:"center",fontWeight:600}}>
+            Ribbon design workspace is magnified 8× horizontally for editing.
+            Your actual ribbon is 1.5 inches wide and 72 inches long;
+            the confirmed artwork prints at the original narrow proportions,
+            not at this magnification. Review the printed proof carefully.
+          </p>}
           <div style={{textAlign:"center",marginBottom:16}}><button className="primary" onClick={()=>fileRef.current?.click()}>Upload Photo or Artwork</button></div>
           <p style={{textAlign:"center",fontWeight:700,margin:"10px 0 0"}}>Choose how the photo fits your product</p>
             <div aria-label="Photo placement options" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:9,margin:"10px auto 6px"}}>
@@ -1654,7 +1666,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
             tabIndex={0}
             aria-label="Product design workspace"
             className="mouse-pad"
-            style={{ background: background === "transparent" && fabricProduct ? (isTote ? toteColors(product.option).body : fabricColor(product.option) || "#ffffff") : background, aspectRatio: RATIO, maxWidth: Math.min(650, 600*RATIO), margin: "auto", borderRadius: 0 }}
+            style={{ background: background === "transparent" && fabricProduct ? (isTote ? toteColors(product.option).body : fabricColor(product.option) || "#ffffff") : background,  aspectRatio: RATIO, maxWidth: Math.min(650, 600*RATIO), margin: "auto", borderRadius: 0, transform:ribbonMagnified?"scaleX(8)":undefined, transformOrigin:ribbonMagnified?"center top":undefined }}
             onDragOver={e => e.preventDefault()}
             onDrop={e => { e.preventDefault(); void uploadArtwork(e.dataTransfer.files[0]); }}
             onPointerDown={() => {
@@ -2245,6 +2257,12 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
 
           <section className="approval-panel" id="novea-confirm-design" style={{scrollMarginTop:24}}>
             <h2>Step 3: Confirm Your Design</h2>
+            {ribbonMagnified&&<p className="note" role="note">
+              The ribbon print is a continuous 1.5-inch by 72-inch narrow strip.
+              The editing workspace was magnified horizontally for easier
+              positioning, but your final printed artwork keeps the actual
+              narrow ribbon proportions. Confirm the final proof before ordering.
+            </p>}
             <p>Your design is already visible in the editing workspace and product preview above. Check the box to approve it for printing.</p>
             {printsBothSides&&
               <p className="note">The same confirmed design prints on BOTH sides. The preview shows one side.</p>}
