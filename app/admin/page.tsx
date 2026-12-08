@@ -626,6 +626,83 @@ export default function AdminPage() {
       setNext11Status("Activation stopped: "+reason);
     }finally{setNext11Loading(false);}
   }
+
+  const [phoneCostLoading,setPhoneCostLoading]=useState(false);
+  const [phoneCostStatus,setPhoneCostStatus]=useState("");
+  const [phoneCostReport,setPhoneCostReport]=useState("");
+  async function preparePhoneCaseCosts(){
+    if(phoneCostLoading)return;
+    if(!window.confirm(
+      "Prepare exact supplier manufacturing costs for 12 phone-case styles? "+
+      "This may create HIDDEN, UNPUBLISHED Printify cost-review products "+
+      "with a large DO NOT PRINT placeholder and a non-retail $199.99 price. "+
+      "It does NOT make purchases, charge cards, submit orders, activate "+
+      "customer checkout, or authorize manufacturing. Continue?"
+    ))return;
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session?.access_token){
+      setPhoneCostStatus("Sign in as the NOVÉA owner first.");return;
+    }
+    setPhoneCostLoading(true);
+    const lines=["NOVÉA PHONE CASES — PRIVATE SUPPLIER COST REVIEW",
+      "Only U.S.-address fixed Printify suppliers; no checkout or manufacturing.", ""];
+    setPhoneCostReport(lines.join("\n"));
+    try{
+      for(let offset=0;offset<12;offset+=2){
+        const res=await fetch("/api/admin/prepare-phone-case-costs",{
+          method:"POST",
+          headers:{Authorization:"Bearer "+session.access_token,
+            "Content-Type":"application/json"},
+          cache:"no-store",
+          body:JSON.stringify({offset,expectedCount:12,
+            confirmed:"make_hidden_phone_case_cost_records_only"})
+        });
+        const result=await res.json();
+        if(!res.ok||result.hiddenInternalRecordsOnly!==true||
+           !Array.isArray(result.results)||result.results.length!==2)
+          throw new Error(result.error||"Incomplete phone-case cost review.");
+        for(const item of result.results as Array<{
+          title:string;status:string;reason?:string;
+          candidates?:Array<{provider?:string;providerId:number;
+            variantId:number;option:string;status:string;
+            shippingMethod:string;shippingCents:number;
+            productionCostCents:number|null;proposedRetailCents:number|null;
+            modeledContributionCents:number|null}>
+        }>){
+          lines.push(item.title+" — "+item.status);
+          if(item.reason)lines.push("  "+item.reason);
+          for(const candidate of item.candidates??[]){
+            lines.push("  "+candidate.provider+" / "+candidate.option+
+              " / "+candidate.status);
+            lines.push("    US "+candidate.shippingMethod+" shipping $"+
+              (candidate.shippingCents/100).toFixed(2));
+            if(candidate.productionCostCents!==null)
+              lines.push("    Supplier manufacture: $"+
+                (candidate.productionCostCents/100).toFixed(2)+
+                " | tentative finished retail: "+
+                (candidate.proposedRetailCents===null?"HOLD":
+                  "$"+(candidate.proposedRetailCents/100).toFixed(2))+
+                " | contribution: "+
+                (candidate.modeledContributionCents===null?"not verified":
+                  "$"+(candidate.modeledContributionCents/100).toFixed(2)));
+          }
+          lines.push("");
+        }
+        setPhoneCostStatus("Reviewed "+(offset+2)+" of 12 phone-case styles.");
+        setPhoneCostReport(lines.join("\n"));
+      }
+      lines.push("COST PREPARATION ONLY — not yet authorized for customer checkout.",
+        "Next: approve retail prices and exact eligible device-model SKUs.");
+      setPhoneCostReport(lines.join("\n"));
+      setPhoneCostStatus("Phone case supplier cost review finished.");
+    }catch(error){
+      const reason=error instanceof Error?error.message:"Review unavailable";
+      lines.push("STOPPED: "+reason,
+        "Existing hidden records are preserved. No customer orders made.");
+      setPhoneCostReport(lines.join("\n"));
+      setPhoneCostStatus("Cost review stopped: "+reason);
+    }finally{setPhoneCostLoading(false);}
+  }
   const [next13Loading,setNext13Loading]=useState(false);
   const [next13Status,setNext13Status]=useState("");
   const [next13Report,setNext13Report]=useState("");
@@ -2109,6 +2186,45 @@ export default function AdminPage() {
 
         <section style={panelStyle}>
           <h2>Printify Product Catalog</h2>
+          <section id="phone-case-costs" style={{
+            background:"#F5F7FB",border:"1px solid #BDD1DE",
+            borderRadius:12,padding:18,marginBottom:20}}>
+            <h3 style={{marginTop:0,color:"#345B75"}}>
+              Phone Cases — Approve Actual Supplier Costs
+            </h3>
+            <p style={{fontSize:14,lineHeight:1.6}}>
+              All 12 shortlisted case styles passed initial U.S.-supplier,
+              device variant, and basic U.S. shipping discovery.
+              None has a private manufacturing-cost record yet.
+              This owner-only step prepares unpublished, internal DO NOT PRINT
+              records for review at fixed U.S.-address suppliers and
+              proposes shipping-inclusive .99 retail prices.
+              <strong> This does not charge anyone, publish products,
+              or send products to manufacturing.</strong>
+              Actual customer checkout stays off for cases until
+              exact-variant costs, artwork, margins and registration pass.
+            </p>
+            <button type="button" style={buttonStyle}
+              disabled={phoneCostLoading} onClick={preparePhoneCaseCosts}>
+              {phoneCostLoading?"Reviewing supplier costs...":
+                "Prepare 12 Phone Case Cost Reviews — No Purchases"}
+            </button>
+            {phoneCostStatus&&<p role="status" style={{fontSize:14}}>
+              {phoneCostStatus}
+            </p>}
+            {phoneCostReport&&<>
+              <textarea readOnly aria-label="Phone case manufacturing cost report"
+                value={phoneCostReport} rows={15} style={{
+                  display:"block",width:"100%",boxSizing:"border-box",
+                  padding:12,borderRadius:8,marginTop:12,
+                  border:"1px solid #BDD1DE",fontFamily:"monospace"}}/>
+              <button type="button" style={{...buttonStyle,marginTop:8}}
+                onClick={()=>navigator.clipboard?.writeText(phoneCostReport)}>
+                Copy Phone Case Cost Report
+              </button>
+            </>}
+          </section>
+
           <details style={{border:"1px solid #cab0be",borderRadius:12,
             padding:16,marginBottom:16,background:"#FFF9FC"}}>
             <summary style={{cursor:"pointer",fontWeight:700,fontSize:18,color:"#652C46"}}>
