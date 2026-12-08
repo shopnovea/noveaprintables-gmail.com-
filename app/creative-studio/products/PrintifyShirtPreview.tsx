@@ -51,9 +51,10 @@ export default function PrintifyShirtPreview({
         :<>
           {source&&failedView!==source&&<img key={source} src={source}
             alt={"Printify supplier garment view for "+name+" in "+color+", size "+size}
-            loading="lazy" onLoad={()=>setLoadedView(source)}
+            loading="eager" onLoad={()=>setLoadedView(source)}
             onError={()=>setFailedView(source)}
-            style={{display:ready?"block":"none",width:"100%",height:"100%",
+            style={{position:"absolute",inset:0,display:"block",
+              visibility:ready?"visible":"hidden",width:"100%",height:"100%",
               maxWidth:"100%",maxHeight:"100%",objectFit:"contain",
               objectPosition:"center",minHeight:0,minWidth:0}}/>}
           {!ready&&<p role="status" style={{
