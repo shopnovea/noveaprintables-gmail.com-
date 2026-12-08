@@ -96,7 +96,7 @@ export async function GET(req:Request){
   const records=await shopItems(shopId,token);
   const output=[];
   for(const p of target){
-   let providers=[p.providerId];
+   let providers:number[]=[p.providerId];
    if(!p.providerId){
     const list=await get<Provider[]>("/v1/catalog/blueprints/"+p.blueprintId+"/print_providers.json",token);
     providers=list.filter(x=>Number.isSafeInteger(x.id)&&x.id!>0).map(x=>x.id!).slice(0,8);
