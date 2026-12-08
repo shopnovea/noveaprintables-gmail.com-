@@ -89,7 +89,7 @@ async function review(blueprint:number,p:Provider,token:string){
   provisionalUSShipping,
   samples:matches.slice(0,2).map(v=>({
     variantId:v.id,option:v.title,
-    printAreas:v.placeholders?.map(a=>({position:a.position,width:a.width,height:a.height})),
+    printAreas:v.placeholders?.map(a=>({position:a.position,width:a.width,height:a.height,decorationMethod:(a as typeof a & {decoration_method?:string}).decoration_method??null})),
     ...rateById.get(v.id!)!
   }))
  };
