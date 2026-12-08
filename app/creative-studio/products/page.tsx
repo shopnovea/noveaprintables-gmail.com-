@@ -1293,12 +1293,12 @@ const unmatchedSupplierTitles = new Set([
 ]);
 // Public shopping displays supplier-priced styles, not unpriced concept
 // previews. Keep source records in reviewProducts for future owner approval.
-const pricedPreviewTitles=new Set([
+const pricedPreviewTitles=new Set<string>([
   ...EXPANSION_SELLABLE_OPTIONS.map(v=>v.title),
   ...NEXT_SCREEN_11_CANDIDATES.map(v=>v.title),
   ...FINAL_SIX_OPTIONS.map(v=>v.title),
 ]);
-const approvedSpecialtyTitles=new Set(SPECIALTY_SALE_OPTIONS.map(v=>v.title));
+const approvedSpecialtyTitles=new Set<string>(SPECIALTY_SALE_OPTIONS.map(v=>v.title));
 const publishedProducts = products
   .filter(p=>!unmatchedSupplierTitles.has(p.title))
   .concat(
