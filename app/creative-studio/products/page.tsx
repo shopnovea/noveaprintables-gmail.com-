@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
@@ -1747,7 +1747,9 @@ const wrappingCatalogOptions:Record<string,string[]> = {
 };
 function NewArrivalProductCard({product:p}:{product:Product}) {
   const choices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS].filter(v=>v.title===p.title);
-  const supplierOptions=wrappingCatalogOptions[p.title]??choices.map(v=>v.option);
+  // Never show a choice that lacks an exact approved variant ID.
+  const supplierOptions=(wrappingCatalogOptions[p.title]??choices.map(v=>v.option))
+    .filter(option=>choices.some(v=>v.option===option));
   const [selectedOptionName,setSelectedOptionName]=useState<string>(choices[0]?.option??supplierOptions[0]??"");
   const selectedOption=selectedOptionName||supplierOptions[0]||"";
   const approvedChoice=choices.find(v=>v.option===selectedOption);
@@ -1756,14 +1758,15 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   const [photoIndex,setPhotoIndex]=useState(0);
   const [price,setPrice]=useState<number|null>(null);
   const [available,setAvailable]=useState(false);
+  const [checking,setChecking]=useState(true);
   const realSupplierMatch=photoForSelectedProduct(
     p.title,selectedOption,p.images,supplierOptions);
   const photo=photoIndex>0?p.images[photoIndex]:
     realSupplierMatch.url||p.images[0];
   useEffect(()=>{
     let active=true;
-    setAvailable(false);setPrice(null);
-    if(!selected)return()=>{active=false};
+    setAvailable(false);setPrice(null);setChecking(true);
+    if(!selected){setChecking(false);return()=>{active=false};}
     fetch("/api/merch-availability?variantId="+selected,{cache:"no-store"})
       .then(r=>r.ok?r.json():null)
       .then(v=>{
@@ -1772,8 +1775,14 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
            v.includedBasicUSShipping===true&&
            Number.isSafeInteger(v.itemPriceCents)&&v.itemPriceCents>0){
           setPrice(v.itemPriceCents);setAvailable(true);
+        } else if(selected!==choices[0]?.variantId&&choices[0]){
+          setSelectedOptionName(choices[0].option);
         }
-      }).catch(()=>{});return()=>{active=false};
+      }).catch(()=>{
+        if(active&&selected!==choices[0]?.variantId&&choices[0])
+          setSelectedOptionName(choices[0].option);
+      }).finally(()=>{if(active)setChecking(false)});
+    return()=>{active=false};
   },[selected]);
   return <article className="novea-specialty-card novea-equal-card">
     <div className="novea-specialty-image">
@@ -1836,12 +1845,13 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
     {NEXT_SCREEN_11_CANDIDATES.some(v=>v.variantId===selected&&v.printPositions.length>1)&&<p style={{fontSize:12,color:"#604f55",margin:"6px 0"}}>Your approved artwork prints on both sides of this bag.</p>}
     <div className="novea-specialty-bottom">
       <p className="novea-specialty-price" aria-live="polite">
-        {available&&price!==null?priceLabel(price):"Currently unavailable to order"}
+        {available&&price!==null?priceLabel(price):
+          checking?"Checking current price…":"Checking selected option…"}
       </p>
       {available
         ?<p className="novea-specialty-status">Basic U.S. shipping included · Before taxes</p>
         :<p className="novea-specialty-status">
-          Supplier and U.S. fulfillment checks pending. Not available to order yet.
+          Confirming this option with the U.S. supplier…
         </p>}
       <Link className="novea-specialty-design"
         href={available?"/creative-studio/products/editor?variant="+selected:
@@ -1959,12 +1969,12 @@ function SpecialtyProductCard({product:p}:{product:Product}){
         <p className="novea-specialty-status">Laser engraving is monochrome, not full-color printing.</p>}
       <p aria-live="polite" className="novea-specialty-price">
         {loading?"Checking current price…":available&&variant
-          ?priceLabel(variant.retailCents):"Price available when checkout opens"}
+          ?priceLabel(variant.retailCents):"Checking selected option…"}
       </p>
       {available?<p className="novea-specialty-status">
         Basic US shipping included · Optional faster delivery may cost extra
       </p>:<p className="novea-specialty-status">
-        This exact option is not yet activated for checkout. You can create and save artwork.
+        Confirming the selected option with the U.S. supplier…
       </p>}
       <Link className="novea-specialty-contact"
         href={"/creative-studio/products/editor?variant="+selected}>
@@ -1982,13 +1992,70 @@ const categorySequence = ["Accessories","Baby & Kids","Clothing","Coasters","Gif
 const PRODUCTS_PER_PAGE = 6;
 const COLLECTION_PER_PAGE = 18;
 
+
+/** Read-only supplier and checkout check before displaying a merchandise card.
+ * A database registration by itself is not authorization to sell a variant. */
+function firstSaleOption(product:Product):number|null{
+ if(product.title==="Personalized Mouse Pad")return null; // separate live checkout
+ if(product.pendingReview)return [...EXPANSION_SELLABLE_OPTIONS,
+   ...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS]
+   .find(v=>v.title===product.title)?.variantId??null;
+ if(product.specialty)return compactSpecialtyOptions(product.title,
+   SPECIALTY_SALE_OPTIONS.filter(v=>v.title===product.title))[0]?.variantId??null;
+ const chosen=compactOptions(product)[0];
+ const id=variantIds[product.title]?.[product.options.indexOf(chosen)];
+ return id&&Number.isSafeInteger(Number(id))?Number(id):null;
+}
+function VerifiedCatalogCard({product,onUnavailable,children}:{
+ product:Product;onUnavailable:(title:string)=>void;children:React.ReactNode;
+}){
+ const separateCheckout=product.title==="Personalized Mouse Pad";
+ const [status,setStatus]=useState<"checking"|"available"|"unavailable">(
+   separateCheckout?"available":"checking");
+ useEffect(()=>{
+   let active=true;
+   if(separateCheckout)return()=>{active=false};
+   const id=firstSaleOption(product);
+   async function verify(){
+     let valid=false;
+     try{
+       if(id){
+         const response=await fetch("/api/merch-availability?variantId="+id,
+           {cache:"no-store"});
+         const data=response.ok?await response.json():null;
+         valid=data?.available===true&&data.variantId===id&&
+           data.includedBasicUSShipping===true&&
+           Number.isSafeInteger(data.itemPriceCents)&&data.itemPriceCents>0;
+       }
+     }catch{/* Fail closed without exposing a broken checkout link. */}
+     if(!active)return;
+     setStatus(valid?"available":"unavailable");
+     if(!valid)onUnavailable(product.title);
+   }
+   void verify();
+   return()=>{active=false};
+ },[product.title,onUnavailable,separateCheckout]);
+ if(status==="checking")return <article className="novea-specialty-card novea-equal-card"
+   style={{minHeight:240,justifyContent:"center",alignItems:"center"}}>
+   <p role="status" style={{color:"#604f55",textAlign:"center"}}>
+     Checking current U.S. supplier availability…
+   </p>
+ </article>;
+ return status==="available"?<>{children}</>:null;
+}
 export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
  const [page,setPage]=useState(1);
  const [fromStudio,setFromStudio]=useState(false);
- const organizedCategories=categorySequence.filter(c=>publishedProducts.some(p=>storefrontCategory(p)===c));
+ const [unavailableTitles,setUnavailableTitles]=useState<string[]>([]);
+ const hideUnavailable=useCallback((title:string)=>{
+   setUnavailableTitles(old=>old.includes(title)?old:[...old,title]);
+ },[]);
+ const organizedCategories=categorySequence.filter(c=>publishedProducts.some(p=>
+   !unavailableTitles.includes(p.title)&&storefrontCategory(p)===c));
  // The two canvas tote sizes share one catalog tile, not two separate pages.
- const catalogDisplayProducts=publishedProducts.filter(p=>p.title!=="Large Cotton Canvas Tote");
+ const catalogDisplayProducts=publishedProducts.filter(p=>
+   p.title!=="Large Cotton Canvas Tote"&&!unavailableTitles.includes(p.title));
  const sortedProducts=[...catalogDisplayProducts].sort((a,b)=>{
    const group=categorySequence.indexOf(storefrontCategory(a))-categorySequence.indexOf(storefrontCategory(b));
    return group||customerProductName(a.title).localeCompare(customerProductName(b.title),"en-US",{numeric:true});
@@ -2070,10 +2137,13 @@ export default function KeepsakeProducts() {
      <div className="novea-product-grid">
        {pageProducts.map(p=><div className="novea-product-slot" key={p.title}>
          {category==="All"&&<span className="novea-product-category">{storefrontCategory(p)}</span>}
-         {p.title==="Medium Cotton Canvas Tote"
-           ?<ToteSizeGroupCard/>
-            :p.pendingReview?<NewArrivalProductCard product={p}/>:p.specialty?<SpecialtyProductCard product={p}/>:<ProductCard product={p} stylePicker={null}/>}
-
+         <VerifiedCatalogCard product={p} onUnavailable={hideUnavailable}>
+           {p.title==="Medium Cotton Canvas Tote"
+             ?<ToteSizeGroupCard/>
+             :p.pendingReview?<NewArrivalProductCard product={p}/>
+             :p.specialty?<SpecialtyProductCard product={p}/>
+             :<ProductCard product={p} stylePicker={null}/>}
+         </VerifiedCatalogCard>
        </div>)}
      </div>
      {totalPages>1&&<nav className="novea-pagination" aria-label="Product pages">
