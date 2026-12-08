@@ -7,16 +7,29 @@ import { photoForSelectedProduct } from "./photoForSelectedProduct";
 import ProductSelectionOverlay from "./ProductSelectionOverlay";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
 import { SPECIALTY_CATALOG } from "../../../lib/specialty-catalog";
+import { SELECTED_NEW_ARRIVALS } from "../../../lib/selected-new-arrivals";
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
 import {customerProductName} from "../../../lib/customer-product-name";
 import RealOrnamentPhoto,{hasRealOrnamentPhoto} from "./RealOrnamentPhoto";
 
 
-type Product = {category:string;title:string;images:string[];description:string;options:string[];specialty?:boolean;blueprintId?:number};
+type Product = {category:string;title:string;images:string[];description:string;options:string[];specialty?:boolean;blueprintId?:number;pendingReview?:boolean;brand?:string};
 // Real supplier catalog styles. These are visible for discovery, but MUST NOT
 // enter Stripe checkout without exact approved variant, shipping and fulfillment.
 const specialtyProducts: Product[] = [...SPECIALTY_CATALOG];
+// Newly owner-selected styles are visible for browsing only. No approved exact
+// Printify variants, USA origin checks or retail prices exist for these yet.
+const reviewProducts: Product[] = SELECTED_NEW_ARRIVALS.map(item => ({
+  category: item.category,
+  title: item.title,
+  images: item.sourceImage ? [item.sourceImage] : [],
+  description: "Browse this custom style. Exact sizes, phone compatibility, U.S. print provider, shipping and price are being checked before it can be ordered.",
+  options: [],
+  blueprintId: item.blueprintId ?? undefined,
+  brand: item.brand,
+  pendingReview: true,
+}));
 
 const products: Product[] = [
   {
@@ -1261,7 +1274,7 @@ const unmatchedSupplierTitles = new Set([
   // The second ceramic supplier has an Oval option; the Circle option
   // is redundant alongside the more affordable 4-shape ceramic product.
 ]);
-const publishedProducts = products.filter(p=>!unmatchedSupplierTitles.has(p.title)).concat(specialtyProducts);
+const publishedProducts = products.filter(p=>!unmatchedSupplierTitles.has(p.title)).concat(specialtyProducts, reviewProducts);
 const categories = Array.from(new Set(publishedProducts.map(p=>p.category))).sort();
 /** Already-approved styles, made visible individually instead of hidden in dropdowns. */
 const featuredGiftTitles = [
@@ -1588,6 +1601,49 @@ function FeaturedGiftCard({product}:{product:Product}) {
 
 
 
+/** Catalog previews do not enter the checkout/editor SKU path.
+ * A supplier style/blueprint alone cannot authorize a Printify order.
+ * Customers may save general artwork now, but cannot order this exact item.
+ */
+function NewArrivalProductCard({product:p}:{product:Product}) {
+  const [photoFailed,setPhotoFailed]=useState(false);
+  const photo=p.images[0];
+  return <article className="novea-specialty-card novea-equal-card">
+    <div className="novea-specialty-image">
+      {photo&&!photoFailed
+        ?<img src={photo} alt={p.title+" — genuine supplier product example"}
+          loading="lazy" onError={()=>setPhotoFailed(true)}/>
+        :<p style={{fontSize:13,color:"#604f55",padding:18,textAlign:"center"}}>
+          Supplier photograph being checked
+        </p>}
+    </div>
+    <h3>{p.title}</h3>
+    <p style={{fontSize:13,color:"#795b68",fontWeight:600}}>{p.brand}</p>
+    <details className="novea-product-details">
+      <summary>Product details <span aria-hidden="true">⌄</span></summary>
+      <div className="novea-product-details-panel">
+        <p>{p.description}</p>
+        <p>Actual colors, sizes and phone models depend on the selected manufacturer.
+          The photo is a supplier example and may not depict the final selection.</p>
+      </div>
+    </details>
+    <div className="novea-specialty-bottom">
+      <p className="novea-specialty-price" style={{fontSize:16}}>
+        Retail price under review
+      </p>
+      <p className="novea-specialty-status">
+        U.S. supplier, variants and shipping are being checked. Not available to order yet.
+      </p>
+      <Link className="novea-specialty-design" href="/creative-studio/editor">
+        Create &amp; Save Your Artwork
+      </Link>
+      <p className="novea-specialty-status">
+        Artwork can be saved separately; this product is not yet connected to checkout.
+      </p>
+    </div>
+  </article>;
+}
+
 function SpecialtyProductCard({product:p}:{product:Product}){
   const [photoFailed,setPhotoFailed]=useState(false);
   const choices=SPECIALTY_SALE_OPTIONS.filter(v=>v.title===p.title);
@@ -1708,7 +1764,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
   </article>;
 }
 
-const categorySequence = ["Coasters","Keychains","Magnets","Mouse Pads","Ornaments","Puzzles","Stickers","Tote Bags","T-Shirts"];
+const categorySequence = ["Baby & Kids","Clothing","Coasters","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags","T-Shirts"];
 const PRODUCTS_PER_PAGE = 6;
 const COLLECTION_PER_PAGE = 18;
 
@@ -1802,7 +1858,7 @@ export default function KeepsakeProducts() {
          {category==="All"&&<span className="novea-product-category">{p.category}</span>}
          {p.title==="Medium Cotton Canvas Tote"
            ?<ToteSizeGroupCard/>
-           :p.specialty?<SpecialtyProductCard product={p}/>:<ProductCard product={p} stylePicker={null}/>}
+            :p.pendingReview?<NewArrivalProductCard product={p}/>:p.specialty?<SpecialtyProductCard product={p}/>:<ProductCard product={p} stylePicker={null}/>}
 
        </div>)}
      </div>
@@ -1816,7 +1872,7 @@ export default function KeepsakeProducts() {
          onClick={()=>navigate(category,currentPage+1)}>Next →</button>
      </nav>}
    </section>
-   <p className="novea-note">Product photos are examples and may not show the exact color, size or shape selected. Basic US shipping is included in verified merchandise prices. Faster delivery may be available for an additional charge at checkout. Taxes and final prices are confirmed before payment. Only eligible variants can be ordered.</p>
+   <p className="novea-note">Product photos are examples and may not show the exact color, size or shape selected. Basic US shipping is included in verified merchandise prices. Faster delivery may be available for an additional charge at checkout. Taxes and final prices are confirmed before payment. Only eligible variants can be ordered. Newly selected styles under supplier review cannot be ordered until their exact options and prices pass verification.</p>
    <footer className="novea-footer">Questions? <a href="mailto:noveaprintables@gmail.com">Contact NOVÉA ODELIS</a></footer>
    <style>{`
       .novea-shop{max-width:1200px;margin:auto;padding:25px 18px 60px;color:#393531}
