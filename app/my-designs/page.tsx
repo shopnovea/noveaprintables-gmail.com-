@@ -301,6 +301,10 @@ export default function MyDesigns() {
       "sticker": "Sticker",
     };
 
+    if (type && /^keepsake-[1-9]\d*$/.test(type)) {
+      return "Personalized Product";
+    }
+
     return names[type || "creative-studio"] ||
       type ||
       "Creative Studio";
@@ -318,6 +322,15 @@ export default function MyDesigns() {
       return `/creative-studio/editor?saved=${encodeURIComponent(design.id)}`;
     }
 
+    // Product Editor saves each variant using "keepsake-<variant id>".
+    // Keep the original variant and the saved record together when reopening.
+    const variant = /^keepsake-([1-9]\d*)$/.exec(design.product_type ?? "");
+    if (variant) {
+      return `/creative-studio/products/editor?variant=${encodeURIComponent(variant[1])}&saved=${encodeURIComponent(design.id)}`;
+    }
+
+    // Older records without an identifiable variant cannot safely be reopened
+    // as a different product.
     return null;
   }
 
