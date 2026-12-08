@@ -8,9 +8,10 @@ import { selectedColor } from "./productSelectionColor";
  * supplier does not provide an independently verified exact-color photo.
  */
 export default function PrintifyShirtPreview({
-  name, option, variantId, fallbackPhoto,
+  name, option, variantId, fallbackPhoto, exactColorPhoto=false,
 }: {
   name:string;option:string;variantId:number|string|null;fallbackPhoto:string|null;
+  exactColorPhoto?:boolean;
 }){
   const color=selectedColor(name,option)||"Not specified";
   const size=option.split(" / ")[0]?.trim()||"";
@@ -26,7 +27,7 @@ export default function PrintifyShirtPreview({
         ? <img key={name+":"+String(variantId)+":"+fallbackPhoto} src={fallbackPhoto}
           alt={"Genuine Printify supplier photograph of "+name+
             ". Selected size "+size+" and color "+color+
-            "; the photographed fabric may be another available color."}
+            (exactColorPhoto?"; photographed fabric matches selected color.":"; photographed fabric may be another available color.")}
           loading="lazy"
           style={{display:"block",width:"100%",height:"100%",
             objectFit:"contain",objectPosition:"center",maxWidth:"100%",
@@ -39,7 +40,9 @@ export default function PrintifyShirtPreview({
       fontSize:11,padding:"5px 10px 8px",color:"#492d35",fontWeight:650,
       flexWrap:"wrap"}}>
       <span>Selected: {color} · {size}</span>
-      <span style={{fontWeight:400}}>Real supplier photo · example color</span>
+      <span style={{fontWeight:400}}>{exactColorPhoto
+        ?"Real Printify photo · selected fabric color"
+        :"Real Printify supplier photo · example color"}</span>
     </div>
   </div>;
 }
