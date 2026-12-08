@@ -21,11 +21,22 @@ export function photoForSelectedProduct(
  const isShirt=/Crew Neck|V-Neck/.test(name);
  const isApparel=/Tote/.test(name);
  const isPuzzle=/Puzzle/.test(name);
- // Printify's shirt gallery is not indexed by selected SKU color.
- // Display its genuine lead supplier photograph instead of cycling
- // through unrelated fabric-closeup photos and calling them a color match.
- // The exact chosen color and size are stated in text alongside it.
- if(isShirt)return {url:gallery[0],index:0,kind:"general"};
+ // Only these blank garment colors could be visually verified in official
+ // Printify photographs of the same Gildan 5000 style. The source gallery
+ // mostly shows white examples, so we must not pretend every colored SKU
+ // has a matching photo or recolor the photographed garment.
+ if(isShirt){
+  const color=selectedColor(name,option);
+  const confirmedColorPhotos:Record<string,Record<string,string>>={
+    "Classic Crew Neck":{
+      "White":"https://images.printify.com/api/catalog/66d81786ae1f0775ec0aef82?s=520",
+      "Sport Grey":"https://images.printify.com/api/catalog/6ab609eca5e8f791a30f2140?s=520",
+    },
+  };
+  const confirmed=color?confirmedColorPhotos[name]?.[color]:undefined;
+  if(confirmed)return {url:confirmed,index:0,kind:"exact"};
+  return {url:gallery[0],index:0,kind:"general"};
+ }
  let index=0;
  if(isApparel){
   const colors=Array.from(new Set(options.map(o=>selectedColor(name,o)).filter((v):v is string=>!!v)));
