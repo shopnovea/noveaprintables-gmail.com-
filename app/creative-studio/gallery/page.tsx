@@ -23,7 +23,7 @@ const designs = [
     "name": "Christmas Bells and Blooms",
     "id": "christmas-bells-and-blooms",
     "category": "Christmas",
-    "image": "/api/coloring-gallery/christmas-bells-and-blooms"
+    "image": "/api/coloring-gallery/christmas-bells-and-blooms?v=20261207-art-refresh"
   },
   {
     "name": "Christmas Cottage",
@@ -53,7 +53,7 @@ const designs = [
     "name": "Christmas Tree Companions",
     "id": "christmas-tree-companions",
     "category": "Christmas",
-    "image": "/api/coloring-gallery/christmas-tree-companions"
+    "image": "/api/coloring-gallery/christmas-tree-companions?v=20261207-art-refresh"
   },
   {
     "name": "Christmas Woodland Friends",
@@ -95,7 +95,7 @@ const designs = [
     "name": "Midnight Celebration",
     "id": "midnight-celebration",
     "category": "New Year's",
-    "image": "/api/coloring-gallery/midnight-celebration"
+    "image": "/api/coloring-gallery/midnight-celebration?v=20261207-art-refresh"
   },
   {
     "name": "New Year's Celebration",
