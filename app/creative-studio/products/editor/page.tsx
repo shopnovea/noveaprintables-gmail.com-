@@ -458,6 +458,13 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
     return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
   }
   const shirtPhoto = shirtPhotos[product.name];
+  // The finished-product review uses the same original supplier photo
+  // mapping as the catalog and top-of-editor selected product.
+  const finalProductPhoto=photoForSelectedProduct(
+    product.name,product.option,productPhotoGalleries[product.name]||[],
+    availableProducts.filter(v=>v.name===product.name).map(v=>v.option),
+    product.referenceImage||shirtPhoto||""
+  );
   const isTote = /tote/i.test(product.name);
   const fabricProduct = !!shirtPhoto || isTote;
   const shapeText = `${product.name} ${product.option}`.toLowerCase();
@@ -2216,21 +2223,72 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
                 Selected: {customerProductName(product.name)} — {product.option}
               </p>
             </div>
-            <h3>Live Personalized Preview</h3>
-            <div style={{margin:"16px auto",maxWidth: fabricProduct ? 520 : /sticker|keychain|keyring/i.test(product.name)?200:/coaster|magnet|ornament/i.test(product.name)?240:340}}>
-              {livePreview && shirtPhoto ? <ShirtPreview name={product.name} option={product.option} artwork={proofCurrent && proof ? proof.url : livePreview} ratio={RATIO}/> : livePreview && isTote ? <TotePreview name={product.name} option={product.option} artwork={livePreview} ratio={RATIO}/> : livePreview ? <svg viewBox={`0 0 120 ${ornament || keyring ? 160 : 120}`} role="img" aria-label={`Illustrative ${shape} ${displayName} with your artwork`} style={{width:"100%",display:"block"}}>
-                <defs><clipPath id="product-outline"><path d={outline}/></clipPath></defs>
-                {ornament && <path d="M60 57 C59 40 40 30 43 15 C47 -1 76 4 76 22 C76 35 63 43 60 57" fill="none" stroke="#a58a50" strokeWidth="2.5"/>}
-                {keyring && <><circle cx="60" cy="20" r="15" fill="none" stroke="#92979a" strokeWidth="4"/><circle cx="60" cy="42" r="7" fill="none" stroke="#92979a" strokeWidth="3"/></>}
-                <g transform={`translate(${shape === "rectangle" && RATIO < 1 ? 60-50*RATIO : 10} ${ornament || keyring ? 55 : 10}) scale(${shape === "rectangle" ? Math.min(1,RATIO) : 1} ${shape === "oval" ? .78 : shape === "rectangle" ? Math.min(1,1/RATIO) : 1})`}>
-                  <path d={outline} fill="#eee" stroke={keyring ? "#92979a" : "#d7d0c8"} strokeWidth="3"/>
-                  <image href={livePreview} width="100" height="100" preserveAspectRatio="none" clipPath="url(#product-outline)"/>
-                  {(ornament || keyring) && <circle cx="50" cy={shape === "heart" ? 24 : 9} r="2.5" fill="#777"/>}
-                </g>
-              </svg> : <p className="note">Preparing live preview...</p>}
-              {liveError && <p className="error" role="status">Preview could not update. Last available preview shown.</p>}
-              {!fabricProduct && <p className="note">Illustrative shape preview, not to scale. Actual hardware, material appearance, cut lines and print placement may vary.</p>}
+            <h3>Product &amp; Artwork Preview</h3>
+            <p className="note" style={{margin:"8px 0"}}>
+              Changing the color, shape or product updates the genuine supplier
+              photo below. Your printable artwork is shown separately at its
+              actual proportions, without an invented product outline or
+              misleading mockup placement.
+            </p>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(215px,1fr))",
+              gap:16,alignItems:"start",margin:"16px 0 20px"}}>
+              <div style={{background:"#f8f5f1",border:"1px solid #eadbd0",
+                borderRadius:12,padding:12,minWidth:0}}>
+                <strong style={{display:"block",marginBottom:8,color:"#652c46"}}>
+                  Real supplier product photo
+                </strong>
+                <div style={{height:300,width:"100%",position:"relative",
+                  display:"flex",alignItems:"center",justifyContent:"center",
+                  overflow:"hidden",background:"#fff",borderRadius:9,minWidth:0,minHeight:0}}>
+                  {hasRealOrnamentPhoto(product.name)
+                    ?<RealOrnamentPhoto title={product.name} option={product.option}/>
+                    :shirtPhoto
+                      ?<PrintifyShirtPreview name={product.name} option={product.option}
+                          variantId={product.id} fallbackPhoto={finalProductPhoto.url}/>
+                      :<SupplierPhotoDisplay photo={finalProductPhoto}
+                          alt={product.name+" — "+product.option+
+                            " — genuine Printify supplier photo"}/>}
+                </div>
+                <p className="note" style={{margin:"9px 0 0",fontSize:12}}>
+                  Selected: {product.option}.
+                  {finalProductPhoto.kind==="exact"||hasRealOrnamentPhoto(product.name)
+                    ?" Photograph from the supplier's product gallery."
+                    :" Supplier example photograph; the pictured color or variation may differ."}
+                </p>
+              </div>
+              <div style={{background:"#f8f5f1",border:"1px solid #eadbd0",
+                borderRadius:12,padding:12,minWidth:0}}>
+                <strong style={{display:"block",marginBottom:8,color:"#652c46"}}>
+                  Your printable design
+                </strong>
+                <div style={{height:300,width:"100%",background:"white",
+                  display:"flex",alignItems:"center",justifyContent:"center",
+                  borderRadius:9,overflow:"hidden",padding:10,boxSizing:"border-box",
+                  minHeight:0,minWidth:0}}>
+                  {livePreview
+                    ?<img src={proofCurrent&&proof?proof.url:livePreview}
+                      alt={"Your actual artwork for "+product.name+" at "+PRINT_WIDTH+
+                        " by "+PRINT_HEIGHT+" print proportions"}
+                      style={{display:"block",width:"100%",height:"100%",
+                        maxWidth:"100%",maxHeight:"100%",minHeight:0,minWidth:0,
+                        objectFit:"contain",objectPosition:"center"}}/>
+                    :<p className="note">Preparing your artwork...</p>}
+                </div>
+                <p className="note" style={{margin:"9px 0 0",fontSize:12}}>
+                  Print file: {PRINT_WIDTH} × {PRINT_HEIGHT} pixels.
+                  Review all edges before you approve printing.
+                </p>
+              </div>
             </div>
+            {liveError&&<p className="error" role="status">
+              Artwork preview could not update. Review before ordering.
+            </p>}
+            <p className="note">
+              The product photograph and artwork are separate, not a
+              manufacturer-generated print mockup. Your selected
+              variant, printable surface and approved design are confirmed
+              before checkout. Product shape and finish are never simulated.
+            </p>
             <p><strong>{displayName}</strong></p>
             <h3>What's Included</h3>
             <p>Selected option: {product.option}</p>
