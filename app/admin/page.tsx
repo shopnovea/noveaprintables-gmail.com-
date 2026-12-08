@@ -403,6 +403,75 @@ export default function AdminPage() {
       setMasterAuditStatus(error instanceof Error?error.message:"Supplier lookup unavailable.");
     }finally{setMasterAuditLoading(false);}
   }
+  const [finalSixActivationLoading,setFinalSixActivationLoading]=useState(false);
+  const [finalSixActivationStatus,setFinalSixActivationStatus]=useState("");
+  const [finalSixActivationReport,setFinalSixActivationReport]=useState("");
+  async function activateFinalSix(){
+    if(finalSixActivationLoading)return;
+    if(!window.confirm(
+      "Approve these shipping-inclusive retail prices for REAL customer ordering? "+
+      "Paper Gift Bag $17.99; Ribbon $20.99; PU Leather Wallet $30.99; "+
+      "Mobile Display Stand $19.99; Phone Grip $29.99; ClickIt Phone Stand $26.99. "+
+      "Activation will occur ONLY when the current fixed supplier's U.S. "+
+      "address, exact Printify costs, print area and U.S. shipping rates pass. "+
+      "Printify provider U.S. address is NOT a factory origin certificate. "+
+      "Customer payments are possible for activated items; Printify "+
+      "manufacturing stays MANUAL. This activation does not charge anyone "+
+      "or place any production orders. Continue?"
+    ))return;
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session?.access_token){
+      setFinalSixActivationStatus("Sign in as NOVÉA owner first.");
+      return;
+    }
+    setFinalSixActivationLoading(true);
+    setFinalSixActivationReport("");
+    const lines:string[]=[
+      "NOVÉA — FINAL SIX LIVE PRODUCT ACTIVATION",
+      "Owner-approved shipping-inclusive .99 prices; fixed US providers.",
+      "No purchases or manufacturing; real customer checkout enabled only after validation.",
+      "Provider US address does not independently certify US factory location.",""
+    ];
+    try{
+      for(let offset=0;offset<6;offset+=2){
+        const response=await fetch("/api/admin/activate-final-six",{
+          method:"POST",headers:{"Content-Type":"application/json",
+            Authorization:"Bearer "+session.access_token},
+          cache:"no-store",
+          body:JSON.stringify({confirmed:"activate_final_six_fixed_provider_styles",
+            expectedStyles:6,offset})
+        });
+        const data=await response.json();
+        if(!response.ok||!Array.isArray(data.results)||
+          data.processed!==data.results.length)
+          throw new Error(data.error||"The supplier activation response is incomplete.");
+        for(const row of data.results as Array<{
+          title:string;status:string;reason?:string;
+          firstVariant?:number;allVariants?:number
+        }>){
+          lines.push(row.title+" — "+row.status.toUpperCase());
+          if(row.reason)lines.push("  "+row.reason);
+          if(row.allVariants)lines.push("  "+row.allVariants+
+            " exact supplier options registered");
+          lines.push("");
+        }
+        setFinalSixActivationStatus("Checked "+Math.min(offset+2,6)+" of 6 products.");
+        setFinalSixActivationReport(lines.join("\n"));
+      }
+      lines.push("Check live availability after activation and before promoting.",
+        "Manual Printify fulfillment remains in effect.",
+        "NO payments or supplier orders created by this activation.");
+      setFinalSixActivationReport(lines.join("\n"));
+      setFinalSixActivationStatus("Final six supplier activation review complete.");
+    }catch(error){
+      const message=error instanceof Error?error.message:
+        "Cannot verify the final supplier activation.";
+      lines.push("STOPPED — "+message,
+        "Previous activated batches remain; you can retry safely.");
+      setFinalSixActivationReport(lines.join("\n"));
+      setFinalSixActivationStatus("Activation needs attention: "+message);
+    }finally{setFinalSixActivationLoading(false);}
+  }
   const [lastSixLoading,setLastSixLoading]=useState(false);
   const [lastSixStatus,setLastSixStatus]=useState("");
   const [lastSixReport,setLastSixReport]=useState("");
@@ -2097,6 +2166,43 @@ export default function AdminPage() {
               <button type="button" style={{...buttonStyle,marginTop:8}}
                 onClick={()=>navigator.clipboard?.writeText(masterAuditReport)}>
                 Copy 26-Product Report
+              </button>
+            </>}
+          </div>
+          <div style={{padding:16,background:"#F8FCF9",
+            border:"1px solid #AED1C2",borderRadius:12,marginBottom:18}}>
+            <h3 style={{margin:"0 0 10px",color:"#31644B"}}>
+              Step 5 — Activate Final Six Verified Product Styles
+            </h3>
+            <p style={{fontSize:14}}>
+              The Printify owner report now gives real costs for all six
+              styles and ten exact variants. Prices include basic U.S.
+              shipping: Gift Bag $17.99, Ribbon $20.99, MagSafe Wallet
+              $30.99, Mobile Display Stand $19.99, Phone Grip $29.99,
+              and ClickIt Stand $26.99. This step rechecks current
+              print layouts, costs, fixed provider U.S. addresses and U.S.
+              delivery rates before registering a style ACTIVE.
+              Any failing style stays unavailable. Real customer orders
+              are possible on activated styles; manufacturing remains
+              manual and is not authorized by this button. No test purchase
+              or supplier order is placed here.
+            </p>
+            <button type="button" style={buttonStyle}
+              disabled={finalSixActivationLoading}
+              onClick={activateFinalSix}>
+              {finalSixActivationLoading?"Verifying supplier and activating products...":
+                "Approve Prices & Activate Final 6 — No Purchase"}
+            </button>
+            {finalSixActivationStatus&&<p role="status">{finalSixActivationStatus}</p>}
+            {finalSixActivationReport&&<>
+              <textarea readOnly value={finalSixActivationReport} rows={17}
+                aria-label="Final six actual live product activation report"
+                style={{display:"block",width:"100%",boxSizing:"border-box",
+                  padding:12,marginTop:10,fontFamily:"monospace",
+                  fontSize:13,border:"1px solid #AED1C2",borderRadius:8}}/>
+              <button type="button" style={{...buttonStyle,marginTop:8}}
+                onClick={()=>navigator.clipboard?.writeText(finalSixActivationReport)}>
+                Copy Final Six Activation Report
               </button>
             </>}
           </div>
