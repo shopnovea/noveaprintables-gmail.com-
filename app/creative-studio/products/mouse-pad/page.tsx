@@ -152,7 +152,14 @@ export default function MousePadPage() {
   const approved = approval !== null && approval.objects === objects && approval.background === background && approval.owner === accountEmail && proofCurrent && approval.blob === proof?.blob;
   useEffect(() => { setApproval(null); }, [objects, background, accountEmail]);
   const [accountReady, setAccountReady] = useState(false);
-  const [verification, setVerification] = useState<{kind: "pending" | "success" | "error" | "cancelled"; text: string} | null>(null);
+  const [verification, setVerification] = useState<{
+    kind: "pending" | "success" | "error" | "cancelled";
+    text: string;
+    orderId?: string;
+    testMode?: boolean;
+    amountPaidCents?: number;
+    currency?: string;
+  } | null>(null);
   const [verificationAttempt, setVerificationAttempt] = useState(0);
   useEffect(() => {
     if (!accountReady) return;
@@ -181,10 +188,17 @@ export default function MousePadPage() {
           cache: "no-store",
         });
         const result = await response.json();
-        if (!response.ok || result.success !== true || typeof result.testMode !== "boolean" || result.testMode !== sessionId.startsWith("cs_test_") || result.paymentVerified !== true || result.orderRecorded !== true || result.fulfillmentEnabled !== false) {
+        if (!response.ok || result.success !== true || typeof result.testMode !== "boolean" || result.testMode !== sessionId.startsWith("cs_test_") || result.paymentVerified !== true || result.designApprovalVerified !== true || result.orderRecorded !== true || result.fulfillmentEnabled !== false || typeof result.orderId !== "string") {
           throw new Error(result.error || "Order verification failed.");
         }
-        if (!cancelled) setVerification({kind: "success", text: result.testMode ? "Test payment verified. No real charge or production order." : `Payment verified. Thank you for your order! Order reference: ${result.orderId}.`});
+        if (!cancelled) setVerification({
+          kind: "success",
+          text: result.testMode ? "Test payment verified. No real charge or production order." : "Payment and order verified.",
+          orderId: result.orderId,
+          testMode: result.testMode,
+          amountPaidCents: Number.isSafeInteger(result.amountPaid) && result.amountPaid >= 0 ? result.amountPaid : undefined,
+          currency: typeof result.currency === "string" ? result.currency : undefined,
+        });
       } catch (err) {
         if (!cancelled) setVerification({kind: "error", text: err instanceof Error ? err.message : "Unable to verify order."});
       }
@@ -1080,7 +1094,59 @@ export default function MousePadPage() {
     }
   }
 
-  return (
+  // Keep checkout returns separate from the editor. Never describe an unverified
+  // payment as a confirmed order, and never equate customer design approval
+  // with the owner's separate approval to manufacture.
+  return verification && verification.kind !== "cancelled" ? (
+    <main style={{minHeight:"100vh",background:"#FCF5EB",padding:"clamp(28px,6vw,72px) 18px",fontFamily:"Arial,sans-serif",color:"#49333B"}}>
+      <section aria-label="Order confirmation" style={{maxWidth:820,margin:"0 auto",background:"#FFFFFF",border:"1px solid #E5DED5",borderRadius:22,padding:"clamp(26px,5vw,60px)",textAlign:"center",boxShadow:"0 12px 38px #0000000a"}}>
+        <p style={{fontSize:14,letterSpacing:2,fontWeight:700,color:"#80546B",margin:"0 0 20px"}}>NOVÉA ODELIS</p>
+        {verification.kind === "success" ? (
+          <>
+            <span aria-hidden="true" style={{display:"inline-grid",placeItems:"center",height:72,width:72,borderRadius:"50%",background:"#E0E6D9",color:"#426747",fontSize:42,marginBottom:18}}>✓</span>
+            <h1 style={{fontSize:"clamp(34px,5vw,48px)",lineHeight:1.17,fontFamily:"Georgia,serif",color:"#652C46",margin:"0 0 18px"}}>{verification.testMode ? "Test Order Confirmed" : "Thank You for Your Order!"}</h1>
+            <p role="status" style={{fontSize:21,lineHeight:1.55,margin:"0 0 24px"}}>{verification.testMode ? "Test payment verified. No real charge was made." : "Your payment was verified and your mouse pad order was recorded."}</p>
+            <div style={{background:"#F7F2EB",borderRadius:14,padding:"22px",textAlign:"left",fontSize:17,lineHeight:1.9,margin:"0 auto 25px",maxWidth:610}}>
+              <div><strong>Product:</strong> Personalized Mouse Pad</div>
+              <div><strong>Payment:</strong> {verification.testMode ? "Test payment verified" : "Paid ✓"}</div>
+              <div><strong>Artwork:</strong> Approved by customer ✓</div>
+              {typeof verification.amountPaidCents === "number" && (
+                <div><strong>Total paid:</strong> {(verification.amountPaidCents / 100).toLocaleString("en-US",{style:"currency",currency:(verification.currency || "USD").toUpperCase()})}</div>
+              )}
+              <div style={{overflowWrap:"anywhere"}}><strong>Order reference:</strong> {verification.orderId}</div>
+            </div>
+            <h2 style={{fontSize:24,fontFamily:"Georgia,serif",color:"#652C46",margin:"18px 0 10px"}}>What happens next?</h2>
+            <p style={{fontSize:17,lineHeight:1.7,maxWidth:620,margin:"0 auto 27px"}}>
+              {verification.testMode
+                ? "This was a test order, so it will not be manufactured or shipped."
+                : "Your artwork approval is recorded. NOVÉA reviews the order and separately approves production before sending it to our printing partner. Your order is not yet in production."}
+            </p>
+            <div style={{display:"flex",justifyContent:"center",gap:12,flexWrap:"wrap"}}>
+              <Link href="/my-orders" style={{display:"inline-block",background:"#652C46",color:"white",padding:"15px 25px",borderRadius:28,textDecoration:"none",fontWeight:700,fontSize:17}}>View My Orders</Link>
+              <Link href="/creative-studio/products" style={{display:"inline-block",background:"#F4EDE4",color:"#652C46",padding:"15px 25px",borderRadius:28,textDecoration:"none",fontWeight:700,fontSize:17}}>Explore More Products</Link>
+            </div>
+          </>
+        ) : (
+          <>
+            <h1 style={{fontSize:"clamp(30px,5vw,42px)",fontFamily:"Georgia,serif",color:"#652C46",margin:"0 0 22px"}}>
+              {verification.kind === "pending" ? "Checking Your Order" : "Order Verification Needs Attention"}
+            </h1>
+            <p role="status" style={{fontSize:19,lineHeight:1.65,maxWidth:620,margin:"0 auto 25px"}}>{verification.text}</p>
+            {verification.kind === "error" && (
+              <>
+                <p style={{fontSize:16,lineHeight:1.6}}>Please don't pay again while we check this order.</p>
+                <div style={{display:"flex",justifyContent:"center",gap:12,flexWrap:"wrap"}}>
+                  <button type="button" onClick={() => setVerificationAttempt(n=>n+1)} style={{background:"#652C46",color:"white",border:0,borderRadius:25,padding:"13px 22px",fontSize:16,cursor:"pointer"}}>Retry Verification</button>
+                  <Link href="/my-orders" style={{padding:"13px 22px",color:"#652C46",fontWeight:700}}>View My Orders</Link>
+                  <Link href="/my-designs?from=design" style={{padding:"13px 22px",color:"#652C46"}}>Sign In</Link>
+                </div>
+              </>
+            )}
+          </>
+        )}
+      </section>
+    </main>
+  ) : (
     <main className="keepsake-page" inert={testingCheckout || saving || importing}>
       <Link
         href="/creative-studio/products"
