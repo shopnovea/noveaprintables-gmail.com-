@@ -1642,7 +1642,11 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   const [photoIndex,setPhotoIndex]=useState(0);
   const [price,setPrice]=useState<number|null>(null);
   const [available,setAvailable]=useState(false);
-  const photo=p.images[photoIndex]||p.images[0];
+  const selectedOption=choices.find(v=>v.variantId===selected)?.option||"";
+  const realSupplierMatch=photoForSelectedProduct(
+    p.title,selectedOption,p.images,choices.map(v=>v.option));
+  const photo=photoIndex>0?p.images[photoIndex]:
+    realSupplierMatch.url||p.images[0];
   useEffect(()=>{
     let active=true;
     setAvailable(false);setPrice(null);
@@ -1661,8 +1665,11 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   return <article className="novea-specialty-card novea-equal-card">
     <div className="novea-specialty-image">
       {photo&&!photoFailed
-        ?<img src={photo} alt={p.title+" — Printify supplier product photo"}
-          loading="lazy" onError={()=>setPhotoFailed(true)}/>
+        ?<img src={photo}
+          alt={p.title+" — genuine Printify supplier product photograph"}
+          loading="lazy" onError={()=>setPhotoFailed(true)}
+          style={{width:"100%",height:"100%",objectFit:"contain",
+            objectPosition:"center",maxWidth:"100%",maxHeight:"100%"}}/>
         :<p style={{fontSize:13,color:"#604f55",padding:18,textAlign:"center"}}>
           Supplier photograph temporarily unavailable
         </p>}
@@ -1677,6 +1684,12 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
     </div>}
     <h3>{p.title}</h3>
     <p style={{fontSize:13,color:"#795b68",fontWeight:600}}>{p.brand}</p>
+    {selectedOption&&<p style={{fontSize:12,color:"#604f55"}}>
+      Selected: {selectedOption}. Real supplier photo;
+      {realSupplierMatch.kind==="exact"
+        ?" photograph matched to the chosen option."
+        :" example may depict another color, finish or option."}
+    </p>
     <details className="novea-product-details">
       <summary>Product details <span aria-hidden="true">⌄</span></summary>
       <div className="novea-product-details-panel">
@@ -1687,7 +1700,9 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
     </details>
     {choices.length>1&&<label style={{display:"block",fontSize:14,fontWeight:600}}>
       Choose size or style
-      <select value={selected} onChange={e=>setSelected(Number(e.target.value))}
+      <select value={selected} onChange={e=>{
+          setSelected(Number(e.target.value));setPhotoIndex(0);setPhotoFailed(false);
+        }}
         style={{display:"block",width:"100%",padding:10,marginTop:5,
           border:"1px solid #cbbcc3",borderRadius:8,background:"white",color:"#333"}}>
         {choices.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}
