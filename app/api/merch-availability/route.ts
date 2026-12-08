@@ -17,7 +17,9 @@ function unavailable() {
 
 /** Read-only, exact-variant public checkout availability. No payment actions. */
 export async function GET(request: Request) {
-  const rawId = new URL(request.url).searchParams.get("variantId");
+  const params = new URL(request.url).searchParams;
+  const diagnostic = params.get("diagnostic") === "readiness"; // Vercel logs only; response unchanged.
+  const rawId = params.get("variantId");
   if (!rawId || !/^[1-9][0-9]{1,8}$/.test(rawId)) return unavailable();
   const variantId = Number(rawId);
   if (variantId === 69369) return unavailable(); // One-sided oval retired; no new checkout.
@@ -27,26 +29,42 @@ export async function GET(request: Request) {
   if (matches.length !== 1 && !extra) return unavailable();
   const title = extra?.title ?? matches[0].title;
 
-  if (process.env.MERCH_CHECKOUT_ENABLED !== "true" ||
-      getKeepsakeMode() !== "live" || getFulfillmentMode() !== "manual" ||
-      !process.env.KEEPSAKE_WEBHOOK_SECRET?.startsWith("whsec_") ||
-      !(process.env.STRIPE_SECRET_KEY?.trim().startsWith("sk_live_") ||
-        process.env.STRIPE_SECRET_KEY?.trim().startsWith("rk_live_")) ||
-      !process.env.KEEPSAKE_OWNER_EMAIL?.trim() ||
-      !process.env.PRINTIFY_API_TOKEN?.trim() ||
-      !/^[0-9]+$/.test(process.env.printify_shop_id?.trim() ?? ""))
+  const readiness = {
+    checkoutEnabled:process.env.MERCH_CHECKOUT_ENABLED === "true",
+    orderLive:getKeepsakeMode()==="live",
+    fulfillmentManual:getFulfillmentMode()==="manual",
+    webhookConfigured:!!process.env.KEEPSAKE_WEBHOOK_SECRET?.startsWith("whsec_"),
+    liveStripeConfigured:!!(process.env.STRIPE_SECRET_KEY?.trim().startsWith("sk_live_") ||
+      process.env.STRIPE_SECRET_KEY?.trim().startsWith("rk_live_")),
+    ownerConfigured:!!process.env.KEEPSAKE_OWNER_EMAIL?.trim(),
+    printifyConfigured:!!process.env.PRINTIFY_API_TOKEN?.trim(),
+    printifyShopConfigured:/^[0-9]+$/.test(process.env.printify_shop_id?.trim() ?? ""),
+  };
+  if (Object.values(readiness).some(v=>!v)) {
+    if (diagnostic) console.warn("NOVÉA checkout readiness: configuration",{
+      variantId, title, readiness
+    });
     return unavailable();
+  }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !service) return unavailable();
+  if (!url || !service) {
+    if(diagnostic)console.warn("NOVÉA checkout readiness: database credentials not configured",{variantId,title});
+    return unavailable();
+  }
   try {
     const db = createClient(url, service, {
       auth: { persistSession: false, autoRefreshToken: false }
     });
     const { data: mouse, error: mouseError } = await db.from("products")
       .select("seller_id").eq("id", KEEPSAKE_PRODUCTS["mouse-pad"].productId).single();
-    if (mouseError || !mouse?.seller_id) return unavailable();
+    if (mouseError || !mouse?.seller_id) {
+      if(diagnostic)console.warn("NOVÉA checkout readiness: owner listing lookup",{
+        variantId,title,code:mouseError?.code??null,hasSeller:!!mouse?.seller_id
+      });
+      return unavailable();
+    }
     const { data: listings, error } = await db.from("products")
       .select("title,status,price").eq("seller_id", mouse.seller_id)
       .eq("title", title).limit(2);
@@ -55,8 +73,15 @@ export async function GET(request: Request) {
       .map(v => v.itemPriceCents));
     if (error || listings?.length !== 1 || listings[0].status !== "active" ||
         !Number.isFinite(Number(listings[0].price)) ||
-        Math.round(Number(listings[0].price) * 100) !== basePrice)
+        Math.round(Number(listings[0].price) * 100) !== basePrice) {
+      if(diagnostic)console.warn("NOVÉA checkout readiness: product registration",{
+        variantId,title,code:error?.code??null,
+        matchingRecords:listings?.length??null,
+        status:listings?.[0]?.status??null,
+        priceMatches:!!listings?.length&&Math.round(Number(listings[0].price)*100)===basePrice,
+      });
       return unavailable();
+    }
 
     // Expanded merchandise variants are allowed only while the CURRENT
     // Printify template, production cost and US shipping still preserve the
