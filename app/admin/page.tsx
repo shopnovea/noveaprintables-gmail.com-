@@ -1311,7 +1311,7 @@ export default function AdminPage() {
         <p>Private owner dashboard</p>
         <section style={panelStyle} aria-labelledby="live-orders-queue">
           <h2 id="live-orders-queue">Live Sales &amp; Production Queue</h2>
-          <p>Customers can personalize configured merchandise and pay through Stripe. Paid orders are saved for <strong>manual Printify fulfillment</strong>—payment alone does not send an item into production.</p>
+          <p>Customers personalize and approve their designs, then pay through Stripe. Verified paid orders are saved securely. Eligible new orders can move to Printify automatically; any artwork, address, payment or supplier-cost problem stays on hold for owner review.</p>
           <button type="button" style={buttonStyle}
             disabled={ordersLoading}
             onClick={() => {
