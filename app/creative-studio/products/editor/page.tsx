@@ -6,7 +6,6 @@ import Link from "next/link";
 import { supplierPhotoForOption } from "../supplierPhoto";
 import SupplierPhotoDisplay from "../SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "../photoForSelectedProduct";
-import ProductSelectionOverlay from "../ProductSelectionOverlay";
 import PrintifyShirtPreview from "../PrintifyShirtPreview";
 
 import { productPhotoGalleries } from "../productPhotoGalleries";
@@ -271,7 +270,7 @@ export default function UniversalPage() {
                      <SupplierPhotoDisplay photo={supplierPhoto}
                        alt={product.name+" — "+product.option+" — "+referenceNote}
                        imageZoom={1}/>
-                     <ProductSelectionOverlay name={product.name} option={product.option}/>
+
                    </>}
             </div>
             <div aria-live="polite">
