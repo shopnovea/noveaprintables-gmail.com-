@@ -595,6 +595,25 @@ export default function MousePadPage() {
     }
   }
 
+  useEffect(() => {
+    function pasteArtwork(e: ClipboardEvent) {
+      if (checkoutLock.current || saveLock.current || importing) return;
+      const target = e.target;
+      if (target instanceof HTMLElement &&
+          target.closest('input, textarea, select, [contenteditable], [role="textbox"]')) return;
+      for (const item of Array.from(e.clipboardData?.items ?? [])) {
+        if (!/^image\/(png|jpeg|webp)$/.test(item.type)) continue;
+        const image = item.getAsFile();
+        if (!image) continue;
+        e.preventDefault();
+        void uploadArtwork(image);
+        return;
+      }
+    }
+    window.addEventListener("paste", pasteArtwork);
+    return () => window.removeEventListener("paste", pasteArtwork);
+  });
+
   function addText() {
     const id = nextId.current++;
 
@@ -1346,6 +1365,7 @@ export default function MousePadPage() {
             <summary>Upload Artwork or Photo</summary>
 
             <div className="tool-content">
+              <p className="note">Or copy an image, click outside any text box, and press Ctrl+V (Mac: ⌘V). The image becomes a movable, resizable artwork layer.</p>
               <input
                 ref={fileRef}
                 type="file"
