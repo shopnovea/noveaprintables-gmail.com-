@@ -82,10 +82,10 @@ function verifyApprovedOrder(
   order: ApprovedOrder,
   requiredStatus: string
 ) {
-  if (getFulfillmentMode() !== "manual") {
-    throw new Error(
-      "Manual fulfillment is not enabled."
-    );
+  // Owner controls remain manual-only; the authenticated cron uses these
+  // same strict supplier/print guards in automatic mode.
+  if (getFulfillmentMode() === "disabled") {
+    throw new Error("Fulfillment is disabled.");
   }
 
   if (
