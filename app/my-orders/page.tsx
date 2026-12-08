@@ -73,40 +73,31 @@ export default function MyOrders() {
 
     async function loadOrders() {
       try {
-        const { data, error } = await supabase
-          .from("orders")
-          .select(`
-            id,
-            product_name,
-            quantity,
-            item_price,
-            shipping_amount,
-            status,
-            printify_status,
-            printify_shipments,
-            shipped_at,
-            delivered_at,
-            tracking_synced_at,
-            tracking_number,
-            tracking_url,
-            shipping_carrier,
-            created_at,
-            stripe_session_id
-          `)
-          .eq("buyer_id", user!.id)
-          .eq("is_test", false)
-          .order("created_at", { ascending: false });
+        // Customer order history uses the authenticated server endpoint,
+        // avoiding direct browser access to the protected order ledger.
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session || session.user.id !== user!.id) {
+          throw new Error("Please sign in again.");
+        }
+
+        const response = await fetch("/api/my-orders", {
+          method: "GET",
+          headers: { Authorization: `Bearer ${session.access_token}` },
+          cache: "no-store",
+        });
+        const result = await response.json().catch(() => null);
 
         if (!active) return;
+        if (!response.ok || !Array.isArray(result?.orders)) {
+          throw new Error(result?.error || "Order history could not be loaded.");
+        }
 
-        if (error) throw error;
-
-        setOrders((data || []) as Order[]);
+        setOrders(result.orders as Order[]);
 
       } catch {
         if (active) {
           setError(
-            "Unable to load your orders. Please refresh the page and try again."
+            "We couldn’t load your orders. Please try again. If this continues, contact NOVÉA — you do not need to place another order."
           );
         }
       } finally {
@@ -364,7 +355,7 @@ export default function MyOrders() {
 
                 <button
                   className="primary"
-                  onClick={() => window.location.reload()}
+                  onClick={() => setRefreshAttempt(count => count + 1)}
                 >
                   Try Again
                 </button>
@@ -590,8 +581,14 @@ export default function MyOrders() {
         }
 
         .my-orders .brand {
-          font-size: 13px;
-          letter-spacing: 3px;
+          font-family: Georgia, "Times New Roman", serif;
+          font-weight: 600;
+          font-size: clamp(1.45rem, 3.6vw, 1.95rem);
+          line-height: 1.2;
+          letter-spacing: .035em;
+          color: #652C46;
+          margin: 0 auto 8px;
+          white-space: nowrap;
         }
 
         .my-orders h1 {
