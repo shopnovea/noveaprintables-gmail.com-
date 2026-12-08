@@ -265,7 +265,8 @@ export default function UniversalPage() {
                 ?<RealOrnamentPhoto title={product.name} option={product.option}/>
                 :isShirt
                   ?<PrintifyShirtPreview name={product.name} option={product.option}
-                      variantId={Number(product.id)} fallbackPhoto={reference}/>
+                      variantId={Number(product.id)} fallbackPhoto={reference}
+                       exactColorPhoto={supplierPhoto.kind==="exact"}/>
                   :<>
                      <SupplierPhotoDisplay photo={supplierPhoto}
                        alt={product.name+" — "+product.option+" — "+referenceNote}
@@ -2244,7 +2245,8 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
                     ?<RealOrnamentPhoto title={product.name} option={product.option}/>
                     :shirtPhoto
                       ?<PrintifyShirtPreview name={product.name} option={product.option}
-                          variantId={product.id} fallbackPhoto={finalProductPhoto.url}/>
+                          variantId={product.id} fallbackPhoto={finalProductPhoto.url}
+                          exactColorPhoto={finalProductPhoto.kind==="exact"}/>
                       :<SupplierPhotoDisplay photo={finalProductPhoto}
                           alt={product.name+" — "+product.option+
                             " — genuine Printify supplier photo"}/>}
