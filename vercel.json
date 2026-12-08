@@ -6,7 +6,7 @@
     },
     {
       "path": "/api/cron/auto-fulfill",
-      "schedule": "*/5 * * * *"
+      "schedule": "*/15 * * * *"
     }
   ]
 }
