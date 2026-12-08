@@ -3,6 +3,7 @@
 
 import { useState, useEffect } from "react";
 import { supabase } from "../../lib/supabase";
+import { OWNER_SELECTED_SCREENSHOT_PRODUCTS } from "../../lib/owner-selected-screenshot-products";
 
 type Health = {
   connected: boolean;
@@ -1576,10 +1577,43 @@ export default function AdminPage() {
 
         <section style={panelStyle}>
           <h2>Printify Product Catalog</h2>
+          <details style={{border:"1px solid #cab0be",borderRadius:12,
+            padding:16,marginBottom:16,background:"#FFF9FC"}}>
+            <summary style={{cursor:"pointer",fontWeight:700,fontSize:18,color:"#652C46"}}>
+              All 26 products selected in screenshots — master review list
+            </summary>
+            <p style={{fontSize:14,lineHeight:1.5}}>
+              These are all 26 different product tiles selected in your screenshots,
+              including 9 totes, 4 sticker styles, 2 magnets, 1 bottle opener,
+              6 gift-wrap products, and 4 phone accessories.
+              Some already have a NOVÉA listing or an equivalent preview.
+              The separate 13-product supplier audit below covers only newly
+              added puzzles, stickers, and totes — not this complete list.
+              Listed here does not mean approved for checkout.
+            </p>
+            {Array.from(new Set(OWNER_SELECTED_SCREENSHOT_PRODUCTS.map(p=>p.category)))
+              .map(group=><div key={group} style={{marginBottom:12}}>
+                <h4 style={{margin:"12px 0 6px",color:"#652C46"}}>{group}</h4>
+                <ul style={{paddingLeft:23,margin:0}}>
+                  {OWNER_SELECTED_SCREENSHOT_PRODUCTS.filter(p=>p.category===group)
+                    .map(p=><li key={p.title} style={{fontSize:14,marginBottom:5}}>
+                      <strong>{p.title}</strong>{" "}
+                      <span style={{color:"#625660"}}>
+                        {p.status==="already-in-catalog"?"— already in catalog":
+                         p.status==="preview-match"?"— equivalent preview; confirm supplier SKU":
+                         p.status==="existing-title-check-blueprint"?"— similar catalog title; confirm specific maker":
+                         p.status==="possible-alternative-needs-check"?"— check differences from existing option":
+                         p.status==="hold-uk-shipping"?"— supplier ships from UK; hold for US-only policy":
+                         "— awaiting supplier and retail review"}
+                      </span>
+                    </li>)}
+                </ul>
+              </div>)}
+          </details>
           <div style={{background:"#F0F6FB",border:"1px solid #A9C6DB",
             borderRadius:12,padding:16,marginBottom:18}}>
             <h3 style={{marginTop:0,color:"#345B75"}}>
-              Approve new puzzles, stickers and totes
+              Supplier audit for 13 additional puzzles, stickers and totes
             </h3>
             <p>Start with a live, read-only check of all 13 new styles.
               This verifies available printing options and basic U.S. shipping.
