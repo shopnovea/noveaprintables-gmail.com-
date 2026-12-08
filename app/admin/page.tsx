@@ -1117,7 +1117,7 @@ export default function AdminPage() {
   }
 
   async function authorizeProduction(order: Order) {
-    if (syncing || authorizing || creating || transferring || approving || ordersLoading || order.is_test || !order.canAuthorizeProduction || fulfillmentMode !== "manual") return;
+    if (syncing || authorizing || creating || transferring || approving || ordersLoading || order.is_test || !order.canAuthorizeProduction || fulfillmentMode === "disabled") return;
     if (!window.confirm("FINAL AUTHORIZATION: Have you reviewed the actual artwork, shipping address and total manufacturing and shipping cost in Printify? Continuing requests production and may charge your Printify payment method. This cannot be safely undone. Proceed?")) return;
     setAuthorizing(order.id);
     setProductionMessage(null);
@@ -1142,7 +1142,7 @@ export default function AdminPage() {
   }
 
   async function createOrder(order: Order) {
-    if (syncing || authorizing || creating || transferring || approving || ordersLoading || order.is_test || !order.canCreatePrintifyOrder || fulfillmentMode !== "manual") return;
+    if (syncing || authorizing || creating || transferring || approving || ordersLoading || order.is_test || !order.canCreatePrintifyOrder || fulfillmentMode === "disabled") return;
     if (!window.confirm("Create this live order in Printify? Customer artwork and shipping details will be sent to Printify. Proceed only if manual order submission is enabled in Printify. This action does not explicitly request production.")) return;
     setCreating(order.id);
     setCreationMessage(null);
@@ -1875,7 +1875,7 @@ export default function AdminPage() {
                     <strong>Printify Order Creation</strong>
                     <div>Status: {order.fulfillment_status === "created" ? "Created — review in Printify" : order.fulfillment_status === "processing" ? "Creation in progress — review if interrupted" : order.fulfillment_status === "review_required" ? "Manual review required" : order.fulfillment_status || "not_submitted"}</div>
                     {order.fulfillment_error && <p role="alert" style={{ color: "#A33" }}>{order.fulfillment_error}</p>}
-                    {order.excludedFromProduction ? <p>Owner verification purchase — Printify order creation permanently disabled.</p> : order.is_test ? <p>Test order — Printify order creation disabled.</p> : order.printify_order_id ? <p>Printify order already recorded. Review its status before production.</p> : fulfillmentMode !== "manual" ? <p>Manual fulfillment is not enabled.</p> : order.canCreatePrintifyOrder ? (
+                    {order.excludedFromProduction ? <p>Owner verification purchase — Printify order creation permanently disabled.</p> : order.is_test ? <p>Test order — Printify order creation disabled.</p> : order.printify_order_id ? <p>Printify order already recorded. Review its status before production.</p> : fulfillmentMode === "disabled" ? <p>Fulfillment is disabled.</p> : order.canCreatePrintifyOrder ? (
                       <button style={buttonStyle} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading} onClick={() => createOrder(order)}>{creating === order.id ? "Creating order..." : "Create Printify Order"}</button>
                     ) : <p>Order creation is not currently available.</p>}
                     {creationMessage?.orderId === order.id && <p role="status" style={{ color: creationMessage.error ? "#A33" : "#426747" }}>{creationMessage.message}</p>}
@@ -1936,7 +1936,7 @@ export default function AdminPage() {
                       <p role="alert" style={{ color: "#A33" }}>Manual review required if interrupted. Check Stripe and Printify before taking further action. Do not submit again.</p>
                     ) : order.production_authorized_at || order.fulfillment_submitted_at ? (
                       <p style={{ color: "#426747" }}>Production authorization recorded. Check Printify for current manufacturing status.</p>
-                    ) : fulfillmentMode !== "manual" ? <p>Manual fulfillment is not enabled.</p> : order.canAuthorizeProduction && verified && typeof order.maxFulfillmentCostCents === "number" && order.printify_total_cost_cents! <= order.maxFulfillmentCostCents ? (
+                    ) : fulfillmentMode === "disabled" ? <p>Fulfillment is disabled.</p> : order.canAuthorizeProduction && verified && typeof order.maxFulfillmentCostCents === "number" && order.printify_total_cost_cents! <= order.maxFulfillmentCostCents ? (
                       <div>
                         <p>Review print-ready artwork, shipping details and actual manufacturing and shipping costs in Printify first. Authorization may charge your payment method.</p>
                         <button style={{ ...buttonStyle, background: "#EEE5D8" }} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading || previewLoading !== null} onClick={() => authorizeProduction(order)}>{authorizing === order.id ? "Authorizing..." : "Authorize Production"}</button>
