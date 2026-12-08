@@ -8,6 +8,7 @@ import ProductSelectionOverlay from "./ProductSelectionOverlay";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
 import { SPECIALTY_CATALOG } from "../../../lib/specialty-catalog";
 import { SELECTED_NEW_ARRIVALS } from "../../../lib/selected-new-arrivals";
+import { PRODUCT_EXPANSION_PREVIEWS } from "../../../lib/product-expansion-previews";
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
 import {customerProductName} from "../../../lib/customer-product-name";
@@ -20,7 +21,8 @@ type Product = {category:string;title:string;images:string[];description:string;
 const specialtyProducts: Product[] = [...SPECIALTY_CATALOG];
 // Newly owner-selected styles are visible for browsing only. No approved exact
 // Printify variants, USA origin checks or retail prices exist for these yet.
-const reviewProducts: Product[] = SELECTED_NEW_ARRIVALS.map(item => ({
+const reviewProducts: Product[] = [
+  ...SELECTED_NEW_ARRIVALS.map(item => ({
   category: item.category,
   title: item.title,
   images: item.sourceImage ? [item.sourceImage] : [],
@@ -29,7 +31,13 @@ const reviewProducts: Product[] = SELECTED_NEW_ARRIVALS.map(item => ({
   blueprintId: item.blueprintId ?? undefined,
   brand: item.brand,
   pendingReview: true,
-}));
+})),
+  ...PRODUCT_EXPANSION_PREVIEWS.map(item => ({
+    category: item.category, title: item.title, images: item.images,
+    description: item.description, options: [], blueprintId: item.blueprintId,
+    brand: item.brand, pendingReview: true,
+  })),
+];
 
 const products: Product[] = [
   {
@@ -1376,6 +1384,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  const matchedPhoto=photoForSelectedProduct(p.title,option,images,p.options);
  const isWooden=p.title==="Wooden Ornaments";
  const isShirt=p.category==="T-Shirts";
+ const thumbnailGallery=["Puzzles","Stickers","Tote Bags"].includes(p.category);
  // Wooden ornaments are always pictured one at a time. The supplier's
  // six-shape montage must never appear as a full photo of the product sold.
  const photo=browsedPhoto?.option===option&&!isWooden?browsedPhoto.index:matchedPhoto.index;
@@ -1472,7 +1481,14 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
          <ProductSelectionOverlay name={p.title} option={option}/>
        </>}
  </div>
- {images.length>1 && !isWooden && !isShirt && !(p.category==="Ornaments" && (matchedPhoto.kind==="exact"||matchedPhoto.kind==="cropped")) &&
+ {thumbnailGallery&&images.length>1&&<div className="novea-photo-thumbnails" aria-label={"More photos of "+p.title}>
+   {images.slice(0,9).map((src,i)=><button key={src} type="button"
+     aria-pressed={photo===i} aria-label={"Show product photo "+(i+1)}
+     onClick={()=>setBrowsedPhoto({option,index:i})}>
+     <img src={src} alt={p.title+" supplier photo "+(i+1)} loading="lazy"/>
+   </button>)}
+ </div>}
+ {images.length>1 && !thumbnailGallery && !isWooden && !isShirt && !(p.category==="Ornaments" && (matchedPhoto.kind==="exact"||matchedPhoto.kind==="cropped")) &&
    p.title!=="Porcelain Square Magnet" && <div style={{display:"flex",justifyContent:"center",gap:12,alignItems:"center",minHeight:32}}>
    <button type="button" aria-label="Previous product photo" onClick={()=>setBrowsedPhoto({option,index:(photo+images.length-1)%images.length})}>‹</button>
    <span style={{fontSize:13}}>Photo {photo+1} of {images.length}</span>
@@ -1607,7 +1623,8 @@ function FeaturedGiftCard({product}:{product:Product}) {
  */
 function NewArrivalProductCard({product:p}:{product:Product}) {
   const [photoFailed,setPhotoFailed]=useState(false);
-  const photo=p.images[0];
+  const [photoIndex,setPhotoIndex]=useState(0);
+  const photo=p.images[photoIndex]||p.images[0];
   return <article className="novea-specialty-card novea-equal-card">
     <div className="novea-specialty-image">
       {photo&&!photoFailed
@@ -1617,14 +1634,20 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
           Supplier photograph being checked
         </p>}
     </div>
+    {p.images.length>1&&<div className="novea-photo-thumbnails" aria-label={"Supplier photos of "+p.title}>
+      {p.images.slice(0,7).map((src,i)=><button type="button" key={src}
+        aria-pressed={photoIndex===i} aria-label={"Show supplier photo "+(i+1)}
+        onClick={()=>{setPhotoIndex(i);setPhotoFailed(false)}}>
+        <img src={src} alt={p.title+" supplier photo "+(i+1)} loading="lazy"/>
+      </button>)}
+    </div>}
     <h3>{p.title}</h3>
     <p style={{fontSize:13,color:"#795b68",fontWeight:600}}>{p.brand}</p>
     <details className="novea-product-details">
       <summary>Product details <span aria-hidden="true">⌄</span></summary>
       <div className="novea-product-details-panel">
         <p>{p.description}</p>
-        <p>Actual colors, sizes and phone models depend on the selected manufacturer.
-          The photo is a supplier example and may not depict the final selection.</p>
+        <p>Photos are genuine supplier examples, not previews of finished personalized artwork. Specific sizes, colors and options require supplier verification.</p>
       </div>
     </details>
     <div className="novea-specialty-bottom">
@@ -1786,7 +1809,7 @@ export default function KeepsakeProducts() {
  const filteredProducts=category==="All"
    ?sortedProducts
    :sortedProducts.filter(p=>storefrontCategory(p)===category);
- const perPage=category==="Ornaments"||category==="Mouse Pads"?COLLECTION_PER_PAGE:PRODUCTS_PER_PAGE;
+ const perPage=["Ornaments","Mouse Pads","Puzzles","Stickers","Tote Bags"].includes(category)?COLLECTION_PER_PAGE:PRODUCTS_PER_PAGE;
  const totalPages=Math.max(1,Math.ceil(filteredProducts.length/perPage));
  const currentPage=Math.min(Math.max(1,page),totalPages);
  const first=(currentPage-1)*perPage;
@@ -1964,6 +1987,12 @@ export default function KeepsakeProducts() {
       .novea-note{font-size:13px;line-height:1.55;color:#604f55}
       .novea-footer{text-align:center;border-top:1px solid #e8dac6;padding:22px;font-size:14px}
       .novea-footer a{color:#652c46}
+      .novea-photo-thumbnails{display:flex;align-items:center;gap:8px;max-width:100%;overflow-x:auto;scrollbar-width:thin;padding:6px 2px 10px}
+      .novea-photo-thumbnails button{flex:0 0 57px;width:57px;height:57px;border:2px solid #dfd0d8;background:#fff;border-radius:8px;padding:4px;cursor:pointer}
+      .novea-photo-thumbnails button[aria-pressed="true"]{border-color:#652c46;box-shadow:0 0 0 1px #652c46}
+      .novea-photo-thumbnails img{display:block;width:100%;height:100%;object-fit:contain}
+      .novea-photo-thumbnails button:focus-visible{outline:3px solid #652c46;outline-offset:2px}
+      @media(max-width:580px){.novea-photo-thumbnails button{flex-basis:52px;width:52px;height:52px}}
       @media(max-width:950px){.novea-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.novea-product-slot{grid-column:auto!important}}
       @media(max-width:580px){.novea-product-slot>article{height:auto!important;min-height:600px;max-height:none}.novea-product-grid{grid-template-columns:minmax(0,1fr)}.novea-product-slot{grid-column:auto!important}.novea-hero{padding:25px 14px}.novea-instructions{flex-direction:column;align-items:center}.novea-budget{padding:17px}}
    `}</style>
