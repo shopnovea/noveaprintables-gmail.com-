@@ -1688,7 +1688,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
       {realSupplierMatch.kind==="exact"
         ?" photograph matched to the chosen option."
         :" example may depict another color, finish or option."}
-    </p>
+    </p>}
     <details className="novea-product-details">
       <summary>Product details <span aria-hidden="true">⌄</span></summary>
       <div className="novea-product-details-panel">
