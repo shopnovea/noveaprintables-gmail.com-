@@ -9,6 +9,7 @@ import {
   getFulfillmentMode,
   getKeepsakeProduct,
 } from "./keepsake-config";
+import {requireUSPrintifyProvider} from "./us-supplier-only";
 
 type ProductRequest = {
   orderId: string;
@@ -58,6 +59,9 @@ export async function createPersonalizedProduct(
   }
 
   const product=getKeepsakeProduct(request.productType);
+  // Reconfirm the supplier is U.S.-based before creating a Printify
+  // product for fulfillment, even if checkout verified it earlier.
+  await requireUSPrintifyProvider(product.providerId);
 
   if (!request.artworkId?.trim()) {
     throw new Error("Approved artwork is required.");

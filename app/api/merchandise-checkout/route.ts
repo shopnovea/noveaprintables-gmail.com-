@@ -17,6 +17,7 @@ import { getFulfillmentMode, getKeepsakeMode, getKeepsakeStripeKey } from "../..
 import { includedUSShippingTiers } from "../../../lib/merch-shipping-included";
 import { roundMerchTotalTo99 } from "../../../lib/merch-pricing";
 import {specialtySaleSku,specialtySaleSkus} from "../../../lib/specialty-sale";
+import {requireUSPrintifyProvider} from "../../../lib/us-supplier-only";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -92,6 +93,9 @@ export async function POST(request: Request) {
       }
     }
     if (!sku) return json({ error: "This merchandise variant is not approved for sale." }, 409);
+    // Never take a payment for a supplier with a foreign or unknown location.
+    try { await requireUSPrintifyProvider(sku.providerId); }
+    catch { return json({error:"Only U.S. suppliers are permitted for NOVÉA orders."},409); }
     if (body.shippingMethod !== sku.shippingMethod)
       return json({ error: "Shipping choice does not match the approved product." }, 409);
     if (!uuid.test(body.artworkId ?? "") || !hashPattern.test(body.artworkHash ?? ""))

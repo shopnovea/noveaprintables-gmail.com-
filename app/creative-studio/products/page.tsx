@@ -1298,12 +1298,15 @@ const pricedPreviewTitles=new Set<string>([
   ...FINAL_SIX_OPTIONS.map(v=>v.title),
 ]);
 const approvedSpecialtyTitles=new Set<string>(SPECIALTY_SALE_OPTIONS.map(v=>v.title));
+// Only U.S.-address wrapping-paper suppliers belong in the storefront.
+const excludedNonUSWrapTitles = new Set(["Gift Wrapping Paper Rolls, 1pc"]);
 const publishedProducts = products
   .filter(p=>!unmatchedSupplierTitles.has(p.title))
   .concat(
     specialtyProducts.filter(p=>approvedSpecialtyTitles.has(p.title)),
     reviewProducts.filter(p=>pricedPreviewTitles.has(p.title))
-  );
+  )
+  .filter(p=>!excludedNonUSWrapTitles.has(p.title));
 const categories = Array.from(new Set(publishedProducts.map(p=>p.category))).sort();
 /** Already-approved styles, made visible individually instead of hidden in dropdowns. */
 const featuredGiftTitles = [

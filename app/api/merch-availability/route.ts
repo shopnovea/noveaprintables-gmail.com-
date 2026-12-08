@@ -12,6 +12,7 @@ import {nextScreen11Sku,nextScreen11Skus} from "../../../lib/next-screen-11-sale
 import {verifyNextScreen11Sku} from "../../../lib/next-screen-11-verification";
 import {finalSixSku,finalSixSkus} from "../../../lib/final-six-sale";
 import {verifyFinalSixSku} from "../../../lib/final-six-verification";
+import {requireUSPrintifyProvider} from "../../../lib/us-supplier-only";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -60,6 +61,7 @@ export async function GET(request: Request) {
     return unavailable();
   }
   try {
+    await requireUSPrintifyProvider(extra?.providerId ?? matches[0].providerId);
     const db = createClient(url, service, {
       auth: { persistSession: false, autoRefreshToken: false }
     });
