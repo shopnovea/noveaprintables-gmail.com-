@@ -162,10 +162,74 @@ function wrapText(
 // supplier variant ID; these are never changed or inferred from list order.
 const editorOptionCollator = new Intl.Collator("en-US",{numeric:true,sensitivity:"base"});
 const editorApparelSizes = ["XS","S","M","L","XL","2XL","3XL","4XL","5XL","6XL"];
+// Keep the editor consistent with the small, purchasable assortment shown
+// in the product catalog. No new SKU IDs, supplier photos or prices are invented.
 const hiddenUntilSupplierVerified = new Set([
   "MDF Square Coaster",
+  "Coaster",
   "Ceramic Ornaments, 1-Side Print",
+  "Ceramic Ornament, 1-Pack",
+  "Gift Wrapping Paper Rolls, 1pc",
+  "Heart Keychain",
+  "Round Stainless Steel Keychain",
+  "Square Keychain",
+  "Aluminum Ornaments, 1pc",
+  "Pewter Snowflake Photo Ornament",
+  "Crystal Glass Ornament",
+  "Custom Shaped Ornament",
+  "LED Gaming Mouse Pad",
 ]);
+// Specific fixed variant IDs already registered in NOVÉA's approved catalog.
+// Preserve the underlying supplier variant identity and print dimensions.
+const featuredEditorVariantIds: Record<string, readonly string[]> = {
+  "Glass Ornaments": ["103042","102659","102660"],
+  "Wooden Ornaments": ["72961","72963","72965","72964"],
+  "Puzzle": ["87919","87920","87921","87922"],
+  "Kiss-Cut Stickers": ["45748","45750","45752","45754"],
+  "Cotton Canvas Tote": ["242375","242377","242378","242376"],
+  "Die-Cut Magnet": ["76774","76775","76776"],
+  "Custom Shape Magnet": ["109684","109686","109687"],
+};
+const curatedSpecialtyIds=new Set<string>();
+for(const row of SPECIALTY_SALE_OPTIONS) {
+  if(curatedSpecialtyIds.has(String(row.variantId)))continue;
+  const rows=SPECIALTY_SALE_OPTIONS.filter(v=>v.title===row.title);
+  const keep=row.title==="Engraved Leatherette Ornament"
+    ?["Round","Oval","Tree"].flatMap(shape=>{
+      const found=rows.find(v=>v.option.startsWith(shape+" / ")&&/Black/i.test(v.option))
+        ??rows.find(v=>v.option.startsWith(shape+" / "));
+      return found?[found]:[];
+    })
+    :row.title==="Double-Sided Metal Ornaments"
+      ?[...rows.filter(v=>!v.option.includes("White Gift Packaging")).slice(0,3),
+         ...rows.filter(v=>v.option.includes("White Gift Packaging")).slice(0,1)]
+      :rows.slice(0,4);
+  for(const chosen of keep)curatedSpecialtyIds.add(String(chosen.variantId));
+}
+const basicEditorOptionCap=new Map<string,Set<string>>();
+for(const option of catalog){
+  if(!basicEditorOptionCap.has(option.name))basicEditorOptionCap.set(option.name,new Set());
+  const listed=basicEditorOptionCap.get(option.name)!;
+  if(listed.size<4)listed.add(option.id);
+}
+function offeredInEditor(p:typeof catalog[number]):boolean{
+  if(hiddenUntilSupplierVerified.has(p.name))return false;
+  if(/crew neck|v-neck/i.test(p.name)){
+    const [size,color]=p.option.split(" / ");
+    return ["S","M","L","XL"].includes(size)&&
+      ["Black","White","Navy","Red"].includes(color)&&
+      displayPrices[p.id]!==undefined;
+  }
+  const chosen=featuredEditorVariantIds[p.name];
+  if(chosen)return chosen.includes(p.id);
+  if(SPECIALTY_SALE_OPTIONS.some(v=>String(v.variantId)===p.id))
+    return curatedSpecialtyIds.has(p.id);
+  if(p.name==="Gift Wrap Papers"||p.name==="Wrapping Papers"||p.name==="Ribbon")
+    return true;
+  // Do not expose unpriced legacy options as selectable merchandise.
+  if(displayPrices[p.id]===undefined)return false;
+  return basicEditorOptionCap.get(p.name)?.has(p.id)===true;
+}
 
 function editorCategory(name:string):string {
   if(/gift|wrapping|wrap papers|ribbon/i.test(name)) return "Gift Wrap & Packaging";
@@ -200,7 +264,7 @@ export default function UniversalPage() {
   useEffect(()=>{
     const sync=()=>{
       const id=new URLSearchParams(window.location.search).get("variant");
-      setVariant(id && catalog.some(p=>p.id===id && !hiddenUntilSupplierVerified.has(p.name))?id:null);
+      setVariant(id && catalog.some(p=>p.id===id && offeredInEditor(p))?id:null);
       setReady(true);
     };
     sync();
@@ -208,10 +272,8 @@ export default function UniversalPage() {
     return ()=>window.removeEventListener("popstate",sync);
   },[]);
   const product=catalog.find(p=>p.id===variant);
-  // Keep legacy exact-circle links working, but do not offer the redundant
-  // high-shipping ceramic Circle in the normal editor product selector.
-  const availableProducts=catalog.filter(p=>!hiddenUntilSupplierVerified.has(p.name) &&
-    p.name!=="Ceramic Ornament, 1-Pack");
+  // The editor displays the same small U.S.-eligible assortment as the shop.
+  const availableProducts=catalog.filter(offeredInEditor);
   if(!ready)return <p style={{textAlign:"center"}}>Loading selected product…</p>;
   if(!product)return <div style={{padding:30,textAlign:"center"}}>
      <h2>Select a product</h2><p>Choose a product from our organized collection to start designing.</p>
@@ -343,41 +405,11 @@ const shirtPhotos: Record<string,string> = {
 };
 const approximateFabricColors: Record<string,string> = {"Sand": "#d5c3a5", "White": "#ffffff", "Black": "#222222", "Natural": "#e8dfc9", "Navy": "#28354e", "Red": "#b92d36", "Royal": "#3156a2", "Sport Grey": "#b7b7b7", "Ash": "#dedede", "Charcoal": "#55565a", "Light Blue": "#a8c9e5", "Light Pink": "#efc6d1", "Soft Cream": "#f0e4ca", "Forest Green": "#344d3b", "Maroon": "#70323e", "Military Green": "#646b49", "Athletic Heather": "#b5b5b5", "Dark Grey": "#555555", "Solid Black Blend": "#222222", "Aqua": "#36a9bd", "Army": "#575d42", "Asphalt": "#505457", "Autumn": "#b45b36", "Azalea": "#e76b9c", "Baby Blue": "#b6d8ed", "Berry": "#a83e72", "Black Heather": "#393939", "Brown": "#654838", "Cardinal": "#932d40", "Cardinal Red": "#9b253b", "Carolina Blue": "#83add5", "Charity Pink": "#ed81b1", "Coral Silk": "#f58283", "Dark Chocolate": "#49332c", "Dark Grey Heather": "#55565a", "Dark Heather": "#55585b", "Deep Heather": "#777779", "Forest": "#304d3c", "Gold": "#f3b923", "Graphite Heather": "#66686b", "Heather Aqua": "#68b9c0", "Heather Clay": "#b98570", "Heather Columbia Blue": "#83b4d4", "Heather Green": "#719b75", "Heather Ice Blue": "#b8d6e0", "Heather Kelly": "#55a16d", "Heather Mauve": "#b58b94", "Heather Mint": "#a6d9c3", "Heather Navy": "#414f68", "Heather Olive": "#83866b", "Heather Peach": "#edb39e", "Heather Red": "#c45e63", "Heather Team Purple": "#806b9d", "Heather True Royal": "#5378b6", "Heliconia": "#d52d83", "Ice Grey": "#d5d5d3", "Irish Green": "#24994e", "Kelly": "#249b56", "Kiwi": "#9dc34d", "Leaf": "#648c43", "Olive": "#77794b", "Orange": "#ed792b", "Pink": "#ec8cb5", "Purple": "#67448b", "Sapphire": "#168ac0", "Silver": "#c4c6c8", "Soft Pink": "#f4cbd6", "Steel Blue": "#63869d", "Team Purple": "#573e82", "Tropical Blue": "#008cb4", "True Royal": "#315ab1", "Turf Green": "#438849", "Turquoise": "#32b9c1", "Yellow": "#f5d34b", "Yellow Haze": "#f4e7a0"};
 function fabricColor(option:string) { return approximateFabricColors[option.split(" / ").pop() || ""]; }
-function ShirtPreview({name, option, artwork, ratio}:{name:string;option:string;artwork:string;ratio:number}) {
-  const tint = fabricColor(option);
-  return <div style={{maxWidth:520,margin:"auto"}}>
-    {tint ? <div style={{position:"relative",width:"100%",aspectRatio:"1 / 1"}}>
-      <svg viewBox="0 0 300 300" style={{width:"100%",height:"100%"}} role="img" aria-label={`${name} approximate fabric color`}>
-        <path d={/v-neck/i.test(name) ? "M105 28 L45 48 L10 105 L65 137 L80 108 L80 280 H220 V108 L235 137 L290 105 L255 48 L195 28 L150 80 Z" : "M105 28 L45 48 L10 105 L65 137 L80 108 L80 280 H220 V108 L235 137 L290 105 L255 48 L195 28 Q150 85 105 28 Z"} fill={tint} stroke="#888" strokeWidth="1.5"/>
-      </svg>
-      <img src={artwork} alt="Your artwork on shirt" style={{position:"absolute",left:"50%",top:"55%",width:"40%",maxHeight:"65%",aspectRatio:ratio,objectFit:"contain",transform:"translate(-50%,-50%)",pointerEvents:"none"}}/>
-    </div> : <img src={artwork} alt="Your artwork only; fabric color unavailable" style={{width:"100%",maxHeight:300,objectFit:"contain"}}/>}
-    <p className="note">{tint ? "Illustrative shirt preview with approximate fabric color." : "Fabric color preview unavailable for this option."} Selected option: {option}. Actual print placement and color may vary.</p>
-  </div>;
-}
 function toteColors(option:string) {
   const colors: Record<string,string> = {"Deep Black":"#252525","Deep Red":"#a62b35","River Blue Navy":"#29384c","Storm Grey":"#77797c","True Royal":"#315ab1","Black":"#252525","Navy":"#28354e","Natural":"#e8dfc9"};
   const parts=option.split(/\s*\/\s*/);
   const found=parts.filter(p=>colors[p]);
   return {body:colors[found[0]] || colors.Natural, handles:colors[found[1] || found[0]] || colors.Natural};
-}
-function TotePreview({name,option,artwork,ratio}:{name:string;option:string;artwork:string;ratio:number}) {
-  const medium = /medium/i.test(name), large = /large/i.test(name), panel = medium || large;
-  const {body,handles}=toteColors(option);
-  const left=medium?70:large?42:48, right=300-left, top=medium?120:105, bottom=medium?305:320;
-  const printWidth=panel?right-left-42:right-left-24;
-  const printHeight=Math.min(printWidth/ratio,panel?85:bottom-top-35);
-  const actualWidth=printHeight*ratio;
-  const printY=panel?top+30:top+18;
-  return <div style={{maxWidth:380,margin:"auto"}}>
-    <svg viewBox="0 0 300 340" style={{width:"100%",display:"block"}} role="img" aria-label="Illustrative tote bag with artwork">
-      <path d={`M${left+20} ${top+10} V75 C${left+20} 8 ${right-20} 8 ${right-20} 75 V${top+10}`} fill="none" stroke={handles} strokeWidth="12"/>
-      <path d={`M${left} ${top} H${right} L${right-5} ${bottom} H${left+5} Z`} fill={body} stroke="#888" strokeWidth="1.5"/>
-      {panel && <><path d={`M${left+5} ${bottom-30} H${right-5} V${bottom} H${left+5} Z`} fill={handles}/><path d={`M${left+20} ${top} V${bottom-20} M${right-20} ${top} V${bottom-20}`} stroke={handles} strokeWidth="12"/><path d={`M${left+27} ${top+25} H${right-27} V${top+25+printHeight+10} H${left+27} Z`} fill={body} stroke="#8b8273" strokeWidth="1"/><path d={`M${left+27} ${top+25} H${right-27}`} stroke={handles} strokeWidth="5"/></>}
-      <image href={artwork} x={(300-actualWidth)/2} y={printY} width={actualWidth} height={printHeight} preserveAspectRatio="none"/>
-    </svg>
-    <p className="note">Illustrative tote preview. Artwork follows the printable area; fabric and placement may differ in the finished item.</p>
-  </div>;
 }
 function ProductEditor({product,availableProducts,onSelectProduct}:{product:typeof catalog[number];availableProducts:typeof catalog;onSelectProduct:(id:string)=>void}) {
   const PRINT_WIDTH=product.width, PRINT_HEIGHT=product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;

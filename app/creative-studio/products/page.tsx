@@ -1407,7 +1407,7 @@ const compactShirtColors:Record<string,string[]> = {
 };
 const compactProductOptions:Record<string,string[]> = {
   "Glass Ornaments": [
-    "5 pcs / Round / One Size","10 pcs / Round / One Size","1 pc / Round / One Size",
+    "1 pc / Round / One Size","5 pcs / Round / One Size","10 pcs / Round / One Size",
   ],
   "Wooden Ornaments": [
     "Heart / One Size","Tree / One Size","Star / One Size","Bell / One Size",
