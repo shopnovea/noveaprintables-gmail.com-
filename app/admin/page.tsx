@@ -469,6 +469,61 @@ export default function AdminPage() {
       setCostPrepStatus("Some supplier costs need review: "+reason);
     }finally{setCostPrepRunning(false);}
   }
+  const [expansionActivationLoading,setExpansionActivationLoading]=useState(false);
+  const [expansionActivationStatus,setExpansionActivationStatus]=useState("");
+  const [expansionActivationReport,setExpansionActivationReport]=useState("");
+  async function activateExpansionProducts(){
+    if(expansionActivationLoading)return;
+    if(!window.confirm(
+      "Activate up to 11 new puzzles, stickers and tote styles for REAL customer"+
+      " purchases only when their supplier location is US-based and their"+
+      " exact Printify costs, sizes and US shipping all pass?"+
+      " Payments can be accepted on verified styles, but manufacturing"+
+      " remains MANUAL and requires separate approval."+
+      " No order or charge is created by this action."
+    ))return;
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session?.access_token){setExpansionActivationStatus("Sign in as NOVÉA owner.");return;}
+    setExpansionActivationLoading(true);
+    setExpansionActivationReport("");
+    const lines:string[]=[
+      "NOVÉA — NEW PRODUCT LIVE CHECKOUT ACTIVATION",
+      "U.S.-supplier origin and exact SKU checked. No payments or production.",""
+    ];
+    try{
+      for(let offset=0;offset<11;offset+=2){
+        const response=await fetch("/api/admin/activate-expansion-products",{
+          method:"POST",headers:{"Content-Type":"application/json",
+            Authorization:"Bearer "+session.access_token},
+          body:JSON.stringify({confirmed:"activate_exact_verified_us_styles",
+            expectedStyles:11,offset}),cache:"no-store"
+        });
+        const info=await response.json();
+        if(!response.ok)throw new Error(info.error||"Unable to verify expansion products.");
+        if(!Array.isArray(info.results)||info.processed!==info.results.length)
+          throw new Error("Incomplete supplier activation response.");
+        for(const row of info.results as Array<{
+          title:string;status:string;reason?:string;allVariants?:number
+        }>){
+          lines.push(row.title+" — "+row.status.toUpperCase());
+          if(row.reason)lines.push("  "+row.reason);
+          if(row.allVariants)lines.push("  Registered "+row.allVariants+" exact SKU choices");
+        }
+        setExpansionActivationStatus("Reviewed "+Math.min(offset+2,11)+" of 11 products.");
+        setExpansionActivationReport(lines.join("\n"));
+      }
+      lines.push("Verify live product options in the shop before promoting.",
+        "Paid customer orders remain MANUAL FULFILLMENT. No supplier orders or charges created.");
+      setExpansionActivationReport(lines.join("\n"));
+      setExpansionActivationStatus("Activation review complete. See ACTIVE/HOLD results.");
+    }catch(error){
+      const reason=error instanceof Error?error.message:"Activation interrupted";
+      lines.push("STOPPED — "+reason,
+        "Earlier verified batches may already be active; retry is safe.");
+      setExpansionActivationReport(lines.join("\n"));
+      setExpansionActivationStatus("Activation needs attention: "+reason);
+    }finally{setExpansionActivationLoading(false);}
+  }
   const [pricingLoading,setPricingLoading]=useState(false);
   const [pricingStatus,setPricingStatus]=useState("");
   const [pricingReport,setPricingReport]=useState("");
@@ -1886,6 +1941,40 @@ export default function AdminPage() {
               <button type="button" style={{...buttonStyle,marginTop:8}}
                 onClick={()=>navigator.clipboard?.writeText(pricingReport)}>
                 Copy Cost & Pricing Report
+              </button>
+            </>}
+          </div>
+          <div style={{padding:16,border:"1px solid #B7D3C5",
+            background:"#F8FCFA",borderRadius:12,margin:"16px 0"}}>
+            <h3 style={{margin:"0 0 8px",color:"#356657"}}>
+              Step 4 — Activate newly verified U.S.-supplier products
+            </h3>
+            <p style={{fontSize:14}}>
+              The exact-cost puzzles, stickers and tote options now have
+              customer artwork, pricing, checkout and paid-order recording
+              connections. Only suppliers verified at a U.S. location,
+              with current production costs and U.S. delivery prices within
+              their allowance, become available to order. The other
+              styles stay unavailable. This action creates no payments or
+              Printify production orders. Fulfillment stays manual.
+            </p>
+            <button style={buttonStyle} type="button"
+              onClick={activateExpansionProducts}
+              disabled={expansionActivationLoading}>
+              {expansionActivationLoading?
+                "Verifying and activating U.S. products...":
+                "Make 11 Verified Products Available to Order"}
+            </button>
+            {expansionActivationStatus&&<p role="status">{expansionActivationStatus}</p>}
+            {expansionActivationReport&&<>
+              <textarea aria-label="U.S. product activation results"
+                readOnly value={expansionActivationReport} rows={16}
+                style={{display:"block",width:"100%",boxSizing:"border-box",
+                  padding:12,marginTop:9,fontFamily:"monospace",
+                  border:"1px solid #BAD0C3",borderRadius:8}}/>
+              <button type="button" style={{...buttonStyle,marginTop:8}}
+                onClick={()=>navigator.clipboard?.writeText(expansionActivationReport)}>
+                Copy New Product Activation Report
               </button>
             </>}
           </div>
