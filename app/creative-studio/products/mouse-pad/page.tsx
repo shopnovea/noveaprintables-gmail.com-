@@ -136,6 +136,11 @@ export default function MousePadPage() {
   const hasArtwork = objects.some(obj => obj.type === "photo" ? !!obj.src : !!obj.text?.trim());
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [livePreview, setLivePreview] = useState<string | null>(null);
+  const [livePreviewError, setLivePreviewError] = useState(false);
+  useEffect(() => () => {
+    if (livePreview) URL.revokeObjectURL(livePreview);
+  }, [livePreview]);
   const [message, setMessage] = useState("");
   const [testingCheckout, setTestingCheckout] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
@@ -801,11 +806,11 @@ export default function MousePadPage() {
     });
   }
 
-  async function generatePrintArtwork(): Promise<Blob> {
+  async function generatePrintArtwork(previewScale = 1): Promise<Blob> {
     const canvas = document.createElement("canvas");
 
-    canvas.width = PRINT_WIDTH;
-    canvas.height = PRINT_HEIGHT;
+    canvas.width = Math.round(PRINT_WIDTH * previewScale);
+    canvas.height = Math.round(PRINT_HEIGHT * previewScale);
 
     const ctx = canvas.getContext("2d");
 
@@ -813,6 +818,7 @@ export default function MousePadPage() {
       throw new Error("Unable to create print artwork.");
     }
 
+    ctx.scale(previewScale, previewScale);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
 
@@ -939,6 +945,28 @@ export default function MousePadPage() {
       }, "image/png");
     });
   }
+
+  // An independent, lightweight product preview: never changes the full-resolution
+  // print artwork or the customer's editable design.
+  useEffect(() => {
+    let cancelled = false;
+    if (!hasArtwork) {
+      setLivePreview(null);
+      setLivePreviewError(false);
+      return;
+    }
+    const timer = window.setTimeout(async () => {
+      try {
+        const previewBlob = await generatePrintArtwork(620 / PRINT_WIDTH);
+        if (cancelled) return;
+        setLivePreview(URL.createObjectURL(previewBlob));
+        setLivePreviewError(false);
+      } catch {
+        if (!cancelled) setLivePreviewError(true);
+      }
+    }, 280);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [objects, background, hasArtwork]);
 
   // A single confirmation click also prepares the full-resolution print file.
   // Checkout still requires an approved blob matching the unchanged design.
@@ -1336,6 +1364,21 @@ export default function MousePadPage() {
 
         <section className="controls">
           <h2>Customize Your Mouse Pad</h2>
+          <section className="live-mouse-preview" aria-label="Live mouse pad product preview">
+            <h3>Live Mouse Pad Preview</h3>
+            <p className="note">Your design on the finished mouse-pad shape. Updates automatically as you edit.</p>
+            <div className="live-mouse-preview-scene">
+              <div className="live-mouse-preview-pad">
+                {livePreview ? (
+                  <img src={livePreview} alt="Live preview of your design on a rectangular mouse pad" />
+                ) : (
+                  <span>{hasArtwork ? "Preparing your preview..." : "Add a photo or design to preview your mouse pad."}</span>
+                )}
+              </div>
+            </div>
+            {livePreviewError && <p className="error" role="status">Preview could not update. Your original design is still in the editor.</p>}
+            <p className="note">Digital product illustration. Actual material and printed colors may vary.</p>
+          </section>
 
           <details open>
             <summary>Choose from My Designs</summary>
@@ -1762,6 +1805,39 @@ export default function MousePadPage() {
           text-align: center;
         }
 
+        .live-mouse-preview {
+          padding: 14px;
+          margin: 0 0 20px;
+          border: 1px solid #e5ded5;
+          border-radius: 12px;
+          background: #fffdf9;
+          text-align: center;
+        }
+        .live-mouse-preview h3 { margin: 0; color: #652c46; font-size: 18px; }
+        .live-mouse-preview .note { margin: 8px 0; }
+        .live-mouse-preview-scene {
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          padding: 20px 12px 26px;
+          background: linear-gradient(145deg, #f7f3ec, #e8ddd0);
+          border-radius: 10px;
+          min-height: 210px;
+        }
+        .live-mouse-preview-pad {
+          width: min(100%, 285px);
+          aspect-ratio: 2925 / 2502;
+          background: #fff;
+          border-radius: 14px;
+          border: 3px solid #353334;
+          box-shadow: 0 5px 0 #28292a, 0 13px 20px #0000002b;
+          overflow: hidden;
+          display: grid;
+          place-items: center;
+          box-sizing: border-box;
+        }
+        .live-mouse-preview-pad img { width: 100%; height: 100%; object-fit: fill; display: block; }
+        .live-mouse-preview-pad span { padding: 18px; color: #776b70; font-size: 14px; }
         .preview-toolbar {
           display: flex;
           justify-content: center;
