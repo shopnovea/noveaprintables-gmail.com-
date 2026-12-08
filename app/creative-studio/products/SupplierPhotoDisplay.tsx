@@ -35,7 +35,9 @@ export default function SupplierPhotoDisplay({
     }}>
       <div style={{
         position:"relative",height:"100%",maxWidth:"100%",
-        aspectRatio:"2 / 3",overflow:"hidden",borderRadius:7,
+        // Each cell of the 3-by-2 genuine supplier collage is square.
+        // A portrait cell stretched/cropped the actual selected item.
+        aspectRatio:"1 / 1",overflow:"hidden",borderRadius:7,
       }}>
         <img src={photo.url} alt={alt} loading="lazy"
           style={{
@@ -61,8 +63,9 @@ export default function SupplierPhotoDisplay({
         display:"block",width:"100%",height:"100%",maxWidth:"100%",
         maxHeight:"100%",minHeight:0,minWidth:0,flex:"0 1 auto",
         objectFit:"contain",objectPosition:"center",boxSizing:"border-box",
-        transform:imageZoom > 1 ? `scale(${Math.min(imageZoom,1.5)})` : undefined,
-        transformOrigin:"center",
+        // Never enlarge a supplier photo beyond its fitted bounds: even a
+        // small zoom cuts off the actual product on narrow mobile cards.
+        transform:undefined,
       }}/>
   </div>;
 }
