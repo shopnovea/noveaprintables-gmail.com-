@@ -403,6 +403,91 @@ export default function AdminPage() {
       setMasterAuditStatus(error instanceof Error?error.message:"Supplier lookup unavailable.");
     }finally{setMasterAuditLoading(false);}
   }
+  const [lastSixLoading,setLastSixLoading]=useState(false);
+  const [lastSixStatus,setLastSixStatus]=useState("");
+  const [lastSixReport,setLastSixReport]=useState("");
+  async function reviewLastSixCosts(){
+    if(lastSixLoading)return;
+    if(!window.confirm(
+      "Prepare SIX additional gifts and phone accessories for REAL supplier "+
+      "cost review? This may create hidden, unpublished Printify DO NOT PRINT "+
+      "records with $199.99 INTERNAL placeholder prices, solely to retrieve "+
+      "exact production costs. No customer checkout, payment, publishing or "+
+      "manufacturing will occur. Exact U.S. supplier rates and print areas "+
+      "will be checked again. Continue?"
+    ))return;
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session?.access_token){
+      setLastSixStatus("Sign in to your NOVÉA owner account first.");
+      return;
+    }
+    setLastSixLoading(true);
+    setLastSixReport("");
+    const lines:string[]=[
+      "NOVÉA — FINAL SIX SUPPLIER COST REVIEW",
+      "Gifts and phone accessories; hidden DO NOT PRINT cost records only.",
+      "No purchases, payments, product activation or manufacturing.",
+      "Provider U.S. address does not independently prove factory origin.",""
+    ];
+    try{
+      for(let offset=0;offset<6;offset+=2){
+        const response=await fetch("/api/admin/prepare-last-six-costs",{
+          method:"POST",headers:{
+            Authorization:"Bearer "+session.access_token,
+            "Content-Type":"application/json"
+          },cache:"no-store",body:JSON.stringify({
+            confirmed:"prepare_six_hidden_cost_records_only",
+            expectedCount:6,offset
+          })
+        });
+        const result=await response.json();
+        if(!response.ok||result.hiddenInternalRecordsOnly!==true||
+           !Array.isArray(result.results)||result.processed!==result.results.length)
+          throw new Error(result.error||"The supplier response needs review.");
+        for(const item of result.results as Array<{
+          title:string;status:string;providerName?:string;providerId?:number;
+          reason?:string;variants?:Array<{variantId:number;option:string;
+            productionCostCents:number|null;basicUSShippingCents:number;
+            proposedRetailCents:number|null;modeledContributionCents:number|null;
+            printAreas?:Array<{position?:string;width?:number;height?:number}>}>
+        }>){
+          lines.push(item.title+" — "+item.status);
+          if(item.reason)lines.push("  "+item.reason);
+          if(item.providerId)
+            lines.push("  Fixed supplier: "+(item.providerName??"Printify")+" #"+item.providerId);
+          for(const v of item.variants??[]){
+            lines.push("  SKU "+v.variantId+" — "+v.option);
+            lines.push("    Actual production cost "+(v.productionCostCents===null?"HOLD":
+              "$"+(v.productionCostCents/100).toFixed(2))+
+              " | U.S. shipping $"+(v.basicUSShippingCents/100).toFixed(2));
+            lines.push("    Tentative shipping-included retail "+
+              (v.proposedRetailCents===null?"HOLD":
+               "$"+(v.proposedRetailCents/100).toFixed(2))+
+              " | modeled contribution "+
+              (v.modeledContributionCents===null?"HOLD":
+               "$"+(v.modeledContributionCents/100).toFixed(2)));
+            for(const p of v.printAreas??[])
+              lines.push("    Print area "+p.position+" — "+p.width+" x "+p.height);
+          }
+          lines.push("");
+        }
+        setLastSixStatus("Checked "+Math.min(offset+2,6)+" of 6 products.");
+        setLastSixReport(lines.join("\n"));
+      }
+      lines.push("NO ITEMS ACTIVATED. Exact costs and US shipping checked.",
+        "Approve final pricing and editor/checkout before customer sales.",
+        "UK-only wrapping rolls, exact AS Colour tote, and Choice-only eco tote remain on hold.");
+      setLastSixReport(lines.join("\n"));
+      setLastSixStatus("Supplier cost review complete. See PRICE/HOLD results.");
+    }catch(error){
+      const reason=error instanceof Error?error.message:
+        "Supplier verification interrupted.";
+      lines.push("STOPPED — "+reason,
+        "Earlier hidden cost records may already exist; the action is safe to repeat.");
+      setLastSixReport(lines.join("\n"));
+      setLastSixStatus("Supplier review stopped: "+reason);
+    }finally{setLastSixLoading(false);}
+  }
   const [next11Loading,setNext11Loading]=useState(false);
   const [next11Status,setNext11Status]=useState("");
   const [next11Report,setNext11Report]=useState("");
@@ -2012,6 +2097,40 @@ export default function AdminPage() {
               <button type="button" style={{...buttonStyle,marginTop:8}}
                 onClick={()=>navigator.clipboard?.writeText(masterAuditReport)}>
                 Copy 26-Product Report
+              </button>
+            </>}
+          </div>
+          <div style={{padding:16,background:"#F6FAFF",
+            border:"1px solid #B7CCDE",borderRadius:12,marginBottom:18}}>
+            <h3 style={{margin:"0 0 10px",color:"#385A76"}}>
+              Last 6 products — gift bags, ribbon and phone accessories
+            </h3>
+            <p style={{fontSize:14}}>
+              I rechecked the live Printify catalog and found a fixed
+              U.S.-address provider, current printable options and exact
+              U.S. shipping for six remaining screenshot products.
+              This step collects their actual wholesale production costs
+              in hidden DO NOT PRINT templates and proposes affordable
+              shipping-inclusive .99 retail prices. No product is activated
+              or manufactured by this step. The AS Colour Cotton Tote,
+              UK-sourced gift-wrapping rolls and Choice-only Eco Tote
+              remain blocked from checkout.
+            </p>
+            <button type="button" style={buttonStyle}
+              onClick={reviewLastSixCosts} disabled={lastSixLoading}>
+              {lastSixLoading?"Checking Six Supplier Costs...":
+                "Prepare 6 Remaining Products — No Purchases"}
+            </button>
+            {lastSixStatus&&<p role="status">{lastSixStatus}</p>}
+            {lastSixReport&&<>
+              <textarea readOnly aria-label="Final six supplier costs and prices"
+                rows={18} value={lastSixReport}
+                style={{display:"block",width:"100%",boxSizing:"border-box",
+                  marginTop:10,padding:12,fontFamily:"monospace",fontSize:13,
+                  border:"1px solid #B7CCDE",borderRadius:8}}/>
+              <button type="button" style={{...buttonStyle,marginTop:8}}
+                onClick={()=>navigator.clipboard?.writeText(lastSixReport)}>
+                Copy Six Product Supplier Costs
               </button>
             </>}
           </div>
