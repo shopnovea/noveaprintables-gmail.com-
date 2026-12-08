@@ -9,6 +9,7 @@ import PrintifyShirtPreview from "./PrintifyShirtPreview";
 import { SPECIALTY_CATALOG } from "../../../lib/specialty-catalog";
 import { SELECTED_NEW_ARRIVALS } from "../../../lib/selected-new-arrivals";
 import { PRODUCT_EXPANSION_PREVIEWS } from "../../../lib/product-expansion-previews";
+import { EXTRA_OWNER_PREVIEWS } from "../../../lib/extra-owner-product-previews";
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
 import {customerProductName} from "../../../lib/customer-product-name";
@@ -36,6 +37,11 @@ const reviewProducts: Product[] = [
     category: item.category, title: item.title, images: item.images,
     description: item.description, options: [], blueprintId: item.blueprintId,
     brand: item.brand, pendingReview: true,
+  })),
+  ...EXTRA_OWNER_PREVIEWS.map(item => ({
+    category:item.category,title:item.title,images:item.images,
+    description:item.description,options:[],blueprintId:item.blueprintId,
+    brand:item.brand,pendingReview:true,
   })),
 ];
 
@@ -1791,7 +1797,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
 // internal category (which selects shirt-only size, color and print tools).
 const storefrontCategory = (product:Product) =>
   product.category === "T-Shirts" ? "Clothing" : product.category;
-const categorySequence = ["Baby & Kids","Clothing","Coasters","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags"];
+const categorySequence = ["Accessories","Baby & Kids","Clothing","Coasters","Gift Wrap & Packaging","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags"];
 const PRODUCTS_PER_PAGE = 6;
 const COLLECTION_PER_PAGE = 18;
 

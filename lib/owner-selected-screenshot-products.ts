@@ -79,7 +79,7 @@ export const OWNER_SELECTED_SCREENSHOT_PRODUCTS:ReadonlyArray<OwnerSelectedScree
     "category": "Tote Bags",
     "title": "Cotton Canvas Tote Bag",
     "brand": "Liberty Bags OAD113",
-    "blueprintId": null,
+    "blueprintId": 1313,
     "existingCatalogTitle": "Cotton Canvas Tote Bag",
     "status": "existing-title-check-blueprint"
   },
@@ -95,15 +95,15 @@ export const OWNER_SELECTED_SCREENSHOT_PRODUCTS:ReadonlyArray<OwnerSelectedScree
     "category": "Stickers",
     "title": "Square Stickers",
     "brand": "Generic brand",
-    "blueprintId": null,
+    "blueprintId": 384,
     "existingCatalogTitle": "Square Vinyl Stickers",
-    "status": "possible-alternative-needs-check"
+    "status": "preview-match"
   },
   {
     "category": "Stickers",
     "title": "Kiss-Cut Stickers",
     "brand": "Generic brand",
-    "blueprintId": null,
+    "blueprintId": 400,
     "existingCatalogTitle": "Kiss-Cut Stickers",
     "status": "already-in-catalog"
   },
@@ -127,7 +127,7 @@ export const OWNER_SELECTED_SCREENSHOT_PRODUCTS:ReadonlyArray<OwnerSelectedScree
     "category": "Magnets",
     "title": "Car Magnets",
     "brand": "Generic brand",
-    "blueprintId": null,
+    "blueprintId": 1464,
     "existingCatalogTitle": null,
     "status": "not-yet-listed"
   },
@@ -135,7 +135,7 @@ export const OWNER_SELECTED_SCREENSHOT_PRODUCTS:ReadonlyArray<OwnerSelectedScree
     "category": "Magnets",
     "title": "Magnets",
     "brand": "Generic brand",
-    "blueprintId": null,
+    "blueprintId": 428,
     "existingCatalogTitle": "Magnets",
     "status": "already-in-catalog"
   },
@@ -143,7 +143,7 @@ export const OWNER_SELECTED_SCREENSHOT_PRODUCTS:ReadonlyArray<OwnerSelectedScree
     "category": "Accessories",
     "title": "Bottle Opener",
     "brand": "Generic brand",
-    "blueprintId": null,
+    "blueprintId": 649,
     "existingCatalogTitle": null,
     "status": "not-yet-listed"
   },
@@ -159,7 +159,7 @@ export const OWNER_SELECTED_SCREENSHOT_PRODUCTS:ReadonlyArray<OwnerSelectedScree
     "category": "Gift Wrap & Packaging",
     "title": "Gift Wrapping Paper Rolls, 1pc",
     "brand": "Generic brand",
-    "blueprintId": null,
+    "blueprintId": 845,
     "existingCatalogTitle": null,
     "status": "not-yet-listed"
   },
@@ -167,7 +167,7 @@ export const OWNER_SELECTED_SCREENSHOT_PRODUCTS:ReadonlyArray<OwnerSelectedScree
     "category": "Gift Wrap & Packaging",
     "title": "Wrapping Papers",
     "brand": "Generic brand",
-    "blueprintId": null,
+    "blueprintId": 1367,
     "existingCatalogTitle": null,
     "status": "not-yet-listed"
   },
@@ -175,7 +175,7 @@ export const OWNER_SELECTED_SCREENSHOT_PRODUCTS:ReadonlyArray<OwnerSelectedScree
     "category": "Gift Wrap & Packaging",
     "title": "Paper Gift Bag",
     "brand": "Generic brand",
-    "blueprintId": null,
+    "blueprintId": 2729,
     "existingCatalogTitle": null,
     "status": "not-yet-listed"
   },
@@ -191,7 +191,7 @@ export const OWNER_SELECTED_SCREENSHOT_PRODUCTS:ReadonlyArray<OwnerSelectedScree
     "category": "Gift Wrap & Packaging",
     "title": "Gift Wrapping Paper Sheets, 1pc",
     "brand": "Generic brand",
-    "blueprintId": null,
+    "blueprintId": 848,
     "existingCatalogTitle": null,
     "status": "hold-uk-shipping"
   },
@@ -215,15 +215,15 @@ export const OWNER_SELECTED_SCREENSHOT_PRODUCTS:ReadonlyArray<OwnerSelectedScree
     "category": "Phone Cases & Accessories",
     "title": "Phone Grip",
     "brand": "Generic brand",
-    "blueprintId": null,
+    "blueprintId": 10672,
     "existingCatalogTitle": "Phone Click-On Grip",
-    "status": "possible-alternative-needs-check"
+    "status": "not-yet-listed"
   },
   {
     "category": "Phone Cases & Accessories",
     "title": "ClickIt Phone Stand",
     "brand": "Generic brand",
-    "blueprintId": null,
+    "blueprintId": 1606,
     "existingCatalogTitle": null,
     "status": "not-yet-listed"
   }
