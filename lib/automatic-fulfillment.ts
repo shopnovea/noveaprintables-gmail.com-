@@ -13,7 +13,8 @@ import { createPrintifyOrder, verifyPrintifyOrderCost, authorizePrintifyProducti
 // automatic order. Do not delete the associated Stripe/accounting history.
 const BLOCKED_ORDER = "d3d33981-90c9-4ac9-bd07-908f1b8bad5a";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// Use a broad server-side Supabase client type: this worker validates every row\n// explicitly before any external side effect.\ntype DB = any;
+// Use a broad server-side Supabase client type: runtime validations guard all external side effects.
+type DB = any;
 type Order = Record<string, any>;
 type Shipping = Record<string, any>;
 type Progress = { orderId: string; result: string };
