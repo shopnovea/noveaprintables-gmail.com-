@@ -83,8 +83,10 @@ async function candidateQuote(p:ShopProduct,blueprintId:number){
  ]);
  // Provider location is a return address, not a promise of country of manufacture.
  const returnCountry=provider.location?.country??null;
- if(returnCountry!=="US")return {providerId,providerName:provider.title,
-   returnCountry,status:"HOLD — US return address not confirmed"};
+ const originVerified=returnCountry==="US";
+ // Return-country unknown does NOT invalidate actual shop cost and US delivery
+ // rates. Show tentative price proposals but never approve checkout until
+ // US manufacturing is independently verified.
  const variants=Array.isArray(variantsResponse)?variantsResponse:
    Array.isArray(variantsResponse.variants)?variantsResponse.variants:[];
  const offered=new Set((methods.data??[]).map(m=>m.attributes?.name));
@@ -128,9 +130,11 @@ async function candidateQuote(p:ShopProduct,blueprintId:number){
  }
  rows.sort((a,b)=>a.proposedRetailCents-b.proposedRetailCents||a.variantId-b.variantId);
  return {providerId,providerName:provider.title??"Verified provider",
-   returnCountry,pricedVariants:rows.length,
-   samples:rows.slice(0,5),
-   status:rows.length?"RETAIL PROPOSALS ONLY — not approved for checkout":
+   returnCountry,usReturnAddressVerified:originVerified,
+   pricedVariants:rows.length,samples:rows.slice(0,5),
+   status:rows.length?(originVerified?
+     "RETAIL PROPOSALS ONLY — US manufacturing not independently verified":
+     "PROVISIONAL .99 PRICES — US return address and manufacturing still unverified"):
      "HOLD — no exact cost, print area and US shipping match"};
 }
 export async function GET(request:Request){
@@ -149,7 +153,8 @@ export async function GET(request:Request){
  const items=PRODUCT_EXPANSION_PREVIEWS.slice(offset,offset+2);
  const results=[];
  for(const item of items){
-   const hidden=known.filter(p=>p.blueprint_id===item.blueprintId);
+   const hidden=known.filter(p=>p.blueprint_id===item.blueprintId&&
+     p.title?.startsWith("NOVÉA INTERNAL EXPANSION DO NOT PRINT — "+item.title+" — "));
    const costs=[];
    for(const product of hidden.slice(0,3)){
      try{costs.push(await candidateQuote(product,item.blueprintId));}

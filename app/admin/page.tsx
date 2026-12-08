@@ -403,6 +403,72 @@ export default function AdminPage() {
       setMasterAuditStatus(error instanceof Error?error.message:"Supplier lookup unavailable.");
     }finally{setMasterAuditLoading(false);}
   }
+  const [costPrepRunning,setCostPrepRunning]=useState(false);
+  const [costPrepStatus,setCostPrepStatus]=useState("");
+  const [costPrepReport,setCostPrepReport]=useState("");
+  async function prepareExpansionCosts(){
+    if(costPrepRunning)return;
+    const allowed=window.confirm(
+      "To retrieve exact Printify manufacturing costs, create up to 12 "+
+      "HIDDEN internal cost-only product records with large DO NOT PRINT "+
+      "placeholder artwork? These are not public and do not create "+
+      "customer purchases, production or charges. "+
+      "No checkout prices will be approved. Continue?"
+    );
+    if(!allowed)return;
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session?.access_token){
+      setCostPrepStatus("Please sign in to your NOVÉA owner account.");
+      return;
+    }
+    setCostPrepRunning(true);
+    setCostPrepReport("");
+    const lines:string[]=["NOVÉA — VERIFIED SUPPLIER COST PREPARATION",
+      "Owner-approved hidden INTERNAL DO NOT PRINT records only; NO purchases.",""];
+    try{
+      for(let offset=0;offset<13;offset+=2){
+        const response=await fetch("/api/admin/prepare-expansion-cost-records",{
+          method:"POST",headers:{
+            Authorization:"Bearer "+session.access_token,
+            "Content-Type":"application/json"
+          },body:JSON.stringify({
+            offset,confirmed:"create_hidden_cost_records_only"
+          }),cache:"no-store"
+        });
+        const data=await response.json();
+        if(!response.ok)throw new Error(data.error||"Supplier cost lookup failed.");
+        if(data.hiddenPrintifyRecordsOnly!==true||
+          !Array.isArray(data.results)||data.results.length===0)
+          throw new Error("Supplier record confirmation is incomplete.");
+        for(const result of data.results as Array<{
+          title:string;status:string;reason?:string;providerId?:number;
+          costs?:Array<{variantId:number;costCents:number|null}>
+        }>){
+          lines.push(result.title+" — "+result.status);
+          if(result.reason)lines.push("  "+result.reason);
+          if(result.providerId)lines.push("  Fixed supplier ID "+result.providerId);
+          for(const cost of result.costs??[])
+            lines.push("  Variant "+cost.variantId+" — cost "+
+              (cost.costCents===null?"unavailable":
+                "$"+(cost.costCents/100).toFixed(2)));
+          lines.push("");
+        }
+        setCostPrepStatus("Reviewed "+Math.min(offset+2,13)+" of 13 products.");
+        setCostPrepReport(lines.join("\n"));
+      }
+      lines.push("No checkout activation, orders, production, or customer payments.",
+        "Now run the .99 price review using the recorded supplier costs.");
+      setCostPrepReport(lines.join("\n"));
+      setCostPrepStatus("Internal cost records reviewed. Proceed to .99 pricing.");
+    }catch(error){
+      const reason=error instanceof Error?error.message:"Supplier cost review interrupted.";
+      lines.push("COST PREPARATION INTERRUPTED: "+reason,
+        "Earlier batches may have saved hidden records. Re-running is idempotent;",
+        "do not create a customer order to verify production costs.");
+      setCostPrepReport(lines.join("\n"));
+      setCostPrepStatus("Some supplier costs need review: "+reason);
+    }finally{setCostPrepRunning(false);}
+  }
   const [pricingLoading,setPricingLoading]=useState(false);
   const [pricingStatus,setPricingStatus]=useState("");
   const [pricingReport,setPricingReport]=useState("");
@@ -1762,10 +1828,44 @@ export default function AdminPage() {
               </button>
             </>}
           </div>
+          <div style={{padding:15,border:"1px solid #CDB3C1",background:"#FFF7FA",
+            borderRadius:12,margin:"16px 0"}}>
+            <h3 style={{color:"#652C46",margin:"0 0 8px"}}>
+              Step 2 — Prepare actual supplier cost records (no purchases)
+            </h3>
+            <p style={{fontSize:14}}>
+              Printify does not supply exact shop production costs for these
+              selected styles until cost-bearing product records exist.
+              With your explicit confirmation, NOVÉA can create hidden,
+              internal, unpublished Printify products using a conspicuous
+              DO NOT PRINT placeholder design and an internal $199.99
+              non-retail price. No customer checkout, production or charges.
+              Styles without a fixed supplier or US-shippable variants
+              stay blocked. These hidden records are not listings.
+            </p>
+            <button type="button" style={buttonStyle}
+              onClick={prepareExpansionCosts} disabled={costPrepRunning||pricingLoading}>
+              {costPrepRunning?"Preparing internal supplier cost records...":
+                "Prepare 13 Supplier Cost Records — No Purchases"}
+            </button>
+            {costPrepStatus&&<p role="status" style={{fontSize:14}}>
+              {costPrepStatus}</p>}
+            {costPrepReport&&<>
+              <textarea aria-label="Hidden supplier cost record results"
+                readOnly value={costPrepReport} rows={15}
+                style={{width:"100%",boxSizing:"border-box",padding:12,
+                  borderRadius:8,border:"1px solid #CCB7C1",
+                  fontFamily:"monospace",marginTop:10}}/>
+              <button type="button" style={{...buttonStyle,marginTop:8}}
+                onClick={()=>navigator.clipboard?.writeText(costPrepReport)}>
+                Copy Supplier Cost Records Report
+              </button>
+            </>}
+          </div>
           <div style={{padding:15,border:"1px solid #A9C6DB",background:"#F6F9FC",
             borderRadius:12,margin:"16px 0"}}>
             <h3 style={{color:"#345B75",margin:"0 0 8px"}}>
-              Step 2 — Check exact costs and affordable .99 prices
+              Step 3 — Check exact costs and affordable .99 prices
             </h3>
             <p style={{fontSize:14}}>Search existing, unpublished Printify supplier
               records for actual production costs. Only matching U.S.-shipping

@@ -42,7 +42,7 @@ async function authorized(request:Request){
  return !error&&!!user?.email_confirmed_at&&user.email?.trim().toLowerCase()===email;
 }
 async function get<T>(path:string):Promise<T>{
- if(!/^\/v[12]\/(catalog|shops|uploads)\//.test(path)||path.includes(".."))
+ if(!/^\/v[12]\/(?:catalog\/|shops\/|uploads(?:\/|\.))/.test(path)||path.includes(".."))
    throw new Error("Unsupported Printify review path");
  const {token}=getPrintifyConfig();
  const response=await fetch("https://api.printify.com"+path,{
@@ -146,6 +146,7 @@ export async function POST(request:Request){
    const current=await existing(shopId);
    const styles=PRODUCT_EXPANSION_PREVIEWS.slice(offset,offset+2);
    const results=[];
+   let imgId:string|null=null;
    for(const item of styles){
      const ids=PREFERRED[item.blueprintId]??[];
      if(ids.length===0){
@@ -183,7 +184,8 @@ export async function POST(request:Request){
              costCents:saved.variants?.find(x=>x.id===v.id)?.cost??null}))});
          continue;
        }
-       const imageId=await placeholder();
+       if(!imgId)imgId=await placeholder();
+       const imageId=imgId;
        const position=variants[0].position;
        const decorationMethod=variants[0].decorationMethod;
        const place:{position:string;images:Array<{id:string;x:number;y:number;
