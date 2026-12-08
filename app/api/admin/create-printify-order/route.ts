@@ -75,7 +75,7 @@ export async function POST(request: Request) {
       }, 403);
     }
 
-    if (getFulfillmentMode() !== "manual") {
+    if (getFulfillmentMode() === "disabled") {
       return reply({
         error: "Manual fulfillment is not enabled.",
       }, 403);
