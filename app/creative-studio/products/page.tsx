@@ -1299,7 +1299,20 @@ const pricedPreviewTitles=new Set<string>([
 ]);
 const approvedSpecialtyTitles=new Set<string>(SPECIALTY_SALE_OPTIONS.map(v=>v.title));
 // Only U.S.-address wrapping-paper suppliers belong in the storefront.
-const excludedNonUSWrapTitles = new Set(["Gift Wrapping Paper Rolls, 1pc"]);
+// These exact product styles did not pass current U.S.-supplier/checkout
+// availability checks. Keep their definitions for supplier re-selection, but
+// do not display unavailable styles as items ready for customization.
+const excludedNonUSWrapTitles = new Set([
+  "Gift Wrapping Paper Rolls, 1pc",
+  "Heart Keychain",
+  "Round Stainless Steel Keychain",
+  "Square Keychain",
+  "Aluminum Ornaments, 1pc",
+  "Pewter Snowflake Photo Ornament",
+  "Crystal Glass Ornament",
+  "Custom Shaped Ornament",
+  "LED Gaming Mouse Pad",
+]);
 const publishedProducts = products
   .filter(p=>!unmatchedSupplierTitles.has(p.title))
   .concat(
@@ -1381,6 +1394,78 @@ function compareProductOptions(p:Product,a:string,b:string):number {
 function initialProductOption(p:Product):string {
   return [...p.options].sort((a,b)=>compareProductOptions(p,a,b))[0]??"";
 }
+
+// Compact owner-approved storefront assortment. Keep original p.options and
+// variantIds indexing unchanged: they are the exact supplier SKU identity.
+// These color/size combinations are present in the existing approved catalog.
+// Checkout still verifies the live U.S. provider, SKU, costs and shipping.
+const compactShirtColors:Record<string,string[]> = {
+  "Classic Crew Neck": ["Black","White","Navy","Red"],
+  "Premium Crew Neck": ["Black","White","Navy","Red"],
+  "Premium V-Neck": ["Black","White","Navy","Red"],
+  "Classic Women's V-Neck": ["Black","White","Navy","Red"],
+};
+const compactProductOptions:Record<string,string[]> = {
+  "Glass Ornaments": [
+    "5 pcs / Round / One Size","10 pcs / Round / One Size","1 pc / Round / One Size",
+  ],
+  "Wooden Ornaments": [
+    "Heart / One Size","Tree / One Size","Star / One Size","Bell / One Size",
+  ],
+  "Puzzle (110, 252, 520, 1014-piece)": [
+    "110 pcs (Horizontal)","252 pcs (Horizontal)",
+    "520 pcs (Horizontal)","1014 pcs (Horizontal)",
+  ],
+  "Kiss-Cut Stickers": [
+    '2" × 2" / White','3" × 3" / White',
+    '4" × 4" / White','6" × 6" / White',
+  ],
+  "Cotton Canvas Tote": [
+    "One size / Deep Black","One size / Natural",
+    "One size / River Blue Navy","One size / Deep Red",
+  ],
+  "Die-Cut Magnet": [
+    '2" x 2" / Die-Cut / 1 pc','3" x 3" / Die-Cut / 1 pc',
+    '4" x 4" / Die-Cut / 1 pc',
+  ],
+  "Custom Shape Magnet": [
+    '2" × 3.5" / 1 pc','3" × 4" / 1 pc','4" × 6" / 1 pc',
+  ],
+};
+function compactOptions(p:Product):string[] {
+  if(p.category==="T-Shirts"){
+    const colors=compactShirtColors[p.title]??["Black","White","Navy","Red"];
+    const allowedSizes=new Set(["S","M","L","XL"]);
+    const shown=p.options.filter(option=>{
+      const [size,color]=option.split(" / ");
+      return allowedSizes.has(size)&&colors.includes(color);
+    });
+    return shown.length?shown:p.options.slice(0,4);
+  }
+  const preferred=compactProductOptions[p.title];
+  if(preferred){
+    const selected=preferred.filter(option=>p.options.includes(option));
+    if(selected.length)return selected;
+  }
+  return p.options.length<=4?p.options:
+    [...p.options].sort((a,b)=>compareProductOptions(p,a,b)).slice(0,4);
+}
+function compactSpecialtyOptions<T extends {option:string;variantId:number}>(title:string,rows:T[]):T[] {
+  if(title==="Engraved Leatherette Ornament"){
+    const selected=["Round","Oval","Tree"].flatMap(shape=>{
+      const option=rows.find(r=>r.option.startsWith(shape+" / ")&&/Black/i.test(r.option))
+        ??rows.find(r=>r.option.startsWith(shape+" / "));
+      return option?[option]:[];
+    });
+    if(selected.length)return selected;
+  }
+  if(title==="Double-Sided Metal Ornaments"){
+    const main=rows.filter(r=>!r.option.includes("White Gift Packaging")).slice(0,3);
+    const gift=rows.find(r=>r.option.includes("White Gift Packaging"));
+    return [...main,...(gift?[gift]:[])];
+  }
+  return rows.slice(0,4);
+}
 function VariantSelectors({product:p,option,onChange}:{product:Product;option:string;onChange:(v:string)=>void}) {
  const fields=optionFields(p,option);
  const keys=Object.keys(fields);
@@ -1397,12 +1482,11 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  // Show the unique oval from the second ceramic supplier; its circle
  // duplicates the four-shape ornament. Keep original SKU index intact.
  const isOvalCeramic=p.title==="Ceramic Ornament, 1-Pack";
+ const availableOptions=compactOptions(p);
  const displayOptions=isOvalCeramic
-   ? p.options.filter(o=>o.startsWith("Oval / "))
-   : p.options;
- const [option,setOption]=useState(()=>isOvalCeramic?
-   p.options.find(o=>o.startsWith("Oval / "))||initialProductOption(p):
-   initialProductOption(p));
+   ? availableOptions.filter(o=>o.startsWith("Oval / "))
+   : availableOptions;
+ const [option,setOption]=useState(()=>displayOptions[0]??initialProductOption(p));
  // Only reset the browsed photo when the customer changes the actual variant.
  const [browsedPhoto,setBrowsedPhoto]=useState<{option:string;index:number}|null>(null);
  const matchedPhoto=photoForSelectedProduct(p.title,option,images,p.options);
@@ -1557,7 +1641,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
            {[...displayOptions].sort((a,b)=>a.localeCompare(b,"en-US",{numeric:true}))
              .map(o=><option key={o} value={o}>{o}</option>)}
          </select>
-       :<VariantSelectors product={isOvalCeramic?{...p,options:displayOptions}:p}
+       :<VariantSelectors product={{...p,options:displayOptions}}
           option={option} onChange={v=>{setOption(v);setBrowsedPhoto(null);}} />}
    </div>
  </>}
@@ -1770,7 +1854,8 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
 
 function SpecialtyProductCard({product:p}:{product:Product}){
   const [photoFailed,setPhotoFailed]=useState(false);
-  const choices=SPECIALTY_SALE_OPTIONS.filter(v=>v.title===p.title);
+  const choices=compactSpecialtyOptions(
+    p.title,SPECIALTY_SALE_OPTIONS.filter(v=>v.title===p.title));
   const [selected,setSelected]=useState(choices[0]?.variantId??0);
   const [available,setAvailable]=useState(false);
   const [loading,setLoading]=useState(true);
