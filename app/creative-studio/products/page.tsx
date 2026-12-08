@@ -1499,7 +1499,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
      : <>
          <SupplierPhotoDisplay photo={displayPhoto}
            alt={p.title+" — "+option+" — "+photoInfo}
-           imageZoom={p.title==="Large Cotton Canvas Tote" ? 1.42 : 1}/>
+           imageZoom={1}/>
          <ProductSelectionOverlay name={p.title} option={option}/>
        </>}
  </div>
