@@ -1390,7 +1390,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  const matchedPhoto=photoForSelectedProduct(p.title,option,images,p.options);
  const isWooden=p.title==="Wooden Ornaments";
  const isShirt=p.category==="T-Shirts";
- const thumbnailGallery=["Puzzles","Stickers","Tote Bags"].includes(p.category);
+ const thumbnailGallery=["Puzzles","Stickers","Tote Bags","T-Shirts"].includes(p.category);
  // Wooden ornaments are always pictured one at a time. The supplier's
  // six-shape montage must never appear as a full photo of the product sold.
  const photo=browsedPhoto?.option===option&&!isWooden?browsedPhoto.index:matchedPhoto.index;
@@ -1487,7 +1487,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
          <ProductSelectionOverlay name={p.title} option={option}/>
        </>}
  </div>
- {thumbnailGallery&&images.length>1&&<div className="novea-photo-thumbnails" aria-label={"More photos of "+p.title}>
+ {thumbnailGallery&&images.length>1&&<div className="novea-photo-thumbnails" aria-label={"More supplier photos of "+p.title}>
    {images.slice(0,9).map((src,i)=><button key={src} type="button"
      aria-pressed={photo===i} aria-label={"Show product photo "+(i+1)}
      onClick={()=>setBrowsedPhoto({option,index:i})}>
@@ -1500,21 +1500,12 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
    <span style={{fontSize:13}}>Photo {photo+1} of {images.length}</span>
    <button type="button" aria-label="Next product photo" onClick={()=>setBrowsedPhoto({option,index:(photo+1)%images.length})}>›</button>
  </div>}
- {isShirt&&images.length>0&&<details style={{
-   fontSize:13,background:"#fcf7f1",border:"1px solid #e8dacd",borderRadius:9,
-   padding:"9px 11px",color:"#604f55"
- }}>
-   <summary style={{cursor:"pointer",color:"#652c46",fontWeight:700}}>
-     View more T-shirt photographs
-   </summary>
-   <div style={{display:"flex",gap:8,overflowX:"auto",padding:"12px 0 6px"}}>
-     {images.slice(0,8).map((src,i)=><img key={src} src={src}
-       loading="lazy" alt={p.title+" additional product photo "+(i+1)}
-       style={{width:110,height:110,objectFit:"contain",background:"white",
-         border:"1px solid #e8dacd",borderRadius:7,flexShrink:0}}/>)}
-   </div>
-   <p style={{margin:"4px 0 0"}}>Additional product photographs may show other colors or artwork. Your exact fabric color is shown in the selected option.</p>
- </details>}
+ {isShirt&&<p style={{fontSize:12,background:"#fcf7f1",color:"#604f55",
+    borderRadius:8,padding:"8px 10px",margin:0,lineHeight:1.45}}>
+    The main photo is the genuine Printify supplier apparel example.
+    The selected-color print-area view is available as a separate option.
+    The photographed model may wear a different color.
+  </p>}
  {stylePicker ? <div>{stylePicker}</div> : null}<h3 className="novea-card-title" style={{fontSize:19,lineHeight:1.3,margin:0}}>{isWooden?"Wooden Ornament — 1 Piece":isOvalCeramic?"Ceramic Oval Ornament — 1 Piece":p.title==="Porcelain Square Magnet"?"Porcelain Square Magnet — 2″ × 2″":p.category==="Stickers"?"Personalized Stickers":p.title==="Medium Cotton Canvas Tote"?"Tote Bag":p.title==="Large Cotton Canvas Tote"?"Large Tote Bag":p.title}</h3>
  <details className="novea-product-details">
    <summary>Product details <span aria-hidden="true">⌄</span></summary>
