@@ -37,6 +37,7 @@ type Order = {
   currency: string | null;
   status: string;
   is_test: boolean;
+  excludedFromProduction?: boolean;
   created_at: string;
   design_approved_at: string | null;
   fulfillment_status: string;
@@ -1191,7 +1192,7 @@ export default function AdminPage() {
   }
 
   async function approveOrder(order: Order) {
-    if (syncing || authorizing || creating || approving || order.is_test || preview?.orderId !== order.id) return;
+    if (syncing || authorizing || creating || approving || order.is_test || order.excludedFromProduction || preview?.orderId !== order.id) return;
     if (!window.confirm("Approve this reviewed artwork and shipping information for production? This records approval only and does not submit or charge the order.")) return;
     setApproving(order.id);
     setApprovalMessage(null);
@@ -1282,7 +1283,13 @@ export default function AdminPage() {
     }
   }
 
-  const visibleOrders = orders.filter((order) => {
+  // Keep the genuine Dec 5 live-payment verification in audit history, not
+  // the active sales queue. API supplies the exact exclusion flag and also
+  // disables supplier fulfillment eligibility for that record.
+  const verificationOrderCount = orders.filter(order => order.excludedFromProduction).length;
+  const visibleOrders = orders.filter(order => {
+    if (filter === "verification") return order.excludedFromProduction === true;
+    if (order.excludedFromProduction) return false;
     if (filter === "test") return order.is_test;
     if (filter === "live") return !order.is_test;
     return true;
@@ -1696,9 +1703,10 @@ export default function AdminPage() {
                 border: "1px solid #B9B9B9"
               }}
             >
-              <option value="all">All Orders</option>
-              <option value="live">Live Orders</option>
+              <option value="all">Active Orders</option>
+              <option value="live">Live Customer Orders</option>
               <option value="test">Test Orders</option>
+              <option value="verification">Owner Verification History</option>
             </select>
           </div>
 
@@ -1709,8 +1717,17 @@ export default function AdminPage() {
           {ordersLoaded && (
             <>
               <p>
-                Showing {visibleOrders.length} of {orders.length} loaded orders
+                Showing {visibleOrders.length} {filter === "verification" ? "owner verification" : "active"} orders
+                {verificationOrderCount > 0 && filter !== "verification" && (
+                  <> · {verificationOrderCount} historical verification purchase{verificationOrderCount === 1 ? "" : "s"} excluded from this queue</>
+                )}
               </p>
+              {verificationOrderCount > 0 && filter !== "verification" && (
+                <p style={{fontSize:14,color:"#6B5E62"}}>
+                  The December 5 owner verification payment remains in the accounting history,
+                  but is excluded from production. To view it, choose <strong>Owner Verification History</strong>.
+                </p>
+              )}
 
               {visibleOrders.length === 0 && (
                 <p>No orders found.</p>
@@ -1749,16 +1766,21 @@ export default function AdminPage() {
                       </strong>
 
                       <span style={{
-                        background: order.is_test
+                        background: order.excludedFromProduction || order.is_test
                           ? "#EEE5D8"
                           : "#E0E6D9",
                         padding: "4px 12px",
                         borderRadius: 20
                       }}>
-                        {order.is_test ? "TEST ORDER" : "LIVE ORDER"}
+                        {order.excludedFromProduction ? "OWNER VERIFICATION — NO PRODUCTION" : order.is_test ? "TEST ORDER" : "LIVE ORDER"}
                       </span>
                     </div>
 
+                    {order.excludedFromProduction && (
+                      <p role="note" style={{border:"1px solid #D7B9AC",background:"#FCF5EB",padding:12,borderRadius:9,fontWeight:700,color:"#652C46"}}>
+                        Historical live-payment verification purchase. The payment record is retained, but this order must never be fulfilled or submitted to Printify.
+                      </p>
+                    )}
                     <p>
                       {new Date(order.created_at).toLocaleString()}
                     </p>
@@ -1823,7 +1845,9 @@ export default function AdminPage() {
                     <hr />
 
                     <strong>Production Approval</strong>
-                    {order.is_test ? (
+                    {order.excludedFromProduction ? (
+                      <p>Owner verification purchase — production permanently disabled.</p>
+                    ) : order.is_test ? (
                       <p>Test order — production approval disabled.</p>
                     ) : order.fulfillment_approved_at ? (
                       <p style={{ color: "#426747" }}>Approved for production: {new Date(order.fulfillment_approved_at).toLocaleString()}</p>
@@ -1843,7 +1867,7 @@ export default function AdminPage() {
                     {order.printify_artwork_id && <div>Printify artwork ID: {order.printify_artwork_id}</div>}
                     {order.artwork_transferred_at && <div>Transferred: {new Date(order.artwork_transferred_at).toLocaleString()}</div>}
                     {order.artwork_transfer_error && <p role="alert" style={{ color: "#A33" }}>{order.artwork_transfer_error}</p>}
-                    {order.is_test ? <p>Test order — artwork transfer disabled.</p> : fulfillmentMode === "disabled" ? <p>Fulfillment is disabled.</p> : order.canTransferArtwork ? (
+                    {order.excludedFromProduction ? <p>Owner verification purchase — artwork transfer permanently disabled.</p> : order.is_test ? <p>Test order — artwork transfer disabled.</p> : fulfillmentMode === "disabled" ? <p>Fulfillment is disabled.</p> : order.canTransferArtwork ? (
                       <button style={buttonStyle} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading} onClick={() => transferArtwork(order)}>{transferring === order.id ? "Transferring..." : "Transfer Artwork to Printify"}</button>
                     ) : <p>Artwork transfer is not currently available for this order.</p>}
                     {transferMessage?.orderId === order.id && <p role="status" style={{ color: transferMessage.error ? "#A33" : "#426747" }}>{transferMessage.message}</p>}
@@ -1851,7 +1875,7 @@ export default function AdminPage() {
                     <strong>Printify Order Creation</strong>
                     <div>Status: {order.fulfillment_status === "created" ? "Created — review in Printify" : order.fulfillment_status === "processing" ? "Creation in progress — review if interrupted" : order.fulfillment_status === "review_required" ? "Manual review required" : order.fulfillment_status || "not_submitted"}</div>
                     {order.fulfillment_error && <p role="alert" style={{ color: "#A33" }}>{order.fulfillment_error}</p>}
-                    {order.is_test ? <p>Test order — Printify order creation disabled.</p> : order.printify_order_id ? <p>Printify order already recorded. Review its status before production.</p> : fulfillmentMode !== "manual" ? <p>Manual fulfillment is not enabled.</p> : order.canCreatePrintifyOrder ? (
+                    {order.excludedFromProduction ? <p>Owner verification purchase — Printify order creation permanently disabled.</p> : order.is_test ? <p>Test order — Printify order creation disabled.</p> : order.printify_order_id ? <p>Printify order already recorded. Review its status before production.</p> : fulfillmentMode !== "manual" ? <p>Manual fulfillment is not enabled.</p> : order.canCreatePrintifyOrder ? (
                       <button style={buttonStyle} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading} onClick={() => createOrder(order)}>{creating === order.id ? "Creating order..." : "Create Printify Order"}</button>
                     ) : <p>Order creation is not currently available.</p>}
                     {creationMessage?.orderId === order.id && <p role="status" style={{ color: creationMessage.error ? "#A33" : "#426747" }}>{creationMessage.message}</p>}
@@ -1908,7 +1932,7 @@ export default function AdminPage() {
                     {order.production_authorization_started_at && <div>Authorization started: {new Date(order.production_authorization_started_at).toLocaleString()}</div>}
                     {order.production_authorized_at && <div>Authorized: {new Date(order.production_authorized_at).toLocaleString()}</div>}
                     {order.fulfillment_submitted_at && <div>Submitted: {new Date(order.fulfillment_submitted_at).toLocaleString()}</div>}
-                    {order.is_test ? <p>Test order — manufacturing authorization disabled.</p> : order.fulfillment_status === "review_required" || order.fulfillment_status === "authorizing" ? (
+                    {order.excludedFromProduction ? <p>Owner verification purchase — manufacturing authorization permanently disabled.</p> : order.is_test ? <p>Test order — manufacturing authorization disabled.</p> : order.fulfillment_status === "review_required" || order.fulfillment_status === "authorizing" ? (
                       <p role="alert" style={{ color: "#A33" }}>Manual review required if interrupted. Check Stripe and Printify before taking further action. Do not submit again.</p>
                     ) : order.production_authorized_at || order.fulfillment_submitted_at ? (
                       <p style={{ color: "#426747" }}>Production authorization recorded. Check Printify for current manufacturing status.</p>
