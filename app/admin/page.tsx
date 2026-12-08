@@ -403,6 +403,96 @@ export default function AdminPage() {
       setMasterAuditStatus(error instanceof Error?error.message:"Supplier lookup unavailable.");
     }finally{setMasterAuditLoading(false);}
   }
+  const [next13Loading,setNext13Loading]=useState(false);
+  const [next13Status,setNext13Status]=useState("");
+  const [next13Report,setNext13Report]=useState("");
+  async function prepareScreenshotNext13(){
+    if(next13Loading)return;
+    const confirmed=window.confirm(
+      "Prepare the next 13 screenshot-selected products for real cost review? "+
+      "NOVÉA will inspect fixed supplier locations and exact U.S. rates, "+
+      "and may create up to two HIDDEN INTERNAL Printify cost-only records "+
+      "per style using a large DO NOT PRINT image and an internal $199.99 "+
+      "non-retail placeholder. This does NOT activate checkout, "+
+      "publish a supplier listing, charge anyone, or manufacture anything. "+
+      "UK/unknown-location providers are excluded. Continue?"
+    );
+    if(!confirmed)return;
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session?.access_token){
+      setNext13Status("Please sign in as the NOVÉA owner first.");
+      return;
+    }
+    setNext13Loading(true);
+    setNext13Report("");
+    const lines:string[]=[
+      "NOVÉA — NEXT 13 SCREENSHOT PRODUCTS",
+      "Hidden internal supplier-cost records only; NO sales, orders or production.",
+      "US provider return address + US shipping are not final proof of US manufacturing.",""
+    ];
+    try{
+      for(let offset=0;offset<13;offset+=2){
+        const response=await fetch("/api/admin/prepare-owner-next-costs",{
+          method:"POST",
+          headers:{Authorization:"Bearer "+session.access_token,
+            "Content-Type":"application/json"},
+          cache:"no-store",
+          body:JSON.stringify({offset,expectedCount:13,
+            confirmed:"make_internal_us_cost_templates_only"})
+        });
+        const report=await response.json();
+        if(!response.ok)throw new Error(report.error||
+          "Owner supplier preparation stopped.");
+        if(report.hiddenInternalRecordsOnly!==true||
+          !Array.isArray(report.results)||report.results.length===0)
+          throw new Error("Incomplete supplier-cost confirmation.");
+        for(const item of report.results as Array<{
+          title:string;status:string;reason?:string;
+          candidates?:Array<{status:string;provider?:string;providerId:number;
+            variantId:number;option:string;productionCostCents:number|null;
+            shippingCents:number;proposedRetailCents:number|null;
+            modeledContributionCents:number|null;shippingMethod:string}>
+        }>){
+          lines.push(item.title+" — "+item.status);
+          if(item.reason)lines.push("  "+item.reason);
+          for(const candidate of item.candidates??[]){
+            lines.push("  "+(candidate.provider??"Supplier")+" #"+
+              candidate.providerId+" — "+candidate.status);
+            lines.push("    Variant "+candidate.variantId+" ("+
+              candidate.option+") | "+candidate.shippingMethod+" shipping $"+
+              (candidate.shippingCents/100).toFixed(2));
+            if(candidate.productionCostCents!==null){
+              lines.push("    Supplier cost $"+
+                (candidate.productionCostCents/100).toFixed(2)+
+                " | tentative shipping-inclusive retail "+
+                (candidate.proposedRetailCents===null?"HOLD":
+                  "$"+(candidate.proposedRetailCents/100).toFixed(2))+
+                " | modeled contribution "+
+                (candidate.modeledContributionCents===null?"unknown":
+                  "$"+(candidate.modeledContributionCents/100).toFixed(2)));
+            }
+          }
+          lines.push("");
+        }
+        setNext13Status("Reviewed "+Math.min(offset+2,13)+" of 13 products.");
+        setNext13Report(lines.join("\n"));
+      }
+      lines.push("No products activated by this step.",
+        "US factory origin, customer design previews and exact checkout "+
+        "registration remain required before selling.");
+      setNext13Report(lines.join("\n"));
+      setNext13Status("Cost research complete. Review the ACTUAL costs and holds.");
+    }catch(error){
+      const reason=error instanceof Error?error.message:
+        "Supplier cost review interrupted.";
+      lines.push("STOPPED — "+reason,
+        "Earlier hidden records may exist; rerunning is idempotent.");
+      setNext13Report(lines.join("\n"));
+      setNext13Status("Review stopped: "+reason);
+    }finally{
+      setNext13Loading(false);
+    }
+  }
   const [costPrepRunning,setCostPrepRunning]=useState(false);
   const [costPrepStatus,setCostPrepStatus]=useState("");
   const [costPrepReport,setCostPrepReport]=useState("");
@@ -1853,6 +1943,37 @@ export default function AdminPage() {
               <button type="button" style={{...buttonStyle,marginTop:8}}
                 onClick={()=>navigator.clipboard?.writeText(masterAuditReport)}>
                 Copy 26-Product Report
+              </button>
+            </>}
+          </div>
+          <div style={{background:"#F8FCF8",border:"1px solid #B6D2BF",
+            borderRadius:12,padding:16,marginBottom:18}}>
+            <h3 style={{marginTop:0,color:"#315F46"}}>
+              Next 13 screenshot products — real supplier costs
+            </h3>
+            <p style={{fontSize:14}}>
+              This batch contains additional tote bags, weather-resistant stickers,
+              a car magnet, bottle opener and gift wrap. Already-live items and
+              UK-only wrapping sheets are excluded. Check fixed U.S.-address
+              providers, current U.S. shipping and real manufacturing costs.
+              The step creates hidden internal DO NOT PRINT cost records only;
+              it does not make products purchasable or place orders.
+            </p>
+            <button type="button" style={buttonStyle}
+              onClick={prepareScreenshotNext13} disabled={next13Loading}>
+              {next13Loading?"Checking the 13 suppliers and costs...":
+                "Prepare 13 More U.S. Supplier Cost Records — No Purchases"}
+            </button>
+            {next13Status&&<p role="status">{next13Status}</p>}
+            {next13Report&&<>
+              <textarea readOnly aria-label="Next 13 actual supplier cost report"
+                value={next13Report} rows={18}
+                style={{display:"block",width:"100%",boxSizing:"border-box",
+                  padding:12,marginTop:12,fontFamily:"monospace",fontSize:13,
+                  border:"1px solid #AFC9B9",borderRadius:8}}/>
+              <button type="button" style={{...buttonStyle,marginTop:8}}
+                onClick={()=>navigator.clipboard?.writeText(next13Report)}>
+                Copy Next 13 Supplier Costs
               </button>
             </>}
           </div>
