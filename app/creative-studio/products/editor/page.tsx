@@ -298,7 +298,7 @@ export default function UniversalPage() {
               {hasRealOrnamentPhoto(product.name)
                 ?"Real product photo. Where an exact photo is not available, the example is identified underneath. Your selected option is stated above."
                 :isShirt
-                  ?"The front view approximates the selected shirt color. Artwork placement is not a production proof."
+                  ?"Real supplier shirt photo. It may show a different fabric color; artwork placement is not a production proof."
                   :reference
                     ?"The product photograph may show a different option. Your selected option is shown above."
                     :"Product photo unavailable for this option."}

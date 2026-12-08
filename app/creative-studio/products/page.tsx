@@ -1634,16 +1634,29 @@ function FeaturedGiftCard({product}:{product:Product}) {
  * A supplier style/blueprint alone cannot authorize a Printify order.
  * Customers may save general artwork now, but cannot order this exact item.
  */
+// The supplier lists six gift-wrap variants, but checkout requires a
+// separately approved exact Printify SKU for EACH combination.
+const giftWrapOptions = [
+  "30 × 20 inches / Matte",
+  "30 × 20 inches / Satin",
+  "30 × 72 inches / Matte",
+  "30 × 72 inches / Satin",
+  "30 × 144 inches / Matte",
+  "30 × 144 inches / Satin",
+] as const;
 function NewArrivalProductCard({product:p}:{product:Product}) {
   const choices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS].filter(v=>v.title===p.title);
-  const [selected,setSelected]=useState<number>(choices[0]?.variantId??0);
+  const supplierOptions=p.title==="Gift Wrap Papers"?[...giftWrapOptions]:choices.map(v=>v.option);
+  const [selectedOptionName,setSelectedOptionName]=useState<string>(choices[0]?.option??supplierOptions[0]??"");
+  const selectedOption=selectedOptionName||supplierOptions[0]||"";
+  const approvedChoice=choices.find(v=>v.option===selectedOption);
+  const selected=approvedChoice?.variantId??0;
   const [photoFailed,setPhotoFailed]=useState(false);
   const [photoIndex,setPhotoIndex]=useState(0);
   const [price,setPrice]=useState<number|null>(null);
   const [available,setAvailable]=useState(false);
-  const selectedOption=choices.find(v=>v.variantId===selected)?.option||"";
   const realSupplierMatch=photoForSelectedProduct(
-    p.title,selectedOption,p.images,choices.map(v=>v.option));
+    p.title,selectedOption,p.images,supplierOptions);
   const photo=photoIndex>0?p.images[photoIndex]:
     realSupplierMatch.url||p.images[0];
   useEffect(()=>{
@@ -1697,17 +1710,26 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
           are confirmed in the design editor before checkout.</p>
       </div>
     </details>
-    {choices.length>1&&<label style={{display:"block",fontSize:14,fontWeight:600}}>
-      Choose size or style
-      <select value={selected} onChange={e=>{
-          setSelected(Number(e.target.value));setPhotoIndex(0);setPhotoFailed(false);
+    {supplierOptions.length>1&&<label style={{display:"block",fontSize:14,fontWeight:600}}>
+      Choose size and finish
+      <select value={selectedOption} onChange={e=>{
+          setSelectedOptionName(e.target.value);setPhotoIndex(0);setPhotoFailed(false);
         }}
         style={{display:"block",width:"100%",padding:10,marginTop:5,
           border:"1px solid #cbbcc3",borderRadius:8,background:"white",color:"#333"}}>
-        {choices.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}
+        {supplierOptions.map(option=><option key={option} value={option}>{option}</option>)}
       </select>
     </label>}
-    {choices.length===1&&<p style={{fontSize:13,margin:"2px 0"}}>{choices[0].option}</p>}
+    {supplierOptions.length===1&&<p style={{fontSize:13,margin:"2px 0"}}>{supplierOptions[0]}</p>}
+    {p.title==="Gift Wrap Papers"&&<p style={{fontSize:12,margin:"0 0 6px",
+      lineHeight:1.45,color:"#604f55"}}>
+      100% paper · Greenguard-certified water-based inks ·
+      Scratch- and water-resistant · Recyclable · Made in the USA.
+      Matte offers a soft finish; satin has a gentle sheen.
+      {!approvedChoice&&<strong style={{display:"block",marginTop:5}}>
+        Price and ordering for this size/finish are not yet supplier-verified.
+      </strong>}
+    </p>}
     {NEXT_SCREEN_11_CANDIDATES.some(v=>v.variantId===selected&&v.printPositions.length>1)&&<p style={{fontSize:12,color:"#604f55",margin:"6px 0"}}>Your approved artwork prints on both sides of this bag.</p>}
     <div className="novea-specialty-bottom">
       <p className="novea-specialty-price" aria-live="polite">
@@ -1752,9 +1774,10 @@ function SpecialtyProductCard({product:p}:{product:Product}){
       {hasRealOrnamentPhoto(p.title)&&variant
         ?<RealOrnamentPhoto title={p.title} option={variant.option}/>
         :photoFailed
-          ?<span role="img" aria-label={p.category} className="novea-specialty-placeholder">
-             {p.category==="Ornaments"?"🎄":"🖱️"}
-           </span>
+          ?<p role="status" style={{fontSize:13,padding:18,
+             textAlign:"center",color:"#604f55"}}>
+             Supplier photograph temporarily unavailable
+           </p>
           :<img src={p.images[0]} alt={p.title+" example product image"}
              loading="lazy" onError={()=>setPhotoFailed(true)}/>}
     </div>

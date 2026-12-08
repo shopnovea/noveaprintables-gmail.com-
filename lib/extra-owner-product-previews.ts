@@ -118,7 +118,7 @@ export const EXTRA_OWNER_PREVIEWS:ReadonlyArray<ExtraOwnerPreview>=
     "title": "Gift Wrap Papers",
     "blueprintId": 1100,
     "brand": "Generic brand",
-    "description": "Custom printed wrapping paper with matte and satin supplier options.",
+    "description": "Personalized gift wrap on 100% paper in three sizes: 30 × 20, 30 × 72, and 30 × 144 inches. Choose Matte for a soft look or Satin for a gentle sheen. Printed with Greenguard-certified water-based inks; scratch- and water-resistant, flexible and recyclable. Made in the USA. Each size and finish must be individually price-verified before ordering.",
     "images": [
       "https://images.printify.com/api/catalog/66d596c97176468b98088092?s=520"
     ]
