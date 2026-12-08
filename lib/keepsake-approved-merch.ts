@@ -15,6 +15,7 @@ export type ApprovedMerchSku = {
   printPosition:string;
   /** Specialty ornaments may print the SAME approved artwork on both faces. */
   printPositions?:string[];
+  decorationMethod?:string;
   printWidth:number;
   printHeight:number;
   itemPriceCents:number;
