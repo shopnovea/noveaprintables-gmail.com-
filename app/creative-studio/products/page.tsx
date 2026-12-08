@@ -1681,11 +1681,11 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  <div className="novea-card-action" style={{display:"flex",flexDirection:"column",gap:4}}>
    {live
      ?<Link href="/creative-studio/products/mouse-pad"
-        className="novea-purchase-link">Personalize &amp; Order</Link>
+        className="novea-purchase-link">Customize for Free</Link>
      :<Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`}
         className="novea-purchase-link"
         style={{background:canOrder?"#652C46":"#536c7c"}}>
-        {canOrder?"Personalize & Order":"Personalize & Save Design"}
+        {canOrder?"Customize for Free":"Create & Save Design"}
       </Link>}
  </div>
  </div>
@@ -1887,7 +1887,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
       <Link className="novea-specialty-design"
         href={available?"/creative-studio/products/editor?variant="+selected:
              "/creative-studio/editor"}>
-        {available?"Personalize & Order":"Create & Save Your Artwork"}
+        {available?"Customize for Free":"Create & Save Your Artwork"}
       </Link>
     </div>
   </article>;
@@ -2038,7 +2038,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
       </p>}
       <Link className="novea-specialty-contact"
         href={"/creative-studio/products/editor?variant="+selected}>
-        {available?"Personalize & Order":"Personalize & Save Design"}
+        {available?"Customize for Free":"Create & Save Design"}
       </Link>
     </div>
   </article>;
@@ -2178,7 +2178,7 @@ export default function KeepsakeProducts() {
    <div className="novea-instructions" aria-label="Shopping steps">
      <span><b>1</b> Choose a product</span>
      <span><b>2</b> Customize your design</span>
-     <span><b>3</b> Review & checkout</span>
+     <span><b>3</b> Review your design · Order only if you choose</span>
    </div>
    <nav id="gift-catalog" className="novea-category-nav" aria-label="Product categories">
      <button type="button" aria-pressed={category==="All"} className={category==="All"?"selected":""}

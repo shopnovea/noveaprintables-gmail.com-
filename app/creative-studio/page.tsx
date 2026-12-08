@@ -72,7 +72,8 @@ export default function CreativeStudioPage() {
               </Link>
             </div>
             <p className="studio-smallprint">
-              Create, color, or upload your artwork. Personalized products are sold separately.
+              Creating, coloring, and uploading are free. The prices shown in our product shop
+              are for finished personalized items, not design fees. You pay only if you order.
               Sign in to save editable designs.
             </p>
           </div>
