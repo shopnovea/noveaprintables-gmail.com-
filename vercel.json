@@ -1,9 +1,12 @@
-
 {
   "crons": [
     {
       "path": "/api/cron/sync-tracking",
       "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/cron/auto-fulfill",
+      "schedule": "*/5 * * * *"
     }
   ]
 }
