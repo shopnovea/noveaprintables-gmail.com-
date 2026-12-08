@@ -116,6 +116,7 @@ export async function createPersonalizedProduct(
             placeholders: (product.printPositions??[product.printPosition]).map(
               position=>({
                 position,
+                ...(product.decorationMethod?{decoration_method:product.decorationMethod}:{}),
                 images:[{id:artwork.id,x:0.5,y:0.5,scale:1,angle:0}]
               })
             ),
