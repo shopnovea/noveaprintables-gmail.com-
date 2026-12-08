@@ -118,7 +118,7 @@ export const EXTRA_OWNER_PREVIEWS:ReadonlyArray<ExtraOwnerPreview>=
     "title": "Gift Wrap Papers",
     "blueprintId": 1100,
     "brand": "Generic brand",
-    "description": "Personalized gift wrap on 100% paper in three sizes: 30 × 20, 30 × 72, and 30 × 144 inches. Choose Matte for a soft look or Satin for a gentle sheen. Printed with Greenguard-certified water-based inks; scratch- and water-resistant, flexible and recyclable. Made in the USA. Each size and finish must be individually price-verified before ordering.",
+    "description": "Personalized wrapping paper made of 100% paper. Choose 30 × 20, 30 × 72, or 30 × 144 inches, each with a smooth matte finish or a gently shiny satin finish. Printed with GREENGUARD UL-certified, water-based inks for vibrant color. Scratch- and water-resistant; flexible enough to resist cracking when folded or creased. Recyclable paper without shrink wrap. Assembled in the USA from globally sourced parts. Each option requires a separate verified supplier price before checkout.",
     "images": [
       "https://images.printify.com/api/catalog/66d596c97176468b98088092?s=520"
     ]
@@ -128,7 +128,7 @@ export const EXTRA_OWNER_PREVIEWS:ReadonlyArray<ExtraOwnerPreview>=
     "title": "Gift Wrapping Paper Rolls, 1pc",
     "blueprintId": 845,
     "brand": "Generic brand",
-    "description": "One-roll personalized wrapping paper; shipping origin and supplier options require review.",
+    "description": "One personalized wrapping paper roll, printed in full color on one side of 95 gsm paper with a smooth satin finish. Available in 28 × 39 or 28 × 79 inches. Sustainably sourced, recyclable paper. Supplier: Prodigi; U.S. delivery, production location, shipping cost, and exact variant price must be verified before checkout.",
     "images": [
       "https://images.printify.com/api/catalog/66cdb4e93a9a0678fe06ec02?s=520"
     ]
@@ -138,7 +138,7 @@ export const EXTRA_OWNER_PREVIEWS:ReadonlyArray<ExtraOwnerPreview>=
     "title": "Wrapping Papers",
     "blueprintId": 1367,
     "brand": "Generic brand",
-    "description": "Personalized rolls of fine-art wrapping paper, with matte or glossy options.",
+    "description": "Personalized wrapping paper made from 90 gsm fine-art paper with high-definition, one-sided printing. Choose 30 × 36, 30 × 72, or 30 × 180 inches, with matte or glossy finish. Paper is shipped rolled. Width can vary by up to 0.5 inch; keep important artwork within the safe area and use seamless designs when possible. SPOKE-manufactured variants may include white top and bottom margins with a barcode and QR code. Exact supplier, shipping, print area, and price are confirmed by variant before checkout.",
     "images": [
       "https://images.printify.com/api/catalog/6aec85b36e1b23f4b500d550?s=520"
     ]

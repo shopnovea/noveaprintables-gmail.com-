@@ -1634,19 +1634,33 @@ function FeaturedGiftCard({product}:{product:Product}) {
  * A supplier style/blueprint alone cannot authorize a Printify order.
  * Customers may save general artwork now, but cannot order this exact item.
  */
-// The supplier lists six gift-wrap variants, but checkout requires a
-// separately approved exact Printify SKU for EACH combination.
-const giftWrapOptions = [
-  "30 × 20 inches / Matte",
-  "30 × 20 inches / Satin",
-  "30 × 72 inches / Matte",
-  "30 × 72 inches / Satin",
-  "30 × 144 inches / Matte",
-  "30 × 144 inches / Satin",
-] as const;
+// Public catalog options are NOT purchase authorization. Each option needs
+// its own supplier-verified print variant, U.S. shipping, and approved price.
+const wrappingCatalogOptions:Record<string,string[]> = {
+  "Gift Wrap Papers": [
+    "30 × 20 inches / Matte",
+    "30 × 20 inches / Satin",
+    "30 × 72 inches / Matte",
+    "30 × 72 inches / Satin",
+    "30 × 144 inches / Matte",
+    "30 × 144 inches / Satin",
+  ],
+  "Gift Wrapping Paper Rolls, 1pc": [
+    "28 × 39 inches / Satin",
+    "28 × 79 inches / Satin",
+  ],
+  "Wrapping Papers": [
+    "30 × 36 inches / Matte",
+    "30 × 36 inches / Glossy",
+    "30 × 72 inches / Matte",
+    "30 × 72 inches / Glossy",
+    "30 × 180 inches / Matte",
+    "30 × 180 inches / Glossy",
+  ],
+};
 function NewArrivalProductCard({product:p}:{product:Product}) {
   const choices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS].filter(v=>v.title===p.title);
-  const supplierOptions=p.title==="Gift Wrap Papers"?[...giftWrapOptions]:choices.map(v=>v.option);
+  const supplierOptions=wrappingCatalogOptions[p.title]??choices.map(v=>v.option);
   const [selectedOptionName,setSelectedOptionName]=useState<string>(choices[0]?.option??supplierOptions[0]??"");
   const selectedOption=selectedOptionName||supplierOptions[0]||"";
   const approvedChoice=choices.find(v=>v.option===selectedOption);
@@ -1721,11 +1735,13 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
       </select>
     </label>}
     {supplierOptions.length===1&&<p style={{fontSize:13,margin:"2px 0"}}>{supplierOptions[0]}</p>}
-    {p.title==="Gift Wrap Papers"&&<p style={{fontSize:12,margin:"0 0 6px",
+    {wrappingCatalogOptions[p.title]&&<p style={{fontSize:12,margin:"0 0 6px",
       lineHeight:1.45,color:"#604f55"}}>
-      100% paper · Greenguard-certified water-based inks ·
-      Scratch- and water-resistant · Recyclable · Made in the USA.
-      Matte offers a soft finish; satin has a gentle sheen.
+      {p.title==="Gift Wrap Papers"
+        ?"100% paper · Matte or satin · Water-resistant · Recyclable · Assembled in the USA from globally sourced parts."
+        :p.title==="Gift Wrapping Paper Rolls, 1pc"
+          ?"95 gsm recyclable paper · Smooth satin finish · One-sided full-color print."
+          :"90 gsm fine-art paper · Matte or glossy · One-sided print. White margins and a QR code may appear with the SPOKE supplier."}
       {!approvedChoice&&<strong style={{display:"block",marginTop:5}}>
         Price and ordering for this size/finish are not yet supplier-verified.
       </strong>}
