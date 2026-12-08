@@ -161,6 +161,8 @@ export default function MousePadPage() {
     currency?: string;
   } | null>(null);
   const [verificationAttempt, setVerificationAttempt] = useState(0);
+  const [orderArtworkUrl, setOrderArtworkUrl] = useState<string | null>(null);
+  const [orderArtworkError, setOrderArtworkError] = useState("");
   useEffect(() => {
     if (!accountReady) return;
     const params = new URLSearchParams(window.location.search);
@@ -205,6 +207,41 @@ export default function MousePadPage() {
     })();
     return () => { cancelled = true; };
   }, [accountReady, accountEmail, verificationAttempt]);
+
+  // Fetch only the approved artwork stored against the verified order.
+  // Do not show a new blank editor as if it were the purchased print file.
+  useEffect(() => {
+    const orderId = verification?.kind === "success" ? verification.orderId : undefined;
+    if (!orderId) return;
+    let active = true;
+    let objectUrl: string | null = null;
+    setOrderArtworkUrl(null);
+    setOrderArtworkError("");
+    void (async () => {
+      try {
+        const { data: { session }, error } = await supabase.auth.getSession();
+        if (error || !session?.access_token) throw new Error("Sign in again to see the saved order artwork.");
+        const response = await fetch("/api/order-artwork?orderId=" + encodeURIComponent(orderId), {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+          cache: "no-store",
+        });
+        if (!response.ok) {
+          const result = await response.json().catch(() => null);
+          throw new Error(result?.error || "Unable to retrieve the order's approved artwork.");
+        }
+        const blob = await response.blob();
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setOrderArtworkUrl(objectUrl);
+      } catch (err) {
+        if (active) setOrderArtworkError(err instanceof Error ? err.message : "Unable to load your saved order artwork.");
+      }
+    })();
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [verification?.kind, verification?.orderId]);
 
   const [accountId, setAccountId] = useState<string | null>(null);
   const [savedDesigns, setSavedDesigns] = useState<{id: string; title: string; thumbnail: string | null; product_type: string}[]>([]);
@@ -1115,6 +1152,20 @@ export default function MousePadPage() {
               )}
               <div style={{overflowWrap:"anywhere"}}><strong>Order reference:</strong> {verification.orderId}</div>
             </div>
+            <section aria-label="Artwork attached to this order" style={{border:"1px solid #DFD2C7",borderRadius:14,padding:"22px 18px",background:"#FFFCF8",margin:"0 auto 28px",maxWidth:650}}>
+              <h2 style={{fontSize:25,fontFamily:"Georgia,serif",color:"#652C46",margin:"0 0 10px"}}>Artwork Attached to Your Order</h2>
+              <p style={{fontSize:15,lineHeight:1.6,margin:"0 0 14px"}}>This is the saved print file for the order above, not the current editor or an example product photo.</p>
+              {orderArtworkUrl ? (
+                <img src={orderArtworkUrl} alt="Exact approved print artwork saved with this mouse pad order" style={{display:"block",width:"100%",height:"auto",maxWidth:440,margin:"0 auto",border:"1px solid #D6C7BC",borderRadius:10}} />
+              ) : (
+                <p role="status" style={{fontSize:16,padding:15,color:orderArtworkError?"#AA3333":"#66565D"}}>
+                  {orderArtworkError ? orderArtworkError : "Retrieving the saved artwork from your paid order..."}
+                </p>
+              )}
+              <p style={{fontSize:15,fontWeight:700,lineHeight:1.6,color:"#652C46",margin:"15px 0 0"}}>
+                If this is not the artwork you ordered, please contact NOVÉA before production. Do not place a second order.
+              </p>
+            </section>
             <h2 style={{fontSize:24,fontFamily:"Georgia,serif",color:"#652C46",margin:"18px 0 10px"}}>What happens next?</h2>
             <p style={{fontSize:17,lineHeight:1.7,maxWidth:620,margin:"0 auto 27px"}}>
               {verification.testMode
