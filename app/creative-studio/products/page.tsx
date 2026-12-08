@@ -10,6 +10,7 @@ import { SPECIALTY_CATALOG } from "../../../lib/specialty-catalog";
 import { SELECTED_NEW_ARRIVALS } from "../../../lib/selected-new-arrivals";
 import { PRODUCT_EXPANSION_PREVIEWS } from "../../../lib/product-expansion-previews";
 import { EXTRA_OWNER_PREVIEWS } from "../../../lib/extra-owner-product-previews";
+import { EXPANSION_SELLABLE_OPTIONS } from "../../../lib/expansion-sellable-options";
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
 import {customerProductName} from "../../../lib/customer-product-name";
@@ -1619,20 +1620,40 @@ function FeaturedGiftCard({product}:{product:Product}) {
  * Customers may save general artwork now, but cannot order this exact item.
  */
 function NewArrivalProductCard({product:p}:{product:Product}) {
+  const choices=EXPANSION_SELLABLE_OPTIONS.filter(v=>v.title===p.title);
+  const [selected,setSelected]=useState<number>(choices[0]?.variantId??0);
   const [photoFailed,setPhotoFailed]=useState(false);
   const [photoIndex,setPhotoIndex]=useState(0);
+  const [price,setPrice]=useState<number|null>(null);
+  const [available,setAvailable]=useState(false);
   const photo=p.images[photoIndex]||p.images[0];
+  useEffect(()=>{
+    let active=true;
+    setAvailable(false);setPrice(null);
+    if(!selected)return()=>{active=false};
+    fetch("/api/merch-availability?variantId="+selected,{cache:"no-store"})
+      .then(r=>r.ok?r.json():null)
+      .then(v=>{
+        if(!active)return;
+        if(v?.available===true&&v.variantId===selected&&
+           v.includedBasicUSShipping===true&&
+           Number.isSafeInteger(v.itemPriceCents)&&v.itemPriceCents>0){
+          setPrice(v.itemPriceCents);setAvailable(true);
+        }
+      }).catch(()=>{});return()=>{active=false};
+  },[selected]);
   return <article className="novea-specialty-card novea-equal-card">
     <div className="novea-specialty-image">
       {photo&&!photoFailed
-        ?<img src={photo} alt={p.title+" — genuine supplier product example"}
+        ?<img src={photo} alt={p.title+" — Printify supplier product photo"}
           loading="lazy" onError={()=>setPhotoFailed(true)}/>
         :<p style={{fontSize:13,color:"#604f55",padding:18,textAlign:"center"}}>
-          Supplier photograph being checked
+          Supplier photograph temporarily unavailable
         </p>}
     </div>
-    {p.images.length>1&&<div className="novea-photo-thumbnails" aria-label={"Supplier photos of "+p.title}>
-      {p.images.slice(0,7).map((src,i)=><button type="button" key={src}
+    {p.images.length>1&&<div className="novea-photo-thumbnails"
+      aria-label={"Supplier photos of "+p.title}>
+      {p.images.slice(0,7).map((src,i)=><button key={src} type="button"
         aria-pressed={photoIndex===i} aria-label={"Show supplier photo "+(i+1)}
         onClick={()=>{setPhotoIndex(i);setPhotoFailed(false)}}>
         <img src={src} alt={p.title+" supplier photo "+(i+1)} loading="lazy"/>
@@ -1644,22 +1665,33 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
       <summary>Product details <span aria-hidden="true">⌄</span></summary>
       <div className="novea-product-details-panel">
         <p>{p.description}</p>
-        <p>Photos are genuine supplier examples, not previews of finished personalized artwork. Specific sizes, colors and options require supplier verification.</p>
+        <p>Supplier photos are examples; your artwork, color, and exact size
+          are confirmed in the design editor before checkout.</p>
       </div>
     </details>
+    {choices.length>1&&<label style={{display:"block",fontSize:14,fontWeight:600}}>
+      Choose size or style
+      <select value={selected} onChange={e=>setSelected(Number(e.target.value))}
+        style={{display:"block",width:"100%",padding:10,marginTop:5,
+          border:"1px solid #cbbcc3",borderRadius:8,background:"white",color:"#333"}}>
+        {choices.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}
+      </select>
+    </label>}
+    {choices.length===1&&<p style={{fontSize:13,margin:"2px 0"}}>{choices[0].option}</p>}
     <div className="novea-specialty-bottom">
-      <p className="novea-specialty-price" style={{fontSize:16}}>
-        Retail price under review
+      <p className="novea-specialty-price" aria-live="polite">
+        {available&&price!==null?priceLabel(price):"Price temporarily unavailable"}
       </p>
-      <p className="novea-specialty-status">
-        U.S. supplier, variants and shipping are being checked. Not available to order yet.
-      </p>
-      <Link className="novea-specialty-design" href="/creative-studio/editor">
-        Create &amp; Save Your Artwork
+      {available
+        ?<p className="novea-specialty-status">Basic U.S. shipping included · Before taxes</p>
+        :<p className="novea-specialty-status">
+          Supplier and U.S. fulfillment checks pending. Not available to order yet.
+        </p>}
+      <Link className="novea-specialty-design"
+        href={available?"/creative-studio/products/editor?variant="+selected:
+             "/creative-studio/editor"}>
+        {available?"Personalize & Order":"Create & Save Your Artwork"}
       </Link>
-      <p className="novea-specialty-status">
-        Artwork can be saved separately; this product is not yet connected to checkout.
-      </p>
     </div>
   </article>;
 }

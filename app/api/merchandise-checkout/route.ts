@@ -7,6 +7,8 @@ import { getApprovedMerchCatalog, getApprovedMerchSku } from "../../../lib/keeps
 import type { ApprovedMerchSku } from "../../../lib/keepsake-approved-merch";
 import { additionalApprovedVariant, additionalMinimumPrice, verifyAdditionalSupplierSku } from "../../../lib/additional-approved-merch";
 import { verifyCurrentSupplierSku } from "../../../lib/merch-supplier-verification";
+import {expansionSaleSkus,expansionSaleSku} from "../../../lib/expansion-sale";
+import {verifyExpansionSupplierSku} from "../../../lib/expansion-supplier-verification";
 import { getFulfillmentMode, getKeepsakeMode, getKeepsakeStripeKey } from "../../../lib/keepsake-config";
 import { includedUSShippingTiers } from "../../../lib/merch-shipping-included";
 import { roundMerchTotalTo99 } from "../../../lib/merch-pricing";
@@ -72,10 +74,10 @@ export async function POST(request: Request) {
       return json({ error: "Select an approved merchandise variant and approve your design." }, 400);
     const variantId = Number(match[1]);
     if (variantId === 69369) return json({error:"This one-sided ceramic oval has been retired. Please choose a current ornament."},409);
-    const matches = [...getApprovedMerchCatalog(),...specialtySaleSkus()].filter(v => v.variantId === variantId);
+    const matches = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus()].filter(v => v.variantId === variantId);
     const extra = matches.length === 0 ? additionalApprovedVariant(variantId) : null;
     let sku: ApprovedMerchSku | null = matches.length === 1
-      ? specialtySaleSku(variantId) ?? getApprovedMerchSku(matches[0].title, variantId) : null;
+      ? expansionSaleSku(variantId) ?? specialtySaleSku(variantId) ?? getApprovedMerchSku(matches[0].title, variantId) : null;
     if (extra) {
       try {
         // This owner-approved variant price is ONLY usable if present-day
@@ -101,7 +103,7 @@ export async function POST(request: Request) {
       .select("id,seller_id,title,price,status").eq("seller_id", mouse.seller_id)
       .eq("title", sku.title).limit(2);
     const basePrice = extra ? additionalMinimumPrice(sku.title)
-      : Math.min(...[...getApprovedMerchCatalog(),...specialtySaleSkus()]
+      : Math.min(...[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus()]
           .filter(v => v.title === sku.title).map(v => v.itemPriceCents));
     if (productError || registered?.length !== 1 || registered[0].status !== "active" ||
         Math.round(Number(registered[0].price) * 100) !== basePrice)
@@ -133,7 +135,8 @@ export async function POST(request: Request) {
       return json({ error: "Supplier pricing requires review." }, 409);
     if (!extra) {
       try {
-        await verifyCurrentSupplierSku(sku);
+        if(expansionSaleSku(variantId))await verifyExpansionSupplierSku(sku);
+        else await verifyCurrentSupplierSku(sku);
       } catch {
         return json({ error: "This supplier option or shipping rate has changed. Checkout is paused for this product." }, 409);
       }

@@ -6,6 +6,8 @@ import { getFulfillmentMode, getKeepsakeMode, KEEPSAKE_PRODUCTS } from "../../..
 import { additionalApprovedVariant, additionalMinimumPrice, verifyAdditionalSupplierSku } from "../../../lib/additional-approved-merch";
 import {specialtySaleSkus,isSpecialtyVariant} from "../../../lib/specialty-sale";
 import {verifyCurrentSupplierSku} from "../../../lib/merch-supplier-verification";
+import {expansionSaleSkus,expansionSaleSku} from "../../../lib/expansion-sale";
+import {verifyExpansionSupplierSku} from "../../../lib/expansion-supplier-verification";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,7 +25,7 @@ export async function GET(request: Request) {
   if (!rawId || !/^[1-9][0-9]{1,8}$/.test(rawId)) return unavailable();
   const variantId = Number(rawId);
   if (variantId === 69369) return unavailable(); // One-sided oval retired; no new checkout.
-  const approved = [...getApprovedMerchCatalog(),...specialtySaleSkus()];
+  const approved = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus()];
   const matches = approved.filter(v => v.variantId === variantId);
   const extra = matches.length === 0 ? additionalApprovedVariant(variantId) : null;
   if (matches.length !== 1 && !extra) return unavailable();
@@ -94,7 +96,10 @@ export async function GET(request: Request) {
         includedBasicUSShipping:true,shippingMethod:verified.shippingMethod,
       },{headers});
     }
-    if(isSpecialtyVariant(variantId)) {
+    const expansion=expansionSaleSku(variantId);
+    if(expansion) {
+      await verifyExpansionSupplierSku(expansion);
+    } else if(isSpecialtyVariant(variantId)) {
       // A fresh supplier/template cost check is mandatory before showing
       // the new ornaments or mouse pads as purchasable.
       await verifyCurrentSupplierSku(matches[0]);
