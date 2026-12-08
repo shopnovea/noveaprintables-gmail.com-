@@ -2,8 +2,15 @@ import Link from "next/link";
 import GalleryThumbnail from "./gallery-thumbnail";
 
 export const metadata = {
-  title: "Color a Design | NOVÉA Creative Studio",
-  description: "Choose a free coloring design and bring it to life online.",
+  title: "Free Online Coloring Pages | NOVÉA Creative Studio",
+  description: "Color online for free with 20 NOVÉA coloring designs, from Christmas and cozy scenes to flowers and animals. Save your artwork or explore personalized gifts.",
+  alternates: { canonical: "/creative-studio/gallery" },
+  openGraph: {
+    title: "Free Online Coloring Pages | NOVÉA ODELIS",
+    description: "Choose a coloring page, color it online for free, and make your artwork your own. Personalized gifts are optional.",
+    url: "https://noveaodelis.com/creative-studio/gallery",
+    type: "website",
+  },
 };
 
 const designs = [
