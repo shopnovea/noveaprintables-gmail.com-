@@ -38,6 +38,7 @@ const structuredData = {
       url: "https://noveaodelis.com/",
       description: "A creative online shop for personalized gifts, free online coloring, printable activities and digital calendars.",
       sameAs: [
+        "https://www.facebook.com/profile.php?id=1438609042678116",
         "https://www.instagram.com/noveaodelis/",
         "https://www.pinterest.com/noveaodelis/"
       ],
@@ -73,6 +74,50 @@ export default function RootLayout({
           }}
         />
         {children}
+        <div
+          role="navigation"
+          aria-label="NOVÉA ODELIS social media"
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "10px 22px",
+            padding: "17px 16px",
+            background: "#FFF7ED",
+            borderTop: "1px solid #DCC9B3",
+            color: "#652C46",
+            fontFamily: "Arial, sans-serif",
+            fontSize: 14,
+            lineHeight: 1.5,
+          }}
+        >
+          <span style={{ fontWeight: 700 }}>Follow NOVÉA ODELIS</span>
+          <a
+            href="https://www.facebook.com/profile.php?id=1438609042678116"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ color: "#652C46", textDecoration: "underline" }}
+          >
+            Facebook
+          </a>
+          <a
+            href="https://www.instagram.com/noveaodelis/"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ color: "#652C46", textDecoration: "underline" }}
+          >
+            Instagram
+          </a>
+          <a
+            href="https://www.pinterest.com/noveaodelis/"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ color: "#652C46", textDecoration: "underline" }}
+          >
+            Pinterest
+          </a>
+        </div>
         <BackToTop />
         <SafeAnalytics />
       </body>
