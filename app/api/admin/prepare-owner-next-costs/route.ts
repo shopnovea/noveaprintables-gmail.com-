@@ -21,7 +21,7 @@ type Variant={id:number;title?:string;is_available?:boolean;
 type Variants=Variant[]|{variants?:Variant[]};
 type Methods={data?:Array<{attributes?:{name?:string}}>} ;
 type RateRow={attributes?:{shippingType?:string;variantId?:number;
- country?:{code?:string};shippingCost?:{firstItem?:{amount?:number;currency?:string}}}}};
+ country?:{code?:string};shippingCost?:{firstItem?:{amount?:number;currency?:string}}}};
 type Rates={data?:RateRow[]};
 type ShippingMethod="economy"|"standard";
 type Sku={variantId:number;option:string;placeholders:NonNullable<Variant["placeholders"]>;
