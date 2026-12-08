@@ -31,7 +31,7 @@ export async function POST(request:Request){
   if(body?.confirmed!=="activate_final_six_fixed_provider_styles"||
     body?.expectedStyles!==6||!Number.isSafeInteger(offset)||
     offset<0||offset>=FINAL_SIX_TITLES.length||offset%2!==0||
-    FINAL_SIX_TITLES.length!==11)
+    FINAL_SIX_TITLES.length!==6)
     return reply({error:"Verified owner approval of the six exact-cost styles is required."},400);
   if(process.env.MERCH_CHECKOUT_ENABLED!=="true"||
     process.env.KEEPSAKE_ORDER_MODE!=="live"||
