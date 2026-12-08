@@ -1494,7 +1494,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  const matchedPhoto=photoForSelectedProduct(p.title,option,images,p.options);
  const isWooden=p.title==="Wooden Ornaments";
  const isShirt=p.category==="T-Shirts";
- const thumbnailGallery=["Puzzles","Stickers","Tote Bags","T-Shirts"].includes(p.category);
+ const thumbnailGallery=["Puzzles","Stickers","Tote Bags"].includes(p.category);
  // Wooden ornaments are always pictured one at a time. The supplier's
  // six-shape montage must never appear as a full photo of the product sold.
  const photo=browsedPhoto?.option===option&&!isWooden?browsedPhoto.index:matchedPhoto.index;
@@ -1625,9 +1625,9 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  </div>}
  {isShirt&&<p style={{fontSize:12,background:"#fcf7f1",color:"#604f55",
     borderRadius:8,padding:"8px 10px",margin:0,lineHeight:1.45}}>
-    The main photo is the genuine Printify supplier apparel example.
-    The selected-color print-area view is available as a separate option.
-    The photographed model may wear a different color.
+    The main view follows your selected fabric color using Printify's own garment
+    view. Exact-color lifestyle photos are shown only when verified. No other
+    shirt color is substituted.
   </p>}
  {stylePicker ? <div>{stylePicker}</div> : null}<h3 className="novea-card-title" style={{fontSize:19,lineHeight:1.3,margin:0}}>{isWooden?"Wooden Ornament — 1 Piece":isOvalCeramic?"Ceramic Oval Ornament — 1 Piece":p.title==="Porcelain Square Magnet"?"Porcelain Square Magnet — 2″ × 2″":p.category==="Stickers"?"Personalized Stickers":p.title==="Medium Cotton Canvas Tote"?"Tote Bag":p.title==="Large Cotton Canvas Tote"?"Large Tote Bag":p.title}</h3>
  <AutoCloseProductDetails className="novea-product-details">
