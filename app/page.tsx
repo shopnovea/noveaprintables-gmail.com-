@@ -6,9 +6,9 @@ import { supabase } from "../lib/supabase";
 const homeSections = [
   {
     id: "create-for-free",
-    eyebrow: "CREATE YOUR OWN ART",
+    eyebrow: "CREATE FREE • MAKE IT YOURS",
     title: "Creative Studio",
-    description: "Color one of our designs, make something new, or upload your own photo. Explore Creative Studio and make something personal.",
+    description: "Color a design online, create your own artwork, or upload a favorite photo. Make something uniquely yours in our free Creative Studio.",
     color: "#EADCE5",
     emoji: "🎨",
     links: [
@@ -18,9 +18,9 @@ const homeSections = [
   },
   {
     id: "personalized-gifts",
-    eyebrow: "THOUGHTFUL GIFTS",
+    eyebrow: "YOUR ART • YOUR GIFTS",
     title: "Personalized Gifts",
-    description: "Turn a favorite photo, your own artwork, or a child’s drawing into something personal: T-shirts, tote bags, puzzles, mouse pads, ornaments, magnets, keychains and coasters. Choose the style, size and color you love, then review product prices and shipping before you order.",
+    description: "Turn a favorite photo, your artwork, or a child’s drawing into a thoughtful gift. Explore T-shirts, tote bags, puzzles, ornaments and more, then personalize your favorites.",
     color: "#BFD3E3",
     emoji: "🎁",
     links: [
@@ -125,8 +125,8 @@ export default function Home() {
           <a href="/activity-center">ACTIVITY CENTER</a>
           <a href="/calendars">CALENDARS</a>
           <a href="/coloring-pages">COLORING PAGES</a>
-          <a href="/creative-studio">CREATIVE STUDIO</a>
-          <a href="/creative-studio/products">PERSONALIZED GIFTS</a>
+          <a href="/creative-studio" className="featured-nav-studio">CREATIVE STUDIO</a>
+          <a href="/creative-studio/products" className="featured-nav-gifts">PERSONALIZED GIFTS</a>
           <a href="/pricing">PRICING</a>
           <a href="#about">ABOUT</a>
           <a href="/free-printables">FREE PRINTABLES</a>
@@ -142,11 +142,12 @@ export default function Home() {
       </header>
 
       <section className="keepsake-feature" aria-labelledby="keepsake-headline">
-        <span className="keepsake-kicker">WELCOME TO NOVÉA ODELIS</span>
-        <h1 id="keepsake-headline">Create Something Personal. <em>Keep It Affordable.</em></h1>
+        <span className="keepsake-kicker">A PLACE TO CREATE AND PERSONALIZE</span>
+        <h1 id="keepsake-headline">Create Your Own Art. <em>Make It a Gift.</em></h1>
         <p>Color online, make your own art or add a favorite photo. Choose a personalized gift or a printable whenever you're ready.</p>
         <div className="keepsake-choices">
-          <a href="/creative-studio" className="keepsake-link">Start Creating <span aria-hidden="true">→</span></a>
+          <a href="/creative-studio/products" className="keepsake-link hero-shop-link">Shop Personalized Gifts <span aria-hidden="true">→</span></a>
+          <a href="/creative-studio" className="keepsake-link hero-studio-link">Explore Creative Studio <span aria-hidden="true">→</span></a>
           <a href="/my-designs" className="keepsake-link keepsake-link-outline account-hero-link">
             {accountLabel === "SIGN IN" ? "Log In / Create Account" : "My Account / My Designs"}
           </a>
@@ -157,7 +158,7 @@ export default function Home() {
         <h2 id="explore-title">What would you like to make?</h2>
         <div className="home-pathways-grid">
           {homeSections.map((section) => (
-            <article className="home-pathway" id={section.id} key={section.id}>
+            <article className={section.id === "printables-calendars" ? "home-pathway printable-pathway" : "home-pathway featured-pathway"} id={section.id} key={section.id}>
               <div className="home-pathway-symbol" style={{ backgroundColor: section.color }} aria-hidden="true">{section.emoji}</div>
               <div className="home-pathway-content">
                 <span className="home-pathway-eyebrow">{section.eyebrow}</span>
@@ -938,6 +939,81 @@ export default function Home() {
         .header nav .account-sign-out:disabled { opacity: .6; cursor: wait; }
         @media (max-width: 480px) { .header nav .account-sign-out { padding: 10px 12px; } }
 
+        /* Showcase the two main NOVÉA experiences, while keeping printables in view. */
+        .header nav a.featured-nav-studio, .header nav a.featured-nav-gifts {
+          font-weight: 800;
+          border: 2px solid #652C46;
+          box-shadow: 0 3px 0 #652C4622;
+        }
+        .header nav a.featured-nav-studio { background: #EADCE5; color: #54253E; }
+        .header nav a.featured-nav-gifts { background: #BFD3E3; color: #243F57; }
+        .header nav a.featured-nav-studio:hover,
+        .header nav a.featured-nav-gifts:hover { background: #652C46; color: white; }
+        main .keepsake-feature {
+          max-width: 1130px;
+          padding: 34px 24px 29px;
+          margin: 20px auto 12px;
+          border-radius: 22px;
+          background: linear-gradient(125deg,#F2E5EC 0%,#FFF8F2 50%,#E8F0F7 100%);
+          border: 1px solid #E4CAD7;
+        }
+        main .keepsake-feature h1 { font-size: clamp(1.95rem,4vw,3.3rem); }
+        main .keepsake-link.hero-shop-link {
+          background: #345B75;
+          color: white;
+          border: 2px solid #345B75;
+        }
+        main .keepsake-link.hero-studio-link {
+          background: #652C46;
+          color: white;
+          border: 2px solid #652C46;
+        }
+        main .keepsake-link.hero-shop-link:hover { background:#24445B; }
+        main .keepsake-link.hero-studio-link:hover { background:#854260; }
+        main .home-pathways-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 19px; }
+        main .home-pathway.featured-pathway {
+          border: 2px solid #D4B5C4;
+          box-shadow: 0 10px 26px #652C4616;
+        }
+        main #create-for-free { background: #FBF4F8; border-color: #D9B8CC; }
+        main #personalized-gifts { background: #F0F6FB; border-color: #A9C6DB; }
+        main .home-pathway.featured-pathway .home-pathway-symbol { height: 105px; font-size: 3.6rem; }
+        main .home-pathway.featured-pathway h3 {
+          font-size: clamp(1.65rem,2.6vw,2.1rem);
+          font-weight: 600;
+          margin: 9px 0 12px;
+        }
+        main .home-pathway.featured-pathway .home-pathway-primary {
+          padding: 15px 18px;
+          font-size: 1rem;
+        }
+        main #personalized-gifts .home-pathway-primary { background: #345B75; }
+        main #personalized-gifts .home-pathway-primary:hover { background: #24445B; }
+        main .home-pathway.printable-pathway {
+          grid-column: 1 / -1;
+          background: #F9F2E8;
+        }
+        main .home-pathway.printable-pathway .home-pathway-symbol { height: 67px; font-size: 2.2rem; }
+        main .home-pathway.printable-pathway .home-pathway-content { padding: 13px 20px 17px; }
+        main .home-pathway.printable-pathway h3 { margin: 4px 0 6px; }
+        main .home-pathway.printable-pathway p { margin-bottom: 10px; }
+        main .home-pathway.printable-pathway .home-pathway-links {
+          display: grid;
+          grid-template-columns: repeat(4,minmax(0,1fr));
+          gap: 10px;
+        }
+        @media (max-width: 700px) {
+          main .keepsake-feature { margin: 12px 14px; padding: 22px 16px; }
+          main .home-pathways-grid { grid-template-columns: 1fr; }
+          main .home-pathway.printable-pathway { grid-column: auto; }
+          main .home-pathway.featured-pathway .home-pathway-symbol { height: 76px; font-size: 2.9rem; }
+          main .home-pathway.printable-pathway .home-pathway-links {
+            grid-template-columns: repeat(2,minmax(0,1fr));
+          }
+        }
+        @media (max-width: 390px) {
+          main .home-pathway.printable-pathway .home-pathway-links { grid-template-columns: 1fr; }
+        }
         /* Consistent NOVÉA wordmark: protect accents, spacing, and mobile fit. */
         .header .logo, footer .logo {
           display: inline-flex;

@@ -1764,7 +1764,11 @@ function SpecialtyProductCard({product:p}:{product:Product}){
   </article>;
 }
 
-const categorySequence = ["Baby & Kids","Clothing","Coasters","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags","T-Shirts"];
+// Display T-shirts with the rest of Clothing without changing the shirt editor's
+// internal category (which selects shirt-only size, color and print tools).
+const storefrontCategory = (product:Product) =>
+  product.category === "T-Shirts" ? "Clothing" : product.category;
+const categorySequence = ["Baby & Kids","Clothing","Coasters","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags"];
 const PRODUCTS_PER_PAGE = 6;
 const COLLECTION_PER_PAGE = 18;
 
@@ -1772,16 +1776,16 @@ export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
  const [page,setPage]=useState(1);
  const [fromStudio,setFromStudio]=useState(false);
- const organizedCategories=categorySequence.filter(c=>publishedProducts.some(p=>p.category===c));
+ const organizedCategories=categorySequence.filter(c=>publishedProducts.some(p=>storefrontCategory(p)===c));
  // The two canvas tote sizes share one catalog tile, not two separate pages.
  const catalogDisplayProducts=publishedProducts.filter(p=>p.title!=="Large Cotton Canvas Tote");
  const sortedProducts=[...catalogDisplayProducts].sort((a,b)=>{
-   const group=categorySequence.indexOf(a.category)-categorySequence.indexOf(b.category);
+   const group=categorySequence.indexOf(storefrontCategory(a))-categorySequence.indexOf(storefrontCategory(b));
    return group||customerProductName(a.title).localeCompare(customerProductName(b.title),"en-US",{numeric:true});
  });
  const filteredProducts=category==="All"
    ?sortedProducts
-   :sortedProducts.filter(p=>p.category===category);
+   :sortedProducts.filter(p=>storefrontCategory(p)===category);
  const perPage=category==="Ornaments"||category==="Mouse Pads"?COLLECTION_PER_PAGE:PRODUCTS_PER_PAGE;
  const totalPages=Math.max(1,Math.ceil(filteredProducts.length/perPage));
  const currentPage=Math.min(Math.max(1,page),totalPages);
@@ -1796,7 +1800,7 @@ export default function KeepsakeProducts() {
      const params=new URLSearchParams(window.location.search);
      setFromStudio(params.get("fromStudio")==="1");
      const selected=params.get("category");
-     setCategory(selected&&categorySequence.includes(selected)?"All"===selected?"All":selected:"All");
+     setCategory(selected === "T-Shirts" ? "Clothing" : selected && categorySequence.includes(selected) ? selected : "All");
      const requested=Number(params.get("page"));
      setPage(Number.isSafeInteger(requested)&&requested>0?requested:1);
    }
@@ -1840,7 +1844,7 @@ export default function KeepsakeProducts() {
        onClick={()=>navigate("All",1)}>All products ({catalogDisplayProducts.length})</button>
      {organizedCategories.map(c=><button type="button" aria-pressed={category===c} className={category===c?"selected":""} key={c}
        onClick={()=>navigate(c,1)}>
-       {c} <small>({catalogDisplayProducts.filter(p=>p.category===c).length})</small>
+       {c} <small>({catalogDisplayProducts.filter(p=>storefrontCategory(p)===c).length})</small>
      </button>)}
    </nav>
    <section id="product-results" className="novea-category" aria-label={category==="All"?"All personalized products":category}>
@@ -1855,7 +1859,7 @@ export default function KeepsakeProducts() {
      </div>
      <div className="novea-product-grid">
        {pageProducts.map(p=><div className="novea-product-slot" key={p.title}>
-         {category==="All"&&<span className="novea-product-category">{p.category}</span>}
+         {category==="All"&&<span className="novea-product-category">{storefrontCategory(p)}</span>}
          {p.title==="Medium Cotton Canvas Tote"
            ?<ToteSizeGroupCard/>
             :p.pendingReview?<NewArrivalProductCard product={p}/>:p.specialty?<SpecialtyProductCard product={p}/>:<ProductCard product={p} stylePicker={null}/>}
