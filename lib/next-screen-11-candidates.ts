@@ -184,5 +184,165 @@ export const NEXT_SCREEN_11_CANDIDATES = [
       "front"
     ],
     "decorationMethod": "digital-printing"
+  },
+  {
+    "title": "Gift Wrap Papers",
+    "blueprintId": 1100,
+    "providerId": 215,
+    "variantId": 82083,
+    "retailCents": 2099,
+    "shippingMethod": "economy",
+    "category": "Gift Wrap & Packaging",
+    "option": "30 × 20 inches / Satin",
+    "printWidth": 6100,
+    "printHeight": 4000,
+    "printPositions": [
+      "front"
+    ],
+    "decorationMethod": "digital-printing"
+  },
+  {
+    "title": "Gift Wrap Papers",
+    "blueprintId": 1100,
+    "providerId": 215,
+    "variantId": 91972,
+    "retailCents": 2799,
+    "shippingMethod": "economy",
+    "category": "Gift Wrap & Packaging",
+    "option": "30 × 72 inches / Matte",
+    "printWidth": 6100,
+    "printHeight": 14400,
+    "printPositions": [
+      "front"
+    ],
+    "decorationMethod": "digital-printing"
+  },
+  {
+    "title": "Gift Wrap Papers",
+    "blueprintId": 1100,
+    "providerId": 215,
+    "variantId": 91973,
+    "retailCents": 2999,
+    "shippingMethod": "economy",
+    "category": "Gift Wrap & Packaging",
+    "option": "30 × 72 inches / Satin",
+    "printWidth": 6100,
+    "printHeight": 14400,
+    "printPositions": [
+      "front"
+    ],
+    "decorationMethod": "digital-printing"
+  },
+  {
+    "title": "Gift Wrap Papers",
+    "blueprintId": 1100,
+    "providerId": 215,
+    "variantId": 91970,
+    "retailCents": 4099,
+    "shippingMethod": "economy",
+    "category": "Gift Wrap & Packaging",
+    "option": "30 × 144 inches / Matte",
+    "printWidth": 6100,
+    "printHeight": 28800,
+    "printPositions": [
+      "front"
+    ],
+    "decorationMethod": "digital-printing"
+  },
+  {
+    "title": "Gift Wrap Papers",
+    "blueprintId": 1100,
+    "providerId": 215,
+    "variantId": 91971,
+    "retailCents": 4599,
+    "shippingMethod": "economy",
+    "category": "Gift Wrap & Packaging",
+    "option": "30 × 144 inches / Satin",
+    "printWidth": 6100,
+    "printHeight": 28800,
+    "printPositions": [
+      "front"
+    ],
+    "decorationMethod": "digital-printing"
+  },
+  {
+    "title": "Wrapping Papers",
+    "blueprintId": 1367,
+    "providerId": 1,
+    "variantId": 102988,
+    "retailCents": 2299,
+    "shippingMethod": "economy",
+    "category": "Gift Wrap & Packaging",
+    "option": "30 × 36 inches / Matte",
+    "printWidth": 9075,
+    "printHeight": 10800,
+    "printPositions": [
+      "front"
+    ],
+    "decorationMethod": "digital-printing"
+  },
+  {
+    "title": "Wrapping Papers",
+    "blueprintId": 1367,
+    "providerId": 1,
+    "variantId": 102989,
+    "retailCents": 2599,
+    "shippingMethod": "economy",
+    "category": "Gift Wrap & Packaging",
+    "option": "30 × 72 inches / Glossy",
+    "printWidth": 9075,
+    "printHeight": 10800,
+    "printPositions": [
+      "front"
+    ],
+    "decorationMethod": "digital-printing"
+  },
+  {
+    "title": "Wrapping Papers",
+    "blueprintId": 1367,
+    "providerId": 1,
+    "variantId": 102990,
+    "retailCents": 2599,
+    "shippingMethod": "economy",
+    "category": "Gift Wrap & Packaging",
+    "option": "30 × 72 inches / Matte",
+    "printWidth": 9075,
+    "printHeight": 10800,
+    "printPositions": [
+      "front"
+    ],
+    "decorationMethod": "digital-printing"
+  },
+  {
+    "title": "Wrapping Papers",
+    "blueprintId": 1367,
+    "providerId": 1,
+    "variantId": 102991,
+    "retailCents": 3899,
+    "shippingMethod": "economy",
+    "category": "Gift Wrap & Packaging",
+    "option": "30 × 180 inches / Glossy",
+    "printWidth": 9075,
+    "printHeight": 10800,
+    "printPositions": [
+      "front"
+    ],
+    "decorationMethod": "digital-printing"
+  },
+  {
+    "title": "Wrapping Papers",
+    "blueprintId": 1367,
+    "providerId": 1,
+    "variantId": 102992,
+    "retailCents": 3899,
+    "shippingMethod": "economy",
+    "category": "Gift Wrap & Packaging",
+    "option": "30 × 180 inches / Matte",
+    "printWidth": 9075,
+    "printHeight": 10800,
+    "printPositions": [
+      "front"
+    ],
+    "decorationMethod": "digital-printing"
   }
 ] as const;

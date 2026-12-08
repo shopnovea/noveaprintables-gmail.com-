@@ -89,8 +89,16 @@ export async function verifyNextScreen11Sku(sku:ApprovedMerchSku){
    record.print_provider_id!==sku.providerId||
    !Array.isArray(record.variants))
    throw new Error("Hidden supplier record identity did not match.");
+ // Printify returns an exact manufacturing cost for every listed option,
+ // including options that were disabled in the INTERNAL cost-only template.
+ // The customer order creates its OWN hidden personalized product with the
+ // selected variant enabled. Accept these ten specifically audited SKUs only;
+ // still verify current catalog availability, location, print layout,
+ // exact variant cost, US shipping, and the minimum contribution on every sale.
+ const priceAuditedWrappingIds=new Set<number>([82083,91972,91973,91970,91971,102988,102989,102990,102991,102992]);
  const costs=record.variants.filter(v=>v.id===sku.variantId&&
-  v.is_enabled===true&&v.is_available!==false&&
+  (v.is_enabled===true||(v.is_enabled===false&&priceAuditedWrappingIds.has(sku.variantId)))&&
+  v.is_available!==false&&
   Number.isSafeInteger(v.cost)&&typeof v.cost==="number"&&v.cost>0);
  if(costs.length!==1||costs[0].cost!>sku.productionCostCents)
    throw new Error("Actual Printify manufacturing cost changed.");

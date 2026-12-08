@@ -127,5 +127,115 @@ export const NEXT_SCREEN_11_COSTS = [
     "retailCents": 2299,
     "shippingMethod": "economy",
     "category": "Gift Wrap & Packaging"
+  },
+  {
+    "title": "Gift Wrap Papers",
+    "blueprintId": 1100,
+    "providerId": 215,
+    "variantId": 82083,
+    "retailCents": 2099,
+    "shippingMethod": "economy",
+    "category": "Gift Wrap & Packaging",
+    "productionCostCents": 591,
+    "shippingCents": 849
+  },
+  {
+    "title": "Gift Wrap Papers",
+    "blueprintId": 1100,
+    "providerId": 215,
+    "variantId": 91972,
+    "retailCents": 2799,
+    "shippingMethod": "economy",
+    "category": "Gift Wrap & Packaging",
+    "productionCostCents": 1289,
+    "shippingCents": 849
+  },
+  {
+    "title": "Gift Wrap Papers",
+    "blueprintId": 1100,
+    "providerId": 215,
+    "variantId": 91973,
+    "retailCents": 2999,
+    "shippingMethod": "economy",
+    "category": "Gift Wrap & Packaging",
+    "productionCostCents": 1502,
+    "shippingCents": 849
+  },
+  {
+    "title": "Gift Wrap Papers",
+    "blueprintId": 1100,
+    "providerId": 215,
+    "variantId": 91970,
+    "retailCents": 4099,
+    "shippingMethod": "economy",
+    "category": "Gift Wrap & Packaging",
+    "productionCostCents": 2578,
+    "shippingCents": 849
+  },
+  {
+    "title": "Gift Wrap Papers",
+    "blueprintId": 1100,
+    "providerId": 215,
+    "variantId": 91971,
+    "retailCents": 4599,
+    "shippingMethod": "economy",
+    "category": "Gift Wrap & Packaging",
+    "productionCostCents": 3005,
+    "shippingCents": 849
+  },
+  {
+    "title": "Wrapping Papers",
+    "blueprintId": 1367,
+    "providerId": 1,
+    "variantId": 102988,
+    "retailCents": 2299,
+    "shippingMethod": "economy",
+    "category": "Gift Wrap & Packaging",
+    "productionCostCents": 821,
+    "shippingCents": 849
+  },
+  {
+    "title": "Wrapping Papers",
+    "blueprintId": 1367,
+    "providerId": 1,
+    "variantId": 102989,
+    "retailCents": 2599,
+    "shippingMethod": "economy",
+    "category": "Gift Wrap & Packaging",
+    "productionCostCents": 1087,
+    "shippingCents": 849
+  },
+  {
+    "title": "Wrapping Papers",
+    "blueprintId": 1367,
+    "providerId": 1,
+    "variantId": 102990,
+    "retailCents": 2599,
+    "shippingMethod": "economy",
+    "category": "Gift Wrap & Packaging",
+    "productionCostCents": 1087,
+    "shippingCents": 849
+  },
+  {
+    "title": "Wrapping Papers",
+    "blueprintId": 1367,
+    "providerId": 1,
+    "variantId": 102991,
+    "retailCents": 3899,
+    "shippingMethod": "economy",
+    "category": "Gift Wrap & Packaging",
+    "productionCostCents": 2335,
+    "shippingCents": 849
+  },
+  {
+    "title": "Wrapping Papers",
+    "blueprintId": 1367,
+    "providerId": 1,
+    "variantId": 102992,
+    "retailCents": 3899,
+    "shippingMethod": "economy",
+    "category": "Gift Wrap & Packaging",
+    "productionCostCents": 2335,
+    "shippingCents": 849
   }
 ] as const;
