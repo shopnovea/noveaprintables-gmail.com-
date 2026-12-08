@@ -452,8 +452,13 @@ export default function AdminPage() {
       setPricingReport(lines.join("\n"));
       setPricingStatus("Finished 13-style cost and pricing review.");
     }catch(error){
+      const reason=error instanceof Error?error.message:"Supplier pricing check unavailable.";
+      lines.push("PRICING REVIEW STOPPED BEFORE COMPLETION.",
+        "Reason: "+reason,
+        "No products or prices were approved.",
+        "This report may contain only partial product results.");
       setPricingReport(lines.join("\n"));
-      setPricingStatus(error instanceof Error?error.message:"Supplier pricing check unavailable.");
+      setPricingStatus("Pricing review needs attention: "+reason);
     }finally{setPricingLoading(false);}
   }
   const [health, setHealth] = useState<Health | null>(null);
