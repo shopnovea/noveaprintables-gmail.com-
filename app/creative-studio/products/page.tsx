@@ -1495,7 +1495,8 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  }}>
    {isShirt
      ? <PrintifyShirtPreview name={p.title} option={option}
-         variantId={selectedVariantId} fallbackPhoto={displayPhoto.url}/>
+         variantId={selectedVariantId} fallbackPhoto={displayPhoto.url}
+          exactColorPhoto={displayPhoto.kind==="exact"}/>
      : <>
          <SupplierPhotoDisplay photo={displayPhoto}
            alt={p.title+" — "+option+" — "+photoInfo}
