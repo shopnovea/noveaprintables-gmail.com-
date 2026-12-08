@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { PRODUCT_EXPANSION_PREVIEWS } from "../../../../lib/product-expansion-previews";
+import { OWNER_SELECTED_SCREENSHOT_PRODUCTS } from "../../../../lib/owner-selected-screenshot-products";
 import { getPrintifyConfig } from "../../../../lib/printify";
 
 export const runtime="nodejs";
@@ -111,20 +112,34 @@ async function providerReport(blueprintId:number,provider:Provider){
 export async function GET(request:Request){
  if(!(await authorized(request)))return NextResponse.json({
    error:"Owner sign-in required."},{status:403,headers});
- const offset=Number(new URL(request.url).searchParams.get("offset")??0);
+ const query=new URL(request.url).searchParams;
+ const scope=query.get("scope")==="owner"?"owner":"expansion";
+ const selected=scope==="owner"?OWNER_SELECTED_SCREENSHOT_PRODUCTS:PRODUCT_EXPANSION_PREVIEWS;
+ const offset=Number(query.get("offset")??0);
  if(!Number.isSafeInteger(offset)||offset<0||
-   offset>=PRODUCT_EXPANSION_PREVIEWS.length||offset%2!==0)
+   offset>=selected.length||offset%2!==0)
    return NextResponse.json({error:"Invalid batch."},{status:400,headers});
- const items=PRODUCT_EXPANSION_PREVIEWS.slice(offset,offset+2);
+ const items=selected.slice(offset,offset+2);
  const results=[];
  for(const item of items){
+   if(!Number.isSafeInteger(item.blueprintId)||!item.blueprintId){
+     results.push({title:item.title,category:item.category,blueprintId:null,
+       readyForPricing:false,candidates:[],approvedVariants:0,checkoutEnabled:false,
+       error:"Exact supplier blueprint needs matching to the selected catalog item."});
+     continue;
+   }
    try{
      const [bp,providers]=await Promise.all([
        supplier<Blueprint>("/v1/catalog/blueprints/"+item.blueprintId+".json"),
        supplier<Provider[]>("/v1/catalog/blueprints/"+item.blueprintId+"/print_providers.json")
      ]);
      const matches=item.category==="Puzzles"?/puzzle/i:
-       item.category==="Stickers"?/sticker|decal/i:/tote|bag/i;
+       item.category==="Stickers"?/sticker|decal/i:
+       item.category==="Tote Bags"?/tote|bag/i:
+       item.category==="Magnets"?/magnet/i:
+       item.category==="Gift Wrap & Packaging"?/gift|wrap|paper|ribbon|bag/i:
+       item.category==="Phone Cases & Accessories"?/phone|wallet|stand|grip|display/i:
+       item.category==="Accessories"?/opener|accessor/i:/.+/;
      if(bp.id!==item.blueprintId||!matches.test(bp.title??"")||
        !Array.isArray(providers)||!providers.length)throw new Error("Blueprint or supplier mismatch.");
      const scanned=await Promise.allSettled(providers.slice(0,3)
@@ -144,8 +159,8 @@ export async function GET(request:Request){
    }
  }
  return NextResponse.json({
-   readOnly:true,offset,processed:items.length,total:PRODUCT_EXPANSION_PREVIEWS.length,
-   nextOffset:offset+items.length<PRODUCT_EXPANSION_PREVIEWS.length?
+   readOnly:true,scope,offset,processed:items.length,total:selected.length,
+   nextOffset:offset+items.length<selected.length?
      offset+items.length:null,results,
    missingToApprove:["Verify U.S. manufacturing origin (a return address alone does not prove manufacturing location)",
      "Verify actual per-variant production cost using a hidden supplier template",

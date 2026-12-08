@@ -363,6 +363,99 @@ export default function AdminPage() {
         "Supplier audit could not finish.");
     }finally{setExpansionLoading(false);}
   }
+  const [masterAuditLoading,setMasterAuditLoading]=useState(false);
+  const [masterAuditStatus,setMasterAuditStatus]=useState("");
+  const [masterAuditReport,setMasterAuditReport]=useState("");
+  async function auditFullOwnerList(){
+    if(masterAuditLoading)return;
+    setMasterAuditLoading(true);
+    setMasterAuditReport("");
+    setMasterAuditStatus("Checking all 26 screenshot selections...");
+    const lines:string[]=["NOVÉA — ALL 26 SCREENSHOT PRODUCT SELECTIONS",
+      "Read-only supplier + shipping check; no orders or approval.",""];
+    try{
+      for(let offset=0;offset<26;offset+=2){
+        const r=await authorizedRequest(
+          "/api/admin/audit-product-expansion?scope=owner&offset="+offset);
+        if(r.readOnly!==true||r.scope!=="owner"||!Array.isArray(r.results))
+          throw new Error("Incomplete master supplier review.");
+        for(const item of r.results as Array<{
+          title:string;readyForPricing:boolean;error?:string;
+          candidates:Array<{provider:string;providerId:number;
+            usShippableVariants:number;providerReturnAddressCountry?:string|null}>}>){
+          lines.push(item.title+" — "+(item.readyForPricing?
+            "US SHIPPING CANDIDATE FOUND":"SUPPLIER VERIFICATION NEEDED"));
+          if(item.error)lines.push("  "+item.error);
+          for(const c of (item.candidates??[]).slice(0,2))
+            lines.push("  "+c.provider+" #"+c.providerId+
+              " | US shippable variants "+c.usShippableVariants+
+              " | provider return country "+(c.providerReturnAddressCountry??"unknown"));
+          lines.push("");
+        }
+        setMasterAuditStatus("Reviewed "+Math.min(offset+2,26)+" of 26 selected products.");
+        setMasterAuditReport(lines.join("\n"));
+      }
+      lines.push("No prices or checkout activated. Supplier origin and cost checks remain.");
+      setMasterAuditReport(lines.join("\n"));
+      setMasterAuditStatus("Read-only 26-product supplier review complete.");
+    }catch(error){
+      setMasterAuditReport(lines.join("\n"));
+      setMasterAuditStatus(error instanceof Error?error.message:"Supplier lookup unavailable.");
+    }finally{setMasterAuditLoading(false);}
+  }
+  const [pricingLoading,setPricingLoading]=useState(false);
+  const [pricingStatus,setPricingStatus]=useState("");
+  const [pricingReport,setPricingReport]=useState("");
+  async function reviewExpansionPricing(){
+    if(pricingLoading)return;
+    setPricingLoading(true);setPricingStatus("Checking real supplier costs...");
+    setPricingReport("");
+    const lines:string[]=["NOVÉA — NEW PRODUCT COSTS & .99 PRICING",
+      "READ-ONLY. Nothing approved or ordered.",""];
+    try{
+      for(let offset=0;offset<13;offset+=2){
+        const r=await authorizedRequest(
+          "/api/admin/expansion-price-proposals?offset="+offset);
+        if(r.readOnly!==true||!Array.isArray(r.results))
+          throw new Error("Supplier pricing response needs review.");
+        for(const p of r.results as Array<{
+          title:string;status:string;hiddenCostRecords:number;
+          candidateReports:Array<{providerId?:number;providerName?:string;
+            status:string;returnCountry?:string|null;pricedVariants?:number;
+            samples?:Array<{variantId:number;option:string;
+              proposedRetailCents:number;productionCostCents:number;
+              basicUSShippingCents:number;modeledContributionCents:number}>}>
+        }>){
+          lines.push(p.title+" — "+p.status);
+          if(!p.hiddenCostRecords)
+            lines.push("  Verified cost record missing; cannot approve a price.");
+          for(const c of p.candidateReports){
+            lines.push("  "+(c.providerName??"Provider #"+c.providerId)+
+              " | "+c.status+" | return address "+(c.returnCountry??"unknown"));
+            for(const v of c.samples??[]){
+              lines.push("    SKU "+v.variantId+" "+v.option+
+                " | cost $"+(v.productionCostCents/100).toFixed(2)+
+                " | US ship $"+(v.basicUSShippingCents/100).toFixed(2)+
+                " | proposed $"+(v.proposedRetailCents/100).toFixed(2)+
+                " | modeled profit $"+(v.modeledContributionCents/100).toFixed(2));
+            }
+          }
+          lines.push("");
+        }
+        setPricingStatus("Checked "+Math.min(offset+2,13)+" of 13 new styles.");
+        setPricingReport(lines.join("\n"));
+      }
+      lines.push("NEITHER PRICING NOR CHECKOUT IS APPROVED.",
+        "Any missing supplier costs require verified cost-bearing shop records.",
+        "US return-address and artwork previews need final verification.",
+        "No purchases, Printify orders, or production.");
+      setPricingReport(lines.join("\n"));
+      setPricingStatus("Finished 13-style cost and pricing review.");
+    }catch(error){
+      setPricingReport(lines.join("\n"));
+      setPricingStatus(error instanceof Error?error.message:"Supplier pricing check unavailable.");
+    }finally{setPricingLoading(false);}
+  }
   const [health, setHealth] = useState<Health | null>(null);
   const [liveMousePadAuditLoading, setLiveMousePadAuditLoading] = useState(false);
   const [liveMousePadAudit, setLiveMousePadAudit] = useState("");
@@ -1610,6 +1703,33 @@ export default function AdminPage() {
                 </ul>
               </div>)}
           </details>
+          <div style={{background:"#FFF9FC",border:"1px solid #D2B6C4",
+            borderRadius:12,padding:16,marginBottom:18}}>
+            <h3 style={{marginTop:0,color:"#652C46"}}>
+              Step 1 — Verify all 26 screenshot-selected items
+            </h3>
+            <p>Check each owner's chosen catalog tile against the current
+              Printify blueprint, available print areas and US shipping.
+              Items missing an exact blueprint remain flagged for matching.
+              This is a read-only check, not a purchase or product activation.</p>
+            <button type="button" style={buttonStyle}
+              disabled={masterAuditLoading} onClick={auditFullOwnerList}>
+              {masterAuditLoading?"Checking all product suppliers...":
+                "Verify 26 Selected Products — No Purchases"}
+            </button>
+            {masterAuditStatus&&<p role="status">{masterAuditStatus}</p>}
+            {masterAuditReport&&<>
+              <textarea aria-label="26 product supplier audit" readOnly
+                rows={16} value={masterAuditReport}
+                style={{display:"block",width:"100%",boxSizing:"border-box",
+                  marginTop:10,border:"1px solid #CDB5C0",
+                  borderRadius:8,padding:12,fontFamily:"monospace"}}/>
+              <button type="button" style={{...buttonStyle,marginTop:8}}
+                onClick={()=>navigator.clipboard?.writeText(masterAuditReport)}>
+                Copy 26-Product Report
+              </button>
+            </>}
+          </div>
           <div style={{background:"#F0F6FB",border:"1px solid #A9C6DB",
             borderRadius:12,padding:16,marginBottom:18}}>
             <h3 style={{marginTop:0,color:"#345B75"}}>
@@ -1634,6 +1754,33 @@ export default function AdminPage() {
               <button type="button" style={{...buttonStyle,marginTop:9}}
                 onClick={()=>navigator.clipboard?.writeText(expansionReport)}>
                 Copy Supplier Report
+              </button>
+            </>}
+          </div>
+          <div style={{padding:15,border:"1px solid #A9C6DB",background:"#F6F9FC",
+            borderRadius:12,margin:"16px 0"}}>
+            <h3 style={{color:"#345B75",margin:"0 0 8px"}}>
+              Step 2 — Check exact costs and affordable .99 prices
+            </h3>
+            <p style={{fontSize:14}}>Search existing, unpublished Printify supplier
+              records for actual production costs. Only matching U.S.-shipping
+              variants can receive a price proposal. Missing costs stay blocked.
+              This is a read-only check with no orders or manufacturing.</p>
+            <button type="button" style={buttonStyle} disabled={pricingLoading}
+              onClick={reviewExpansionPricing}>
+              {pricingLoading?"Checking supplier costs...":
+                "Review 13 Supplier Costs & .99 Prices — No Purchase"}
+            </button>
+            {pricingStatus&&<p role="status" style={{fontSize:14}}>
+              {pricingStatus}</p>}
+            {pricingReport&&<>
+              <textarea aria-label="Supplier cost and price review"
+                readOnly rows={17} value={pricingReport}
+                style={{width:"100%",boxSizing:"border-box",padding:12,marginTop:10,
+                  borderRadius:8,border:"1px solid #C5D7E1",fontFamily:"monospace"}}/>
+              <button type="button" style={{...buttonStyle,marginTop:8}}
+                onClick={()=>navigator.clipboard?.writeText(pricingReport)}>
+                Copy Cost & Pricing Report
               </button>
             </>}
           </div>
