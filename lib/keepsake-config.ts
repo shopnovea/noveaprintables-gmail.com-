@@ -4,6 +4,7 @@ import { getApprovedMerchSku, getApprovedMerchCatalog } from "./keepsake-approve
 import { additionalApprovedVariant } from "./additional-approved-merch";
 import {specialtySaleSku} from "./specialty-sale";
 import {expansionSaleSku} from "./expansion-sale";
+import {nextScreen11Sku} from "./next-screen-11-sale";
 
 export type KeepsakeMode =
   | "disabled"
@@ -32,6 +33,7 @@ export type KeepsakeProduct = {
   shippingPreference: "cheapest";
   printPosition: string;
   printPositions?: string[];
+  decorationMethod?:string;
   basicShippingMethod?: "economy" | "standard";
   enabled: boolean;
 };
@@ -114,7 +116,7 @@ export function getKeepsakeProduct(
     // Never accept unpriced styles or a browser-provided price.
     const matches = getApprovedMerchCatalog().filter(s => s.variantId === variantId);
     const specialty=specialtySaleSku(variantId);
-    const sku = expansionSaleSku(variantId) ?? specialty ?? (matches.length === 1 ? getApprovedMerchSku(matches[0].title, variantId) : null);
+    const sku = nextScreen11Sku(variantId) ?? expansionSaleSku(variantId) ?? specialty ?? (matches.length === 1 ? getApprovedMerchSku(matches[0].title, variantId) : null);
     if (sku) {
     const processingFee = Math.round((sku.itemPriceCents + sku.estimatedShippingCents) * 0.029) + 30;
     const maximumCost = sku.itemPriceCents + sku.estimatedShippingCents - processingFee - 500;
@@ -138,6 +140,7 @@ export function getKeepsakeProduct(
       shippingPreference: "cheapest",
       printPosition: sku.printPosition,
       printPositions: sku.printPositions,
+      decorationMethod: sku.decorationMethod,
       basicShippingMethod: sku.shippingMethod,
       enabled: true,
     };
