@@ -8,6 +8,8 @@ import {specialtySaleSkus,isSpecialtyVariant} from "../../../lib/specialty-sale"
 import {verifyCurrentSupplierSku} from "../../../lib/merch-supplier-verification";
 import {expansionSaleSkus,expansionSaleSku} from "../../../lib/expansion-sale";
 import {verifyExpansionSupplierSku} from "../../../lib/expansion-supplier-verification";
+import {nextScreen11Sku,nextScreen11Skus} from "../../../lib/next-screen-11-sale";
+import {verifyNextScreen11Sku} from "../../../lib/next-screen-11-verification";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +27,7 @@ export async function GET(request: Request) {
   if (!rawId || !/^[1-9][0-9]{1,8}$/.test(rawId)) return unavailable();
   const variantId = Number(rawId);
   if (variantId === 69369) return unavailable(); // One-sided oval retired; no new checkout.
-  const approved = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus()];
+  const approved = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus()];
   const matches = approved.filter(v => v.variantId === variantId);
   const extra = matches.length === 0 ? additionalApprovedVariant(variantId) : null;
   if (matches.length !== 1 && !extra) return unavailable();
@@ -96,8 +98,11 @@ export async function GET(request: Request) {
         includedBasicUSShipping:true,shippingMethod:verified.shippingMethod,
       },{headers});
     }
+    const next=nextScreen11Sku(variantId);
     const expansion=expansionSaleSku(variantId);
-    if(expansion) {
+    if(next) {
+      await verifyNextScreen11Sku(next);
+    } else if(expansion) {
       await verifyExpansionSupplierSku(expansion);
     } else if(isSpecialtyVariant(variantId)) {
       // A fresh supplier/template cost check is mandatory before showing
