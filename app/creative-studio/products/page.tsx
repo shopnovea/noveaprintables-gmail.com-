@@ -11,6 +11,7 @@ import { SELECTED_NEW_ARRIVALS } from "../../../lib/selected-new-arrivals";
 import { PRODUCT_EXPANSION_PREVIEWS } from "../../../lib/product-expansion-previews";
 import { EXTRA_OWNER_PREVIEWS } from "../../../lib/extra-owner-product-previews";
 import { EXPANSION_SELLABLE_OPTIONS } from "../../../lib/expansion-sellable-options";
+import { NEXT_SCREEN_11_CANDIDATES } from "../../../lib/next-screen-11-candidates";
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
 import {customerProductName} from "../../../lib/customer-product-name";
@@ -1620,7 +1621,7 @@ function FeaturedGiftCard({product}:{product:Product}) {
  * Customers may save general artwork now, but cannot order this exact item.
  */
 function NewArrivalProductCard({product:p}:{product:Product}) {
-  const choices=EXPANSION_SELLABLE_OPTIONS.filter(v=>v.title===p.title);
+  const choices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES].filter(v=>v.title===p.title);
   const [selected,setSelected]=useState<number>(choices[0]?.variantId??0);
   const [photoFailed,setPhotoFailed]=useState(false);
   const [photoIndex,setPhotoIndex]=useState(0);
@@ -1678,6 +1679,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
       </select>
     </label>}
     {choices.length===1&&<p style={{fontSize:13,margin:"2px 0"}}>{choices[0].option}</p>}
+    {NEXT_SCREEN_11_CANDIDATES.some(v=>v.variantId===selected&&v.printPositions.length>1)&&<p style={{fontSize:12,color:"#604f55",margin:"6px 0"}}>Your approved artwork prints on both sides of this bag.</p>}
     <div className="novea-specialty-bottom">
       <p className="novea-specialty-price" aria-live="polite">
         {available&&price!==null?priceLabel(price):"Price temporarily unavailable"}
