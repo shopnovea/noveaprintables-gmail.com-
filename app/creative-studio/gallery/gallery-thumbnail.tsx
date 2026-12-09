@@ -25,7 +25,7 @@ export default function GalleryThumbnail({ id, image, name }: Props) {
           if (framed) {
             const normalized = new Image();
             normalized.onload = () => {
-              setRepairedImage(sealColoringLineGaps(normalized) ?? framed);
+              setRepairedImage(sealColoringLineGaps(normalized, id) ?? framed);
               setProcessed(true);
             };
             normalized.onerror = () => {
@@ -36,7 +36,7 @@ export default function GalleryThumbnail({ id, image, name }: Props) {
             return;
           }
         }
-        setRepairedImage(sealColoringLineGaps(event.currentTarget) ?? image);
+        setRepairedImage(sealColoringLineGaps(event.currentTarget, id) ?? image);
         setProcessed(true);
       }}
       onError={() => setProcessed(true)}
