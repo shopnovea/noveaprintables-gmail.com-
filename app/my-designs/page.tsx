@@ -344,7 +344,7 @@ export default function MyDesigns() {
       <div className="design-container">
 
         <Link href="/creative-studio" className="back">
-          ← Back to Creative Studio
+          Creative Studio
         </Link>
 
         <header>
@@ -362,7 +362,7 @@ export default function MyDesigns() {
                 : "Sign in here, then use the return link below. Creating an account may require email verification."}
             </p>
             <Link href={returnToDesignHref} className="primary" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"13px 22px",borderRadius:12,background:"#652c46",color:"#fff",textDecoration:"none",fontWeight:700,minHeight:46}}>
-              ← Return to My Design
+               Return to My Design
             </Link>
             <p style={{fontSize:13,lineHeight:1.5,margin:"12px 0 0"}}>
               If your original editor tab is still open, use that tab to keep your latest unsaved changes. The return link can restore a backed-up design when available.
