@@ -5,7 +5,7 @@ const collections = [
 export default function CozyColoring() {
   return (
     <main style={{ minHeight: "100vh", background: "#FFF7ED", color: "#492D35", fontFamily: "Arial, sans-serif", padding: "32px 7% 70px", textAlign: "center" }}>
-      <a href="/" style={{ color: "#652C46", textDecoration: "underline" }}>← BACK TO SHOP</a>
+      <a href="/" style={{ color: "#652C46", textDecoration: "underline" }}> BACK TO SHOP</a>
       <h1 style={{ fontFamily: "Georgia, serif", fontSize: "clamp(32px, 5vw, 44px)", fontWeight: "normal", margin: "40px 0 12px", color: "#652C46" }}>Cozy Coloring</h1>
       <p style={{ fontSize: "1.125rem", color: "#492D35" }}>Choose your favorite cozy collection.</p>
       <section aria-label="Cozy Coloring collections" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: "22px", maxWidth: "420px", margin: "36px auto" }}>
