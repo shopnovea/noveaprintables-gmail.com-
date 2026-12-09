@@ -52,9 +52,12 @@ export async function GET(request:Request) {
     const a="NOVÉA INTERNAL TEMPLATE — "+approved.title;
     const b="NOVÉA INTERNAL UNPRICED DO NOT PRINT — "+approved.title;
     const templates:ShopProduct[]=[];
-    for(let page=1;page<=10;page++){
+    // 50-item pages can exceed Next.js's 2 MB data-cache limit. Smaller
+    // 25-item pages retain the same 500-product maximum lookup coverage,
+    // but are cacheable across repeated color/photo requests.
+    for(let page=1;page<=20;page++){
       const endpoint="https://api.printify.com/v1/shops/"+shopId+
-        "/products.json?page="+page+"&limit=50";
+        "/products.json?page="+page+"&limit=25";
       const res=await fetch(endpoint,{
         headers:{Authorization:"Bearer "+token,Accept:"application/json"},
         next:{revalidate:1800},signal:AbortSignal.timeout(12000),
