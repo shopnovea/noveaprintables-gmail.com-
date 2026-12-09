@@ -1,0 +1,170 @@
+"use client";
+
+import {useState} from "react";
+import Link from "next/link";
+import {supabase} from "../../../lib/supabase";
+import {PENDING_MERCH_PRICE_REVIEW} from "../../../lib/pending-merch-price-review";
+
+type Quote={
+ variantId:number;option:string;printPosition:string;
+ shippingMethod:"economy"|"standard";usShippingCents:number;
+ seasonalShippingAllowanceCents:number;
+ exactShopManufacturingCostCents:number|null;proposedRetailCents:number|null;
+ modeledContributionCents:number|null;estimatedCardFeeCents:number|null;
+ status:string;reason:string;
+};
+type Supplier={
+ providerId?:number;providerName?:string;status:string;country?:string;
+ options?:Quote[];reason?:string;
+};
+type Audit={
+ index:number;title:string;category:string;blueprintId:number;
+ status:string;providersReviewed?:Supplier[];recommendedProposal?:Quote|null;
+ customerRetailApproved?:boolean;checkoutActivated?:boolean;
+ error?:string;note?:string;
+};
+const price=(cents:number|null|undefined)=>
+ cents===null||cents===undefined?"Not verified":
+ "$"+(cents/100).toFixed(2);
+const button={
+ background:"#BFD3E3",color:"#342d36",border:"1px solid #B4C8D8",
+ padding:"11px 16px",borderRadius:9,cursor:"pointer",
+ fontSize:14,fontWeight:700 as const,
+};
+export default function PendingMerchPricingReview(){
+ const [selected,setSelected]=useState("0");
+ const [busy,setBusy]=useState(false);
+ const [progress,setProgress]=useState("");
+ const [results,setResults]=useState<Record<number,Audit>>({});
+ const [issue,setIssue]=useState("");
+ async function review(indexes:number[]){
+  if(busy)return;
+  setBusy(true);setIssue("");
+  try{
+   const {data:{session}}=await supabase.auth.getSession();
+   if(!session?.access_token)throw new Error("Sign into NOVÉA Management first.");
+   for(let j=0;j<indexes.length;j++){
+    const index=indexes[j],item=PENDING_MERCH_PRICE_REVIEW[index];
+    setProgress("Checking "+(j+1)+" of "+indexes.length+": "+item.title);
+    try{
+     const response=await fetch("/api/admin/pending-merch-price-review?index="+index,{
+      headers:{Authorization:"Bearer "+session.access_token},cache:"no-store",
+     });
+     const answer=await response.json() as Audit;
+     if(!response.ok&&answer.status!=="HOLD_AUDIT_UNAVAILABLE")
+       throw new Error(answer.error??"Private supplier review unavailable.");
+     setResults(old=>({...old,[index]:answer}));
+    }catch(error){
+     setResults(old=>({...old,[index]:{
+       index,title:item.title,category:item.category,blueprintId:item.blueprintId,
+       status:"HOLD_REVIEW_FAILED",
+       error:error instanceof Error?error.message:"Review unavailable."
+     }}));
+    }
+   }
+   setProgress("Reviewed "+indexes.length+" styles. Exact prices remain proposals only.");
+  }catch(error){
+   setIssue(error instanceof Error?error.message:"Owner authorization unavailable.");
+  }finally{setBusy(false);}
+ }
+ const ordered=Object.values(results).sort((a,b)=>a.index-b.index);
+ const found=ordered.filter(r=>r.status==="PRICE_PROPOSAL_READY_NOT_APPROVED").length;
+ const held=ordered.length-found;
+ function exportReport(){
+  const lines=[
+   "NOVÉA ODELIS — PRIVATE MERCHANDISE SUPPLIER & PRICING REVIEW",
+   "Read-only. No manufacturing, payment, product publication or checkout changes.",
+   "Review date: "+new Date().toLocaleString(),
+   "",
+   ...ordered.flatMap(r=>{
+    const rows=[r.title+" ["+r.category+"] — "+r.status,
+     "Printify blueprint: "+r.blueprintId];
+    for(const s of r.providersReviewed??[]){
+     rows.push("  Supplier "+(s.providerName??s.providerId??"Unknown")+
+       " — "+s.status);
+     for(const v of s.options??[])rows.push(
+       "    "+v.option+" (SKU "+v.variantId+") | cost "+
+       price(v.exactShopManufacturingCostCents)+" | "+v.shippingMethod+
+       " US shipping "+price(v.usShippingCents)+" | retail proposal "+
+       price(v.proposedRetailCents)+" | modeled contribution "+
+       price(v.modeledContributionCents)+" | "+v.status);
+    }
+    if(r.error)rows.push("  "+r.error);
+    return [...rows,""];
+   }),
+   "Prices are not approved for checkout. Factory origin, actual supplier",
+   "costs, return expenses, taxes and fulfillment require final verification."
+  ];
+  void navigator.clipboard.writeText(lines.join("\n"));
+ }
+ return <main style={{background:"#FCF5EB",minHeight:"100vh",padding:"28px 16px",
+   color:"#493B43",fontFamily:"Arial, sans-serif",lineHeight:1.55}}>
+  <div style={{maxWidth:1000,margin:"auto"}}>
+   <p><Link href="/admin" style={{color:"#652C46"}}>Back to NOVÉA Management</Link></p>
+   <h1 style={{fontSize:28,color:"#652C46"}}>Supplier &amp; Pricing Approval Review</h1>
+   <p>This private report reviews held clothing, totes, stickers, and other accessories.
+    It checks fixed U.S.-address print providers, exact printable variants,
+    basic U.S. shipping, and matching manufacturing costs from your Printify shop.
+    Only a <strong>real exact supplier cost</strong> can produce a proposed .99 retail price.</p>
+   <p style={{fontWeight:700}}>Nothing is purchased, published, registered for
+    customer checkout, or submitted to production by this review.</p>
+   <section style={{background:"white",border:"1px solid #DDD5CC",
+     borderRadius:14,padding:20,display:"grid",gap:12}}>
+     <label htmlFor="supplier-style">Merchandise to review</label>
+     <select id="supplier-style" value={selected}
+      disabled={busy} onChange={e=>setSelected(e.target.value)}
+      style={{padding:12,borderRadius:8,border:"1px solid #CBB8BF",fontSize:15}}>
+      {PENDING_MERCH_PRICE_REVIEW.map((p,i)=>
+       <option key={p.title+":"+p.blueprintId} value={i}>
+        {p.category} — {p.title}
+       </option>)}
+     </select>
+     <div style={{display:"flex",flexWrap:"wrap",gap:10}}>
+      <button type="button" disabled={busy} style={button}
+       onClick={()=>void review([Number(selected)])}>
+       {busy?"Reviewing...":"Review Selected Style"}
+      </button>
+      <button type="button" disabled={busy} style={button}
+       onClick={()=>void review(PENDING_MERCH_PRICE_REVIEW
+         .slice(0,7).map((_,i)=>i))}>
+       Review 7 Priority Clothing Styles
+      </button>
+     </div>
+     {progress&&<p role="status" style={{margin:0}}>{progress}</p>}
+     {issue&&<p role="alert" style={{color:"#A33",margin:0}}>{issue}</p>}
+   </section>
+   {ordered.length>0&&<section style={{marginTop:20}}>
+    <h2 style={{color:"#652C46"}}>Results — {found} price proposals, {held} held or incomplete</h2>
+    <p>A supplier proposal is <strong>not</strong> retail/checkout approval.
+     Missing exact shop costs require a private supplier cost record or a
+     verified owner screenshot, never a guessed starting price.</p>
+    <button type="button" style={button} onClick={exportReport}>Copy Private Report</button>
+    {ordered.map(r=><article key={r.index} style={{
+       background:"#FFF",border:"1px solid #DDD5CC",borderRadius:12,
+       marginTop:12,padding:18}}>
+      <h3 style={{margin:"0 0 6px",color:"#652C46"}}>{r.title}</h3>
+      <p style={{margin:"0 0 10px",fontWeight:700}}>{r.status.replaceAll("_"," ")}</p>
+      {r.error&&<p role="alert">{r.error}</p>}
+      {(r.providersReviewed??[]).map((s,j)=><div key={s.providerId??j}
+        style={{padding:"10px 0",borderTop:"1px solid #EAE0DD"}}>
+        <strong>{s.providerName??"Supplier "+s.providerId}</strong>
+        <span> — {s.status.replaceAll("_"," ")}</span>
+        {s.reason&&<p>{s.reason}</p>}
+        {(s.options??[]).map(v=><div key={v.variantId} style={{
+          marginTop:9,padding:12,background:"#FAF6F8",borderRadius:8,fontSize:14}}>
+           <div><strong>{v.option}</strong> (SKU {v.variantId})</div>
+           <div>Manufacturing: {price(v.exactShopManufacturingCostCents)}</div>
+           <div>Basic U.S. shipping: {price(v.usShippingCents)} ({v.shippingMethod})</div>
+           {v.seasonalShippingAllowanceCents>0&&
+            <div>Holiday surcharge allowance: {price(v.seasonalShippingAllowanceCents)}</div>}
+           <div>Minimum proposed retail, shipping included:
+            {" "}<strong>{price(v.proposedRetailCents)}</strong></div>
+           <div>Modeled contribution: {price(v.modeledContributionCents)}</div>
+           <div>{v.reason}</div>
+          </div>)}
+       </div>)}
+    </article>)}
+   </section>}
+  </div>
+ </main>;
+}
