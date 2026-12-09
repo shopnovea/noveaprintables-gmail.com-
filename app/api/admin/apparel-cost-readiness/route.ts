@@ -768,6 +768,18 @@ async function privateCostReview(index:number,part:number,repairOnly=false){
         }
       }
       if(hasNeckImage){
+        // Previous PUT omitted neck entirely; Printify returned 400 on one
+        // template and retained the neck artwork on two others.
+        // The Printify product schema uses "images: []" to explicitly
+        // describe an unused printable position. Send an EMPTY neck, never
+        // an undeclared additional print or a placeholder artwork image.
+        const printAreasWithBlankNeck=privateCostAreas(subset,artworkId).map(group=>({
+          ...group,
+          placeholders:[
+            ...group.placeholders,
+            {position:"neck",images:[] as Array<{id:string}>},
+          ],
+        }));
         const response=await fetch(
           "https://api.printify.com/v1/shops/"+shopId+
           "/products/"+encodeURIComponent(target.id)+".json",{
@@ -776,17 +788,37 @@ async function privateCostReview(index:number,part:number,repairOnly=false){
             Accept:"application/json",
             "User-Agent":"NOVEA-Private-Cost-Neck-Clearance",
           },
-          // Printify supports PARTIAL updates. Never edit variants,
-          // prices, store listings, customer artwork, or publish state.
+          // Partial update of print layout only; no variants, prices,
+          // publication state, customer artwork, orders or manufacturing.
           body:JSON.stringify({
-            title:name,visible:false,
-            print_areas:privateCostAreas(subset,artworkId),
+            print_areas:printAreasWithBlankNeck,
           }),
           cache:"no-store",signal:AbortSignal.timeout(26000),
         });
-        if(!response.ok)throw new Error(
-          "Printify rejected private neck image correction (HTTP "+
-            response.status+"). Retail and checkout unchanged.");
+        if(!response.ok){
+          let detail="No validation details returned.";
+          try{
+            const parsed=await response.json() as {
+              message?:unknown;error?:unknown;
+              errors?:Record<string,unknown>;
+            };
+            const issues=Object.entries(parsed.errors??{}).slice(0,3)
+              .map(([field,value])=>field+": "+
+                (Array.isArray(value)?value.filter(x=>typeof x==="string").join(", "):
+                  typeof value==="string"?value:"invalid"))
+              .join("; ");
+            const primary=issues||
+              (typeof parsed.message==="string"?parsed.message:"")||
+              (typeof parsed.error==="string"?parsed.error:"");
+            detail=primary.replace(/[\r\n]+/g," ").slice(0,180)||
+              "No validation details returned.";
+          }catch{
+            // Never expose raw Printify error bodies, credentials or IDs.
+          }
+          throw new Error("Printify private layout update HTTP "+
+            response.status+": "+detail+
+            " No store prices or checkout changed.");
+        }
         neckCleanupAttempted=true;
       }
     }
@@ -825,9 +857,16 @@ async function privateCostReview(index:number,part:number,repairOnly=false){
     throw new Error("Exact unpublished cost record identity mismatch.");
   if(repairOnly){
     const ids=new Set((detailed.variants??[]).filter(v=>v.is_enabled===true).map(v=>v.id));
-    if(ids.size!==subset.length||subset.some(r=>!ids.has(r.variant.id))||
-      subset.some(r=>!exactPrintArea(detailed,r.variant.id!,r.area)))
-      throw new Error("Additional printed location remains; exact costs stay on HOLD. Checkout unchanged.");
+    if(ids.size!==subset.length||subset.some(r=>!ids.has(r.variant.id)))
+      throw new Error("Printify changed the private supplier variant set. Prices and checkout remain on HOLD.");
+    const failures=subset.flatMap(r=>{
+      const reason=printAreaMismatch(detailed,r.variant.id!,r.area);
+      return reason?[reason]:[];
+    });
+    if(failures.length)
+      throw new Error("Front-only print is still unverified after supplier update: "+
+        [...new Set(failures)].slice(0,2).join("; ").slice(0,200)+
+        " No checkout enabled.");
   }
   const sampleShip=shipping.get(selection.variantId)!;
   const planned=modeledPrice(item.supplierStartingCostCents+200,sampleShip.cents);
