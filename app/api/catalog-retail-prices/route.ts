@@ -1,0 +1,47 @@
+import {NextResponse} from "next/server";
+import {getApprovedMerchCatalog} from "../../../lib/keepsake-approved-merch";
+import {specialtySaleSkus} from "../../../lib/specialty-sale";
+import {expansionSaleSkus} from "../../../lib/expansion-sale";
+import {nextScreen11Skus} from "../../../lib/next-screen-11-sale";
+import {finalSixSkus} from "../../../lib/final-six-sale";
+import {phoneCaseSkus} from "../../../lib/phone-case-sale";
+import {roundMerchTotalTo99} from "../../../lib/merch-pricing";
+
+export const runtime="nodejs";
+export const dynamic="force-dynamic";
+
+/** Customer-facing, shipping-included retail price lookup.
+ * Only uses exact approved product/SKU records. This is NOT a checkout or
+ * current supplier availability check. Actual ordering must still pass
+ * /api/merch-availability and the payment/fulfillment guards.
+ * The separate additional-supplier catalog is intentionally omitted:
+ * its shipping rates must be checked live, not guessed from base prices.
+ * Never expose manufacturing costs or supplier credentials.
+ */
+export async function GET(){
+  const records=[
+    ...getApprovedMerchCatalog(),
+    ...specialtySaleSkus(),
+    ...expansionSaleSkus(),
+    ...nextScreen11Skus(),
+    ...finalSixSkus(),
+    ...phoneCaseSkus(),
+  ];
+  const prices:Record<string,number>={"71923":1499};
+  const conflicts=new Set<string>();
+  for(const item of records){
+    if(item.variantId===69369)continue; // Retired ceramic variant.
+    const key=String(item.variantId);
+    try{
+      const cents=roundMerchTotalTo99(item.itemPriceCents,
+        item.estimatedShippingCents);
+      if(!Number.isSafeInteger(cents)||cents<=0)continue;
+      if(prices[key]!==undefined&&prices[key]!==cents)conflicts.add(key);
+      else prices[key]=cents;
+    }catch{/* Invalid or incomplete shipping is never listed as a price. */}
+  }
+  for(const key of conflicts)delete prices[key];
+  return NextResponse.json({prices},{
+    headers:{"Cache-Control":"private, no-store"},
+  });
+}
