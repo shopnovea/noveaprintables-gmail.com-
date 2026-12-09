@@ -2,7 +2,7 @@ export default function TermsOfUse() {
   return (
     <main style={{ minHeight: '100vh', backgroundColor: '#FFF7ED', color: '#492D35', fontFamily: 'Arial, sans-serif', fontSize: '1.125rem', lineHeight: 1.7, padding: '40px 20px', overflowWrap: 'anywhere' }}>
       <article style={{ maxWidth: '800px', margin: '0 auto' }}>
-        <a href="/" style={{ color: '#652C46', textDecoration: 'underline', display: 'inline-block', padding: '12px 0' }}>← BACK TO SHOP</a>
+        <a href="/" style={{ color: '#652C46', textDecoration: 'underline', display: 'inline-block', padding: '12px 0' }}> BACK TO SHOP</a>
         <h1 style={{ fontFamily: 'Georgia, serif', color: '#652C46', fontWeight: 'normal', fontSize: 'clamp(2rem, 5vw, 3rem)', textAlign: 'center' }}>Terms of Use</h1>
         <p>Last updated: November 27, 2026</p>
         <p>Welcome to NOVÉA ODELIS PRINTABLES. These terms describe the permitted use of our digital printables and the conditions of purchasing and downloading products from our website at noveaodelis.com.</p>
