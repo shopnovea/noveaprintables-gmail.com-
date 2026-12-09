@@ -729,6 +729,67 @@ async function privateCostReview(index:number,part:number,repairOnly=false){
       ids.size!==subset.length||
       subset.some(x=>!ids.has(x.variant.id)))
       throw new Error("Existing private cost-review record differs from the selected provider or variants.");
+    if(repairOnly){
+      // Only the existing unpublished DO NOT PRINT product may be modified.
+      const previous=await read<Product>("/v1/shops/"+shopId+
+        "/products/"+encodeURIComponent(target.id)+".json",token);
+      if(previous.id!==target.id||previous.title!==name||
+        previous.visible!==false||!ownPrivateCostTemplate(previous)||
+        previous.blueprint_id!==item.blueprintId||
+        previous.print_provider_id!==selection.providerId||
+        !Array.isArray(previous.variants)||!Array.isArray(previous.print_areas))
+        throw new Error("Private supplier record identity could not be reverified.");
+      const artworkId=await privatePlaceholder(token);
+      let hasNeckImage=false;
+      for(const row of subset){
+        const variantId=row.variant.id!;
+        const active=previous.variants.filter(v=>v.id===variantId&&
+          v.is_enabled===true&&v.is_available!==false);
+        if(active.length!==1||!Number.isSafeInteger(active[0].cost)||
+          (active[0].cost??0)<=0)
+          throw new Error("Private SKU or its manufacturing cost changed. No edits made.");
+        const groups=previous.print_areas.filter(p=>
+          p.variant_ids?.includes(variantId));
+        if(groups.length!==1||!Array.isArray(groups[0].placeholders))
+          throw new Error("Print area groups are ambiguous. No edits made.");
+        const front=groups[0].placeholders.filter(p=>
+          p.position===row.area.position&&
+          p.decoration_method===row.area.decoration_method);
+        if(front.length!==1||front[0].images?.length!==1||
+          front[0].images[0]?.id!==artworkId)
+          throw new Error("DO NOT PRINT front placeholder does not match. No edits made.");
+        const otherArtwork=groups[0].placeholders.filter(p=>
+          p!==front[0]&&(p.images?.length??0)>0);
+        for(const extra of otherArtwork){
+          if(extra.position!=="neck"||extra.decoration_method!=="dtf"||
+            extra.images?.length!==1||!extra.images[0]?.id)
+            throw new Error("Unexpected supplier artwork location. No edits made.");
+          hasNeckImage=true;
+        }
+      }
+      if(hasNeckImage){
+        const response=await fetch(
+          "https://api.printify.com/v1/shops/"+shopId+
+          "/products/"+encodeURIComponent(target.id)+".json",{
+          method:"PUT",headers:{
+            Authorization:"Bearer "+token,"Content-Type":"application/json",
+            Accept:"application/json",
+            "User-Agent":"NOVEA-Private-Cost-Neck-Clearance",
+          },
+          // Printify supports PARTIAL updates. Never edit variants,
+          // prices, store listings, customer artwork, or publish state.
+          body:JSON.stringify({
+            title:name,visible:false,
+            print_areas:privateCostAreas(subset,artworkId),
+          }),
+          cache:"no-store",signal:AbortSignal.timeout(26000),
+        });
+        if(!response.ok)throw new Error(
+          "Printify rejected private neck image correction (HTTP "+
+            response.status+"). Retail and checkout unchanged.");
+        neckCleanupAttempted=true;
+      }
+    }
   }else{
     const image=await privatePlaceholder(token);
     const payload={
