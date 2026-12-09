@@ -14,7 +14,8 @@ import {expansionSaleSku,expansionSaleSkus} from "./expansion-sale";
 import {nextScreen11Sku,nextScreen11Skus} from "./next-screen-11-sale";
 import {finalSixSku,finalSixSkus} from "./final-six-sale";
 import {phoneCaseSku,phoneCaseSkus} from "./phone-case-sale";
-import {babyKidsSaleOption,BABY_KIDS_SALE_OPTIONS} from "./baby-kids-sale-options";
+import {BABY_KIDS_SALE_OPTIONS} from "./baby-kids-sale-options";
+import {resolveBabyKidsVariant} from "./baby-kids-variant-resolver";
 import {verifyBabyKidsSupplierSku} from "./baby-kids-supplier-verification";
 import {resolveKeepsakeProduct} from "./baby-kids-product";
 
@@ -33,7 +34,7 @@ export async function recordPaidMerchandise(
  const session=await stripe.checkout.sessions.retrieve(raw.id,{expand:["payment_intent.latest_charge"]});
  const meta=session.metadata??{};
  const matches=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus()].filter(v=>v.variantId===variantId);
- const baby=babyKidsSaleOption(variantId);
+ const baby=await resolveBabyKidsVariant(variantId);
  const sku=baby?await verifyBabyKidsSupplierSku(variantId).catch(()=>null):
    matches.length===1?(phoneCaseSku(variantId)??finalSixSku(variantId)??nextScreen11Sku(variantId)??expansionSaleSku(variantId)??specialtySaleSku(variantId)??getApprovedMerchSku(matches[0].title,variantId)):
    paidAdditionalSku(variantId,meta);
