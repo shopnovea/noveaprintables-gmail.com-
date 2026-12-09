@@ -20,7 +20,7 @@ import { includedUSShippingTiers } from "../../../lib/merch-shipping-included";
 import { roundMerchTotalTo99 } from "../../../lib/merch-pricing";
 import {specialtySaleSku,specialtySaleSkus} from "../../../lib/specialty-sale";
 import {requireUSPrintifyProvider} from "../../../lib/us-supplier-only";
-import {babyKidsSaleOption} from "../../../lib/baby-kids-sale-options";
+import {resolveBabyKidsVariant} from "../../../lib/baby-kids-variant-resolver";
 import {verifyBabyKidsSupplierSku} from "../../../lib/baby-kids-supplier-verification";
 
 export const runtime = "nodejs";
@@ -84,7 +84,7 @@ export async function POST(request: Request) {
     const variantId = Number(match[1]);
     if (variantId === 69369) return json({error:"This one-sided ceramic oval has been retired. Please choose a current ornament."},409);
     const matches = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus()].filter(v => v.variantId === variantId);
-    const baby=babyKidsSaleOption(variantId);
+    const baby=await resolveBabyKidsVariant(variantId);
     const extra = matches.length === 0 && !baby ? additionalApprovedVariant(variantId) : null;
     let sku: ApprovedMerchSku | null = matches.length === 1
       ? phoneCaseSku(variantId) ?? finalSixSku(variantId) ?? nextScreen11Sku(variantId) ?? expansionSaleSku(variantId) ?? specialtySaleSku(variantId) ?? getApprovedMerchSku(matches[0].title, variantId) : null;
