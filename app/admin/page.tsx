@@ -2565,6 +2565,24 @@ export default function AdminPage() {
 
         <h1>NOVÉA Management</h1>
         <p>Private owner dashboard</p>
+        <section style={{...panelStyle,background:"#EAF2F7",
+          border:"2px solid #BFD3E3"}}>
+          <h2 style={{marginTop:0}}>
+            Activate Approved Products — Skip Four Problem Shirts
+          </h2>
+          <p style={{lineHeight:1.6}}>
+            Move forward with already-approved merchandise and verified U.S.
+            suppliers. The four neck-print apparel styles stay on HOLD.
+            Register eligible product listings with one owner-only action;
+            no payment or Printify order is created by activation.
+            Each real checkout still verifies its exact supplier and cost.
+          </p>
+          <a href="/admin/activate-ready"
+            style={{...buttonStyle,display:"inline-block",
+              textDecoration:"none",color:"#342d36"}}>
+            Open Approved Product Activation
+          </a>
+        </section>
         <section style={{...panelStyle,background:"#FFFDFB"}}>
           <h2 style={{marginTop:0}}>Remaining merchandise: U.S. supplier and pricing approval</h2>
           <p>Review unreleased clothing, totes, stickers, and accessories against
