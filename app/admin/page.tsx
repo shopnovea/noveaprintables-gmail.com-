@@ -115,7 +115,70 @@ async function authorizedRequest(path: string) {
   return result;
 }
 
+type ApparelReview = {
+ index:number;title:string;brand?:string;providerName?:string;
+ variantId?:number;variantName?:string;decorationMethod?:string;
+ printArea?:{position:string;width:number;height:number};
+ productionCostCents?:number|null;shippingCents?:number;
+ catalogStartingCostCents?:number;illustrativeStartingPriceCents?:number|null;
+ proposedRetailCents?:number|null;modeledContributionCents?:number|null;
+ estimatedCardFeeCents?:number|null;
+ status:string;note?:string;error?:string;retailPriceApproved?:boolean;
+};
 export default function AdminPage() {
+  const [apparelReviewBusy,setApparelReviewBusy]=useState(false);
+  const [apparelReviewStatus,setApparelReviewStatus]=useState("");
+  const [apparelReviewRows,setApparelReviewRows]=useState<ApparelReview[]>([]);
+  const [apparelReviewCopied,setApparelReviewCopied]=useState(false);
+  async function checkBabyKidsCosts(){
+    if(apparelReviewBusy)return;
+    setApparelReviewBusy(true);
+    setApparelReviewRows([]);
+    setApparelReviewCopied(false);
+    setApparelReviewStatus("Checking 15 Baby & Kids styles. Read-only supplier and shop cost verification.");
+    const collected:ApparelReview[]=[];
+    try{
+      for(const offset of [0,3,6,9,12]){
+        const answer=await authorizedRequest(
+          "/api/admin/apparel-cost-readiness?offset="+offset);
+        if(answer.readOnly!==true||answer.ownerOnly!==true||
+          answer.offset!==offset||answer.total!==15||
+          !Array.isArray(answer.results)||answer.results.length!==3)
+          throw new Error("Unexpected supplier review response. No costs were approved.");
+        collected.push(...answer.results);
+        setApparelReviewRows([...collected]);
+        setApparelReviewStatus("Reviewed "+collected.length+" of 15 styles.");
+      }
+      const verified=collected.filter(x=>
+        x.status==="COST_VERIFIED_PRICE_PROPOSED").length;
+      setApparelReviewStatus(
+        "Review complete. "+verified+" exact costs found, "+
+        (15-verified)+" styles still blocked or needing review. "+
+        "No items made purchasable."
+      );
+    }catch(error){
+      setApparelReviewStatus(
+        (error instanceof Error?error.message:"Cost lookup failed.")+
+        " "+collected.length+" styles completed; all customer sales remain unchanged."
+      );
+    }finally{setApparelReviewBusy(false);}
+  }
+  function apparelReportText(){
+    const money=(c:number|null|undefined)=>typeof c==="number"?
+      "$"+(c/100).toFixed(2):"Not verified";
+    return [
+      "NOVÉA — PRIVATE BABY & KIDS SUPPLIER COST REVIEW",
+      "Read-only. No customer checkout, supplier products or charges changed.",
+      ...apparelReviewRows.map(r=>[
+        r.title+" | "+(r.providerName??"Provider not verified"),
+        "Variant "+(r.variantId??"unknown")+" "+(r.variantName??""),
+        "Cost "+money(r.productionCostCents)+" | USA shipping "+money(r.shippingCents),
+        "Suggested retail "+money(r.proposedRetailCents)+
+          " | status "+r.status,
+        "Starting catalog cost (NOT exact): "+money(r.catalogStartingCostCents),
+      ].join("\n"))
+    ].join("\n\n");
+  }
   const [twoSidedActivationLoading,setTwoSidedActivationLoading]=useState(false);
   const [twoSidedActivationResult,setTwoSidedActivationResult]=useState("");
   async function activateTwoSidedCeramic(){
@@ -2018,6 +2081,78 @@ export default function AdminPage() {
 
         <h1>NOVÉA Management</h1>
         <p>Private owner dashboard</p>
+        <section style={panelStyle} aria-labelledby="apparel-owner-cost-audit">
+          <h2 id="apparel-owner-cost-audit">Baby &amp; Kids — Exact Cost &amp; Price Review</h2>
+          <p style={{lineHeight:1.6}}>
+            Check 15 selected baby, toddler and youth clothing styles against
+            fixed U.S. print providers, available variants, live U.S. shipping,
+            and <strong>existing</strong> Printify shop-product manufacturing
+            costs. This check is read-only: it makes no drafts, payments,
+            production orders, listings, or checkout changes.
+          </p>
+          <button type="button" style={buttonStyle}
+            disabled={apparelReviewBusy} onClick={()=>void checkBabyKidsCosts()}>
+            {apparelReviewBusy?"Checking supplier cost records...":
+              "Review Baby & Kids Costs — Read Only"}
+          </button>
+          {apparelReviewStatus&&<p role="status" style={{color:"#652C46",
+            fontWeight:700,marginTop:15}}>{apparelReviewStatus}</p>}
+          {apparelReviewRows.length>0&&<>
+            <div style={{overflowX:"auto",maxWidth:"100%",marginTop:15}}>
+              <table style={{borderCollapse:"collapse",width:"100%",
+                fontSize:13,minWidth:700,textAlign:"left"}}>
+                <thead><tr style={{background:"#F4EAEF"}}>
+                  {["Style / supplier","Exact option","Production cost","U.S. shipping",
+                    "Retail proposal","Approval status"].map(h=>
+                    <th key={h} scope="col" style={{padding:10,borderBottom:"1px solid #dccbd4"}}>{h}</th>)}
+                </tr></thead>
+                <tbody>{apparelReviewRows.map(row=>{
+                  const money=(n:number|null|undefined)=>typeof n==="number"?
+                    "$"+(n/100).toFixed(2):"Unverified";
+                  return <tr key={row.index}>
+                    <td style={{padding:10,borderBottom:"1px solid #eee"}}>
+                      <strong>{row.title}</strong><div>{row.providerName||"Provider needs review"}</div>
+                    </td>
+                    <td style={{padding:10,borderBottom:"1px solid #eee"}}>
+                      {row.variantName??"Unverified"}<div>SKU {row.variantId??"—"}</div>
+                    </td>
+                    <td style={{padding:10,borderBottom:"1px solid #eee",fontWeight:700}}>
+                      {money(row.productionCostCents)}
+                    </td>
+                    <td style={{padding:10,borderBottom:"1px solid #eee"}}>
+                      {money(row.shippingCents)}
+                    </td>
+                    <td style={{padding:10,borderBottom:"1px solid #eee",fontWeight:700}}>
+                      {row.proposedRetailCents!==null&&row.proposedRetailCents!==undefined?
+                        money(row.proposedRetailCents):"Pending exact cost"}
+                    </td>
+                    <td style={{padding:10,borderBottom:"1px solid #eee"}}>
+                      {row.status==="COST_VERIFIED_PRICE_PROPOSED"?
+                        "Proposed — NOT approved":row.status.replaceAll("_"," ")}
+                    </td>
+                  </tr>;
+                })}</tbody>
+              </table>
+            </div>
+            <p style={{fontSize:13,lineHeight:1.6}}>
+              Retail proposals, if available, assume one item, $5 contribution
+              after exact supplier cost, verified U.S. shipping and an estimated
+              2.9% + 30¢ processing fee. Taxes, refunds and business overhead
+              are not included. A catalog starting price is never accepted as
+              exact production cost. <strong>Nothing is approved for sale by this check.</strong>
+            </p>
+            <button type="button" style={{...buttonStyle,marginTop:8,
+              background:"#EEE5D8"}}
+              onClick={async()=>{try{await navigator.clipboard.writeText(apparelReportText());
+                setApparelReviewCopied(true);
+              }catch{setApparelReviewCopied(false);}}}>
+              Copy Private Cost Review
+            </button>
+            {apparelReviewCopied&&<span role="status" style={{marginLeft:10}}>
+              Report copied. Keep supplier costs private.
+            </span>}
+          </>}
+        </section>
         <section style={panelStyle} aria-labelledby="live-orders-queue">
           <h2 id="live-orders-queue">Live Sales &amp; Production Queue</h2>
           <p>Customers personalize and approve their designs, then pay through Stripe. Verified paid orders are saved securely. Eligible new orders can move to Printify automatically; any artwork, address, payment or supplier-cost problem stays on hold for owner review.</p>
