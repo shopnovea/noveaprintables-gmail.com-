@@ -1929,7 +1929,9 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   const currentBaby=parseBabyKidsSizeColor(selectedOption);
   const babySizes=Array.from(new Set(babyOptions.map(v=>v.size)))
     .sort(compareBabyKidsSizes);
-  const babyColors=Array.from(new Set(babyOptions.map(v=>v.color)))
+  // Only show colors offered in this exact size; do not silently change size.
+  const babyColors=Array.from(new Set(babyOptions
+    .filter(v=>v.size===currentBaby.size).map(v=>v.color)))
     .sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}));
   function chooseBabyOption(size:string,color:string,prefer:"size"|"color"){
     const exact=babyOptions.find(v=>v.size===size&&v.color===color);
@@ -2912,7 +2914,7 @@ export default function KeepsakeProducts() {
       .novea-hero>p:not(.novea-eyebrow){line-height:1.65;max-width:700px;margin:0 auto}
       .novea-hero .novea-finished-price-note{max-width:800px!important;margin:16px auto 0!important;padding:12px 16px;border:1px solid #d9c5c1;border-radius:10px;background:#fffdfb;color:#593449;font-size:14px}
       .novea-studio-message{background:white;padding:12px;border-radius:10px;margin-top:15px!important}
-      .novea-free-shipping{display:block;color:#477D6A;letter-spacing:.025em;font-size:clamp(15px,2vw,18px);margin-top:12px}
+      .novea-free-shipping{display:block;color:#247A43;letter-spacing:.025em;font-size:clamp(15px,2vw,18px);margin-top:12px}
       .novea-instructions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;border:1px solid #e8dac6;background:#fcf7f1;padding:13px;border-radius:12px;margin-bottom:23px}
       .novea-instructions>span{display:grid;grid-template-columns:28px minmax(0,1fr) 28px;align-items:center;gap:6px;padding:6px 12px;font-size:14px;text-align:center}
       .novea-instructions>span::after{content:"";display:block;width:28px}
