@@ -20,7 +20,7 @@ export default function ChristmasBonusColoring() {
     <main className="christmas-bonus">
       <div className="christmas-inner">
         <nav aria-label="Christmas coloring navigation" className="christmas-nav">
-          <Link href="/coloring-pages?collection=christmas">← Christmas Coloring Collection</Link>
+          <Link href="/coloring-pages?collection=christmas"> Christmas Coloring Collection</Link>
           <Link href="/creative-studio">Creative Studio</Link>
         </nav>
         <header className="christmas-heading">
@@ -51,7 +51,7 @@ export default function ChristmasBonusColoring() {
         <div className="christmas-help">
           <strong>How to print</strong>
           <p>Choose <em>Open Printable PDF</em> to preview and print, or choose <em>Download PDF</em> to save the page. Print on US Letter paper (8.5 × 11 inches) using Fit to Page. All images remain black-and-white with no color fill.</p>
-          <Link href="/coloring-pages?collection=christmas">Browse the original Christmas bundle collection →</Link>
+          <Link href="/coloring-pages?collection=christmas">Browse the original Christmas bundle collection </Link>
         </div>
       </div>
       <footer className="christmas-footer">
