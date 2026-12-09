@@ -438,11 +438,11 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
   const verifiedPreview=shippingPreview?.variantId===Number(product.id)&&shippingPreview.productName===product.name
     ? shippingPreview : null;
   const displayPriceText=product.id==="71923"&&displayPrice!==undefined
-    ? displayMoney(displayPrice)+" — Basic US shipping included"
+    ? displayMoney(displayPrice)+" — US shipping included"
     : verifiedPreview
       ? displayMoney(verifiedPreview.itemPriceCents)+" — US shipping included"
       : shippingPreviewLoading
-        ? "Checking price with basic US shipping..."
+        ? "Checking price with US shipping..."
         : "US shipping-inclusive price not currently available";
   async function checkDraftShipping() {
     if (shippingPreviewLoading || product.id === "71923") return;
@@ -464,7 +464,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
         setShippingPreview({productName:product.name,variantId:Number(product.id),
           itemPriceCents:data.itemPriceCents,estimatedShippingCents:0,
           estimatedTotalCents:data.itemPriceCents,
-          shippingMethod:data.shippingMethod,disclaimer:"Basic US shipping included",
+          shippingMethod:data.shippingMethod,disclaimer:"US shipping included",
           includedBasicUSShipping:true});
         return;
       }
@@ -1599,7 +1599,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
       <h1>Personalize {displayName}</h1><p className="note" style={{textAlign:"center"}}>{product.option} · {product.position}</p>
       <p aria-live="polite" style={{textAlign:"center",fontSize:20,fontWeight:700}}>{displayPriceText}</p>
       <p style={{textAlign:"center",fontSize:14,fontWeight:650,color:"#652C46",maxWidth:760,margin:"8px auto 14px",lineHeight:1.55}}>
-        This price is for your finished personalized product with your design added — not a charge for designing. Create and edit for free; you pay only if you place an order. Basic U.S. shipping is included in verified prices. Taxes and any faster delivery are extra.
+        This price is for your finished personalized product with your design added — not a charge for designing. Create and edit for free; you pay only if you place an order. U.S. shipping is included in verified prices. 
       </p>
       <section aria-labelledby="novea-create-steps" style={{maxWidth:1150,margin:"18px auto 26px",background:"#FFFFFF",border:"1px solid #EADBC8",borderRadius:16,padding:"20px 24px"}}>
         <h2 id="novea-create-steps" style={{fontSize:24,color:"#652C46",margin:"0 0 14px",textAlign:"center"}}>How to make your {displayName}</h2>
