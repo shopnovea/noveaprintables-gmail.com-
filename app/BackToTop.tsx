@@ -38,7 +38,7 @@ export default function BackToTop() {
       `}</style>
       {visible && (
         <button type="button" className="novea-back-to-top" aria-label="Back to top" title="Back to top" onClick={() => window.scrollTo({ top: 0, behavior: "instant" })}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+          <span style={{fontSize:13,fontWeight:750}}>Top</span>
         </button>
       )}
     </>
