@@ -204,8 +204,8 @@ export default function PreparePrivateApparelCosts(){
      const held=updates.filter(row=>row.status==="HOLD");
      setStatus(
        (held.length===0
-         ?"Four private supplier styles checked; all requested neck-only "+
-           "corrections returned verified price proposals."
+         ?updates.length+" private supplier corrections were processed without "+
+           "a reported update error; exact SKU costs must still be reviewed."
          :held.length+" of "+updates.length+
            " supplier styles remain on HOLD. See each precise error above.")+
        " Refresh the read-only supplier diagnosis for current costs. "+
