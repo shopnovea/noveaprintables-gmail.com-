@@ -15,6 +15,8 @@ import {verifyFinalSixSku} from "../../../lib/final-six-verification";
 import {phoneCaseSkus,phoneCaseSku} from "../../../lib/phone-case-sale";
 import {verifyPhoneCaseSku} from "../../../lib/phone-case-verification";
 import {requireUSPrintifyProvider} from "../../../lib/us-supplier-only";
+import {babyKidsSaleOption} from "../../../lib/baby-kids-sale-options";
+import {verifyBabyKidsSupplierSku} from "../../../lib/baby-kids-supplier-verification";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,9 +36,10 @@ export async function GET(request: Request) {
   if (variantId === 69369) return unavailable(); // One-sided oval retired; no new checkout.
   const approved = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus()];
   const matches = approved.filter(v => v.variantId === variantId);
-  const extra = matches.length === 0 ? additionalApprovedVariant(variantId) : null;
-  if (matches.length !== 1 && !extra) return unavailable();
-  const title = extra?.title ?? matches[0].title;
+  const baby=babyKidsSaleOption(variantId);
+  const extra = matches.length === 0 && !baby ? additionalApprovedVariant(variantId) : null;
+  if (matches.length !== 1 && !extra && !baby) return unavailable();
+  const title = baby?.title ?? extra?.title ?? matches[0].title;
 
   const readiness = {
     checkoutEnabled:process.env.MERCH_CHECKOUT_ENABLED === "true",
@@ -63,7 +66,7 @@ export async function GET(request: Request) {
     return unavailable();
   }
   try {
-    await requireUSPrintifyProvider(extra?.providerId ?? matches[0].providerId);
+    await requireUSPrintifyProvider(baby?.providerId ?? extra?.providerId ?? matches[0].providerId);
     const db = createClient(url, service, {
       auth: { persistSession: false, autoRefreshToken: false }
     });
@@ -78,7 +81,7 @@ export async function GET(request: Request) {
     const { data: listings, error } = await db.from("products")
       .select("title,status,price").eq("seller_id", mouse.seller_id)
       .eq("title", title).limit(2);
-    const basePrice = extra ? additionalMinimumPrice(title) : Math.min(...approved
+    const basePrice = baby ? baby.retailCents-baby.shippingCents : extra ? additionalMinimumPrice(title) : Math.min(...approved
       .filter(v => v.title === title)
       .map(v => v.itemPriceCents));
     if (error || listings?.length !== 1 || listings[0].status !== "active" ||
@@ -93,6 +96,12 @@ export async function GET(request: Request) {
       return unavailable();
     }
 
+    if(baby){
+      const current=await verifyBabyKidsSupplierSku(variantId);
+      return NextResponse.json({available:true,variantId,
+        itemPriceCents:roundMerchTotalTo99(current.itemPriceCents,current.estimatedShippingCents),
+        includedBasicUSShipping:true,shippingMethod:current.shippingMethod}, {headers});
+    }
     // Expanded merchandise variants are allowed only while the CURRENT
     // Printify template, production cost and US shipping still preserve the
     // owner-approved retail price and minimum margin.
