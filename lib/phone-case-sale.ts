@@ -25,3 +25,5 @@ export function phoneCaseSku(id:number):ApprovedMerchSku|null{
  const found=phoneCaseSkus().filter(s=>s.variantId===id);
  return found.length===1?found[0]:null;
 }
+
+export {PHONE_CASE_TITLES} from "./phone-case-options";

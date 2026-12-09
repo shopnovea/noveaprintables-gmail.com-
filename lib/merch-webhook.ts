@@ -143,7 +143,7 @@ export async function recordPaidMerchandise(
   return reply({error:"Merchandise seller verification failed."},503);
  const {data:products,error:productError}=await admin.from("products")
   .select("id,seller_id,title,price,status").eq("seller_id",mouse.seller_id).eq("title",sku.title).limit(2);
- const existingPrices=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus()]
+ const existingPrices=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus()]
   .filter(v=>v.title===sku.title).map(v=>v.itemPriceCents);
  const expectedBase=existingPrices.length?Math.min(...existingPrices):additionalMinimumPrice(sku.title);
  if(productError||products?.length!==1||products[0].id!==meta.product_id||
