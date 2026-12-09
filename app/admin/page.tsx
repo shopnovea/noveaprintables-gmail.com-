@@ -627,6 +627,54 @@ export default function AdminPage() {
     }finally{setNext11Loading(false);}
   }
 
+
+  const [caseActivationLoading,setCaseActivationLoading]=useState(false);
+  const [caseActivationStatus,setCaseActivationStatus]=useState("");
+  const [caseActivationReport,setCaseActivationReport]=useState("");
+  async function activatePhoneCases(){
+    if(caseActivationLoading)return;
+    if(!window.confirm(
+      "Approve 12 phone-case styles and 13 verified device-model variants at "+
+      "shipping-inclusive .99 prices? Verified customers may then purchase "+
+      "these specific options. Manufacturing remains manual. This action "+
+      "makes no purchases, card charges, or supplier manufacturing orders."
+    ))return;
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session?.access_token){
+      setCaseActivationStatus("Sign in to your NOVÉA owner account.");return;
+    }
+    setCaseActivationLoading(true);
+    const lines=["NOVÉA PHONE CASES — VERIFIED RETAIL ACTIVATION",""];
+    try{
+      for(let offset=0;offset<12;offset+=2){
+        const response=await fetch("/api/admin/activate-phone-cases",{
+          method:"POST",headers:{Authorization:"Bearer "+session.access_token,
+            "Content-Type":"application/json"},cache:"no-store",
+          body:JSON.stringify({offset,expectedStyles:12,
+            confirmed:"activate_verified_phone_case_styles"})
+        });
+        const result=await response.json();
+        if(!response.ok||!Array.isArray(result.results)||result.results.length!==2)
+          throw new Error(result.error||"Activation batch incomplete.");
+        for(const r of result.results as Array<{title:string;status:string;
+          reason?:string;allVariants?:number}>)lines.push(
+            r.title+" — "+r.status+(r.reason?" — "+r.reason:"")+
+            (r.allVariants?" / "+r.allVariants+" exact option(s)":""));
+        setCaseActivationStatus("Reviewed "+(offset+2)+" of 12 styles.");
+        setCaseActivationReport(lines.join("\n"));
+      }
+      lines.push("Only verified ACTIVE items can enter customer checkout.",
+        "No charges or Printify orders created by this review.");
+      setCaseActivationReport(lines.join("\n"));
+      setCaseActivationStatus("Phone-case activation review complete.");
+    }catch(error){
+      const reason=error instanceof Error?error.message:"Owner activation unavailable";
+      lines.push("STOPPED — "+reason);
+      setCaseActivationReport(lines.join("\n"));
+      setCaseActivationStatus("Activation needs review: "+reason);
+    }finally{setCaseActivationLoading(false);}
+  }
+
   const [phoneCostLoading,setPhoneCostLoading]=useState(false);
   const [phoneCostStatus,setPhoneCostStatus]=useState("");
   const [phoneCostReport,setPhoneCostReport]=useState("");
@@ -2186,6 +2234,41 @@ export default function AdminPage() {
 
         <section style={panelStyle}>
           <h2>Printify Product Catalog</h2>
+          <section id="phone-case-activation" style={{
+            background:"#F6FBF7",border:"1px solid #B5D4BE",
+            borderRadius:12,padding:18,margin:"14px 0 22px"}}>
+            <h3 style={{margin:"0 0 10px",color:"#385D47"}}>
+              Phone Cases — Activate 12 Verified Styles
+            </h3>
+            <p style={{fontSize:14,lineHeight:1.65}}>
+              Your hidden Printify review verified 13 exact device-model
+              variants across 12 phone-case styles. The finished retail
+              prices include basic U.S. economy shipping.
+              Activating rechecks manufacturing costs, print areas, U.S.
+              providers, delivery and pricing, then registers eligible
+              styles in NOVÉA's own store. Other models remain unavailable.
+              <strong> No purchases, charges, or Printify orders.</strong>
+              Manufacturing remains manual.
+            </p>
+            <button type="button" style={buttonStyle}
+              disabled={caseActivationLoading} onClick={activatePhoneCases}>
+              {caseActivationLoading?"Checking and activating phone cases…":
+                "Approve & Activate 12 Phone Case Styles — No Purchase"}
+            </button>
+            {caseActivationStatus&&<p role="status">{caseActivationStatus}</p>}
+            {caseActivationReport&&<>
+              <textarea readOnly rows={16} value={caseActivationReport}
+                aria-label="Phone case activation report"
+                style={{display:"block",width:"100%",boxSizing:"border-box",
+                  padding:12,borderRadius:8,marginTop:12,
+                  border:"1px solid #B5D4BE",fontFamily:"monospace"}}/>
+              <button type="button" style={{...buttonStyle,marginTop:8}}
+                onClick={()=>navigator.clipboard?.writeText(caseActivationReport)}>
+                Copy Activation Report
+              </button>
+            </>}
+          </section>
+
           <section id="phone-case-costs" style={{
             background:"#F5F7FB",border:"1px solid #BDD1DE",
             borderRadius:12,padding:18,marginBottom:20}}>

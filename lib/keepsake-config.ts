@@ -6,6 +6,7 @@ import {specialtySaleSku} from "./specialty-sale";
 import {expansionSaleSku} from "./expansion-sale";
 import {nextScreen11Sku} from "./next-screen-11-sale";
 import {finalSixSku} from "./final-six-sale";
+import {phoneCaseSku} from "./phone-case-sale";
 
 export type KeepsakeMode =
   | "disabled"
@@ -117,7 +118,7 @@ export function getKeepsakeProduct(
     // Never accept unpriced styles or a browser-provided price.
     const matches = getApprovedMerchCatalog().filter(s => s.variantId === variantId);
     const specialty=specialtySaleSku(variantId);
-    const sku = finalSixSku(variantId) ?? nextScreen11Sku(variantId) ?? expansionSaleSku(variantId) ?? specialty ?? (matches.length === 1 ? getApprovedMerchSku(matches[0].title, variantId) : null);
+    const sku = phoneCaseSku(variantId) ?? finalSixSku(variantId) ?? nextScreen11Sku(variantId) ?? expansionSaleSku(variantId) ?? specialty ?? (matches.length === 1 ? getApprovedMerchSku(matches[0].title, variantId) : null);
     if (sku) {
     const processingFee = Math.round((sku.itemPriceCents + sku.estimatedShippingCents) * 0.029) + 30;
     const maximumCost = sku.itemPriceCents + sku.estimatedShippingCents - processingFee - 500;

@@ -13,6 +13,8 @@ import {nextScreen11Sku,nextScreen11Skus} from "../../../lib/next-screen-11-sale
 import {verifyNextScreen11Sku} from "../../../lib/next-screen-11-verification";
 import {finalSixSku,finalSixSkus} from "../../../lib/final-six-sale";
 import {verifyFinalSixSku} from "../../../lib/final-six-verification";
+import {phoneCaseSkus,phoneCaseSku} from "../../../lib/phone-case-sale";
+import {verifyPhoneCaseSku} from "../../../lib/phone-case-verification";
 import { getFulfillmentMode, getKeepsakeMode, getKeepsakeStripeKey } from "../../../lib/keepsake-config";
 import { includedUSShippingTiers } from "../../../lib/merch-shipping-included";
 import { roundMerchTotalTo99 } from "../../../lib/merch-pricing";
@@ -79,10 +81,10 @@ export async function POST(request: Request) {
       return json({ error: "Select an approved merchandise variant and approve your design." }, 400);
     const variantId = Number(match[1]);
     if (variantId === 69369) return json({error:"This one-sided ceramic oval has been retired. Please choose a current ornament."},409);
-    const matches = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus()].filter(v => v.variantId === variantId);
+    const matches = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus()].filter(v => v.variantId === variantId);
     const extra = matches.length === 0 ? additionalApprovedVariant(variantId) : null;
     let sku: ApprovedMerchSku | null = matches.length === 1
-      ? finalSixSku(variantId) ?? nextScreen11Sku(variantId) ?? expansionSaleSku(variantId) ?? specialtySaleSku(variantId) ?? getApprovedMerchSku(matches[0].title, variantId) : null;
+      ? phoneCaseSku(variantId) ?? finalSixSku(variantId) ?? nextScreen11Sku(variantId) ?? expansionSaleSku(variantId) ?? specialtySaleSku(variantId) ?? getApprovedMerchSku(matches[0].title, variantId) : null;
     if (extra) {
       try {
         // This owner-approved variant price is ONLY usable if present-day
@@ -111,7 +113,7 @@ export async function POST(request: Request) {
       .select("id,seller_id,title,price,status").eq("seller_id", mouse.seller_id)
       .eq("title", sku.title).limit(2);
     const basePrice = extra ? additionalMinimumPrice(sku.title)
-      : Math.min(...[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus()]
+      : Math.min(...[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus()]
           .filter(v => v.title === sku.title).map(v => v.itemPriceCents));
     if (productError || registered?.length !== 1 || registered[0].status !== "active" ||
         Math.round(Number(registered[0].price) * 100) !== basePrice)
@@ -143,7 +145,8 @@ export async function POST(request: Request) {
       return json({ error: "Supplier pricing requires review." }, 409);
     if (!extra) {
       try {
-        if(finalSixSku(variantId))await verifyFinalSixSku(sku);
+        if(phoneCaseSku(variantId))await verifyPhoneCaseSku(sku);
+        else if(finalSixSku(variantId))await verifyFinalSixSku(sku);
         else if(nextScreen11Sku(variantId))await verifyNextScreen11Sku(sku);
         else if(expansionSaleSku(variantId))await verifyExpansionSupplierSku(sku);
         else await verifyCurrentSupplierSku(sku);

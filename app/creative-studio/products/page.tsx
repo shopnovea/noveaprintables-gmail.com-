@@ -13,6 +13,7 @@ import { EXTRA_OWNER_PREVIEWS } from "../../../lib/extra-owner-product-previews"
 import { EXPANSION_SELLABLE_OPTIONS } from "../../../lib/expansion-sellable-options";
 import { NEXT_SCREEN_11_CANDIDATES } from "../../../lib/next-screen-11-candidates";
 import { FINAL_SIX_OPTIONS } from "../../../lib/final-six-options";
+import { PHONE_CASE_OPTIONS } from "../../../lib/phone-case-options";
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
 import {customerProductName} from "../../../lib/customer-product-name";
@@ -1297,6 +1298,7 @@ const pricedPreviewTitles=new Set<string>([
   ...EXPANSION_SELLABLE_OPTIONS.map(v=>v.title),
   ...NEXT_SCREEN_11_CANDIDATES.map(v=>v.title),
   ...FINAL_SIX_OPTIONS.map(v=>v.title),
+  ...PHONE_CASE_OPTIONS.map(v=>v.title),
 ]);
 const approvedSpecialtyTitles=new Set<string>(SPECIALTY_SALE_OPTIONS.map(v=>v.title));
 // Only U.S.-address wrapping-paper suppliers belong in the storefront.
@@ -1767,7 +1769,7 @@ const wrappingCatalogOptions:Record<string,string[]> = {
   ],
 };
 function NewArrivalProductCard({product:p}:{product:Product}) {
-  const choices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS].filter(v=>v.title===p.title);
+  const choices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS].filter(v=>v.title===p.title);
   const [rejectedVariants,setRejectedVariants]=useState<number[]>([]);
   // Never show a choice that lacks an exact approved variant ID.
   const supplierOptions=(wrappingCatalogOptions[p.title]??choices.map(v=>v.option))
@@ -2061,7 +2063,7 @@ const verifiedCatalogPrices=new Map<number,number>();
 function firstSaleOption(product:Product):number|null{
  if(product.title==="Personalized Mouse Pad")return null; // separate live checkout
  if(product.pendingReview)return [...EXPANSION_SELLABLE_OPTIONS,
-   ...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS]
+   ...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS]
    .find(v=>v.title===product.title)?.variantId??null;
  if(product.specialty)return compactSpecialtyOptions(product.title,
    SPECIALTY_SALE_OPTIONS.filter(v=>v.title===product.title))[0]?.variantId??null;

@@ -13,6 +13,7 @@ import {specialtySaleSku,specialtySaleSkus} from "./specialty-sale";
 import {expansionSaleSku,expansionSaleSkus} from "./expansion-sale";
 import {nextScreen11Sku,nextScreen11Skus} from "./next-screen-11-sale";
 import {finalSixSku,finalSixSkus} from "./final-six-sale";
+import {phoneCaseSku,phoneCaseSkus} from "./phone-case-sale";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function reply(data:object,status=200){return NextResponse.json(data,{status,headers:{"Cache-Control":"no-store"}});}
@@ -28,8 +29,8 @@ export async function recordPaidMerchandise(
  const variantId=Number(m[1]);
  const session=await stripe.checkout.sessions.retrieve(raw.id,{expand:["payment_intent.latest_charge"]});
  const meta=session.metadata??{};
- const matches=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus()].filter(v=>v.variantId===variantId);
- const sku=matches.length===1?(finalSixSku(variantId)??nextScreen11Sku(variantId)??expansionSaleSku(variantId)??specialtySaleSku(variantId)??getApprovedMerchSku(matches[0].title,variantId)):
+ const matches=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus()].filter(v=>v.variantId===variantId);
+ const sku=matches.length===1?(phoneCaseSku(variantId)??finalSixSku(variantId)??nextScreen11Sku(variantId)??expansionSaleSku(variantId)??specialtySaleSku(variantId)??getApprovedMerchSku(matches[0].title,variantId)):
    paidAdditionalSku(variantId,meta);
  if(!sku)return reply({error:"Merchandise product or paid supplier quote is not approved."},409);
  const config=getKeepsakeProduct(productType);
