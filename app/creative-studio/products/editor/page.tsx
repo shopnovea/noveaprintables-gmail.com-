@@ -358,7 +358,7 @@ export default function UniversalPage() {
         <h2 style={{fontFamily:"Georgia, serif",color:"#652c46",margin:"13px 0 7px",fontSize:27}}>Your selected product</h2>
         <p style={{margin:"0 0 18px",fontSize:14,color:"#604f55"}}>Choose a category, product and option. The selection below updates before you personalize it.</p>
         <a href="#novea-edit-workspace" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"13px 20px",margin:"0 0 20px",borderRadius:12,background:"#652c46",color:"#ffffff",fontSize:16,fontWeight:700,textDecoration:"none",boxShadow:"0 3px 8px rgba(101,44,70,.15)",minHeight:48}}>
-          ↓ Scroll Down to Personalize Your Product
+           Scroll Down to Personalize Your Product
         </a>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:20,alignItems:"start"}}>
           <div style={{background:"white",border:"1px solid #eadbd0",borderRadius:14,padding:18,display:"grid",gap:12}}>
@@ -1663,7 +1663,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
         <p role="status" style={{fontWeight:700,color:"#477D6A",margin:"16px 0 8px",textAlign:"center"}}>
           {hasArtwork ? "✓ Your artwork is on this item. Move or resize it below, then review your design." : "Start here: click Upload Photo or Artwork below. Creating a design is free."}
         </p>
-        {hasArtwork && <p style={{textAlign:"center",margin:0}}><a href="#novea-confirm-design" style={{color:"#652C46",fontWeight:700}}>Go to Review &amp; Order ↓</a></p>}
+        {hasArtwork && <p style={{textAlign:"center",margin:0}}><a href="#novea-confirm-design" style={{color:"#652C46",fontWeight:700}}>Go to Review &amp; Order </a></p>}
       </section>
 
       <div className="workspace">
@@ -2250,8 +2250,8 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
                 <div key={obj.id} draggable onDragStart={e => { draggedLayer.current = obj.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(obj.id)); }} onDragEnd={() => { draggedLayer.current = null; }} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const id = draggedLayer.current; draggedLayer.current = null; if (id === null || id === obj.id) return; setObjects(prev => { const from = prev.findIndex(o => o.id === id); const to = prev.findIndex(o => o.id === obj.id); if (from < 0 || to < 0) return prev; const next = [...prev]; const [item] = next.splice(from, 1); next.splice(to, 0, item); return next; }); setSelected(id); }} style={{display:"flex", gap:6, alignItems:"center", marginBottom:6}}>
                   <span title="Drag to reorder" style={{cursor:"grab"}}>☰</span>
                   <button className={`layer-row ${selected === obj.id ? "selected" : ""}`} style={{flex:1, minWidth:0, overflowWrap:"anywhere", margin:0}} onClick={() => selectObject(obj.id)}>{obj.type === "photo" ? `Photo ${objects.filter(o => o.type === "photo").findIndex(o => o.id === obj.id)+1}` : obj.text || "Empty text"}</button>
-                  <button aria-label="Move layer forward" disabled={index===0} onClick={() => {setSelected(obj.id); moveLayer(obj.id,1);}}>↑</button>
-                  <button aria-label="Move layer backward" disabled={index===objects.length-1} onClick={() => {setSelected(obj.id); moveLayer(obj.id,-1);}}>↓</button>
+                  <button aria-label="Move layer forward" disabled={index===0} onClick={() => {setSelected(obj.id); moveLayer(obj.id,1);}}>Forward</button>
+                  <button aria-label="Move layer backward" disabled={index===objects.length-1} onClick={() => {setSelected(obj.id); moveLayer(obj.id,-1);}}>Back</button>
                 </div>
               ))}
 
