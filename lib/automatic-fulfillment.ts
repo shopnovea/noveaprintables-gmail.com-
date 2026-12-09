@@ -29,7 +29,7 @@ function ensureEnabled() {
   }
 }
 
-function validatePaidOrder(order: Order, shipping: Shipping) {
+async function validatePaidOrder(order: Order, shipping: Shipping) {
   if (!UUID.test(order.id) || order.id.toLowerCase() === BLOCKED_ORDER ||
       !UUID.test(order.buyer_id) || order.is_test !== false ||
       order.status !== "paid" || !order.stripe_session_id ||
@@ -189,7 +189,7 @@ export async function processAutomaticOrder(db: DB, orderId: string): Promise<Pr
   const shipping = shippingResult.data;
   try {
     if (shippingResult.error) throw new Error("Shipping record lookup failed.");
-    validatePaidOrder(order, shipping);
+    await validatePaidOrder(order, shipping);
     await approvedFile(db, order);
     await verifyCapturedPayment(order);
   } catch (error) {
@@ -360,7 +360,7 @@ export async function processAutomaticOrder(db: DB, orderId: string): Promise<Pr
   // charge and saved artwork, plus the final supplier tax/shipping cost.
   if (order.fulfillment_status === "created" && !order.production_authorized_at) {
     try {
-      validatePaidOrder(order, shipping);
+      await validatePaidOrder(order, shipping);
       await approvedFile(db, order);
       await verifyCapturedPayment(order);
       if (order.product_creation_status !== "created" ||
