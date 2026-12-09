@@ -1636,9 +1636,9 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  </div>}
  {images.length>1 && !thumbnailGallery && !isWooden && !isShirt && !(p.category==="Ornaments" && (matchedPhoto.kind==="exact"||matchedPhoto.kind==="cropped")) &&
    p.title!=="Porcelain Square Magnet" && <div style={{display:"flex",justifyContent:"center",gap:12,alignItems:"center",minHeight:32}}>
-   <button type="button" aria-label="Previous product photo" onClick={()=>setBrowsedPhoto({option,index:(photo+images.length-1)%images.length})}>‹</button>
+   <button type="button" aria-label="Previous product photo" onClick={()=>setBrowsedPhoto({option,index:(photo+images.length-1)%images.length})}>Previous photo</button>
    <span style={{fontSize:13}}>Photo {photo+1} of {images.length}</span>
-   <button type="button" aria-label="Next product photo" onClick={()=>setBrowsedPhoto({option,index:(photo+1)%images.length})}>›</button>
+   <button type="button" aria-label="Next product photo" onClick={()=>setBrowsedPhoto({option,index:(photo+1)%images.length})}>Next photo</button>
  </div>}
  {isShirt&&<p style={{fontSize:12,background:"#fcf7f1",color:"#604f55",
     borderRadius:8,padding:"8px 10px",margin:0,lineHeight:1.45}}>
@@ -2409,8 +2409,8 @@ export default function KeepsakeProducts() {
 
  return <main className="novea-shop">
    <nav className="novea-breadcrumb" aria-label="Breadcrumb">
-     <Link href="/">Home</Link><span aria-hidden="true">›</span>
-     <Link href="/creative-studio">Creative Studio</Link><span aria-hidden="true">›</span>
+     <Link href="/">Home</Link><span aria-hidden="true">/</span>
+     <Link href="/creative-studio">Creative Studio</Link><span aria-hidden="true">/</span>
      <span aria-current="page">Products</span>
    </nav>
    <header className="novea-hero">
@@ -2447,7 +2447,7 @@ export default function KeepsakeProducts() {
              :"Checking shipping-included prices for the correct order…"}
          </p>
        </div>
-       {category!=="All"&&<button type="button" onClick={()=>navigate("All",1)}>View all products →</button>}
+       {category!=="All"&&<button type="button" onClick={()=>navigate("All",1)}>View all products </button>}
      </div>
      <div className="novea-filter-bar" aria-label="Product filters and sorting">
        <label>Sort by
@@ -2533,12 +2533,12 @@ export default function KeepsakeProducts() {
      </div>}
      {priceResultsReady&&totalPages>1&&<nav className="novea-pagination" aria-label="Product pages">
        <button type="button" disabled={currentPage===1}
-         onClick={()=>navigate(category,currentPage-1)}>← Previous</button>
+         onClick={()=>navigate(category,currentPage-1)}> Previous</button>
        {pages.map(n=><button type="button" key={n} aria-current={n===currentPage?"page":undefined}
          className={n===currentPage?"active":""}
          aria-label={"Page "+n} onClick={()=>navigate(category,n)}>{n}</button>)}
        <button type="button" disabled={currentPage===totalPages}
-         onClick={()=>navigate(category,currentPage+1)}>Next →</button>
+         onClick={()=>navigate(category,currentPage+1)}>Next </button>
      </nav>}
      {priceResultsReady&&currentPage===totalPages&&categoryBrowseStyles.length>0&&
        <section className="novea-preview-section" aria-labelledby="novea-preview-heading">
