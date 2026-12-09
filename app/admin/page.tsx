@@ -397,6 +397,47 @@ export default function AdminPage() {
       ].join("\n"))
     ].join("\n\n");
   }
+  async function activateYouthLightCottonOnly(){
+    if(babyActivationBusy||apparelReviewBusy||neckFixBusy)return;
+    if(!window.confirm(
+      "Check and activate ONLY Youth Light Cotton Tee (Black / XS) at "+
+      "the UNCHANGED $25.99 retail, with free basic U.S. shipping. "+
+      "The extra supplier shipping is absorbed only if the exact manufacturing "+
+      "cost and maximum U.S. economy shipping preserve at least $5 after fees. "+
+      "No orders, charges or production."
+    ))return;
+    setBabyActivationBusy(true);
+    setBabyActivationReport("Checking Youth Light Cotton Tee: exact supplier costs and shipping...");
+    try{
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session?.access_token)throw new Error("NOVÉA owner sign-in required.");
+      const response=await fetch("/api/admin/activate-baby-kids",{
+        method:"POST",
+        headers:{"Content-Type":"application/json",
+          Authorization:"Bearer "+session.access_token},
+        body:JSON.stringify({
+          confirmed:"activate_verified_youth_light_cotton_only",
+          expectedStyles:11,offset:3
+        }),
+        cache:"no-store"
+      });
+      const result=await response.json();
+      if(!response.ok||!Array.isArray(result.results)||
+         result.results.length!==1||
+         result.results[0].title!=="Youth Light Cotton Tee"||
+         result.results[0].variantId!==164633)
+         throw new Error(result.error??"The selected supplier review did not complete.");
+      const item=result.results[0] as {status:string;reason?:string};
+      setBabyActivationReport("Youth Light Cotton Tee: "+item.status.toUpperCase()+
+        (item.reason?" — "+item.reason:"")+
+        "\nCustomer price unchanged at $25.99. No orders placed."+
+        "\nOther 10 active Baby & Kids styles unchanged.");
+    }catch(error){
+      setBabyActivationReport("Youth Light Cotton Tee: HOLD — "+
+        (error instanceof Error?error.message:"Supplier review unavailable.")+
+        "\nAll existing customer products unchanged.");
+    }finally{setBabyActivationBusy(false);}
+  }
   async function activateVerifiedBabyKids(){
     if(babyActivationBusy||apparelReviewBusy||neckFixBusy)return;
     if(!window.confirm(
@@ -2448,6 +2489,12 @@ export default function AdminPage() {
               disabled={babyActivationBusy||apparelReviewBusy||neckFixBusy}>
               {babyActivationBusy?"Activating verified styles...":
                 "Activate 11 Verified Baby & Kids Options"}
+            </button>
+            <button type="button" style={{...buttonStyle,marginTop:10}}
+              disabled={babyActivationBusy||apparelReviewBusy||neckFixBusy}
+              onClick={()=>void activateYouthLightCottonOnly()}>
+              {babyActivationBusy?"Checking selected supplier option...":
+                "Finish Youth Light Cotton Tee — Keep $25.99"}
             </button>
             {babyActivationReport&&
               <p role="status" style={{whiteSpace:"pre-wrap",fontSize:13}}>

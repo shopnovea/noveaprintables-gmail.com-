@@ -31,10 +31,12 @@ export async function POST(request:Request){
    return json({error:"Verified NOVÉA owner only."},403);
  const body=await request.json().catch(()=>null);
  const offset=body?.offset;
- if(body?.confirmed!=="activate_11_reviewed_baby_kids_us_supplier_skus"||
+ const lightCottonOnly=body?.confirmed==="activate_verified_youth_light_cotton_only";
+ if((!lightCottonOnly&&body?.confirmed!=="activate_11_reviewed_baby_kids_us_supplier_skus")||
    body?.expectedStyles!==11||BABY_KIDS_SALE_OPTIONS.length!==11||
-   !Number.isSafeInteger(offset)||offset<0||offset>=11||offset%2!==0)
-   return json({error:"Explicit owner approval of the exact 11 styles required."},400);
+   !Number.isSafeInteger(offset)||offset<0||offset>=11||
+   (lightCottonOnly?offset!==3:offset%2!==0))
+   return json({error:"Explicit owner approval of the exact selected Baby & Kids styles required."},400);
  if(process.env.MERCH_CHECKOUT_ENABLED!=="true"||
    process.env.KEEPSAKE_ORDER_MODE!=="live"||
    process.env.keepsake_fulfillment_mode!=="manual")
@@ -44,7 +46,12 @@ export async function POST(request:Request){
    .eq("id",KEEPSAKE_PRODUCTS["mouse-pad"].productId).single();
  if(rootError||!root?.seller_id)return json({error:"Store owner record unavailable."},503);
  const results:Array<{title:string;variantId:number;status:string;reason?:string}>=[];
- for(const option of BABY_KIDS_SALE_OPTIONS.slice(offset,offset+2)){
+ const selectedOptions=lightCottonOnly?
+   BABY_KIDS_SALE_OPTIONS.filter(v=>v.variantId===164633&&v.title==="Youth Light Cotton Tee"):
+   BABY_KIDS_SALE_OPTIONS.slice(offset,offset+2);
+ if(lightCottonOnly&&selectedOptions.length!==1)
+   return json({error:"Approved Youth Light Cotton supplier option is missing."},409);
+ for(const option of selectedOptions){
   try{
    const verified=await verifyBabyKidsSupplierSku(option.variantId);
    if(verified.title!==option.title||
