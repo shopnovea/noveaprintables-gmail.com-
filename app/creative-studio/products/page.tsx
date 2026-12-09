@@ -2513,11 +2513,8 @@ function VerifiedCatalogCard({product,onUnavailable,onVerifiedPrice,children}:{
    void verify();
    return()=>{active=false};
  },[product.title,onUnavailable,onVerifiedPrice,separateCheckout]);
- // Show genuine product photos and browsing controls immediately. Each
- // child keeps price, "Customize" eligibility and live checkout restricted
- // until its OWN exact SKU verification succeeds. This wrapper can still
- // remove a style if no variant qualifies, without blocking first paint.
- return status==="unavailable"?null:<>{children}</>;
+ // Hold back the entire product tile until a currently eligible SKU passes.
+ return status==="available"?<>{children}</>:null;
 }
 export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
@@ -2830,18 +2827,21 @@ export default function KeepsakeProducts() {
            :"No currently available products match these filters. Try another price range or clear filters."}
      </p>}
      <div className="novea-product-grid">
-       {pageProducts.map(p=><div className="novea-product-slot" key={p.title}>
-         {category==="All"&&<span className="novea-product-category">{storefrontCategory(p)}</span>}
-         <button type="button" className="novea-view-product" onClick={()=>setViewingProduct(p)} aria-label={"View "+customerProductName(p.title)+" details"}>View Product · Photos & Details</button>
-         <VerifiedCatalogCard product={p} onUnavailable={hideUnavailable}
-           onVerifiedPrice={handleVerifiedPrice}>
+       {pageProducts.map(p=><VerifiedCatalogCard key={p.title} product={p}
+         onUnavailable={hideUnavailable} onVerifiedPrice={handleVerifiedPrice}>
+         <div className="novea-product-slot">
+           {category==="All"&&<span className="novea-product-category">{storefrontCategory(p)}</span>}
+           <button type="button" className="novea-view-product"
+             onClick={()=>setViewingProduct(p)} aria-label={"View "+customerProductName(p.title)+" details"}>
+             View Product · Photos & Details
+           </button>
            {p.title==="Medium Cotton Canvas Tote"
              ?<ToteSizeGroupCard/>
              :p.pendingReview?<NewArrivalProductCard product={p}/>
              :p.specialty?<SpecialtyProductCard product={p}/>
              :<ProductCard product={p} stylePicker={null}/>}
-         </VerifiedCatalogCard>
-       </div>)}
+         </div>
+       </VerifiedCatalogCard>)}
      </div>
      {false&&priceResultsReady&&category==="Clothing"&&priceFilter==="all"&&categoryBrowseStyles.length>0&&
        <section className="novea-preview-section" aria-labelledby="novea-clothing-review-heading">
