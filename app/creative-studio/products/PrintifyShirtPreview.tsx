@@ -22,7 +22,18 @@ export default function PrintifyShirtPreview({
   const id=Number(variantId);
   const [matched,setMatched]=useState<MatchedPhoto|null>(null);
   const [photoFailed,setPhotoFailed]=useState<string|null>(null);
+  const [showPrintArea,setShowPrintArea]=useState(false);
+  const [printAreaUnavailable,setPrintAreaUnavailable]=useState(false);
   const canLookUp=Number.isSafeInteger(id)&&id>0;
+  // The guide is the printer's own blank garment view, not a drawn-on
+  // approximation or a proof with the customer's design already printed.
+  const printAreaUrl=babyKids
+    ? "/api/baby-kids/variant-photo?variantId="+id+"&format=guide"
+    : "/api/shirt-variant-preview?variantId="+id+"&format=svg";
+  useEffect(()=>{
+    setShowPrintArea(false);
+    setPrintAreaUnavailable(false);
+  },[id]);
   useEffect(()=>{
     if(exactColorPhoto||preferCatalogPhoto||!canLookUp)return;
     let active=true;
@@ -56,7 +67,14 @@ export default function PrintifyShirtPreview({
       display:"flex",alignItems:"center",justifyContent:"center",
       padding:5,overflow:"hidden",
     }}>
-      {source&&photoFailed!==source
+      {showPrintArea&&!printAreaUnavailable
+        ?<img src={printAreaUrl} loading="lazy"
+          alt={"Official Printify garment print area for "+name+" — "+option}
+          onError={()=>setPrintAreaUnavailable(true)}
+          style={{display:"block",width:"100%",height:"100%",maxWidth:"100%",
+            maxHeight:"100%",objectFit:"contain",objectPosition:"center",
+            minWidth:0,minHeight:0}}/>
+        :source&&photoFailed!==source
         ?<img src={source} loading="lazy"
           alt={isExact
             ? "Real Printify supplier photo for "+name+" in "+color
@@ -77,8 +95,21 @@ export default function PrintifyShirtPreview({
           background:sample,border:"1px solid #8c8384",borderRadius:5}}/>
         Selected: {color} · {size}
       </span>
+      {canLookUp&&<button type="button"
+        aria-pressed={showPrintArea&&!printAreaUnavailable}
+        onClick={()=>{setShowPrintArea(current=>!current);setPrintAreaUnavailable(false);}}
+        style={{justifySelf:"start",background:"#fff",color:"#652C46",
+          border:"1px solid #b9a2af",borderRadius:7,padding:"7px 9px",
+          cursor:"pointer",fontSize:12,fontWeight:700}}>
+        {showPrintArea&&!printAreaUnavailable
+          ?"Show supplier product photo":"Show where the design prints"}
+      </button>}
       <span style={{fontSize:11,lineHeight:1.4}}>
-        {isExact
+        {showPrintArea&&!printAreaUnavailable
+          ?"Official supplier garment guide for this option. The printable area is marked by Printify; your actual artwork is reviewed separately."
+          :showPrintArea&&printAreaUnavailable
+            ?"An exact print-area guide is unavailable for this variation. The supplier's product photo is shown instead."
+            :isExact
           ?(babyKids?"Printify supplier view matched to the selected size and color."
             :"Printify photo matched to this color.")
           :"Actual supplier example. The selected color is shown in the swatch; photograph may differ."}

@@ -26,13 +26,18 @@ const isSupplierImage=(s:string)=>{
  * expose the dummy DO NOT PRINT art baked into private mockup renders.
  */
 export async function GET(request:Request){
- const raw=new URL(request.url).searchParams.get("variantId");
+ const query=new URL(request.url).searchParams;
+ const raw=query.get("variantId");
+ const guideRequested=query.get("format")==="guide";
+ const unavailable=()=>guideRequested
+   ?new Response(null,{status:404,headers})
+   :NextResponse.json({src:null,exact:false},{headers});
  if(!raw||!/^[1-9][0-9]{1,8}$/.test(raw))
-   return NextResponse.json({src:null,exact:false},{headers});
+   return unavailable();
  const variantId=Number(raw);
  try{
   const approved=await resolveBabyKidsVariant(variantId);
-  if(!approved)return NextResponse.json({src:null,exact:false},{headers});
+  if(!approved)return unavailable();
   const {token,shopId}=getPrintifyConfig();
   const prefix="NOVÉA INTERNAL BABY KIDS DO NOT PRINT — "+approved.title+
     " — "+approved.blueprintId+"-"+approved.providerId+" — PART ";
@@ -51,23 +56,23 @@ export async function GET(request:Request){
      p.print_provider_id===approved.providerId&&
      p.variants?.some(v=>v.id===variantId&&v.is_enabled===true));
    if(matches.length!==0){
-      if(matches.length!==1||picked)return NextResponse.json({src:null,exact:false},{headers});
+      if(matches.length!==1||picked)return unavailable();
       picked=matches[0];
    }
    if(page>=data.last_page!)break;
   }
-  if(!picked?.id)return NextResponse.json({src:null,exact:false},{headers});
+  if(!picked?.id)return unavailable();
   const response=await fetch("https://api.printify.com/v1/shops/"+
     shopId+"/products/"+encodeURIComponent(picked.id)+".json",{
     headers:{Authorization:"Bearer "+token,Accept:"application/json"},
     next:{revalidate:300},signal:AbortSignal.timeout(12000),
   });
-  if(!response.ok)return NextResponse.json({src:null,exact:false},{headers});
+  if(!response.ok)return unavailable();
   const detail=await response.json() as ShopProduct;
   if(detail.id!==picked.id||detail.visible!==false||
     detail.blueprint_id!==approved.blueprintId||
     detail.print_provider_id!==approved.providerId||
-    !detail.title?.startsWith(prefix))return NextResponse.json({src:null,exact:false},{headers});
+    !detail.title?.startsWith(prefix))return unavailable();
   const options=(detail.views??[])
     .filter(v=>/^(?:front|front_dtg|front_dtf|dtf_f|front_left_chest|left_chest)$/i
       .test(v.position??""))
@@ -76,9 +81,31 @@ export async function GET(request:Request){
        typeof f.src==="string"&&isSupplierImage(f.src))
     .sort((a,b)=>/\.(?:png|jpe?g|webp)$/i.test(a.src??"")?-1:
       /\.(?:png|jpe?g|webp)$/i.test(b.src??"")?1:0);
-  if(!options[0]?.src)return NextResponse.json({src:null,exact:false},{headers});
+  if(guideRequested){
+    // Only a supplier-authored, SKU-linked, blank SVG with a real
+    // Printify placeholder can be shown as a print placement guide.
+    // Never use a mockup with sample artwork or guess a rectangle.
+    const native=options.find(f=>typeof f.src==="string"&&
+      /\.svg$/i.test(new URL(f.src).pathname));
+    if(!native?.src)return unavailable();
+    const asset=await fetch(native.src,{
+      next:{revalidate:300},signal:AbortSignal.timeout(12000),
+    });
+    if(!asset.ok)return unavailable();
+    const source=await asset.text();
+    if(source.length>200000||!source.trimStart().startsWith("<svg"))
+      return unavailable();
+    const actualPrintArea=/(<svg\b[^>]*\bid="placeholder_front"[^>]*\bvisibility=")hidden(")/;
+    if(!actualPrintArea.test(source))return unavailable();
+    const shown=source.replace(actualPrintArea,"$1visible$2");
+    return new Response(shown,{headers:{
+      ...headers,"Content-Type":"image/svg+xml; charset=utf-8",
+      "X-Content-Type-Options":"nosniff",
+    }});
+  }
+  if(!options[0]?.src)return unavailable();
   return NextResponse.json({variantId,src:options[0].src,exact:true,
     viewType:/\.svg$/i.test(options[0].src)?"Printify native blank view":
       "Printify supplier product photo"},{headers});
- }catch{return NextResponse.json({src:null,exact:false},{headers});}
+ }catch{return unavailable();}
 }
