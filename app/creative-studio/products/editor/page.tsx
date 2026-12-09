@@ -7,6 +7,7 @@ import { supplierPhotoForOption } from "../supplierPhoto";
 import SupplierPhotoDisplay from "../SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "../photoForSelectedProduct";
 import PrintifyShirtPreview from "../PrintifyShirtPreview";
+import {usePrintifyGallery} from "../usePrintifyGallery";
 
 import { productPhotoGalleries } from "../productPhotoGalleries";
 import { selectedColor } from "../productSelectionColor";
@@ -300,6 +301,10 @@ export default function UniversalPage() {
     return ()=>window.removeEventListener("popstate",sync);
   },[]);
   const product=catalog.find(p=>p.id===variant);
+  const gallery=usePrintifyGallery(product?.name??"",
+    product?.referenceImage?[product.referenceImage]:[]);
+  const [galleryIndex,setGalleryIndex]=useState<number|null>(null);
+  useEffect(()=>setGalleryIndex(null),[variant]);
   // The editor displays the same small U.S.-eligible assortment as the shop.
   const availableProducts=catalog.filter(offeredInEditor);
   if(!ready)return <p style={{textAlign:"center"}}>Loading selected product…</p>;
@@ -326,8 +331,10 @@ export default function UniversalPage() {
   function firstOption(style:string){
     return availableProducts.filter(p=>p.name===style).sort(sortEditorVariants)[0];
   }
-  const supplierPhoto=photoForSelectedProduct(product.name,product.option,[],options.map(p=>p.option),product.referenceImage || shirtPhotos[product.name] || "");
-  const reference=supplierPhoto.url || "";
+  const supplierPhoto=photoForSelectedProduct(product.name,product.option,gallery,
+    options.map(p=>p.option),product.referenceImage || shirtPhotos[product.name] || "");
+  const selectedGalleryPhoto=galleryIndex!==null?gallery[galleryIndex]??null:null;
+  const reference=selectedGalleryPhoto||supplierPhoto.url||"";
   const referenceNote=supplierPhoto.kind==="exact"
     ? "Real supplier photo of the selected shape."
     : supplierPhoto.kind==="cropped"
@@ -350,18 +357,25 @@ export default function UniversalPage() {
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:20,alignItems:"start"}}>
           <div style={{background:"white",border:"1px solid #eadbd0",borderRadius:14,padding:18,display:"grid",gap:12}}>
             <div style={{height:280,position:"relative",isolation:"isolate",background:"#f8f5f0",borderRadius:10,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",minWidth:0,minHeight:0}}>
-              {hasRealOrnamentPhoto(product.name)
-                ?<RealOrnamentPhoto title={product.name} option={product.option}/>
-                :isShirt
+              {selectedGalleryPhoto
+                ?isShirt
                   ?<PrintifyShirtPreview name={product.name} option={product.option}
-                      variantId={Number(product.id)} fallbackPhoto={reference}
-                       exactColorPhoto={supplierPhoto.kind==="exact"}/>
-                  :<>
-                     <SupplierPhotoDisplay photo={supplierPhoto}
-                       alt={product.name+" — "+product.option+" — "+referenceNote}
-                       imageZoom={1}/>
+                      variantId={Number(product.id)} fallbackPhoto={selectedGalleryPhoto}
+                      preferCatalogPhoto={true}/>
+                  :<SupplierPhotoDisplay
+                      photo={{url:selectedGalleryPhoto,index:galleryIndex??0,kind:"general"}}
+                      alt={product.name+" — Printify supplier gallery photo"}
+                      imageZoom={1}/>
+                :hasRealOrnamentPhoto(product.name)
+                  ?<RealOrnamentPhoto title={product.name} option={product.option}/>
+                  :isShirt
+                    ?<PrintifyShirtPreview name={product.name} option={product.option}
+                        variantId={Number(product.id)} fallbackPhoto={reference}
+                        exactColorPhoto={supplierPhoto.kind==="exact"}/>
+                    :<SupplierPhotoDisplay photo={supplierPhoto}
+                        alt={product.name+" — "+product.option+" — "+referenceNote}
+                        imageZoom={1}/>}
 
-                   </>}
             </div>
             <div aria-live="polite">
               <strong style={{display:"block",fontSize:19,color:"#652c46"}}>{isWooden?"Wooden Ornament — 1 Piece":customerProductName(product.name)}</strong>
@@ -372,18 +386,20 @@ export default function UniversalPage() {
               </span>}
             </div>
             
-            {isShirt&&<details style={{fontSize:13,color:"#604f55",lineHeight:1.5}}>
-              <summary style={{cursor:"pointer",color:"#652c46",fontWeight:700}}>
-                View more T-shirt photographs
-              </summary>
-              <div style={{display:"flex",gap:8,overflowX:"auto",padding:"12px 0"}}>
-                {(productPhotoGalleries[product.name]||[]).slice(0,8).map((url,index)=>
-                  <img key={url} src={url} alt={product.name+" additional product image "+(index+1)}
-                    loading="lazy" style={{width:112,height:112,objectFit:"contain",
-                      background:"white",border:"1px solid #e8dacd",borderRadius:8,flexShrink:0}}/>
-                )}
-              </div>
-            </details>}
+            {gallery.length>1&&<div aria-label={"Supplier gallery in Printify order for "+product.name}
+              style={{display:"flex",gap:8,overflowX:"auto",padding:"10px 2px",maxWidth:"100%"}}>
+              {gallery.map((url,index)=>
+                <button key={url} type="button"
+                  aria-label={"Show supplier product photo "+(index+1)}
+                  aria-pressed={galleryIndex===index}
+                  onClick={()=>setGalleryIndex(index)}
+                  style={{padding:3,width:72,height:72,flex:"0 0 72px",
+                    background:"#fff",borderRadius:8,cursor:"pointer",
+                    border:galleryIndex===index?"2px solid #652C46":"1px solid #e8dacd"}}>
+                  <img src={url} alt={product.name+" product view "+(index+1)}
+                    loading="lazy" style={{width:"100%",height:"100%",objectFit:"contain"}}/>
+                </button>)}
+            </div>}
             <p style={{margin:0,color:"#66515a",fontSize:12,lineHeight:1.5}}>
               {hasRealOrnamentPhoto(product.name)
                 ?"Real product photo. Where an exact photo is not available, the example is identified underneath. Your selected option is stated above."
