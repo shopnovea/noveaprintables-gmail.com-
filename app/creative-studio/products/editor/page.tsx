@@ -710,7 +710,8 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
       if(special){
         if(!response.ok||data.available!==true||data.variantId!==Number(product.id)||
            data.includedBasicUSShipping!==true||
-           data.itemPriceCents!==displayPrices[product.id])
+           !Number.isSafeInteger(data.itemPriceCents)||data.itemPriceCents<=0||
+           typeof data.shippingMethod!=="string"||!data.shippingMethod)
           throw new Error("This option is not activated for checkout yet. You can still save a design.");
         setShippingPreview({productName:product.name,variantId:Number(product.id),
           itemPriceCents:data.itemPriceCents,estimatedShippingCents:0,
@@ -822,7 +823,13 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
     }).catch(() => { if (live) setMerchCheckoutEnabled(false); });
     return () => { live = false; };
   }, [product.id, mousePadCheckout]);
-  const canCheckout = mousePadCheckout || (merchCheckoutEnabled && displayPrice !== undefined);
+  // A newly activated approved SKU may not exist in the static display-price
+  // lookup. Its exact live, shipping-included quote is sufficient for the UI;
+  // the checkout endpoint still independently verifies price, supplier and art.
+  const canCheckout = mousePadCheckout || (merchCheckoutEnabled &&
+    verifiedPreview?.includedBasicUSShipping===true &&
+    Number.isSafeInteger(verifiedPreview.itemPriceCents) &&
+    verifiedPreview.itemPriceCents>0 && !!verifiedPreview.shippingMethod);
   const [testingCheckout, setTestingCheckout] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
   const checkoutLock = useRef(false);
