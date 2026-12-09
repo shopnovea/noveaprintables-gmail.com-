@@ -26,6 +26,7 @@ import {FINAL_SIX_EDITOR_OPTIONS} from "../../../../lib/final-six-editor";
 import {PHONE_CASE_OPTIONS} from "../../../../lib/phone-case-options";
 import {PHONE_CASE_EDITOR_OPTIONS} from "../../../../lib/phone-case-editor";
 import {BABY_KIDS_SALE_OPTIONS} from "../../../../lib/baby-kids-sale-options";
+import {parseBabyKidsSizeColor,compareBabyKidsSizes} from "../../../../lib/baby-kids-option-label";
 import {SELECTED_NEW_ARRIVALS} from "../../../../lib/selected-new-arrivals";
 import {customerProductName} from "../../../../lib/customer-product-name";
 import {displayPrices} from "../../../../lib/catalog-display-prices";
@@ -246,6 +247,9 @@ function offeredInEditor(p:typeof catalog[number]):boolean{
 function shopEditorOptions(rows:typeof catalog,activeId:string){
   if(!rows.length)return rows;
   const name=rows[0].name;
+  // Every supplier-listed garment size/color remains navigable; checkout
+  // of each exact variant still requires live supplier-cost verification.
+  if(BABY_KIDS_SALE_OPTIONS.some(v=>v.title===name))return rows;
   if(/crew neck|v-neck/i.test(name)){
     const sizes=new Set(editorApparelSizes);
     const colors=new Set(["Black","White","Navy"]);
@@ -356,7 +360,19 @@ export default function UniversalPage() {
     const sync=async()=>{
       const params=new URLSearchParams(window.location.search);
       const id=params.get("variant");
-      const baby=BABY_KIDS_SALE_OPTIONS.find(v=>String(v.variantId)===id);
+      const known=BABY_KIDS_SALE_OPTIONS.find(v=>String(v.variantId)===id);
+      const styleRaw=params.get("babyStyle");
+      let baby=known??BABY_KIDS_SALE_OPTIONS.find(v=>String(v.style)===styleRaw);
+      if(!baby&&id&&/^[1-9][0-9]{1,8}$/.test(id)&&
+         !catalog.some(p=>p.id===id)){
+        try{
+          const lookup=await fetch("/api/baby-kids/resolve-style?variantId="+id,
+            {cache:"no-store"});
+          const data=lookup.ok?await lookup.json():null;
+          baby=BABY_KIDS_SALE_OPTIONS.find(v=>v.style===data?.style&&
+            v.title===data?.title);
+        }catch{/* This is not an approved Baby & Kids variant. */}
+      }
       if(baby){
         setReady(false);
         try{
@@ -364,12 +380,13 @@ export default function UniversalPage() {
             {cache:"no-store"});
           if(!response.ok)throw new Error("Supplier specifications unavailable.");
           const data=await response.json();
-          const chosen=Array.isArray(data.variants)?
-            data.variants.filter((v:{variantId:number})=>v.variantId===baby.variantId):[];
+          const selectedId=id?Number(id):0;
+          const all=Array.isArray(data.variants)?data.variants:[];
+          const chosen=all.filter((v:{variantId:number})=>v.variantId===selectedId);
           if(data.title!==baby.title||data.blueprintId!==baby.blueprintId||
              data.providerId!==baby.providerId||chosen.length!==1||
-             chosen[0].option.toLowerCase().replace(/[()]/g,"").split("/").map((x:string)=>x.trim()).sort().join("|")!==
-             baby.option.toLowerCase().replace(/[()]/g,"").split("/").map((x:string)=>x.trim()).sort().join("|")||
+             !parseBabyKidsSizeColor(chosen[0].option).valid||
+             !Number.isSafeInteger(selectedId)||
              !Number.isSafeInteger(chosen[0].width)||
              !Number.isSafeInteger(chosen[0].height)||
              chosen[0].width<100||chosen[0].height<100||
@@ -379,10 +396,21 @@ export default function UniversalPage() {
             v.title===baby.title&&v.blueprintId===baby.blueprintId);
           if(!source?.sourceImage)throw new Error("Supplier photograph is unavailable.");
           if(!active)return;
-          setBabyEditorOptions([{id:String(baby.variantId),name:baby.title,
-            option:baby.option,width:chosen[0].width,height:chosen[0].height,
-            position:chosen[0].position,referenceImage:source.sourceImage}]);
-          setVariant(String(baby.variantId));
+          const validOptions=all.filter((v:{
+            variantId:number;option:string;width:number;height:number;
+            position:string;decorationMethod:string
+          })=>Number.isSafeInteger(v.variantId)&&
+            typeof v.option==="string"&&parseBabyKidsSizeColor(v.option).valid&&
+            Number.isSafeInteger(v.width)&&Number.isSafeInteger(v.height)&&
+            v.width>=100&&v.height>=100&&typeof v.position==="string"&&
+            ["dtg","dtf"].includes(v.decorationMethod));
+          setBabyEditorOptions(validOptions.map((v:{
+            variantId:number;option:string;width:number;height:number;
+            position:string
+          })=>({id:String(v.variantId),name:baby.title,
+            option:v.option,width:v.width,height:v.height,
+            position:v.position,referenceImage:source.sourceImage})));
+          setVariant(String(selectedId));
         }catch{
           if(!active)return;
           setBabyEditorOptions([]);setVariant(null);
@@ -413,6 +441,10 @@ export default function UniversalPage() {
 
   function chooseProduct(id:string){
     const url=new URL(window.location.href);
+    const selected=availableProducts.find(p=>p.id===id);
+    const baby=BABY_KIDS_SALE_OPTIONS.find(v=>v.title===selected?.name);
+    if(baby)url.searchParams.set("babyStyle",String(baby.style));
+    else url.searchParams.delete("babyStyle");
     url.searchParams.set("variant",id);
     url.searchParams.delete("saved");
     window.history.replaceState(null,"",url.toString());
@@ -439,7 +471,8 @@ export default function UniversalPage() {
       ? "Real supplier photo of this ONE selected ornament."
       : "Real supplier photo example. The selected color, size, or puzzle option is shown separately; the photo may show a different variation.";
   const isWooden=product.name==="Wooden Ornaments";
-  const isShirt=/crew neck|v-neck/i.test(product.name);
+  const isBabyGarment=BABY_KIDS_SALE_OPTIONS.some(v=>v.title===product.name);
+  const isShirt=/crew neck|v-neck/i.test(product.name)||isBabyGarment;
   const largerSizeNeedsApproval=isShirt&&
     /^(?:[2-9]XL|XXL|XXXL|XXXXL)$/i.test(product.option.split(" / ")[0]??"")&&
     displayPrices[product.id]===undefined;
@@ -462,7 +495,7 @@ export default function UniversalPage() {
                 ?isShirt
                   ?<PrintifyShirtPreview name={product.name} option={product.option}
                       variantId={Number(product.id)} fallbackPhoto={selectedGalleryPhoto}
-                      preferCatalogPhoto={true}/>
+                      preferCatalogPhoto={true} babyKids={isBabyGarment}/>
                   :<SupplierPhotoDisplay
                       photo={{url:selectedGalleryPhoto,index:galleryIndex??0,kind:"general"}}
                       alt={product.name+" — Printify supplier gallery photo"}
@@ -472,7 +505,7 @@ export default function UniversalPage() {
                   :isShirt
                     ?<PrintifyShirtPreview name={product.name} option={product.option}
                         variantId={Number(product.id)} fallbackPhoto={reference}
-                        exactColorPhoto={supplierPhoto.kind==="exact"}/>
+                        exactColorPhoto={supplierPhoto.kind==="exact"} babyKids={isBabyGarment}/>
                     :<SupplierPhotoDisplay photo={supplierPhoto}
                         alt={product.name+" — "+product.option+" — "+referenceNote}
                         imageZoom={1}/>}
@@ -579,7 +612,11 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
     v.variantId===Number(product.id)&&v.printPositions.length===2)||
     SPECIALTY_SALE_OPTIONS.some(v=>v.variantId===Number(product.id)&&
       v.printPositions.length===2);
-  const displayPrice = displayPrices[product.id];
+  const knownBaby=BABY_KIDS_SALE_OPTIONS.find(v=>v.title===product.name);
+  // The public retail for each new size/color stays at the already
+  // approved style price. This is DISPLAY ONLY until live availability
+  // verifies that exact variant cost and shipping still leave $5.
+  const displayPrice=displayPrices[product.id]??knownBaby?.retailCents;
   const [shippingPreview, setShippingPreview] = useState<{
     productName:string;variantId:number;itemPriceCents:number;
     estimatedShippingCents:number;estimatedTotalCents:number;
@@ -683,6 +720,13 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
     .filter(item => editorCategory(item.name) === finalCategory).map(item => item.name)))
     .sort((a,b) => editorOptionCollator.compare(customerProductName(a),customerProductName(b)));
   const finalOptions = shopEditorOptions(selectableProducts.filter(item => item.name === product.name).sort(sortEditorVariants),product.id);
+  const parsedBabyOption=parseBabyKidsSizeColor(product.option);
+  const babySizeOptions=isVerifiedBabyFabric?Array.from(new Set(finalOptions
+    .map(p=>parseBabyKidsSizeColor(p.option)).filter(p=>p.valid).map(p=>p.size)))
+    .sort(compareBabyKidsSizes):[];
+  const babyColorOptions=isVerifiedBabyFabric?Array.from(new Set(finalOptions
+    .map(p=>parseBabyKidsSizeColor(p.option)).filter(p=>p.valid).map(p=>p.color)))
+    .sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"})):[];
   const currentShirtParts = product.option.split(" / ");
   const hasShirtOptions = /crew neck|v-neck/i.test(product.name) && currentShirtParts.length === 2 &&
     finalOptions.some(item => item.option.includes(" / "));
