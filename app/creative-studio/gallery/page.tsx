@@ -69,6 +69,12 @@ const designs = [
     "image": "/creative-studio/designs/christmas-woodland-friends-2026.webp"
   },
   {
+    "name": "Cozy Cat Reading Nook",
+    "id": "cozy-cat-reading-nook",
+    "category": "Cozy Moments",
+    "image": "/creative-studio/designs/cozy-cat-reading-nook-novea.png"
+  },
+  {
     "name": "Cozy Cup of Cocoa",
     "id": "cozy-cup-of-cocoa",
     "category": "Cozy Moments",
@@ -105,6 +111,12 @@ const designs = [
     "image": "/api/coloring-gallery/midnight-celebration?v=20261210-organic"
   },
   {
+    "name": "Midnight Village Fireworks",
+    "id": "midnight-village-fireworks",
+    "category": "New Year's",
+    "image": "/creative-studio/designs/midnight-village-fireworks-novea.png"
+  },
+  {
     "name": "New Year's Celebration",
     "id": "new-years-celebration-2026",
     "category": "New Year's",
@@ -129,6 +141,18 @@ const designs = [
     "image": "/creative-studio/designs/seaside-escape-approved.png"
   },
   {
+    "name": "Snowy Holiday Bakery",
+    "id": "snowy-holiday-bakery",
+    "category": "Winter",
+    "image": "/creative-studio/designs/snowy-holiday-bakery-novea.png"
+  },
+  {
+    "name": "Winter Woodland Fox",
+    "id": "winter-woodland-fox",
+    "category": "Woodland",
+    "image": "/creative-studio/designs/winter-woodland-fox-novea.png"
+  },
+  {
     "name": "Woodland Fox",
     "id": "woodland-fox",
     "category": "Animals",
@@ -149,8 +173,8 @@ export default function GalleryPage() {
       </nav>
 
       <header className="gallery-heading">
-        <h1>Color a Design</h1><p><strong>20 pictures to choose from · A–Z</strong></p>
-        <p>Explore 20 coloring pages, alphabetically arranged: Christmas and New Year celebrations, cozy winter moments, animals and nature. Pick a picture to color online.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
+        <h1>Color a Design</h1><p><strong>24 pictures to choose from · A–Z</strong></p>
+        <p>Explore 24 coloring pages, alphabetically arranged: Christmas and New Year celebrations, cozy winter moments, animals and nature. Pick a picture to color online.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
         <p>No printing or payment needed to color. Merchandise is optional and priced separately; purchase availability depends on the product.</p>
       </header>
 
