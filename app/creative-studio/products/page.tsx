@@ -6,6 +6,7 @@ import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
 import {usePrintifyGallery} from "./usePrintifyGallery";
+import {useMoreSupplierChoices} from "./useMoreSupplierChoices";
 import PuzzlePrintLayout from "./PuzzlePrintLayout";
 import AutoCloseProductDetails from "./AutoCloseProductDetails";
 import { SPECIALTY_CATALOG } from "../../../lib/specialty-catalog";
@@ -1841,14 +1842,21 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
     .filter(v=>v.title===p.title);
   const choices=[...baseChoices,...babyOptions.filter(v=>
     !baseChoices.some(x=>x.variantId===v.variantId)).map(v=>({...v,title:p.title}))];
-  const [rejectedVariants,setRejectedVariants]=useState<number[]>([]);
+  const expanded=useMoreSupplierChoices(p.title);
   const isGiftWrapPapers=p.title==="Gift Wrap Papers";
   const isTinPuzzle=p.title==="Jigsaw Puzzle with Tin";
   // Printify lists SIX tin-puzzle sizes. Only the one separately approved
   // exact SKU can enter the editor/checkout; the other five remain browse-only.
-  const supplierOptions=isTinPuzzle?[...TIN_PUZZLE_SIZE_OPTIONS]:
-    (wrappingCatalogOptions[p.title]??choices.map(v=>v.option))
-      .filter(option=>choices.some(v=>v.option===option&&!rejectedVariants.includes(v.variantId)));
+  const configuredOptions=isTinPuzzle?[...TIN_PUZZLE_SIZE_OPTIONS]:
+    (wrappingCatalogOptions[p.title]??choices.map(v=>v.option));
+  // Every additional label comes from the fixed actual supplier's current
+  // blueprint/provider catalog. It is BROWSE-ONLY unless it already exists
+  // as a separately approved exact SKU in "choices".
+  const moreOptions=!babyStyle&&!isGiftWrapPapers&&!isTinPuzzle?
+    expanded.choices.filter(v=>!choices.some(c=>c.variantId===v.variantId)&&
+      !configuredOptions.includes(v.option)).map(v=>v.option):[];
+  const supplierOptions=[...configuredOptions,...moreOptions].sort((a,b)=>
+    a.localeCompare(b,"en-US",{numeric:true,sensitivity:"base"}));
   const preferredId=verifiedPreferredVariant.get(p.title);
   const [selectedOptionName,setSelectedOptionName]=useState<string>(()=>
     choices.find(v=>v.variantId===preferredId)?.option??
@@ -1887,8 +1895,10 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   const [available,setAvailable]=useState(false);
   const [checking,setChecking]=useState(true);
   const liveOrderable=Boolean(approvedChoice&&selected>0&&available);
-  const realSupplierMatch=photoForSelectedProduct(
-    p.title,selectedOption,images,supplierOptions);
+  // Never imply an exact variant-photo match for an extra unpriced SKU.
+  const realSupplierMatch=approvedChoice
+    ?photoForSelectedProduct(p.title,selectedOption,images,supplierOptions)
+    :{url:images[0]??null,kind:"general" as const};
   const photo=photoIndex!==null&&images[photoIndex]?images[photoIndex]:
     realSupplierMatch.url||images[0];
   useEffect(()=>{
@@ -2017,6 +2027,26 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
       the exact NOVÉA manufacturing cost, U.S. supplier, shipping and
       retail price are still pending. Ordering is unavailable.
     </p>}
+    {!babyStyle&&!isGiftWrapPapers&&!isTinPuzzle&&<div style={{
+      margin:"4px 0 8px"}}>
+      <button type="button" onClick={()=>expanded.setOpen(!expanded.open)}
+        aria-expanded={expanded.open}
+        style={{border:"1px solid #b894a6",borderRadius:8,
+          background:"#fff",color:"#652c46",padding:"9px 12px",
+          cursor:"pointer",fontWeight:700,fontSize:13}}>
+        {expanded.open?"Hide additional supplier options":
+          "See all available sizes, colors and finishes"}
+      </button>
+      {expanded.open&&<p role="status" style={{
+        fontSize:12,margin:"5px 0",color:"#604f55"}}>
+        {expanded.loading?"Checking actual supplier variants...":
+          expanded.error?"Additional options temporarily unavailable: "+expanded.error:
+          expanded.choices.length?
+            expanded.choices.length+" additional supplier options. "+
+            "Prices and ordering are pending verification.":
+            "No additional supplier variants found for this item."}
+      </p>}
+    </div>}
     {!babyStyle&&!isGiftWrapPapers&&supplierOptions.length>1&&<label style={{display:"block",fontSize:14,fontWeight:600}}>
       {isTinPuzzle?"Choose puzzle size":"Choose size and finish"}
       <select aria-label={isTinPuzzle?"Jigsaw Puzzle with Tin size":"Size and finish for "+p.title}
@@ -2026,7 +2056,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
         style={{display:"block",width:"100%",padding:10,marginTop:5,
           border:"1px solid #cbbcc3",borderRadius:8,background:"white",color:"#333"}}>
         {supplierOptions.map(option=><option key={option} value={option}>
-          {isTinPuzzle&&!choices.some(v=>v.option===option)
+          {!choices.some(v=>v.option===option)
             ?option+" — price pending":option}
         </option>)}
       </select>
@@ -2038,6 +2068,12 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
       The supplier photographs are examples, not a size-specific preview.
       Only the 252-piece / 14 × 11-inch variant currently has a
       NOVÉA-approved SKU and retail price.
+    </p>}
+    {!approvedChoice&&!isTinPuzzle&&!isGiftWrapPapers&&<p role="status"
+      style={{fontSize:13,color:"#652C46",fontWeight:700,margin:"4px 0"}}>
+      This supplier option is shown for browsing only. NOVÉA has not
+      approved its exact U.S. manufacturing, shipping or retail price;
+      it cannot be ordered or sent to this product's checkout.
     </p>}
     {isTinPuzzle&&!approvedChoice&&<p role="status" style={{fontSize:13,
       color:"#652C46",fontWeight:700,margin:"4px 0"}}>
@@ -2059,7 +2095,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
     {NEXT_SCREEN_11_CANDIDATES.some(v=>v.variantId===selected&&v.printPositions.length>1)&&<p style={{fontSize:12,color:"#604f55",margin:"6px 0"}}>Your approved artwork prints on both sides of this bag.</p>}
     <div className="novea-specialty-bottom">
       <p className="novea-specialty-price" aria-live="polite">
-        {(isTinPuzzle||isGiftWrapPapers)&&!approvedChoice?"Price pending verification":
+        {!approvedChoice?"Price pending verification":
           liveOrderable&&price!==null?priceLabel(price):
           checking?"Checking current price…":"Price not currently available"}
       </p>
@@ -2067,15 +2103,18 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
       {liveOrderable
         ?<p className="novea-specialty-status novea-free-shipping-text">FREE U.S. SHIPPING</p>
         :<p className="novea-specialty-status">
-          {(isTinPuzzle||isGiftWrapPapers)&&!approvedChoice
+          {!approvedChoice
             ?"Ordering unavailable until this size/finish has a verified price."
             :"Verifying this option with the U.S. supplier…"}
         </p>}
-      {(isTinPuzzle||isGiftWrapPapers)&&!approvedChoice
+      {!approvedChoice
         ?<p style={{fontSize:12,color:"#604f55",margin:"4px 0"}}>
           {isTinPuzzle
-            ?"Select the 252-piece size to customize a currently approved puzzle."
-            :"Select a 30-inch size for NOVÉA's currently configured gift-wrap options. The 29-inch choices await approval."}
+            ?"Select the approved 252-piece puzzle to customize."
+            :isGiftWrapPapers
+            ?"Choose one of the existing 30-inch gift-wrap options to customize."
+            :"Choose a priced option above to customize this product. "+
+              "Unpriced options are not orderable yet."}
         </p>
         :<Link className={liveOrderable?"novea-specialty-contact":"novea-specialty-design"}
           href={liveOrderable?"/creative-studio/products/editor?variant="+selected+
