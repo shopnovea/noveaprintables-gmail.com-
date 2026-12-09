@@ -6,6 +6,7 @@ import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
 import {usePrintifyGallery} from "./usePrintifyGallery";
+import {fetchProductAvailability} from "./productAvailabilityClient";
 import PuzzlePrintLayout from "./PuzzlePrintLayout";
 import AutoCloseProductDetails from "./AutoCloseProductDetails";
 import { SPECIALTY_CATALOG } from "../../../lib/specialty-catalog";
@@ -1581,12 +1582,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
    async function verifyDisplayedPrice(){
      try {
        const id=Number(selectedVariantId);
-       const availabilityResponse=await fetch(
-         "/api/merch-availability?variantId="+encodeURIComponent(selectedVariantId!),{
-           cache:"no-store"
-         }
-       );
-       const availability=availabilityResponse.ok?await availabilityResponse.json():null;
+       const availability=await fetchProductAvailability(id);
        if(!active)return;
        if(availability?.available===true&&availability.variantId===id&&
           availability.includedBasicUSShipping===true&&
@@ -1903,8 +1899,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
       setPrice(cachedPrice);setAvailable(true);setChecking(false);
       return()=>{active=false};
     }
-    fetch("/api/merch-availability?variantId="+selected,{cache:"no-store"})
-      .then(r=>r.ok?r.json():null)
+    fetchProductAvailability(selected)
       .then(v=>{
         if(!active)return;
         if(v?.available===true&&v.variantId===selected&&
@@ -2082,8 +2077,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
       setAvailable(true);setLoading(false);
       return()=>{active=false};
     }
-    fetch("/api/merch-availability?variantId="+selected,{cache:"no-store"})
-      .then(r=>r.ok?r.json():null)
+    fetchProductAvailability(selected)
       .then(data=>{
         if(!active)return;
         const valid=data?.available===true&&data.variantId===selected&&
@@ -2309,9 +2303,7 @@ function VerifiedCatalogCard({product,onUnavailable,onVerifiedPrice,children}:{
          break;
        }
        try{
-         const response=await fetch("/api/merch-availability?variantId="+id,
-           {cache:"no-store"});
-         const data=response.ok?await response.json():null;
+         const data=await fetchProductAvailability(id);
          if(data?.available===true&&data.variantId===id&&
            data.includedBasicUSShipping===true&&
            Number.isSafeInteger(data.itemPriceCents)&&data.itemPriceCents>0){
@@ -2334,10 +2326,27 @@ function VerifiedCatalogCard({product,onUnavailable,onVerifiedPrice,children}:{
    void verify();
    return()=>{active=false};
  },[product.title,onUnavailable,onVerifiedPrice,separateCheckout]);
- if(status==="checking")return <article className="novea-specialty-card novea-equal-card"
-   style={{minHeight:240,justifyContent:"center",alignItems:"center"}}>
-   <p role="status" style={{color:"#604f55",textAlign:"center"}}>
-     Checking current U.S. supplier availability…
+ // Show a real existing supplier photograph and the product name immediately.
+ // Availability is still checked before enabling the interactive sale card:
+ // this preview has NO variant selector, checkout link, or order button.
+ if(status==="checking")return <article
+   className="novea-specialty-card novea-equal-card" aria-busy="true"
+   style={{minHeight:615,display:"flex",flexDirection:"column",gap:12}}>
+   <div className="novea-specialty-image" style={{height:225,minHeight:225}}>
+     {product.images[0]
+       ?<img src={product.images[0]} loading="lazy" decoding="async"
+          alt={customerProductName(product.title)+" — official supplier example"}
+          style={{width:"100%",height:"100%",objectFit:"contain",objectPosition:"center"}}/>
+       :<span style={{color:"#604f55",fontSize:14}}>Supplier photo loading</span>}
+   </div>
+   <h3 style={{color:"#652C46",fontSize:20,margin:0}}>
+     {customerProductName(product.title)}
+   </h3>
+   <p role="status" style={{color:"#604f55",fontSize:14,margin:0}}>
+     Checking current U.S. supplier availability and shipping…
+   </p>
+   <p style={{fontSize:13,color:"#604f55"}}>
+     Ordering becomes available only after the exact supplier option is verified.
    </p>
  </article>;
  return status==="available"?<>{children}</>:null;
