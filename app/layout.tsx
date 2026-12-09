@@ -135,6 +135,9 @@ nav[aria-label="Primary navigation"] a[aria-current="page"] {
 .novea-free-shipping-text,
 .novea-free-shipping {
   color: #247A43 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
 }
 nav[aria-label="Breadcrumb"] [aria-current="page"] {
   text-decoration: underline !important;
