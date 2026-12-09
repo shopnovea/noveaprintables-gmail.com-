@@ -2643,7 +2643,7 @@ export default function AdminPage() {
             {babyActivationReport&&
               <p role="status" style={{whiteSpace:"pre-wrap",fontSize:13}}>
                 {babyActivationReport}
-              </p>
+              </p>}
           </div>
           <button type="button" style={buttonStyle}
             disabled={apparelReviewBusy} onClick={()=>void checkBabyKidsCosts()}>
