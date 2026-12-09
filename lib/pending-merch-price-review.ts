@@ -42,6 +42,5 @@ const heldExpansion:Pending[]=PRODUCT_EXPANSION_PREVIEWS
    title:p.title,category:p.category,brand:p.brand,
    blueprintId:p.blueprintId,
  }));
-export const PENDING_MERCH_PRICE_REVIEW:ReadonlyArray<Pending>=
- [...heldApparel,...photoSelections,...heldExpansion].filter((row,index,all)=>
+/** Printify confirms a DTG/DTF-printable Gildan 18500B hoodie blueprint.\n * This is a NEW replacement research candidate, not a verified fixed U.S.\n * provider, SKU, shop cost, or checkout-approved alternative.\n */\nconst printedYouthHoodieCandidate:Pending={\n title:"Youth Heavy Blend Hooded Sweatshirt",category:"Baby & Kids",\n brand:"Gildan 18500B",blueprintId:314\n};\nexport const PENDING_MERCH_PRICE_REVIEW:ReadonlyArray<Pending>=\n [...heldApparel,...photoSelections,...heldExpansion,printedYouthHoodieCandidate].filter((row,index,all)=>
    all.findIndex(other=>other.title===row.title&&other.blueprintId===row.blueprintId)===index);
