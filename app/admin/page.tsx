@@ -137,7 +137,26 @@ type ApparelReview = {
      maxAllowedManufacturingCostCents:number|null}>;
  };
 };
+type PrivateBabyCostOption={
+  variantId:number;option:string;costCents:number|null;
+  usShippingCents:number;planningPriceCents:number|null;
+  maxAllowedManufacturingCostCents:number|null;
+  modeledContributionCents:number|null;decorationMethod:string;
+  printPosition:string;status:string;
+};
+type PrivateBabyBatch={
+  index:number;title:string;part:number;partsTotal?:number;
+  totalShippableVariants?:number;processed?:number;
+  exactCostVerified?:number;withinTarget?:number;overTarget?:number;
+  embroideryHold?:number;hiddenTemplateCreated?:boolean;
+  hiddenTemplateVerified?:boolean;variants?:PrivateBabyCostOption[];
+  status?:string;error?:string;
+};
 export default function AdminPage() {
+  const [babyPrepBusy,setBabyPrepBusy]=useState(false);
+  const [babyPrepStatus,setBabyPrepStatus]=useState("");
+  const [babyPrepResults,setBabyPrepResults]=useState<PrivateBabyBatch[]>([]);
+  const [babyPrepCopied,setBabyPrepCopied]=useState(false);
   const [apparelReviewBusy,setApparelReviewBusy]=useState(false);
   const [apparelReviewStatus,setApparelReviewStatus]=useState("");
   const [apparelReviewRows,setApparelReviewRows]=useState<ApparelReview[]>([]);
@@ -178,6 +197,104 @@ export default function AdminPage() {
         " "+collected.length+" styles completed; all customer sales remain unchanged."
       );
     }finally{setApparelReviewBusy(false);}
+  }
+  // Explicit owner action only: creates unpublished DO NOT PRINT Printify cost
+  // records, at most 90 exact size/color variants per record.
+  async function prepareBabyKidsPrivateCosts(){
+    if(babyPrepBusy||apparelReviewBusy)return;
+    if(!window.confirm(
+      "Prepare private DO NOT PRINT Printify cost records for 15 Baby & Kids styles? "+
+      "These are unpublished supplier records (up to 90 variants each). "+
+      "No customer checkout, orders, payments, or manufacturing will be started."
+    ))return;
+    setBabyPrepBusy(true);
+    setBabyPrepStatus("Starting private Printify cost-only preparation...");
+    setBabyPrepResults([]);
+    setBabyPrepCopied(false);
+    const gathered:PrivateBabyBatch[]=[];
+    try{
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session?.access_token)throw new Error("Sign in as the NOVÉA owner.");
+      let complete=0;
+      for(let index=0;index<15;index++){
+        let part=0;
+        for(let attempt=0;attempt<10;attempt++){
+          let answer:PrivateBabyBatch;
+          try{
+            const response=await fetch("/api/admin/apparel-cost-readiness",{
+              method:"POST",headers:{
+                "Authorization":"Bearer "+session.access_token,
+                "Content-Type":"application/json"
+              },
+              body:JSON.stringify({
+                confirmed:"prepare_private_baby_kids_costs_only",
+                index,part
+              }),
+              cache:"no-store"
+            });
+            answer=await response.json() as PrivateBabyBatch;
+            if(!response.ok||answer.index!==index||answer.part!==part||
+              !Array.isArray(answer.variants)||
+              answer.hiddenTemplateVerified!==true)
+              throw new Error(answer.error??"Supplier cost record was not verified.");
+            gathered.push(answer);
+            setBabyPrepResults([...gathered]);
+            setBabyPrepStatus("Prepared "+(complete+1)+
+              " of 15 styles; "+gathered.reduce((n,x)=>n+(x.exactCostVerified??0),0)+
+              " exact size/color costs found so far.");
+            if((answer.partsTotal??0)<=part+1)break;
+            part++;
+          }catch(error){
+            gathered.push({index,part,title:"Baby & Kids style "+(index+1),
+              status:"HOLD",error:error instanceof Error?error.message:
+                "Printify supplier cost request failed."});
+            setBabyPrepResults([...gathered]);
+            setBabyPrepStatus("A supplier cost batch was blocked. Continuing other styles...");
+            break;
+          }
+        }
+        complete++;
+      }
+      const exact=gathered.reduce((n,x)=>n+(x.exactCostVerified??0),0);
+      const blocked=gathered.filter(x=>x.status==="HOLD").length;
+      setBabyPrepStatus("Private cost preparation complete: "+exact+
+        " exact variant costs obtained; "+blocked+
+        " blocked batches. Nothing approved for checkout. "+
+        "Run the read-only review below for the updated price coverage.");
+      // Refresh the standard report using the new shop cost records.
+      void checkBabyKidsCosts();
+    }catch(error){
+      setBabyPrepStatus((error instanceof Error?error.message:
+        "Private supplier review stopped.")+
+        " No purchases or production were started.");
+    }finally{setBabyPrepBusy(false);}
+  }
+  function privateBabyReportText(){
+    const money=(n:number|null|undefined)=>typeof n==="number"?
+      "$"+(n/100).toFixed(2):"Not verified";
+    return [
+      "NOVÉA — PRIVATE BABY & KIDS EXACT SUPPLIER COST PREPARATION",
+      "Unpublished DO NOT PRINT supplier templates only. No customer orders, charges, manufacturing, or checkout approval.",
+      ...babyPrepResults.map(r=>[
+        r.title+" | Cost batch "+(r.part+1)+"/"+(r.partsTotal??"?"),
+        "Supplier cost verified: "+(r.exactCostVerified??0)+"/"+(r.processed??0)+
+          " | within planned price: "+(r.withinTarget??0)+
+          " | above plan: "+(r.overTarget??0)+
+          " | embroidery hold: "+(r.embroideryHold??0),
+        "Internal record: "+(r.hiddenTemplateVerified?
+          (r.hiddenTemplateCreated?"CREATED PRIVATE":"EXISTING PRIVATE"):
+          "NOT VERIFIED"),
+        ...(r.error?["HOLD reason: "+r.error]:[]),
+        ...(r.variants??[]).map(v=>
+          "SKU "+v.variantId+" "+v.option+" | exact cost "+money(v.costCents)+
+          " | US basic shipping "+money(v.usShippingCents)+
+          " | retail plan "+money(v.planningPriceCents)+
+          " | manufacturing ceiling "+money(v.maxAllowedManufacturingCostCents)+
+          " | modeled contribution "+money(v.modeledContributionCents)+
+          " | print "+v.printPosition+"/"+v.decorationMethod+
+          " | "+v.status)
+      ].join("\n"))
+    ].join("\n\n");
   }
   function apparelReportText(){
     const money=(c:number|null|undefined)=>typeof c==="number"?
@@ -2126,6 +2243,44 @@ export default function AdminPage() {
             {apparelReviewBusy?"Checking supplier cost records...":
               "Review Baby & Kids Costs — Read Only"}
           </button>
+          <div style={{marginTop:12,padding:12,border:"1px solid #DDCBD4",
+            borderRadius:10,background:"#FAF6F8"}}>
+            <p style={{margin:"0 0 10px",lineHeight:1.6}}>
+              <strong>Private supplier cost preparation.</strong> This creates
+              unpublished Printify <strong>DO NOT PRINT</strong> cost-only
+              records with conspicuous placeholder artwork, split into
+              batches under the supplier's 100-variant limit. No product is
+              published or made purchasable; it never places an order or charge.
+              Exact prices still require owner approval before checkout.
+            </p>
+            <button type="button" style={buttonStyle}
+              disabled={babyPrepBusy||apparelReviewBusy}
+              onClick={()=>void prepareBabyKidsPrivateCosts()}>
+              {babyPrepBusy?"Preparing private supplier cost records...":
+                "Prepare Private Baby & Kids Costs — No Purchase"}
+            </button>
+            {babyPrepStatus&&<p role="status" style={{fontWeight:700,
+              lineHeight:1.5,marginTop:10}}>{babyPrepStatus}</p>}
+            {babyPrepResults.length>0&&<>
+              <p style={{fontSize:13}}>
+                {babyPrepResults.reduce((n,r)=>n+(r.exactCostVerified??0),0)} exact
+                manufacturing costs found across{" "}
+                {babyPrepResults.reduce((n,r)=>n+(r.processed??0),0)} reviewed variants.
+                {" "}{babyPrepResults.filter(x=>x.status==="HOLD").length}
+                {" "}preparation batches need attention.
+              </p>
+              <button type="button" style={{...buttonStyle,background:"#EEE5D8"}}
+                onClick={async()=>{try{
+                  await navigator.clipboard.writeText(privateBabyReportText());
+                  setBabyPrepCopied(true);
+                }catch{setBabyPrepCopied(false);}}}>
+                Copy Private Variant-by-Variant Cost Results
+              </button>
+              {babyPrepCopied&&<span role="status" style={{marginLeft:10}}>
+                Private cost report copied.
+              </span>}
+            </>}
+          </div>
           {apparelReviewStatus&&<p role="status" style={{color:"#652C46",
             fontWeight:700,marginTop:15}}>{apparelReviewStatus}</p>}
           {apparelReviewRows.length>0&&<>

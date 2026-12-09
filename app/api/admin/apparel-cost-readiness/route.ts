@@ -2,6 +2,7 @@ import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {SELECTED_NEW_ARRIVALS} from "../../../../lib/selected-new-arrivals";
 import {getPrintifyConfig} from "../../../../lib/printify";
+import {TEMPLATE_IMAGE_NAME,internalTemplateImageBase64} from "../../../../lib/printify-template-artwork";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -9,12 +10,14 @@ export const maxDuration=60;
 const headers={"Cache-Control":"private, no-store"};
 
 /**
- * OWNER-ONLY, READ-ONLY report. It CANNOT create hidden templates, upload
+ * OWNER-ONLY GET review is strictly read-only. It CANNOT create hidden templates, upload
  * artwork, alter Printify listings, enable Stripe checkout, or send orders.
  * Only an already-created shop product for the EXACT blueprint, named US
  * supplier, variant, and front-only print layout may supply a manufacturing
  * cost. "Starting at" catalog prices are never treated as actual costs.
  *
+ * POST is separately authorized and creates only explicitly requested hidden
+ * DO NOT PRINT cost records. It never publishes, charges, or authorizes orders.
  * These exact candidates came from the live fixed-US-provider supplier audit.
  * All properties are independently checked again on each report request.
  */
@@ -39,7 +42,7 @@ const rows=SELECTED_NEW_ARRIVALS.filter(x=>x.category==="Baby & Kids");
 const REQUEST_LIMIT=3;
 
 type Product={
-  id?:string;visible?:boolean;blueprint_id?:number;print_provider_id?:number;
+  id?:string;title?:string;visible?:boolean;blueprint_id?:number;print_provider_id?:number;
   variants?:Array<{id?:number;cost?:number;is_enabled?:boolean;is_available?:boolean}>;
   print_areas?:Array<{variant_ids?:number[];placeholders?:Array<{position?:string;
     decoration_method?:string;images?:Array<{id?:string}>}>}>;
@@ -66,7 +69,7 @@ async function authorize(req:Request){
     user.email?.trim().toLowerCase()===email;
 }
 async function read<T>(path:string,token:string):Promise<T>{
-  if(!/^\/v[12]\/(?:catalog\/|shops\/\d+\/products\.json\?)/.test(path)||
+  if(!/^\/v[12]\/(?:catalog\/|shops\/\d+\/products(?:\.json\?|\/[A-Za-z0-9_-]+\.json))/.test(path)||
     path.includes(".."))throw new Error("Unsupported read-only supplier API path.");
   const response=await fetch("https://api.printify.com"+path,{
     method:"GET",headers:{Authorization:"Bearer "+token,Accept:"application/json"},
@@ -343,5 +346,238 @@ export async function GET(request:Request){
     return NextResponse.json({error:error instanceof Error?
       error.message.slice(0,150):"Supplier review unavailable.",
       readOnly:true},{status:503,headers});
+  }
+}
+
+
+/**
+ * OWNER-APPROVED SUPPLIER-COST PREPARATION (POST only).
+ * 1 style + at most 90 size/color variants per request. The Printify
+ * listing maximum is 100 variants, so high-option styles use multiple
+ * strictly PRIVATE, unpublished records.
+ *
+ * Explicitly authorized for these 15 Baby & Kids products only.
+ * No Stripe, Supabase writes, storefront registration, Printify publish,
+ * manufacturing, order, or payment endpoints are called.
+ *
+ * GET above remains read-only. Product creation never occurs from GET.
+ */
+const BABY_TEMPLATE_PREFIX="NOVÉA INTERNAL BABY KIDS DO NOT PRINT — ";
+const BABY_BATCH_SIZE=90;
+const INTERNAL_REVIEW_PRICE_CENTS=19999;
+type CostOption={variantId:number;option:string;costCents:number|null;
+  usShippingCents:number;planningPriceCents:number|null;
+  maxAllowedManufacturingCostCents:number|null;
+  modeledContributionCents:number|null;decorationMethod:string;
+  printPosition:string;status:string};
+type PreparedVariant={variant:Variant;area:PrintArea;shipping:{cents:number;method:string}};
+type UploadFile={id?:string;file_name?:string;mime_type?:string;
+  width?:number;height?:number};
+type UploadFiles={data?:UploadFile[];last_page?:number};
+
+async function privatePlaceholder(token:string){
+  for(let page=1;page<=10;page++){
+    const response=await fetch("https://api.printify.com/v1/uploads.json?page="+page+"&limit=50",{
+      method:"GET",headers:{Authorization:"Bearer "+token,Accept:"application/json"},
+      cache:"no-store",signal:AbortSignal.timeout(14000),
+    });
+    if(!response.ok)throw new Error("Printify artwork inventory unavailable (HTTP "+response.status+").");
+    const data=await response.json() as UploadFiles;
+    if(!Array.isArray(data.data)||!Number.isSafeInteger(data.last_page))
+      throw new Error("Incomplete private placeholder inventory.");
+    const matched=data.data.find(image=>image.file_name===TEMPLATE_IMAGE_NAME&&
+      image.mime_type==="image/png"&&image.width===1536&&image.height===1536&&!!image.id);
+    if(matched?.id)return matched.id;
+    if(page>=data.last_page!)break;
+  }
+  const response=await fetch("https://api.printify.com/v1/uploads/images.json",{
+    method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+    body:JSON.stringify({file_name:TEMPLATE_IMAGE_NAME,
+      contents:internalTemplateImageBase64()}),
+    cache:"no-store",signal:AbortSignal.timeout(25000),
+  });
+  if(!response.ok)throw new Error("Private DO NOT PRINT placeholder upload was rejected (HTTP "+response.status+").");
+  const uploaded=await response.json() as UploadFile;
+  if(!uploaded.id||uploaded.file_name!==TEMPLATE_IMAGE_NAME||
+      uploaded.mime_type!=="image/png"||uploaded.width!==1536||
+      uploaded.height!==1536)
+    throw new Error("Placeholder upload could not be verified.");
+  return uploaded.id;
+}
+function privateCostAreas(rows:PreparedVariant[],imageId:string){
+  const grouped=new Map<string,{variantIds:number[];area:PrintArea}>();
+  for(const row of rows){
+    const area=row.area;
+    const key=area.position+"|"+area.decoration_method+"|"+area.width+"x"+area.height;
+    const group=grouped.get(key);
+    if(group)group.variantIds.push(row.variant.id!);
+    else grouped.set(key,{variantIds:[row.variant.id!],area});
+  }
+  return [...grouped.values()].map(group=>({
+    variant_ids:group.variantIds,
+    placeholders:[{
+      position:group.area.position,
+      decoration_method:group.area.decoration_method,
+      images:[{id:imageId,x:0.5,y:0.5,scale:1,angle:0}],
+    }],
+  }));
+}
+async function privateCostReview(index:number,part:number){
+  if(rows.length!==15||candidates.length!==rows.length)
+    throw new Error("Baby & Kids candidate list has changed; review required.");
+  const item=rows[index],selection=candidates[index];
+  if(!item?.blueprintId||!selection)
+    throw new Error("Requested apparel style is not configured.");
+  const {shopId,token}=getPrintifyConfig();
+  const base="/catalog/blueprints/"+item.blueprintId+
+    "/print_providers/"+selection.providerId;
+  const [provider,raw,methods]=await Promise.all([
+    read<Provider>("/v1/catalog/print_providers/"+selection.providerId+".json",token),
+    read<Variants>("/v1"+base+"/variants.json",token),
+    read<Methods>("/v2"+base+"/shipping.json",token),
+  ]);
+  if(provider.id!==selection.providerId||
+    (provider.location?.country??provider.country)!=="US")
+    throw new Error("Fixed U.S.-address provider is no longer verified.");
+  const choices=Array.isArray(raw)?raw:raw.variants??[];
+  const availableMethods=new Set((methods.data??[]).map(x=>x.attributes?.name));
+  const shipping=new Map<number,{cents:number;method:string}>();
+  for(const method of ["economy","standard"] as const){
+    if(!availableMethods.has(method))continue;
+    let response:Rates;
+    try{response=await read<Rates>("/v2"+base+"/shipping/"+method+".json",token);}
+    catch{continue;}
+    const byId=new Map<number,number>();
+    for(const row of response.data??[]){
+      const a=row.attributes,c=a?.shippingCost?.firstItem;
+      if(a?.country?.code!=="US"||a?.shippingType!==method||
+        !Number.isSafeInteger(a.variantId)||c?.currency!=="USD"||
+        !Number.isSafeInteger(c.amount)||(c.amount??-1)<0)continue;
+      byId.set(a.variantId!,Math.max(byId.get(a.variantId!)??0,c.amount!));
+    }
+    for(const [variantId,cents] of byId)
+      if(!shipping.has(variantId))shipping.set(variantId,{cents,method});
+  }
+  const candidatesNow:PreparedVariant[]=choices.flatMap(v=>{
+    const area=chosenPrintArea(v),rate=shipping.get(v.id??-1);
+    return v.is_available!==false&&Number.isSafeInteger(v.id)&&area&&rate
+      ?[{variant:v,area,shipping:rate}]:[];
+  }).sort((a,b)=>a.variant.id!-b.variant.id!);
+  if(!candidatesNow.some(x=>x.variant.id===selection.variantId))
+    throw new Error("The fixed reference variant or its U.S. shipping is no longer available.");
+  if(!candidatesNow.length||part*BABY_BATCH_SIZE>=candidatesNow.length)
+    throw new Error("Invalid or empty supplier cost-review batch.");
+  const subset=candidatesNow.slice(part*BABY_BATCH_SIZE,(part+1)*BABY_BATCH_SIZE);
+  if(subset.length>100)throw new Error("Printify product variant count exceeds 100.");
+  const name=BABY_TEMPLATE_PREFIX+item.title+" — "+
+    item.blueprintId+"-"+selection.providerId+" — PART "+(part+1);
+  const existing=(await existingInventory(shopId,token)).filter(x=>x.title===name);
+  if(existing.length>1)throw new Error("Duplicate private cost-review records found. No changes made.");
+  let target=existing[0],created=false;
+  if(target){
+    const ids=new Set(target.variants?.filter(x=>x.is_enabled===true).map(x=>x.id));
+    if(!target.id||target.visible!==false||target.blueprint_id!==item.blueprintId||
+      target.print_provider_id!==selection.providerId||
+      ids.size!==subset.length||
+      subset.some(x=>!ids.has(x.variant.id)))
+      throw new Error("Existing private cost-review record differs from the selected provider or variants.");
+  }else{
+    const image=await privatePlaceholder(token);
+    const payload={
+      title:name,visible:false,
+      description:"NOVÉA PRIVATE COST REVIEW ONLY. DO NOT PUBLISH OR PRINT. "+
+        "Not customer artwork. $199.99 is a placeholder, NOT NOVÉA retail pricing.",
+      blueprint_id:item.blueprintId,print_provider_id:selection.providerId,
+      variants:subset.map(x=>({
+        id:x.variant.id!,price:INTERNAL_REVIEW_PRICE_CENTS,is_enabled:true
+      })),
+      print_areas:privateCostAreas(subset,image),
+    };
+    const write=await fetch("https://api.printify.com/v1/shops/"+shopId+"/products.json",{
+      method:"POST",headers:{Authorization:"Bearer "+token,
+        "Content-Type":"application/json","User-Agent":"NOVEA-Private-Baby-Kids-Cost-Review"},
+      body:JSON.stringify(payload),cache:"no-store",signal:AbortSignal.timeout(26000),
+    });
+    if(!write.ok)throw new Error("Printify rejected unpublished cost-only record (HTTP "+
+      write.status+"). No checkout changes.");
+    target=await write.json() as Product;
+    created=true;
+    if(!target.id||target.visible!==false||
+      target.blueprint_id!==item.blueprintId||
+      target.print_provider_id!==selection.providerId)
+      throw new Error("Created Printify record needs owner inspection before retry.");
+  }
+  // Refetch the shop record, NEVER infer a cost from catalog starting prices.
+  const detailed=await read<Product>(
+    "/v1/shops/"+shopId+"/products/"+encodeURIComponent(target.id!)+".json",token);
+  if(detailed.visible!==false||detailed.blueprint_id!==item.blueprintId||
+    detailed.print_provider_id!==selection.providerId)
+    throw new Error("Exact unpublished cost record identity mismatch.");
+  const sampleShip=shipping.get(selection.variantId)!;
+  const planned=modeledPrice(item.supplierStartingCostCents+200,sampleShip.cents);
+  const actualCosts:CostOption[]=subset.map(row=>{
+    const vId=row.variant.id!,rate=row.shipping.cents;
+    const values=detailed.variants?.filter(v=>v.id===vId&&v.is_enabled===true&&
+      v.is_available!==false&&Number.isSafeInteger(v.cost)&&(v.cost??0)>0)??[];
+    const cost=values.length===1&&exactPrintArea(detailed,vId,row.area)
+      ?values[0].cost!:null;
+    const maxAllowed=planned?planned.retailCents-rate-
+      (Math.ceil(planned.retailCents*.029)+30)-500:null;
+    const margin=cost!==null&&planned?planned.retailCents-
+      cost-rate-Math.ceil(planned.retailCents*.029)-30:null;
+    const status=cost===null?"HOLD_EXACT_COST_OR_PRINT_AREA_MISSING":
+      row.area.decoration_method==="embroidery"?
+      "COST_FOUND_EMBROIDERY_WORKFLOW_HOLD":
+      margin!==null&&margin>=500?"COST_FOUND_WITHIN_PRICE_TARGET":
+      "COST_FOUND_PRICE_ABOVE_TARGET";
+    return {
+      variantId:vId,option:row.variant.title??("SKU "+vId),
+      costCents:cost,usShippingCents:rate,
+      planningPriceCents:planned?.retailCents??null,
+      maxAllowedManufacturingCostCents:maxAllowed,
+      modeledContributionCents:margin,
+      decorationMethod:row.area.decoration_method??"unspecified",
+      printPosition:row.area.position??"unspecified",status
+    };
+  });
+  return {
+    index,title:item.title,providerName:provider.title??"Printify supplier",
+    blueprintId:item.blueprintId,providerId:selection.providerId,
+    part,partsTotal:Math.ceil(candidatesNow.length/BABY_BATCH_SIZE),
+    nextPart:(part+1)*BABY_BATCH_SIZE<candidatesNow.length?part+1:null,
+    totalShippableVariants:candidatesNow.length,
+    processed:actualCosts.length,
+    exactCostVerified:actualCosts.filter(x=>x.costCents!==null).length,
+    withinTarget:actualCosts.filter(x=>x.status==="COST_FOUND_WITHIN_PRICE_TARGET").length,
+    overTarget:actualCosts.filter(x=>x.status==="COST_FOUND_PRICE_ABOVE_TARGET").length,
+    embroideryHold:actualCosts.filter(x=>x.status==="COST_FOUND_EMBROIDERY_WORKFLOW_HOLD").length,
+    hiddenTemplateCreated:created,
+    hiddenTemplateVerified:detailed.visible===false,
+    variants:actualCosts,
+    noCustomerCheckout:true,noSupplierOrders:true,noPayments:true,
+    noPublishing:true,noManufacturing:true,retailApproved:false,
+  };
+}
+export async function POST(request:Request){
+  if(!(await authorize(request)))
+    return NextResponse.json({error:"NOVÉA owner sign-in required."},{status:403,headers});
+  const body=await request.json().catch(()=>null);
+  const index=body?.index,part=body?.part;
+  if(body?.confirmed!=="prepare_private_baby_kids_costs_only"||
+    !Number.isSafeInteger(index)||index<0||index>=15||
+    !Number.isSafeInteger(part)||part<0||part>=10)
+    return NextResponse.json({error:"Explicit private cost-review consent and a valid batch are required."},
+      {status:400,headers});
+  try{
+    const result=await privateCostReview(index,part);
+    return NextResponse.json(result,{headers});
+  }catch(error){
+    return NextResponse.json({
+      index,part,status:"HOLD_COST_PREPARATION_FAILED",
+      error:error instanceof Error?error.message.slice(0,180):
+        "Printify cost preparation is unavailable.",
+      noCustomerCheckout:true,noSupplierOrders:true,noPayments:true,
+      noPublishing:true,noManufacturing:true,retailApproved:false,
+    },{status:409,headers});
   }
 }
