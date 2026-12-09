@@ -1409,10 +1409,10 @@ function initialProductOption(p:Product):string {
 // These color/size combinations are present in the existing approved catalog.
 // Checkout still verifies the live U.S. provider, SKU, costs and shipping.
 const compactShirtColors:Record<string,string[]> = {
-  "Classic Crew Neck": ["Black","White","Navy","Red"],
-  "Premium Crew Neck": ["Black","White","Navy","Red"],
-  "Premium V-Neck": ["Black","White","Navy","Red"],
-  "Classic Women's V-Neck": ["Black","White","Navy","Red"],
+  "Classic Crew Neck": ["Black","White","Navy"],
+  "Premium Crew Neck": ["Black","White","Navy"],
+  "Premium V-Neck": ["Black","White","Navy"],
+  "Classic Women's V-Neck": ["Black","White","Navy"],
 };
 const compactProductOptions:Record<string,string[]> = {
   "Glass Ornaments": [
@@ -1423,15 +1423,15 @@ const compactProductOptions:Record<string,string[]> = {
   ],
   "Puzzle (110, 252, 520, 1014-piece)": [
     "110 pcs (Horizontal)","252 pcs (Horizontal)",
-    "520 pcs (Horizontal)","1014 pcs (Horizontal)",
+    "520 pcs (Horizontal)",
   ],
   "Kiss-Cut Stickers": [
     '2" × 2" / White','3" × 3" / White',
-    '4" × 4" / White','6" × 6" / White',
+    '4" × 4" / White',
   ],
   "Cotton Canvas Tote": [
     "One size / Deep Black","One size / Natural",
-    "One size / River Blue Navy","One size / Deep Red",
+    "One size / River Blue Navy",
   ],
   "Die-Cut Magnet": [
     '2" x 2" / Die-Cut / 1 pc','3" x 3" / Die-Cut / 1 pc',
@@ -1443,7 +1443,7 @@ const compactProductOptions:Record<string,string[]> = {
 };
 function compactOptions(p:Product):string[] {
   if(p.category==="T-Shirts"){
-    const colors=compactShirtColors[p.title]??["Black","White","Navy","Red"];
+    const colors=compactShirtColors[p.title]??["Black","White","Navy"];
     const allowedSizes=new Set(["S","M","L","XL"]);
     const shown=p.options.filter(option=>{
       const [size,color]=option.split(" / ");
@@ -1456,8 +1456,8 @@ function compactOptions(p:Product):string[] {
     const selected=preferred.filter(option=>p.options.includes(option));
     if(selected.length)return selected;
   }
-  return p.options.length<=4?p.options:
-    [...p.options].sort((a,b)=>compareProductOptions(p,a,b)).slice(0,4);
+  return p.options.length<=3?p.options:
+    [...p.options].sort((a,b)=>compareProductOptions(p,a,b)).slice(0,3);
 }
 function compactSpecialtyOptions<T extends {option:string;variantId:number}>(title:string,rows:T[]):T[] {
   if(title==="Engraved Leatherette Ornament"){
@@ -1473,7 +1473,8 @@ function compactSpecialtyOptions<T extends {option:string;variantId:number}>(tit
     const gift=rows.find(r=>r.option.includes("White Gift Packaging"));
     return [...main,...(gift?[gift]:[])];
   }
-  return rows.slice(0,4);
+  if(title==="Ceramic Ornament, 4 Shapes"||title==="Two-Sided Ceramic Ornament")return rows.slice(0,4);
+  return rows.slice(0,3);
 }
 function VariantSelectors({product:p,option,onChange}:{product:Product;option:string;onChange:(v:string)=>void}) {
  const fields=optionFields(p,option);
@@ -1904,6 +1905,8 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
 }
 
 function SpecialtyProductCard({product:p}:{product:Product}){
+  const images=usePrintifyGallery(p.title,p.images);
+  const [galleryIndex,setGalleryIndex]=useState<number|null>(null);
   const [photoFailed,setPhotoFailed]=useState(false);
   const [rejectedVariants,setRejectedVariants]=useState<number[]>([]);
   const choices=compactSpecialtyOptions(
@@ -1914,6 +1917,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
   const [loading,setLoading]=useState(true);
   const variant=choices.find(x=>x.variantId===selected);
   const info=shopperInfo(p.title);
+  useEffect(()=>{setGalleryIndex(null);setPhotoFailed(false)},[selected]);
   useEffect(()=>{
     let active=true;
     setAvailable(false);setLoading(true);
@@ -1954,16 +1958,30 @@ function SpecialtyProductCard({product:p}:{product:Product}){
   },[selected,p.title]);
   return <article className="novea-specialty-card novea-equal-card">
     <div className="novea-specialty-image">
-      {hasRealOrnamentPhoto(p.title)&&variant
-        ?<RealOrnamentPhoto title={p.title} option={variant.option}/>
-        :photoFailed
-          ?<p role="status" style={{fontSize:13,padding:18,
-             textAlign:"center",color:"#604f55"}}>
-             Supplier photograph temporarily unavailable
-           </p>
-          :<img src={p.images[0]} alt={p.title+" example product image"}
-             loading="lazy" onError={()=>setPhotoFailed(true)}/>}
+      {photoFailed
+        ?<p role="status" style={{fontSize:13,padding:18,textAlign:"center",color:"#604f55"}}>
+          Supplier photograph temporarily unavailable
+        </p>
+        :galleryIndex!==null&&images[galleryIndex]
+          ?<img src={images[galleryIndex]}
+            alt={p.title+" — Printify supplier photo "+(galleryIndex+1)}
+            loading="lazy" onError={()=>setPhotoFailed(true)}/>
+          :hasRealOrnamentPhoto(p.title)&&variant
+            ?<RealOrnamentPhoto title={p.title} option={variant.option}/>
+            :images[0]
+              ?<img src={images[0]} alt={p.title+" supplier product photo"}
+                loading="lazy" onError={()=>setPhotoFailed(true)}/>
+              :<p>Supplier photograph unavailable</p>}
     </div>
+    {images.length>1&&<div className="novea-photo-thumbnails"
+      aria-label={"Printify supplier photos in original order for "+p.title}>
+      {images.map((src,i)=><button key={src} type="button"
+        aria-pressed={galleryIndex===i}
+        aria-label={"View supplier photo "+(i+1)}
+        onClick={()=>{setGalleryIndex(i);setPhotoFailed(false)}}>
+        <img src={src} alt={p.title+" supplier photo "+(i+1)} loading="lazy"/>
+      </button>)}
+    </div>}
     <h3>{customerProductName(p.title)}</h3>
     <AutoCloseProductDetails className="novea-product-details">
       <summary>Product details <span aria-hidden="true">⌄</span></summary>
