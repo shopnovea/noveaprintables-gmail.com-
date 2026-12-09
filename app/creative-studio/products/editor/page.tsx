@@ -237,6 +237,11 @@ function offeredInEditor(p:typeof catalog[number]):boolean{
 }
 
 function editorCategory(name:string):string {
+  const selected=[...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS]
+    .find(row=>row.title===name);
+  if(selected)return selected.category;
+  if(/youth|kids|toddler|baby|infant|children|onesie|bib/i.test(name))return "Baby & Kids";
+  if(/crew neck|v-neck|hoodie|sweatshirt|polo|tank top|long sleeve/i.test(name))return "Clothing";
   if(/gift|wrapping|wrap papers|ribbon/i.test(name)) return "Gift Wrap & Packaging";
   if(/bottle opener/i.test(name)) return "Accessories";
   if(/phone|magsafe|wallet|display stand|clickit/i.test(name)) return "Phone Cases & Accessories";
@@ -248,12 +253,11 @@ function editorCategory(name:string):string {
   if(/puzzle/i.test(name)) return "Puzzles";
   if(/sticker/i.test(name)) return "Stickers";
   if(/tote/i.test(name)) return "Tote Bags";
-  if(/crew neck|v-neck/i.test(name)) return "T-Shirts";
   return "Other";
 }
-const editorCategoryOrder=["Accessories","Coasters","Gift Wrap & Packaging","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags","T-Shirts"];
+const editorCategoryOrder=["Accessories","Baby & Kids","Clothing","Coasters","Gift Wrap & Packaging","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags"];
 function sortEditorVariants(a:typeof catalog[number],b:typeof catalog[number]):number {
-  if(editorCategory(a.name)==="T-Shirts"){
+  if(/crew neck|v-neck/i.test(a.name)){
     const i=editorApparelSizes.indexOf(a.option.split(" / ")[0].toUpperCase());
     const j=editorApparelSizes.indexOf(b.option.split(" / ")[0].toUpperCase());
     if(i>=0&&j>=0&&i!==j)return i-j;
@@ -311,7 +315,7 @@ export default function UniversalPage() {
       ? "Real supplier photo of this ONE selected ornament."
       : "Real supplier photo example. The selected color, size, or puzzle option is shown separately; the photo may show a different variation.";
   const isWooden=product.name==="Wooden Ornaments";
-  const isShirt=category==="T-Shirts";
+  const isShirt=/crew neck|v-neck/i.test(product.name);
   const colorName=selectedColor(product.name,product.option)||"";
 
 
@@ -524,7 +528,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
     .sort((a,b) => editorOptionCollator.compare(customerProductName(a),customerProductName(b)));
   const finalOptions = selectableProducts.filter(item => item.name === product.name).sort(sortEditorVariants);
   const currentShirtParts = product.option.split(" / ");
-  const hasShirtOptions = finalCategory === "T-Shirts" && currentShirtParts.length === 2 &&
+  const hasShirtOptions = /crew neck|v-neck/i.test(product.name) && currentShirtParts.length === 2 &&
     finalOptions.some(item => item.option.includes(" / "));
   const shirtSize = currentShirtParts[0] || "";
   const shirtColor = currentShirtParts[1] || "";
