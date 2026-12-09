@@ -133,6 +133,12 @@ type ApparelReview = {
    usShippingVerifiedVariants:number;exactCostVerifiedVariants:number;
    withinPlanningPriceVariants:number;overPlanningPriceVariants:number;
    conflictingCostVariants:number;embroideryVariants:number;
+   printedShippableVariants:number;verifiedPrintedVariants:number;
+   highestVerifiedManufacturingCostCents:number|null;
+   minimumUniformRetailForVerifiedPrintedOptionsCents:number|null;
+   uniformRetailForAllPrintedOptionsCents:number|null;
+   examplesOverPlan:Array<{variantId:number;option:string;
+     exactManufacturingCostCents:number;minimumRetailCents:number|null}>;
    examplesMissingExactCosts:Array<{variantId:number;option:string;
      maxAllowedManufacturingCostCents:number|null}>;
  };
@@ -186,10 +192,16 @@ export default function AdminPage() {
         (x.variantCoverage?.usShippingVerifiedVariants??0),0);
       const costsFound=collected.reduce((n,x)=>n+
         (x.variantCoverage?.exactCostVerifiedVariants??0),0);
+      const printed=collected.reduce((n,x)=>n+
+        (x.variantCoverage?.printedShippableVariants??0),0);
+      const printedVerified=collected.reduce((n,x)=>n+
+        (x.variantCoverage?.verifiedPrintedVariants??0),0);
       setApparelReviewStatus(
         "Review complete. "+verified+" selected SKU costs verified; "+
-        costsFound+" of "+variantTotal+" available U.S.-shippable print options"+
-        " have exact matching shop-product costs. Embroidery-only styles are excluded from personalized artwork. No items made purchasable."
+        printedVerified+" of "+printed+" printable (non-embroidery) options"+
+        " have exact Printify manufacturing costs. "+
+        (costsFound-printedVerified)+" embroidery-only cost records are excluded. "+
+        "No prices are yet approved for customer checkout."
       );
     }catch(error){
       setApparelReviewStatus(
@@ -319,7 +331,7 @@ export default function AdminPage() {
         "Maximum allowable exact manufacturing cost for that plan: "+
           money(r.maxActualManufacturingCostCents),
         "Starting catalog cost (NOT exact): "+money(r.catalogStartingCostCents),
-        "Reason exact cost is missing: "+(r.costDiagnosis??"Supplier review incomplete"),
+        "Cost verification: "+(r.costDiagnosis??"Supplier review incomplete"),
         "All size/color cost coverage: "+
           (r.variantCoverage?
             (r.variantCoverage.exactCostVerifiedVariants+" / "+
@@ -328,6 +340,20 @@ export default function AdminPage() {
              r.variantCoverage.withinPlanningPriceVariants+" within planned price; "+
              r.variantCoverage.overPlanningPriceVariants+" over planned price; "+
              r.variantCoverage.conflictingCostVariants+" conflicting quotes."):"Not checked"),
+        "Printed options verified: "+(r.variantCoverage?
+          r.variantCoverage.verifiedPrintedVariants+" / "+
+          r.variantCoverage.printedShippableVariants:"Not checked")+
+          " | embroidery options excluded",
+        "Lowest uniform .99 retail for ALL verified printed size/color options: "+
+          money(r.variantCoverage?.uniformRetailForAllPrintedOptionsCents),
+        "Highest verified manufacturing cost: "+
+          money(r.variantCoverage?.highestVerifiedManufacturingCostCents),
+        "Highest minimum retail from verified printed options (not approved): "+
+          money(r.variantCoverage?.minimumUniformRetailForVerifiedPrintedOptionsCents),
+        ...(r.variantCoverage?.examplesOverPlan??[]).map(x=>
+          "Above planning price: SKU "+x.variantId+" "+x.option+
+          " | exact manufacturing "+money(x.exactManufacturingCostCents)+
+          " | lowest retail for $5 modeled contribution "+money(x.minimumRetailCents)),
         ...(r.variantCoverage?.examplesMissingExactCosts??[]).map(x=>
           "Needs exact Printify cost: SKU "+x.variantId+" "+x.option+
           " | maximum allowed at planning price "+money(x.maxAllowedManufacturingCostCents)),
@@ -2325,12 +2351,27 @@ export default function AdminPage() {
                       {row.variantCoverage?<>
                         <strong>{row.variantCoverage.exactCostVerifiedVariants} / {row.variantCoverage.usShippingVerifiedVariants}</strong>
                         <div style={{fontSize:11,color:"#765E65"}}>
-                          Exact cost / U.S.-shippable print options
+                          All exact costs / U.S.-shippable options
+                        </div>
+                        <div style={{fontSize:11,fontWeight:700}}>
+                          {row.variantCoverage.verifiedPrintedVariants} /{" "}
+                          {row.variantCoverage.printedShippableVariants} printed options verified
                         </div>
                         <div style={{fontSize:11}}>
                           {row.variantCoverage.withinPlanningPriceVariants} within planning price;{" "}
-                          {row.variantCoverage.overPlanningPriceVariants} above it
+                          {row.variantCoverage.overPlanningPriceVariants} need higher retail
                         </div>
+                        {row.variantCoverage.uniformRetailForAllPrintedOptionsCents!==null&&
+                          <div style={{fontSize:11,fontWeight:700}}>
+                            Minimum uniform retail for covered sizes/colors:{" "}
+                            {money(row.variantCoverage.uniformRetailForAllPrintedOptionsCents)}
+                            {" "}(proposal only)
+                          </div>}
+                        {row.variantCoverage.verifiedPrintedVariants<
+                          row.variantCoverage.printedShippableVariants&&
+                          <div style={{fontSize:11,color:"#912C3A"}}>
+                            Exact pricing still missing for some printed options
+                          </div>}
                         {row.variantCoverage.conflictingCostVariants>0&&
                           <div style={{fontSize:11,color:"#912C3A"}}>
                             {row.variantCoverage.conflictingCostVariants} conflicting cost records
@@ -2360,8 +2401,8 @@ export default function AdminPage() {
             </div>
             <p style={{fontSize:13,lineHeight:1.6}}>
               The size/color figures count all provider options with verified
-              U.S. shipping and compare them against <strong>exact matching
-              existing Printify shop-product costs</strong>. Missing costs remain
+              U.S. shipping and compare them against <strong>full individual
+              Printify shop-product manufacturing costs</strong>. Missing costs remain
               unverified; nothing is inferred from catalog starting prices.
               The <strong>planning retail prices are not approved for sale</strong>.
               They use Printify's catalog starting price plus a $2 variant-cost
