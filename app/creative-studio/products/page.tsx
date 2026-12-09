@@ -1688,10 +1688,10 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
      {p.category==="T-Shirts"&&<p>Photos may differ from the selected fabric color. The current editor customizes the front of the shirt.</p>}
      {lessExpensive&&<p><strong>Want another option?</strong>{" "}
        <Link href={"/creative-studio/products/editor?variant="+lessExpensive.id}>
-         {lessExpensive.label} · {lessExpensive.price} with FREE U.S. SHIPPING
+         {lessExpensive.label} · {lessExpensive.price} with <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span>
        </Link>. Price and availability are verified before payment.</p>}
      {p.title==="Porcelain Square Magnet"&&<p><Link href="/creative-studio/products/editor?variant=76774">See flexible die-cut magnets</Link> in other sizes.</p>}
-     <p><strong>Delivery:</strong> FREE U.S. SHIPPING is included in the verified product price.</p>
+     <p><strong>Delivery:</strong> <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span> is included in the verified product price.</p>
    </div>
  </AutoCloseProductDetails>
  {displayOptions.length>1&&<>
@@ -1719,7 +1719,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
    {isWooden&&<span style={{fontSize:13,fontWeight:600,marginLeft:8}}>for ONE ornament</span>}
  </p>
  {displayedPrice!==null&&<p style={{fontSize:12,margin:"4px 0 0",fontWeight:650,color:"#652C46"}}>Finished personalized product · No design fee</p>}
- {displayedPrice!==null&&<p style={{fontSize:13,margin:"5px 0 0",color:"#477D6A",fontWeight:700,lineHeight:1.45}}>
+ {displayedPrice!==null&&<p className="novea-free-shipping-text" style={{fontSize:13,margin:"5px 0 0",fontWeight:700,lineHeight:1.45}}>
    FREE U.S. SHIPPING
  </p>}
  {!live&&displayedPrice!==null&&!canOrder&&<p style={{fontSize:12,margin:"3px 0 0",color:"#604F55"}}>
@@ -2152,7 +2152,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
         <p><strong>Personalize it:</strong> Add your own photo, artwork, or text, then confirm the final design.</p>
         {info?.note&&<p><strong>Good to know:</strong> {info.note}</p>}
         <p><strong>Product photos:</strong> Genuine product-gallery photos. If an exact variation photo is unavailable, the pictured example is identified below the image.</p>
-        <p><strong>Delivery:</strong> FREE U.S. SHIPPING is included in the verified product price.</p>
+        <p><strong>Delivery:</strong> <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span> is included in the verified product price.</p>
       </div>
     </AutoCloseProductDetails>
     {choices.length>1?<>
@@ -2205,7 +2205,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
           ?priceLabel(verifiedCatalogPrices.get(selected)??variant.retailCents):"Checking selected option…"}
       </p>
       {available&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
-      {available?<p className="novea-specialty-status">
+      {available?<p className="novea-specialty-status novea-free-shipping-text">
         FREE U.S. SHIPPING
       </p>:<p className="novea-specialty-status">
         Confirming the selected option with the U.S. supplier…
@@ -2661,7 +2661,7 @@ export default function KeepsakeProducts() {
          </div>
        </section>}
    </section>
-   <p className="novea-note">Product photos may not show the exact color, size or shape selected. Verified prices include FREE U.S. SHIPPING. Taxes are confirmed before payment. Only eligible variants can be ordered; the supplier styles shown as previews cannot be purchased yet.</p>
+   <p className="novea-note">Product photos may not show the exact color, size or shape selected. Verified prices include <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span>. Taxes are confirmed before payment. Only eligible variants can be ordered; the supplier styles shown as previews cannot be purchased yet.</p>
    <footer className="novea-footer">Questions? <a href="mailto:noveaprintables@gmail.com">Contact NOVÉA ODELIS</a></footer>
    {showBackToTop&&!viewingProduct&&
      <button type="button" className="novea-back-to-top"
