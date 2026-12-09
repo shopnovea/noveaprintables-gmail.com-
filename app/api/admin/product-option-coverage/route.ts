@@ -1,68 +1,12 @@
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {printifyRequest} from "../../../../lib/printify";
-import {getApprovedMerchCatalog} from "../../../../lib/keepsake-approved-merch";
-import {additionalApprovedVariants} from "../../../../lib/additional-approved-merch";
-import {specialtySaleSkus} from "../../../../lib/specialty-sale";
-import {expansionSaleSkus} from "../../../../lib/expansion-sale";
-import {nextScreen11Skus} from "../../../../lib/next-screen-11-sale";
-import {finalSixSkus} from "../../../../lib/final-six-sale";
-import {phoneCaseSkus} from "../../../../lib/phone-case-sale";
-import {BABY_KIDS_SALE_OPTIONS} from "../../../../lib/baby-kids-sale-options";
-import {KEEPSAKE_PRODUCTS} from "../../../../lib/keepsake-config";
+import {groups,allOwnerApproved} from "../../../../lib/merch-supplier-variant-groups";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export const maxDuration=60;
 const headers={"Cache-Control":"private, no-store"};
-type OptionRow={title:string;blueprintId:number;providerId:number;
-  variantId:number;option:string};
-type SupplierVariant={id:number;title?:string;is_available?:boolean};
-type SupplierVariantResponse=SupplierVariant[]|{
-  variants?:SupplierVariant[]
-};
-function allOwnerApproved():OptionRow[]{
-  const source:OptionRow[]=[
-    ...getApprovedMerchCatalog(),
-    ...additionalApprovedVariants(),
-    ...specialtySaleSkus(),
-    ...expansionSaleSkus(),
-    ...nextScreen11Skus(),
-    ...finalSixSkus(),
-    ...phoneCaseSkus(),
-    ...BABY_KIDS_SALE_OPTIONS.map(row=>({
-      title:row.title,blueprintId:row.blueprintId,
-      providerId:row.providerId,variantId:row.variantId,option:row.option
-    })),
-    {
-      title:"Personalized Mouse Pad",
-      blueprintId:KEEPSAKE_PRODUCTS["mouse-pad"].blueprintId,
-      providerId:KEEPSAKE_PRODUCTS["mouse-pad"].providerId,
-      variantId:KEEPSAKE_PRODUCTS["mouse-pad"].variantId,
-      option:"9 × 8 inches / Rectangle"
-    }
-  ].filter(row=>Number.isSafeInteger(row.blueprintId)&&
-    Number.isSafeInteger(row.providerId)&&
-    Number.isSafeInteger(row.variantId)&&
-    row.blueprintId>0&&row.providerId>0&&row.variantId>0);
-  return source.filter((v,i,arr)=>arr.findIndex(w=>
-    w.title===v.title&&w.blueprintId===v.blueprintId&&
-    w.providerId===v.providerId&&w.variantId===v.variantId)===i);
-}
-function groups(){
- const map=new Map<string,{
-   title:string;blueprintId:number;providerId:number;approved:OptionRow[]
- }>();
- for(const row of allOwnerApproved()){
-   const key=row.title+"|"+row.blueprintId+"|"+row.providerId;
-   const previous=map.get(key);
-   if(previous)previous.approved.push(row);
-   else map.set(key,{title:row.title,blueprintId:row.blueprintId,
-     providerId:row.providerId,approved:[row]});
- }
- return [...map.values()].sort((a,b)=>a.title.localeCompare(b.title)||
-   a.providerId-b.providerId);
-}
 async function ownerAuthorized(request:Request){
  const email=process.env.KEEPSAKE_OWNER_EMAIL?.trim().toLowerCase();
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
