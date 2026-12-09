@@ -2349,9 +2349,30 @@ function candidateSaleOptions(product:Product):number[]{
       ?compactSpecialtyOptions(product.title,
          SPECIALTY_SALE_OPTIONS.filter(v=>v.title===product.title))
         .map(v=>v.variantId)
-      :compactOptions(product).map(option=>
-        Number(variantIds[product.title]?.[product.options.indexOf(option)]));
-  return [...new Set(ids)].filter(id=>Number.isSafeInteger(id)&&id>0).slice(0,5);
+      :product.category==="T-Shirts"
+        ?product.options.map((option,i)=>({
+          id:Number(variantIds[product.title]?.[i]),option
+        })).sort((a,b)=>{
+          // The first five live-availability probes must represent common
+          // primary sizes/colors, not unverified 2XL+ options. This does
+          // NOT limit the size/color selectors customers can browse.
+          const score=(v:string)=>{
+            const [size,color]=v.split(" / ");
+            const sizeOrder=["S","M","L","XL","XS","2XL","3XL","4XL","5XL"];
+            const sizeRank=sizeOrder.indexOf(size?.toUpperCase()??"");
+            const colorRank=/^Black$/i.test(color??"")?0:
+              /^White$/i.test(color??"")?1:
+              /^Navy$/i.test(color??"")?2:3;
+            return (sizeRank>=0?sizeRank:10)*4+colorRank;
+          };
+          return score(a.option)-score(b.option);
+        }).map(v=>v.id)
+        :compactOptions(product).map(option=>
+          Number(variantIds[product.title]?.[product.options.indexOf(option)]));
+  const preferred=verifiedPreferredVariant.get(product.title);
+  return [...new Set([preferred,...ids])].filter(
+    (id):id is number=>Number.isSafeInteger(id)&&typeof id==="number"&&id>0
+  ).slice(0,5);
 }
 function VerifiedCatalogCard({product,onUnavailable,onVerifiedPrice,children}:{
  product:Product;onUnavailable:(title:string)=>void;
