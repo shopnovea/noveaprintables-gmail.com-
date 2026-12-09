@@ -656,7 +656,14 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
     product.referenceImage||shirtPhoto||""
   );
   const isTote = /tote/i.test(product.name);
-  const fabricProduct = !!shirtPhoto || isTote;
+  // All eleven approved Baby & Kids garments are wearable fabric even
+  // without a preconfigured adult-shirt mockup. Never print a default
+  // opaque WHITE rectangle onto a colored shirt or infant bodysuit.
+  // The supplier image is still shown as the product reference; this
+  // affects only the artwork canvas and its transparency.
+  const isVerifiedBabyFabric=BABY_KIDS_SALE_OPTIONS.some(v=>
+    String(v.variantId)===product.id&&v.title===product.name);
+  const fabricProduct = !!shirtPhoto || isTote || isVerifiedBabyFabric;
   const shapeText = `${product.name} ${product.option}`.toLowerCase();
   const shape = /heart/.test(shapeText) ? "heart" : /snowflake/.test(shapeText) ? "snowflake" : /stocking/.test(shapeText) ? "stocking" : /tree/.test(shapeText) ? "tree" : /bell/.test(shapeText) ? "bell" : /star/.test(shapeText) ? "star" : /round|circle|keyring tag|soapstone car coaster/.test(shapeText) ? "round" : /oval/.test(shapeText) ? "oval" : "rectangle";
   const ornament = /ornament/i.test(product.name), keyring = /keychain|keyring/i.test(product.name);

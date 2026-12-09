@@ -4,6 +4,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "../../lib/supabase";
 import { OWNER_SELECTED_SCREENSHOT_PRODUCTS } from "../../lib/owner-selected-screenshot-products";
+import {BABY_KIDS_SALE_OPTIONS} from "../../lib/baby-kids-sale-options";
 
 type Health = {
   connected: boolean;
@@ -188,6 +189,12 @@ export default function AdminPage() {
   const [babyPrepCopied,setBabyPrepCopied]=useState(false);
   const [babyActivationBusy,setBabyActivationBusy]=useState(false);
   const [babyActivationReport,setBabyActivationReport]=useState("");
+  const [babyPathAuditBusy,setBabyPathAuditBusy]=useState(false);
+  const [babyPathAuditRows,setBabyPathAuditRows]=useState<Array<{
+    title:string;variantId:number;status:"PASS"|"HOLD";
+    priceCents:number;shippingMethod:string;reason:string;editorUrl:string;
+  }>>([]);
+  const [babyPathAuditSummary,setBabyPathAuditSummary]=useState("");
   const [apparelReviewBusy,setApparelReviewBusy]=useState(false);
   const [apparelReviewStatus,setApparelReviewStatus]=useState("");
   const [apparelReviewRows,setApparelReviewRows]=useState<ApparelReview[]>([]);
@@ -437,6 +444,101 @@ export default function AdminPage() {
         (error instanceof Error?error.message:"Supplier review unavailable.")+
         "\nAll existing customer products unchanged.");
     }finally{setBabyActivationBusy(false);}
+  }
+  /**
+   * LIVE, READ-ONLY storefront pathway check. These are the SAME public
+   * endpoints used by the shopper product card and in-editor printer:
+   * /api/merch-availability and /api/baby-kids/catalog.
+   * No auth-protected artwork upload, Stripe session, payment, or supplier
+   * product/order is created. Run two SKUs at a time to avoid Printify bursts.
+   */
+  async function verifyBabyKidsCustomerPath(){
+    if(babyPathAuditBusy||babyActivationBusy||apparelReviewBusy)return;
+    setBabyPathAuditBusy(true);
+    setBabyPathAuditRows([]);
+    setBabyPathAuditSummary("Checking 11 live product and editor paths. Read-only.");
+    const rows:Array<{
+      title:string;variantId:number;status:"PASS"|"HOLD";
+      priceCents:number;shippingMethod:string;reason:string;editorUrl:string;
+    }>=[];
+    const normalized=(v:string)=>v.toLowerCase().replace(/[()]/g,"")
+      .split("/").map(x=>x.trim().replace(/\s+/g," ")).sort().join("|");
+    try{
+      const editorResponse=await fetch(
+        "/creative-studio/products/editor?variant=61430",{cache:"no-store"});
+      if(!editorResponse.ok||
+        !(editorResponse.headers.get("content-type")??"").includes("text/html"))
+        throw new Error("Creative Studio product editor page is unavailable.");
+      // Each pair is concurrent; the pairs are sequential to limit
+      // independent Printify catalog and exact supplier calls.
+      for(let i=0;i<BABY_KIDS_SALE_OPTIONS.length;i+=2){
+        const pair=await Promise.all(BABY_KIDS_SALE_OPTIONS.slice(i,i+2).map(
+          async option=>{
+            const editorUrl="/creative-studio/products/editor?variant="+
+              option.variantId+"&babyStyle="+option.style;
+            const result={
+              title:option.title,variantId:option.variantId,
+              status:"HOLD" as "PASS"|"HOLD",priceCents:option.retailCents,
+              shippingMethod:"",reason:"",editorUrl
+            };
+            try{
+              const [stockResponse,designResponse]=await Promise.all([
+                fetch("/api/merch-availability?variantId="+option.variantId,
+                  {cache:"no-store"}),
+                fetch("/api/baby-kids/catalog?style="+option.style,
+                  {cache:"no-store"})
+              ]);
+              if(!stockResponse.ok||!designResponse.ok)
+                throw new Error("Live price or printer's editor dimensions are unavailable.");
+              const [stock,design]=await Promise.all([
+                stockResponse.json(),designResponse.json()
+              ]);
+              if(stock.available!==true||stock.variantId!==option.variantId||
+                stock.includedBasicUSShipping!==true||
+                stock.itemPriceCents!==option.retailCents||
+                !["economy","standard"].includes(stock.shippingMethod))
+                throw new Error("Exact live SKU, included shipping or .99 retail verification failed.");
+              if(design.style!==option.style||design.title!==option.title||
+                design.blueprintId!==option.blueprintId||
+                design.providerId!==option.providerId||
+                !Array.isArray(design.variants))
+                throw new Error("Product editor's real supplier catalog did not match.");
+              const matched=design.variants.filter((v:{
+                variantId:number;option:string;width:number;height:number;
+                position:string;decorationMethod:string;
+              })=>v.variantId===option.variantId);
+              if(matched.length!==1||
+                normalized(matched[0].option)!==normalized(option.option)||
+                !Number.isSafeInteger(matched[0].width)||
+                !Number.isSafeInteger(matched[0].height)||
+                matched[0].width<100||matched[0].height<100||
+                !["dtg","dtf"].includes(matched[0].decorationMethod)||
+                !matched[0].position||
+                typeof design.sourceImage!=="string"||
+                !design.sourceImage.startsWith("https://images.printify.com/"))
+                throw new Error("Exact size/color, artwork dimensions or real supplier image missing.");
+              result.status="PASS";result.shippingMethod=stock.shippingMethod;
+              result.reason="Live product price and checkout eligibility, printer size/color, full-resolution print area, official photo and editor route verified. Payment not attempted.";
+            }catch(err){
+              result.reason=err instanceof Error?err.message:
+                "One or more live customer prerequisites could not be verified.";
+            }
+            return result;
+          }
+        ));
+        rows.push(...pair);
+        setBabyPathAuditRows([...rows]);
+        setBabyPathAuditSummary(rows.length+" of 11 paths checked; "+
+          rows.filter(r=>r.status==="PASS").length+" passing.");
+      }
+      setBabyPathAuditSummary(rows.filter(r=>r.status==="PASS").length+
+        " of 11 live customer product/editor paths PASS. "+
+        "Read-only: signed-in artwork upload, Stripe session creation, "+
+        "payment and Printify production are NOT tested.");
+    }catch(err){
+      setBabyPathAuditSummary("Customer path audit could not complete: "+
+        (err instanceof Error?err.message:"Editor unreachable."));
+    }finally{setBabyPathAuditBusy(false);}
   }
   async function activateVerifiedBabyKids(){
     if(babyActivationBusy||apparelReviewBusy||neckFixBusy)return;
@@ -2496,6 +2598,48 @@ export default function AdminPage() {
               {babyActivationBusy?"Checking selected supplier option...":
                 "Finish Youth Light Cotton Tee — Keep $25.99"}
             </button>
+            <div style={{marginTop:12,paddingTop:12,
+              borderTop:"1px solid #DCCBD4"}}>
+              <strong>11-Product Live Customer Path Audit — No Purchase</strong>
+              <p style={{lineHeight:1.5,margin:"6px 0 10px"}}>
+                Checks the same live product and editor data customers use:
+                exact size/color, supplier image, print dimensions,
+                confirmed shipping-included price, and active checkout eligibility.
+                Does not upload customer artwork, create a Stripe session,
+                charge a card, or place any Printify order.
+              </p>
+              <button type="button" style={buttonStyle}
+                disabled={babyPathAuditBusy||babyActivationBusy||apparelReviewBusy}
+                onClick={()=>void verifyBabyKidsCustomerPath()}>
+                {babyPathAuditBusy?"Checking Live Customer Paths...":
+                  "Verify All 11 — No Purchase"}
+              </button>
+              {babyPathAuditSummary&&<p role="status"
+                style={{fontWeight:700,marginTop:10}}>
+                {babyPathAuditSummary}
+              </p>}
+              {babyPathAuditRows.length>0&&
+                <div style={{marginTop:10,fontSize:13,lineHeight:1.6}}>
+                  {babyPathAuditRows.map(row=><div key={row.variantId}
+                    style={{borderBottom:"1px solid #E6DCE0",padding:"7px 0"}}>
+                    <strong>{row.status} — {row.title}</strong>
+                    {" · $"+(row.priceCents/100).toFixed(2)}
+                    {row.shippingMethod&&" · "+row.shippingMethod+" U.S. shipping"}
+                    <div>{row.reason}</div>
+                    {row.status==="PASS"&&
+                      <a href={row.editorUrl} target="_blank"
+                        rel="noopener noreferrer">Open this product editor</a>}
+                  </div>)}
+                  <button type="button" style={{...buttonStyle,marginTop:10}}
+                    onClick={()=>void navigator.clipboard.writeText(
+                      babyPathAuditSummary+"\n"+
+                      babyPathAuditRows.map(row=>row.title+": "+
+                        row.status+" — "+row.reason).join("\n")
+                    )}>
+                    Copy Customer Path Audit
+                  </button>
+                </div>}
+            </div>
             {babyActivationReport&&
               <p role="status" style={{whiteSpace:"pre-wrap",fontSize:13}}>
                 {babyActivationReport}
