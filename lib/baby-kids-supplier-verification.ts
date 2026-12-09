@@ -156,10 +156,10 @@ export async function verifyBabyKidsSupplierSku(variantId:number):Promise<Approv
  const costCeiling=option.retailCents-option.shippingCents-fee-500;
  if(costRows.length!==1||!costRows[0].cost||costCeiling<=0)
     throw new Error("Exact manufacturing cost is not verified.");
- // Compare the exact private Printify manufacture quote PLUS any uncovered
- // U.S. economy shipping overage against the owner's total fixed budget.
- // This uses actual API costs, not starting catalog prices. Fail closed if
- // even the most expensive published US economy zone leaves under $5.
+ // Compare exact private Printify manufacturing cost PLUS any amount
+ // by which real basic U.S. shipping exceeds the included allocation.
+ // Use the highest actual U.S. rate for the selected method; no
+ // catalog starting price or guessed Economy/Standard shipping.
  if(costRows[0].cost+shippingOverageCents>costCeiling)
     throw new Error(lightCottonFallback?
       "Current U.S. shipping plus manufacturing exceeds the $25.99 retail budget and $5 contribution. No price changed.":
@@ -199,7 +199,7 @@ export async function verifyBabyKidsSupplierSku(variantId:number):Promise<Approv
    // Internal base-shipping ALLOCATION stays the owner's existing 569
    // cents, preserving registered prices and previous paid-session records.
    // Actual fixed-supplier US shipping was checked above and the extra
-   // expense was subtracted from the maximum allowed manufacturing cost.
+   // expense was included in the exact-cost approval test above.
    estimatedShippingCents:option.shippingCents,
    modeledContributionCents:contribution,
  };
