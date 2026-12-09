@@ -943,6 +943,59 @@ export default function Home() {
         }
         .header nav a.featured-nav-studio:hover,
         .header nav a.featured-nav-gifts:hover {background:#F7F0F3;color:#652C46;}
+        /* One unified navigation style, including account controls.
+           Selected destinations are underlined, never color-filled. */
+        .header nav a,
+        .header nav a.featured-nav-studio,
+        .header nav a.featured-nav-gifts,
+        .header nav a.account-nav-link,
+        .header nav button.account-sign-out {
+          box-sizing: border-box;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-height: 44px;
+          padding: 10px 16px;
+          border: 1px solid #C7ADB9;
+          border-radius: 30px;
+          background: #FFFDFB;
+          color: #652C46;
+          font-size: .875rem;
+          font-weight: 750;
+          letter-spacing: .045em;
+          line-height: 1.35;
+          text-align: center;
+          text-decoration: none;
+          box-shadow: none;
+        }
+        .header nav a:hover,
+        .header nav a.featured-nav-studio:hover,
+        .header nav a.featured-nav-gifts:hover,
+        .header nav a.account-nav-link:hover,
+        .header nav button.account-sign-out:hover {
+          background: #F7F0F3;
+          color: #652C46;
+          border-color: #A9879A;
+        }
+        .header nav a[aria-current="page"],
+        main#home:has(#about:target) .header nav a[href="#about"] {
+          background: #FFFDFB;
+          color: #652C46;
+          text-decoration: underline;
+          text-decoration-thickness: 2px;
+          text-underline-offset: 5px;
+          box-shadow: none;
+        }
+        @media (max-width:480px) {
+          .header nav a,
+          .header nav a.featured-nav-studio,
+          .header nav a.featured-nav-gifts,
+          .header nav a.account-nav-link,
+          .header nav button.account-sign-out {
+            padding: 10px 12px;
+            min-height: 44px;
+          }
+        }
         main .keepsake-feature {
           max-width: 1130px;
           padding: 34px 24px 29px;
