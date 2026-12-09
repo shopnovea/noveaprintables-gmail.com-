@@ -6,6 +6,7 @@ import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
 import {usePrintifyGallery} from "./usePrintifyGallery";
+import PuzzlePrintLayout from "./PuzzlePrintLayout";
 import AutoCloseProductDetails from "./AutoCloseProductDetails";
 import { SPECIALTY_CATALOG } from "../../../lib/specialty-catalog";
 import { SELECTED_NEW_ARRIVALS } from "../../../lib/selected-new-arrivals";
@@ -1423,7 +1424,9 @@ const compactProductOptions:Record<string,string[]> = {
   ],
   "Puzzle (110, 252, 520, 1014-piece)": [
     "110 pcs (Horizontal)","252 pcs (Horizontal)",
-    "520 pcs (Horizontal)",
+    "520 pcs (Horizontal)","1014 pcs (Horizontal)",
+    "110 pcs (Vertical)","252 pcs (Vertical)",
+    "520 pcs (Vertical)","1014 pcs (Vertical)",
   ],
   "Kiss-Cut Stickers": [
     '2" × 2" / White','3" × 3" / White',
@@ -1508,6 +1511,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  // 2XL+ supplier variants are browsable/designable while supplier cost and
  // retail approval is outstanding; checkout must not be presented as ready.
  const largeApparelSize=isShirt&&/^(?:[2-9]XL|XXL|XXXL|XXXXL)$/i.test(option.split(" / ")[0]??"");
+ const isPuzzle=p.category==="Puzzles";
  const thumbnailGallery=images.length>1&&p.title!=="Wooden Ornaments";
  // Wooden ornaments are always pictured one at a time. The supplier's
  // six-shape montage must never appear as a full photo of the product sold.
@@ -1573,7 +1577,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
        const initialOption=compactOptions(p)[0];
        // Do not silently bounce a customer from 3XL back to Small when its
        // price/checkout registration is still pending.
-       if(option!==initialOption&&!largeApparelSize){
+       if(option!==initialOption&&!largeApparelSize&&!isPuzzle){
          setRejectedOptions(old=>old.includes(option)?old:[...old,option]);
          setOption(initialOption);
          return;
@@ -1596,7 +1600,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
        }
      }catch{
        const initialOption=compactOptions(p)[0];
-       if(active&&option!==initialOption&&!largeApparelSize){
+       if(active&&option!==initialOption&&!largeApparelSize&&!isPuzzle){
          setRejectedOptions(old=>old.includes(option)?old:[...old,option]);
          setOption(initialOption);
        }
@@ -1606,7 +1610,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
    }
    void verifyDisplayedPrice();
    return ()=>{active=false;};
- },[live,selectedVariantId,p.title,option,largeApparelSize]);
+ },[live,selectedVariantId,p.title,option,largeApparelSize,isPuzzle]);
  return <article className="novea-equal-card" style={{background:"white",border:"1px solid #ded8d1",borderRadius:16,padding:16,minWidth:0,display:"flex",flexDirection:"column",gap:9,fontSize:15}}>
  <div style={{
    height:225,width:"100%",maxWidth:p.title==="Porcelain Square Magnet"?225:undefined,
@@ -1640,6 +1644,13 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
    <span style={{fontSize:13}}>Photo {photo+1} of {images.length}</span>
    <button type="button" aria-label="Next product photo" onClick={()=>setBrowsedPhoto({option,index:(photo+1)%images.length})}>Next photo</button>
  </div>}
+ {isPuzzle&&<>
+   <PuzzlePrintLayout option={option}/>
+   <p style={{fontSize:12,color:"#66515a",margin:"2px 0 4px",lineHeight:1.4}}>
+     Printify photographs show supplier product examples; the layout above
+     reflects the exact horizontal or vertical puzzle you selected.
+   </p>
+ </>}
  {isShirt&&<p style={{fontSize:12,background:"#fcf7f1",color:"#604f55",
     borderRadius:8,padding:"8px 10px",margin:0,lineHeight:1.45}}>
     This is an actual Printify product photograph. We show your chosen shirt
