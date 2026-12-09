@@ -2,6 +2,7 @@ import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {printifyRequest} from "../../../../lib/printify";
 import {groups,allOwnerApproved} from "../../../../lib/merch-supplier-variant-groups";
+import type {SupplierVariantResponse} from "../../../../lib/merch-supplier-variant-groups";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
