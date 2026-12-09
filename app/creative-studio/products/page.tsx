@@ -2632,8 +2632,8 @@ export default function KeepsakeProducts() {
    BABY_KIDS_SALE_OPTIONS.some(x=>x.title===p.title)&&
    (unavailableTitles.includes(p.title)||
     (needRetailPrices&&catalogRetailPrice(p,retailPrices)===null)));
- const categoryBrowseStyles=[...browseOnlyStyles,...currentlyHeldBabyStyles].filter(p=>
-   category==="All"||storefrontCategory(p)===category);
+ // Keep pending supplier products out of the live shop; records remain for later.
+  const categoryBrowseStyles:Product[]=[];
  const filteredProducts=catalogDisplayProducts
    .filter(p=>category==="All"||storefrontCategory(p)===category)
    .filter(p=>{
@@ -2760,11 +2760,10 @@ export default function KeepsakeProducts() {
      Shop by category
      <select id="novea-category-select" value={category}
        onChange={event=>navigate(event.target.value,1)}>
-       <option value="All">All products & previews ({catalogDisplayProducts.length+browseOnlyStyles.length})</option>
+       <option value="All">All available products ({catalogDisplayProducts.length})</option>
        {organizedCategories.map(c=>{
          const orderable=catalogDisplayProducts.filter(p=>storefrontCategory(p)===c).length;
-         const preview=browseOnlyStyles.filter(p=>storefrontCategory(p)===c).length;
-         return <option value={c} key={c}>{c} ({orderable+preview}{preview?" · includes previews":""})</option>;
+         return <option value={c} key={c}>{c} ({orderable})</option>;
        })}
      </select>
    </label>
@@ -2844,8 +2843,7 @@ export default function KeepsakeProducts() {
          </VerifiedCatalogCard>
        </div>)}
      </div>
-     {priceResultsReady&&category==="Clothing"&&priceFilter==="all"&&
-       categoryBrowseStyles.length>0&&
+     {false&&priceResultsReady&&category==="Clothing"&&priceFilter==="all"&&categoryBrowseStyles.length>0&&
        <section className="novea-preview-section" aria-labelledby="novea-clothing-review-heading">
          <h2 id="novea-clothing-review-heading">Additional clothing styles</h2>
          <p>These genuine supplier styles are still undergoing final U.S. price,
@@ -2886,7 +2884,7 @@ export default function KeepsakeProducts() {
        <button type="button" disabled={currentPage===totalPages}
          onClick={()=>navigate(category,currentPage+1)}>Next </button>
      </nav>}
-     {priceResultsReady&&category!=="Clothing"&&currentPage===totalPages&&categoryBrowseStyles.length>0&&
+     {false&&priceResultsReady&&category!=="Clothing"&&currentPage===totalPages&&categoryBrowseStyles.length>0&&
        <section className="novea-preview-section" aria-labelledby="novea-preview-heading">
          <h2 id="novea-preview-heading">More styles to explore</h2>
          <p>These are genuine supplier product examples we're reviewing for NOVÉA. Sizes, prices, U.S. supplier availability, and printing options aren't confirmed. <strong>These styles cannot be ordered yet.</strong></p>
@@ -2895,7 +2893,7 @@ export default function KeepsakeProducts() {
          </div>
        </section>}
    </section>
-   <p className="novea-note">Product photos may not show the exact color, size or shape selected. Verified prices include <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span>. Taxes are confirmed before payment. Only eligible variants can be ordered; the supplier styles shown as previews cannot be purchased yet.</p>
+   <p className="novea-note">Product photos may not show the exact color, size or shape selected. Verified prices include <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span>. Taxes are confirmed before payment. Only supplier-verified eligible variants can be ordered.</p>
    <footer className="novea-footer">Questions? <a href="mailto:noveaprintables@gmail.com">Contact NOVÉA ODELIS</a></footer>
    {showBackToTop&&!viewingProduct&&
      <button type="button" className="novea-back-to-top"
