@@ -1,7 +1,7 @@
 import "server-only";
 import {getKeepsakeProduct} from "./keepsake-config";
 import type {KeepsakeProduct} from "./keepsake-config";
-import {babyKidsSaleOption} from "./baby-kids-sale-options";
+import {resolveBabyKidsVariant} from "./baby-kids-variant-resolver";
 import {verifyBabyKidsSupplierSku} from "./baby-kids-supplier-verification";
 /**
  * Existing merchandise stays on its stable approved allowlist.
@@ -12,7 +12,7 @@ import {verifyBabyKidsSupplierSku} from "./baby-kids-supplier-verification";
 export async function resolveKeepsakeProduct(productType:string):Promise<KeepsakeProduct>{
  const matched=/^merch-([1-9][0-9]{1,8})$/.exec(productType);
  const id=matched?Number(matched[1]):null;
- const option=id!==null?babyKidsSaleOption(id):null;
+ const option=id!==null?await resolveBabyKidsVariant(id):null;
  if(!option)return getKeepsakeProduct(productType);
  const sku=await verifyBabyKidsSupplierSku(id!);
  const maximum=sku.itemPriceCents+sku.estimatedShippingCents-
