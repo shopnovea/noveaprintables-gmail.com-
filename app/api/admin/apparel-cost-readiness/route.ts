@@ -205,6 +205,15 @@ async function one(index:number,inventory:Product[],token:string){
   const exactCost=distinctCosts.length===1?distinctCosts[0]:null;
   const suggestion=exactCost===null?null:modeledPrice(exactCost,shipping.cents);
   const startingEstimate=modeledPrice(item.supplierStartingCostCents,shipping.cents);
+  // Provisional price PLAN, not an approved exact cost or sellable price:
+  // $5 contribution PLUS a $2 allowance for variant-to-variant cost changes,
+  // starting from the lowest published catalog cost. At checkout, the real
+  // cost must still be <= maxActualManufacturingCostCents.
+  const planning=item.supplierStartingCostCents>0
+    ?modeledPrice(item.supplierStartingCostCents+200,shipping.cents):null;
+  const maxActualManufacturingCostCents=planning
+    ?planning.retailCents-shipping.cents-planning.estimatedCardFeeCents-500
+    :null;
   return {
     index,title:item.title,brand:item.brand,blueprintId:item.blueprintId,
     providerId:selection.providerId,providerName:provider.title??"Print provider",
@@ -230,6 +239,10 @@ async function one(index:number,inventory:Product[],token:string){
     modeledContributionCents:suggestion?.modeledContributionCents??null,
     catalogStartingCostCents:item.supplierStartingCostCents,
     illustrativeStartingPriceCents:startingEstimate?.retailCents??null,
+    planningRetailCents:planning?.retailCents??null,
+    maxActualManufacturingCostCents,
+    planningAllowanceAboveCatalogStartCents:200,
+    pricingBasis:"UNVERIFIED CATALOG STARTING COST + fixed U.S. shipping. NOT A SUPPLIER QUOTE.",
     approvedForCheckout:false,retailPriceApproved:false,
     note:exactCost===null?
       costDiagnosis+" The catalog starting price is NOT exact manufacturing cost.":
@@ -263,7 +276,7 @@ export async function GET(request:Request){
       noNewPrintifyProducts:true,noManufacturing:true,
       noPayments:true,noRetailApproval:true,
       priceMethod:"Lowest .99 price covering exact cost, highest matching U.S. economy/standard shipping, 2.9% + $0.30 estimated card fee and at least $5 modeled contribution.",
-      warning:"Catalog STARTING costs do not verify exact manufacturing costs. Proposals are not approved prices. Tax, refunds, discounts and overhead are excluded.",
+      warning:"Catalog STARTING costs do not verify exact manufacturing costs. Planning retail includes $2 cost allowance, $5 modeled contribution and estimated card fees, but MUST NOT be approved unless exact production costs for each sellable variant and print placement are verified. Tax, refunds, discounts and overhead are excluded.",
     },{headers});
   }catch(error){
     return NextResponse.json({error:error instanceof Error?
