@@ -7,16 +7,21 @@ export const metadata = {
   description: "Color online, create your own artwork, or upload a photo. Explore personalized T-shirts, puzzles, ornaments, totes and other thoughtful gifts at NOVÉA ODELIS.",
 };
 
+// Match the product shop's category navigation on desktop and mobile.
 const giftCategories = [
+  "Accessories",
+  "Baby & Kids",
+  "Clothing",
   "Coasters",
+  "Gift Wrap & Packaging",
   "Keychains",
   "Magnets",
   "Mouse Pads",
   "Ornaments",
+  "Phone Cases & Accessories",
   "Puzzles",
   "Stickers",
   "Tote Bags",
-  "T-Shirts",
 ];
 
 const pathways = [
@@ -88,9 +93,11 @@ export default function CreativeStudioPage() {
             </p>
             <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10}}>
               {giftCategories.map((category) => (
-                <div key={category} style={{background:"#fffdf9",border:"1px solid #e5d5d2",borderRadius:14,padding:"14px 10px",textAlign:"center",fontSize:15,fontWeight:700,color:"#652C46"}}>
+                <Link key={category}
+                  href={"/creative-studio/products?category="+encodeURIComponent(category)}
+                  style={{display:"flex",alignItems:"center",justifyContent:"center",minHeight:48,background:"#fffdf9",border:"1px solid #e5d5d2",borderRadius:14,padding:"14px 10px",textAlign:"center",fontSize:15,fontWeight:700,color:"#652C46",textDecoration:"none"}}>
                   {category}
-                </div>
+                </Link>
               ))}
             </div>
             <Link className="studio-button studio-button-primary" href="/creative-studio/products" style={{display:"flex",width:"100%",marginTop:22}}>
