@@ -201,8 +201,16 @@ export default function PreparePrivateApparelCosts(){
        }
        setRepairResults([...updates]);
      }
-     setStatus("Private neck-only review complete. Refresh the read-only "+
-       "supplier diagnosis to inspect current costs. No checkout was enabled.");
+     const held=updates.filter(row=>row.status==="HOLD");
+     setStatus(
+       (held.length===0
+         ?"Four private supplier styles checked; all requested neck-only "+
+           "corrections returned verified price proposals."
+         :held.length+" of "+updates.length+
+           " supplier styles remain on HOLD. See each precise error above.")+
+       " Refresh the read-only supplier diagnosis for current costs. "+
+       "No customer checkout, order, or manufacturing was enabled."
+     );
    }catch(error){
      setStatus("No records changed: "+(error instanceof Error?
        error.message:"Owner authorization unavailable."));
