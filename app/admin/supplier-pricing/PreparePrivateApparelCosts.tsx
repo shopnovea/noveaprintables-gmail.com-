@@ -2,6 +2,7 @@
 import {useRef,useState} from "react";
 import {supabase} from "../../../lib/supabase";
 import {PENDING_MERCH_PRICE_REVIEW} from "../../../lib/pending-merch-price-review";
+import FrontOnlyCostRecovery from "./FrontOnlyCostRecovery";
 
 type Audit={
  status:string;error?:string;providersReviewed?:Array<{
@@ -361,107 +362,10 @@ export default function PreparePrivateApparelCosts(){
        "Prepare Private Costs for 6 Clothing Styles — No Purchase"}
    </button>
    <p style={{fontSize:13,marginTop:12}}>
-     For a read-only supplier check, use the clearly marked status panel below.
+     The new front-only recovery below independently checks eligible suppliers.
+     It does not alter or repeatedly repair the old neck-print records.
    </p>
-   <div style={{paddingTop:12}}>
-     <p style={{fontSize:14,margin:"0 0 10px"}}>
-       <strong>Repair and verify:</strong> This button checks the actual supplier
-       records, asks for your approval, attempts to remove the extra neck print
-       from private cost-only templates, and then <strong>reloads the supplier
-       diagnosis</strong> so you see the result rather than the old report.
-       No public product, payment or manufacturing is affected.
-     </p>
-     <button type="button" disabled={working||diagnosing||repairing}
-       onClick={()=>void repairPrivateNecks()}
-       style={{background:"#EEE5D8",color:"#342d36",
-         padding:"12px 16px",border:"1px solid #D4C8BB",
-         borderRadius:9,fontWeight:700,
-         cursor:working||diagnosing||repairing?"wait":"pointer"}}>
-       {repairing?"Rechecking supplier neck artwork...":
-         "Correct Extra Neck Print in Private Records — No Purchase"}
-     </button>
-   </div>
-   <section id="supplier-neck-status" ref={correctionReportRef}
-     aria-label="Current supplier neck status and correction results"
-     style={{border:"2px solid #652C46",borderRadius:10,
-       padding:16,marginTop:16,background:"#FFF"}}>
-     <h3 style={{fontSize:19,margin:"0 0 8px",color:"#652C46"}}>
-       Supplier Neck Print Status — Always Visible
-     </h3>
-     <p style={{fontSize:14,margin:"0 0 12px"}}>
-       <strong>Check supplier status without changing anything.</strong>
-       This section is visible even after a page refresh. A previous
-       correction response is not saved when the page closes.
-       The read-only check shows the current supplier record, not
-       whether an earlier correction was accepted.
-     </p>
-     <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-       <button type="button" disabled={working||diagnosing||repairing}
-         onClick={()=>void diagnoseFour()}
-         style={{padding:"11px 16px",borderRadius:8,fontWeight:700,
-           color:"#342d36",background:"#EEE5D8",
-           border:"1px solid #D4C8BB",cursor:"pointer"}}>
-         {diagnosing?"Reading supplier records...":
-           "Check Four Supplier Records — Read Only"}
-       </button>
-       <button type="button"
-         disabled={repairResults.length===0&&diagnostics.length===0}
-         onClick={()=>{const lines=repairResults.length
-           ?["NOVÉA — Correction responses from this page",
-             ...repairResults.map(row=>
-               row.title+" — "+row.status+" — "+row.note)]
-           :["NOVÉA — Current read-only supplier status (not the correction response)",
-             ...diagnostics.map(row=>
-               row.title+" — "+row.status+" — "+
-               (row.options.some(o=>o.reason.includes("neck/dtf"))
-                 ?"EXTRA NECK ARTWORK REMAINS"
-                 :row.options.filter(o=>typeof o.exactShopManufacturingCostCents==="number")
-                   .length+"/"+row.options.length+" costs verified")+
-               " — "+[...new Set(row.options.map(o=>o.reason))].slice(0,2).join("; "))];
-           void navigator.clipboard.writeText(lines.join("\n"))
-             .then(()=>setCorrectionCopied(true))
-             .catch(()=>setCorrectionCopied(false));}}
-         style={{padding:"11px 16px",borderRadius:8,fontWeight:700,
-           color:"#342d36",background:"#BFD3E3",
-           border:"1px solid #B4C8D8",
-           cursor:repairResults.length||diagnostics.length?"pointer":"not-allowed"}}>
-         {correctionCopied?"Copied!":"Copy Supplier Status"}
-       </button>
-     </div>
-     {repairResults.length>0?
-       <div style={{marginTop:14}}>
-         <strong>Last correction response on this open page</strong>
-         <div style={{display:"grid",gap:7,marginTop:8}}>
-           {repairResults.map(row=><div key={row.title}
-             style={{fontSize:14,padding:11,background:"#FAF6F8",
-               borderRadius:8}}>
-             <strong>{row.title}: {row.status.replaceAll("_"," ")}</strong>
-             <div style={{marginTop:3,overflowWrap:"anywhere"}}>{row.note}</div>
-           </div>)}
-         </div>
-       </div>
-       :<p style={{margin:"12px 0 0",fontSize:14}}>
-          No correction response has been recorded on this open page.
-          You do <strong>not</strong> need to run another correction to
-          check the current supplier status.
-        </p>}
-     {diagnostics.length>0&&<div style={{marginTop:12}}>
-       <strong>Latest read-only supplier status</strong>
-       <div style={{display:"grid",gap:7,marginTop:8}}>
-         {diagnostics.map(row=><div key={row.title}
-           style={{padding:10,background:"#FAF6F8",
-             borderRadius:8,fontSize:14}}>
-           <strong>{row.title}:</strong>{" "}
-           {row.options.some(o=>o.reason.includes("neck/dtf"))
-             ?"Extra neck artwork remains — costs on HOLD"
-             :row.options.filter(o=>typeof o.exactShopManufacturingCostCents==="number")
-                .length+"/"+row.options.length+" manufacturing costs verified"}
-           {row.status==="HOLD_AUDIT_UNAVAILABLE"&&
-             <div>Supplier review unavailable: {row.options[0]?.reason}</div>}
-         </div>)}
-       </div>
-     </div>}
-   </section>
+   <FrontOnlyCostRecovery/>
    {status&&<p role="status" style={{fontWeight:700}}>{status}</p>}
    {diagnostics.length>0&&<div style={{display:"grid",gap:10,marginTop:12}}>
      {diagnostics.map(row=><article key={row.title}
