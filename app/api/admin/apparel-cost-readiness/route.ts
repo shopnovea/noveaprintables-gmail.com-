@@ -133,25 +133,50 @@ function ownPrivateCostTemplate(product:Product){
     return false;
   return /^NOVÉA INTERNAL BABY KIDS DO NOT PRINT — .+ — \d+-\d+ — PART [1-9]\d*$/.test(product.title);
 }
+/**
+ * Printify's full product detail includes every SUPPORTED blank placement,
+ * even when NOVÉA created an artwork file on the selected front only.
+ * Extra empty locations do not constitute additional artwork or printing.
+ *
+ * A cost is valid for the selected one-sided layout only when its EXACT
+ * supplier-catalog position/method contains precisely one identifiable image
+ * and EVERY other saved placeholder for that SKU is EMPTY.
+ * This remains a private COST REVIEW, not checkout or manufacturing approval.
+ *
+ * Extra populated locations, including an auto-filled "neck" area, are NOT
+ * silently accepted as front-only: their printing/cost needs separate review.
+ */
 function printAreaMismatch(product:Product,variantId:number,area:PrintArea){
   if(!product.print_areas?.length)return "Shop record has no print area.";
   const applied=product.print_areas.filter(x=>x.variant_ids?.includes(variantId));
   if(applied.length!==1)return "Shop record has "+applied.length+
     " print-area groups for this SKU (expected one).";
   const saved=applied[0].placeholders;
-  if(!saved||saved.length!==1)return "Shop record has "+(saved?.length??0)+
-    " placeholders for this SKU (expected one).";
-  if(saved[0].position!==area.position)
-    return "Position differs: catalog "+area.position+
-      ", shop "+(saved[0].position??"missing")+".";
-  if(!Array.isArray(saved[0].images)||saved[0].images.length!==1||
-    !saved[0].images[0]?.id)
-    return "Shop print placeholder lacks one identifiable artwork image.";
-  if(saved[0].decoration_method===area.decoration_method)return null;
-  if(!saved[0].decoration_method)
-    return "Full shop-product detail did not return the exact decoration method.";
-  return "Print method differs: catalog "+area.decoration_method+
-    ", shop "+saved[0].decoration_method+".";
+  if(!Array.isArray(saved)||saved.length===0)
+    return "Shop record has no printable placeholders for this SKU.";
+  // Reject malformed supplier placeholders; they must be identifiable so
+  // a full product read cannot silently hide an additional image position.
+  if(saved.some(x=>!x.position||!x.decoration_method||
+    !Array.isArray(x.images)))
+    return "Shop product has an incomplete print position, method or artwork array.";
+  const matches=saved.filter(x=>x.position===area.position);
+  if(matches.length!==1)
+    return "Shop record has "+matches.length+" placeholders at the exact expected "+
+      area.position+" position (expected one).";
+  const chosen=matches[0];
+  if(!area.decoration_method||chosen.decoration_method!==area.decoration_method)
+    return "Print method differs: catalog "+(area.decoration_method??"missing")+
+      ", shop "+(chosen.decoration_method??"missing")+".";
+  if(chosen.images?.length!==1||!chosen.images[0]?.id)
+    return "Expected "+area.position+" print location does not have exactly one identifiable artwork image.";
+  const otherPopulated=saved.filter(x=>x!==chosen&&(x.images?.length??0)>0);
+  if(otherPopulated.length)
+    return "Additional PRINTED artwork position(s) require review: "+
+      otherPopulated.map(x=>x.position+"/"+x.decoration_method+
+        " ("+(x.images?.length??0)+" image)").join(", ")+".";
+  // Front artwork and decoration method match. Printify's other available
+  // positions are genuinely empty; they do not invalidate a cost-only quote.
+  return null;
 }
 function exactPrintArea(product:Product,variantId:number,area:PrintArea){
   return printAreaMismatch(product,variantId,area)===null;
