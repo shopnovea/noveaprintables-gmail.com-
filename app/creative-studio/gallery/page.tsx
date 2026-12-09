@@ -3,7 +3,7 @@ import GalleryThumbnail from "./gallery-thumbnail";
 
 export const metadata = {
   title: "Free Online Coloring Pages | NOVÉA Creative Studio",
-  description: "Color online for free with 20 NOVÉA coloring designs, from Christmas and cozy scenes to flowers and animals. Save your artwork or explore personalized gifts.",
+  description: "Color online for free with 15 selected NOVÉA coloring designs, including Christmas scenes, cozy winter moments, and woodland animals. Save your artwork or explore personalized gifts.",
   alternates: { canonical: "/creative-studio/gallery" },
   openGraph: {
     title: "Free Online Coloring Pages | NOVÉA ODELIS",
