@@ -17,7 +17,6 @@ import { PHONE_CASE_OPTIONS } from "../../../lib/phone-case-options";
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
 import {customerProductName} from "../../../lib/customer-product-name";
-import {displayPrices} from "../../../lib/catalog-display-prices";
 import RealOrnamentPhoto,{hasRealOrnamentPhoto} from "./RealOrnamentPhoto";
 
 
@@ -2053,8 +2052,8 @@ function SpecialtyProductCard({product:p}:{product:Product}){
 const storefrontCategory = (product:Product) =>
   product.category === "T-Shirts" ? "Clothing" : product.category;
 const categorySequence = ["Accessories","Baby & Kids","Clothing","Coasters","Gift Wrap & Packaging","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags"];
-const PRODUCTS_PER_PAGE = 6;
-const COLLECTION_PER_PAGE = 18;
+const pageSizeOptions=[10,20,40] as const;
+type PageSize=typeof pageSizeOptions[number];
 type CatalogSort="featured"|"price-low"|"price-high"|"name-asc"|"name-desc";
 type PriceFilter="all"|"under-20"|"20-to-35"|"35-plus";
 const catalogSortOptions:CatalogSort[]=["featured","price-low","price-high","name-asc","name-desc"];
@@ -2064,13 +2063,12 @@ const nameComparer=new Intl.Collator("en-US",{numeric:true,sensitivity:"base"});
 
 
 const verifiedCatalogPrices=new Map<number,number>();
-/** This is a display-only retail-price lookup. Every item is separately
- * verified by the supplier before it appears as orderable or takes payment.
- * Never replace the sale price with an inferred/wholesale amount. */
-function catalogRetailPrice(p:Product):number|null {
+/** Sort against exactly the shipping-included quoted/verified retail price,
+ * NEVER the lower item-only base price previously used here. */
+function catalogRetailPrice(p:Product,allInPrices:Record<string,number>):number|null {
  const id=p.title==="Personalized Mouse Pad"?71923:firstSaleOption(p);
  if(!id)return null;
- const cents=verifiedCatalogPrices.get(id)??displayPrices[String(id)];
+ const cents=verifiedCatalogPrices.get(id)??allInPrices[String(id)];
  return Number.isSafeInteger(cents)&&cents>0?cents:null;
 }
 
@@ -2088,8 +2086,9 @@ function firstSaleOption(product:Product):number|null{
  const id=variantIds[product.title]?.[product.options.indexOf(chosen)];
  return id&&Number.isSafeInteger(Number(id))?Number(id):null;
 }
-function VerifiedCatalogCard({product,onUnavailable,children}:{
- product:Product;onUnavailable:(title:string)=>void;children:React.ReactNode;
+function VerifiedCatalogCard({product,onUnavailable,onVerifiedPrice,children}:{
+ product:Product;onUnavailable:(title:string)=>void;
+ onVerifiedPrice:(id:number,price:number)=>void;children:React.ReactNode;
 }){
  const separateCheckout=product.title==="Personalized Mouse Pad";
  const [status,setStatus]=useState<"checking"|"available"|"unavailable">(
@@ -2108,7 +2107,10 @@ function VerifiedCatalogCard({product,onUnavailable,children}:{
          valid=data?.available===true&&data.variantId===id&&
            data.includedBasicUSShipping===true&&
            Number.isSafeInteger(data.itemPriceCents)&&data.itemPriceCents>0;
-         if(valid)verifiedCatalogPrices.set(id,data.itemPriceCents);
+         if(valid){
+           verifiedCatalogPrices.set(id,data.itemPriceCents);
+           onVerifiedPrice(id,data.itemPriceCents);
+         }
        }
      }catch{/* Fail closed without exposing a broken checkout link. */}
      if(!active)return;
@@ -2117,7 +2119,7 @@ function VerifiedCatalogCard({product,onUnavailable,children}:{
    }
    void verify();
    return()=>{active=false};
- },[product.title,onUnavailable,separateCheckout]);
+ },[product.title,onUnavailable,onVerifiedPrice,separateCheckout]);
  if(status==="checking")return <article className="novea-specialty-card novea-equal-card"
    style={{minHeight:240,justifyContent:"center",alignItems:"center"}}>
    <p role="status" style={{color:"#604f55",textAlign:"center"}}>
@@ -2130,7 +2132,11 @@ export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
  const [sortOrder,setSortOrder]=useState<CatalogSort>("featured");
  const [priceFilter,setPriceFilter]=useState<PriceFilter>("all");
+ const [perPage,setPerPage]=useState<PageSize>(10);
  const [page,setPage]=useState(1);
+ const [retailPrices,setRetailPrices]=useState<Record<string,number>>({});
+ const [priceStatus,setPriceStatus]=useState<"idle"|"loading"|"ready"|"error">("idle");
+ const [priceRetry,setPriceRetry]=useState(0);
  const [viewingProduct,setViewingProduct]=useState<Product|null>(null);
  const [fromStudio,setFromStudio]=useState(false);
  const [unavailableTitles,setUnavailableTitles]=useState<string[]>([]);
@@ -2145,6 +2151,76 @@ export default function KeepsakeProducts() {
  const hideUnavailable=useCallback((title:string)=>{
    setUnavailableTitles(old=>old.includes(title)?old:[...old,title]);
  },[]);
+ const handleVerifiedPrice=useCallback((id:number,cents:number)=>{
+   verifiedCatalogPrices.set(id,cents);
+   setRetailPrices(previous=>previous[String(id)]===cents
+     ?previous:{...previous,[String(id)]:cents});
+ },[]);
+ const needRetailPrices=sortOrder==="price-low"||sortOrder==="price-high"||priceFilter!=="all";
+ // Price sorting is not displayed until the full across-page price index
+ // has loaded. Otherwise a $11.99 product can appear after $18.99.
+ useEffect(()=>{
+   if(!needRetailPrices)return;
+   const controller=new AbortController();
+   let active=true;
+   setPriceStatus("loading");
+   async function loadShippingIncludedPrices(){
+     try{
+       const response=await fetch("/api/catalog-retail-prices",{
+         cache:"no-store",signal:controller.signal,
+       });
+       if(!response.ok)throw new Error("Retail prices unavailable");
+       const result=await response.json();
+       if(!result||typeof result.prices!=="object"||!result.prices)
+         throw new Error("Retail prices unavailable");
+       const prices:Record<string,number>={};
+       for(const [id,value] of Object.entries(result.prices as Record<string,unknown>)){
+         if(/^\\d+$/.test(id)&&Number.isSafeInteger(value)&&
+           typeof value==="number"&&value>0)prices[id]=value;
+       }
+       // Additional supplier styles need a live price and US shipping
+       // check; base item prices never substitute for these figures.
+       const missingIds=Array.from(new Set(publishedProducts
+         .filter(product=>product.title!=="Large Cotton Canvas Tote")
+         .map(product=>firstSaleOption(product))
+         .filter((id):id is number=>id!==null&&
+           !prices[String(id)]&&!verifiedCatalogPrices.has(id))));
+       let cursor=0;
+       async function checkNext(){
+         while(cursor<missingIds.length&&!controller.signal.aborted){
+           const id=missingIds[cursor++];
+           try{
+             const found=await fetch("/api/merch-availability?variantId="+id,{
+               cache:"no-store",signal:controller.signal,
+             });
+             const item=found.ok?await found.json():null;
+             if(item?.available===true&&item.variantId===id&&
+                item.includedBasicUSShipping===true&&
+                Number.isSafeInteger(item.itemPriceCents)&&item.itemPriceCents>0){
+               prices[String(id)]=item.itemPriceCents;
+               verifiedCatalogPrices.set(id,item.itemPriceCents);
+             }
+           }catch{
+             if(controller.signal.aborted)return;
+             // Unavailable products cannot appear in a price-sorted result
+             // without a trustworthy shipping-included retail price.
+           }
+         }
+       }
+       await Promise.all(Array.from(
+         {length:Math.min(5,missingIds.length)},()=>checkNext()));
+       if(active){
+         for(const [id,cents] of verifiedCatalogPrices)prices[String(id)]=cents;
+         setRetailPrices(prices);
+         setPriceStatus("ready");
+       }
+     }catch{
+       if(active)setPriceStatus("error");
+     }
+   }
+   void loadShippingIncludedPrices();
+   return()=>{active=false;controller.abort();};
+ },[needRetailPrices,priceRetry]);
  const organizedCategories=categorySequence.filter(c=>publishedProducts.some(p=>
    !unavailableTitles.includes(p.title)&&storefrontCategory(p)===c));
  // The two canvas tote sizes share one catalog tile, not two separate pages.
@@ -2153,9 +2229,10 @@ export default function KeepsakeProducts() {
  const filteredProducts=catalogDisplayProducts
    .filter(p=>category==="All"||storefrontCategory(p)===category)
    .filter(p=>{
+     if(!needRetailPrices)return true;
+     const cents=catalogRetailPrice(p,retailPrices);
+     if(cents===null)return false; // No guessed prices.
      if(priceFilter==="all")return true;
-     const cents=catalogRetailPrice(p);
-     if(cents===null)return false; // Unknown prices never enter a price band.
      if(priceFilter==="under-20")return cents<2000;
      if(priceFilter==="20-to-35")return cents>=2000&&cents<3500;
      return cents>=3500;
@@ -2167,7 +2244,7 @@ export default function KeepsakeProducts() {
      if(sortOrder==="name-asc")return byName;
      if(sortOrder==="name-desc")return -byName;
      if(sortOrder==="price-low"||sortOrder==="price-high"){
-       const pa=catalogRetailPrice(a),pb=catalogRetailPrice(b);
+       const pa=catalogRetailPrice(a,retailPrices),pb=catalogRetailPrice(b,retailPrices);
        if(pa===null&&pb===null)return cat||byName;
        if(pa===null)return 1;
        if(pb===null)return -1;
@@ -2176,11 +2253,11 @@ export default function KeepsakeProducts() {
      }
      return cat||byName;
    });
- const perPage=["Ornaments","Mouse Pads","Puzzles","Stickers","Tote Bags"].includes(category)?COLLECTION_PER_PAGE:PRODUCTS_PER_PAGE;
+ const priceResultsReady=!needRetailPrices||priceStatus==="ready";
  const totalPages=Math.max(1,Math.ceil(filteredProducts.length/perPage));
  const currentPage=Math.min(Math.max(1,page),totalPages);
  const first=(currentPage-1)*perPage;
- const pageProducts=filteredProducts.slice(first,first+perPage);
+ const pageProducts=priceResultsReady?filteredProducts.slice(first,first+perPage):[];
  const pages=Array.from({length:totalPages},(_,i)=>i+1);
  const firstShown=filteredProducts.length?first+1:0;
  const lastShown=Math.min(first+perPage,filteredProducts.length);
@@ -2189,6 +2266,9 @@ export default function KeepsakeProducts() {
    function syncFromUrl(){
      const params=new URLSearchParams(window.location.search);
      setFromStudio(params.get("fromStudio")==="1");
+     const requestedSize=Number(params.get("perPage"));
+     setPerPage(pageSizeOptions.includes(requestedSize as PageSize)
+       ?requestedSize as PageSize:10);
      const requestedSort=params.get("sort") as CatalogSort;
      setSortOrder(catalogSortOptions.includes(requestedSort)?requestedSort:"featured");
      const requestedPrice=params.get("price") as PriceFilter;
@@ -2206,6 +2286,17 @@ export default function KeepsakeProducts() {
    return ()=>window.removeEventListener("popstate",syncFromUrl);
  },[]);
 
+ function changePageSize(size:PageSize){
+   setPerPage(size);
+   setPage(1);
+   const url=new URL(window.location.href);
+   if(size===10)url.searchParams.delete("perPage");
+   else url.searchParams.set("perPage",String(size));
+   url.searchParams.delete("page");
+   window.history.pushState(null,"",url.toString());
+   window.requestAnimationFrame(()=>
+     document.getElementById("product-results")?.scrollIntoView({behavior:"smooth",block:"start"}));
+ }
  function changeFilters(nextSort:CatalogSort,nextPrice:PriceFilter){
    setSortOrder(nextSort);setPriceFilter(nextPrice);setPage(1);
    const url=new URL(window.location.href);
@@ -2259,7 +2350,9 @@ export default function KeepsakeProducts() {
        <div>
          <h2>{category==="All"?"Personalized products":category}</h2>
          <p role="status" aria-live="polite">
-           Showing {firstShown}–{lastShown} of {filteredProducts.length} products · Page {currentPage} of {totalPages}
+           {priceResultsReady
+             ?`Showing ${firstShown}–${lastShown} of ${filteredProducts.length} products · Page ${currentPage} of ${totalPages}`
+             :"Checking shipping-included prices for the correct order…"}
          </p>
        </div>
        {category!=="All"&&<button type="button" onClick={()=>navigate("All",1)}>View all products →</button>}
@@ -2284,17 +2377,34 @@ export default function KeepsakeProducts() {
            <option value="35-plus">$35 and up</option>
          </select>
        </label>
+       <label>Items per page
+         <select aria-label="Items per page" value={perPage}
+           onChange={event=>changePageSize(Number(event.target.value) as PageSize)}>
+           {pageSizeOptions.map(size=><option key={size} value={size}>{size} products</option>)}
+         </select>
+       </label>
        {(sortOrder!=="featured"||priceFilter!=="all")&&
          <button type="button" onClick={()=>changeFilters("featured","all")}>Clear filters</button>}
      </div>
-     {filteredProducts.length===0&&<p role="status" className="novea-empty-results">
+     {needRetailPrices&&priceStatus==="error"&&
+       <div className="novea-empty-results" role="alert">
+         Accurate prices couldn't be checked. No incorrect price order is being shown.
+         <button type="button" onClick={()=>setPriceRetry(n=>n+1)}
+           style={{marginLeft:10,padding:9,borderRadius:8}}>Try again</button>
+       </div>}
+     {needRetailPrices&&!priceResultsReady&&priceStatus!=="error"&&
+       <p className="novea-empty-results" role="status">
+         Checking U.S. shipping-included prices across all products so the lowest prices appear first.
+       </p>}
+     {priceResultsReady&&filteredProducts.length===0&&<p role="status" className="novea-empty-results">
        No currently available products match these filters. Try another price range or clear filters.
      </p>}
      <div className="novea-product-grid">
        {pageProducts.map(p=><div className="novea-product-slot" key={p.title}>
          {category==="All"&&<span className="novea-product-category">{storefrontCategory(p)}</span>}
          <button type="button" className="novea-view-product" onClick={()=>setViewingProduct(p)} aria-label={"View "+customerProductName(p.title)+" details"}>View Product · Photos & Details</button>
-         <VerifiedCatalogCard product={p} onUnavailable={hideUnavailable}>
+         <VerifiedCatalogCard product={p} onUnavailable={hideUnavailable}
+           onVerifiedPrice={handleVerifiedPrice}>
            {p.title==="Medium Cotton Canvas Tote"
              ?<ToteSizeGroupCard/>
              :p.pendingReview?<NewArrivalProductCard product={p}/>
@@ -2325,7 +2435,7 @@ export default function KeepsakeProducts() {
          </div>
        </section>
      </div>}
-     {totalPages>1&&<nav className="novea-pagination" aria-label="Product pages">
+     {priceResultsReady&&totalPages>1&&<nav className="novea-pagination" aria-label="Product pages">
        <button type="button" disabled={currentPage===1}
          onClick={()=>navigate(category,currentPage-1)}>← Previous</button>
        {pages.map(n=><button type="button" key={n} aria-current={n===currentPage?"page":undefined}
