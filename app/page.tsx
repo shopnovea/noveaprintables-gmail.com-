@@ -7,13 +7,13 @@ const homeSections = [
   {
     id: "create-for-free",
     eyebrow: "CREATE FREE • MAKE IT YOURS",
-    title: "Creative Studio",
-    description: "Color a design online, create your own artwork, or upload a favorite photo. Make something uniquely yours in our free Creative Studio.",
+    title: "Color & Create Online",
+    description: "Color a NOVÉA picture online or start with a blank canvas to make your own artwork. Creating and coloring are free—no purchase required.",
     color: "#EADCE5",
     emoji: "🎨",
     links: [
-      {label: "Open Creative Studio", href: "/creative-studio"},
-      {label: "Color Online", href: "/creative-studio/gallery"},
+      {label: "Create Your Own", href: "/creative-studio/editor"},
+      {label: "Color a Design Online", href: "/creative-studio/gallery"},
     ],
   },
   {
@@ -138,7 +138,6 @@ export default function Home() {
           )}
         </nav>
         {signOutError && <p role="alert">{signOutError}</p>}
-        <a className="pinterest-header" href="https://www.pinterest.com/noveaodelis/" target="_blank" rel="noopener noreferrer" aria-label="Follow NOVÉA on Pinterest (opens in a new tab)"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0a12 12 0 0 0-4.37 23.18c-.06-.95-.01-2.09.24-3.12l1.54-6.51s-.38-.78-.38-1.93c0-1.81 1.05-3.16 2.35-3.16 1.11 0 1.65.83 1.65 1.83 0 1.11-.71 2.78-1.08 4.32-.31 1.29.65 2.35 1.92 2.35 2.3 0 4.07-2.43 4.07-5.93 0-3.1-2.23-5.27-5.42-5.27-3.69 0-5.85 2.77-5.85 5.63 0 1.12.43 2.32.97 2.97.11.13.12.24.09.37l-.36 1.47c-.06.24-.19.29-.44.17-1.64-.76-2.66-3.16-2.66-5.09 0-4.14 3.01-7.95 8.68-7.95 4.56 0 8.1 3.25 8.1 7.59 0 4.53-2.85 8.18-6.81 8.18-1.33 0-2.58-.69-3.01-1.5l-.82 3.11c-.3 1.14-1.11 2.57-1.65 3.44A12 12 0 1 0 12 0Z"/></svg> Pinterest</a>
       </header>
 
       <section className="keepsake-feature" aria-labelledby="keepsake-headline">
@@ -147,7 +146,7 @@ export default function Home() {
         <p>Color online, make your own art or add a favorite photo. Choose a personalized gift or a printable whenever you're ready.</p>
         <div className="keepsake-choices">
           <a href="/creative-studio/products" className="keepsake-link hero-shop-link">Shop Personalized Gifts <span aria-hidden="true">→</span></a>
-          <a href="/creative-studio" className="keepsake-link hero-studio-link">Explore Creative Studio <span aria-hidden="true">→</span></a>
+          <a href="/creative-studio" className="keepsake-link hero-studio-link">Color & Create Online <span aria-hidden="true">→</span></a>
           <a href="/my-designs" className="keepsake-link keepsake-link-outline account-hero-link">
             {accountLabel === "SIGN IN" ? "Log In / Create Account" : "My Account / My Designs"}
           </a>
@@ -175,7 +174,7 @@ export default function Home() {
             </article>
           ))}
         </div>
-        <p className="home-order-note">Online creating and coloring are free. Personalized products, digital purchases and shipping are charged only if you choose to buy.</p>
+        <p className="home-order-note">Coloring and creating online are free. Shop personalized gifts or printable downloads when you choose. Eligible personalized products include FREE U.S. SHIPPING.</p>
       </section>
 
       <footer>
@@ -185,8 +184,6 @@ export default function Home() {
           <p>At NOVÉA ODELIS, we believe the little things make a beautiful difference. Create and color online for free, explore personalized gifts, and find creativity for every age, season and chapter of life.</p>
           <div className="about-heart" aria-hidden="true">♡</div>
         </section>
-        <a className="pinterest-footer" href="https://www.pinterest.com/noveaodelis/" target="_blank" rel="noopener noreferrer"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0a12 12 0 0 0-4.37 23.18c-.06-.95-.01-2.09.24-3.12l1.54-6.51s-.38-.78-.38-1.93c0-1.81 1.05-3.16 2.35-3.16 1.11 0 1.65.83 1.65 1.83 0 1.11-.71 2.78-1.08 4.32-.31 1.29.65 2.35 1.92 2.35 2.3 0 4.07-2.43 4.07-5.93 0-3.1-2.23-5.27-5.42-5.27-3.69 0-5.85 2.77-5.85 5.63 0 1.12.43 2.32.97 2.97.11.13.12.24.09.37l-.36 1.47c-.06.24-.19.29-.44.17-1.64-.76-2.66-3.16-2.66-5.09 0-4.14 3.01-7.95 8.68-7.95 4.56 0 8.1 3.25 8.1 7.59 0 4.53-2.85 8.18-6.81 8.18-1.33 0-2.58-.69-3.01-1.5l-.82 3.11c-.3 1.14-1.11 2.57-1.65 3.44A12 12 0 1 0 12 0Z"/></svg> Follow us on Pinterest</a>
-        <p style={{textAlign:"center",margin:"10px auto 16px"}}><a href="https://www.instagram.com/noveaodelis/" target="_blank" rel="noopener noreferrer" style={{color:"#652C46",textDecoration:"underline",fontWeight:700}}>Follow NOVÉA on Instagram</a></p>
         <div className="footer-policies" role="navigation" aria-label="Website policies">
           <a href="/privacy-policy">Privacy Policy</a>
           <a href="/terms-of-use">Terms of Use</a>
