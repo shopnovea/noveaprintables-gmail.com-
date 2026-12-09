@@ -134,7 +134,7 @@ function chosenPrintArea(variant:Variant):PrintArea|null{
 function ownPrivateCostTemplate(product:Product){
   if(product.visible!==false||!product.title?.startsWith(BABY_TEMPLATE_PREFIX))
     return false;
-  return /^NOVÉA INTERNAL BABY KIDS DO NOT PRINT — .+ — \\d+-\\d+ — PART [1-9]\\d*$/.test(product.title);
+  return /^NOVÉA INTERNAL BABY KIDS DO NOT PRINT — .+ — \d+-\d+ — PART [1-9]\d*$/.test(product.title);
 }
 function printAreaMismatch(product:Product,variantId:number,area:PrintArea){
   if(!product.print_areas?.length)return "Shop record has no print area.";
