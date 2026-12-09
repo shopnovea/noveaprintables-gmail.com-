@@ -180,6 +180,8 @@ type PrivateBabyBatch={
   status?:string;error?:string;reason?:string;
 };
 export default function AdminPage() {
+  const [neckFixBusy,setNeckFixBusy]=useState(false);
+  const [neckFixStatus,setNeckFixStatus]=useState("");
   const [babyPrepBusy,setBabyPrepBusy]=useState(false);
   const [babyPrepStatus,setBabyPrepStatus]=useState("");
   const [babyPrepResults,setBabyPrepResults]=useState<PrivateBabyBatch[]>([]);
@@ -307,6 +309,63 @@ export default function AdminPage() {
         "Private supplier review stopped.")+
         " No purchases or production were started.");
     }finally{setBabyPrepBusy(false);}
+  }
+  // Owner-controlled private Printify cost-template correction only.
+  // Never run from a passive page view, GET audit, or customer flow.
+  async function clearPrivateNeckArtwork(){
+    if(neckFixBusy||babyPrepBusy||apparelReviewBusy)return;
+    if(!window.confirm(
+      "Remove extra neck artwork from the THREE unpublished DO NOT PRINT "+
+      "Baby & Kids supplier cost records only? The original selected front "+
+      "test artwork stays in place. Printify may reject a removal. "+
+      "No products are published; no orders, payments or manufacturing."
+    ))return;
+    setNeckFixBusy(true);
+    setNeckFixStatus("Checking three unpublished supplier cost records...");
+    const results:string[]=[];
+    try{
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session?.access_token)throw new Error("NOVÉA owner sign-in required.");
+      for(const [index,title] of [
+        [1,"Youth Jersey Long Sleeve Tee"],
+        [6,"DryBlend Youth Jersey Polo"],
+        [13,"Youth DryBlend T-Shirt"]
+      ] as const){
+        try{
+          const response=await fetch("/api/admin/apparel-cost-readiness",{
+            method:"POST",headers:{
+              Authorization:"Bearer "+session.access_token,
+              "Content-Type":"application/json"
+            },
+            body:JSON.stringify({
+              confirmed:"remove_neck_from_private_cost_templates_only",
+              index,part:0
+            }),
+            cache:"no-store"
+          });
+          const result=await response.json();
+          if(!response.ok||result.neckArtworkCleared!==true||
+             result.hiddenTemplateVerified!==true||
+             result.index!==index)
+            throw new Error(result.error??
+              "Neck print remains or supplier cost still unverified.");
+          results.push(title+": "+result.exactCostVerified+
+            "/"+result.processed+" private supplier costs verified.");
+        }catch(error){
+          results.push(title+": HOLD — "+(error instanceof Error?
+            error.message:"Supplier declined the private correction."));
+        }
+        setNeckFixStatus(results.join("\n"));
+      }
+      // Recheck from scratch; no supplier record is considered sellable.
+      await checkBabyKidsCosts();
+      setNeckFixStatus(results.join("\n")+
+        "\nAll customer checkout and retail prices unchanged.");
+    }catch(error){
+      setNeckFixStatus((error instanceof Error?error.message:
+        "Private supplier correction was blocked.")+
+        "\nNo orders, payments or manufacturing started.");
+    }finally{setNeckFixBusy(false);}
   }
   function privateBabyReportText(){
     const money=(n:number|null|undefined)=>typeof n==="number"?
@@ -2368,6 +2427,27 @@ export default function AdminPage() {
                 Private cost report copied.
               </span>}
             </>}
+          </div>
+          <div style={{marginTop:12,padding:12,border:"1px solid #DDCBD4",
+            borderRadius:10}}>
+            <p style={{margin:"0 0 10px",lineHeight:1.5}}>
+              <strong>Fix three extra neck prints.</strong> Printify's private
+              templates still have an unexpected printed neck label. Remove
+              only that artwork from the unpublished DO NOT PRINT supplier
+              records, then verify the exact printing method, cost and
+              U.S. shipping again. This does not change any customer product,
+              price or checkout.
+            </p>
+            <button type="button" style={buttonStyle}
+              disabled={neckFixBusy||babyPrepBusy||apparelReviewBusy}
+              onClick={()=>void clearPrivateNeckArtwork()}>
+              {neckFixBusy?"Checking private neck print records...":
+                "Clear Extra Neck Artwork — 3 Private Records Only"}
+            </button>
+            {neckFixStatus&&<p role="status"
+              style={{marginTop:10,whiteSpace:"pre-wrap",fontSize:13}}>
+              {neckFixStatus}
+            </p>}
           </div>
           {apparelReviewStatus&&<p role="status" style={{color:"#652C46",
             fontWeight:700,marginTop:15}}>{apparelReviewStatus}</p>}
