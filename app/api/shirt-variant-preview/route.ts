@@ -27,6 +27,7 @@ type ShopProduct={
     id?:number;title?:string;colors?:string[];
   }>;}>;
   views?:ProductView[];
+  images?:Array<{src?:string;variant_ids?:number[];position?:string}>;
 };
 type ListResponse={data?:ShopProduct[];last_page?:number};
 
@@ -36,6 +37,7 @@ export async function GET(request:Request) {
   const rawId=url.searchParams.get("variantId");
   const id=rawId&&/^[1-9][0-9]{1,8}$/.test(rawId)?Number(rawId):0;
   const svgRequested=url.searchParams.get("format")==="svg";
+  const photoRequested=url.searchParams.get("format")==="photo";
   function unavailable(){
     return svgRequested
       ?new Response(null,{status:404,headers:cacheHeaders})
@@ -80,6 +82,26 @@ export async function GET(request:Request) {
       });
       if(!res.ok)continue;
       const product=await res.json() as ShopProduct;
+      if(photoRequested){
+        // Only real Printify photographic mockups explicitly linked to the
+        // selected SKU. Never recolor a catalog image or use an image from
+        // another color/size; exact association is given by variant_ids.
+        const matching=product.images
+          ?.filter(m=>m.variant_ids?.includes(id)&&m.position==="front")
+          .find(m=>{
+            if(typeof m.src!=="string")return false;
+            try{
+              const image=new URL(m.src);
+              return image.protocol==="https:"&&
+                image.hostname==="images.printify.com"&&
+                /\.(?:jpe?g|png|webp)$/i.test(image.pathname);
+            }catch{return false;}
+          });
+        if(!matching?.src)continue;
+        return NextResponse.json({
+          src:matching.src,exact:true,variantId:id,position:"front",
+        },{headers:cacheHeaders});
+      }
       const file=product.views?.filter(v=>v.position==="front")
         .flatMap(v=>v.files||[])
         .find(v=>v.variant_ids?.includes(id)&&typeof v.src==="string");
