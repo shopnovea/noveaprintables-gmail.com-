@@ -58,7 +58,7 @@ function tintWhiteShirt(
     const min=Math.min(r,g,b),max=Math.max(r,g,b);
     const lum=(r+g+b)/3;
     const difference=Math.hypot(r-background[0],g-background[1],b-background[2]);
-    return lum>bgLum+8 && min>125 && max-min<50 && difference>20;
+    return lum>bgLum+28 && min>170 && max-min<14 && difference>55;
   };
   // Select the connected shirt area rather than every white region.
   // A supplier image without the expected clean white blank garment is left
