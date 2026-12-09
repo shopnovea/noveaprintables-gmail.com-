@@ -298,6 +298,11 @@ async function one(index:number,inventory:Product[],token:string,shopId:string){
     exactCostVerifiedVariants:0,withinPlanningPriceVariants:0,
     overPlanningPriceVariants:0,conflictingCostVariants:0,
     embroideryVariants:0,
+    printedShippableVariants:0,verifiedPrintedVariants:0,
+    highestVerifiedManufacturingCostCents:null as number|null,
+    minimumUniformRetailForVerifiedPrintedOptionsCents:null as number|null,
+    uniformRetailForAllPrintedOptionsCents:null as number|null,
+    examplesOverPlan:[] as Array<{variantId:number;option:string;exactManufacturingCostCents:number;minimumRetailCents:number|null}>,
     examplesMissingExactCosts:[] as Array<{variantId:number;option:string;maxAllowedManufacturingCostCents:number|null}>
   };
   for(const v of variants){
@@ -310,6 +315,7 @@ async function one(index:number,inventory:Product[],token:string,shopId:string){
     const variantRate=variantShipping.get(v.id!);
     if(!variantRate)continue;
     coverage.usShippingVerifiedVariants++;
+    if(area.decoration_method!=="embroidery")coverage.printedShippableVariants++;
     const found=sameSupplierProducts.flatMap(product=>{
       if(!product.variants?.some(x=>x.id===v.id&&
         x.is_enabled===true&&x.is_available!==false)||
@@ -323,11 +329,31 @@ async function one(index:number,inventory:Product[],token:string,shopId:string){
     if(costs.length>1){coverage.conflictingCostVariants++;continue;}
     if(costs.length===1){
       coverage.exactCostVerifiedVariants++;
-      if(planning&&area.decoration_method!=="embroidery"){
-        const cap=planning.retailCents-variantRate.cents-
-          (Math.ceil(planning.retailCents*.029)+30)-500;
-        if(costs[0]<=cap)coverage.withinPlanningPriceVariants++;
-        else coverage.overPlanningPriceVariants++;
+      if(area.decoration_method!=="embroidery"){
+        coverage.verifiedPrintedVariants++;
+        coverage.highestVerifiedManufacturingCostCents=Math.max(
+          coverage.highestVerifiedManufacturingCostCents??0,costs[0]);
+        const needed=modeledPrice(costs[0],variantRate.cents);
+        if(needed){
+          coverage.minimumUniformRetailForVerifiedPrintedOptionsCents=Math.max(
+            coverage.minimumUniformRetailForVerifiedPrintedOptionsCents??0,
+            needed.retailCents);
+        }
+        if(planning){
+          const cap=planning.retailCents-variantRate.cents-
+            (Math.ceil(planning.retailCents*.029)+30)-500;
+          if(costs[0]<=cap)coverage.withinPlanningPriceVariants++;
+          else {
+            coverage.overPlanningPriceVariants++;
+            if(coverage.examplesOverPlan.length<5){
+              coverage.examplesOverPlan.push({
+                variantId:v.id!,option:v.title??("SKU "+v.id),
+                exactManufacturingCostCents:costs[0],
+                minimumRetailCents:needed?.retailCents??null
+              });
+            }
+          }
+        }
       }
     }else if(coverage.examplesMissingExactCosts.length<5){
       const cap=planning?planning.retailCents-variantRate.cents-
@@ -337,6 +363,12 @@ async function one(index:number,inventory:Product[],token:string,shopId:string){
         maxAllowedManufacturingCostCents:cap
       });
     }
+  }
+  if(coverage.printedShippableVariants>0&&
+    coverage.verifiedPrintedVariants===coverage.printedShippableVariants&&
+    coverage.conflictingCostVariants===0){
+    coverage.uniformRetailForAllPrintedOptionsCents=
+      coverage.minimumUniformRetailForVerifiedPrintedOptionsCents;
   }
   return {
     index,title:item.title,brand:item.brand,blueprintId:item.blueprintId,
