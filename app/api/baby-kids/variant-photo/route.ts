@@ -42,9 +42,12 @@ export async function GET(request:Request){
   const prefix="NOVÉA INTERNAL BABY KIDS DO NOT PRINT — "+approved.title+
     " — "+approved.blueprintId+"-"+approved.providerId+" — PART ";
   let picked:ShopProduct|null=null;
-  for(let page=1;page<=20;page++){
+  // 50-item Printify inventory pages are often too large for the
+  // 2 MB Next.js data cache. Keep the same 1000-product limit with
+  // 25-item pages so repeated SKU-specific photo views can use cache.
+  for(let page=1;page<=40;page++){
    const response=await fetch("https://api.printify.com/v1/shops/"+
-     shopId+"/products.json?page="+page+"&limit=50",{
+     shopId+"/products.json?page="+page+"&limit=25",{
        headers:{Authorization:"Bearer "+token,Accept:"application/json"},
        next:{revalidate:300},signal:AbortSignal.timeout(12000),
      });
