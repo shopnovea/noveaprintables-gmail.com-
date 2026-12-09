@@ -1237,7 +1237,7 @@ export default function MousePadPage() {
         <p role="status" style={{fontWeight:700,color:"#477D6A",margin:"16px 0 8px",textAlign:"center"}}>
           {hasArtwork ? "✓ Your artwork is on the mouse pad. Adjust it below, then review the final preview." : "Start below: upload a photo, choose a saved design, or add artwork from Creative Studio."}
         </p>
-        {hasArtwork && <p style={{textAlign:"center",margin:0}}><a href="#novea-confirm-mousepad" style={{color:"#652C46",fontWeight:700}}>Go to Review &amp; Order ↓</a></p>}
+        {hasArtwork && <p style={{textAlign:"center",margin:0}}><a href="#novea-confirm-mousepad" style={{color:"#652C46",fontWeight:700}}>Go to Review &amp; Order </a></p>}
       </section>
 
       <div className="workspace">
