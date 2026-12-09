@@ -1444,10 +1444,12 @@ const compactProductOptions:Record<string,string[]> = {
 function compactOptions(p:Product):string[] {
   if(p.category==="T-Shirts"){
     const colors=compactShirtColors[p.title]??["Black","White","Navy"];
-    const allowedSizes=new Set(["S","M","L","XL"]);
+    // Only genuine existing SKU choices; never manufacture larger sizes.
+    // Do not cap shirt sizes at XL: use every supplier-listed size, including
+    // 2XL, 3XL, 4XL and 5XL wherever that exact shirt supports them.
     const shown=p.options.filter(option=>{
-      const [size,color]=option.split(" / ");
-      return allowedSizes.has(size)&&colors.includes(color);
+      const [,color]=option.split(" / ");
+      return colors.includes(color);
     });
     return shown.length?shown:p.options.slice(0,4);
   }
@@ -1503,6 +1505,9 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  const matchedPhoto=photoForSelectedProduct(p.title,option,images,p.options);
  const isWooden=p.title==="Wooden Ornaments";
  const isShirt=p.category==="T-Shirts";
+ // 2XL+ supplier variants are browsable/designable while supplier cost and
+ // retail approval is outstanding; checkout must not be presented as ready.
+ const largeApparelSize=isShirt&&/^(?:[2-9]XL|XXL|XXXL|XXXXL)$/i.test(option.split(" / ")[0]??"");
  const thumbnailGallery=images.length>1&&p.title!=="Wooden Ornaments";
  // Wooden ornaments are always pictured one at a time. The supplier's
  // six-shape montage must never appear as a full photo of the product sold.
@@ -1566,11 +1571,14 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
          return;
        }
        const initialOption=compactOptions(p)[0];
-       if(option!==initialOption){
+       // Do not silently bounce a customer from 3XL back to Small when its
+       // price/checkout registration is still pending.
+       if(option!==initialOption&&!largeApparelSize){
          setRejectedOptions(old=>old.includes(option)?old:[...old,option]);
          setOption(initialOption);
          return;
        }
+       if(largeApparelSize)return; // No unapproved retail quote for larger sizes.
        // Checkout is not verified for this SKU. A fresh supplier shipping
        // preview may still provide a truthful browsing amount.
        const quoteResponse=await fetch(
@@ -1588,7 +1596,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
        }
      }catch{
        const initialOption=compactOptions(p)[0];
-       if(active&&option!==initialOption){
+       if(active&&option!==initialOption&&!largeApparelSize){
          setRejectedOptions(old=>old.includes(option)?old:[...old,option]);
          setOption(initialOption);
        }
@@ -1598,7 +1606,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
    }
    void verifyDisplayedPrice();
    return ()=>{active=false;};
- },[live,selectedVariantId,p.title]);
+ },[live,selectedVariantId,p.title,option,largeApparelSize]);
  return <article className="novea-equal-card" style={{background:"white",border:"1px solid #ded8d1",borderRadius:16,padding:16,minWidth:0,display:"flex",flexDirection:"column",gap:9,fontSize:15}}>
  <div style={{
    height:225,width:"100%",maxWidth:p.title==="Porcelain Square Magnet"?225:undefined,
@@ -1678,7 +1686,8 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  <div className="novea-card-purchase">
  <p aria-live="polite" role="status" style={{fontSize:20,fontWeight:700,margin:0}}>
    {displayedPrice!==null?priceLabel(displayedPrice):
-     priceLoading?"Checking current price…":"Price temporarily unavailable"}
+     priceLoading?"Checking current price…":
+       largeApparelSize?"Price verification pending":"Price temporarily unavailable"}
    {isWooden&&<span style={{fontSize:13,fontWeight:600,marginLeft:8}}>for ONE ornament</span>}
  </p>
  {displayedPrice!==null&&<p style={{fontSize:12,margin:"4px 0 0",fontWeight:650,color:"#652C46"}}>Finished personalized product · No design fee</p>}
@@ -1688,6 +1697,12 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  {!live&&displayedPrice!==null&&!canOrder&&<p style={{fontSize:12,margin:"3px 0 0",color:"#604F55"}}>
    Price and availability are verified again before payment.
  </p>}
+ {largeApparelSize&&!canOrder&&!priceLoading&&<p role="status" style={{
+   fontSize:13,lineHeight:1.5,color:"#604F55",margin:"5px 0 0"
+ }}>
+   This size exists in the supplier catalog, but NOVÉA hasn't approved its
+   final price and checkout yet. You can create and save a design for it.
+ </p>}
  <div className="novea-card-action" style={{display:"flex",flexDirection:"column",gap:4}}>
    {live
      ?<Link href="/creative-studio/products/mouse-pad"
@@ -1695,7 +1710,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
      :<Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`}
         className="novea-purchase-link"
         style={{background:canOrder?"#652C46":"#536c7c"}}>
-        {canOrder?"Customize for Free":"Create & Save Design"}
+        {canOrder?"Customize for Free":largeApparelSize?"Design & Save This Size":"Create & Save Design"}
       </Link>}
  </div>
  </div>
