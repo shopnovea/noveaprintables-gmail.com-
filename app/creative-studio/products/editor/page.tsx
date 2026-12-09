@@ -8,6 +8,7 @@ import SupplierPhotoDisplay from "../SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "../photoForSelectedProduct";
 import PrintifyShirtPreview from "../PrintifyShirtPreview";
 import {usePrintifyGallery} from "../usePrintifyGallery";
+import PuzzlePrintLayout, {puzzleDetails} from "../PuzzlePrintLayout";
 
 import { productPhotoGalleries } from "../productPhotoGalleries";
 import { selectedColor } from "../productSelectionColor";
@@ -184,7 +185,7 @@ const hiddenUntilSupplierVerified = new Set([
 const featuredEditorVariantIds: Record<string, readonly string[]> = {
   "Glass Ornaments": ["103042","102659","102660"],
   "Wooden Ornaments": ["72961","72963","72965","72964"],
-  "Puzzle": ["87919","87920","87921","87922"],
+  "Puzzle": ["87919","87920","87921","87922","87923","87924","87925","87917"],
   "Kiss-Cut Stickers": ["45748","45750","45752","45754"],
   "Cotton Canvas Tote": ["242375","242377","242378","242376"],
   "Die-Cut Magnet": ["76774","76775","76776"],
@@ -254,7 +255,7 @@ function shopEditorOptions(rows:typeof catalog,activeId:string){
     "Ceramic Ornament, 4 Shapes","Two-Sided Ceramic Ornament",
     "Wooden Ornaments","Double-Sided Metal Ornaments",
   ]);
-  if(showAll.has(name)||rows.length<=3)return rows;
+  if(name==="Puzzle"||showAll.has(name)||rows.length<=3)return rows;
   const top=rows.slice(0,3);
   const selected=rows.find(item=>item.id===activeId);
   return selected&&!top.some(item=>item.id===activeId)?[...top,selected]:top;
@@ -280,6 +281,14 @@ function editorCategory(name:string):string {
 }
 const editorCategoryOrder=["Accessories","Baby & Kids","Clothing","Coasters","Gift Wrap & Packaging","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags"];
 function sortEditorVariants(a:typeof catalog[number],b:typeof catalog[number]):number {
+  if(a.name==="Puzzle"&&b.name==="Puzzle"){
+    const aa=puzzleDetails(a.option),bb=puzzleDetails(b.option);
+    if(aa&&bb){
+      const orientation=Number(aa.orientation==="vertical")-Number(bb.orientation==="vertical");
+      if(orientation!==0)return orientation;
+      return Number(aa.count)-Number(bb.count);
+    }
+  }
   if(/crew neck|v-neck/i.test(a.name)){
     const i=editorApparelSizes.indexOf(a.option.split(" / ")[0].toUpperCase());
     const j=editorApparelSizes.indexOf(b.option.split(" / ")[0].toUpperCase());
@@ -289,6 +298,50 @@ function sortEditorVariants(a:typeof catalog[number],b:typeof catalog[number]):n
   const num=(s:string)=>Number(s.match(/^\d+/)?.[0]??0);
   if(/^\d+ pc/i.test(a.option) && /^\d+ pc/i.test(b.option))return num(a.option)-num(b.option);
   return editorOptionCollator.compare(a.option,b.option);
+}
+/** Keep actual supplier SKU, print width and height coupled to the selected
+ * orientation. Both fields update the same option ID, not a visual-only state.
+ */
+function PuzzleVariantControls({variants,selected,onChange}:{
+  variants:typeof catalog;selected:typeof catalog[number];
+  onChange:(id:string)=>void;
+}){
+ const current=puzzleDetails(selected.option);
+ if(!current)return null;
+ const options=variants.map(row=>({row,details:puzzleDetails(row.option)}))
+   .filter((item):item is {row:typeof catalog[number];details:NonNullable<ReturnType<typeof puzzleDetails>>}=>!!item.details);
+ const counts=[...new Set(options.map(item=>item.details.count))]
+   .sort((a,b)=>Number(a)-Number(b));
+ const directions=["horizontal","vertical"] as const;
+ function choose(count:string,orientation:"horizontal"|"vertical"){
+   const match=options.find(item=>item.details.count===count&&item.details.orientation===orientation)
+     ??options.find(item=>item.details.count===count);
+   if(match)onChange(match.row.id);
+ }
+ const style={width:"100%",minHeight:43,padding:"10px 12px",
+   border:"1px solid #ccbcb0",borderRadius:8,background:"white",
+   color:"#342e32",fontSize:15};
+ return <div style={{display:"grid",gap:12,gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))"}}>
+   <label style={{display:"grid",gap:6,fontWeight:700,fontSize:14}}>
+     Puzzle pieces
+     <select aria-label="Puzzle piece count" value={current.count}
+       onChange={e=>choose(e.target.value,current.orientation)} style={style}>
+       {counts.map(count=><option key={count} value={count}>{count} pieces</option>)}
+     </select>
+   </label>
+   <label style={{display:"grid",gap:6,fontWeight:700,fontSize:14}}>
+     Orientation
+     <select aria-label="Puzzle orientation" value={current.orientation}
+       onChange={e=>choose(current.count,e.target.value as "horizontal"|"vertical")}
+       style={style}>
+       {directions.filter(orientation=>options.some(item=>
+         item.details.count===current.count&&item.details.orientation===orientation))
+         .map(orientation=><option key={orientation} value={orientation}>
+           {orientation==="vertical"?"Vertical / Portrait":"Horizontal / Landscape"}
+         </option>)}
+     </select>
+   </label>
+ </div>;
 }
 export default function UniversalPage() {
   const [variant,setVariant]=useState<string|null>(null);
@@ -304,7 +357,8 @@ export default function UniversalPage() {
     return ()=>window.removeEventListener("popstate",sync);
   },[]);
   const product=catalog.find(p=>p.id===variant);
-  const gallery=usePrintifyGallery(product?.name??"",
+  const gallery=usePrintifyGallery(product?.name==="Puzzle"
+    ?"Puzzle (110, 252, 520, 1014-piece)":product?.name??"",
     product?.referenceImage?[product.referenceImage]:[]);
   const [galleryIndex,setGalleryIndex]=useState<number|null>(null);
   useEffect(()=>setGalleryIndex(null),[variant]);
@@ -397,6 +451,7 @@ export default function UniversalPage() {
               </span>}
             </div>
             
+            {product.name==="Puzzle"&&<PuzzlePrintLayout option={product.option}/>}
             {gallery.length>1&&<div aria-label={"Supplier gallery in Printify order for "+product.name}
               style={{display:"flex",gap:8,overflowX:"auto",padding:"10px 2px",maxWidth:"100%"}}>
               {gallery.map((url,index)=>
@@ -437,12 +492,17 @@ export default function UniversalPage() {
                 {styles.map(name=><option value={name} key={name}>{customerProductName(name)}</option>)}
               </select>
             </label>
-            <label style={{fontWeight:700,fontSize:14,color:"#492d35"}}>3. Size, color or style
-              <select value={product.id} onChange={e=>chooseProduct(e.target.value)}
-                style={{display:"block",width:"100%",marginTop:7,fontSize:16,padding:12,border:"1px solid #cfc5b9",borderRadius:9,background:"white",color:"#333"}}>
-                {options.map(p=><option value={p.id} key={p.id}>{p.option}</option>)}
-              </select>
-            </label>
+            {product.name==="Puzzle"
+              ?<div style={{display:"grid",gap:8}}>
+                 <strong style={{fontSize:14,color:"#492d35"}}>3. Puzzle size and orientation</strong>
+                 <PuzzleVariantControls variants={options} selected={product} onChange={chooseProduct}/>
+               </div>
+              :<label style={{fontWeight:700,fontSize:14,color:"#492d35"}}>3. Size, color or style
+                <select value={product.id} onChange={e=>chooseProduct(e.target.value)}
+                  style={{display:"block",width:"100%",marginTop:7,fontSize:16,padding:12,border:"1px solid #cfc5b9",borderRadius:9,background:"white",color:"#333"}}>
+                  {options.map(p=><option value={p.id} key={p.id}>{p.option}</option>)}
+                </select>
+              </label>}
             <p style={{fontSize:13,lineHeight:1.5,color:"#604f55",margin:0}}>You can also change the color, size or shape beside your finished preview. Your artwork stays in the editor; review it and reconfirm before checkout.</p>
           </div>
         </div>
@@ -548,7 +608,9 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
   // The finished-product review uses the same original supplier photo
   // mapping as the catalog and top-of-editor selected product.
   const finalProductPhoto=photoForSelectedProduct(
-    product.name,product.option,productPhotoGalleries[product.name]||[],
+    product.name,product.option,
+    productPhotoGalleries[product.name==="Puzzle"
+      ?"Puzzle (110, 252, 520, 1014-piece)":product.name]||[],
     availableProducts.filter(v=>v.name===product.name).map(v=>v.option),
     product.referenceImage||shirtPhoto||""
   );
@@ -2284,7 +2346,12 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
                     {finalStyles.map(name=><option key={name} value={name}>{customerProductName(name)}</option>)}
                   </select>
                 </label>
-                {hasShirtOptions ? <>
+                {product.name==="Puzzle"
+                  ?<div style={{gridColumn:"1 / -1"}}>
+                     <PuzzleVariantControls variants={finalOptions}
+                       selected={product} onChange={onSelectProduct}/>
+                   </div>
+                  :hasShirtOptions ? <>
                   <label style={{display:"grid",gap:6,fontWeight:700}}>Shirt size
                     <select value={shirtSize} onChange={e=>{
                       const next=finalOptions.find(item=>item.option===e.target.value+" / "+shirtColor)
@@ -2312,6 +2379,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
               <p aria-live="polite" style={{fontSize:14,margin:"12px 0 0",color:"#652c46"}}>
                 Selected: {customerProductName(product.name)} — {product.option}
               </p>
+              {product.name==="Puzzle"&&<PuzzlePrintLayout option={product.option}/>} 
             </div>
             <h3>Product &amp; Artwork Preview</h3>
             <p className="note" style={{margin:"8px 0"}}>
