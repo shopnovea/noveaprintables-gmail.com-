@@ -456,6 +456,7 @@ async function repairPrivateNeckArtwork(input:{
    variant_ids:group.variant_ids!,
    placeholders:(group.placeholders??[]).map(area=>({
      position:area.position!,
+     ...(area.decoration_method?{decoration_method:area.decoration_method}:{}),
      images:area.position==="neck"&&area.decoration_method==="dtf"
        ?[]:area.images!.map(a=>({
           id:a.id!,x:0.5,y:0.5,scale:1,angle:0,
