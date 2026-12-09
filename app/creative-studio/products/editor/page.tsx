@@ -231,6 +231,30 @@ function offeredInEditor(p:typeof catalog[number]):boolean{
   return basicEditorOptionCap.get(p.name)?.has(p.id)===true;
 }
 
+/** Smaller public choice lists without invalidating saved SKU links or designs.
+ * The original supplier variants remain intact for legacy artwork.
+ */
+function shopEditorOptions(rows:typeof catalog,activeId:string){
+  if(!rows.length)return rows;
+  const name=rows[0].name;
+  if(/crew neck|v-neck/i.test(name)){
+    const sizes=new Set(["S","M","L","XL"]);
+    const colors=new Set(["Black","White","Navy"]);
+    const options=rows.filter(item=>{
+      const [size,color]=item.option.split(" / ");
+      return (sizes.has(size)&&colors.has(color))||item.id===activeId;
+    });
+    return options.length?options:rows.slice(0,3);
+  }
+  const showAll=new Set([
+    "Ceramic Ornament, 4 Shapes","Two-Sided Ceramic Ornament",
+    "Wooden Ornaments","Double-Sided Metal Ornaments",
+  ]);
+  if(showAll.has(name)||rows.length<=3)return rows;
+  const top=rows.slice(0,3);
+  const selected=rows.find(item=>item.id===activeId);
+  return selected&&!top.some(item=>item.id===activeId)?[...top,selected]:top;
+}
 function editorCategory(name:string):string {
   const selected=[...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS]
     .find(row=>row.title===name);
@@ -295,10 +319,10 @@ export default function UniversalPage() {
   const choices=editorCategoryOrder.filter(c=>availableProducts.some(p=>editorCategory(p.name)===c));
   const styles=Array.from(new Set(availableProducts.filter(p=>editorCategory(p.name)===category).map(p=>p.name)))
     .sort((a,b)=>editorOptionCollator.compare(customerProductName(a),customerProductName(b)));
-  const options=(product.name==="Ceramic Ornament, 1-Pack" &&
+  const options=shopEditorOptions((product.name==="Ceramic Ornament, 1-Pack" &&
       product.option.startsWith("Circle /")?
       catalog.filter(p=>p.name===product.name):
-      availableProducts.filter(p=>p.name===product.name)).sort(sortEditorVariants);
+      availableProducts.filter(p=>p.name===product.name)).sort(sortEditorVariants),product.id);
   function firstOption(style:string){
     return availableProducts.filter(p=>p.name===style).sort(sortEditorVariants)[0];
   }
@@ -521,7 +545,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
   const finalStyles = Array.from(new Set(selectableProducts
     .filter(item => editorCategory(item.name) === finalCategory).map(item => item.name)))
     .sort((a,b) => editorOptionCollator.compare(customerProductName(a),customerProductName(b)));
-  const finalOptions = selectableProducts.filter(item => item.name === product.name).sort(sortEditorVariants);
+  const finalOptions = shopEditorOptions(selectableProducts.filter(item => item.name === product.name).sort(sortEditorVariants),product.id);
   const currentShirtParts = product.option.split(" / ");
   const hasShirtOptions = /crew neck|v-neck/i.test(product.name) && currentShirtParts.length === 2 &&
     finalOptions.some(item => item.option.includes(" / "));
