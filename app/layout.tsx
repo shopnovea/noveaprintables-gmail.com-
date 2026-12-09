@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import SafeAnalytics from "./Analytics";
 import BackToTop from "./BackToTop";
+import NavigationPolish from "./NavigationPolish";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://noveaodelis.com"),
@@ -118,6 +119,30 @@ export default function RootLayout({
             Pinterest
           </a>
         </div>
+        <NavigationPolish />
+        <style>{`header nav a[aria-current="page"],
+.header nav a[aria-current="page"],
+.shop-header nav a[aria-current="page"],
+nav[aria-label="Main navigation"] a[aria-current="page"],
+nav[aria-label="Primary navigation"] a[aria-current="page"] {
+  text-decoration: underline !important;
+  text-decoration-thickness: 2px !important;
+  text-underline-offset: 6px !important;
+  background: #FFFDFB !important;
+  color: #652C46 !important;
+  box-shadow: none !important;
+}
+nav[aria-label="Breadcrumb"] [aria-current="page"] {
+  text-decoration: underline !important;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.header nav a.account-nav-link {
+  background: #FFFDFB !important;
+  color: #652C46 !important;
+  border: 1px solid #BDA8B0;
+}
+.header nav a.account-nav-link:hover { background: #F7EDF1 !important; }`}</style>
         <BackToTop />
         <SafeAnalytics />
       </body>
