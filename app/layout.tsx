@@ -132,6 +132,10 @@ nav[aria-label="Primary navigation"] a[aria-current="page"] {
   color: #652C46 !important;
   box-shadow: none !important;
 }
+.novea-free-shipping-text,
+.novea-free-shipping {
+  color: #247A43 !important;
+}
 nav[aria-label="Breadcrumb"] [aria-current="page"] {
   text-decoration: underline !important;
   text-decoration-thickness: 2px;
