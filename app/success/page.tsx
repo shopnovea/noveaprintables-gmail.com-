@@ -193,7 +193,7 @@ function SuccessContent() {
           </section>
         </section>
       )}
-      <div className="back-section"><a href="/" className="back-button">← Back to Shop</a></div>
+      <div className="back-section"><a href="/" className="back-button">Home</a></div>
       <footer>Made with love, color &amp; a little creativity. ♡</footer>
       <style jsx>{`
         * { box-sizing: border-box; }
