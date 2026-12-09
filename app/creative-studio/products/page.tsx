@@ -1492,8 +1492,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  // Show the unique oval from the second ceramic supplier; its circle
  // duplicates the four-shape ornament. Keep original SKU index intact.
  const isOvalCeramic=p.title==="Ceramic Ornament, 1-Pack";
- const [rejectedOptions,setRejectedOptions]=useState<string[]>([]);
- const availableOptions=compactOptions(p).filter(o=>!rejectedOptions.includes(o));
+ const availableOptions=compactOptions(p);
  const displayOptions=isOvalCeramic
    ? availableOptions.filter(o=>o.startsWith("Oval / "))
    : availableOptions;
@@ -1569,14 +1568,8 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
          setConfirmedPrice({id,price:availability.itemPriceCents,checkoutVerified:true});
          return;
        }
-       const initialOption=compactOptions(p)[0];
-       // Do not silently bounce a customer from 3XL back to Small when its
-       // price/checkout registration is still pending.
-       if(option!==initialOption&&!largeApparelSize&&!isPuzzle){
-         setRejectedOptions(old=>old.includes(option)?old:[...old,option]);
-         setOption(initialOption);
-         return;
-       }
+       // Preserve the size, shape or color the customer intentionally chose.
+       // Unverified variants remain browsable, but cannot start checkout.
        if(largeApparelSize)return; // No unapproved retail quote for larger sizes.
        // Checkout is not verified for this SKU. A fresh supplier shipping
        // preview may still provide a truthful browsing amount.
@@ -1594,11 +1587,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
          setConfirmedPrice({id,price:quote.itemPriceCents,checkoutVerified:false});
        }
      }catch{
-       const initialOption=compactOptions(p)[0];
-       if(active&&option!==initialOption&&!largeApparelSize&&!isPuzzle){
-         setRejectedOptions(old=>old.includes(option)?old:[...old,option]);
-         setOption(initialOption);
-       }
+       // Keep the selected option visible without a checkout-enabled price.
      }finally{
        if(active)setPriceLoading(false);
      }
@@ -2129,10 +2118,8 @@ function SpecialtyProductCard({product:p}:{product:Product}){
   const images=usePrintifyGallery(p.title,p.images);
   const [galleryIndex,setGalleryIndex]=useState<number|null>(null);
   const [photoFailed,setPhotoFailed]=useState(false);
-  const [rejectedVariants,setRejectedVariants]=useState<number[]>([]);
   const choices=compactSpecialtyOptions(
-    p.title,SPECIALTY_SALE_OPTIONS.filter(v=>v.title===p.title))
-    .filter(v=>!rejectedVariants.includes(v.variantId));
+    p.title,SPECIALTY_SALE_OPTIONS.filter(v=>v.title===p.title));
   const [selected,setSelected]=useState(()=>
     choices.find(v=>v.variantId===verifiedPreferredVariant.get(p.title))?.variantId
       ??choices[0]?.variantId??0);
@@ -2157,23 +2144,12 @@ function SpecialtyProductCard({product:p}:{product:Product}){
           Number.isSafeInteger(data.itemPriceCents)&&data.itemPriceCents>0;
         setAvailable(valid);
         if(valid)verifiedCatalogPrices.set(selected,data.itemPriceCents);
-        else if(selected!==compactSpecialtyOptions(p.title,
-            SPECIALTY_SALE_OPTIONS.filter(v=>v.title===p.title))[0]?.variantId){
-          setRejectedVariants(old=>old.includes(selected)?old:[...old,selected]);
-          const first=compactSpecialtyOptions(p.title,
-            SPECIALTY_SALE_OPTIONS.filter(v=>v.title===p.title))[0];
-          if(first)setSelected(first.variantId);
-        }
+        // Do not hide a supplier shape or finish when price verification
+        // fails. The selected SKU stays visible, but checkout stays off.
       })
       .catch(()=>{
         if(!active)return;
         setAvailable(false);
-        const first=compactSpecialtyOptions(p.title,
-          SPECIALTY_SALE_OPTIONS.filter(v=>v.title===p.title))[0];
-        if(first&&selected!==first.variantId){
-          setRejectedVariants(old=>old.includes(selected)?old:[...old,selected]);
-          setSelected(first.variantId);
-        }
       })
       .finally(()=>{if(active)setLoading(false)});
     return()=>{active=false};
