@@ -237,6 +237,11 @@ async function one(index:number,inventory:Product[],token:string,shopId:string){
   // Check all U.S. variant shipping rates for this fixed provider; economy
   // is preferred over standard. Use the highest matching U.S. zone rate.
   const variantShipping=new Map<number,{method:string;cents:number}>();
+  // Keep each method independently for the private Black polo comparison.
+  // This stores confirmed API U.S. shipping quotes, never guessed rates.
+  const allMethodShipping:{
+    economy:Map<number,number>;standard:Map<number,number>
+  }={economy:new Map(),standard:new Map()};
   for(const method of ["economy","standard"] as const){
     if(!availableMethods.has(method))continue;
     // An optional shipping method failing must not invalidate a verified
@@ -254,6 +259,7 @@ async function one(index:number,inventory:Product[],token:string,shopId:string){
       rates.set(a.variantId!,Math.max(rates.get(a.variantId!)??0,c.amount!));
     }
     for(const [variantId,cents] of rates){
+      allMethodShipping[method].set(variantId,cents);
       if(!variantShipping.has(variantId))
         variantShipping.set(variantId,{method,cents});
     }
@@ -418,7 +424,83 @@ async function one(index:number,inventory:Product[],token:string,shopId:string){
     coverage.uniformRetailForAllPrintedOptionsCents=
       coverage.minimumUniformRetailForVerifiedPrintedOptionsCents;
   }
+  /**
+   * Read-only answer to the owner's SwiftPOD vs generic catalog-price query:
+   * use fixed U.S. provider 39, exact blueprint 1947, Black S/M/L/XL, and
+   * the fully read private Printify shop product records. Printify's public
+   * blueprint API does not certify the $11.61 shopping UI lowest-price quote.
+   * No Printify Choice price is attributed to SwiftPOD without evidence.
+   *
+   * This emits ONLY in the owner-authenticated private report. Never expose
+   * production costs to anonymous shoppers or accept them as checkout prices.
+   */
+  const blackPoloSizes=index===6&&item.blueprintId===1947&&
+    selection.providerId===39?
+    (["S","M","L","XL"] as const).map(size=>{
+      const matchingSku=variants.filter(v=>{
+        const labels=(v.title??"").split("/").map(x=>x.trim().toLowerCase());
+        return v.is_available!==false&&labels.includes("black")&&
+          labels.includes(size.toLowerCase())&&Number.isSafeInteger(v.id);
+      });
+      const candidate=matchingSku.length===1?matchingSku[0]:null;
+      const skuId=candidate?.id??null;
+      const sizePosition=candidate?chosenPrintArea(candidate):null;
+      const costProducts=skuId===null||!sizePosition?[]:
+        sameSupplierProducts.filter(product=>
+          product.variants?.some(v=>v.id===skuId&&v.is_enabled===true&&
+            v.is_available!==false)&&
+          exactPrintArea(product,skuId,sizePosition));
+      const actualCosts=[...new Set(costProducts.flatMap(product=>
+        product.variants?.filter(v=>v.id===skuId&&
+          v.is_enabled===true&&v.is_available!==false&&
+          Number.isSafeInteger(v.cost)&&(v.cost??0)>0).map(v=>v.cost!)??[]
+      ))];
+      const cost=actualCosts.length===1?actualCosts[0]:null;
+      const economy=skuId===null?null:allMethodShipping.economy.get(skuId)??null;
+      const standard=skuId===null?null:allMethodShipping.standard.get(skuId)??null;
+      const shippingUsed=economy??standard;
+      const fee=Math.ceil(2499*.029)+30;
+      const contribution=cost===null||shippingUsed===null?null:
+        2499-cost-shippingUsed-fee;
+      const expected=skuId===null||!sizePosition?null:
+        sameSupplierProducts.filter(product=>
+          product.variants?.some(v=>v.id===skuId&&v.is_enabled===true&&
+            v.is_available!==false)).slice(0,2).map(product=>
+          printAreaMismatch(product,skuId,sizePosition)).filter(
+          (reason):reason is string=>typeof reason==="string");
+      return {
+        size,variantId:skuId,
+        option:candidate?.title??null,
+        printPosition:sizePosition?.position??null,
+        printMethod:sizePosition?.decoration_method??null,
+        exactSwiftPODManufacturingCostCents:cost,
+        economyUSShippingCents:economy,
+        standardUSShippingCents:standard,
+        modelContributionAt2499Cents:contribution,
+        minimumRetailForFiveDollarContributionCents:
+          cost===null||shippingUsed===null?null:
+            modeledPrice(cost,shippingUsed)?.retailCents??null,
+        verifiedForCostReview:cost!==null&&shippingUsed!==null&&
+          sizePosition?.decoration_method!=="embroidery",
+        costVerificationStatus:
+          matchingSku.length!==1?"HOLD_BLACK_SIZE_VARIANT_MISSING_OR_AMBIGUOUS":
+          sizePosition===null?"HOLD_PRINT_AREA":
+          actualCosts.length>1?"HOLD_CONFLICTING_SHOP_COSTS":
+          cost===null?"HOLD_EXACT_SHOP_PRINT_LAYOUT_OR_COST_MISSING":
+          shippingUsed===null?"HOLD_US_SHIPPING_MISSING":
+          sizePosition.decoration_method==="embroidery"?
+            "EXCLUDED_EMBROIDERY_NOT_OFFERED":
+          contribution!==null&&contribution>=500?
+            "EXACT_COST_FITS_2499_RETAIL_PLAN":
+            "EXACT_COST_REQUIRES_HIGHER_RETAIL",
+        blockingPrintLayoutReasons:cost===null?expected??[]:[]
+      };
+    }):undefined;
   return {
+    blackPoloSizes,
+    poloCostSource:blackPoloSizes?
+      "Full private Printify shop-product record + fixed SwiftPOD provider ID 39. Not a Printify Choice or Premium quote.":undefined,
+    poloReferenceRetailCents:blackPoloSizes?2499:undefined,
     index,title:item.title,brand:item.brand,blueprintId:item.blueprintId,
     providerId:selection.providerId,providerName:provider.title??"Print provider",
     providerCountry:"US",variantId:selection.variantId,
