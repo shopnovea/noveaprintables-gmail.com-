@@ -124,6 +124,8 @@ type ApparelReview = {
  proposedRetailCents?:number|null;modeledContributionCents?:number|null;
  estimatedCardFeeCents?:number|null;
  status:string;note?:string;error?:string;retailPriceApproved?:boolean;
+ costDiagnosis?:string;shopSupplierProductCount?:number;
+ shopVariantProductCount?:number;shopMatchingPrintAreaCount?:number;
 };
 export default function AdminPage() {
   const [apparelReviewBusy,setApparelReviewBusy]=useState(false);
@@ -176,6 +178,7 @@ export default function AdminPage() {
         "Suggested retail "+money(r.proposedRetailCents)+
           " | status "+r.status,
         "Starting catalog cost (NOT exact): "+money(r.catalogStartingCostCents),
+        "Reason exact cost is missing: "+(r.costDiagnosis??"Supplier review incomplete"),
       ].join("\n"))
     ].join("\n\n");
   }
@@ -2129,6 +2132,9 @@ export default function AdminPage() {
                     <td style={{padding:10,borderBottom:"1px solid #eee"}}>
                       {row.status==="COST_VERIFIED_PRICE_PROPOSED"?
                         "Proposed — NOT approved":row.status.replaceAll("_"," ")}
+                      {row.costDiagnosis&&<p style={{fontSize:12,color:"#66515a",lineHeight:1.5,margin:"6px 0 0"}}>
+                        {row.costDiagnosis}
+                      </p>}
                     </td>
                   </tr>;
                 })}</tbody>
