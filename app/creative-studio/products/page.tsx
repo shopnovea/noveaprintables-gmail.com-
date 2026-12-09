@@ -1323,6 +1323,11 @@ const publishedProducts = products
     reviewProducts.filter(p=>pricedPreviewTitles.has(p.title))
   )
   .filter(p=>!excludedNonUSWrapTitles.has(p.title));
+// Genuine supplier photos for discovery ONLY: no approved US supplier,
+// print variant, U.S. shipping quote, or retail price for these styles.
+const browseOnlyStyles=reviewProducts.filter(p=>
+  (p.category==="Baby & Kids"||p.category==="Clothing")&&
+  !pricedPreviewTitles.has(p.title)&&p.images.some(Boolean));
 const categories = Array.from(new Set(publishedProducts.map(p=>p.category))).sort();
 /** Already-approved styles, made visible individually instead of hidden in dropdowns. */
 const featuredGiftTitles = [
@@ -1645,10 +1650,10 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
      {p.category==="T-Shirts"&&<p>Photos may differ from the selected fabric color. The current editor customizes the front of the shirt.</p>}
      {lessExpensive&&<p><strong>Want another option?</strong>{" "}
        <Link href={"/creative-studio/products/editor?variant="+lessExpensive.id}>
-         {lessExpensive.label} · {lessExpensive.price} with U.S. shipping included
+         {lessExpensive.label} · {lessExpensive.price} with FREE U.S. SHIPPING
        </Link>. Price and availability are verified before payment.</p>}
      {p.title==="Porcelain Square Magnet"&&<p><Link href="/creative-studio/products/editor?variant=76774">See flexible die-cut magnets</Link> in other sizes.</p>}
-     <p><strong>Delivery:</strong> U.S. shipping is included in the displayed price. Optional faster delivery may cost extra; taxes are determined at checkout.</p>
+     <p><strong>Delivery:</strong> FREE U.S. SHIPPING is included in the verified product price.</p>
    </div>
  </AutoCloseProductDetails>
  {displayOptions.length>1&&<>
@@ -1676,7 +1681,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  </p>
  {displayedPrice!==null&&<p style={{fontSize:12,margin:"4px 0 0",fontWeight:650,color:"#652C46"}}>Finished personalized product · No design fee</p>}
  {displayedPrice!==null&&<p style={{fontSize:13,margin:"5px 0 0",color:"#477D6A",fontWeight:700,lineHeight:1.45}}>
-   US shipping included · Before taxes
+   FREE U.S. SHIPPING
  </p>}
  {!live&&displayedPrice!==null&&!canOrder&&<p style={{fontSize:12,margin:"3px 0 0",color:"#604F55"}}>
    Price and availability are verified again before payment.
@@ -1883,11 +1888,11 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
       </p>
       {available&&price!==null&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
       {available
-        ?<p className="novea-specialty-status">U.S. shipping included · Before taxes</p>
+        ?<p className="novea-specialty-status">FREE U.S. SHIPPING</p>
         :<p className="novea-specialty-status">
           Confirming this option with the U.S. supplier…
         </p>}
-      <Link className="novea-specialty-design"
+      <Link className={available?"novea-specialty-contact":"novea-specialty-design"}
         href={available?"/creative-studio/products/editor?variant="+selected:
              "/creative-studio/editor"}>
         {available?"Customize for Free":"Create & Save Your Artwork"}
@@ -1981,7 +1986,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
         <p><strong>Personalize it:</strong> Add your own photo, artwork, or text, then confirm the final design.</p>
         {info?.note&&<p><strong>Good to know:</strong> {info.note}</p>}
         <p><strong>Product photos:</strong> Genuine product-gallery photos. If an exact variation photo is unavailable, the pictured example is identified below the image.</p>
-        <p><strong>Delivery:</strong> U.S. shipping is included in the displayed price. Optional faster delivery may cost extra; taxes are determined at checkout.</p>
+        <p><strong>Delivery:</strong> FREE U.S. SHIPPING is included in the verified product price.</p>
       </div>
     </AutoCloseProductDetails>
     {choices.length>1?<>
@@ -2035,7 +2040,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
       </p>
       {available&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
       {available?<p className="novea-specialty-status">
-        US shipping included · Optional faster delivery may cost extra
+        FREE U.S. SHIPPING
       </p>:<p className="novea-specialty-status">
         Confirming the selected option with the U.S. supplier…
       </p>}
@@ -2221,11 +2226,15 @@ export default function KeepsakeProducts() {
    void loadShippingIncludedPrices();
    return()=>{active=false;controller.abort();};
  },[needRetailPrices,priceRetry]);
- const organizedCategories=categorySequence.filter(c=>publishedProducts.some(p=>
-   !unavailableTitles.includes(p.title)&&storefrontCategory(p)===c));
+ const organizedCategories=categorySequence.filter(c=>
+   publishedProducts.some(p=>!unavailableTitles.includes(p.title)&&
+     storefrontCategory(p)===c)||
+   browseOnlyStyles.some(p=>storefrontCategory(p)===c));
  // The two canvas tote sizes share one catalog tile, not two separate pages.
  const catalogDisplayProducts=publishedProducts.filter(p=>
    p.title!=="Large Cotton Canvas Tote"&&!unavailableTitles.includes(p.title));
+ const categoryBrowseStyles=browseOnlyStyles.filter(p=>
+   category==="All"||storefrontCategory(p)===category);
  const filteredProducts=catalogDisplayProducts
    .filter(p=>category==="All"||storefrontCategory(p)===category)
    .filter(p=>{
@@ -2324,12 +2333,16 @@ export default function KeepsakeProducts() {
  }
 
  return <main className="novea-shop">
-   <Link href="/creative-studio" className="novea-back">← Back to Creative Studio</Link>
+   <nav className="novea-breadcrumb" aria-label="Breadcrumb">
+     <Link href="/">Home</Link><span aria-hidden="true">›</span>
+     <Link href="/creative-studio">Creative Studio</Link><span aria-hidden="true">›</span>
+     <span aria-current="page">Products</span>
+   </nav>
    <header className="novea-hero">
      <p className="novea-eyebrow">NOVÉA ODELIS · CUSTOMIZED GIFTS</p>
      <h1>Make something your own</h1>
-     <p>Choose a product, add a favorite photo or artwork, and personalize it. Designing is free — order only when you're happy.</p>
-     <p className="novea-finished-price-note">Make it yours, without paying to create. Add your favorite photo or artwork, see how it looks, and order only if you love it. Confirmed product prices include your personalized item and U.S. shipping.</p>
+     <p>Turn your favorite photo, drawing, or design into a personalized gift.</p>
+     <p className="novea-finished-price-note">Add your favorite photo, artwork, or personal touch to create something special. Designing is always free, and you only pay when you're ready to order.<strong className="novea-free-shipping">FREE U.S. SHIPPING on all eligible personalized products!</strong></p>
      {fromStudio&&<p role="status" className="novea-studio-message">Your Creative Studio artwork is ready. Pick the product you'd like to personalize.</p>}
    </header>
    <div className="novea-instructions" aria-label="Shopping steps">
@@ -2342,7 +2355,11 @@ export default function KeepsakeProducts() {
      <select id="novea-category-select" value={category}
        onChange={event=>navigate(event.target.value,1)}>
        <option value="All">All products ({catalogDisplayProducts.length})</option>
-       {organizedCategories.map(c=><option value={c} key={c}>{c} ({catalogDisplayProducts.filter(p=>storefrontCategory(p)===c).length})</option>)}
+       {organizedCategories.map(c=>{
+         const orderable=catalogDisplayProducts.filter(p=>storefrontCategory(p)===c).length;
+         const preview=browseOnlyStyles.filter(p=>storefrontCategory(p)===c).length;
+         return <option value={c} key={c}>{c} ({orderable+preview}{preview?" · includes previews":""})</option>;
+       })}
      </select>
    </label>
    <section id="product-results" className="novea-category" aria-label={category==="All"?"All personalized products":category}>
@@ -2397,7 +2414,9 @@ export default function KeepsakeProducts() {
          Checking U.S. shipping-included prices across all products so the lowest prices appear first.
        </p>}
      {priceResultsReady&&filteredProducts.length===0&&<p role="status" className="novea-empty-results">
-       No currently available products match these filters. Try another price range or clear filters.
+       {categoryBrowseStyles.length>0
+         ?"No verified products to order in this category yet. See the supplier style previews below."
+         :"No currently available products match these filters. Try another price range or clear filters."}
      </p>}
      <div className="novea-product-grid">
        {pageProducts.map(p=><div className="novea-product-slot" key={p.title}>
@@ -2444,19 +2463,38 @@ export default function KeepsakeProducts() {
        <button type="button" disabled={currentPage===totalPages}
          onClick={()=>navigate(category,currentPage+1)}>Next →</button>
      </nav>}
+     {priceResultsReady&&currentPage===1&&categoryBrowseStyles.length>0&&
+       <section className="novea-preview-section" aria-labelledby="novea-preview-heading">
+         <h2 id="novea-preview-heading">More styles to explore</h2>
+         <p>These are genuine supplier product examples we're reviewing for NOVÉA. Sizes, prices, U.S. supplier availability, and printing options aren't confirmed. <strong>These styles cannot be ordered yet.</strong></p>
+         <div className="novea-preview-grid">
+           {categoryBrowseStyles.map(p=><article key={p.title} className="novea-preview-card">
+             <div className="novea-preview-photo">
+               <img src={p.images[0]} loading="lazy"
+                 alt={p.title+" — supplier catalog photograph"}/>
+             </div>
+             <h3>{customerProductName(p.title)}</h3>
+             {p.brand&&<p>{p.brand}</p>}
+             <p className="novea-preview-limited">Style preview · Not available to order</p>
+           </article>)}
+         </div>
+       </section>}
    </section>
-   <p className="novea-note">Product photos are examples and may not show the exact color, size or shape selected. US shipping is included in verified merchandise prices. Faster delivery may be available for an additional charge at checkout. Taxes and final prices are confirmed before payment. Only eligible variants can be ordered. Newly selected styles under supplier review cannot be ordered until their exact options and prices pass verification.</p>
+   <p className="novea-note">Product photos may not show the exact color, size or shape selected. Verified prices include FREE U.S. SHIPPING. Taxes are confirmed before payment. Only eligible variants can be ordered; the supplier styles shown as previews cannot be purchased yet.</p>
    <footer className="novea-footer">Questions? <a href="mailto:noveaprintables@gmail.com">Contact NOVÉA ODELIS</a></footer>
    <style>{`
       .novea-shop{max-width:1200px;margin:auto;padding:25px 18px 60px;color:#393531}
       .novea-shop *{box-sizing:border-box}
-      .novea-back{color:#652c46;text-decoration:underline;font-size:14px}
+      .novea-breadcrumb{display:flex;gap:9px;align-items:center;flex-wrap:wrap;color:#69565e;font-size:14px;font-weight:600;padding:3px 0;min-height:35px}
+      .novea-breadcrumb a{color:#652c46;text-decoration:underline;text-underline-offset:3px}
+      .novea-breadcrumb [aria-current="page"]{font-weight:800;color:#3d3037}
       .novea-hero{background:#eee5d8;text-align:center;padding:34px 18px;border-radius:16px;margin:18px 0}
       .novea-eyebrow{font-size:12px;letter-spacing:.12em;font-weight:800;color:#80546b;margin:0 0 10px}
       .novea-hero h1{font:normal clamp(29px,4vw,43px) Georgia,serif;color:#652c46;margin:0 0 12px}
       .novea-hero>p:not(.novea-eyebrow){line-height:1.65;max-width:700px;margin:0 auto}
       .novea-hero .novea-finished-price-note{max-width:800px!important;margin:16px auto 0!important;padding:12px 16px;border:1px solid #d9c5c1;border-radius:10px;background:#fffdfb;color:#593449;font-size:14px}
       .novea-studio-message{background:white;padding:12px;border-radius:10px;margin-top:15px!important}
+      .novea-free-shipping{display:block;color:#477D6A;letter-spacing:.025em;font-size:clamp(15px,2vw,18px);margin-top:12px}
       .novea-instructions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;border:1px solid #e8dac6;background:#fcf7f1;padding:13px;border-radius:12px;margin-bottom:23px}
       .novea-instructions>span{display:grid;grid-template-columns:28px minmax(0,1fr) 28px;align-items:center;gap:6px;padding:6px 12px;font-size:14px;text-align:center}
       .novea-instructions>span::after{content:"";display:block;width:28px}
@@ -2477,6 +2515,18 @@ export default function KeepsakeProducts() {
       .novea-filter-bar select{width:100%;font-size:16px;min-height:44px;border:1px solid #bda8b0;background:#fff;color:#393531;border-radius:9px;padding:9px 12px}
       .novea-filter-bar button{font-size:14px;font-weight:700;min-height:44px;border:1px solid #bda8b0;border-radius:9px;background:#fff;color:#652c46;padding:9px 13px;cursor:pointer}
       .novea-empty-results{padding:22px;background:#fbf6f3;border:1px solid #e8dac6;border-radius:10px;line-height:1.55}
+      .novea-preview-section{margin:38px 0 12px;padding-top:22px;border-top:1px solid #e8dac6}
+      .novea-preview-section>h2{font:normal clamp(24px,3vw,32px) Georgia,serif;color:#652c46;margin:0 0 10px}
+      .novea-preview-section>p{font-size:14px;line-height:1.6;max-width:780px;color:#604f55;margin:0 0 19px}
+      .novea-preview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+      .novea-preview-card{min-width:0;border:1px solid #e1d8d2;border-radius:13px;background:#fff;padding:14px;display:flex;flex-direction:column;gap:7px}
+      .novea-preview-photo{height:210px;display:flex;justify-content:center;align-items:center;background:#f6f3ee;border-radius:9px;padding:8px}
+      .novea-preview-photo img{display:block;max-height:100%;max-width:100%;width:100%;height:100%;object-fit:contain;object-position:center}
+      .novea-preview-card h3{font-size:18px;line-height:1.32;color:#652c46;margin:4px 0 0}
+      .novea-preview-card p{font-size:13px;line-height:1.45;color:#685a60;margin:0}
+      .novea-preview-card .novea-preview-limited{margin-top:auto;font-weight:700;color:#735c67}
+      @media(max-width:900px){.novea-preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @media(max-width:580px){.novea-preview-grid{grid-template-columns:minmax(0,1fr)}.novea-preview-photo{height:240px}}
       .novea-view-product{border:1px solid #80546b;border-radius:9px;background:#f7edf1;color:#652c46;font-size:15px;font-weight:750;padding:12px;min-height:44px;cursor:pointer;order:2}
       .novea-view-product:hover,.novea-view-product:focus-visible{background:#eadce5}
       .novea-product-dialog-backdrop{position:fixed;inset:0;background:rgba(32,22,29,.72);z-index:2000;display:flex;align-items:center;justify-content:center;padding:14px}
