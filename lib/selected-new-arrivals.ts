@@ -91,7 +91,7 @@ export const SELECTED_NEW_ARRIVALS: ReadonlyArray<SelectedNewArrival> = [
     "category": "Baby & Kids",
     "title": "Toddler T-Shirt",
     "brand": "Gildan 64500P",
-    "blueprintId": null,
+    "blueprintId": 617,
     "sourceImage": "",
     "supplierStartingCostCents": 769
   },
