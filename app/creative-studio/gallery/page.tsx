@@ -21,12 +21,6 @@ const designs = [
     "image": "/freebies/downloads/butterfly-garden.png"
   },
   {
-    "name": "Cheerful Snowman",
-    "id": "cheerful-snowman-new",
-    "category": "Winter",
-    "image": "/api/coloring-gallery/cheerful-snowman"
-  },
-  {
     "name": "Christmas Bells and Blooms",
     "id": "christmas-bells-and-blooms",
     "category": "Christmas",
@@ -50,7 +44,6 @@ const designs = [
     "category": "Christmas",
     "image": "/freebies/downloads/christmas-magic.png"
   },
-
   {
     "name": "Christmas Tree Companions",
     "id": "christmas-tree-companions",
@@ -70,40 +63,10 @@ const designs = [
     "image": "/creative-studio/designs/cozy-cat-reading-nook-novea.png"
   },
   {
-    "name": "Cozy Cup of Cocoa",
-    "id": "cozy-cup-of-cocoa",
-    "category": "Cozy Moments",
-    "image": "/creative-studio/designs/cozy-cup-of-cocoa-approved.png"
-  },
-  {
     "name": "Cozy Winter Cottage",
     "id": "cozy-winter-cottage",
     "category": "Winter",
     "image": "/freebies/downloads/cozy-winter-cottage.png"
-  },
-  {
-    "name": "Daisy Meadow",
-    "id": "daisy-meadow",
-    "category": "Nature",
-    "image": "/creative-studio/designs/daisy-meadow-approved.png"
-  },
-  {
-    "name": "Holiday Ornaments",
-    "id": "holiday-ornaments",
-    "category": "Christmas",
-    "image": "/creative-studio/designs/holiday-ornaments-approved.png"
-  },
-  {
-    "name": "Lighthouse by the Sea",
-    "id": "lighthouse-by-the-sea",
-    "category": "Seaside",
-    "image": "/creative-studio/designs/lighthouse-by-the-sea-approved.png"
-  },
-  {
-    "name": "Midnight Celebration",
-    "id": "midnight-celebration",
-    "category": "New Year's",
-    "image": "/api/coloring-gallery/midnight-celebration?v=20261210-organic"
   },
   {
     "name": "Midnight Village Fireworks",
@@ -122,18 +85,6 @@ const designs = [
     "id": "new-years-eve-fireworks-2026",
     "category": "New Year's",
     "image": "/creative-studio/designs/new-years-eve-fireworks-2026.webp"
-  },
-  {
-    "name": "Owl in the Pines",
-    "id": "owl-in-the-pines",
-    "category": "Woodland",
-    "image": "/creative-studio/designs/owl-in-the-pines-approved.png"
-  },
-  {
-    "name": "Seaside Escape",
-    "id": "seaside-escape",
-    "category": "Seaside",
-    "image": "/creative-studio/designs/seaside-escape-approved.png"
   },
   {
     "name": "Snowy Holiday Bakery",
@@ -168,8 +119,8 @@ export default function GalleryPage() {
       </nav>
 
       <header className="gallery-heading">
-        <h1>Color a Design</h1><p><strong>23 pictures to choose from · A–Z</strong></p>
-        <p>Explore 23 coloring pages, alphabetically arranged: Christmas and New Year celebrations, cozy winter moments, animals and nature. Pick a picture to color online.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
+        <h1>Color a Design</h1><p><strong>15 pictures to choose from · A–Z</strong></p>
+        <p>Explore 15 coloring pages, alphabetically arranged: Christmas and New Year celebrations, cozy winter moments, animals and nature. Pick a picture to color online.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
         <p>No printing or payment needed to color. Merchandise is optional and priced separately; purchase availability depends on the product.</p>
       </header>
 
