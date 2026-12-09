@@ -1,3 +1,4 @@
+import {closedColoringArt} from "../../../../lib/novea-closed-coloring-art";
 import artwork from "../../../../lib/novea-gallery-artwork-2026.json";
 
 export const runtime = "nodejs";
@@ -18,6 +19,12 @@ export async function GET(
   { params }: { params: Promise<{ slug: string }> },
 ) {
   const {slug}=await params;
+  if(Object.prototype.hasOwnProperty.call(closedColoringArt,slug))
+    return new Response(closedColoringArt[slug],{
+      status:200,headers:{"Content-Type":"image/svg+xml; charset=utf-8",
+        "Cache-Control":"public, max-age=0, s-maxage=0, must-revalidate",
+        "X-Content-Type-Options":"nosniff"}
+    });
   if(slug==="cheerful-snowman")return new Response(snowmanSvg,{
     status:200,headers:{"Content-Type":"image/svg+xml; charset=utf-8",
       "Cache-Control":"public, max-age=0, s-maxage=0, must-revalidate",
