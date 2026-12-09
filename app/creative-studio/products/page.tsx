@@ -2184,7 +2184,7 @@ export default function KeepsakeProducts() {
      <p className="novea-eyebrow">NOVÉA ODELIS · CUSTOMIZED GIFTS</p>
      <h1>Make something your own</h1>
      <p>Choose a product, add a favorite photo or artwork, and personalize it. Designing is free — order only when you're happy.</p>
-     <p className="novea-finished-price-note"><strong>What the prices mean:</strong> Each listed price is for the finished product with your personal design added — not a design fee. Create your design for free and pay only if you choose to order. Basic U.S. shipping is included in verified prices; taxes and optional faster delivery are extra.</p>
+     <p className="novea-finished-price-note">Make it yours, without paying to create. Add your favorite photo or artwork, see how it looks, and order only if you love it. When a product price is confirmed, it includes your personalized item and basic U.S. shipping. Taxes and faster delivery are extra.</p>
      {fromStudio&&<p role="status" className="novea-studio-message">Your Creative Studio artwork is ready. Pick the product you'd like to personalize.</p>}
    </header>
    <div className="novea-instructions" aria-label="Shopping steps">
@@ -2192,6 +2192,14 @@ export default function KeepsakeProducts() {
      <span><b>2</b> Customize your design</span>
      <span><b>3</b> Review your design · Order only if you choose</span>
    </div>
+   <label className="novea-mobile-categories" htmlFor="novea-category-select">
+     Shop by category
+     <select id="novea-category-select" value={category}
+       onChange={event=>navigate(event.target.value,1)}>
+       <option value="All">All products ({catalogDisplayProducts.length})</option>
+       {organizedCategories.map(c=><option value={c} key={c}>{c} ({catalogDisplayProducts.filter(p=>storefrontCategory(p)===c).length})</option>)}
+     </select>
+   </label>
    <nav id="gift-catalog" className="novea-category-nav" aria-label="Product categories">
      <button type="button" aria-pressed={category==="All"} className={category==="All"?"selected":""}
        onClick={()=>navigate("All",1)}>All products ({catalogDisplayProducts.length})</button>
@@ -2270,6 +2278,7 @@ export default function KeepsakeProducts() {
       .novea-instructions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;border:1px solid #e8dac6;background:#fcf7f1;padding:13px;border-radius:12px;margin-bottom:23px}
       .novea-instructions span{display:flex;align-items:center;gap:8px;padding:5px 12px;font-size:14px}
       .novea-instructions b{width:25px;height:25px;border-radius:50%;background:#eadce5;color:#652c46;display:grid;place-items:center}
+      .novea-mobile-categories{display:none}
       .novea-category-nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;scroll-margin-top:20px;margin:0 0 27px}
       .novea-category-nav button{font-size:14px;font-weight:600;border:1px solid #bda8b0;border-radius:25px;background:white;color:#652c46;padding:11px 15px;min-height:44px;cursor:pointer}
       .novea-category-nav button.selected{background:#652c46;color:white;border-color:#652c46}
@@ -2362,7 +2371,12 @@ export default function KeepsakeProducts() {
       .novea-photo-thumbnails button[aria-pressed="true"]{border-color:#652c46;box-shadow:0 0 0 1px #652c46}
       .novea-photo-thumbnails img{display:block;width:100%;height:100%;object-fit:contain}
       .novea-photo-thumbnails button:focus-visible{outline:3px solid #652c46;outline-offset:2px}
-      @media(max-width:580px){.novea-photo-thumbnails button{flex-basis:52px;width:52px;height:52px}}
+      @media(max-width:580px){
+        .novea-mobile-categories{display:block;font-size:15px;font-weight:700;color:#652c46;margin:0 0 22px}
+        .novea-mobile-categories select{display:block;width:100%;font-size:16px;min-height:48px;padding:11px 12px;margin-top:7px;background:white;color:#393531;border:1px solid #bda8b0;border-radius:10px}
+        .novea-category-nav{display:none}
+        .novea-photo-thumbnails button{flex-basis:52px;width:52px;height:52px}
+      }
       @media(max-width:950px){.novea-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.novea-product-slot{grid-column:auto!important}}
       @media(max-width:580px){.novea-product-slot>article{height:auto!important;min-height:600px;max-height:none}.novea-product-grid{grid-template-columns:minmax(0,1fr)}.novea-product-slot{grid-column:auto!important}.novea-hero{padding:25px 14px}.novea-instructions{flex-direction:column;align-items:center}.novea-budget{padding:17px}}
    `}</style>
