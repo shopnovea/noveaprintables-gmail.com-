@@ -2175,7 +2175,7 @@ export default function KeepsakeProducts() {
          throw new Error("Retail prices unavailable");
        const prices:Record<string,number>={};
        for(const [id,value] of Object.entries(result.prices as Record<string,unknown>)){
-         if(/^\\d+$/.test(id)&&Number.isSafeInteger(value)&&
+         if(/^\d+$/.test(id)&&Number.isSafeInteger(value)&&
            typeof value==="number"&&value>0)prices[id]=value;
        }
        // Additional supplier styles need a live price and US shipping
