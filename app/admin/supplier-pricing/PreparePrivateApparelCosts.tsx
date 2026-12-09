@@ -2,6 +2,7 @@
 import {useRef,useState} from "react";
 import {supabase} from "../../../lib/supabase";
 import {PENDING_MERCH_PRICE_REVIEW} from "../../../lib/pending-merch-price-review";
+import FrontOnlyCostRecovery from "./FrontOnlyCostRecovery";
 
 type Audit={
  status:string;error?:string;providersReviewed?:Array<{
@@ -15,7 +16,7 @@ type CostResponse={
    observedCostNotApprovedCents?:number|null;diagnostic?:string;
    status:string}>;
 };
-const priority=[0,2,3,4,5,6];
+const priority=[5,6];
 const money=(value:number|null|undefined)=>value===null||value===undefined?
  "Not verified":"$"+(value/100).toFixed(2);
 export default function PreparePrivateApparelCosts(){
@@ -285,7 +286,7 @@ export default function PreparePrivateApparelCosts(){
  }
  async function run(){
   if(working)return;
-  if(!window.confirm("Create up to SIX PRIVATE unpublished Printify cost-only records? "+
+  if(!window.confirm("Create up to TWO PRIVATE unpublished adult-clothing cost-only records? "+
     "They use conspicuous DO NOT PRINT placeholder artwork, and the internal "+
     "$199.99 amount is NOT a customer price. This action creates NO store listing, "+
     "payment, customer checkout, printing, or supplier order. "+
@@ -333,7 +334,7 @@ export default function PreparePrivateApparelCosts(){
     }
     setResults([...out]);
    }
-   setStatus("Private cost preparation complete. The youth hoodie remains on hold. "+
+   setStatus("Adult clothing cost preparation complete. The youth hoodie remains on hold. "+
      "No retail prices were approved or customer checkout enabled.");
   }catch(error){
    setStatus("Unable to start: "+(error instanceof Error?error.message:
@@ -345,123 +346,27 @@ export default function PreparePrivateApparelCosts(){
    <h2 style={{marginTop:0,fontSize:20,color:"#652C46"}}>
      Step 2 — Recover Exact Apparel Manufacturing Costs
    </h2>
-   <p>This is separate from the read-only review. With your confirmation,
-     NOVÉA will create or inspect one <strong>unpublished DO NOT PRINT</strong>
-     supplier cost record for each of six clothing styles. It will check
-     up to four actual size/color options per style and calculate a proposed
-     .99 price only when the exact cost and print placement are verified.</p>
-   <p>The Softstyle Youth Midweight Hooded Sweatshirt is excluded:
-     its previously selected supplier had no qualifying printed variant.
-     It needs a separate DTG/DTF supplier review.</p>
-   <button type="button" disabled={working} onClick={()=>void run()}
-    style={{background:"#BFD3E3",color:"#342d36",
-      padding:"12px 16px",border:"1px solid #B4C8D8",borderRadius:9,
-      cursor:working?"wait":"pointer",fontWeight:700}}>
-      {working?"Preparing costs...":
-       "Prepare Private Costs for 6 Clothing Styles — No Purchase"}
-   </button>
-   <p style={{fontSize:13,marginTop:12}}>
-     For a read-only supplier check, use the clearly marked status panel below.
-   </p>
-   <div style={{paddingTop:12}}>
-     <p style={{fontSize:14,margin:"0 0 10px"}}>
-       <strong>Repair and verify:</strong> This button checks the actual supplier
-       records, asks for your approval, attempts to remove the extra neck print
-       from private cost-only templates, and then <strong>reloads the supplier
-       diagnosis</strong> so you see the result rather than the old report.
-       No public product, payment or manufacturing is affected.
-     </p>
-     <button type="button" disabled={working||diagnosing||repairing}
-       onClick={()=>void repairPrivateNecks()}
+   <p>This recovery creates completely separate <strong>hidden DO NOT PRINT</strong>
+     supplier-cost records for the four held garments, with only the verified
+     front printing position. It never edits the older records containing
+     unwanted neck artwork. A current exact supplier manufacturing cost
+     is required before any private price proposal can be shown.</p>
+   <FrontOnlyCostRecovery/>
+   <details style={{marginTop:16,padding:12,border:"1px solid #DDD5CC",
+     borderRadius:9}}>
+     <summary style={{cursor:"pointer",fontWeight:700}}>
+       Separate cost preparation for the two other adult clothing styles
+     </summary>
+     <p>This optional process covers the women's tank top and long-sleeve
+       hoodie. It is unrelated to the four held neck-print garments.</p>
+     <button type="button" disabled={working} onClick={()=>void run()}
        style={{background:"#EEE5D8",color:"#342d36",
-         padding:"12px 16px",border:"1px solid #D4C8BB",
-         borderRadius:9,fontWeight:700,
-         cursor:working||diagnosing||repairing?"wait":"pointer"}}>
-       {repairing?"Rechecking supplier neck artwork...":
-         "Correct Extra Neck Print in Private Records — No Purchase"}
+         padding:"12px 16px",border:"1px solid #D4C8BB",borderRadius:9,
+         cursor:working?"wait":"pointer",fontWeight:700}}>
+       {working?"Checking adult clothing costs...":
+         "Prepare Adult Clothing Private Costs — No Purchase"}
      </button>
-   </div>
-   <section id="supplier-neck-status" ref={correctionReportRef}
-     aria-label="Current supplier neck status and correction results"
-     style={{border:"2px solid #652C46",borderRadius:10,
-       padding:16,marginTop:16,background:"#FFF"}}>
-     <h3 style={{fontSize:19,margin:"0 0 8px",color:"#652C46"}}>
-       Supplier Neck Print Status — Always Visible
-     </h3>
-     <p style={{fontSize:14,margin:"0 0 12px"}}>
-       <strong>Check supplier status without changing anything.</strong>
-       This section is visible even after a page refresh. A previous
-       correction response is not saved when the page closes.
-       The read-only check shows the current supplier record, not
-       whether an earlier correction was accepted.
-     </p>
-     <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-       <button type="button" disabled={working||diagnosing||repairing}
-         onClick={()=>void diagnoseFour()}
-         style={{padding:"11px 16px",borderRadius:8,fontWeight:700,
-           color:"#342d36",background:"#EEE5D8",
-           border:"1px solid #D4C8BB",cursor:"pointer"}}>
-         {diagnosing?"Reading supplier records...":
-           "Check Four Supplier Records — Read Only"}
-       </button>
-       <button type="button"
-         disabled={repairResults.length===0&&diagnostics.length===0}
-         onClick={()=>{const lines=repairResults.length
-           ?["NOVÉA — Correction responses from this page",
-             ...repairResults.map(row=>
-               row.title+" — "+row.status+" — "+row.note)]
-           :["NOVÉA — Current read-only supplier status (not the correction response)",
-             ...diagnostics.map(row=>
-               row.title+" — "+row.status+" — "+
-               (row.options.some(o=>o.reason.includes("neck/dtf"))
-                 ?"EXTRA NECK ARTWORK REMAINS"
-                 :row.options.filter(o=>typeof o.exactShopManufacturingCostCents==="number")
-                   .length+"/"+row.options.length+" costs verified")+
-               " — "+[...new Set(row.options.map(o=>o.reason))].slice(0,2).join("; "))];
-           void navigator.clipboard.writeText(lines.join("\n"))
-             .then(()=>setCorrectionCopied(true))
-             .catch(()=>setCorrectionCopied(false));}}
-         style={{padding:"11px 16px",borderRadius:8,fontWeight:700,
-           color:"#342d36",background:"#BFD3E3",
-           border:"1px solid #B4C8D8",
-           cursor:repairResults.length||diagnostics.length?"pointer":"not-allowed"}}>
-         {correctionCopied?"Copied!":"Copy Supplier Status"}
-       </button>
-     </div>
-     {repairResults.length>0?
-       <div style={{marginTop:14}}>
-         <strong>Last correction response on this open page</strong>
-         <div style={{display:"grid",gap:7,marginTop:8}}>
-           {repairResults.map(row=><div key={row.title}
-             style={{fontSize:14,padding:11,background:"#FAF6F8",
-               borderRadius:8}}>
-             <strong>{row.title}: {row.status.replaceAll("_"," ")}</strong>
-             <div style={{marginTop:3,overflowWrap:"anywhere"}}>{row.note}</div>
-           </div>)}
-         </div>
-       </div>
-       :<p style={{margin:"12px 0 0",fontSize:14}}>
-          No correction response has been recorded on this open page.
-          You do <strong>not</strong> need to run another correction to
-          check the current supplier status.
-        </p>}
-     {diagnostics.length>0&&<div style={{marginTop:12}}>
-       <strong>Latest read-only supplier status</strong>
-       <div style={{display:"grid",gap:7,marginTop:8}}>
-         {diagnostics.map(row=><div key={row.title}
-           style={{padding:10,background:"#FAF6F8",
-             borderRadius:8,fontSize:14}}>
-           <strong>{row.title}:</strong>{" "}
-           {row.options.some(o=>o.reason.includes("neck/dtf"))
-             ?"Extra neck artwork remains — costs on HOLD"
-             :row.options.filter(o=>typeof o.exactShopManufacturingCostCents==="number")
-                .length+"/"+row.options.length+" manufacturing costs verified"}
-           {row.status==="HOLD_AUDIT_UNAVAILABLE"&&
-             <div>Supplier review unavailable: {row.options[0]?.reason}</div>}
-         </div>)}
-       </div>
-     </div>}
-   </section>
+   </details>
    {status&&<p role="status" style={{fontWeight:700}}>{status}</p>}
    {diagnostics.length>0&&<div style={{display:"grid",gap:10,marginTop:12}}>
      {diagnostics.map(row=><article key={row.title}
