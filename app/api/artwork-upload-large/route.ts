@@ -1,3 +1,4 @@
+import {resolveKeepsakeProduct} from "../../../lib/baby-kids-product";
 import { NextResponse } from "next/server";
 import { createHash, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
@@ -51,8 +52,8 @@ export async function POST(request:Request) {
       (orderMode!=="live"||process.env.MERCH_CHECKOUT_ENABLED!=="true"||getFulfillmentMode()!=="manual"))
       return json({error:"Merchandise checkout is currently unavailable."},503);
 
-    let config:ReturnType<typeof getKeepsakeProduct>;
-    try {config=getKeepsakeProduct(productType);}catch{return json({error:"This product is not approved."},409);}
+    let config:Awaited<ReturnType<typeof resolveKeepsakeProduct>>;
+    try {config=await resolveKeepsakeProduct(productType);}catch{return json({error:"This product is not approved."},409);}
     if(String(body.variantId??config.variantId)!==String(config.variantId))
       return json({error:"The selected product option does not match."},409);
     if(!Number.isSafeInteger(body.size)||body.size<=INLINE_ARTWORK_LIMIT||body.size>LARGE_ARTWORK_LIMIT)
