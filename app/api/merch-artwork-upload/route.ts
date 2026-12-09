@@ -1,3 +1,4 @@
+import {resolveKeepsakeProduct} from "../../../lib/baby-kids-product";
 
 import { NextResponse } from "next/server";
 import { randomUUID, createHash } from "node:crypto";
@@ -138,7 +139,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Merchandise checkout is not activated." }, {status:503});
     }
     const productType = requestedProduct;
-    const config = getKeepsakeProduct(productType);
+    const config = await resolveKeepsakeProduct(productType);
 
     const file = formData.get("artwork");
 
