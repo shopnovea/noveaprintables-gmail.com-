@@ -1,3 +1,4 @@
+import {resolveKeepsakeProduct} from "./baby-kids-product";
 import "server-only";
 
 import { createHash } from "node:crypto";
@@ -43,7 +44,7 @@ function validatePaidOrder(order: Order, shipping: Shipping) {
   if (!/^(mouse-pad|merch-[1-9][0-9]{1,8})$/.test(order.product_type)) {
     throw new Error("Unsupported product for automatic fulfillment.");
   }
-  const product = getKeepsakeProduct(order.product_type);
+  const product = await resolveKeepsakeProduct(order.product_type);
   if (product.enabled !== true ||
       order.printify_blueprint_id !== product.blueprintId ||
       order.printify_provider_id !== product.providerId ||
