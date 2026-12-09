@@ -145,8 +145,8 @@ export default function Home() {
         <h1 id="keepsake-headline">Create Your Own Art. <em>Make It a Gift.</em></h1>
         <p>Color online, make your own art or add a favorite photo. Choose a personalized gift or a printable whenever you're ready.</p>
         <div className="keepsake-choices">
-          <a href="/creative-studio/products" className="keepsake-link hero-shop-link">Shop Personalized Gifts <span aria-hidden="true">→</span></a>
-          <a href="/creative-studio" className="keepsake-link hero-studio-link">Color & Create Online <span aria-hidden="true">→</span></a>
+          <a href="/creative-studio/products" className="keepsake-link hero-shop-link">Shop Personalized Gifts</a>
+          <a href="/creative-studio" className="keepsake-link hero-studio-link">Color & Create Online</a>
           <a href="/my-designs" className="keepsake-link keepsake-link-outline account-hero-link">
             {accountLabel === "SIGN IN" ? "Log In / Create Account" : "My Account / My Designs"}
           </a>
@@ -166,7 +166,7 @@ export default function Home() {
                 <div className="home-pathway-links">
                   {section.links.map((link, index) => (
                     <a key={link.href} href={link.href} className={index === 0 ? "home-pathway-primary" : "home-pathway-secondary"}>
-                      {link.label} <span aria-hidden="true">→</span>
+                      {link.label}
                     </a>
                   ))}
                 </div>
@@ -938,14 +938,11 @@ export default function Home() {
 
         /* Showcase the two main NOVÉA experiences, while keeping printables in view. */
         .header nav a.featured-nav-studio, .header nav a.featured-nav-gifts {
-          font-weight: 800;
-          border: 2px solid #652C46;
-          box-shadow: 0 3px 0 #652C4622;
+          font-weight:800;border:1px solid #C7ADB9;box-shadow:none;
+          background:#FFFDFB;color:#652C46;
         }
-        .header nav a.featured-nav-studio { background: #EADCE5; color: #54253E; }
-        .header nav a.featured-nav-gifts { background: #BFD3E3; color: #243F57; }
         .header nav a.featured-nav-studio:hover,
-        .header nav a.featured-nav-gifts:hover { background: #652C46; color: white; }
+        .header nav a.featured-nav-gifts:hover {background:#F7F0F3;color:#652C46;}
         main .keepsake-feature {
           max-width: 1130px;
           padding: 34px 24px 29px;
@@ -955,19 +952,13 @@ export default function Home() {
           border: 1px solid #E4CAD7;
         }
         main .keepsake-feature h1 { font-size: clamp(1.95rem,4vw,3.3rem); }
-        main .keepsake-link.hero-shop-link {
-          background: #345B75;
-          color: white;
-          border: 2px solid #345B75;
-        }
+        main .keepsake-link.hero-shop-link,
         main .keepsake-link.hero-studio-link {
-          background: #652C46;
-          color: white;
-          border: 2px solid #652C46;
+          background:#FFFDFB;color:#652C46;border:1px solid #BDA8B0;box-shadow:none;
         }
-        main .keepsake-link.hero-shop-link:hover { background:#24445B; }
-        main .keepsake-link.hero-studio-link:hover { background:#854260; }
-        main .home-pathways-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 19px; }
+        main .keepsake-link.hero-shop-link:hover,
+        main .keepsake-link.hero-studio-link:hover{background:#F7EDF1;color:#652C46;}
+        main .home-pathways-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 19px; }
         main .home-pathway.featured-pathway {
           border: 2px solid #D4B5C4;
           box-shadow: 0 10px 26px #652C4616;
@@ -987,17 +978,25 @@ export default function Home() {
         main #personalized-gifts .home-pathway-primary { background: #345B75; }
         main #personalized-gifts .home-pathway-primary:hover { background: #24445B; }
         main .home-pathway.printable-pathway {
-          grid-column: 1 / -1;
-          background: #F9F2E8;
+          grid-column:auto;background:#E5F1EA;border:2px solid #79A793;
+          box-shadow:0 10px 26px #1D645516;
         }
-        main .home-pathway.printable-pathway .home-pathway-symbol { height: 67px; font-size: 2.2rem; }
-        main .home-pathway.printable-pathway .home-pathway-content { padding: 13px 20px 17px; }
-        main .home-pathway.printable-pathway h3 { margin: 4px 0 6px; }
-        main .home-pathway.printable-pathway p { margin-bottom: 10px; }
-        main .home-pathway.printable-pathway .home-pathway-links {
-          display: grid;
-          grid-template-columns: repeat(4,minmax(0,1fr));
-          gap: 10px;
+        main .home-pathway.printable-pathway .home-pathway-symbol {
+          height:105px;font-size:3.6rem;background:#C9E2DB!important;
+        }
+        main .home-pathway.printable-pathway .home-pathway-content{padding:18px 20px 22px;}
+        main .home-pathway.printable-pathway h3{
+          font-size:clamp(1.65rem,2.6vw,2.1rem);font-weight:600;margin:9px 0 12px;
+        }
+        main .home-pathway.printable-pathway p{margin:0 0 18px;}
+        main .home-pathway.printable-pathway .home-pathway-links{display:flex;flex-direction:column;gap:9px;}
+        main .home-pathway.printable-pathway .home-pathway-primary{padding:15px 18px;font-size:1rem;}
+        @media(min-width:701px) and (max-width:1000px){
+          main .home-pathways-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+          main .home-pathway.printable-pathway{grid-column:1 / -1;}
+          main .home-pathway.printable-pathway .home-pathway-links{
+            display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+          }
         }
         @media (max-width: 700px) {
           main .keepsake-feature { margin: 12px 14px; padding: 22px 16px; }
@@ -1005,7 +1004,7 @@ export default function Home() {
           main .home-pathway.printable-pathway { grid-column: auto; }
           main .home-pathway.featured-pathway .home-pathway-symbol { height: 76px; font-size: 2.9rem; }
           main .home-pathway.printable-pathway .home-pathway-links {
-            grid-template-columns: repeat(2,minmax(0,1fr));
+            display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
           }
         }
         @media (max-width: 390px) {
