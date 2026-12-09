@@ -1,3 +1,4 @@
+import {resolveKeepsakeProduct} from "../../../lib/baby-kids-product";
 
 import { NextResponse } from "next/server";
 import { randomUUID, createHash } from "node:crypto";
@@ -148,7 +149,7 @@ export async function POST(request: Request) {
     try {
       // The server allowlist, never a browser-supplied price or print size,
       // determines whether this exact merchandise variant is valid.
-      config = getKeepsakeProduct(productType);
+      config = await resolveKeepsakeProduct(productType);
     } catch {
       return NextResponse.json({ error: "This product is not approved." }, { status: 409 });
     }
