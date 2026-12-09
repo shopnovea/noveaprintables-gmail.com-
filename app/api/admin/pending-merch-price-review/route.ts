@@ -423,10 +423,46 @@ async function repairPrivateNeckArtwork(input:{
  if(ids.size!==choices.length||ids.size!==active.size||
    [...ids].some(id=>!active.has(id)))
    throw Error("Private supplier record variants changed; no print correction allowed.");
- if(full.print_areas.some(group=>!Array.isArray(group.variant_ids)||
-   !Array.isArray(group.placeholders)||
-   group.variant_ids.some(id=>!ids.has(id))))
-   throw Error("Private print area groups contain unexpected SKUs.");
+ // Printify may return a group containing both the four enabled SKUs
+ // and other DISABLED options from the same fixed supplier catalog. They are
+ // not extra products for sale. Reject unknown supplier IDs or enabled extras,
+ // but do not mistake ordinary disabled catalog variants for a safety failure.
+ const catalogResult=await printify<Variants>(
+   "https://api.printify.com/v1/catalog/blueprints/"+
+   full.blueprint_id+"/print_providers/"+full.print_provider_id+
+   "/variants.json",token);
+ const catalogVariants=Array.isArray(catalogResult)?catalogResult:
+   (catalogResult.variants??[]);
+ if(!Array.isArray(catalogVariants)||!catalogVariants.length)
+   throw Error("Fixed supplier variant catalog could not be verified.");
+ const known=new Set(catalogVariants.map(v=>v.id).filter((id):id is number=>
+   Number.isSafeInteger(id)&&id>0));
+ if([...ids].some(id=>!known.has(id)))
+   throw Error("Selected product option is no longer in the fixed supplier catalog.");
+ const variantGroups=full.print_areas;
+ if(!variantGroups.length||variantGroups.length>100)
+   throw Error("Private print layout contains an unexpected number of groups.");
+ let disabledCatalogIds=0;
+ for(const group of variantGroups){
+   if(!Array.isArray(group.variant_ids)||!group.variant_ids.length||
+     !Array.isArray(group.placeholders))
+     throw Error("Private supplier print area groups are incomplete.");
+   const groupIds=group.variant_ids;
+   if(groupIds.length>known.size||
+     new Set(groupIds).size!==groupIds.length||
+     groupIds.some(id=>!Number.isSafeInteger(id)||!known.has(id)))
+     throw Error("Private print group references invalid or foreign supplier SKUs.");
+   for(const id of groupIds){
+     if(ids.has(id))continue;
+     const saved=full.variants.find(v=>v.id===id);
+     if(saved?.is_enabled===true)
+       throw Error("Private print group includes another ENABLED SKU. Hold for review.");
+     // A missing shop-variant entry is not an enabled product. Its catalog
+     // membership still has to be checked above, and the update below will
+     // include only the owner's four selected print-area IDs.
+     disabledCatalogIds++;
+   }
+ }
  let needsCorrection=false;
  for(const choice of choices){
    const groups=full.print_areas.filter(p=>p.variant_ids?.includes(choice.variantId));
@@ -452,17 +488,12 @@ async function repairPrivateNeckArtwork(input:{
  }
  if(!needsCorrection)return {product:full,corrected:false,
    note:"No extra neck artwork is present. Other cost holds need supplier review."};
- const fixedAreas=full.print_areas.map(group=>({
-   variant_ids:group.variant_ids!,
-   placeholders:(group.placeholders??[]).map(area=>({
-     position:area.position!,
-     ...(area.decoration_method?{decoration_method:area.decoration_method}:{}),
-     images:area.position==="neck"&&area.decoration_method==="dtf"
-       ?[]:area.images!.map(a=>({
-          id:a.id!,x:0.5,y:0.5,scale:1,angle:0,
-       }))
-   }))
- }));
+ // Reconstruct ONLY the four verified enabled, front-print options.
+ // Do not forward Printify's all-catalog variant groups or its extra neck
+ // placeholder. On PUT Printify can reject placeholders with images:[] and
+ // may repopulate neck artwork; in either case re-GET and fail closed until
+ // the actual front-only layout and fresh manufacturing cost are validated.
+ const fixedAreas=costPrintAreas(choices,imageId);
  const response=await fetch("https://api.printify.com/v1/shops/"+shopId+
    "/products/"+encodeURIComponent(full.id)+".json",{
    method:"PUT",headers:{
@@ -491,8 +522,11 @@ async function repairPrivateNeckArtwork(input:{
    "Printify retained an unexpected print layout after the private correction. "+
    "Cost approval remains blocked.");
  return {product:updated,corrected:true,
-   note:"Extra neck artwork cleared from a private cost-only record; "+
-     "fresh exact one-sided costs still require verification."};
+   note:"Private sample artwork is now front-only for "+
+     choices.length+" enabled SKU(s). "+disabledCatalogIds+
+     " references to disabled supplier variants were safely excluded "+
+     "from the refreshed private print layout. "+
+     "Current Printify manufacturing costs still require review."};
 }
 
 /** Creates at most ONE hidden Printify cost-only template for ONE approved
