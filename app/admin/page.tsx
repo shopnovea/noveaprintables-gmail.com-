@@ -2565,6 +2565,17 @@ export default function AdminPage() {
 
         <h1>NOVÉA Management</h1>
         <p>Private owner dashboard</p>
+        <section style={{...panelStyle,background:"#FFFDFB"}}>
+          <h2 style={{marginTop:0}}>Remaining merchandise: U.S. supplier and pricing approval</h2>
+          <p>Review unreleased clothing, totes, stickers, and accessories against
+             fixed U.S. suppliers, real print areas, current basic shipping and
+             private exact manufacturing costs. The review calculates proposed
+             shipping-included .99 prices but cannot enable checkout or place orders.</p>
+          <a href="/admin/supplier-pricing"
+             style={{...buttonStyle,display:"inline-block",textDecoration:"none",color:"#342d36"}}>
+            Open Supplier &amp; Pricing Approval Review
+          </a>
+        </section>
         <section style={panelStyle} aria-labelledby="apparel-owner-cost-audit">
           <h2 id="apparel-owner-cost-audit">Baby &amp; Kids — Exact Cost &amp; Price Review</h2>
           <p style={{lineHeight:1.6}}>
