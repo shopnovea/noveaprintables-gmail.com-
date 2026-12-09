@@ -84,32 +84,96 @@ export default function PreparePrivateApparelCosts(){
      setStatus(error instanceof Error?error.message:"Owner sign-in unavailable.");
    }finally{setDiagnosing(false);}
  }
+ /** Always available to the owner. This action STARTS WITH READ-ONLY
+  * supplier diagnosis, then asks for explicit approval of any internal repair.
+  * It never relies on temporary UI state from a previous page load.
+  */
  async function repairPrivateNecks(){
    if(working||diagnosing||repairing)return;
-   const candidates=diagnostics.filter(row=>row.providerId!==null&&
-     row.options.some(o=>o.reason.includes("neck/dtf")));
-   if(!candidates.length){
-     setStatus("The supplier review did not detect extra neck artwork. "+
-       "No print layout was changed.");
-     return;
-   }
-   if(!window.confirm("Correct extra NECK artwork ONLY in "+candidates.length+
-     " unpublished NOVÉA DO NOT PRINT cost templates? "+
-     "This will never edit public products or charge an order. "+
-     "All other print-layout problems will remain on hold."))return;
    setRepairing(true);setRepairResults([]);
-   const updates:typeof repairResults=[];
    try{
      const {data:{session}}=await supabase.auth.getSession();
      if(!session?.access_token)throw Error("Sign in as NOVÉA owner first.");
+     const token=session.access_token;
+     const affected=[0,2,3,4];
+     const reports:typeof diagnostics=[];
+     const inaccessible:string[]=[];
+     for(let i=0;i<affected.length;i++){
+       const index=affected[i],item=PENDING_MERCH_PRICE_REVIEW[index];
+       setStatus("Rechecking private neck print "+(i+1)+"/"+affected.length+
+         ": "+item.title);
+       try{
+         const response=await fetch(
+           "/api/admin/pending-merch-price-review?index="+index,{
+             headers:{Authorization:"Bearer "+token},
+             cache:"no-store"
+           });
+         const report=await response.json() as {
+           status:string;error?:string;providersReviewed?:Array<{
+             status:string;providerId?:number;options?:Array<{
+               option:string;variantId:number;
+               exactShopManufacturingCostCents:number|null;
+               observedCostNotApprovedCents?:number|null;reason:string
+             }>
+           }>
+         };
+         if(!response.ok)throw Error(report.error??"Supplier check unavailable.");
+         const provider=(report.providersReviewed??[]).find(p=>
+           Number.isSafeInteger(p.providerId)&&
+           (p.options??[]).some(o=>o.reason.includes("neck/dtf")));
+         const fallback=(report.providersReviewed??[]).find(p=>p.options?.length);
+         const chosen=provider??fallback;
+         reports.push({
+           index,title:item.title,status:report.status,
+           providerId:chosen?.providerId??null,options:chosen?.options??[]
+         });
+       }catch(error){
+         const message=error instanceof Error?error.message:"Supplier check failed.";
+         inaccessible.push(item.title+": "+message);
+         reports.push({
+           index,title:item.title,status:"HOLD_AUDIT_UNAVAILABLE",
+           providerId:null,
+           options:[{variantId:0,option:"Supplier review unavailable",
+             exactShopManufacturingCostCents:null,reason:message}]
+         });
+       }
+       setDiagnostics([...reports]);
+     }
+     // If any supplier cannot be audited, avoid partial edits until the
+     // owner can see a complete, current picture of the intended records.
+     if(inaccessible.length){
+       setStatus("No records changed. Supplier recheck was incomplete: "+
+         inaccessible.join(" | "));
+       return;
+     }
+     const candidates=reports.filter(row=>row.providerId!==null&&
+       row.options.some(o=>o.reason.includes("neck/dtf")));
+     if(!candidates.length){
+       setStatus("Current checks found no extra printed neck artwork in the "+
+         "four reviewed styles. Nothing was changed.");
+       return;
+     }
+     const confirmed=window.confirm(
+       "NOVÉA found extra neck artwork in "+candidates.length+
+       " UNPUBLISHED DO NOT PRINT supplier-cost record(s):\n\n"+
+       candidates.map(row=>"• "+row.title).join("\n")+
+       "\n\nRemove ONLY extra neck artwork from those internal records? "+
+       "No public listing, customer order, payment, or manufacturing is created. "+
+       "The supplier must confirm the resulting exact front-only cost."
+     );
+     if(!confirmed){
+       setStatus("Neck correction cancelled. Nothing was changed.");
+       return;
+     }
+     const updates:typeof repairResults=[];
      for(let i=0;i<candidates.length;i++){
        const row=candidates[i];
-       setStatus("Inspecting private neck layouts "+(i+1)+"/"+
+       setStatus("Correcting private neck print "+(i+1)+"/"+
          candidates.length+": "+row.title);
        try{
          const response=await fetch("/api/admin/pending-merch-price-review",{
            method:"POST",cache:"no-store",
-           headers:{Authorization:"Bearer "+session.access_token,
+           headers:{Authorization:"Bearer "+token,
              "Content-Type":"application/json"},
            body:JSON.stringify({
              index:row.index,providerId:row.providerId,
@@ -120,22 +184,28 @@ export default function PreparePrivateApparelCosts(){
            neckCorrectionStatus?:string
          };
          if(!response.ok)throw Error(result.error??result.status);
-         const approved=(result.variants??[]).filter(v=>
+         const priced=(result.variants??[]).filter(v=>
            v.proposedRetailCents!==null).length;
-         updates.push({title:row.title,status:result.status,
-           note:(result.neckCorrectionStatus??"Cost record inspected.")+
-            " "+approved+"/"+(result.variants?.length??0)+
-            " exact print-cost prices verified."});
+         updates.push({
+           title:row.title,status:result.status,
+           note:(result.neckCorrectionStatus??"Private cost record inspected.")+
+             " "+priced+"/"+(result.variants?.length??0)+
+             " exact front-only cost/price options verified."
+         });
        }catch(error){
-         updates.push({title:row.title,status:"HOLD",
-           note:error instanceof Error?error.message:"Supplier rejected correction."});
+         updates.push({
+           title:row.title,status:"HOLD",
+           note:error instanceof Error?error.message:
+             "Printify supplier correction was not verified."
+         });
        }
        setRepairResults([...updates]);
      }
-     setStatus("Private neck-only correction review finished. "+
-       "Rerun read-only diagnostics before approving any retail price.");
+     setStatus("Private neck-only review complete. Refresh the read-only "+
+       "supplier diagnosis to inspect current costs. No checkout was enabled.");
    }catch(error){
-     setStatus(error instanceof Error?error.message:"Owner authentication unavailable.");
+     setStatus("No records changed: "+(error instanceof Error?
+       error.message:"Owner authorization unavailable."));
    }finally{setRepairing(false);}
  }
  async function run(){
@@ -225,24 +295,23 @@ export default function PreparePrivateApparelCosts(){
          "Diagnose the 4 Missing-Cost Styles — Read Only"}
      </button>
    </div>
-   {diagnostics.some(row=>row.providerId!==null&&
-       row.options.some(o=>o.reason.includes("neck/dtf")))&&
-     <div style={{paddingTop:10}}>
-       <p style={{fontSize:14,margin:"0 0 10px"}}>
-         Extra neck printing was detected on private supplier cost records.
-         NOVÉA can attempt a narrowly scoped correction; it will be blocked
-         unless the original front artwork and internal product identity match.
-       </p>
-       <button type="button" disabled={working||diagnosing||repairing}
-         onClick={()=>void repairPrivateNecks()}
-         style={{background:"#EEE5D8",color:"#342d36",
-           padding:"12px 16px",border:"1px solid #D4C8BB",
-           borderRadius:9,fontWeight:700,
-           cursor:working||diagnosing||repairing?"wait":"pointer"}}>
-         {repairing?"Checking neck-only correction...":
-           "Correct Extra Neck Print in Private Records — No Purchase"}
-       </button>
-     </div>}
+   <div style={{paddingTop:12}}>
+     <p style={{fontSize:14,margin:"0 0 10px"}}>
+       If Printify added an unwanted neck print to an unpublished
+       supplier-cost record, this option rechecks the latest supplier
+       data and then asks for your approval before changing anything.
+       <strong> No public product, payment or manufacturing is affected.</strong>
+     </p>
+     <button type="button" disabled={working||diagnosing||repairing}
+       onClick={()=>void repairPrivateNecks()}
+       style={{background:"#EEE5D8",color:"#342d36",
+         padding:"12px 16px",border:"1px solid #D4C8BB",
+         borderRadius:9,fontWeight:700,
+         cursor:working||diagnosing||repairing?"wait":"pointer"}}>
+       {repairing?"Rechecking supplier neck artwork...":
+         "Correct Extra Neck Print in Private Records — No Purchase"}
+     </button>
+   </div>
    {repairResults.length>0&&
      <div style={{display:"grid",gap:7,marginTop:10}}>
        {repairResults.map(row=><div key={row.title}
