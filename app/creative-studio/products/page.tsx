@@ -29,7 +29,9 @@ const specialtyProducts: Product[] = [...SPECIALTY_CATALOG];
 // Newly owner-selected styles are visible for browsing only. No approved exact
 // Printify variants, USA origin checks or retail prices exist for these yet.
 const reviewProducts: Product[] = [
-  ...SELECTED_NEW_ARRIVALS.map(item => ({
+  // Owner discontinued embroidery for personalized artwork. Keep the
+  // historical Gildan SF500B cost record private, not shopper-facing.
+  ...SELECTED_NEW_ARRIVALS.filter(item=>item.blueprintId!==1688).map(item => ({
   category: item.category,
   title: item.title,
   images: item.sourceImage ? [item.sourceImage] : [],
@@ -39,6 +41,16 @@ const reviewProducts: Product[] = [
   brand: item.brand,
   pendingReview: true,
 })),
+  {
+    category:"Baby & Kids",
+    title:"Youth Midweight Printed Hoodie",
+    images:["https://images.printify.com/api/catalog/6aa93822e005cc52190c2691?s=520"],
+    description:"Full-color direct-to-garment (DTG) printing for personalized artwork. Exact U.S. supplier, sizes, shipping and retail prices are being verified before ordering.",
+    options:[],
+    blueprintId:7031,
+    brand:"Independent Trading Company SS4001Y",
+    pendingReview:true
+  },
   ...PRODUCT_EXPANSION_PREVIEWS.map(item => ({
     category: item.category, title: item.title, images: item.images,
     description: item.description, options: [], blueprintId: item.blueprintId,
