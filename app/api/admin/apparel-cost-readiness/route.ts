@@ -172,20 +172,36 @@ async function one(index:number,inventory:Product[],token:string){
   if(!shipping)return {index,title:item.title,providerId:selection.providerId,
     variantId:selection.variantId,status:"HOLD_SHIPPING_NOT_VERIFIED"};
 
-  const candidatesInShop=inventory.filter(x=>
+  const sameSupplierProducts=inventory.filter(x=>
     x.blueprint_id===item.blueprintId&&
-    x.print_provider_id===selection.providerId&&
+    x.print_provider_id===selection.providerId);
+  const sameVariantProducts=sameSupplierProducts.filter(x=>
+    x.variants?.some(v=>v.id===selection.variantId));
+  const candidatesInShop=sameVariantProducts.filter(x=>
     x.variants?.some(v=>v.id===selection.variantId&&v.is_enabled===true&&
       v.is_available!==false));
-  const exact=candidatesInShop.flatMap(product=>{
-    if(!exactPrintArea(product,selection.variantId,printArea))
-      return [];
+  const placementMatches=candidatesInShop.filter(product=>
+    exactPrintArea(product,selection.variantId,printArea));
+  const exact=placementMatches.flatMap(product=>{
     const v=product.variants?.find(v=>v.id===selection.variantId&&
       v.is_enabled===true&&v.is_available!==false);
     return Number.isSafeInteger(v?.cost)&&(v?.cost??0)>0
       ?[{cost:v!.cost!,shopVisible:product.visible===true}]:[];
   });
   const distinctCosts=[...new Set(exact.map(x=>x.cost))];
+  const costDiagnosis=distinctCosts.length>1?
+    "Multiple existing Printify records disagree on the exact SKU cost.":
+    sameSupplierProducts.length===0?
+    "No existing Printify shop product uses this exact blueprint and fixed U.S. supplier. The read-only catalog does not provide its manufacturing cost.":
+    sameVariantProducts.length===0?
+    "Matching shop products exist, but none has this exact size and color variant.":
+    candidatesInShop.length===0?
+    "This variant exists in a shop product but is disabled or unavailable.":
+    placementMatches.length===0?
+    "Shop product exists, but its printed position or DTG/DTF/embroidery method cannot be matched exactly.":
+    exact.length===0?
+    "Matching shop product exists, but its variant cost is missing or zero.":
+    "One consistent exact shop-product cost has been found.";
   const exactCost=distinctCosts.length===1?distinctCosts[0]:null;
   const suggestion=exactCost===null?null:modeledPrice(exactCost,shipping.cents);
   const startingEstimate=modeledPrice(item.supplierStartingCostCents,shipping.cents);
@@ -199,6 +215,10 @@ async function one(index:number,inventory:Product[],token:string){
     shippingMethod:shipping.method,shippingCents:shipping.cents,
     productionCostCents:exactCost,
     sourceMatchCount:exact.length,
+    shopSupplierProductCount:sameSupplierProducts.length,
+    shopVariantProductCount:sameVariantProducts.length,
+    shopMatchingPrintAreaCount:placementMatches.length,
+    costDiagnosis,
     requiresEmbroideryFulfillmentReview:printArea.decoration_method==="embroidery",
     status:exactCost===null?(distinctCosts.length>1?
       "HOLD_CONFLICTING_SHOP_COSTS":"HOLD_EXACT_SHOP_COST_MISSING"):
@@ -212,7 +232,7 @@ async function one(index:number,inventory:Product[],token:string){
     illustrativeStartingPriceCents:startingEstimate?.retailCents??null,
     approvedForCheckout:false,retailPriceApproved:false,
     note:exactCost===null?
-      "Only a catalog starting cost is recorded. This is NOT the exact selected SKU manufacturing cost.":
+      costDiagnosis+" The catalog starting price is NOT exact manufacturing cost.":
       printArea.decoration_method==="embroidery"?
       "Embroidery requires digitization and a supplier-specific artwork workflow before sale. Even a verified production cost does not authorize embroidery checkout.":
       "Exact shop-product cost found for one verified print position and method. Retail is only a proposal; no tax, returns or overhead included.",
