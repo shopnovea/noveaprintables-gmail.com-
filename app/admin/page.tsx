@@ -128,6 +128,14 @@ type ApparelReview = {
  status:string;note?:string;error?:string;retailPriceApproved?:boolean;
  costDiagnosis?:string;shopSupplierProductCount?:number;
  shopVariantProductCount?:number;shopMatchingPrintAreaCount?:number;
+ variantCoverage?:{
+   availableVariants:number;printableVariants:number;
+   usShippingVerifiedVariants:number;exactCostVerifiedVariants:number;
+   withinPlanningPriceVariants:number;overPlanningPriceVariants:number;
+   conflictingCostVariants:number;embroideryVariants:number;
+   examplesMissingExactCosts:Array<{variantId:number;option:string;
+     maxAllowedManufacturingCostCents:number|null}>;
+ };
 };
 export default function AdminPage() {
   const [apparelReviewBusy,setApparelReviewBusy]=useState(false);
@@ -155,10 +163,14 @@ export default function AdminPage() {
       }
       const verified=collected.filter(x=>
         x.status==="COST_VERIFIED_PRICE_PROPOSED").length;
+      const variantTotal=collected.reduce((n,x)=>n+
+        (x.variantCoverage?.usShippingVerifiedVariants??0),0);
+      const costsFound=collected.reduce((n,x)=>n+
+        (x.variantCoverage?.exactCostVerifiedVariants??0),0);
       setApparelReviewStatus(
-        "Review complete. "+verified+" exact costs found, "+
-        (15-verified)+" styles still blocked or needing review. "+
-        "No items made purchasable."
+        "Review complete. "+verified+" selected SKU costs verified; "+
+        costsFound+" of "+variantTotal+" available U.S.-shippable print options"+
+        " have exact matching shop-product costs. No items made purchasable."
       );
     }catch(error){
       setApparelReviewStatus(
@@ -184,6 +196,17 @@ export default function AdminPage() {
           money(r.maxActualManufacturingCostCents),
         "Starting catalog cost (NOT exact): "+money(r.catalogStartingCostCents),
         "Reason exact cost is missing: "+(r.costDiagnosis??"Supplier review incomplete"),
+        "All size/color cost coverage: "+
+          (r.variantCoverage?
+            (r.variantCoverage.exactCostVerifiedVariants+" / "+
+             r.variantCoverage.usShippingVerifiedVariants+
+             " shippable options have exact manufacturing costs; "+
+             r.variantCoverage.withinPlanningPriceVariants+" within planned price; "+
+             r.variantCoverage.overPlanningPriceVariants+" over planned price; "+
+             r.variantCoverage.conflictingCostVariants+" conflicting quotes."):"Not checked"),
+        ...(r.variantCoverage?.examplesMissingExactCosts??[]).map(x=>
+          "Needs exact Printify cost: SKU "+x.variantId+" "+x.option+
+          " | maximum allowed at planning price "+money(x.maxAllowedManufacturingCostCents)),
       ].join("\n"))
     ].join("\n\n");
   }
@@ -2112,6 +2135,7 @@ export default function AdminPage() {
                 <thead><tr style={{background:"#F4EAEF"}}>
                   {["Style / supplier","Exact option","Catalog start (NOT exact)",
                     "Exact production cost","U.S. shipping",
+                    "Size/color cost coverage",
                     "Planning retail (not approved)","Max allowed exact cost",
                     "Approval status"].map(h=>
                     <th key={h} scope="col" style={{padding:10,borderBottom:"1px solid #dccbd4"}}>{h}</th>)}
@@ -2135,6 +2159,24 @@ export default function AdminPage() {
                     <td style={{padding:10,borderBottom:"1px solid #eee"}}>
                       {money(row.shippingCents)}
                     </td>
+                    <td style={{padding:10,borderBottom:"1px solid #eee"}}>
+                      {row.variantCoverage?<>
+                        <strong>{row.variantCoverage.exactCostVerifiedVariants} / {row.variantCoverage.usShippingVerifiedVariants}</strong>
+                        <div style={{fontSize:11,color:"#765E65"}}>
+                          Exact cost / U.S.-shippable print options
+                        </div>
+                        <div style={{fontSize:11}}>
+                          {row.variantCoverage.withinPlanningPriceVariants} within planning price;{" "}
+                          {row.variantCoverage.overPlanningPriceVariants} above it
+                        </div>
+                        {row.variantCoverage.conflictingCostVariants>0&&
+                          <div style={{fontSize:11,color:"#912C3A"}}>
+                            {row.variantCoverage.conflictingCostVariants} conflicting cost records
+                          </div>}
+                        {row.variantCoverage.embroideryVariants>0&&
+                          <div style={{fontSize:11}}>Embroidery requires separate approval</div>}
+                      </>:"Cost coverage unavailable"}
+                    </td>
                     <td style={{padding:10,borderBottom:"1px solid #eee",fontWeight:700}}>
                       {money(row.planningRetailCents)}
                       <div style={{fontSize:11,color:"#765E65"}}>Not an approved price</div>
@@ -2155,6 +2197,10 @@ export default function AdminPage() {
               </table>
             </div>
             <p style={{fontSize:13,lineHeight:1.6}}>
+              The size/color figures count all provider options with verified
+              U.S. shipping and compare them against <strong>exact matching
+              existing Printify shop-product costs</strong>. Missing costs remain
+              unverified; nothing is inferred from catalog starting prices.
               The <strong>planning retail prices are not approved for sale</strong>.
               They use Printify's catalog starting price plus a $2 variant-cost
               allowance, verified U.S. shipping, an estimated 2.9% + 30¢ card

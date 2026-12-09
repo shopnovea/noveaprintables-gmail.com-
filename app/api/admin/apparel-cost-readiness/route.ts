@@ -153,22 +153,31 @@ async function one(index:number,inventory:Product[],token:string){
       providerId:selection.providerId,variantId:selection.variantId,
       status:"HOLD_VARIANT_OR_PRINT_AREA_NOT_VERIFIED"};
   const availableMethods=new Set((methods.data??[]).map(x=>x.attributes?.name));
-  let shipping:{method:string;cents:number}|null=null;
+  // Check all U.S. variant shipping rates for this fixed provider; economy
+  // is preferred over standard. Use the highest matching U.S. zone rate.
+  const variantShipping=new Map<number,{method:string;cents:number}>();
   for(const method of ["economy","standard"] as const){
     if(!availableMethods.has(method))continue;
-    const response=await read<Rates>("/v2"+base+"/shipping/"+method+".json",token);
-    const rates=(response.data??[]).flatMap(row=>{
+    // An optional shipping method failing must not invalidate a verified
+    // economy quote for the same variant.
+    let response:Rates;
+    try{
+      response=await read<Rates>("/v2"+base+"/shipping/"+method+".json",token);
+    }catch{continue;}
+    const rates=new Map<number,number>();
+    for(const row of response.data??[]){
       const a=row.attributes,c=a?.shippingCost?.firstItem;
-      if(a?.country?.code!=="US"||a.variantId!==selection.variantId||
+      if(a?.country?.code!=="US"||!Number.isSafeInteger(a.variantId)||
          a.shippingType!==method||c?.currency!=="USD"||
-         !Number.isSafeInteger(c.amount)||(c.amount??-1)<0)return [];
-      return [c.amount!];
-    });
-    if(rates.length){
-      shipping={method,cents:Math.max(...rates)};
-      break;
+         !Number.isSafeInteger(c.amount)||(c.amount??-1)<0)continue;
+      rates.set(a.variantId!,Math.max(rates.get(a.variantId!)??0,c.amount!));
+    }
+    for(const [variantId,cents] of rates){
+      if(!variantShipping.has(variantId))
+        variantShipping.set(variantId,{method,cents});
     }
   }
+  const shipping=variantShipping.get(selection.variantId)??null;
   if(!shipping)return {index,title:item.title,providerId:selection.providerId,
     variantId:selection.variantId,status:"HOLD_SHIPPING_NOT_VERIFIED"};
 
@@ -214,6 +223,57 @@ async function one(index:number,inventory:Product[],token:string){
   const maxActualManufacturingCostCents=planning
     ?planning.retailCents-shipping.cents-planning.estimatedCardFeeCents-500
     :null;
+
+  // COVERAGE REPORT ONLY. No variant is activated or considered priced from
+  // its catalog starting price. Costs must match blueprint, fixed supplier,
+  // exact variant, active shop option, print position AND decoration method.
+  // This makes the other sizes/colors visible to the owner without claiming
+  // that their manufacture costs have been verified.
+  const coverage={
+    availableVariants:0,printableVariants:0,usShippingVerifiedVariants:0,
+    exactCostVerifiedVariants:0,withinPlanningPriceVariants:0,
+    overPlanningPriceVariants:0,conflictingCostVariants:0,
+    embroideryVariants:0,
+    examplesMissingExactCosts:[] as Array<{variantId:number;option:string;maxAllowedManufacturingCostCents:number|null}>
+  };
+  for(const v of variants){
+    if(!Number.isSafeInteger(v.id)||v.is_available===false)continue;
+    coverage.availableVariants++;
+    const area=chosenPrintArea(v);
+    if(!area)continue;
+    coverage.printableVariants++;
+    if(area.decoration_method==="embroidery")coverage.embroideryVariants++;
+    const variantRate=variantShipping.get(v.id!);
+    if(!variantRate)continue;
+    coverage.usShippingVerifiedVariants++;
+    const found=sameSupplierProducts.flatMap(product=>{
+      if(!product.variants?.some(x=>x.id===v.id&&
+        x.is_enabled===true&&x.is_available!==false)||
+        !exactPrintArea(product,v.id!,area))return [];
+      const values=product.variants.filter(x=>x.id===v.id&&
+        x.is_enabled===true&&x.is_available!==false&&
+        Number.isSafeInteger(x.cost)&&(x.cost??0)>0);
+      return values.map(x=>x.cost!);
+    });
+    const costs=[...new Set(found)];
+    if(costs.length>1){coverage.conflictingCostVariants++;continue;}
+    if(costs.length===1){
+      coverage.exactCostVerifiedVariants++;
+      if(planning){
+        const cap=planning.retailCents-variantRate.cents-
+          (Math.ceil(planning.retailCents*.029)+30)-500;
+        if(costs[0]<=cap)coverage.withinPlanningPriceVariants++;
+        else coverage.overPlanningPriceVariants++;
+      }
+    }else if(coverage.examplesMissingExactCosts.length<5){
+      const cap=planning?planning.retailCents-variantRate.cents-
+        (Math.ceil(planning.retailCents*.029)+30)-500:null;
+      coverage.examplesMissingExactCosts.push({
+        variantId:v.id!,option:v.title??"Supplier option",
+        maxAllowedManufacturingCostCents:cap
+      });
+    }
+  }
   return {
     index,title:item.title,brand:item.brand,blueprintId:item.blueprintId,
     providerId:selection.providerId,providerName:provider.title??"Print provider",
@@ -242,6 +302,7 @@ async function one(index:number,inventory:Product[],token:string){
     planningRetailCents:planning?.retailCents??null,
     maxActualManufacturingCostCents,
     planningAllowanceAboveCatalogStartCents:200,
+    variantCoverage:coverage,
     pricingBasis:"UNVERIFIED CATALOG STARTING COST + fixed U.S. shipping. NOT A SUPPLIER QUOTE.",
     approvedForCheckout:false,retailPriceApproved:false,
     note:exactCost===null?
@@ -276,7 +337,7 @@ export async function GET(request:Request){
       noNewPrintifyProducts:true,noManufacturing:true,
       noPayments:true,noRetailApproval:true,
       priceMethod:"Lowest .99 price covering exact cost, highest matching U.S. economy/standard shipping, 2.9% + $0.30 estimated card fee and at least $5 modeled contribution.",
-      warning:"Catalog STARTING costs do not verify exact manufacturing costs. Planning retail includes $2 cost allowance, $5 modeled contribution and estimated card fees, but MUST NOT be approved unless exact production costs for each sellable variant and print placement are verified. Tax, refunds, discounts and overhead are excluded.",
+      warning:"Variant coverage is a read-only inventory audit, NOT approval. A valid cost requires an existing shop product matching the exact provider, variant, print area and decoration method. Catalog STARTING costs do not verify manufacturing costs. Planning retail includes a $2 cost allowance and $5 modeled contribution. Tax, refunds, discounts and overhead are excluded.",
     },{headers});
   }catch(error){
     return NextResponse.json({error:error instanceof Error?
