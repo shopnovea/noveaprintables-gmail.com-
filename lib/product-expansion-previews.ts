@@ -36,7 +36,7 @@ export const PRODUCT_EXPANSION_PREVIEWS:ReadonlyArray<ProductExpansionPreview>=[
     "title": "Jigsaw Puzzle with Tin",
     "blueprintId": 532,
     "brand": "Generic brand",
-    "description": "Personalized jigsaw stored in a reusable metal tin.",
+    "description": "Personalized jigsaw in a reusable metal tin, with six supplier sizes: 30, 110, 252, 500, 1,000 or 2,000 pieces. Each size needs exact NOVÉA pricing and shipping approval before checkout.",
     "images": [
       "https://images.printify.com/api/catalog/66d5d1b1d29a827904090a54?s=520",
       "https://images.printify.com/api/catalog/66d5d1b0d29a827904090a53?s=520"

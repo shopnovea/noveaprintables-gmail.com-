@@ -3,6 +3,7 @@
 import {useState} from "react";
 import Link from "next/link";
 import {supabase} from "../../../lib/supabase";
+import OptionCoverageReview from "./OptionCoverageReview";
 
 type ActivationRow={title:string;status:string;reason?:string;variantId?:number;
  firstVariant?:number;allVariants?:number};
@@ -281,6 +282,7 @@ export default function ActivateReadyPage(){
        {lines.join("\n")}
      </pre>
    </section>}
+   <OptionCoverageReview/>
    <p style={{fontSize:13,color:"#66565D",marginTop:22}}>
      Owner sign-in is required. Already-active records are safely reused;
      duplicate products, changed prices, unverifiable U.S. shipping,
