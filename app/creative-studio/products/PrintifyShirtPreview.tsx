@@ -158,7 +158,7 @@ export default function PrintifyShirtPreview({
       padding:5,overflow:"hidden",
     }}>
       {visiblePhoto&&photoFailed!==visiblePhoto
-        ?<img key={name+":"+String(variantId)+":"+visiblePhoto}
+        ?<img key={name+":"+String(variantId)+":"+(currentPreview?"tinted:"+color:"original")}
           src={visiblePhoto}
           alt={currentPreview
             ?name+" in a simulated "+color+" shirt color based on a genuine Printify photo"
