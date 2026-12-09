@@ -141,10 +141,10 @@ export default function GalleryPage() {
     <main className="studio-gallery">
       <nav className="gallery-navigation" aria-label="Back navigation">
         <Link href="/creative-studio" className="back-link">
-          ← Back to Creative Studio
+          Creative Studio
         </Link>
         <Link href="/" className="back-link">
-          ← Back to Shop
+          Home
         </Link>
       </nav>
 
