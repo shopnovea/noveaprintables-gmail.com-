@@ -56,7 +56,11 @@ export default function CreativeStudioPage() {
     <main className="novea-studio">
       <div className="studio-wrap">
         <nav className="studio-topbar" aria-label="Creative Studio navigation">
-          <Link className="studio-back" href="/">← Back to NOVÉA</Link>
+          <nav aria-label="Breadcrumb" style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",color:"#69565e",fontSize:14,fontWeight:650}}>
+            <Link className="studio-back" href="/">Home</Link>
+            <span aria-hidden="true">›</span>
+            <span aria-current="page" style={{color:"#49333b",fontWeight:800}}>Creative Studio</span>
+          </nav>
           <Link className="studio-saved" href="/my-designs">My Designs</Link>
         </nav>
 
@@ -79,7 +83,7 @@ export default function CreativeStudioPage() {
             <p className="studio-smallprint">
               Creating, coloring, and uploading are free. The prices shown in our product shop
               are for finished personalized items, not design fees. You pay only if you order.
-              Sign in to save editable designs.
+              Sign in to save editable designs. FREE U.S. SHIPPING is included with eligible personalized products.
             </p>
           </div>
 
@@ -89,7 +93,7 @@ export default function CreativeStudioPage() {
               Your art belongs on so much more.
             </h2>
             <p style={{fontSize:16,lineHeight:1.6,textAlign:"center",color:"#604F55",margin:"0 auto 22px",maxWidth:460}}>
-              Explore our full collection of personalized gifts, with styles and options to choose from in every category.
+              Shop our verified personalized products and explore additional styles under supplier review, including baby and kids' clothing.
             </p>
             <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10}}>
               {giftCategories.map((category) => (
@@ -104,7 +108,7 @@ export default function CreativeStudioPage() {
               Browse All Personalized Products →
             </Link>
             <p className="studio-showcase-note" style={{fontSize:13,lineHeight:1.5}}>
-              See the complete selection and available options in our product catalog.
+              Supplier style previews are not available to order until U.S. shipping, options, and prices are confirmed.
             </p>
           </div>
         </section>
