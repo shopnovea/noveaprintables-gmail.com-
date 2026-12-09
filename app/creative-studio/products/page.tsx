@@ -1461,45 +1461,20 @@ const compactProductOptions:Record<string,string[]> = {
     '2" × 3.5" / 1 pc','3" × 4" / 1 pc','4" × 6" / 1 pc',
   ],
 };
+/**
+ * Show ALL actual approved product SKU options. Never silently truncate to
+ * the first three sizes, garment colors, quantities or ornament shapes.
+ * Underlying p.options and variantIds stay in their original supplier order,
+ * because the index relationship is needed to identify exact sale SKUs.
+ * Visibility of an option does NOT mean checkout is authorized.
+ */
 function compactOptions(p:Product):string[] {
-  if(p.category==="T-Shirts"){
-    const colors=compactShirtColors[p.title]??["Black","White","Navy"];
-    // Only genuine existing SKU choices; never manufacture larger sizes.
-    // Do not cap shirt sizes at XL: use every supplier-listed size, including
-    // 2XL, 3XL, 4XL and 5XL wherever that exact shirt supports them.
-    const shown=p.options.filter(option=>{
-      const [,color]=option.split(" / ");
-      return colors.includes(color);
-    });
-    return shown.length?shown:p.options.slice(0,4);
-  }
-  // Never collapse genuine puzzle size choices to the first three.
-  if(p.category==="Puzzles")return [...p.options]
-    .sort((a,b)=>compareProductOptions(p,a,b));
-  const preferred=compactProductOptions[p.title];
-  if(preferred){
-    const selected=preferred.filter(option=>p.options.includes(option));
-    if(selected.length)return selected;
-  }
-  return p.options.length<=3?p.options:
-    [...p.options].sort((a,b)=>compareProductOptions(p,a,b)).slice(0,3);
+  return [...p.options].sort((a,b)=>compareProductOptions(p,a,b));
 }
-function compactSpecialtyOptions<T extends {option:string;variantId:number}>(title:string,rows:T[]):T[] {
-  if(title==="Engraved Leatherette Ornament"){
-    const selected=["Round","Oval","Tree"].flatMap(shape=>{
-      const option=rows.find(r=>r.option.startsWith(shape+" / ")&&/Black/i.test(r.option))
-        ??rows.find(r=>r.option.startsWith(shape+" / "));
-      return option?[option]:[];
-    });
-    if(selected.length)return selected;
-  }
-  if(title==="Double-Sided Metal Ornaments"){
-    const main=rows.filter(r=>!r.option.includes("White Gift Packaging")).slice(0,3);
-    const gift=rows.find(r=>r.option.includes("White Gift Packaging"));
-    return [...main,...(gift?[gift]:[])];
-  }
-  if(title==="Ceramic Ornament, 4 Shapes"||title==="Two-Sided Ceramic Ornament")return rows.slice(0,4);
-  return rows.slice(0,3);
+function compactSpecialtyOptions<T extends {option:string;variantId:number}>(
+  _title:string,rows:T[]
+):T[] {
+  return [...rows].sort((a,b)=>optionCollator.compare(a.option,b.option));
 }
 function VariantSelectors({product:p,option,onChange}:{product:Product;option:string;onChange:(v:string)=>void}) {
  const fields=optionFields(p,option);
@@ -1814,6 +1789,14 @@ const TIN_PUZZLE_SIZE_OPTIONS=[
 ] as const;
 const wrappingCatalogOptions:Record<string,string[]> = {
   "Gift Wrap Papers": [
+    // Actual Printify product sizes (blueprint 1100). Only 30-inch options
+    // currently have NOVÉA-approved exact variant IDs in the sale allowlist.
+    "29 × 20 inches / Matte",
+    "29 × 20 inches / Satin",
+    "29 × 72 inches / Matte",
+    "29 × 72 inches / Satin",
+    "29 × 144 inches / Matte",
+    "29 × 144 inches / Satin",
     "30 × 20 inches / Matte",
     "30 × 20 inches / Satin",
     "30 × 72 inches / Matte",
@@ -1870,6 +1853,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   const choices=[...baseChoices,...babyOptions.filter(v=>
     !baseChoices.some(x=>x.variantId===v.variantId)).map(v=>({...v,title:p.title}))];
   const [rejectedVariants,setRejectedVariants]=useState<number[]>([]);
+  const isGiftWrapPapers=p.title==="Gift Wrap Papers";
   const isTinPuzzle=p.title==="Jigsaw Puzzle with Tin";
   // Printify lists SIX tin-puzzle sizes. Only the one separately approved
   // exact SKU can enter the editor/checkout; the other five remain browse-only.
@@ -1883,6 +1867,13 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   const selectedOption=selectedOptionName||supplierOptions[0]||"";
   const approvedChoice=choices.find(v=>v.option===selectedOption);
   const selected=approvedChoice?.variantId??0;
+  // An unverified 29-inch option must never carry a stale price, active
+  // Customize button or approved SKU from the previously selected size.
+  const giftWrapParts=selectedOption.split(" / ");
+  const giftWrapSizes=Array.from(new Set(
+    (wrappingCatalogOptions["Gift Wrap Papers"]??[])
+      .map(option=>option.split(" / ")[0])));
+  const giftWrapPapers=["Matte","Satin"] as const;
   const selectedBaby=babyStyle;
   const currentBaby=parseBabyKidsSizeColor(selectedOption);
   const babySizes=Array.from(new Set(babyOptions.map(v=>v.size)))
@@ -1906,6 +1897,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   const [price,setPrice]=useState<number|null>(null);
   const [available,setAvailable]=useState(false);
   const [checking,setChecking]=useState(true);
+  const liveOrderable=Boolean(approvedChoice&&selected>0&&available);
   const realSupplierMatch=photoForSelectedProduct(
     p.title,selectedOption,images,supplierOptions);
   const photo=photoIndex!==null&&images[photoIndex]?images[photoIndex]:
@@ -1927,15 +1919,11 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
            Number.isSafeInteger(v.itemPriceCents)&&v.itemPriceCents>0){
           verifiedCatalogPrices.set(selected,v.itemPriceCents);
           setPrice(v.itemPriceCents);setAvailable(true);
-        } else if(!babyStyle&&selected!==choices[0]?.variantId&&choices[0]){
-          setRejectedVariants(old=>old.includes(selected)?old:[...old,selected]);
-          setSelectedOptionName(choices[0].option);
         }
+        // Do not erase a real supplier option or reset the selected
+        // size/finish just because checkout is temporarily unavailable.
       }).catch(()=>{
-        if(active&&!babyStyle&&selected!==choices[0]?.variantId&&choices[0]){
-          setRejectedVariants(old=>old.includes(selected)?old:[...old,selected]);
-          setSelectedOptionName(choices[0].option);
-        }
+        // Keep the selected option visible and clearly not orderable.
       }).finally(()=>{if(active)setChecking(false)});
     return()=>{active=false};
   },[selected]);
@@ -2002,7 +1990,45 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
     </div>}
     {babyStyle&&babyLoadError&&<p role="status" style={{fontSize:12,
       color:"#775464"}}>{babyLoadError}</p>}
-    {!babyStyle&&supplierOptions.length>1&&<label style={{display:"block",fontSize:14,fontWeight:600}}>
+    {isGiftWrapPapers&&<div style={{
+      display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(135px,1fr))",
+      gap:10,margin:"4px 0 10px"}}>
+      <label style={{display:"block",fontSize:14,fontWeight:600}}>
+        Size
+        <select aria-label="Gift Wrap Papers size"
+          value={giftWrapParts[0]??giftWrapSizes[0]??""}
+          onChange={e=>{
+            setSelectedOptionName(e.target.value+" / "+
+              (giftWrapParts[1]??"Matte"));
+            setPhotoIndex(null);setPhotoFailed(false);
+          }}
+          style={{display:"block",width:"100%",padding:10,marginTop:5,
+            border:"1px solid #cbbcc3",borderRadius:8,background:"#fff",color:"#333"}}>
+          {giftWrapSizes.map(size=><option key={size} value={size}>{size}</option>)}
+        </select>
+      </label>
+      <label style={{display:"block",fontSize:14,fontWeight:600}}>
+        Paper finish
+        <select aria-label="Gift Wrap Papers paper finish"
+          value={giftWrapParts[1]??"Matte"}
+          onChange={e=>{
+            setSelectedOptionName((giftWrapParts[0]??giftWrapSizes[0])+
+              " / "+e.target.value);
+            setPhotoIndex(null);setPhotoFailed(false);
+          }}
+          style={{display:"block",width:"100%",padding:10,marginTop:5,
+            border:"1px solid #cbbcc3",borderRadius:8,background:"#fff",color:"#333"}}>
+          {giftWrapPapers.map(paper=><option key={paper} value={paper}>{paper}</option>)}
+        </select>
+      </label>
+    </div>}
+    {isGiftWrapPapers&&!approvedChoice&&<p role="status" style={{
+      fontSize:13,color:"#652C46",fontWeight:700,margin:"4px 0 8px"}}>
+      This size and paper finish are shown in Printify's catalog, but
+      the exact NOVÉA manufacturing cost, U.S. supplier, shipping and
+      retail price are still pending. Ordering is unavailable.
+    </p>}
+    {!babyStyle&&!isGiftWrapPapers&&supplierOptions.length>1&&<label style={{display:"block",fontSize:14,fontWeight:600}}>
       {isTinPuzzle?"Choose puzzle size":"Choose size and finish"}
       <select aria-label={isTinPuzzle?"Jigsaw Puzzle with Tin size":"Size and finish for "+p.title}
         value={selectedOption} onChange={e=>{
@@ -2044,28 +2070,29 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
     {NEXT_SCREEN_11_CANDIDATES.some(v=>v.variantId===selected&&v.printPositions.length>1)&&<p style={{fontSize:12,color:"#604f55",margin:"6px 0"}}>Your approved artwork prints on both sides of this bag.</p>}
     <div className="novea-specialty-bottom">
       <p className="novea-specialty-price" aria-live="polite">
-        {isTinPuzzle&&!approvedChoice?"Price pending verification":
-          available&&price!==null?priceLabel(price):
+        {(isTinPuzzle||isGiftWrapPapers)&&!approvedChoice?"Price pending verification":
+          liveOrderable&&price!==null?priceLabel(price):
           checking?"Checking current price…":"Price not currently available"}
       </p>
-      {available&&price!==null&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
-      {available
+      {liveOrderable&&price!==null&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
+      {liveOrderable
         ?<p className="novea-specialty-status novea-free-shipping-text">FREE U.S. SHIPPING</p>
         :<p className="novea-specialty-status">
-          {isTinPuzzle&&!approvedChoice
-            ?"Ordering unavailable for this size until its price is verified."
+          {(isTinPuzzle||isGiftWrapPapers)&&!approvedChoice
+            ?"Ordering unavailable until this size/finish has a verified price."
             :"Verifying this option with the U.S. supplier…"}
         </p>}
-      {isTinPuzzle&&!approvedChoice
+      {(isTinPuzzle||isGiftWrapPapers)&&!approvedChoice
         ?<p style={{fontSize:12,color:"#604f55",margin:"4px 0"}}>
-          Select the 252-piece option to customize a currently approved
-          puzzle, or choose another size to review its dimensions.
+          {isTinPuzzle
+            ?"Select the 252-piece size to customize a currently approved puzzle."
+            :"Select a 30-inch size for NOVÉA's currently configured gift-wrap options. The 29-inch choices await approval."}
         </p>
-        :<Link className={available?"novea-specialty-contact":"novea-specialty-design"}
-          href={available?"/creative-studio/products/editor?variant="+selected+
+        :<Link className={liveOrderable?"novea-specialty-contact":"novea-specialty-design"}
+          href={liveOrderable?"/creative-studio/products/editor?variant="+selected+
                       (selectedBaby?"&babyStyle="+selectedBaby.style:""):
                "/creative-studio/editor"}>
-          {available?"Customize for Free":"Create & Save Your Artwork"}
+          {liveOrderable?"Customize for Free":"Create & Save Your Artwork"}
         </Link>}
     </div>
   </article>;
