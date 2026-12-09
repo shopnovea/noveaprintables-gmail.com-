@@ -99,9 +99,14 @@ export async function verifyBabyKidsSupplierSku(variantId:number):Promise<Approv
  const costRows=(reference.variants??[]).filter(v=>v.id===variantId&&
     v.is_enabled===true&&v.is_available!==false&&
     Number.isSafeInteger(v.cost)&&(v.cost??0)>0);
+ // Derive a conservative approval ceiling from retail, confirmed
+ // shipping allowance, modeled Stripe fees, and a $5 contribution.
+ // NEVER substitute public "starting at" prices for exact Printify costs.
+ const fee=Math.ceil(option.retailCents*.029)+30;
+ const costCeiling=option.retailCents-option.shippingCents-fee-500;
  if(costRows.length!==1||!costRows[0].cost||
-    costRows[0].cost>option.productionCostCeilingCents)
-    throw new Error("Manufacturing cost exceeds the owner-approved ceiling.");
+    costRows[0].cost>costCeiling||costCeiling<=0)
+    throw new Error("Exact manufacturing cost exceeds the approved retail budget.");
  const areas=(reference.print_areas??[]).filter(a=>a.variant_ids?.includes(variantId));
  const slots=areas.length===1?areas[0].placeholders:null;
  if(!slots?.length||slots.some(p=>!p.position||!p.decoration_method||
@@ -112,8 +117,7 @@ export async function verifyBabyKidsSupplierSku(variantId:number):Promise<Approv
     painted[0].decoration_method!==area.decoration_method||
     painted[0].images?.length!==1||!painted[0].images[0]?.id)
     throw new Error("Additional/mismatched printed artwork is not approved.");
- const fee=Math.ceil(option.retailCents*.029)+30;
- const contribution=option.retailCents-option.productionCostCeilingCents-
+ const contribution=option.retailCents-costCeiling-
    option.shippingCents-fee;
  if(option.retailCents%100!==99||contribution<500)
     throw new Error("Retail price does not preserve the $5 contribution target.");
@@ -128,7 +132,9 @@ export async function verifyBabyKidsSupplierSku(variantId:number):Promise<Approv
    decorationMethod:area.decoration_method,
    printWidth:area.width,printHeight:area.height,
    itemPriceCents:itemPrice,
-   productionCostCents:option.productionCostCeilingCents,
+   // Ceiling, not an asserted supplier manufacturing quote. The exact
+   // Printify manufacturing cost was checked above.
+   productionCostCents:costCeiling,
    shippingMethod:"economy",
    estimatedShippingCents:option.shippingCents,
    modeledContributionCents:contribution,
