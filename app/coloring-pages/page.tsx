@@ -587,14 +587,14 @@ export default function ColoringPages() {
           <h2>Choose a collection</h2>
           <div className="collection-grid">
             {[
-              { id: "ocean", label: "Ocean Friends", color: "#A0BBD3", count: pictures.length },
-              { id: "farm", label: "Farm Friends", color: "#DDA078", count: farmPictures.length },
-              { id: "woodland", label: "Woodland Friends", color: "#83A69A", count: woodlandPictures.length },
-              { id: "christmas", label: "Christmas", color: "#83A69A", count: christmasPictures.length },
-              { id: "thanksgiving", label: "Thanksgiving", color: "#E4AD88", count: thanksgivingPictures.length },
-              { id: "cozy", label: "Cozy Little Moments", color: "#EDBC91", count: cozyPictures.length },
-              { id: "flowers", label: "Flowers & Butterflies", color: "#ADD4C6", count: flowersPictures.length },
               { id: "all", label: "All Collections", color: "#D6B894", count: allPictures.length },
+              { id: "christmas", label: "Christmas", color: "#83A69A", count: christmasPictures.length },
+              { id: "cozy", label: "Cozy Little Moments", color: "#EDBC91", count: cozyPictures.length },
+              { id: "farm", label: "Farm Friends", color: "#DDA078", count: farmPictures.length },
+              { id: "flowers", label: "Flowers & Butterflies", color: "#ADD4C6", count: flowersPictures.length },
+              { id: "ocean", label: "Ocean Friends", color: "#A0BBD3", count: pictures.length },
+              { id: "thanksgiving", label: "Thanksgiving", color: "#E4AD88", count: thanksgivingPictures.length },
+              { id: "woodland", label: "Woodland Friends", color: "#83A69A", count: woodlandPictures.length },
             ].map(item => <button key={item.id} type="button" disabled={loading} style={{ background: item.color }} onClick={() => { setCollection(item.id as Collection); setChooser(false); setError(""); }}><strong>{item.label}</strong><span>{item.count} pages</span></button>)}
           </div>
         </section>
@@ -624,8 +624,8 @@ export default function ColoringPages() {
       {collection === "holiday" || collection === "animals" ? (
         <section aria-label={collection === "animals" ? "Choose an animal collection" : "Choose a holiday"} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: "22px", maxWidth: "850px", margin: "35px auto" }}>
           {(collection === "animals" ? [
-            { id: "ocean", title: "Ocean Friends", emoji: "🐢", count: pictures.length, color: "#EADBC8" },
             { id: "farm", title: "Farm Friends", emoji: "🐮", count: farmPictures.length, color: "#F5EDE3" },
+            { id: "ocean", title: "Ocean Friends", emoji: "🐢", count: pictures.length, color: "#EADBC8" },
             { id: "woodland", title: "Woodland Friends", emoji: "🦌", count: woodlandPictures.length, color: "#F5EDE3" },
           ] : [
             { id: "christmas", title: "Christmas", emoji: "🎄", count: christmasPictures.length, color: "#EADBC8" },
