@@ -286,7 +286,7 @@ export default function PreparePrivateApparelCosts(){
           <div>Supplier cost observed (NOT approved):
           {" "}{money(v.observedCostNotApprovedCents)}</div>}
         {v.diagnostic&&v.proposedRetailCents===null&&
-          <div>Reason: {v.diagnostic}</div>
+          <div>Reason: {v.diagnostic}</div>}
       </div>)}
     </article>)}
    </div>}
