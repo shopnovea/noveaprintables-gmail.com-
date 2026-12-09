@@ -142,7 +142,27 @@ nav[aria-label="Breadcrumb"] [aria-current="page"] {
   color: #652C46 !important;
   border: 1px solid #BDA8B0;
 }
-.header nav a.account-nav-link:hover { background: #F7EDF1 !important; }`}</style>
+.header nav a.account-nav-link:hover { background: #F7EDF1 !important; }
+          /* The pages previously used mismatched filled "Back to" buttons.
+             Give all section-return controls the same plain link treatment. */
+          .shop-back button,
+          .shop-back a,
+          .novea-studio a.studio-back,
+          nav[aria-label="Breadcrumb"] a {
+            background: transparent !important;
+            color: #652C46 !important;
+            text-decoration: underline !important;
+            text-underline-offset: 5px !important;
+            box-shadow: none !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            font-weight: 700 !important;
+          }
+          .shop-back button,
+          .shop-back a {
+            min-height: 40px;
+            padding: 8px 4px !important;
+          }`}</style>
         <BackToTop />
         <SafeAnalytics />
       </body>
