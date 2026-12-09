@@ -1,0 +1,233 @@
+import {NextResponse} from "next/server";
+import {createClient} from "@supabase/supabase-js";
+import {SELECTED_NEW_ARRIVALS} from "../../../../lib/selected-new-arrivals";
+import {getPrintifyConfig} from "../../../../lib/printify";
+
+export const runtime="nodejs";
+export const dynamic="force-dynamic";
+export const maxDuration=60;
+const headers={"Cache-Control":"private, no-store"};
+
+/**
+ * OWNER-ONLY, READ-ONLY report. It CANNOT create hidden templates, upload
+ * artwork, alter Printify listings, enable Stripe checkout, or send orders.
+ * Only an already-created shop product for the EXACT blueprint, named US
+ * supplier, variant, and front-only print layout may supply a manufacturing
+ * cost. "Starting at" catalog prices are never treated as actual costs.
+ *
+ * These exact candidates came from the live fixed-US-provider supplier audit.
+ * All properties are independently checked again on each report request.
+ */
+const candidates=[
+  {providerId:29,variantId:61430},
+  {providerId:39,variantId:116728},
+  {providerId:217,variantId:137373},
+  {providerId:29,variantId:149268},
+  {providerId:74,variantId:164633},
+  {providerId:217,variantId:116116},
+  {providerId:39,variantId:120770},
+  {providerId:217,variantId:87628},
+  {providerId:39,variantId:71720},
+  {providerId:39,variantId:72090},
+  {providerId:39,variantId:70800},
+  {providerId:39,variantId:71425},
+  {providerId:217,variantId:113755},
+  {providerId:39,variantId:114220},
+  {providerId:39,variantId:113027},
+] as const;
+const rows=SELECTED_NEW_ARRIVALS.filter(x=>x.category==="Baby & Kids");
+const REQUEST_LIMIT=3;
+
+type Product={
+  id?:string;visible?:boolean;blueprint_id?:number;print_provider_id?:number;
+  variants?:Array<{id?:number;cost?:number;is_enabled?:boolean;is_available?:boolean}>;
+  print_areas?:Array<{variant_ids?:number[];placeholders?:Array<{position?:string;
+    decoration_method?:string;images?:Array<{id?:string}>}>}>;
+};
+type Page={data?:Product[];last_page?:number};
+type Provider={id?:number;title?:string;country?:string;location?:{country?:string}};
+type Variant={id?:number;title?:string;is_available?:boolean;
+  placeholders?:Array<{position?:string;decoration_method?:string;
+    width?:number;height?:number}>};
+type Variants=Variant[]|{variants?:Variant[]};
+type Methods={data?:Array<{attributes?:{name?:string}}>} ;
+type Rates={data?:Array<{attributes?:{shippingType?:string;variantId?:number;
+  country?:{code?:string};shippingCost?:{firstItem?:{amount?:number;currency?:string}}}}>} ;
+
+async function authorize(req:Request){
+  const bearer=req.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const email=process.env.KEEPSAKE_OWNER_EMAIL?.trim().toLowerCase();
+  if(!bearer||!url||!key||!email)return false;
+  const auth=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:{user},error}=await auth.auth.getUser(bearer);
+  return !error&&!!user?.email_confirmed_at&&
+    user.email?.trim().toLowerCase()===email;
+}
+async function read<T>(path:string,token:string):Promise<T>{
+  if(!/^\/v[12]\/(?:catalog\/|shops\/\d+\/products\.json\?)/.test(path)||
+    path.includes(".."))throw new Error("Unsupported read-only supplier API path.");
+  const response=await fetch("https://api.printify.com"+path,{
+    method:"GET",headers:{Authorization:"Bearer "+token,Accept:"application/json"},
+    cache:"no-store",signal:AbortSignal.timeout(14000),
+  });
+  if(!response.ok)throw new Error("Printify read failed (HTTP "+response.status+").");
+  return response.json() as Promise<T>;
+}
+function modeledPrice(cost:number,ship:number){
+  if(!Number.isSafeInteger(cost)||cost<=0||!Number.isSafeInteger(ship)||
+    ship<0)return null;
+  // One unit, approximate Stripe domestic card fee 2.9% + 30 cents;
+  // $5 modeled contribution after product, shipping and processing.
+  for(let dollars=1;dollars<=150;dollars++){
+    const retail=dollars*100-1;
+    const fee=Math.ceil(retail*.029)+30;
+    const contribution=retail-cost-ship-fee;
+    if(contribution>=500)return {retailCents:retail,
+      modeledContributionCents:contribution,estimatedCardFeeCents:fee};
+  }
+  return null;
+}
+async function existingInventory(shopId:string,token:string){
+  const inventory:Product[]=[];
+  for(let page=1;page<=20;page++){
+    const result=await read<Page>(
+      "/v1/shops/"+shopId+"/products.json?page="+page+"&limit=50",token);
+    if(!Array.isArray(result.data)||!Number.isSafeInteger(result.last_page)||
+       result.last_page!<1)throw new Error("Incomplete Printify shop inventory.");
+    inventory.push(...result.data);
+    if(page>=result.last_page!)return inventory;
+  }
+  throw new Error("Shop inventory exceeds safe read-only review limit.");
+}
+function exactFrontOnly(product:Product,variantId:number,method:string){
+  if(!Array.isArray(product.print_areas)||!product.print_areas.length)return false;
+  const applied=product.print_areas.filter(a=>a.variant_ids?.includes(variantId));
+  if(applied.length!==1)return false;
+  const placeholders=applied[0].placeholders;
+  if(!Array.isArray(placeholders)||placeholders.length!==1||
+     placeholders[0].position!=="front"||
+     !Array.isArray(placeholders[0].images)||!placeholders[0].images?.length)
+     return false;
+  const art=placeholders[0];
+  // Method is often absent in older created products. In that case the cost
+  // record is not a reliable exact match for DTG vs DTF/embroidery.
+  return !!art.decoration_method && art.decoration_method===method;
+}
+async function one(index:number,inventory:Product[],token:string){
+  const item=rows[index],selection=candidates[index];
+  if(!item||!selection||!item.blueprintId)throw Error("Invalid selected apparel item.");
+  const base="/catalog/blueprints/"+item.blueprintId+"/print_providers/"+selection.providerId;
+  const [provider,variantsResponse,methods]=await Promise.all([
+    read<Provider>("/v1/catalog/print_providers/"+selection.providerId+".json",token),
+    read<Variants>("/v1"+base+"/variants.json",token),
+    read<Methods>("/v2"+base+"/shipping.json",token),
+  ]);
+  if(provider.id!==selection.providerId||
+    (provider.location?.country??provider.country)!=="US")
+    return {index,title:item.title,blueprintId:item.blueprintId,
+      status:"HOLD_PROVIDER_NOT_US",providerId:selection.providerId};
+  const variants=Array.isArray(variantsResponse)?variantsResponse:variantsResponse.variants??[];
+  const matching=variants.filter(x=>x.id===selection.variantId&&x.is_available!==false);
+  const printArea=matching[0]?.placeholders?.find(p=>p.position==="front"&&
+    Number.isSafeInteger(p.width)&&Number.isSafeInteger(p.height)&&
+    (p.width??0)>=100&&(p.height??0)>=100);
+  if(matching.length!==1||!printArea)
+    return {index,title:item.title,blueprintId:item.blueprintId,
+      providerId:selection.providerId,variantId:selection.variantId,
+      status:"HOLD_VARIANT_OR_PRINT_AREA_NOT_VERIFIED"};
+  const availableMethods=new Set((methods.data??[]).map(x=>x.attributes?.name));
+  let shipping:{method:string;cents:number}|null=null;
+  for(const method of ["economy","standard"] as const){
+    if(!availableMethods.has(method))continue;
+    const response=await read<Rates>("/v2"+base+"/shipping/"+method+".json",token);
+    const rates=(response.data??[]).flatMap(row=>{
+      const a=row.attributes,c=a?.shippingCost?.firstItem;
+      if(a?.country?.code!=="US"||a.variantId!==selection.variantId||
+         a.shippingType!==method||c?.currency!=="USD"||
+         !Number.isSafeInteger(c.amount)||(c.amount??-1)<0)return [];
+      return [c.amount!];
+    });
+    if(rates.length){
+      shipping={method,cents:Math.max(...rates)};
+      break;
+    }
+  }
+  if(!shipping)return {index,title:item.title,providerId:selection.providerId,
+    variantId:selection.variantId,status:"HOLD_SHIPPING_NOT_VERIFIED"};
+
+  const candidatesInShop=inventory.filter(x=>
+    x.blueprint_id===item.blueprintId&&
+    x.print_provider_id===selection.providerId&&
+    x.variants?.some(v=>v.id===selection.variantId&&v.is_enabled===true&&
+      v.is_available!==false));
+  const exact=candidatesInShop.flatMap(product=>{
+    if(!exactFrontOnly(product,selection.variantId,printArea.decoration_method??""))
+      return [];
+    const v=product.variants?.find(v=>v.id===selection.variantId&&
+      v.is_enabled===true&&v.is_available!==false);
+    return Number.isSafeInteger(v?.cost)&&(v?.cost??0)>0
+      ?[{cost:v!.cost!,shopVisible:product.visible===true}]:[];
+  });
+  const distinctCosts=[...new Set(exact.map(x=>x.cost))];
+  const exactCost=distinctCosts.length===1?distinctCosts[0]:null;
+  const suggestion=exactCost===null?null:modeledPrice(exactCost,shipping.cents);
+  const startingEstimate=modeledPrice(item.supplierStartingCostCents,shipping.cents);
+  return {
+    index,title:item.title,brand:item.brand,blueprintId:item.blueprintId,
+    providerId:selection.providerId,providerName:provider.title??"Print provider",
+    providerCountry:"US",variantId:selection.variantId,
+    variantName:matching[0].title??"Supplier option",
+    decorationMethod:printArea.decoration_method??"unspecified",
+    printArea:{position:"front",width:printArea.width,height:printArea.height},
+    shippingMethod:shipping.method,shippingCents:shipping.cents,
+    productionCostCents:exactCost,
+    sourceMatchCount:exact.length,
+    status:exactCost===null?(distinctCosts.length>1?
+      "HOLD_CONFLICTING_SHOP_COSTS":"HOLD_EXACT_SHOP_COST_MISSING"):
+      suggestion?"COST_VERIFIED_PRICE_PROPOSED":"HOLD_COST_TOO_HIGH",
+    proposedRetailCents:suggestion?.retailCents??null,
+    estimatedCardFeeCents:suggestion?.estimatedCardFeeCents??null,
+    modeledContributionCents:suggestion?.modeledContributionCents??null,
+    catalogStartingCostCents:item.supplierStartingCostCents,
+    illustrativeStartingPriceCents:startingEstimate?.retailCents??null,
+    approvedForCheckout:false,retailPriceApproved:false,
+    note:exactCost===null?
+      "Only a catalog starting cost is recorded. This is NOT the exact selected SKU manufacturing cost.":
+      "Exact shop-product cost found for front-only supplier configuration. Retail is only a proposal; no tax, returns or overhead included.",
+  };
+}
+export async function GET(request:Request){
+  if(!(await authorize(request)))
+    return NextResponse.json({error:"NOVÉA owner login required."},
+      {status:403,headers});
+  const offsetText=new URL(request.url).searchParams.get("offset")??"0";
+  if(!/^(0|3|6|9|12)$/.test(offsetText))
+    return NextResponse.json({error:"Invalid review batch."},{status:400,headers});
+  const offset=Number(offsetText);
+  try{
+    if(rows.length!==15||candidates.length!==rows.length)
+      throw new Error("The selected baby and kids catalog changed. Manual review required.");
+    const {shopId,token}=getPrintifyConfig();
+    const inventory=await existingInventory(shopId,token);
+    const indexes=Array.from({length:REQUEST_LIMIT},(_,i)=>offset+i);
+    const checked=await Promise.allSettled(indexes.map(i=>one(i,inventory,token)));
+    const results=checked.map((item,i)=>item.status==="fulfilled"?item.value:
+      {index:offset+i,title:rows[offset+i].title,status:"HOLD_SUPPLIER_CHECK_FAILED",
+       error:item.reason instanceof Error?item.reason.message.slice(0,100):"Supplier unavailable"});
+    return NextResponse.json({
+      readOnly:true,ownerOnly:true,total:rows.length,offset,
+      nextOffset:offset+REQUEST_LIMIT<rows.length?offset+REQUEST_LIMIT:null,
+      results,shopRecordsRead:inventory.length,
+      noNewPrintifyProducts:true,noManufacturing:true,
+      noPayments:true,noRetailApproval:true,
+      priceMethod:"Lowest .99 price covering exact cost, highest matching U.S. economy/standard shipping, 2.9% + $0.30 estimated card fee and at least $5 modeled contribution.",
+      warning:"Catalog STARTING costs do not verify exact manufacturing costs. Proposals are not approved prices. Tax, refunds, discounts and overhead are excluded.",
+    },{headers});
+  }catch(error){
+    return NextResponse.json({error:error instanceof Error?
+      error.message.slice(0,150):"Supplier review unavailable.",
+      readOnly:true},{status:503,headers});
+  }
+}
