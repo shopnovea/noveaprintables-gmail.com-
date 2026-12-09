@@ -4,6 +4,7 @@ import {useState} from "react";
 import Link from "next/link";
 import {supabase} from "../../../lib/supabase";
 import {PENDING_MERCH_PRICE_REVIEW} from "../../../lib/pending-merch-price-review";
+import PreparePrivateApparelCosts from "./PreparePrivateApparelCosts";
 
 type Quote={
  variantId:number;option:string;printPosition:string;
@@ -73,7 +74,7 @@ export default function PendingMerchPricingReview(){
  function exportReport(){
   const lines=[
    "NOVÉA ODELIS — PRIVATE MERCHANDISE SUPPLIER & PRICING REVIEW",
-   "Read-only. No manufacturing, payment, product publication or checkout changes.",
+   "Read-only supplier audit. Optional owner-confirmed private cost preparation creates hidden DO NOT PRINT Printify records. No manufacturing, payment, customer product publication or checkout changes.",
    "Review date: "+new Date().toLocaleString(),
    "",
    ...ordered.flatMap(r=>{
@@ -133,6 +134,7 @@ export default function PendingMerchPricingReview(){
      {progress&&<p role="status" style={{margin:0}}>{progress}</p>}
      {issue&&<p role="alert" style={{color:"#A33",margin:0}}>{issue}</p>}
    </section>
+   <PreparePrivateApparelCosts/>
    {ordered.length>0&&<section style={{marginTop:20}}>
     <h2 style={{color:"#652C46"}}>Results — {found} price proposals, {held} held or incomplete</h2>
     <p>A supplier proposal is <strong>not</strong> retail/checkout approval.
