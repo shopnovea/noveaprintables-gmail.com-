@@ -2226,10 +2226,9 @@ export default function KeepsakeProducts() {
    void loadShippingIncludedPrices();
    return()=>{active=false;controller.abort();};
  },[needRetailPrices,priceRetry]);
- const organizedCategories=categorySequence.filter(c=>
-   publishedProducts.some(p=>!unavailableTitles.includes(p.title)&&
-     storefrontCategory(p)===c)||
-   browseOnlyStyles.some(p=>storefrontCategory(p)===c));
+ // Keep the same category list as Creative Studio even if an entire
+ // category currently contains only non-orderable supplier previews.
+ const organizedCategories=categorySequence;
  // The two canvas tote sizes share one catalog tile, not two separate pages.
  const catalogDisplayProducts=publishedProducts.filter(p=>
    p.title!=="Large Cotton Canvas Tote"&&!unavailableTitles.includes(p.title));
@@ -2354,7 +2353,7 @@ export default function KeepsakeProducts() {
      Shop by category
      <select id="novea-category-select" value={category}
        onChange={event=>navigate(event.target.value,1)}>
-       <option value="All">All products ({catalogDisplayProducts.length})</option>
+       <option value="All">All products & previews ({catalogDisplayProducts.length+browseOnlyStyles.length})</option>
        {organizedCategories.map(c=>{
          const orderable=catalogDisplayProducts.filter(p=>storefrontCategory(p)===c).length;
          const preview=browseOnlyStyles.filter(p=>storefrontCategory(p)===c).length;
@@ -2416,7 +2415,9 @@ export default function KeepsakeProducts() {
      {priceResultsReady&&filteredProducts.length===0&&<p role="status" className="novea-empty-results">
        {categoryBrowseStyles.length>0
          ?"No verified products to order in this category yet. See the supplier style previews below."
-         :"No currently available products match these filters. Try another price range or clear filters."}
+         :category!=="All"&&priceFilter==="all"
+           ?"No verified products are available to order in this category yet. Explore another category."
+           :"No currently available products match these filters. Try another price range or clear filters."}
      </p>}
      <div className="novea-product-grid">
        {pageProducts.map(p=><div className="novea-product-slot" key={p.title}>
