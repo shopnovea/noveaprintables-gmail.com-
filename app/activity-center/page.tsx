@@ -556,7 +556,7 @@ export default function ActivityCenter() {
         </nav>
       </header>
       <div className="back-to-shop-row">
-        <button className="back-to-shop" type="button" disabled={loading} onClick={() => { window.location.assign("/#shop"); }}>← Back to Shop</button>
+        <button className="back-to-shop" type="button" disabled={loading} onClick={() => { window.location.assign("/#shop"); }}>Home</button>
       </div>
       <h1 className="shop-title">Activity Center</h1>
       <h2 style={{ fontFamily: "Georgia, serif", fontSize: "clamp(24px, 5vw, 36px)", fontWeight: "normal", margin: "12px 0" }}>Build Your Bundle</h2>
@@ -581,7 +581,7 @@ export default function ActivityCenter() {
         <button type="button" disabled={!selected.length || loading} onClick={() => { setViewSelections(false); requestAnimationFrame(() => document.getElementById("basket")?.scrollIntoView({ block: "start" })); }}>Review Basket</button>
         {selected.length === bundleSize && (
           <button type="button" className="quick-checkout" disabled={loading} onClick={handleCheckout}>
-            {loading ? "Opening checkout..." : `Checkout — ${money(bundle.price)} →`}
+            {loading ? "Opening checkout..." : `Checkout — ${money(bundle.price)} `}
           </button>
         )}
         {viewSelections && <section id="selection-panel" className="selection-panel" aria-label="My selections">
