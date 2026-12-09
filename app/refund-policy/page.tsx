@@ -2,7 +2,7 @@ export default function RefundPolicyPage() {
   return (
     <main style={{ minHeight: "100vh", backgroundColor: "#FFF7ED", color: "#492D35", padding: "40px 20px", fontFamily: "Arial, sans-serif", fontSize: "1.125rem", lineHeight: 1.7, overflowWrap: "anywhere" }}>
       <div style={{ maxWidth: "800px", margin: "0 auto" }}>
-        <a href="/" style={{ color: "#652C46", textDecoration: "underline", display: "inline-block", padding: "12px 0" }}>← BACK TO SHOP</a>
+        <a href="/" style={{ color: "#652C46", textDecoration: "underline", display: "inline-block", padding: "12px 0" }}> BACK TO SHOP</a>
         <h1 style={{ fontFamily: "Georgia, serif", fontWeight: "normal", color: "#652C46", fontSize: "clamp(2rem, 5vw, 2.75rem)", textAlign: "center" }}>Digital Download &amp; Refund Policy</h1>
 
         <p>Last updated: November 27, 2026</p>
