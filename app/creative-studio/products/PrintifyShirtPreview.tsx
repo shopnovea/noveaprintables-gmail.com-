@@ -34,7 +34,11 @@ export default function PrintifyShirtPreview({
   useEffect(()=>{
     setShowPrintArea(false);
     setPrintAreaUnavailable(false);
-  },[id]);
+    // Do not retain a failed image or a previous supplier match when the
+    // shopper switches between sizes, colors, or garment styles.
+    setMatched(null);
+    setPhotoFailed(null);
+  },[id,name,option]);
   useEffect(()=>{
     if(exactColorPhoto||preferCatalogPhoto||!canLookUp)return;
     let active=true;
