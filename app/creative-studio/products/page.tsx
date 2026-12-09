@@ -2597,9 +2597,13 @@ export default function KeepsakeProducts() {
          <h2>{category==="All"?"Personalized products":category}</h2>
          <p role="status" aria-live="polite">
            {priceResultsReady
-             ?`Showing ${firstShown}–${lastShown} of ${filteredProducts.length} products · Page ${currentPage} of ${totalPages}`
+             ?`Showing ${firstShown}–${lastShown} of ${filteredProducts.length} purchasable products · Page ${currentPage} of ${totalPages}`
              :"Checking shipping-included prices for the correct order…"}
          </p>
+         {category==="Clothing"&&categoryBrowseStyles.length>0&&
+           <p style={{margin:"7px 0 0",fontSize:14}}>
+             Plus {categoryBrowseStyles.length} more clothing styles undergoing supplier approval, shown below.
+           </p>}
        </div>
        {category!=="All"&&<button type="button" onClick={()=>navigate("All",1)}>View all products </button>}
      </div>
@@ -2663,6 +2667,17 @@ export default function KeepsakeProducts() {
          </VerifiedCatalogCard>
        </div>)}
      </div>
+     {priceResultsReady&&category==="Clothing"&&priceFilter==="all"&&
+       categoryBrowseStyles.length>0&&
+       <section className="novea-preview-section" aria-labelledby="novea-clothing-review-heading">
+         <h2 id="novea-clothing-review-heading">Additional clothing styles</h2>
+         <p>These genuine supplier styles are still undergoing final U.S. price,
+            print placement and checkout approval.
+            <strong> These styles cannot be purchased yet.</strong></p>
+         <div className="novea-preview-grid">
+           {categoryBrowseStyles.map(p=><SupplierStylePreviewCard key={p.title} product={p}/>)}
+         </div>
+       </section>}
      {viewingProduct&&<div className="novea-product-dialog-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setViewingProduct(null);}}>
        <section className="novea-product-dialog" role="dialog" aria-modal="true"
          aria-label={"View product: "+customerProductName(viewingProduct.title)}>
@@ -2694,7 +2709,7 @@ export default function KeepsakeProducts() {
        <button type="button" disabled={currentPage===totalPages}
          onClick={()=>navigate(category,currentPage+1)}>Next </button>
      </nav>}
-     {priceResultsReady&&currentPage===totalPages&&categoryBrowseStyles.length>0&&
+     {priceResultsReady&&category!=="Clothing"&&currentPage===totalPages&&categoryBrowseStyles.length>0&&
        <section className="novea-preview-section" aria-labelledby="novea-preview-heading">
          <h2 id="novea-preview-heading">More styles to explore</h2>
          <p>These are genuine supplier product examples we're reviewing for NOVÉA. Sizes, prices, U.S. supplier availability, and printing options aren't confirmed. <strong>These styles cannot be ordered yet.</strong></p>
