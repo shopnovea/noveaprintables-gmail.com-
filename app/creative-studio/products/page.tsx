@@ -2119,7 +2119,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
 const storefrontCategory = (product:Product) =>
   product.category === "T-Shirts" ? "Clothing" : product.category;
 const categorySequence = ["Accessories","Baby & Kids","Clothing","Coasters","Gift Wrap & Packaging","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags"];
-const pageSizeOptions=[10,20,40] as const;
+const pageSizeOptions=[12,24,48] as const;
 type PageSize=typeof pageSizeOptions[number];
 type CatalogSort="featured"|"price-low"|"price-high"|"name-asc"|"name-desc";
 type PriceFilter="all"|"under-20"|"20-to-35"|"35-plus";
@@ -2199,7 +2199,7 @@ export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
  const [sortOrder,setSortOrder]=useState<CatalogSort>("featured");
  const [priceFilter,setPriceFilter]=useState<PriceFilter>("all");
- const [perPage,setPerPage]=useState<PageSize>(10);
+ const [perPage,setPerPage]=useState<PageSize>(12);
  const [page,setPage]=useState(1);
  const [retailPrices,setRetailPrices]=useState<Record<string,number>>({});
  const [priceStatus,setPriceStatus]=useState<"idle"|"loading"|"ready"|"error">("idle");
@@ -2207,6 +2207,13 @@ export default function KeepsakeProducts() {
  const [viewingProduct,setViewingProduct]=useState<Product|null>(null);
  const [fromStudio,setFromStudio]=useState(false);
  const [unavailableTitles,setUnavailableTitles]=useState<string[]>([]);
+ const [showBackToTop,setShowBackToTop]=useState(false);
+ useEffect(()=>{
+   const onScroll=()=>setShowBackToTop(window.scrollY>500);
+   onScroll();
+   window.addEventListener("scroll",onScroll,{passive:true});
+   return()=>window.removeEventListener("scroll",onScroll);
+ },[]);
  useEffect(()=>{
    if(!viewingProduct)return;
    function closeOnEscape(event:KeyboardEvent){if(event.key==="Escape")setViewingProduct(null);}
@@ -2337,8 +2344,11 @@ export default function KeepsakeProducts() {
      const params=new URLSearchParams(window.location.search);
      setFromStudio(params.get("fromStudio")==="1");
      const requestedSize=Number(params.get("perPage"));
-     setPerPage(pageSizeOptions.includes(requestedSize as PageSize)
-       ?requestedSize as PageSize:10);
+     // Older shared links with 10/20/40 stay valid and round up to full rows.
+     const normalizedSize=requestedSize===10?12:
+       requestedSize===20?24:requestedSize===40?48:requestedSize;
+     setPerPage(pageSizeOptions.includes(normalizedSize as PageSize)
+       ?normalizedSize as PageSize:12);
      const requestedSort=params.get("sort") as CatalogSort;
      setSortOrder(catalogSortOptions.includes(requestedSort)?requestedSort:"featured");
      const requestedPrice=params.get("price") as PriceFilter;
@@ -2357,15 +2367,19 @@ export default function KeepsakeProducts() {
  },[]);
 
  function changePageSize(size:PageSize){
+   // Do not jump the viewport when the shopper changes the number of cards.
+   if(size===perPage)return;
    setPerPage(size);
    setPage(1);
    const url=new URL(window.location.href);
-   if(size===10)url.searchParams.delete("perPage");
+   if(size===12)url.searchParams.delete("perPage");
    else url.searchParams.set("perPage",String(size));
    url.searchParams.delete("page");
-   window.history.pushState(null,"",url.toString());
-   window.requestAnimationFrame(()=>
-     document.getElementById("product-results")?.scrollIntoView({behavior:"smooth",block:"start"}));
+   window.history.replaceState(null,"",url.toString());
+ }
+ function backToTop(){
+   const reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+   window.scrollTo({top:0,behavior:reduceMotion?"auto":"smooth"});
  }
  function changeFilters(nextSort:CatalogSort,nextPrice:PriceFilter){
    setSortOrder(nextSort);setPriceFilter(nextPrice);setPage(1);
@@ -2526,7 +2540,7 @@ export default function KeepsakeProducts() {
        <button type="button" disabled={currentPage===totalPages}
          onClick={()=>navigate(category,currentPage+1)}>Next →</button>
      </nav>}
-     {priceResultsReady&&currentPage===1&&categoryBrowseStyles.length>0&&
+     {priceResultsReady&&currentPage===totalPages&&categoryBrowseStyles.length>0&&
        <section className="novea-preview-section" aria-labelledby="novea-preview-heading">
          <h2 id="novea-preview-heading">More styles to explore</h2>
          <p>These are genuine supplier product examples we're reviewing for NOVÉA. Sizes, prices, U.S. supplier availability, and printing options aren't confirmed. <strong>These styles cannot be ordered yet.</strong></p>
@@ -2537,6 +2551,11 @@ export default function KeepsakeProducts() {
    </section>
    <p className="novea-note">Product photos may not show the exact color, size or shape selected. Verified prices include FREE U.S. SHIPPING. Taxes are confirmed before payment. Only eligible variants can be ordered; the supplier styles shown as previews cannot be purchased yet.</p>
    <footer className="novea-footer">Questions? <a href="mailto:noveaprintables@gmail.com">Contact NOVÉA ODELIS</a></footer>
+   {showBackToTop&&!viewingProduct&&
+     <button type="button" className="novea-back-to-top"
+       aria-label="Back to top of product shop" onClick={backToTop}>
+       <span aria-hidden="true">↑</span> Back to Top
+     </button>}
    <style>{`
       .novea-shop{max-width:1200px;margin:auto;padding:25px 18px 60px;color:#393531}
       .novea-shop *{box-sizing:border-box}
@@ -2656,6 +2675,9 @@ export default function KeepsakeProducts() {
       .novea-specialty-design:hover{background:#f5ede3}
       .novea-note{font-size:13px;line-height:1.55;color:#604f55}
       .novea-footer{text-align:center;border-top:1px solid #e8dac6;padding:22px;font-size:14px}
+      .novea-back-to-top{position:fixed;right:clamp(14px,3vw,28px);bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:1200;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 17px;border:1px solid #652c46;border-radius:24px;background:#652c46;color:#fff;font-size:14px;font-weight:750;box-shadow:0 5px 18px rgba(46,24,36,.25);cursor:pointer}
+      .novea-back-to-top:hover,.novea-back-to-top:focus-visible{background:#854260;outline-offset:3px}
+      @media(max-width:580px){.novea-back-to-top{bottom:calc(14px + env(safe-area-inset-bottom,0px));right:12px;min-height:44px;padding:9px 14px;font-size:13px}}
       .novea-footer a{color:#652c46}
       .novea-photo-thumbnails{display:flex;align-items:center;gap:8px;max-width:100%;overflow-x:auto;scrollbar-width:thin;padding:6px 2px 10px}
       .novea-photo-thumbnails button{flex:0 0 57px;width:57px;height:57px;border:2px solid #dfd0d8;background:#fff;border-radius:8px;padding:4px;cursor:pointer}
