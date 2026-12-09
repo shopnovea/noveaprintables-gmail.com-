@@ -1473,6 +1473,9 @@ function compactOptions(p:Product):string[] {
     });
     return shown.length?shown:p.options.slice(0,4);
   }
+  // Never collapse genuine puzzle size choices to the first three.
+  if(p.category==="Puzzles")return [...p.options]
+    .sort((a,b)=>compareProductOptions(p,a,b));
   const preferred=compactProductOptions[p.title];
   if(preferred){
     const selected=preferred.filter(option=>p.options.includes(option));
@@ -1796,6 +1799,19 @@ function FeaturedGiftCard({product}:{product:Product}) {
  */
 // Public catalog options are NOT purchase authorization. Each option needs
 // its own supplier-verified print variant, U.S. shipping, and approved price.
+/** Printify Blueprint 532 (Imagine Your Photos), six actual supplier sizes.
+ * These display-only labels do NOT register an unapproved variant or price.
+ * The 252-piece option below is the only NOVÉA approved exact SKU today.
+ * Official supplier size guide: printify.com/app/products/532/generic-brand/jigsaw-puzzle-with-tin
+ */
+const TIN_PUZZLE_SIZE_OPTIONS=[
+  "30 pieces / 10 × 8 inches",
+  "110 pieces / 10 × 8 inches",
+  "252 pieces / 14 × 11 inches",
+  "500 pieces / 21 × 15.5 inches",
+  "1,000 pieces / 30 × 20 inches",
+  "2,000 pieces / 40 × 28 inches",
+] as const;
 const wrappingCatalogOptions:Record<string,string[]> = {
   "Gift Wrap Papers": [
     "30 × 20 inches / Matte",
@@ -1847,14 +1863,19 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
       }).catch(()=>{if(mounted)setBabyLoadError("Additional supplier options are temporarily unavailable.");});
     return()=>{mounted=false};
   },[babyStyle?.style,p.title]);
+  // All already-approved options are selectable. The previous three-option
+  // cap hid real supplier sizes and device variations without justification.
   const baseChoices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS]
-    .filter(v=>v.title===p.title).slice(0,3);
+    .filter(v=>v.title===p.title);
   const choices=[...baseChoices,...babyOptions.filter(v=>
     !baseChoices.some(x=>x.variantId===v.variantId)).map(v=>({...v,title:p.title}))];
   const [rejectedVariants,setRejectedVariants]=useState<number[]>([]);
-  // Never show a choice that lacks an exact approved variant ID.
-  const supplierOptions=(wrappingCatalogOptions[p.title]??choices.map(v=>v.option))
-    .filter(option=>choices.some(v=>v.option===option&&!rejectedVariants.includes(v.variantId)));
+  const isTinPuzzle=p.title==="Jigsaw Puzzle with Tin";
+  // Printify lists SIX tin-puzzle sizes. Only the one separately approved
+  // exact SKU can enter the editor/checkout; the other five remain browse-only.
+  const supplierOptions=isTinPuzzle?[...TIN_PUZZLE_SIZE_OPTIONS]:
+    (wrappingCatalogOptions[p.title]??choices.map(v=>v.option))
+      .filter(option=>choices.some(v=>v.option===option&&!rejectedVariants.includes(v.variantId)));
   const preferredId=verifiedPreferredVariant.get(p.title);
   const [selectedOptionName,setSelectedOptionName]=useState<string>(()=>
     choices.find(v=>v.variantId===preferredId)?.option??
@@ -1981,17 +2002,34 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
     </div>}
     {babyStyle&&babyLoadError&&<p role="status" style={{fontSize:12,
       color:"#775464"}}>{babyLoadError}</p>}
-    {!babyStyle&&supplierOptions.length>1&&<label style={{display:"block",fontSize:14,fontWeight:600}}> 
-      Choose size and finish
-      <select value={selectedOption} onChange={e=>{
+    {!babyStyle&&supplierOptions.length>1&&<label style={{display:"block",fontSize:14,fontWeight:600}}>
+      {isTinPuzzle?"Choose puzzle size":"Choose size and finish"}
+      <select aria-label={isTinPuzzle?"Jigsaw Puzzle with Tin size":"Size and finish for "+p.title}
+        value={selectedOption} onChange={e=>{
           setSelectedOptionName(e.target.value);setPhotoIndex(null);setPhotoFailed(false);
         }}
         style={{display:"block",width:"100%",padding:10,marginTop:5,
           border:"1px solid #cbbcc3",borderRadius:8,background:"white",color:"#333"}}>
-        {supplierOptions.map(option=><option key={option} value={option}>{option}</option>)}
+        {supplierOptions.map(option=><option key={option} value={option}>
+          {isTinPuzzle&&!choices.some(v=>v.option===option)
+            ?option+" — price pending":option}
+        </option>)}
       </select>
     </label>}
     {!babyStyle&&supplierOptions.length===1&&<p style={{fontSize:13,margin:"2px 0"}}>{supplierOptions[0]}</p>}
+    {isTinPuzzle&&<p style={{fontSize:12,margin:"2px 0 8px",lineHeight:1.5,
+      color:"#604f55"}}>
+      Six authentic Printify puzzle sizes, from 30 to 2,000 pieces.
+      The supplier photographs are examples, not a size-specific preview.
+      Only the 252-piece / 14 × 11-inch variant currently has a
+      NOVÉA-approved SKU and retail price.
+    </p>}
+    {isTinPuzzle&&!approvedChoice&&<p role="status" style={{fontSize:13,
+      color:"#652C46",fontWeight:700,margin:"4px 0"}}>
+      This size is available in Printify's catalog, but its exact NOVÉA
+      manufacturing cost, U.S. shipping and retail price are not approved.
+      It cannot be ordered yet.
+    </p>}
     {wrappingCatalogOptions[p.title]&&<p style={{fontSize:12,margin:"0 0 6px",
       lineHeight:1.45,color:"#604f55"}}>
       {p.title==="Gift Wrap Papers"
@@ -2006,21 +2044,29 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
     {NEXT_SCREEN_11_CANDIDATES.some(v=>v.variantId===selected&&v.printPositions.length>1)&&<p style={{fontSize:12,color:"#604f55",margin:"6px 0"}}>Your approved artwork prints on both sides of this bag.</p>}
     <div className="novea-specialty-bottom">
       <p className="novea-specialty-price" aria-live="polite">
-        {available&&price!==null?priceLabel(price):
-          checking?"Checking current price…":"Checking selected option…"}
+        {isTinPuzzle&&!approvedChoice?"Price pending verification":
+          available&&price!==null?priceLabel(price):
+          checking?"Checking current price…":"Price not currently available"}
       </p>
       {available&&price!==null&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
       {available
         ?<p className="novea-specialty-status novea-free-shipping-text">FREE U.S. SHIPPING</p>
         :<p className="novea-specialty-status">
-          Confirming this option with the U.S. supplier…
+          {isTinPuzzle&&!approvedChoice
+            ?"Ordering unavailable for this size until its price is verified."
+            :"Verifying this option with the U.S. supplier…"}
         </p>}
-      <Link className={available?"novea-specialty-contact":"novea-specialty-design"}
-        href={available?"/creative-studio/products/editor?variant="+selected+
-                    (selectedBaby?"&babyStyle="+selectedBaby.style:""):
-             "/creative-studio/editor"}>
-        {available?"Customize for Free":"Create & Save Your Artwork"}
-      </Link>
+      {isTinPuzzle&&!approvedChoice
+        ?<p style={{fontSize:12,color:"#604f55",margin:"4px 0"}}>
+          Select the 252-piece option to customize a currently approved
+          puzzle, or choose another size to review its dimensions.
+        </p>
+        :<Link className={available?"novea-specialty-contact":"novea-specialty-design"}
+          href={available?"/creative-studio/products/editor?variant="+selected+
+                      (selectedBaby?"&babyStyle="+selectedBaby.style:""):
+               "/creative-studio/editor"}>
+          {available?"Customize for Free":"Create & Save Your Artwork"}
+        </Link>}
     </div>
   </article>;
 }
