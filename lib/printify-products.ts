@@ -1,3 +1,4 @@
+import {resolveKeepsakeProduct} from "./baby-kids-product";
 import "server-only";
 
 import {
@@ -58,7 +59,7 @@ export async function createPersonalizedProduct(
     throw new Error("Invalid order ID.");
   }
 
-  const product=getKeepsakeProduct(request.productType);
+  const product=await resolveKeepsakeProduct(request.productType);
   // Reconfirm the supplier is U.S.-based before creating a Printify
   // product for fulfillment, even if checkout verified it earlier.
   await requireUSPrintifyProvider(product.providerId);

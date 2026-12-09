@@ -1,3 +1,4 @@
+import {resolveKeepsakeProduct} from "../../../../lib/baby-kids-product";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -153,7 +154,7 @@ export async function POST(request: Request) {
       });
     }
 
-    const product = getKeepsakeProduct(
+    const product = await resolveKeepsakeProduct(
       order.product_type
     );
 

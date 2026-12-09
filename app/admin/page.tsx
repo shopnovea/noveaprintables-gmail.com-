@@ -186,6 +186,8 @@ export default function AdminPage() {
   const [babyPrepStatus,setBabyPrepStatus]=useState("");
   const [babyPrepResults,setBabyPrepResults]=useState<PrivateBabyBatch[]>([]);
   const [babyPrepCopied,setBabyPrepCopied]=useState(false);
+  const [babyActivationBusy,setBabyActivationBusy]=useState(false);
+  const [babyActivationReport,setBabyActivationReport]=useState("");
   const [apparelReviewBusy,setApparelReviewBusy]=useState(false);
   const [apparelReviewStatus,setApparelReviewStatus]=useState("");
   const [apparelReviewRows,setApparelReviewRows]=useState<ApparelReview[]>([]);
@@ -394,6 +396,52 @@ export default function AdminPage() {
           " | "+v.status)
       ].join("\n"))
     ].join("\n\n");
+  }
+  async function activateVerifiedBabyKids(){
+    if(babyActivationBusy||apparelReviewBusy||neckFixBusy)return;
+    if(!window.confirm(
+      "Enable real customer checkout for the eleven exact approved Baby & Kids "+
+      "size/color variants at existing planned .99 retail prices, with basic "+
+      "U.S. shipping included and manual fulfillment? The three neck-print "+
+      "styles, embroidery, and all other unapproved variants remain OFF. "+
+      "This creates active NOVÉA store registrations but no orders or charges."
+    ))return;
+    setBabyActivationBusy(true);
+    const lines:string[]=[];
+    let verified=0;
+    try{
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session?.access_token)throw new Error("Sign in as NOVÉA owner.");
+      for(let offset=0;offset<11;offset+=2){
+        const response=await fetch("/api/admin/activate-baby-kids",{
+          method:"POST",headers:{"Content-Type":"application/json",
+            Authorization:"Bearer "+session.access_token},
+          body:JSON.stringify({
+            confirmed:"activate_11_reviewed_baby_kids_us_supplier_skus",
+            expectedStyles:11,offset
+          }),
+          cache:"no-store"
+        });
+        const result=await response.json();
+        if(!response.ok||!Array.isArray(result.results))
+          throw new Error(result.error??"Baby & Kids activation batch could not be verified.");
+        for(const item of result.results as Array<{
+          title:string;variantId:number;status:string;reason?:string
+        }>){
+          if(item.status==="activated"||item.status==="already_active")verified++;
+          lines.push(item.title+": "+item.status.toUpperCase()+
+            (item.reason?" — "+item.reason:""));
+        }
+        setBabyActivationReport(lines.join("\n"));
+      }
+      setBabyActivationReport(lines.join("\n")+
+        "\n"+verified+" of 11 exact size/color SKUs registered ACTIVE."+
+        "\nOnly live supplier-verified options can take payment. No orders placed.");
+    }catch(error){
+      setBabyActivationReport(lines.join("\n")+
+        "\nACTIVATION STOPPED: "+(error instanceof Error?error.message:
+          "Owner activation unavailable."));
+    }finally{setBabyActivationBusy(false);}
   }
   function apparelReportText(){
     const money=(c:number|null|undefined)=>typeof c==="number"?
@@ -2385,6 +2433,27 @@ export default function AdminPage() {
             and image counts. This check is read-only: it makes no drafts,
             payments, production orders, listings, or checkout changes.
           </p>
+          <div style={{padding:13,border:"1px solid #DCCBD4",borderRadius:10,
+            margin:"15px 0",background:"#FAF6F8"}}>
+            <p style={{margin:"0 0 10px"}}>
+              <strong>Activate 11 supplier-verified Baby &amp; Kids options.</strong>
+              This enables one exact approved size/color per style. Retail uses
+              the previously planned .99 price with basic U.S. shipping included.
+              All other variants and the three neck-artwork styles remain on hold.
+              Every checkout rechecks current U.S. supplier prices and print
+              dimensions. No supplier orders are placed by activation.
+            </p>
+            <button type="button" style={buttonStyle}
+              onClick={()=>void activateVerifiedBabyKids()}
+              disabled={babyActivationBusy||apparelReviewBusy||neckFixBusy}>
+              {babyActivationBusy?"Activating verified styles...":
+                "Activate 11 Verified Baby & Kids Options"}
+            </button>
+            {babyActivationReport&&
+              <p role="status" style={{whiteSpace:"pre-wrap",fontSize:13}}>
+                {babyActivationReport}
+              </p>}
+          </div>
           <button type="button" style={buttonStyle}
             disabled={apparelReviewBusy} onClick={()=>void checkBabyKidsCosts()}>
             {apparelReviewBusy?"Checking supplier cost records...":

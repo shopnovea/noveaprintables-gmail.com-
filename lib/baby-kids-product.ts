@@ -1,0 +1,33 @@
+import "server-only";
+import {getKeepsakeProduct} from "./keepsake-config";
+import type {KeepsakeProduct} from "./keepsake-config";
+import {babyKidsSaleOption} from "./baby-kids-sale-options";
+import {verifyBabyKidsSupplierSku} from "./baby-kids-supplier-verification";
+/**
+ * Existing merchandise stays on its stable approved allowlist.
+ * Only the explicitly released Baby & Kids sample SKU needs a live
+ * supplier lookup for print pixel dimensions before artwork upload,
+ * payment, webhook recording and manual Printify fulfillment.
+ */
+export async function resolveKeepsakeProduct(productType:string):Promise<KeepsakeProduct>{
+ const matched=/^merch-([1-9][0-9]{1,8})$/.exec(productType);
+ const id=matched?Number(matched[1]):null;
+ const option=id!==null?babyKidsSaleOption(id):null;
+ if(!option)return getKeepsakeProduct(productType);
+ const sku=await verifyBabyKidsSupplierSku(id!);
+ const maximum=sku.itemPriceCents+sku.estimatedShippingCents-
+  (Math.ceil((sku.itemPriceCents+sku.estimatedShippingCents)*.029)+30)-500;
+ if(maximum<sku.productionCostCents+sku.estimatedShippingCents)
+  throw new Error("Baby & Kids supplier price is no longer approved.");
+ return {
+  name:"NOVÉA Personalized "+sku.title+" — "+sku.option,
+  productId:"",
+  blueprintId:sku.blueprintId,providerId:sku.providerId,variantId:sku.variantId,
+  priceCents:sku.itemPriceCents,shippingCents:sku.estimatedShippingCents,
+  currency:"usd",printWidth:sku.printWidth,printHeight:sku.printHeight,
+  quantity:1,approvalVersion:"1",maxFulfillmentCostCents:maximum,
+  shippingPreference:"cheapest",printPosition:sku.printPosition,
+  decorationMethod:sku.decorationMethod,basicShippingMethod:sku.shippingMethod,
+  enabled:true
+ };
+}

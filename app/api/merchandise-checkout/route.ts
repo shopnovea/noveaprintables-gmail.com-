@@ -20,6 +20,8 @@ import { includedUSShippingTiers } from "../../../lib/merch-shipping-included";
 import { roundMerchTotalTo99 } from "../../../lib/merch-pricing";
 import {specialtySaleSku,specialtySaleSkus} from "../../../lib/specialty-sale";
 import {requireUSPrintifyProvider} from "../../../lib/us-supplier-only";
+import {babyKidsSaleOption} from "../../../lib/baby-kids-sale-options";
+import {verifyBabyKidsSupplierSku} from "../../../lib/baby-kids-supplier-verification";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -82,9 +84,14 @@ export async function POST(request: Request) {
     const variantId = Number(match[1]);
     if (variantId === 69369) return json({error:"This one-sided ceramic oval has been retired. Please choose a current ornament."},409);
     const matches = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus()].filter(v => v.variantId === variantId);
-    const extra = matches.length === 0 ? additionalApprovedVariant(variantId) : null;
+    const baby=babyKidsSaleOption(variantId);
+    const extra = matches.length === 0 && !baby ? additionalApprovedVariant(variantId) : null;
     let sku: ApprovedMerchSku | null = matches.length === 1
       ? phoneCaseSku(variantId) ?? finalSixSku(variantId) ?? nextScreen11Sku(variantId) ?? expansionSaleSku(variantId) ?? specialtySaleSku(variantId) ?? getApprovedMerchSku(matches[0].title, variantId) : null;
+    if (baby) {
+      try{ sku=await verifyBabyKidsSupplierSku(variantId); }
+      catch{ return json({error:"This Baby & Kids supplier option needs a fresh manufacturing-cost or print review."},409); }
+    }
     if (extra) {
       try {
         // This owner-approved variant price is ONLY usable if present-day
@@ -112,7 +119,7 @@ export async function POST(request: Request) {
     const { data: registered, error: productError } = await admin.from("products")
       .select("id,seller_id,title,price,status").eq("seller_id", mouse.seller_id)
       .eq("title", sku.title).limit(2);
-    const basePrice = extra ? additionalMinimumPrice(sku.title)
+    const basePrice = baby ? baby.retailCents-baby.shippingCents : extra ? additionalMinimumPrice(sku.title)
       : Math.min(...[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus()]
           .filter(v => v.title === sku.title).map(v => v.itemPriceCents));
     if (productError || registered?.length !== 1 || registered[0].status !== "active" ||
@@ -145,7 +152,8 @@ export async function POST(request: Request) {
       return json({ error: "Supplier pricing requires review." }, 409);
     if (!extra) {
       try {
-        if(phoneCaseSku(variantId))await verifyPhoneCaseSku(sku);
+        if(baby)await verifyBabyKidsSupplierSku(variantId);
+        else if(phoneCaseSku(variantId))await verifyPhoneCaseSku(sku);
         else if(finalSixSku(variantId))await verifyFinalSixSku(sku);
         else if(nextScreen11Sku(variantId))await verifyNextScreen11Sku(sku);
         else if(expansionSaleSku(variantId))await verifyExpansionSupplierSku(sku);
