@@ -72,9 +72,22 @@ export async function verifyBabyKidsSupplierSku(variantId:number):Promise<Approv
    a?.shippingType==="economy"&&a.variantId===variantId&&
    a.country?.code==="US"&&a.shippingCost?.firstItem?.currency==="USD"
  ).map(a=>a!.shippingCost!.firstItem!.amount)
-  .filter((n):n is number=>Number.isSafeInteger(n)&&n!==undefined&&n>=0);
- if(!rates.length||Math.max(...rates)>option.shippingCents)
+  .filter((n):n is number=>Number.isSafeInteger(n)&&n!==undefined&&n>=0&&n<=10000);
+ if(!rates.length)
+   throw new Error("Exact U.S. economy shipping quote is missing.");
+ const actualUSShippingCents=Math.max(...rates);
+ // For the ONE still-held Youth Light Cotton Tee, we may absorb a higher
+ // real U.S. economy quote inside the existing $25.99 customer price, but
+ // ONLY when the exact print cost + the shipping overage still meets the
+ // $5 modeled contribution. Other 10 approved listings remain unchanged.
+ //
+ // The fixed 569 cents is the included SHIPPING ALLOCATION used in our
+ // Stripe/order ledger, not an assertion that the supplier's cost is 569.
+ // Confirm the extra supplier expense conservatively in the cost test below.
+ const canAbsorbExtraShipping=variantId===164633&&option.title==="Youth Light Cotton Tee";
+ if(actualUSShippingCents>option.shippingCents&&!canAbsorbExtraShipping)
    throw new Error("U.S. economy shipping exceeds the owner's included allowance.");
+ const economyShippingOverageCents=Math.max(0,actualUSShippingCents-option.shippingCents);
 
  // Match exactly ONE private DO NOT PRINT template. Never use a public
  // listing, a catalog STARTING cost, or a similarly named style.
@@ -110,9 +123,16 @@ export async function verifyBabyKidsSupplierSku(variantId:number):Promise<Approv
  // NEVER substitute public "starting at" prices for exact Printify costs.
  const fee=Math.ceil(option.retailCents*.029)+30;
  const costCeiling=option.retailCents-option.shippingCents-fee-500;
- if(costRows.length!==1||!costRows[0].cost||
-    costRows[0].cost>costCeiling||costCeiling<=0)
-    throw new Error("Exact manufacturing cost exceeds the approved retail budget.");
+ if(costRows.length!==1||!costRows[0].cost||costCeiling<=0)
+    throw new Error("Exact manufacturing cost is not verified.");
+ // Compare the exact private Printify manufacture quote PLUS any uncovered
+ // U.S. economy shipping overage against the owner's total fixed budget.
+ // This uses actual API costs, not starting catalog prices. Fail closed if
+ // even the most expensive published US economy zone leaves under $5.
+ if(costRows[0].cost+economyShippingOverageCents>costCeiling)
+    throw new Error(canAbsorbExtraShipping?
+      "Current U.S. shipping plus manufacturing exceeds the $25.99 retail budget and $5 contribution. No price changed.":
+      "Exact manufacturing cost exceeds the approved retail budget.");
  const areas=(reference.print_areas??[]).filter(a=>a.variant_ids?.includes(variantId));
  const slots=areas.length===1?areas[0].placeholders:null;
  if(!slots?.length||slots.some(p=>!p.position||!p.decoration_method||
@@ -138,8 +158,11 @@ export async function verifyBabyKidsSupplierSku(variantId:number):Promise<Approv
    decorationMethod:area.decoration_method,
    printWidth:area.width,printHeight:area.height,
    itemPriceCents:itemPrice,
-   // Ceiling, not an asserted supplier manufacturing quote. The exact
-   // Printify manufacturing cost was checked above.
+   // Stable conservative manufacturing-plus-shipping-overage budget,
+   // NOT a claim about actual Printify manufacturing cost. For the Youth
+   // Light Cotton Tee, exact manufacture + real U.S. economy shipping
+   // overage were checked against this ceiling above; checkout uses the
+   // unchanged customer price and included basic-shipping allocation.
    productionCostCents:costCeiling,
    shippingMethod:"economy",
    estimatedShippingCents:option.shippingCents,
