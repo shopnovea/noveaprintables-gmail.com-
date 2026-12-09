@@ -158,7 +158,12 @@ async function one(index:number,inventory:Product[],token:string){
   const variantShipping=new Map<number,{method:string;cents:number}>();
   for(const method of ["economy","standard"] as const){
     if(!availableMethods.has(method))continue;
-    const response=await read<Rates>("/v2"+base+"/shipping/"+method+".json",token);
+    // An optional shipping method failing must not invalidate a verified
+    // economy quote for the same variant.
+    let response:Rates;
+    try{
+      response=await read<Rates>("/v2"+base+"/shipping/"+method+".json",token);
+    }catch{continue;}
     const rates=new Map<number,number>();
     for(const row of response.data??[]){
       const a=row.attributes,c=a?.shippingCost?.firstItem;
