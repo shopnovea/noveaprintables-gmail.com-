@@ -98,7 +98,7 @@ export default function ResetPasswordPage() {
       <div className="reset-container">
 
         <Link href="/" className="back">
-          ← Back to Shop
+          Home
         </Link>
 
         <header>
