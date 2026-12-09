@@ -1581,12 +1581,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
    async function verifyDisplayedPrice(){
      try {
        const id=Number(selectedVariantId);
-       const availabilityResponse=await fetch(
-         "/api/merch-availability?variantId="+encodeURIComponent(selectedVariantId!),{
-           cache:"no-store"
-         }
-       );
-       const availability=availabilityResponse.ok?await availabilityResponse.json():null;
+       const availability=await checkLiveProductAvailability(id);
        if(!active)return;
        if(availability?.available===true&&availability.variantId===id&&
           availability.includedBasicUSShipping===true&&
@@ -1903,8 +1898,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
       setPrice(cachedPrice);setAvailable(true);setChecking(false);
       return()=>{active=false};
     }
-    fetch("/api/merch-availability?variantId="+selected,{cache:"no-store"})
-      .then(r=>r.ok?r.json():null)
+    checkLiveProductAvailability(selected)
       .then(v=>{
         if(!active)return;
         if(v?.available===true&&v.variantId===selected&&
@@ -2082,8 +2076,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
       setAvailable(true);setLoading(false);
       return()=>{active=false};
     }
-    fetch("/api/merch-availability?variantId="+selected,{cache:"no-store"})
-      .then(r=>r.ok?r.json():null)
+    checkLiveProductAvailability(selected)
       .then(data=>{
         if(!active)return;
         const valid=data?.available===true&&data.variantId===selected&&
@@ -2244,6 +2237,29 @@ const nameComparer=new Intl.Collator("en-US",{numeric:true,sensitivity:"base"});
 
 
 const verifiedCatalogPrices=new Map<number,number>();
+/**
+ * A single in-flight, current-supplier verification per SKU, even when a
+ * catalog tile and its independent availability guard mount together.
+ * No result is permanently cached here; checkout still re-verifies live.
+ */
+type LiveProductAvailability={
+ available?:boolean;variantId?:number;itemPriceCents?:number;
+ includedBasicUSShipping?:boolean;
+};
+const pendingLiveAvailability=new Map<number,Promise<LiveProductAvailability|null>>();
+function checkLiveProductAvailability(id:number):Promise<LiveProductAvailability|null>{
+ const existing=pendingLiveAvailability.get(id);
+ if(existing)return existing;
+ const task=fetch("/api/merch-availability?variantId="+id,{
+   cache:"no-store"
+ }).then(response=>response.ok?
+   response.json() as Promise<LiveProductAvailability>:
+   null
+ ).catch(()=>null).finally(()=>pendingLiveAvailability.delete(id));
+ pendingLiveAvailability.set(id,task);
+ return task;
+}
+
 // If the first real SKU is temporarily unavailable, keep the style for sale
 // when a different already-reviewed SKU passes the same strict live checks.
 const verifiedPreferredVariant=new Map<string,number>();
@@ -2309,9 +2325,7 @@ function VerifiedCatalogCard({product,onUnavailable,onVerifiedPrice,children}:{
          break;
        }
        try{
-         const response=await fetch("/api/merch-availability?variantId="+id,
-           {cache:"no-store"});
-         const data=response.ok?await response.json():null;
+         const data=await checkLiveProductAvailability(id);
          if(data?.available===true&&data.variantId===id&&
            data.includedBasicUSShipping===true&&
            Number.isSafeInteger(data.itemPriceCents)&&data.itemPriceCents>0){
@@ -2334,13 +2348,11 @@ function VerifiedCatalogCard({product,onUnavailable,onVerifiedPrice,children}:{
    void verify();
    return()=>{active=false};
  },[product.title,onUnavailable,onVerifiedPrice,separateCheckout]);
- if(status==="checking")return <article className="novea-specialty-card novea-equal-card"
-   style={{minHeight:240,justifyContent:"center",alignItems:"center"}}>
-   <p role="status" style={{color:"#604f55",textAlign:"center"}}>
-     Checking current U.S. supplier availability…
-   </p>
- </article>;
- return status==="available"?<>{children}</>:null;
+ // Show genuine product photos and browsing controls immediately. Each
+ // child keeps price, "Customize" eligibility and live checkout restricted
+ // until its OWN exact SKU verification succeeds. This wrapper can still
+ // remove a style if no variant qualifies, without blocking first paint.
+ return status==="unavailable"?null:<>{children}</>;
 }
 export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
