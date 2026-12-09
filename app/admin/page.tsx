@@ -123,6 +123,8 @@ type ApparelReview = {
  catalogStartingCostCents?:number;illustrativeStartingPriceCents?:number|null;
  proposedRetailCents?:number|null;modeledContributionCents?:number|null;
  estimatedCardFeeCents?:number|null;
+ planningRetailCents?:number|null;maxActualManufacturingCostCents?:number|null;
+ pricingBasis?:string;
  status:string;note?:string;error?:string;retailPriceApproved?:boolean;
  costDiagnosis?:string;shopSupplierProductCount?:number;
  shopVariantProductCount?:number;shopMatchingPrintAreaCount?:number;
@@ -175,8 +177,11 @@ export default function AdminPage() {
         r.title+" | "+(r.providerName??"Provider not verified"),
         "Variant "+(r.variantId??"unknown")+" "+(r.variantName??""),
         "Cost "+money(r.productionCostCents)+" | USA shipping "+money(r.shippingCents),
-        "Suggested retail "+money(r.proposedRetailCents)+
+        "EXACT-COST retail proposal "+money(r.proposedRetailCents)+
           " | status "+r.status,
+        "Owner PLANNING retail (not approved): "+money(r.planningRetailCents),
+        "Maximum allowable exact manufacturing cost for that plan: "+
+          money(r.maxActualManufacturingCostCents),
         "Starting catalog cost (NOT exact): "+money(r.catalogStartingCostCents),
         "Reason exact cost is missing: "+(r.costDiagnosis??"Supplier review incomplete"),
       ].join("\n"))
@@ -2105,8 +2110,10 @@ export default function AdminPage() {
               <table style={{borderCollapse:"collapse",width:"100%",
                 fontSize:13,minWidth:700,textAlign:"left"}}>
                 <thead><tr style={{background:"#F4EAEF"}}>
-                  {["Style / supplier","Exact option","Production cost","U.S. shipping",
-                    "Retail proposal","Approval status"].map(h=>
+                  {["Style / supplier","Exact option","Catalog start (NOT exact)",
+                    "Exact production cost","U.S. shipping",
+                    "Planning retail (not approved)","Max allowed exact cost",
+                    "Approval status"].map(h=>
                     <th key={h} scope="col" style={{padding:10,borderBottom:"1px solid #dccbd4"}}>{h}</th>)}
                 </tr></thead>
                 <tbody>{apparelReviewRows.map(row=>{
@@ -2119,6 +2126,9 @@ export default function AdminPage() {
                     <td style={{padding:10,borderBottom:"1px solid #eee"}}>
                       {row.variantName??"Unverified"}<div>SKU {row.variantId??"—"}</div>
                     </td>
+                    <td style={{padding:10,borderBottom:"1px solid #eee"}}>
+                      {money(row.catalogStartingCostCents)}
+                    </td>
                     <td style={{padding:10,borderBottom:"1px solid #eee",fontWeight:700}}>
                       {money(row.productionCostCents)}
                     </td>
@@ -2126,8 +2136,12 @@ export default function AdminPage() {
                       {money(row.shippingCents)}
                     </td>
                     <td style={{padding:10,borderBottom:"1px solid #eee",fontWeight:700}}>
-                      {row.proposedRetailCents!==null&&row.proposedRetailCents!==undefined?
-                        money(row.proposedRetailCents):"Pending exact cost"}
+                      {money(row.planningRetailCents)}
+                      <div style={{fontSize:11,color:"#765E65"}}>Not an approved price</div>
+                    </td>
+                    <td style={{padding:10,borderBottom:"1px solid #eee",fontWeight:700}}>
+                      {money(row.maxActualManufacturingCostCents)}
+                      <div style={{fontSize:11,color:"#765E65"}}>Required maximum to clear $5 modeled contribution</div>
                     </td>
                     <td style={{padding:10,borderBottom:"1px solid #eee"}}>
                       {row.status==="COST_VERIFIED_PRICE_PROPOSED"?
@@ -2141,11 +2155,15 @@ export default function AdminPage() {
               </table>
             </div>
             <p style={{fontSize:13,lineHeight:1.6}}>
-              Retail proposals, if available, assume one item, $5 contribution
-              after exact supplier cost, verified U.S. shipping and an estimated
-              2.9% + 30¢ processing fee. Taxes, refunds and business overhead
-              are not included. A catalog starting price is never accepted as
-              exact production cost. <strong>Nothing is approved for sale by this check.</strong>
+              The <strong>planning retail prices are not approved for sale</strong>.
+              They use Printify's catalog starting price plus a $2 variant-cost
+              allowance, verified U.S. shipping, an estimated 2.9% + 30¢ card
+              fee, and at least $5 modeled contribution. The maximum actual
+              supplier cost shows the ceiling required to retain that $5 contribution
+              after shipping and fees. The exact cost, printing method and
+              customer artwork fulfillment must still be verified for every SKU.
+              Taxes, refunds, discounts and overhead are excluded.
+              <strong> Nothing has been activated for checkout.</strong>
             </p>
             <button type="button" style={{...buttonStyle,marginTop:8,
               background:"#EEE5D8"}}
