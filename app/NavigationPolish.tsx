@@ -17,13 +17,24 @@ export default function NavigationPolish(){
     const links=document.querySelectorAll<HTMLAnchorElement>(
       "header nav a[href], nav[aria-label='Main navigation'] a[href], nav[aria-label='Primary navigation'] a[href], .header nav a[href], .shop-header nav a[href]"
     );
-    for(const a of links){
-      let href="";
-      try{href=new URL(a.href,window.location.origin).pathname.replace(/\/+$/,"")||"/";}
-      catch{continue;}
-      if(href===current||href===section)a.setAttribute("aria-current","page");
-      else if(a.getAttribute("aria-current")==="page")a.removeAttribute("aria-current");
-    }
+    const updateCurrent=()=>{
+      for(const a of links){
+        let url:URL;
+        try{url=new URL(a.href,window.location.origin);}
+        catch{continue;}
+        const href=url.pathname.replace(/\/+$/,"")||"/";
+        // A same-page anchor is selected only when that hash is active.
+        // Previously #about was always underlined on the homepage.
+        const isCurrent=url.hash
+          ?href===current&&url.hash===window.location.hash
+          :href===current||href===section;
+        if(isCurrent)a.setAttribute("aria-current","page");
+        else if(a.getAttribute("aria-current")==="page")a.removeAttribute("aria-current");
+      }
+    };
+    updateCurrent();
+    window.addEventListener("hashchange",updateCurrent);
+    return()=>window.removeEventListener("hashchange",updateCurrent);
   },[pathname]);
   return null;
 }
