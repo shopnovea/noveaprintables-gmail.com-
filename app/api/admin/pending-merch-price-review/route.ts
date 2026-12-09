@@ -523,7 +523,7 @@ async function repairPrivateNeckArtwork(input:{
      detail=(parts.join("; ")||
        (typeof parsed.message==="string"?parsed.message:"")||
        (typeof parsed.error==="string"?parsed.error:"")||
-       detail).replace(/[\\r\\n]+/g," ").slice(0,230);
+       detail).replace(/[\r\n]+/g," ").slice(0,230);
    }catch{/* Suppress raw supplier response data. */}
    throw Error("Printify rejected the private front-only layout (HTTP "+
      response.status+"): "+detail+
