@@ -58,7 +58,7 @@ export default function CreativeStudioPage() {
         <nav className="studio-topbar" aria-label="Creative Studio navigation">
           <nav aria-label="Breadcrumb" style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",color:"#69565e",fontSize:14,fontWeight:650}}>
             <Link className="studio-back" href="/">Home</Link>
-            <span aria-hidden="true">›</span>
+            <span aria-hidden="true">/</span>
             <span aria-current="page" style={{color:"#49333b",fontWeight:800}}>Creative Studio</span>
           </nav>
           <Link className="studio-saved" href="/my-designs">My Designs</Link>
@@ -74,7 +74,7 @@ export default function CreativeStudioPage() {
             </p>
             <div className="studio-actions">
               <Link className="studio-button studio-button-primary" href="/creative-studio/editor">
-                Start Creating →
+                Start Creating 
               </Link>
               <Link className="studio-button studio-button-secondary" href="/creative-studio/products">
                 Shop Personalized Gifts
@@ -105,7 +105,7 @@ export default function CreativeStudioPage() {
               ))}
             </div>
             <Link className="studio-button studio-button-primary" href="/creative-studio/products" style={{display:"flex",width:"100%",marginTop:22}}>
-              Browse All Personalized Products →
+              Browse All Personalized Products 
             </Link>
             <p className="studio-showcase-note" style={{fontSize:13,lineHeight:1.5}}>
               Supplier style previews are not available to order until U.S. shipping, options, and prices are confirmed.
@@ -126,7 +126,7 @@ export default function CreativeStudioPage() {
                 <span className="studio-path-icon" aria-hidden="true">{path.symbol}</span>
                 <h3>{path.title}</h3>
                 <p>{path.description}</p>
-                <span className="studio-path-link">{path.callToAction} →</span>
+                <span className="studio-path-link">{path.callToAction} </span>
               </Link>
             ))}
           </div>
@@ -140,7 +140,7 @@ export default function CreativeStudioPage() {
               </p>
             </div>
             <Link className="studio-button studio-button-primary" href="/creative-studio/products">
-              Explore Personalized Gifts →
+              Explore Personalized Gifts 
             </Link>
           </section>
         </div>
