@@ -3,6 +3,7 @@ import {useState,useRef,useEffect} from 'react';
 import type {PointerEvent,ChangeEvent} from 'react';
 import Link from 'next/link';
 import {frameGalleryDesign} from '../../../lib/gallery-image-framing';
+import {sealColoringLineGaps} from '../../../lib/coloring-line-repair';
 import {readLocalDesign,writeLocalDesign} from '../../../lib/local-design-backup';
 import { supabase } from '../../../lib/supabase';
 type Item={id:number;kind:'photo'|'text';src:string;text:string;color:string;font:string;x:number;y:number;w:number;h:number;angle:number;locked:boolean;background?:boolean;decoration?:string;shape?:boolean;flipX?:boolean;flipY?:boolean;bold?:boolean;italic?:boolean;align?:'left'|'center'|'right';outline?:boolean;shadow?:boolean};
@@ -119,18 +120,32 @@ export default function StudioEditor(){
    setItems([{id:++seq.current,kind:'photo',src:asset,text:'',color:'#000000',font:'Georgia',x:w/2,y:h/2,w,h,angle:0,locked:true,background:true}]);
    setTool('fill');
  }
+
+ function openWithClosedSmallGaps(art:HTMLImageElement,asset:string){
+   if(!active)return;
+   const repaired=sealColoringLineGaps(art);
+   if(!repaired){openDesign(art,asset);return;}
+   const corrected=new Image();
+   corrected.onload=()=>openDesign(corrected,repaired);
+   corrected.onerror=()=>openDesign(art,asset);
+   corrected.src=repaired;
+ }
  im.onload=()=>{
    if(!active)return;
    const framed=frameGalleryDesign(im,id);
-   if(!framed){openDesign(im,src);return;}
+   if(!framed){openWithClosedSmallGaps(im,src);return;}
    const cleaned=new Image();
-   cleaned.onload=()=>openDesign(cleaned,framed);
-   cleaned.onerror=()=>openDesign(im,src);
+   cleaned.onload=()=>openWithClosedSmallGaps(cleaned,framed);
+   cleaned.onerror=()=>openWithClosedSmallGaps(im,src);
    cleaned.src=framed;
  };
  im.onerror=()=>{if(active)setMessage('Unable to load this coloring design.');};
  im.src=src;return()=>{active=false;};},[localDraftChecked,localDraftRestored]);
- function fillAt(x:number,y:number){const c=canvas.current!.getContext('2d')!;const im=c.getImageData(0,0,W,H),d=im.data;let sample=d;const design=items.find(i=>i.src===designSrc);if(design&&designImage.current){const layer=document.createElement('canvas');layer.width=W;layer.height=H;const ctx=layer.getContext('2d')!;ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);ctx.save();ctx.translate(design.x,design.y);ctx.rotate(design.angle*Math.PI/180);ctx.scale(design.flipX?-1:1,design.flipY?-1:1);ctx.drawImage(designImage.current,-design.w/2,-design.h/2,design.w,design.h);ctx.restore();ctx.drawImage(canvas.current!,0,0);sample=ctx.getImageData(0,0,W,H).data;}const start=Math.max(0,Math.min(H-1,Math.floor(y)))*W+Math.max(0,Math.min(W-1,Math.floor(x)));const target=Array.from(sample.slice(start*4,start*4+4));const rgb=[parseInt(color.slice(1,3),16),parseInt(color.slice(3,5),16),parseInt(color.slice(5,7),16),255];if(target.every((v,k)=>v===rgb[k]))return;const seen=new Uint8Array(W*H),q=new Int32Array(W*H);let head=0,tail=0;function push(p:number){if(seen[p])return;seen[p]=1;const j=p*4;if(target.every((v,k)=>Math.abs(v-sample[j+k])<=24))q[tail++]=p;}push(start);while(head<tail){const p=q[head++],j=p*4;d.set(rgb,j);if(p%W>0)push(p-1);if(p%W<W-1)push(p+1);if(p>=W)push(p-W);if(p<W*(H-1))push(p+W);}if(design&&Math.min(...target.slice(0,3))>=200){const edge=new Uint8Array(W*H);for(let k=0;k<tail;k++){const p=q[k];const neighbors=[p%W>0?p-1:-1,p%W<W-1?p+1:-1,p>=W?p-W:-1,p<W*(H-1)?p+W:-1];for(const n of neighbors){if(n<0||edge[n])continue;const j=n*4;const light=Math.min(sample[j],sample[j+1],sample[j+2]);const high=Math.max(sample[j],sample[j+1],sample[j+2]);if(light>=75&&light<target[0]-24&&high-light<25){edge[n]=1;const f=light/255;d.set([Math.round(rgb[0]*f),Math.round(rgb[1]*f),Math.round(rgb[2]*f),255],j);}}}}c.putImageData(im,0,0);}
+ function fillAt(x:number,y:number){const c=canvas.current!.getContext('2d')!;const im=c.getImageData(0,0,W,H),d=im.data;let sample=d;const design=items.find(i=>i.src===designSrc);if(design&&designImage.current){const layer=document.createElement('canvas');layer.width=W;layer.height=H;const ctx=layer.getContext('2d')!;ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);ctx.save();ctx.translate(design.x,design.y);ctx.rotate(design.angle*Math.PI/180);ctx.scale(design.flipX?-1:1,design.flipY?-1:1);ctx.drawImage(designImage.current,-design.w/2,-design.h/2,design.w,design.h);ctx.restore();ctx.drawImage(canvas.current!,0,0);sample=ctx.getImageData(0,0,W,H).data;}const start=Math.max(0,Math.min(H-1,Math.floor(y)))*W+Math.max(0,Math.min(W-1,Math.floor(x)));const target=Array.from(sample.slice(start*4,start*4+4));const rgb=[parseInt(color.slice(1,3),16),parseInt(color.slice(3,5),16),parseInt(color.slice(5,7),16),255];if(target.every((v,k)=>v===rgb[k]))return;
+   // Avoid painting the entire page through a broken outline.
+   const protectedWhiteArea=!!design&&Math.min(target[0],target[1],target[2])>=200;
+   const fillLimit=Math.floor(W*H*.40);
+   const seen=new Uint8Array(W*H),q=new Int32Array(W*H);let head=0,tail=0;function push(p:number){if(seen[p])return;seen[p]=1;const j=p*4;if(target.every((v,k)=>Math.abs(v-sample[j+k])<=24))q[tail++]=p;}push(start);while(head<tail){if(protectedWhiteArea&&tail>fillLimit){setMessage('This area connects to the page background. A larger outline gap must be fixed before coloring this section.');return;}const p=q[head++],j=p*4;d.set(rgb,j);if(p%W>0)push(p-1);if(p%W<W-1)push(p+1);if(p>=W)push(p-W);if(p<W*(H-1))push(p+W);}if(design&&Math.min(...target.slice(0,3))>=200){const edge=new Uint8Array(W*H);for(let k=0;k<tail;k++){const p=q[k];const neighbors=[p%W>0?p-1:-1,p%W<W-1?p+1:-1,p>=W?p-W:-1,p<W*(H-1)?p+W:-1];for(const n of neighbors){if(n<0||edge[n])continue;const j=n*4;const light=Math.min(sample[j],sample[j+1],sample[j+2]);const high=Math.max(sample[j],sample[j+1],sample[j+2]);if(light>=75&&light<target[0]-24&&high-light<25){edge[n]=1;const f=light/255;d.set([Math.round(rgb[0]*f),Math.round(rgb[1]*f),Math.round(rgb[2]*f),255],j);}}}}c.putImageData(im,0,0);}
 
 
  function snapshot():Snapshot{return {items:items.map(i=>({...i})),ink:canvas.current?.getContext('2d')?.getImageData(0,0,W,H)??null,bg,transparent,backImage};}
