@@ -56,7 +56,7 @@ export async function verifyBabyKidsSupplierSku(variantId:number):Promise<Approv
  // sequence ("Black / S" versus "S / Black"). Variant ID remains fixed.
  const labelParts=(title:string)=>
    title.toLowerCase().replace(/[()]/g,"").split("/").map(x=>
-     x.trim().replace(/\\s+/g," ")).sort().join("|");
+     x.trim().replace(/\s+/g," ")).sort().join("|");
  if(exact.length!==1||!exact[0].title||
    labelParts(exact[0].title)!==labelParts(option.option))
    throw new Error("Fixed supplier variant, size or color has changed.");
