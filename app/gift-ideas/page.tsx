@@ -56,7 +56,7 @@ export default function GiftIdeasPage() {
     <main style={{background:"#FCF5EB",minHeight:"100vh",color:"#49333B",fontFamily:"Arial,sans-serif"}}>
       <div style={{maxWidth:1100,margin:"auto",padding:"24px 20px 70px"}}>
         <nav aria-label="Back to NOVÉA" style={{display:"flex",gap:22,flexWrap:"wrap",marginBottom:30,fontWeight:600}}>
-          <Link href="/" style={{color:"#652C46"}}>← NOVÉA Home</Link>
+          <Link href="/" style={{color:"#652C46"}}> NOVÉA Home</Link>
           <Link href="/creative-studio" style={{color:"#652C46"}}>Creative Studio</Link>
           <Link href="/creative-studio/products" style={{color:"#652C46"}}>All Personalized Gifts</Link>
         </nav>
@@ -65,7 +65,7 @@ export default function GiftIdeasPage() {
           <h1 style={{fontFamily:"Georgia,serif",fontSize:"clamp(34px,5vw,60px)",fontWeight:400,margin:"0 auto 18px",maxWidth:850,color:"#652C46",lineHeight:1.15}}>A little artwork. A gift they'll remember.</h1>
           <p style={{fontSize:19,maxWidth:700,margin:"0 auto 26px",lineHeight:1.6}}>Start with a picture, color a free design online, or upload your own artwork. Put your creation on a personalized keepsake. No need to buy anything to start creating.</p>
           <div style={{display:"flex",justifyContent:"center",gap:12,flexWrap:"wrap"}}>
-            <Link href="/creative-studio/products" style={{...buttons,background:"#652C46",color:"white"}}>Shop Personalized Gifts →</Link>
+            <Link href="/creative-studio/products" style={{...buttons,background:"#652C46",color:"white"}}>Shop Personalized Gifts </Link>
             <Link href="/creative-studio/gallery" style={{...buttons,background:"#FFFFFF",color:"#652C46",border:"1px solid #CBB8BF"}}>Color Online for Free</Link>
           </div>
           <p style={{fontSize:13,margin:"20px 0 0",color:"#604F55"}}>Your creative time is free. Physical items and any shipping are priced separately at checkout for eligible options.</p>
@@ -83,7 +83,7 @@ export default function GiftIdeasPage() {
                 <div style={{padding:20,display:"flex",flexDirection:"column",gap:13,flex:1}}>
                   <h3 style={{margin:0,fontSize:22,color:"#652C46"}}>{gift.name}</h3>
                   <p style={{margin:0,lineHeight:1.6,flex:1}}>{gift.description}</p>
-                  <Link href={gift.href} style={{...buttons,background:"#652C46",color:"white",textAlign:"center"}}>{gift.action} →</Link>
+                  <Link href={gift.href} style={{...buttons,background:"#652C46",color:"white",textAlign:"center"}}>{gift.action} </Link>
                 </div>
               </article>
             ))}
@@ -114,7 +114,7 @@ export default function GiftIdeasPage() {
             <p style={{fontWeight:800,letterSpacing:1,color:"#80546B",fontSize:13}}>FREE TO TRY</p>
             <h2 id="color-title" style={{fontFamily:"Georgia,serif",fontSize:32,fontWeight:400,color:"#652C46",margin:"0 0 12px"}}>Try coloring online first.</h2>
             <p style={{lineHeight:1.65}}>Choose from Christmas, New Year's Eve, MLK Day, and everyday designs. Color on your screen, then use your artwork on an eligible personalized product if you like.</p>
-            <Link href="/creative-studio/gallery" style={{...buttons,background:"#652C46",color:"white",marginTop:8}}>See Free Coloring Designs →</Link>
+            <Link href="/creative-studio/gallery" style={{...buttons,background:"#652C46",color:"white",marginTop:8}}>See Free Coloring Designs </Link>
           </div>
           <img src="/creative-studio/designs/online-christmas-snowman.svg" alt="Snowman coloring design available in NOVÉA Creative Studio" style={{width:185,maxWidth:"100%",background:"#FFFFFF",borderRadius:10,border:"1px solid #CBB8BF"}} />
         </section>
