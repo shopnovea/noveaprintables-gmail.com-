@@ -654,6 +654,14 @@ function toteColors(option:string) {
   const found=parts.filter(p=>colors[p]);
   return {body:colors[found[0]] || colors.Natural, handles:colors[found[1] || found[0]] || colors.Natural};
 }
+function renderPriceWithGreenShipping(text:string){
+  const mark="FREE U.S. SHIPPING";
+  const index=text.indexOf(mark);
+  if(index<0)return text;
+  return <>{text.slice(0,index)}
+    <span className="novea-free-shipping-text">{mark}</span>
+    {text.slice(index+mark.length)}</>;
+}
 function ProductEditor({product,availableProducts,onSelectProduct}:{product:typeof catalog[number];availableProducts:typeof catalog;onSelectProduct:(id:string)=>void}) {
   const PRINT_WIDTH=product.width, PRINT_HEIGHT=product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
   // The supplier's 1.5 x 72-inch ribbon area is exceptionally narrow.
@@ -1849,9 +1857,9 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
       {draftWarning && <p role="alert">{draftWarning}</p>}
       <button type="button" onClick={() => { if (window.confirm("Clear the working artwork? Saved designs will not be deleted.")) { setObjects([]); setSelected(null); setSavedId(null); setDesignTitle(defaultTitle); setBackground("#ffffff"); } }}>Start a New Design</button>
       <h1>Personalize {displayName}</h1><p className="note" style={{textAlign:"center"}}>{product.option} · {product.position}</p>
-      <p aria-live="polite" style={{textAlign:"center",fontSize:20,fontWeight:700}}>{displayPriceText}</p>
+      <p aria-live="polite" style={{textAlign:"center",fontSize:20,fontWeight:700}}>{renderPriceWithGreenShipping(displayPriceText)}</p>
       <p style={{textAlign:"center",fontSize:14,fontWeight:650,color:"#652C46",maxWidth:760,margin:"8px auto 14px",lineHeight:1.55}}>
-        This price is for your finished personalized product with your design added — not a charge for designing. Create and edit for free; you pay only if you place an order. FREE U.S. SHIPPING is included with eligible personalized products. 
+        This price is for your finished personalized product with your design added — not a charge for designing. Create and edit for free; you pay only if you place an order. <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span> is included with eligible personalized products. 
       </p>
       <section aria-labelledby="novea-create-steps" style={{maxWidth:1150,margin:"18px auto 26px",background:"#FFFFFF",border:"1px solid #EADBC8",borderRadius:16,padding:"20px 24px"}}>
         <h2 id="novea-create-steps" style={{fontSize:24,color:"#652C46",margin:"0 0 14px",textAlign:"center"}}>How to make your {displayName}</h2>
@@ -2601,7 +2609,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
             <p>Current design surface: {product.position}</p>
             <p>Artwork: {PRINT_WIDTH} × {PRINT_HEIGHT} pixels</p>
             {/sticker/i.test(product.name) && <p>Kiss-cut sticker: peels from a backing sheet. Cut lines and transparent areas can vary from the preview.</p>}
-            <p>{displayPriceText}</p>
+            <p>{renderPriceWithGreenShipping(displayPriceText)}</p>
             {printsBothSides&&
               <p style={{fontWeight:700,color:"#652C46"}}>
                 This design will be applied identically to the front and back.
@@ -2646,7 +2654,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
       )}
       {!canCheckout && <p className="note">Ordering is not currently available for this product option. You can still save your design.</p>}
           {canCheckout ? <>
-            {mousePadCheckout && <p className="note"><strong>$14.99 — Free US shipping</strong></p>}
+            {mousePadCheckout && <p className="note"><strong>$14.99 — <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span></strong></p>}
             <p className="note">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized product."}</p>
             <p className="note"><a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account (new tab)"}</a>
               {!accountEmail&&" · After signing in, return to this tab. Your artwork should still be here."}</p>
