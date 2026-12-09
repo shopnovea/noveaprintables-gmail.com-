@@ -3,7 +3,7 @@ export default function PrivacyPolicy() {
   return (
     <main style={{ minHeight: '100vh', backgroundColor: '#FFF7ED', padding: '40px 20px', color: '#492D35', fontFamily: 'Arial, sans-serif', fontSize: '1.125rem', lineHeight: 1.7, overflowWrap: 'anywhere' }}>
       <article style={{ maxWidth: '800px', margin: '0 auto' }}>
-        <a href="/" style={{ color: '#652C46', display: 'inline-block', padding: '12px 0' }}>← BACK TO SHOP</a>
+        <a href="/" style={{ color: '#652C46', display: 'inline-block', padding: '12px 0' }}> BACK TO SHOP</a>
         <h1 style={{ fontFamily: 'Georgia, serif', fontWeight: 'normal', fontSize: 'clamp(2rem, 5vw, 3rem)', textAlign: 'center', color: '#652C46' }}>Privacy Policy</h1>
         <p>Last updated: November 29, 2026</p>
         <p>At NOVÉA ODELIS PRINTABLES, we respect your privacy. This policy explains how information is handled when you browse our website at noveaodelis.com, purchase digital printables or contact us.</p>
