@@ -16,7 +16,7 @@ type CostResponse={
    observedCostNotApprovedCents?:number|null;diagnostic?:string;
    status:string}>;
 };
-const priority=[0,2,3,4,5,6];
+const priority=[5,6];
 const money=(value:number|null|undefined)=>value===null||value===undefined?
  "Not verified":"$"+(value/100).toFixed(2);
 export default function PreparePrivateApparelCosts(){
@@ -286,7 +286,7 @@ export default function PreparePrivateApparelCosts(){
  }
  async function run(){
   if(working)return;
-  if(!window.confirm("Create up to SIX PRIVATE unpublished Printify cost-only records? "+
+  if(!window.confirm("Create up to TWO PRIVATE unpublished adult-clothing cost-only records? "+
     "They use conspicuous DO NOT PRINT placeholder artwork, and the internal "+
     "$199.99 amount is NOT a customer price. This action creates NO store listing, "+
     "payment, customer checkout, printing, or supplier order. "+
@@ -334,7 +334,7 @@ export default function PreparePrivateApparelCosts(){
     }
     setResults([...out]);
    }
-   setStatus("Private cost preparation complete. The youth hoodie remains on hold. "+
+   setStatus("Adult clothing cost preparation complete. The youth hoodie remains on hold. "+
      "No retail prices were approved or customer checkout enabled.");
   }catch(error){
    setStatus("Unable to start: "+(error instanceof Error?error.message:
@@ -346,26 +346,27 @@ export default function PreparePrivateApparelCosts(){
    <h2 style={{marginTop:0,fontSize:20,color:"#652C46"}}>
      Step 2 — Recover Exact Apparel Manufacturing Costs
    </h2>
-   <p>This is separate from the read-only review. With your confirmation,
-     NOVÉA will create or inspect one <strong>unpublished DO NOT PRINT</strong>
-     supplier cost record for each of six clothing styles. It will check
-     up to four actual size/color options per style and calculate a proposed
-     .99 price only when the exact cost and print placement are verified.</p>
-   <p>The Softstyle Youth Midweight Hooded Sweatshirt is excluded:
-     its previously selected supplier had no qualifying printed variant.
-     It needs a separate DTG/DTF supplier review.</p>
-   <button type="button" disabled={working} onClick={()=>void run()}
-    style={{background:"#BFD3E3",color:"#342d36",
-      padding:"12px 16px",border:"1px solid #B4C8D8",borderRadius:9,
-      cursor:working?"wait":"pointer",fontWeight:700}}>
-      {working?"Preparing costs...":
-       "Prepare Private Costs for 6 Clothing Styles — No Purchase"}
-   </button>
-   <p style={{fontSize:13,marginTop:12}}>
-     The new front-only recovery below independently checks eligible suppliers.
-     It does not alter or repeatedly repair the old neck-print records.
-   </p>
+   <p>This recovery creates completely separate <strong>hidden DO NOT PRINT</strong>
+     supplier-cost records for the four held garments, with only the verified
+     front printing position. It never edits the older records containing
+     unwanted neck artwork. A current exact supplier manufacturing cost
+     is required before any private price proposal can be shown.</p>
    <FrontOnlyCostRecovery/>
+   <details style={{marginTop:16,padding:12,border:"1px solid #DDD5CC",
+     borderRadius:9}}>
+     <summary style={{cursor:"pointer",fontWeight:700}}>
+       Separate cost preparation for the two other adult clothing styles
+     </summary>
+     <p>This optional process covers the women's tank top and long-sleeve
+       hoodie. It is unrelated to the four held neck-print garments.</p>
+     <button type="button" disabled={working} onClick={()=>void run()}
+       style={{background:"#EEE5D8",color:"#342d36",
+         padding:"12px 16px",border:"1px solid #D4C8BB",borderRadius:9,
+         cursor:working?"wait":"pointer",fontWeight:700}}>
+       {working?"Checking adult clothing costs...":
+         "Prepare Adult Clothing Private Costs — No Purchase"}
+     </button>
+   </details>
    {status&&<p role="status" style={{fontWeight:700}}>{status}</p>}
    {diagnostics.length>0&&<div style={{display:"grid",gap:10,marginTop:12}}>
      {diagnostics.map(row=><article key={row.title}
