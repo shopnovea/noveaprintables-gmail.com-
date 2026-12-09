@@ -487,9 +487,9 @@ export default function MyOrders() {
 
                       <div className="price-summary">
                         {basicIncluded ? <>
-                          <div><span>Merchandise with basic US shipping</span>
+                          <div><span>Merchandise with US shipping</span>
                             <span>{money(subtotal+shipping)}</span></div>
-                          <div><span>Basic US shipping</span><span>Included</span></div>
+                          <div><span>US shipping</span><span>Included</span></div>
                           <p className="order-date">If faster delivery was selected, its charge is part of the final total shown here.</p>
                         </> : <>
                           <div><span>Subtotal</span><span>{money(subtotal)}</span></div>
