@@ -2336,7 +2336,8 @@ export default function KeepsakeProducts() {
  // non-orderable preview rather than removing it from NOVÉA.
  const currentlyHeldBabyStyles=reviewProducts.filter(p=>
    BABY_KIDS_SALE_OPTIONS.some(x=>x.title===p.title)&&
-   unavailableTitles.includes(p.title));
+   (unavailableTitles.includes(p.title)||
+    (needRetailPrices&&catalogRetailPrice(p,retailPrices)===null)));
  const categoryBrowseStyles=[...browseOnlyStyles,...currentlyHeldBabyStyles].filter(p=>
    category==="All"||storefrontCategory(p)===category);
  const filteredProducts=catalogDisplayProducts
