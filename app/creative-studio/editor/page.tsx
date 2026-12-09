@@ -145,7 +145,15 @@ export default function StudioEditor(){
    // Avoid painting the entire page through a broken outline.
    const protectedWhiteArea=!!design&&Math.min(target[0],target[1],target[2])>=200;
    const fillLimit=Math.floor(W*H*.40);
-   const seen=new Uint8Array(W*H),q=new Int32Array(W*H);let head=0,tail=0;function push(p:number){if(seen[p])return;seen[p]=1;const j=p*4;if(target.every((v,k)=>Math.abs(v-sample[j+k])<=24))q[tail++]=p;}push(start);while(head<tail){if(protectedWhiteArea&&tail>fillLimit){setMessage('This area connects to the page background. A larger outline gap must be fixed before coloring this section.');return;}const p=q[head++],j=p*4;d.set(rgb,j);if(p%W>0)push(p-1);if(p%W<W-1)push(p+1);if(p>=W)push(p-W);if(p<W*(H-1))push(p+W);}if(design&&Math.min(...target.slice(0,3))>=200){const edge=new Uint8Array(W*H);for(let k=0;k<tail;k++){const p=q[k];const neighbors=[p%W>0?p-1:-1,p%W<W-1?p+1:-1,p>=W?p-W:-1,p<W*(H-1)?p+W:-1];for(const n of neighbors){if(n<0||edge[n])continue;const j=n*4;const light=Math.min(sample[j],sample[j+1],sample[j+2]);const high=Math.max(sample[j],sample[j+1],sample[j+2]);if(light>=75&&light<target[0]-24&&high-light<25){edge[n]=1;const f=light/255;d.set([Math.round(rgb[0]*f),Math.round(rgb[1]*f),Math.round(rgb[2]*f),255],j);}}}}c.putImageData(im,0,0);}
+   const borderLeakLimit=Math.floor(W*H*.08);
+   let reachedCanvasBorder=false;
+   const seen=new Uint8Array(W*H),q=new Int32Array(W*H);let head=0,tail=0;function push(p:number){if(seen[p])return;seen[p]=1;const j=p*4;if(target.every((v,k)=>Math.abs(v-sample[j+k])<=24))q[tail++]=p;}push(start);while(head<tail){const p=q[head++],j=p*4;
+     if(p<W||p>=W*(H-1)||p%W===0||p%W===W-1)reachedCanvasBorder=true;
+     if(protectedWhiteArea&&(tail>fillLimit||(reachedCanvasBorder&&tail>borderLeakLimit))){
+       setMessage('This area connects to the page background. Please select a fully enclosed section; large outline gaps still need artwork repair.');
+       return;
+     }
+     d.set(rgb,j);if(p%W>0)push(p-1);if(p%W<W-1)push(p+1);if(p>=W)push(p-W);if(p<W*(H-1))push(p+W);}if(design&&Math.min(...target.slice(0,3))>=200){const edge=new Uint8Array(W*H);for(let k=0;k<tail;k++){const p=q[k];const neighbors=[p%W>0?p-1:-1,p%W<W-1?p+1:-1,p>=W?p-W:-1,p<W*(H-1)?p+W:-1];for(const n of neighbors){if(n<0||edge[n])continue;const j=n*4;const light=Math.min(sample[j],sample[j+1],sample[j+2]);const high=Math.max(sample[j],sample[j+1],sample[j+2]);if(light>=75&&light<target[0]-24&&high-light<25){edge[n]=1;const f=light/255;d.set([Math.round(rgb[0]*f),Math.round(rgb[1]*f),Math.round(rgb[2]*f),255],j);}}}}c.putImageData(im,0,0);}
 
 
  function snapshot():Snapshot{return {items:items.map(i=>({...i})),ink:canvas.current?.getContext('2d')?.getImageData(0,0,W,H)??null,bg,transparent,backImage};}
