@@ -114,7 +114,7 @@ export default function Home() {
   return (
     <main id="home">
       <div className="announcement">
-      SHOP SMALL ✦ CREATE BIG
+      YOUR IDEAS ✦ MADE PERSONAL
       </div>
 
       <header className="header">
