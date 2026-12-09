@@ -17,7 +17,7 @@ import {KEEPSAKE_PRODUCTS} from "./keepsake-config";
 export type OptionRow={title:string;blueprintId:number;providerId:number;
   variantId:number;option:string};
 type SupplierVariant={id:number;title?:string;is_available?:boolean};
-type SupplierVariantResponse=SupplierVariant[]|{
+export type SupplierVariantResponse=SupplierVariant[]|{
   variants?:SupplierVariant[]
 };
 export function allOwnerApproved():OptionRow[]{
