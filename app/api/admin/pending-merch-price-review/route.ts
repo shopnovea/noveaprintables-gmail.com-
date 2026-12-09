@@ -265,12 +265,77 @@ async function supplierReview(item:(typeof PENDING_MERCH_PRICE_REVIEW)[number],
    status:results.length?"SUPPLIER_WITH_US_SHIPPING":"HOLD_NO_EXACT_US_SHIPPING",
    options:results};
 }
+/**
+ * Fast, read-only candidate inspection for a new front-only quote.
+ * Does NOT treat any contaminated old shop costs as an exact quotation.
+ * Verifies actual provider country, catalog variant/print method and
+ * worst-case U.S. shipping for the selected sample size/color options.
+ */
+async function frontOnlyProviderCandidate(
+ item:(typeof PENDING_MERCH_PRICE_REVIEW)[number],
+ providerId:number,token:string
+){
+ const provider=await printify<Provider>(
+   "https://api.printify.com/v1/catalog/print_providers/"+providerId+".json",token);
+ if(provider.id!==providerId||
+   (provider.location?.country??provider.country)!=="US")
+   return {providerId,providerName:provider.title??"Supplier",
+     status:"HOLD_NOT_FIXED_US_PROVIDER"};
+ const base="/catalog/blueprints/"+item.blueprintId+
+   "/print_providers/"+providerId;
+ const [raw,methodsRaw]=await Promise.all([
+   printify<Variants>("https://api.printify.com/v1"+base+"/variants.json",token),
+   printify<Methods>("https://api.printify.com/v2"+base+"/shipping.json",token)
+ ]);
+ const variants=Array.isArray(raw)?raw:raw.variants??[];
+ const printable=variants.filter(v=>Number.isSafeInteger(v.id)&&
+   v.is_available!==false&&selectedArea(v,true)!==null);
+ printable.sort((a,b)=>{
+   const rank=(v:Variant)=>{
+     const title=(v.title??"").toLowerCase();
+     return (v.id===item.preferredVariantId?100:0)+
+       (/black|white/.test(title)?10:0)+
+       (/(?:^|\s|\/)s(?:$|\s|\/)/i.test(title)?5:0);
+   };
+   return rank(b)-rank(a)||(a.id??0)-(b.id??0);
+ });
+ const methods=new Set((methodsRaw.data??[]).map(x=>x.attributes?.name)
+   .filter((m):m is string=>typeof m==="string"));
+ const options=[];
+ for(const v of printable.slice(0,6)){
+   if(options.length>=4)break;
+   const shipping=await rateForVariant(token,base,methods,v.id!);
+   if(!shipping)continue;
+   const area=selectedArea(v,true)!;
+   options.push({
+     variantId:v.id!,option:v.title??"Supplier option",
+     printPosition:area.position!,decorationMethod:area.decoration_method??null,
+     printWidth:area.width!,printHeight:area.height!,
+     shippingMethod:shipping.method,usShippingCents:shipping.cents,
+     exactShopManufacturingCostCents:null,
+     observedCostNotApprovedCents:null,
+     proposedRetailCents:null,modeledContributionCents:null,
+     estimatedCardFeeCents:null,
+     status:"FRONT_ONLY_SHOP_QUOTE_NOT_YET_VERIFIED",
+     reason:"Verified front print and U.S. shipping. "+
+       "A fresh private shop record is needed for exact manufacturing cost."
+   });
+ }
+ return {
+   providerId,providerName:provider.title??"Supplier",country:"US",
+   status:options.length?"SUPPLIER_WITH_US_SHIPPING":
+     "HOLD_NO_FRONT_PRINT_OR_US_SHIPPING",
+   options
+ };
+}
 export async function GET(request:Request){
  if(!(await isOwner(request)))return json({error:"Verified NOVÉA owner sign-in required."},403);
  const raw=new URL(request.url).searchParams.get("index")??"";
  if(!/^(0|[1-9][0-9]?)$/.test(raw))return json({error:"Select a valid review index."},400);
  const index=Number(raw),item=PENDING_MERCH_PRICE_REVIEW[index];
  if(!item)return json({error:"Unknown supplier review style."},404);
+ const alternateResearch=CLEAN_FRONT_ONLY_ALLOWED.has(item.title)&&
+   new URL(request.url).searchParams.get("frontOnly")==="1";
  try{
    const {token,shopId}=getPrintifyConfig();
    const [blueprint,providers,inventory]=await Promise.all([
@@ -278,12 +343,11 @@ export async function GET(request:Request){
        item.blueprintId+".json",token),
      printify<Provider[]>("https://api.printify.com/v1/catalog/blueprints/"+
        item.blueprintId+"/print_providers.json",token),
-     shopInventory(String(shopId),token),
+     alternateResearch?Promise.resolve([] as ShopProduct[]):
+       shopInventory(String(shopId),token),
    ]);
    if(blueprint.id!==item.blueprintId||!Array.isArray(providers))
      return json({error:"Supplier blueprint or provider list changed."},409);
-   const alternateResearch=CLEAN_FRONT_ONLY_ALLOWED.has(item.title)&&
-     new URL(request.url).searchParams.get("frontOnly")==="1";
    const providersAllowed=providers.filter(p=>p.id!==99&&Number.isSafeInteger(p.id));
    const preferred=item.preferredProviderId?
      providersAllowed.filter(p=>p.id===item.preferredProviderId):[];
@@ -294,7 +358,8 @@ export async function GET(request:Request){
    if(!selected.length)return json({readOnly:true,ownerOnly:true,index,...item,
      status:"HOLD_NO_FIXED_SUPPLIER",proposals:[],checkoutActivated:false});
    const checked=await Promise.allSettled(selected.map(p=>
-     supplierReview(item,p.id!,token,inventory,String(shopId))));
+     alternateResearch?frontOnlyProviderCandidate(item,p.id!,token):
+       supplierReview(item,p.id!,token,inventory,String(shopId))));
    const providersReviewed=checked.map((r,i)=>r.status==="fulfilled"?r.value:
      {providerId:selected[i]?.id,status:"HOLD_SUPPLIER_REVIEW_FAILED",
        reason:r.reason instanceof Error?r.reason.message.slice(0,120):"Supplier unavailable"});
@@ -583,8 +648,10 @@ async function prepareFreshFrontOnly(input:{
  const {item,providerId,token,shopId}=input;
  if(!CLEAN_FRONT_ONLY_ALLOWED.has(item.title))
    throw Error("Clean-front-only recovery is restricted to four held styles.");
- const inventory=await shopInventory(shopId,token);
- const review=await supplierReview(item,providerId,token,inventory,shopId);
+ const [inventory,review]=await Promise.all([
+   shopInventory(shopId,token),
+   frontOnlyProviderCandidate(item,providerId,token)
+ ]);
  if(!("options" in review)||!Array.isArray(review.options)||
     review.status!=="SUPPLIER_WITH_US_SHIPPING")
    throw Error("No independently verified U.S.-address provider, exact front print and U.S. shipping.");
