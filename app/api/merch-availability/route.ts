@@ -15,7 +15,7 @@ import {verifyFinalSixSku} from "../../../lib/final-six-verification";
 import {phoneCaseSkus,phoneCaseSku} from "../../../lib/phone-case-sale";
 import {verifyPhoneCaseSku} from "../../../lib/phone-case-verification";
 import {requireUSPrintifyProvider} from "../../../lib/us-supplier-only";
-import {babyKidsSaleOption} from "../../../lib/baby-kids-sale-options";
+import {resolveBabyKidsVariant} from "../../../lib/baby-kids-variant-resolver";
 import {verifyBabyKidsSupplierSku} from "../../../lib/baby-kids-supplier-verification";
 
 export const runtime = "nodejs";
@@ -36,7 +36,7 @@ export async function GET(request: Request) {
   if (variantId === 69369) return unavailable(); // One-sided oval retired; no new checkout.
   const approved = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus()];
   const matches = approved.filter(v => v.variantId === variantId);
-  const baby=babyKidsSaleOption(variantId);
+  const baby=await resolveBabyKidsVariant(variantId);
   const extra = matches.length === 0 && !baby ? additionalApprovedVariant(variantId) : null;
   if (matches.length !== 1 && !extra && !baby) return unavailable();
   const title = baby?.title ?? extra?.title ?? matches[0].title;

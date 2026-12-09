@@ -1,6 +1,8 @@
 import {NextResponse} from "next/server";
 import {getPrintifyConfig} from "../../../../lib/printify";
 import {SELECTED_NEW_ARRIVALS} from "../../../../lib/selected-new-arrivals";
+import {BABY_KIDS_SALE_OPTIONS} from "../../../../lib/baby-kids-sale-options";
+import {parseBabyKidsSizeColor,compareBabyKidsSizes} from "../../../../lib/baby-kids-option-label";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -34,6 +36,9 @@ export async function GET(request:Request){
   if(!response.ok)throw new Error("The selected print supplier is unavailable.");
   const rawVariants=await response.json() as Catalog;
   const variants=Array.isArray(rawVariants)?rawVariants:rawVariants.variants??[];
+  // Only the eleven reviewed providers are listed. Every size/color ID is
+  // supplier-issued and separately revalidated against exact shop cost,
+  // print placement, US shipping and margin before it can take payment.
   const output=variants.flatMap(variant=>{
    if(variant.is_available===false||!Number.isSafeInteger(variant.id))return [];
    const area=positions.flatMap(pos=>
@@ -42,16 +47,28 @@ export async function GET(request:Request){
        Number.isSafeInteger(p.width)&&Number.isSafeInteger(p.height)&&
        (p.width??0)>=100&&(p.height??0)>=100)).at(0);
    if(!area)return [];
-   return [{variantId:variant.id!,option:variant.title??"Supplier option",
+   const label=typeof variant.title==="string"?variant.title.trim():"";
+   const {size,color,valid}=parseBabyKidsSizeColor(label);
+   if(!valid)return [];
+   return [{variantId:variant.id!,option:label,size,color,
      position:area.position!,decorationMethod:area.decoration_method!,
      width:area.width!,height:area.height!}];
   });
+  const sample=BABY_KIDS_SALE_OPTIONS[Number(raw)];
+  if(!sample||sample.blueprintId!==item.blueprintId||
+     sample.providerId!==chosen.provider||!output.some(v=>
+       v.variantId===sample.variantId))
+    throw new Error("Fixed supplier identity or registered sample SKU changed.");
+  const sizes=Array.from(new Set(output.map(v=>v.size))).sort(compareBabyKidsSizes);
+  const colors=Array.from(new Set(output.map(v=>v.color))).sort((a,b)=>
+    a.localeCompare(b,undefined,{sensitivity:"base"}));
   return NextResponse.json({
     style:Number(raw),title:item.title,blueprintId:item.blueprintId,
-    providerId:chosen.provider,sourceImage:item.sourceImage,variants:output,
+    providerId:chosen.provider,sourceImage:item.sourceImage,
+    sizes,colors,variants:output,
     checkoutApproved:false,
-    note:"Supplier print dimensions only; real checkout requires per-SKU approval and current cost, shipping and artwork checks."
-   },{headers:{"Cache-Control":"public, max-age=0, s-maxage=60"}});
+    note:"All current U.S. supplier colors and sizes are shown. Each combination is individually checked against exact manufacturing cost and U.S. shipping before enabling payment."
+   },{headers:{"Cache-Control":"public, max-age=0, s-maxage=120"}});
  }catch{
   return NextResponse.json({error:"Supplier print specifications unavailable."},
     {status:503,headers:{"Cache-Control":"no-store"}});

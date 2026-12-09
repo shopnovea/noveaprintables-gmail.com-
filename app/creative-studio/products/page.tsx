@@ -17,6 +17,7 @@ import { NEXT_SCREEN_11_CANDIDATES } from "../../../lib/next-screen-11-candidate
 import { FINAL_SIX_OPTIONS } from "../../../lib/final-six-options";
 import { PHONE_CASE_OPTIONS } from "../../../lib/phone-case-options";
 import {BABY_KIDS_SALE_OPTIONS} from "../../../lib/baby-kids-sale-options";
+import {parseBabyKidsSizeColor,compareBabyKidsSizes} from "../../../lib/baby-kids-option-label";
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
 import {customerProductName} from "../../../lib/customer-product-name";
@@ -1687,10 +1688,10 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
      {p.category==="T-Shirts"&&<p>Photos may differ from the selected fabric color. The current editor customizes the front of the shirt.</p>}
      {lessExpensive&&<p><strong>Want another option?</strong>{" "}
        <Link href={"/creative-studio/products/editor?variant="+lessExpensive.id}>
-         {lessExpensive.label} · {lessExpensive.price} with FREE U.S. SHIPPING
+         {lessExpensive.label} · {lessExpensive.price} with <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span>
        </Link>. Price and availability are verified before payment.</p>}
      {p.title==="Porcelain Square Magnet"&&<p><Link href="/creative-studio/products/editor?variant=76774">See flexible die-cut magnets</Link> in other sizes.</p>}
-     <p><strong>Delivery:</strong> FREE U.S. SHIPPING is included in the verified product price.</p>
+     <p><strong>Delivery:</strong> <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span> is included in the verified product price.</p>
    </div>
  </AutoCloseProductDetails>
  {displayOptions.length>1&&<>
@@ -1718,7 +1719,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
    {isWooden&&<span style={{fontSize:13,fontWeight:600,marginLeft:8}}>for ONE ornament</span>}
  </p>
  {displayedPrice!==null&&<p style={{fontSize:12,margin:"4px 0 0",fontWeight:650,color:"#652C46"}}>Finished personalized product · No design fee</p>}
- {displayedPrice!==null&&<p style={{fontSize:13,margin:"5px 0 0",color:"#477D6A",fontWeight:700,lineHeight:1.45}}>
+ {displayedPrice!==null&&<p className="novea-free-shipping-text" style={{fontSize:13,margin:"5px 0 0",fontWeight:700,lineHeight:1.45}}>
    FREE U.S. SHIPPING
  </p>}
  {!live&&displayedPrice!==null&&!canOrder&&<p style={{fontSize:12,margin:"3px 0 0",color:"#604F55"}}>
@@ -1818,7 +1819,38 @@ const wrappingCatalogOptions:Record<string,string[]> = {
   ],
 };
 function NewArrivalProductCard({product:p}:{product:Product}) {
-  const choices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS].filter(v=>v.title===p.title).slice(0,3);
+  const babyStyle=BABY_KIDS_SALE_OPTIONS.find(v=>v.title===p.title);
+  const [babyOptions,setBabyOptions]=useState<Array<{
+    variantId:number;option:string;size:string;color:string;
+  }>>([]);
+  const [babyLoadError,setBabyLoadError]=useState("");
+  useEffect(()=>{
+    if(!babyStyle)return;
+    let mounted=true;
+    fetch("/api/baby-kids/catalog?style="+babyStyle.style,{cache:"no-store"})
+      .then(r=>r.ok?r.json():Promise.reject(new Error("Supplier options unavailable.")))
+      .then(data=>{
+        if(!mounted)return;
+        if(data.style!==babyStyle.style||
+           data.blueprintId!==babyStyle.blueprintId||
+           data.providerId!==babyStyle.providerId||
+           !Array.isArray(data.variants))
+          throw new Error("Supplier variant list changed.");
+        const rows=data.variants.filter((v:{
+          variantId:number;option:string;size:string;color:string;
+        })=>Number.isSafeInteger(v.variantId)&&
+           typeof v.option==="string"&&typeof v.size==="string"&&
+           !!v.size&&typeof v.color==="string"&&!!v.color);
+        if(!rows.some((v:{variantId:number})=>v.variantId===babyStyle.variantId))
+          throw new Error("The original verified size/color is unavailable.");
+        setBabyOptions(rows);setBabyLoadError("");
+      }).catch(()=>{if(mounted)setBabyLoadError("Additional supplier options are temporarily unavailable.");});
+    return()=>{mounted=false};
+  },[babyStyle?.style,p.title]);
+  const baseChoices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS]
+    .filter(v=>v.title===p.title).slice(0,3);
+  const choices=[...baseChoices,...babyOptions.filter(v=>
+    !baseChoices.some(x=>x.variantId===v.variantId)).map(v=>({...v,title:p.title}))];
   const [rejectedVariants,setRejectedVariants]=useState<number[]>([]);
   // Never show a choice that lacks an exact approved variant ID.
   const supplierOptions=(wrappingCatalogOptions[p.title]??choices.map(v=>v.option))
@@ -1827,7 +1859,23 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   const selectedOption=selectedOptionName||supplierOptions[0]||"";
   const approvedChoice=choices.find(v=>v.option===selectedOption);
   const selected=approvedChoice?.variantId??0;
-  const selectedBaby=BABY_KIDS_SALE_OPTIONS.find(v=>v.variantId===selected);
+  const selectedBaby=babyStyle;
+  const currentBaby=parseBabyKidsSizeColor(selectedOption);
+  const babySizes=Array.from(new Set(babyOptions.map(v=>v.size)))
+    .sort(compareBabyKidsSizes);
+  const babyColors=Array.from(new Set(babyOptions.map(v=>v.color)))
+    .sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}));
+  function chooseBabyOption(size:string,color:string,prefer:"size"|"color"){
+    const exact=babyOptions.find(v=>v.size===size&&v.color===color);
+    const alternative=prefer==="size"?
+      babyOptions.find(v=>v.size===size):
+      babyOptions.find(v=>v.color===color);
+    const next=exact??alternative;
+    if(next){
+      setSelectedOptionName(next.option);
+      setPhotoIndex(null);setPhotoFailed(false);
+    }
+  }
   const [photoFailed,setPhotoFailed]=useState(false);
   const [photoIndex,setPhotoIndex]=useState<number|null>(null);
   const images=usePrintifyGallery(p.title,p.images);
@@ -1856,12 +1904,12 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
            Number.isSafeInteger(v.itemPriceCents)&&v.itemPriceCents>0){
           verifiedCatalogPrices.set(selected,v.itemPriceCents);
           setPrice(v.itemPriceCents);setAvailable(true);
-        } else if(selected!==choices[0]?.variantId&&choices[0]){
+        } else if(!babyStyle&&selected!==choices[0]?.variantId&&choices[0]){
           setRejectedVariants(old=>old.includes(selected)?old:[...old,selected]);
           setSelectedOptionName(choices[0].option);
         }
       }).catch(()=>{
-        if(active&&selected!==choices[0]?.variantId&&choices[0]){
+        if(active&&!babyStyle&&selected!==choices[0]?.variantId&&choices[0]){
           setRejectedVariants(old=>old.includes(selected)?old:[...old,selected]);
           setSelectedOptionName(choices[0].option);
         }
@@ -1869,8 +1917,12 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
     return()=>{active=false};
   },[selected]);
   return <article className="novea-specialty-card novea-equal-card">
-    <div className="novea-specialty-image">
-      {photo&&!photoFailed
+    <div className="novea-specialty-image" style={{position:"relative"}}>
+      {babyStyle
+        ?<PrintifyShirtPreview name={p.title} option={selectedOption}
+          variantId={selected} fallbackPhoto={photo??null}
+          preferCatalogPhoto={photoIndex!==null} babyKids={true}/>
+        :photo&&!photoFailed
         ?<img src={photo}
           alt={p.title+" — genuine Printify supplier product photograph"}
           loading="lazy" onError={()=>setPhotoFailed(true)}
@@ -1904,7 +1956,30 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
           are confirmed in the design editor before checkout.</p>
       </div>
     </AutoCloseProductDetails>
-    {supplierOptions.length>1&&<label style={{display:"block",fontSize:14,fontWeight:600}}>
+    {babyStyle&&babyOptions.length>0&&<div style={{display:"grid",
+      gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10}}>
+      <label style={{display:"block",fontSize:14,fontWeight:600}}>
+        Size
+        <select aria-label={"Size for "+p.title} value={currentBaby.size}
+          onChange={e=>chooseBabyOption(e.target.value,currentBaby.color,"size")}
+          style={{display:"block",width:"100%",padding:10,marginTop:5,
+            border:"1px solid #cbbcc3",borderRadius:8,background:"#fff",color:"#333"}}>
+          {babySizes.map(size=><option key={size} value={size}>{size}</option>)}
+        </select>
+      </label>
+      <label style={{display:"block",fontSize:14,fontWeight:600}}>
+        Color
+        <select aria-label={"Color for "+p.title} value={currentBaby.color}
+          onChange={e=>chooseBabyOption(currentBaby.size,e.target.value,"color")}
+          style={{display:"block",width:"100%",padding:10,marginTop:5,
+            border:"1px solid #cbbcc3",borderRadius:8,background:"#fff",color:"#333"}}>
+          {babyColors.map(color=><option key={color} value={color}>{color}</option>)}
+        </select>
+      </label>
+    </div>}
+    {babyStyle&&babyLoadError&&<p role="status" style={{fontSize:12,
+      color:"#775464"}}>{babyLoadError}</p>}
+    {!babyStyle&&supplierOptions.length>1&&<label style={{display:"block",fontSize:14,fontWeight:600}}> 
       Choose size and finish
       <select value={selectedOption} onChange={e=>{
           setSelectedOptionName(e.target.value);setPhotoIndex(null);setPhotoFailed(false);
@@ -1914,7 +1989,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
         {supplierOptions.map(option=><option key={option} value={option}>{option}</option>)}
       </select>
     </label>}
-    {supplierOptions.length===1&&<p style={{fontSize:13,margin:"2px 0"}}>{supplierOptions[0]}</p>}
+    {!babyStyle&&supplierOptions.length===1&&<p style={{fontSize:13,margin:"2px 0"}}>{supplierOptions[0]}</p>}
     {wrappingCatalogOptions[p.title]&&<p style={{fontSize:12,margin:"0 0 6px",
       lineHeight:1.45,color:"#604f55"}}>
       {p.title==="Gift Wrap Papers"
@@ -1934,7 +2009,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
       </p>
       {available&&price!==null&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
       {available
-        ?<p className="novea-specialty-status">FREE U.S. SHIPPING</p>
+        ?<p className="novea-specialty-status novea-free-shipping-text">FREE U.S. SHIPPING</p>
         :<p className="novea-specialty-status">
           Confirming this option with the U.S. supplier…
         </p>}
@@ -2077,7 +2152,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
         <p><strong>Personalize it:</strong> Add your own photo, artwork, or text, then confirm the final design.</p>
         {info?.note&&<p><strong>Good to know:</strong> {info.note}</p>}
         <p><strong>Product photos:</strong> Genuine product-gallery photos. If an exact variation photo is unavailable, the pictured example is identified below the image.</p>
-        <p><strong>Delivery:</strong> FREE U.S. SHIPPING is included in the verified product price.</p>
+        <p><strong>Delivery:</strong> <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span> is included in the verified product price.</p>
       </div>
     </AutoCloseProductDetails>
     {choices.length>1?<>
@@ -2130,7 +2205,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
           ?priceLabel(verifiedCatalogPrices.get(selected)??variant.retailCents):"Checking selected option…"}
       </p>
       {available&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
-      {available?<p className="novea-specialty-status">
+      {available?<p className="novea-specialty-status novea-free-shipping-text">
         FREE U.S. SHIPPING
       </p>:<p className="novea-specialty-status">
         Confirming the selected option with the U.S. supplier…
@@ -2586,7 +2661,7 @@ export default function KeepsakeProducts() {
          </div>
        </section>}
    </section>
-   <p className="novea-note">Product photos may not show the exact color, size or shape selected. Verified prices include FREE U.S. SHIPPING. Taxes are confirmed before payment. Only eligible variants can be ordered; the supplier styles shown as previews cannot be purchased yet.</p>
+   <p className="novea-note">Product photos may not show the exact color, size or shape selected. Verified prices include <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span>. Taxes are confirmed before payment. Only eligible variants can be ordered; the supplier styles shown as previews cannot be purchased yet.</p>
    <footer className="novea-footer">Questions? <a href="mailto:noveaprintables@gmail.com">Contact NOVÉA ODELIS</a></footer>
    {showBackToTop&&!viewingProduct&&
      <button type="button" className="novea-back-to-top"

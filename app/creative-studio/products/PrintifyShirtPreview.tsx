@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
-import {colorSwatchColor,selectedColor} from "./productSelectionColor";
+import {colorSwatchColor,selectedColor,selectedSize} from "./productSelectionColor";
 
 type MatchedPhoto={variantId:number;url:string};
 
@@ -11,13 +11,13 @@ type MatchedPhoto={variantId:number;url:string};
  * swatch without pretending it matches the photo.
  */
 export default function PrintifyShirtPreview({
-  name,option,variantId,fallbackPhoto,exactColorPhoto=false,preferCatalogPhoto=false,
+  name,option,variantId,fallbackPhoto,exactColorPhoto=false,preferCatalogPhoto=false,babyKids=false,
 }:{
   name:string;option:string;variantId:number|string|null;fallbackPhoto:string|null;
-  exactColorPhoto?:boolean;preferCatalogPhoto?:boolean;
+  exactColorPhoto?:boolean;preferCatalogPhoto?:boolean;babyKids?:boolean;
 }){
   const color=selectedColor(name,option)||"Not specified";
-  const size=option.split(" / ")[0]?.trim()||"";
+  const size=selectedSize(name,option);
   const sample=colorSwatchColor(color);
   const id=Number(variantId);
   const [matched,setMatched]=useState<MatchedPhoto|null>(null);
@@ -26,7 +26,9 @@ export default function PrintifyShirtPreview({
   useEffect(()=>{
     if(exactColorPhoto||preferCatalogPhoto||!canLookUp)return;
     let active=true;
-    fetch("/api/shirt-variant-preview?variantId="+id+"&format=photo",{
+    fetch(babyKids?
+      "/api/baby-kids/variant-photo?variantId="+id:
+      "/api/shirt-variant-preview?variantId="+id+"&format=photo",{
       cache:"default",
     }).then(r=>r.ok?r.json():null).then(data=>{
       if(!active)return;
@@ -40,7 +42,7 @@ export default function PrintifyShirtPreview({
       }catch{/* Supplier returned no verified photo. */}
     }).catch(()=>{/* Show original actual supplier photo and a clear color swatch. */});
     return()=>{active=false};
-  },[id,canLookUp,exactColorPhoto,preferCatalogPhoto]);
+  },[id,canLookUp,exactColorPhoto,preferCatalogPhoto,babyKids]);
   const selectedMatchedPhoto=!preferCatalogPhoto&&!exactColorPhoto&&matched?.variantId===id?matched.url:null;
   const source=selectedMatchedPhoto||fallbackPhoto;
   const isExact=!preferCatalogPhoto&&(exactColorPhoto||!!selectedMatchedPhoto);
@@ -77,8 +79,9 @@ export default function PrintifyShirtPreview({
       </span>
       <span style={{fontSize:11,lineHeight:1.4}}>
         {isExact
-          ?"Printify photo matched to this color."
-          :"Actual Printify product photo. Selected color shown in swatch; photograph may differ."}
+          ?(babyKids?"Printify supplier view matched to the selected size and color."
+            :"Printify photo matched to this color.")
+          :"Actual supplier example. The selected color is shown in the swatch; photograph may differ."}
       </span>
     </div>
   </div>;

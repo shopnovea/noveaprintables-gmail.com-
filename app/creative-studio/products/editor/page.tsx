@@ -11,7 +11,7 @@ import {usePrintifyGallery} from "../usePrintifyGallery";
 import PuzzlePrintLayout, {puzzleDetails} from "../PuzzlePrintLayout";
 
 import { productPhotoGalleries } from "../productPhotoGalleries";
-import { selectedColor } from "../productSelectionColor";
+import { selectedColor,colorSwatchColor } from "../productSelectionColor";
 
 import { supabase } from "../../../../lib/supabase";
 import { uploadApprovedPrintArtwork } from "../../../../lib/upload-approved-print-artwork";
@@ -26,6 +26,7 @@ import {FINAL_SIX_EDITOR_OPTIONS} from "../../../../lib/final-six-editor";
 import {PHONE_CASE_OPTIONS} from "../../../../lib/phone-case-options";
 import {PHONE_CASE_EDITOR_OPTIONS} from "../../../../lib/phone-case-editor";
 import {BABY_KIDS_SALE_OPTIONS} from "../../../../lib/baby-kids-sale-options";
+import {parseBabyKidsSizeColor,compareBabyKidsSizes} from "../../../../lib/baby-kids-option-label";
 import {SELECTED_NEW_ARRIVALS} from "../../../../lib/selected-new-arrivals";
 import {customerProductName} from "../../../../lib/customer-product-name";
 import {displayPrices} from "../../../../lib/catalog-display-prices";
@@ -246,6 +247,9 @@ function offeredInEditor(p:typeof catalog[number]):boolean{
 function shopEditorOptions(rows:typeof catalog,activeId:string){
   if(!rows.length)return rows;
   const name=rows[0].name;
+  // Every supplier-listed garment size/color remains navigable; checkout
+  // of each exact variant still requires live supplier-cost verification.
+  if(BABY_KIDS_SALE_OPTIONS.some(v=>v.title===name))return rows;
   if(/crew neck|v-neck/i.test(name)){
     const sizes=new Set(editorApparelSizes);
     const colors=new Set(["Black","White","Navy"]);
@@ -347,6 +351,57 @@ function PuzzleVariantControls({variants,selected,onChange}:{
    </label>
  </div>;
 }
+/** Actual Printify size/color combinations, not invented dropdown values.
+ * If a combination doesn't exist, choose the nearest real supplier
+ * variant rather than claiming a nonexistent size/color is for sale.
+ */
+function BabyKidsVariantPickers({variants,selected,onChange}:{
+  variants:typeof catalog;selected:typeof catalog[number];
+  onChange:(id:string)=>void;
+}){
+  const rows=variants.filter(v=>v.name===selected.name&&
+    parseBabyKidsSizeColor(v.option).valid);
+  const current=parseBabyKidsSizeColor(selected.option);
+  const sizes=Array.from(new Set(rows.map(v=>
+    parseBabyKidsSizeColor(v.option).size))).sort(compareBabyKidsSizes);
+  const colors=Array.from(new Set(rows.map(v=>
+    parseBabyKidsSizeColor(v.option).color))).sort((a,b)=>
+      a.localeCompare(b,undefined,{sensitivity:"base"}));
+  function choose(size:string,color:string,priority:"size"|"color"){
+    const exact=rows.find(v=>{const x=parseBabyKidsSizeColor(v.option);
+      return x.size===size&&x.color===color});
+    const alternative=rows.find(v=>{const x=parseBabyKidsSizeColor(v.option);
+      return priority==="size"?x.size===size:x.color===color});
+    const next=exact??alternative;
+    if(next)onChange(next.id);
+  }
+  return <div style={{display:"grid",gridTemplateColumns:
+    "repeat(auto-fit,minmax(140px,1fr))",gap:12}}>
+    <label style={{display:"grid",gap:6,fontWeight:700,fontSize:14}}>
+      Size
+      <select value={current.size} onChange={e=>
+        choose(e.target.value,current.color,"size")}
+        style={{width:"100%",padding:11,border:"1px solid #ccbcb0",
+          borderRadius:8,background:"white",color:"#333"}}>
+        {sizes.map(size=><option key={size} value={size}>{size}</option>)}
+      </select>
+    </label>
+    <label style={{display:"grid",gap:6,fontWeight:700,fontSize:14}}>
+      Color
+      <select value={current.color} onChange={e=>
+        choose(current.size,e.target.value,"color")}
+        style={{width:"100%",padding:11,border:"1px solid #ccbcb0",
+          borderRadius:8,background:"white",color:"#333"}}>
+        {colors.map(color=><option key={color} value={color}>{color}</option>)}
+      </select>
+      <span style={{display:"flex",alignItems:"center",gap:6,fontSize:12}}>
+        <span aria-hidden="true" style={{background:colorSwatchColor(current.color),
+          width:19,height:19,border:"1px solid #8c8384",borderRadius:4}}/>
+        Actual supplier color selection
+      </span>
+    </label>
+  </div>;
+}
 export default function UniversalPage() {
   const [variant,setVariant]=useState<string|null>(null);
   const [ready,setReady]=useState(false);
@@ -356,7 +411,19 @@ export default function UniversalPage() {
     const sync=async()=>{
       const params=new URLSearchParams(window.location.search);
       const id=params.get("variant");
-      const baby=BABY_KIDS_SALE_OPTIONS.find(v=>String(v.variantId)===id);
+      const known=BABY_KIDS_SALE_OPTIONS.find(v=>String(v.variantId)===id);
+      const styleRaw=params.get("babyStyle");
+      let baby=known??BABY_KIDS_SALE_OPTIONS.find(v=>String(v.style)===styleRaw);
+      if(!baby&&id&&/^[1-9][0-9]{1,8}$/.test(id)&&
+         !catalog.some(p=>p.id===id)){
+        try{
+          const lookup=await fetch("/api/baby-kids/resolve-style?variantId="+id,
+            {cache:"no-store"});
+          const data=lookup.ok?await lookup.json():null;
+          baby=BABY_KIDS_SALE_OPTIONS.find(v=>v.style===data?.style&&
+            v.title===data?.title);
+        }catch{/* This is not an approved Baby & Kids variant. */}
+      }
       if(baby){
         setReady(false);
         try{
@@ -364,12 +431,13 @@ export default function UniversalPage() {
             {cache:"no-store"});
           if(!response.ok)throw new Error("Supplier specifications unavailable.");
           const data=await response.json();
-          const chosen=Array.isArray(data.variants)?
-            data.variants.filter((v:{variantId:number})=>v.variantId===baby.variantId):[];
+          const selectedId=id?Number(id):0;
+          const all=Array.isArray(data.variants)?data.variants:[];
+          const chosen=all.filter((v:{variantId:number})=>v.variantId===selectedId);
           if(data.title!==baby.title||data.blueprintId!==baby.blueprintId||
              data.providerId!==baby.providerId||chosen.length!==1||
-             chosen[0].option.toLowerCase().replace(/[()]/g,"").split("/").map((x:string)=>x.trim()).sort().join("|")!==
-             baby.option.toLowerCase().replace(/[()]/g,"").split("/").map((x:string)=>x.trim()).sort().join("|")||
+             !parseBabyKidsSizeColor(chosen[0].option).valid||
+             !Number.isSafeInteger(selectedId)||
              !Number.isSafeInteger(chosen[0].width)||
              !Number.isSafeInteger(chosen[0].height)||
              chosen[0].width<100||chosen[0].height<100||
@@ -379,10 +447,21 @@ export default function UniversalPage() {
             v.title===baby.title&&v.blueprintId===baby.blueprintId);
           if(!source?.sourceImage)throw new Error("Supplier photograph is unavailable.");
           if(!active)return;
-          setBabyEditorOptions([{id:String(baby.variantId),name:baby.title,
-            option:baby.option,width:chosen[0].width,height:chosen[0].height,
-            position:chosen[0].position,referenceImage:source.sourceImage}]);
-          setVariant(String(baby.variantId));
+          const validOptions=all.filter((v:{
+            variantId:number;option:string;width:number;height:number;
+            position:string;decorationMethod:string
+          })=>Number.isSafeInteger(v.variantId)&&
+            typeof v.option==="string"&&parseBabyKidsSizeColor(v.option).valid&&
+            Number.isSafeInteger(v.width)&&Number.isSafeInteger(v.height)&&
+            v.width>=100&&v.height>=100&&typeof v.position==="string"&&
+            ["dtg","dtf"].includes(v.decorationMethod));
+          setBabyEditorOptions(validOptions.map((v:{
+            variantId:number;option:string;width:number;height:number;
+            position:string
+          })=>({id:String(v.variantId),name:baby.title,
+            option:v.option,width:v.width,height:v.height,
+            position:v.position,referenceImage:source.sourceImage})));
+          setVariant(String(selectedId));
         }catch{
           if(!active)return;
           setBabyEditorOptions([]);setVariant(null);
@@ -413,6 +492,10 @@ export default function UniversalPage() {
 
   function chooseProduct(id:string){
     const url=new URL(window.location.href);
+    const selected=availableProducts.find(p=>p.id===id);
+    const baby=BABY_KIDS_SALE_OPTIONS.find(v=>v.title===selected?.name);
+    if(baby)url.searchParams.set("babyStyle",String(baby.style));
+    else url.searchParams.delete("babyStyle");
     url.searchParams.set("variant",id);
     url.searchParams.delete("saved");
     window.history.replaceState(null,"",url.toString());
@@ -439,7 +522,8 @@ export default function UniversalPage() {
       ? "Real supplier photo of this ONE selected ornament."
       : "Real supplier photo example. The selected color, size, or puzzle option is shown separately; the photo may show a different variation.";
   const isWooden=product.name==="Wooden Ornaments";
-  const isShirt=/crew neck|v-neck/i.test(product.name);
+  const isBabyGarment=BABY_KIDS_SALE_OPTIONS.some(v=>v.title===product.name);
+  const isShirt=/crew neck|v-neck/i.test(product.name)||isBabyGarment;
   const largerSizeNeedsApproval=isShirt&&
     /^(?:[2-9]XL|XXL|XXXL|XXXXL)$/i.test(product.option.split(" / ")[0]??"")&&
     displayPrices[product.id]===undefined;
@@ -462,7 +546,7 @@ export default function UniversalPage() {
                 ?isShirt
                   ?<PrintifyShirtPreview name={product.name} option={product.option}
                       variantId={Number(product.id)} fallbackPhoto={selectedGalleryPhoto}
-                      preferCatalogPhoto={true}/>
+                      preferCatalogPhoto={true} babyKids={isBabyGarment}/>
                   :<SupplierPhotoDisplay
                       photo={{url:selectedGalleryPhoto,index:galleryIndex??0,kind:"general"}}
                       alt={product.name+" — Printify supplier gallery photo"}
@@ -472,7 +556,7 @@ export default function UniversalPage() {
                   :isShirt
                     ?<PrintifyShirtPreview name={product.name} option={product.option}
                         variantId={Number(product.id)} fallbackPhoto={reference}
-                        exactColorPhoto={supplierPhoto.kind==="exact"}/>
+                        exactColorPhoto={supplierPhoto.kind==="exact"} babyKids={isBabyGarment}/>
                     :<SupplierPhotoDisplay photo={supplierPhoto}
                         alt={product.name+" — "+product.option+" — "+referenceNote}
                         imageZoom={1}/>}
@@ -538,6 +622,9 @@ export default function UniversalPage() {
                  <strong style={{fontSize:14,color:"#492d35"}}>3. Puzzle size and orientation</strong>
                  <PuzzleVariantControls variants={options} selected={product} onChange={chooseProduct}/>
                </div>
+              :isBabyGarment
+              ?<BabyKidsVariantPickers variants={options} selected={product}
+                onChange={chooseProduct}/>
               :<label style={{fontWeight:700,fontSize:14,color:"#492d35"}}>3. Size, color or style
                 <select value={product.id} onChange={e=>chooseProduct(e.target.value)}
                   style={{display:"block",width:"100%",marginTop:7,fontSize:16,padding:12,border:"1px solid #cfc5b9",borderRadius:9,background:"white",color:"#333"}}>
@@ -567,6 +654,14 @@ function toteColors(option:string) {
   const found=parts.filter(p=>colors[p]);
   return {body:colors[found[0]] || colors.Natural, handles:colors[found[1] || found[0]] || colors.Natural};
 }
+function renderPriceWithGreenShipping(text:string){
+  const mark="FREE U.S. SHIPPING";
+  const index=text.indexOf(mark);
+  if(index<0)return text;
+  return <>{text.slice(0,index)}
+    <span className="novea-free-shipping-text">{mark}</span>
+    {text.slice(index+mark.length)}</>;
+}
 function ProductEditor({product,availableProducts,onSelectProduct}:{product:typeof catalog[number];availableProducts:typeof catalog;onSelectProduct:(id:string)=>void}) {
   const PRINT_WIDTH=product.width, PRINT_HEIGHT=product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
   // The supplier's 1.5 x 72-inch ribbon area is exceptionally narrow.
@@ -579,7 +674,11 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
     v.variantId===Number(product.id)&&v.printPositions.length===2)||
     SPECIALTY_SALE_OPTIONS.some(v=>v.variantId===Number(product.id)&&
       v.printPositions.length===2);
-  const displayPrice = displayPrices[product.id];
+  const knownBaby=BABY_KIDS_SALE_OPTIONS.find(v=>v.title===product.name);
+  // The public retail for each new size/color stays at the already
+  // approved style price. This is DISPLAY ONLY until live availability
+  // verifies that exact variant cost and shipping still leave $5.
+  const displayPrice=displayPrices[product.id]??knownBaby?.retailCents;
   const [shippingPreview, setShippingPreview] = useState<{
     productName:string;variantId:number;itemPriceCents:number;
     estimatedShippingCents:number;estimatedTotalCents:number;
@@ -662,7 +761,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
   // The supplier image is still shown as the product reference; this
   // affects only the artwork canvas and its transparency.
   const isVerifiedBabyFabric=BABY_KIDS_SALE_OPTIONS.some(v=>
-    String(v.variantId)===product.id&&v.title===product.name);
+    v.title===product.name);
   const fabricProduct = !!shirtPhoto || isTote || isVerifiedBabyFabric;
   const shapeText = `${product.name} ${product.option}`.toLowerCase();
   const shape = /heart/.test(shapeText) ? "heart" : /snowflake/.test(shapeText) ? "snowflake" : /stocking/.test(shapeText) ? "stocking" : /tree/.test(shapeText) ? "tree" : /bell/.test(shapeText) ? "bell" : /star/.test(shapeText) ? "star" : /round|circle|keyring tag|soapstone car coaster/.test(shapeText) ? "round" : /oval/.test(shapeText) ? "oval" : "rectangle";
@@ -1758,9 +1857,9 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
       {draftWarning && <p role="alert">{draftWarning}</p>}
       <button type="button" onClick={() => { if (window.confirm("Clear the working artwork? Saved designs will not be deleted.")) { setObjects([]); setSelected(null); setSavedId(null); setDesignTitle(defaultTitle); setBackground("#ffffff"); } }}>Start a New Design</button>
       <h1>Personalize {displayName}</h1><p className="note" style={{textAlign:"center"}}>{product.option} · {product.position}</p>
-      <p aria-live="polite" style={{textAlign:"center",fontSize:20,fontWeight:700}}>{displayPriceText}</p>
+      <p aria-live="polite" style={{textAlign:"center",fontSize:20,fontWeight:700}}>{renderPriceWithGreenShipping(displayPriceText)}</p>
       <p style={{textAlign:"center",fontSize:14,fontWeight:650,color:"#652C46",maxWidth:760,margin:"8px auto 14px",lineHeight:1.55}}>
-        This price is for your finished personalized product with your design added — not a charge for designing. Create and edit for free; you pay only if you place an order. FREE U.S. SHIPPING is included with eligible personalized products. 
+        This price is for your finished personalized product with your design added — not a charge for designing. Create and edit for free; you pay only if you place an order. <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span> is included with eligible personalized products. 
       </p>
       <section aria-labelledby="novea-create-steps" style={{maxWidth:1150,margin:"18px auto 26px",background:"#FFFFFF",border:"1px solid #EADBC8",borderRadius:16,padding:"20px 24px"}}>
         <h2 id="novea-create-steps" style={{fontSize:24,color:"#652C46",margin:"0 0 14px",textAlign:"center"}}>How to make your {displayName}</h2>
@@ -2399,6 +2498,9 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
                      <PuzzleVariantControls variants={finalOptions}
                        selected={product} onChange={onSelectProduct}/>
                    </div>
+                  :isVerifiedBabyFabric
+                   ?<BabyKidsVariantPickers variants={finalOptions}
+                      selected={product} onChange={onSelectProduct}/>
                   :hasShirtOptions ? <>
                   <label style={{display:"grid",gap:6,fontWeight:700}}>Shirt size
                     <select value={shirtSize} onChange={e=>{
@@ -2448,10 +2550,11 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
                   overflow:"hidden",background:"#fff",borderRadius:9,minWidth:0,minHeight:0}}>
                   {hasRealOrnamentPhoto(product.name)
                     ?<RealOrnamentPhoto title={product.name} option={product.option}/>
-                    :shirtPhoto
+                    :(shirtPhoto||isVerifiedBabyFabric)
                       ?<PrintifyShirtPreview name={product.name} option={product.option}
                           variantId={product.id} fallbackPhoto={finalProductPhoto.url}
-                          exactColorPhoto={finalProductPhoto.kind==="exact"}/>
+                          exactColorPhoto={finalProductPhoto.kind==="exact"}
+                          babyKids={isVerifiedBabyFabric}/>
                       :<SupplierPhotoDisplay photo={finalProductPhoto}
                           alt={product.name+" — "+product.option+
                             " — genuine Printify supplier photo"}/>}
@@ -2506,7 +2609,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
             <p>Current design surface: {product.position}</p>
             <p>Artwork: {PRINT_WIDTH} × {PRINT_HEIGHT} pixels</p>
             {/sticker/i.test(product.name) && <p>Kiss-cut sticker: peels from a backing sheet. Cut lines and transparent areas can vary from the preview.</p>}
-            <p>{displayPriceText}</p>
+            <p>{renderPriceWithGreenShipping(displayPriceText)}</p>
             {printsBothSides&&
               <p style={{fontWeight:700,color:"#652C46"}}>
                 This design will be applied identically to the front and back.
@@ -2551,7 +2654,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
       )}
       {!canCheckout && <p className="note">Ordering is not currently available for this product option. You can still save your design.</p>}
           {canCheckout ? <>
-            {mousePadCheckout && <p className="note"><strong>$14.99 — Free US shipping</strong></p>}
+            {mousePadCheckout && <p className="note"><strong>$14.99 — <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span></strong></p>}
             <p className="note">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized product."}</p>
             <p className="note"><a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account (new tab)"}</a>
               {!accountEmail&&" · After signing in, return to this tab. Your artwork should still be here."}</p>

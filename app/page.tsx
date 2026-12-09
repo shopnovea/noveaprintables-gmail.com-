@@ -174,7 +174,7 @@ export default function Home() {
             </article>
           ))}
         </div>
-        <p className="home-order-note">Coloring and creating online are free. Shop personalized gifts or printable downloads when you choose. Eligible personalized products include FREE U.S. SHIPPING.</p>
+        <p className="home-order-note">Coloring and creating online are free. Shop personalized gifts or printable downloads when you choose. Eligible personalized products include <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span>.</p>
       </section>
 
       <footer>
