@@ -50,12 +50,7 @@ const designs = [
     "category": "Christmas",
     "image": "/freebies/downloads/christmas-magic.png"
   },
-  {
-    "name": "Christmas Snowy Cabin",
-    "id": "christmas-snowy-cabin",
-    "category": "Christmas",
-    "image": "/api/coloring-gallery/christmas-snowy-cabin"
-  },
+
   {
     "name": "Christmas Tree Companions",
     "id": "christmas-tree-companions",
@@ -173,8 +168,8 @@ export default function GalleryPage() {
       </nav>
 
       <header className="gallery-heading">
-        <h1>Color a Design</h1><p><strong>24 pictures to choose from · A–Z</strong></p>
-        <p>Explore 24 coloring pages, alphabetically arranged: Christmas and New Year celebrations, cozy winter moments, animals and nature. Pick a picture to color online.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
+        <h1>Color a Design</h1><p><strong>23 pictures to choose from · A–Z</strong></p>
+        <p>Explore 23 coloring pages, alphabetically arranged: Christmas and New Year celebrations, cozy winter moments, animals and nature. Pick a picture to color online.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
         <p>No printing or payment needed to color. Merchandise is optional and priced separately; purchase availability depends on the product.</p>
       </header>
 
