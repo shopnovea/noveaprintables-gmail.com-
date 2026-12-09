@@ -651,7 +651,9 @@ function privateCostAreas(rows:PreparedVariant[],imageId:string){
     }],
   }));
 }
-async function privateCostReview(index:number,part:number){
+async function privateCostReview(index:number,part:number,repairOnly=false){
+  if(repairOnly&&![1,6,13].includes(index))
+    throw new Error("Only three documented private cost templates can be repaired.");
   if(rows.length!==15||candidates.length!==rows.length)
     throw new Error("Baby & Kids candidate list has changed; review required.");
   const item=rows[index],selection=candidates[index];
@@ -718,7 +720,8 @@ async function privateCostReview(index:number,part:number){
     item.blueprintId+"-"+selection.providerId+" — PART "+(part+1);
   const existing=(await existingInventory(shopId,token)).filter(x=>x.title===name);
   if(existing.length>1)throw new Error("Duplicate private cost-review records found. No changes made.");
-  let target=existing[0],created=false;
+  let target=existing[0],created=false,neckCleanupAttempted=false;
+  if(repairOnly&&!target)throw new Error("No matching private supplier record. No changes.");
   if(target){
     const ids=new Set(target.variants?.filter(x=>x.is_enabled===true).map(x=>x.id));
     if(!target.id||target.visible!==false||target.blueprint_id!==item.blueprintId||
@@ -759,6 +762,12 @@ async function privateCostReview(index:number,part:number){
     detailed.blueprint_id!==item.blueprintId||
     detailed.print_provider_id!==selection.providerId)
     throw new Error("Exact unpublished cost record identity mismatch.");
+  if(repairOnly){
+    const ids=new Set((detailed.variants??[]).filter(v=>v.is_enabled===true).map(v=>v.id));
+    if(ids.size!==subset.length||subset.some(r=>!ids.has(r.variant.id))||
+      subset.some(r=>!exactPrintArea(detailed,r.variant.id!,r.area)))
+      throw new Error("Additional printed location remains; exact costs stay on HOLD. Checkout unchanged.");
+  }
   const sampleShip=shipping.get(selection.variantId)!;
   const planned=modeledPrice(item.supplierStartingCostCents+200,sampleShip.cents);
   const actualCosts:CostOption[]=subset.map(row=>{
@@ -799,6 +808,8 @@ async function privateCostReview(index:number,part:number){
     embroideryHold:actualCosts.filter(x=>x.status==="COST_FOUND_EMBROIDERY_WORKFLOW_HOLD").length,
     hiddenTemplateCreated:created,
     hiddenTemplateVerified:detailed.visible===false,
+    neckCleanupAttempted,
+    neckArtworkCleared:repairOnly?actualCosts.every(x=>x.costCents!==null):null,
     variants:actualCosts,
     noCustomerCheckout:true,noSupplierOrders:true,noPayments:true,
     noPublishing:true,noManufacturing:true,retailApproved:false,
@@ -809,13 +820,15 @@ export async function POST(request:Request){
     return NextResponse.json({error:"NOVÉA owner sign-in required."},{status:403,headers});
   const body=await request.json().catch(()=>null);
   const index=body?.index,part=body?.part;
-  if(body?.confirmed!=="prepare_private_baby_kids_costs_only"||
+  const repairOnly=body?.confirmed==="remove_neck_from_private_cost_templates_only";
+  if((!repairOnly&&body?.confirmed!=="prepare_private_baby_kids_costs_only")||
     !Number.isSafeInteger(index)||index<0||index>=15||
-    !Number.isSafeInteger(part)||part<0||part>=10)
+    !Number.isSafeInteger(part)||part<0||part>=10||
+    (repairOnly&&![1,6,13].includes(index)))
     return NextResponse.json({error:"Explicit private cost-review consent and a valid batch are required."},
       {status:400,headers});
   try{
-    const result=await privateCostReview(index,part);
+    const result=await privateCostReview(index,part,repairOnly);
     return NextResponse.json(result,{headers});
   }catch(error){
     return NextResponse.json({
