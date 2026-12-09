@@ -4,7 +4,7 @@
  * Large breaks must still be repaired in the source art; this is not a substitute
  * for reviewing each coloring picture.
  */
-export function sealColoringLineGaps(original: HTMLImageElement): string | null {
+export function sealColoringLineGaps(original: HTMLImageElement, designId = ''): string | null {
   try {
     const sourceWidth = original.naturalWidth || original.width;
     const sourceHeight = original.naturalHeight || original.height;
@@ -30,7 +30,15 @@ export function sealColoringLineGaps(original: HTMLImageElement): string | null 
       // Only monochrome dark ink counts as a barrier; don't invent colored art.
       dark[p] = pixels[j] < 145 && pixels[j + 1] < 145 && pixels[j + 2] < 145 ? 1 : 0;
     }
-    const radius = 2; // fills only tiny breaks (roughly four pixels or less).
+    // Larger freehand illustrations need a little more ink-gap closure.
+    // Keep this small enough to preserve thin spaces between feathers, leaves,
+    // waves, and other details instead of turning them into geometric blocks.
+    const extraGapRepair = new Set([
+      'owl-in-the-pines', 'lighthouse-by-the-sea', 'seaside-escape',
+      'woodland-fox', 'cozy-cup-of-cocoa', 'midnight-celebration',
+      'christmas-snowy-cabin', 'cheerful-snowman-new',
+    ]);
+    const radius = extraGapRepair.has(designId) ? 3 : 2;
     const horizontal = new Uint8Array(count);
     const dilated = new Uint8Array(count);
     const erodedX = new Uint8Array(count);
@@ -82,7 +90,7 @@ export function sealColoringLineGaps(original: HTMLImageElement): string | null 
     }
     // A large number of edits suggests colored/unsuitable source artwork:
     // leave it unchanged rather than replacing details with geometric ink.
-    if (!additions || additions > count * .025) return null;
+    if (!additions || additions > count * .035) return null;
     for (let p = 0; p < count; p++) {
       if (!closed[p] || dark[p]) continue;
       const j = p * 4;
