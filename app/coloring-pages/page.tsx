@@ -527,11 +527,11 @@ export default function ColoringPages() {
           <a href="/pricing">PRICING</a>
         </nav>
       </header>
-      <div className="shop-back"><button type="button" disabled={loading} onClick={() => { window.location.assign("/#shop"); }}>← Back to Shop</button></div>
+      <div className="shop-back"><button type="button" disabled={loading} onClick={() => { window.location.assign("/#shop"); }}>Home</button></div>
       <h1 className="shop-title">Coloring Pages</h1>
       <section aria-label="How coloring pages work" style={{maxWidth:730,margin:"12px auto 22px",padding:"18px 20px",background:"#F5EDE3",border:"1px solid #DCC9B3",borderRadius:14,textAlign:"center"}}>
         <p style={{margin:"0 0 12px"}}><strong>These coloring pages are for printing.</strong> Choose pictures below to buy and download printable PDFs. Selecting them does not open an online coloring tool.</p>
-        <a href="/creative-studio/gallery" style={{display:"inline-block",background:"#652C46",color:"#FFF7ED",padding:"12px 20px",borderRadius:25,fontWeight:700,textDecoration:"none"}}>🎨 Want to Color Online? Try Creative Studio →</a>
+        <a href="/creative-studio/gallery" style={{display:"inline-block",background:"#652C46",color:"#FFF7ED",padding:"12px 20px",borderRadius:25,fontWeight:700,textDecoration:"none"}}>🎨 Want to Color Online? Try Creative Studio </a>
         <p style={{fontSize:14,margin:"10px 0 0"}}>Choose from 20 designs to color online in Creative Studio.</p>
       </section>
       <h2 style={{ fontFamily: "Georgia, serif", fontSize: "clamp(24px, 5vw, 36px)", fontWeight: "normal", margin: "12px 0" }}>Build Your Bundle</h2>
@@ -556,7 +556,7 @@ export default function ColoringPages() {
         <button type="button" disabled={!selected.length || loading} onClick={() => { setViewSelections(false); requestAnimationFrame(() => document.getElementById("basket")?.scrollIntoView({ block: "start" })); }}>Review Basket</button>
         {selected.length === bundleSize && (
           <button type="button" className="quick-checkout" disabled={loading} onClick={handleCheckout}>
-            {loading ? "Opening checkout..." : `Checkout — ${money(bundle.price)} →`}
+            {loading ? "Opening checkout..." : `Checkout — ${money(bundle.price)} `}
           </button>
         )}
         {viewSelections && <section id="selection-panel" className="selection-panel" aria-label="My selections">
@@ -618,7 +618,7 @@ export default function ColoringPages() {
               </a>
             ))}
           </div>
-          <a href="/christmas-coloring-bonus" style={{display:"inline-block",background:"#652C46",color:"white",padding:"12px 22px",borderRadius:24,textDecoration:"none",fontWeight:700}}>View &amp; Print All 6 Free Pages →</a>
+          <a href="/christmas-coloring-bonus" style={{display:"inline-block",background:"#652C46",color:"white",padding:"12px 22px",borderRadius:24,textDecoration:"none",fontWeight:700}}>View &amp; Print All 6 Free Pages </a>
         </section>
       )}
       {collection === "holiday" || collection === "animals" ? (
