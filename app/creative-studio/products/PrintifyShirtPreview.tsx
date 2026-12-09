@@ -11,10 +11,10 @@ type MatchedPhoto={variantId:number;url:string};
  * swatch without pretending it matches the photo.
  */
 export default function PrintifyShirtPreview({
-  name,option,variantId,fallbackPhoto,exactColorPhoto=false,
+  name,option,variantId,fallbackPhoto,exactColorPhoto=false,preferCatalogPhoto=false,
 }:{
   name:string;option:string;variantId:number|string|null;fallbackPhoto:string|null;
-  exactColorPhoto?:boolean;
+  exactColorPhoto?:boolean;preferCatalogPhoto?:boolean;
 }){
   const color=selectedColor(name,option)||"Not specified";
   const size=option.split(" / ")[0]?.trim()||"";
@@ -24,7 +24,7 @@ export default function PrintifyShirtPreview({
   const [photoFailed,setPhotoFailed]=useState<string|null>(null);
   const canLookUp=Number.isSafeInteger(id)&&id>0;
   useEffect(()=>{
-    if(exactColorPhoto||!canLookUp)return;
+    if(exactColorPhoto||preferCatalogPhoto||!canLookUp)return;
     let active=true;
     fetch("/api/shirt-variant-preview?variantId="+id+"&format=photo",{
       cache:"default",
@@ -40,10 +40,10 @@ export default function PrintifyShirtPreview({
       }catch{/* Supplier returned no verified photo. */}
     }).catch(()=>{/* Show original actual supplier photo and a clear color swatch. */});
     return()=>{active=false};
-  },[id,canLookUp,exactColorPhoto]);
-  const selectedMatchedPhoto=!exactColorPhoto&&matched?.variantId===id?matched.url:null;
+  },[id,canLookUp,exactColorPhoto,preferCatalogPhoto]);
+  const selectedMatchedPhoto=!preferCatalogPhoto&&!exactColorPhoto&&matched?.variantId===id?matched.url:null;
   const source=selectedMatchedPhoto||fallbackPhoto;
-  const isExact=exactColorPhoto||!!selectedMatchedPhoto;
+  const isExact=!preferCatalogPhoto&&(exactColorPhoto||!!selectedMatchedPhoto);
   return <div style={{
     position:"absolute",inset:0,display:"flex",flexDirection:"column",
     alignItems:"stretch",justifyContent:"center",background:"#f7f5f1",
