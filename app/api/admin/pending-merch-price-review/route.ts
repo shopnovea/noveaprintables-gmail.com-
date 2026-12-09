@@ -311,6 +311,8 @@ async function frontOnlyProviderCandidate(
      variantId:v.id!,option:v.title??"Supplier option",
      printPosition:area.position!,decorationMethod:area.decoration_method??null,
      printWidth:area.width!,printHeight:area.height!,
+     supportsBlankNeck:(v.placeholders??[]).some(p=>
+       p.position==="neck"&&p.decoration_method==="dtf"),
      shippingMethod:shipping.method,usShippingCents:shipping.cents,
      exactShopManufacturingCostCents:null,
      observedCostNotApprovedCents:null,
@@ -406,6 +408,7 @@ type CostCandidate={
  variantId:number;option:string;printPosition:string;
  decorationMethod:string|null;printWidth:number;printHeight:number;
  shippingMethod:"economy"|"standard";usShippingCents:number;
+ supportsBlankNeck?:boolean;
 };
 
 async function safeCostArtwork(token:string):Promise<string>{
@@ -468,6 +471,34 @@ function costPrintAreas(options:CostCandidate[],imageId:string){
    }]
  }));
 }
+/**
+ * Printify Product API requires an images array for each supplied placeholder.
+ * In a FRESH, hidden internal quote, list supported neck/dtf as explicitly
+ * UNPRINTED rather than omitting it and letting the supplier populate it.
+ * Build one group per variant to avoid sharing a neck-enabled layout with
+ * another size/color that lacks that print area.
+ * This is not used for customer/public products or original cost records.
+ */
+function explicitFrontOnlyAreas(choices:CostCandidate[],imageId:string){
+ return choices.map(c=>{
+   if(!Number.isSafeInteger(c.variantId)||!c.decorationMethod||
+      !["dtg","dtf"].includes(c.decorationMethod)||
+      !/^[a-z_]+$/.test(c.printPosition))
+     throw Error("Cannot build unverified private front-only print layout.");
+   const front={
+     position:c.printPosition,decoration_method:c.decorationMethod,
+     images:[{id:imageId,x:0.5,y:0.5,scale:1,angle:0}]
+   };
+   return {
+     variant_ids:[c.variantId],
+     placeholders:c.supportsBlankNeck
+       ?[front,{position:"neck",decoration_method:"dtf",
+          images:[] as Array<{id:string}>}]
+       :[front]
+   };
+ });
+}
+
 async function directPrintifyPost(url:string,token:string,body:object){
  const response=await fetch(url,{
    method:"POST",headers:{Authorization:"Bearer "+token,
@@ -684,7 +715,7 @@ async function prepareFreshFrontOnly(input:{
        id:c.variantId,price:COST_RECORD_PRICE_CENTS,is_enabled:true
      })),
      // Never copy a saved neck print; construct a new verified front only.
-     print_areas:costPrintAreas(choices,imageId),
+     print_areas:explicitFrontOnlyAreas(choices,imageId),
    };
    target=await directPrintifyPost(
      "https://api.printify.com/v1/shops/"+shopId+"/products.json",token,body);
@@ -692,7 +723,7 @@ async function prepareFreshFrontOnly(input:{
  }
  if(!target.id||!/^[A-Za-z0-9_-]+$/.test(target.id))
    throw Error("Private supplier product ID could not be verified.");
- const full=await printify<ShopProduct>(
+ let full=await printify<ShopProduct>(
    "https://api.printify.com/v1/shops/"+shopId+
    "/products/"+encodeURIComponent(target.id)+".json",token);
  if(full.id!==target.id||full.title!==name||full.visible!==false||
@@ -702,6 +733,78 @@ async function prepareFreshFrontOnly(input:{
    .filter(v=>v.is_enabled===true).map(v=>v.id));
  if(enabled.size!==choices.length||choices.some(c=>!enabled.has(c.variantId)))
    throw Error("Supplier changed enabled private variants: no cost approved.");
+ // The saved product may include a Printify-generated neck image even
+ // though the creation request explicitly left that position empty.
+ // One guarded update on THIS NEW private record may clear it. The earlier
+ // "pending cost" records remain unchanged. Fail closed on any mismatch.
+ const hasExtraNeck=choices.some(c=>{
+   const layout=diagnoseLayout(full,c.variantId,{
+     position:c.printPosition,decoration_method:c.decorationMethod??undefined,
+     width:c.printWidth,height:c.printHeight
+   });
+   return layout.extraPrintedPositions.some(p=>p.startsWith("neck/dtf"));
+ });
+ if(hasExtraNeck){
+   const placeholderId=await safeCostArtwork(token);
+   for(const c of choices){
+     const groups=(full.print_areas??[])
+       .filter(g=>g.variant_ids?.includes(c.variantId));
+     if(groups.length!==1)throw Error(
+       "Fresh product print group mismatch; no private correction performed.");
+     const positions=groups[0].placeholders??[];
+     const fronts=positions.filter(p=>
+       p.position===c.printPosition&&
+       p.decoration_method===c.decorationMethod&&
+       p.images?.length===1&&p.images[0]?.id===placeholderId);
+     if(fronts.length!==1||positions.some(p=>
+       p!==fronts[0]&&(p.images?.length??0)>0&&
+       (p.position!=="neck"||p.decoration_method!=="dtf"||
+        !c.supportsBlankNeck)))
+       throw Error("Supplier artwork differs from private front sample; "+
+         "no supplier updates allowed.");
+   }
+   const response=await fetch(
+     "https://api.printify.com/v1/shops/"+shopId+
+     "/products/"+encodeURIComponent(target.id)+".json",{
+       method:"PUT",headers:{
+         Authorization:"Bearer "+token,Accept:"application/json",
+         "Content-Type":"application/json",
+         "User-Agent":"NOVEA-Private-Explicit-Unprinted-Neck"
+       },
+       cache:"no-store",signal:AbortSignal.timeout(26000),
+       body:JSON.stringify({
+         print_areas:explicitFrontOnlyAreas(choices,placeholderId)
+       })
+     });
+   if(!response.ok){
+     let detail="Supplier refused an explicitly unprinted neck.";
+     try{
+       const parsed=await response.json() as {
+         message?:unknown;error?:unknown;errors?:unknown
+       };
+       const entries=parsed.errors&&typeof parsed.errors==="object"?
+         Object.entries(parsed.errors).slice(0,2)
+           .map(([key,value])=>key+": "+(
+             typeof value==="string"?value:
+             Array.isArray(value)?value.filter(x=>typeof x==="string").join(", "):
+             "invalid print area")):[];
+       detail=(entries.join("; ")||
+         (typeof parsed.message==="string"?parsed.message:"")||
+         (typeof parsed.error==="string"?parsed.error:"")||
+         detail).replace(/[\r\n]+/g," ").slice(0,200);
+     }catch{/* Do not expose raw API payload. */}
+     throw Error("Printify rejected the one-time private empty-neck "+
+       "update (HTTP "+response.status+"): "+detail+
+       ". No supplier cost approved.");
+   }
+   full=await printify<ShopProduct>(
+     "https://api.printify.com/v1/shops/"+shopId+
+     "/products/"+encodeURIComponent(target.id)+".json",token);
+   if(full.id!==target.id||full.title!==name||full.visible!==false||
+      full.blueprint_id!==item.blueprintId||
+      full.print_provider_id!==providerId)
+     throw Error("Private record identity changed after empty-neck update.");
+ }
  const variants=choices.map(c=>{
    const costs=full.variants?.filter(v=>v.id===c.variantId&&
      v.is_enabled===true&&v.is_available!==false&&
