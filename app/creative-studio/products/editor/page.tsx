@@ -368,7 +368,8 @@ export default function UniversalPage() {
             data.variants.filter((v:{variantId:number})=>v.variantId===baby.variantId):[];
           if(data.title!==baby.title||data.blueprintId!==baby.blueprintId||
              data.providerId!==baby.providerId||chosen.length!==1||
-             chosen[0].option!==baby.option||
+             chosen[0].option.toLowerCase().replace(/[()]/g,"").split("/").map((x:string)=>x.trim()).sort().join("|")!==
+             baby.option.toLowerCase().replace(/[()]/g,"").split("/").map((x:string)=>x.trim()).sort().join("|")||
              !Number.isSafeInteger(chosen[0].width)||
              !Number.isSafeInteger(chosen[0].height)||
              chosen[0].width<100||chosen[0].height<100||
