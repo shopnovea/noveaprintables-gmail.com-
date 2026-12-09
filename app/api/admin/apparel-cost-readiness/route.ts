@@ -256,12 +256,34 @@ async function one(index:number,inventory:Product[],token:string,shopId:string){
       ?[{cost:v!.cost!,shopVisible:product.visible===true}]:[];
   });
   const distinctCosts=[...new Set(exact.map(x=>x.cost))];
+  // Owner-only exact-match forensics: the presence of a variant cost does
+  // NOT prove the same print placement / decoration. Never use an unmatched
+  // number to authorize checkout, but show exactly why it was rejected.
   const printAreaDiagnostics=placementMatches.length?[]:
-    candidatesInShop.slice(0,3).map(product=>({
-      privateRecord:ownPrivateCostTemplate(product),
-      reason:printAreaMismatch(product,selection.variantId,printArea)??
-        "Placement matches; manufacturing cost needs verification."
-    }));
+    candidatesInShop.slice(0,3).map(product=>{
+      const related=product.print_areas?.filter(x=>
+        x.variant_ids?.includes(selection.variantId))??[];
+      const saved=related.flatMap(x=>x.placeholders??[]);
+      const rawCosts=[...new Set(
+        (product.variants??[]).filter(x=>x.id===selection.variantId&&
+          Number.isSafeInteger(x.cost)&&(x.cost??0)>0).map(x=>x.cost!)
+      )];
+      return {
+        privateRecord:ownPrivateCostTemplate(product),
+        reason:printAreaMismatch(product,selection.variantId,printArea)??
+          "Print position matched but exact cost is not available.",
+        expectedPrintPosition:printArea.position??"missing",
+        expectedDecorationMethod:printArea.decoration_method??"missing",
+        matchingAreaGroupCount:related.length,
+        recordedPlaceholders:saved.slice(0,4).map(x=>({
+          position:x.position??"missing",
+          decorationMethod:x.decoration_method??"missing",
+          imageCount:x.images?.length??0,
+          identifiableImageCount:x.images?.filter(y=>!!y.id).length??0
+        })),
+        supplierCostSeenButNotVerifiedCents:rawCosts
+      };
+    });
   const costDiagnosis=distinctCosts.length>1?
     "Multiple existing Printify records disagree on the exact SKU cost.":
     sameSupplierProducts.length===0?
@@ -271,7 +293,8 @@ async function one(index:number,inventory:Product[],token:string,shopId:string){
     candidatesInShop.length===0?
     "This variant exists in a shop product but is disabled or unavailable.":
     placementMatches.length===0?
-    "Shop product exists, but its printed position or DTG/DTF/embroidery method cannot be matched exactly.":
+    "Shop product exists, but its print layout was rejected: "+
+      (printAreaDiagnostics[0]?.reason??"exact print method or position not confirmed.") :
     exact.length===0?
     "Matching shop product exists, but its variant cost is missing or zero.":
     "One consistent exact shop-product cost has been found.";

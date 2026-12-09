@@ -128,6 +128,15 @@ type ApparelReview = {
  status:string;note?:string;error?:string;retailPriceApproved?:boolean;
  costDiagnosis?:string;shopSupplierProductCount?:number;
  shopVariantProductCount?:number;shopMatchingPrintAreaCount?:number;
+ printAreaDiagnostics?:Array<{
+   privateRecord:boolean;reason:string;
+   expectedPrintPosition:string;expectedDecorationMethod:string;
+   matchingAreaGroupCount:number;
+   recordedPlaceholders:Array<{
+     position:string;decorationMethod:string;imageCount:number;identifiableImageCount:number
+   }>;
+   supplierCostSeenButNotVerifiedCents:number[];
+ }>;
  variantCoverage?:{
    availableVariants:number;printableVariants:number;
    usShippingVerifiedVariants:number;exactCostVerifiedVariants:number;
@@ -332,6 +341,21 @@ export default function AdminPage() {
           money(r.maxActualManufacturingCostCents),
         "Starting catalog cost (NOT exact): "+money(r.catalogStartingCostCents),
         "Cost verification: "+(r.costDiagnosis??"Supplier review incomplete"),
+        ...(r.printAreaDiagnostics??[]).map((d,i)=>[
+          "Supplier record "+(i+1)+": "+(d.privateRecord?
+            "PRIVATE DO NOT PRINT":"OTHER SHOP RECORD"),
+          "Exact mismatch: "+d.reason,
+          "Expected front print: "+d.expectedPrintPosition+" / "+d.expectedDecorationMethod,
+          "Supplier full-record layout groups for selected SKU: "+d.matchingAreaGroupCount,
+          ...(d.recordedPlaceholders??[]).map((p,k)=>
+            "Supplier area "+(k+1)+": "+p.position+" / "+p.decorationMethod+
+            " | artwork placements "+p.imageCount+
+            " | identifiable artwork "+p.identifiableImageCount),
+          "Raw manufacturing costs present in supplier record but NOT VERIFIED for this layout: "+
+            (d.supplierCostSeenButNotVerifiedCents?.length?
+              d.supplierCostSeenButNotVerifiedCents.map(money).join(", "):
+              "Not present")
+        ].join("\n")),
         "All size/color cost coverage: "+
           (r.variantCoverage?
             (r.variantCoverage.exactCostVerifiedVariants+" / "+
@@ -2267,9 +2291,11 @@ export default function AdminPage() {
           <p style={{lineHeight:1.6}}>
             Check 15 selected baby, toddler and youth clothing styles against
             fixed U.S. print providers, available variants, live U.S. shipping,
-            and <strong>existing</strong> Printify shop-product manufacturing
-            costs. This check is read-only: it makes no drafts, payments,
-            production orders, listings, or checkout changes.
+            and <strong>full individual Printify shop-product</strong> manufacturing
+            costs. When a print layout cannot be matched, the private copied
+            report includes the exact expected and recorded positions, methods,
+            and image counts. This check is read-only: it makes no drafts,
+            payments, production orders, listings, or checkout changes.
           </p>
           <button type="button" style={buttonStyle}
             disabled={apparelReviewBusy} onClick={()=>void checkBabyKidsCosts()}>
