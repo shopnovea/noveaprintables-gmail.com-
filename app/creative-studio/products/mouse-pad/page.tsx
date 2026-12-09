@@ -1212,7 +1212,7 @@ export default function MousePadPage() {
         padding:"12px 18px",background:"#fffdfb",border:"1px solid #EADBC8",
         borderRadius:12,color:"#652C46",fontSize:15,lineHeight:1.6}}>
         <strong>$14.99 for your finished personalized mouse pad</strong> with
-        basic economy U.S. shipping included. Designing is free — add your artwork
+        U.S. shipping included. Designing is free — add your artwork
         and review it before choosing whether to order. There is no design fee.
         Taxes and optional faster shipping are extra.
       </p>
