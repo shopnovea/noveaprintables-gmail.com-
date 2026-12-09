@@ -55,6 +55,7 @@ export async function resolveBabyKidsVariant(
      return match.length===1?{...base,variantId,option:match[0].title!.trim()}:null;
    }catch{return null;}
  }));
- const valid=matches.filter((row):row is BabyKidsVariantSelection=>row!==null);
+ const valid:BabyKidsVariantSelection[]=[];
+ for(const row of matches)if(row!==null)valid.push(row);
  return valid.length===1?valid[0]:null;
 }
