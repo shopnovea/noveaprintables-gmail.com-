@@ -10,7 +10,7 @@ export default function ThanksgivingPage() {
       fontFamily: "Arial, sans-serif"
     }}>
       <a href="/" style={{ color: "#b26796" }}>
-        ← NOVĒA HOME
+         NOVĒA HOME
       </a>
 
       <p style={{
