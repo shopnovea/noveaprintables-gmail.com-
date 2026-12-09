@@ -92,7 +92,7 @@ export default function FreePrintablesPage() {
       </header>
 
       <div className="back-to-shop-row">
-        <a className="back-to-shop" href="/#shop">← Back to Shop</a>
+        <a className="back-to-shop" href="/#shop">Home</a>
       </div>
 
       <section className="free-intro">
@@ -195,7 +195,7 @@ export default function FreePrintablesPage() {
               href="#free-categories"
               className="free-back"
             >
-              ← Back to Free Collections
+              Back to Free Collections
             </a>
           </section>
         ))}
@@ -213,21 +213,21 @@ export default function FreePrintablesPage() {
             href="/coloring-pages"
             style={{ backgroundColor: "#ADD4C6" }}
           >
-            Coloring Pages →
+            Coloring Pages 
           </a>
 
           <a
             href="/activity-center"
             style={{ backgroundColor: "#C4ACD3" }}
           >
-            Activity Center →
+            Activity Center 
           </a>
 
           <a
             href="/calendars"
             style={{ backgroundColor: "#EADBC8" }}
           >
-            Calendars →
+            Calendars 
           </a>
         </div>
       </section>
