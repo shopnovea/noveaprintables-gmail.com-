@@ -16,6 +16,7 @@ import { EXPANSION_SELLABLE_OPTIONS } from "../../../lib/expansion-sellable-opti
 import { NEXT_SCREEN_11_CANDIDATES } from "../../../lib/next-screen-11-candidates";
 import { FINAL_SIX_OPTIONS } from "../../../lib/final-six-options";
 import { PHONE_CASE_OPTIONS } from "../../../lib/phone-case-options";
+import {BABY_KIDS_SALE_OPTIONS} from "../../../lib/baby-kids-sale-options";
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
 import {customerProductName} from "../../../lib/customer-product-name";
@@ -35,7 +36,9 @@ const reviewProducts: Product[] = [
   category: item.category,
   title: item.title,
   images: item.sourceImage ? [item.sourceImage] : [],
-  description: "Browse this custom style. Exact sizes, phone compatibility, U.S. print provider, shipping and price are being checked before it can be ordered.",
+  description: BABY_KIDS_SALE_OPTIONS.some(v=>v.title===item.title)
+    ? "Choose the supplier-verified size/color. Shipping is included; final product availability is checked before checkout."
+    : "Browse this custom style. Exact sizes, phone compatibility, U.S. print provider, shipping and price are being checked before it can be ordered.",
   options: [],
   blueprintId: item.blueprintId ?? undefined,
   brand: item.brand,
@@ -1313,6 +1316,7 @@ const pricedPreviewTitles=new Set<string>([
   ...NEXT_SCREEN_11_CANDIDATES.map(v=>v.title),
   ...FINAL_SIX_OPTIONS.map(v=>v.title),
   ...PHONE_CASE_OPTIONS.map(v=>v.title),
+  ...BABY_KIDS_SALE_OPTIONS.map(v=>v.title),
 ]);
 const approvedSpecialtyTitles=new Set<string>(SPECIALTY_SALE_OPTIONS.map(v=>v.title));
 // Only U.S.-address wrapping-paper suppliers belong in the storefront.
@@ -1814,7 +1818,7 @@ const wrappingCatalogOptions:Record<string,string[]> = {
   ],
 };
 function NewArrivalProductCard({product:p}:{product:Product}) {
-  const choices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS].filter(v=>v.title===p.title).slice(0,3);
+  const choices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS].filter(v=>v.title===p.title).slice(0,3);
   const [rejectedVariants,setRejectedVariants]=useState<number[]>([]);
   // Never show a choice that lacks an exact approved variant ID.
   const supplierOptions=(wrappingCatalogOptions[p.title]??choices.map(v=>v.option))
@@ -1823,6 +1827,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   const selectedOption=selectedOptionName||supplierOptions[0]||"";
   const approvedChoice=choices.find(v=>v.option===selectedOption);
   const selected=approvedChoice?.variantId??0;
+  const selectedBaby=BABY_KIDS_SALE_OPTIONS.find(v=>v.variantId===selected);
   const [photoFailed,setPhotoFailed]=useState(false);
   const [photoIndex,setPhotoIndex]=useState<number|null>(null);
   const images=usePrintifyGallery(p.title,p.images);
@@ -1934,7 +1939,8 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
           Confirming this option with the U.S. supplier…
         </p>}
       <Link className={available?"novea-specialty-contact":"novea-specialty-design"}
-        href={available?"/creative-studio/products/editor?variant="+selected:
+        href={available?"/creative-studio/products/editor?variant="+selected+
+                    (selectedBaby?"&babyStyle="+selectedBaby.style:""):
              "/creative-studio/editor"}>
         {available?"Customize for Free":"Create & Save Your Artwork"}
       </Link>
