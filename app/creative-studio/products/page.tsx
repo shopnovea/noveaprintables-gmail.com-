@@ -2554,7 +2554,7 @@ export default function KeepsakeProducts() {
    {showBackToTop&&!viewingProduct&&
      <button type="button" className="novea-back-to-top"
        aria-label="Back to top of product shop" onClick={backToTop}>
-       <span aria-hidden="true">↑</span> Back to Top
+       Back to Top
      </button>}
    <style>{`
       .novea-shop{max-width:1200px;margin:auto;padding:25px 18px 60px;color:#393531}
