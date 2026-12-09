@@ -11,7 +11,7 @@ import {usePrintifyGallery} from "../usePrintifyGallery";
 import PuzzlePrintLayout, {puzzleDetails} from "../PuzzlePrintLayout";
 
 import { productPhotoGalleries } from "../productPhotoGalleries";
-import { selectedColor } from "../productSelectionColor";
+import { selectedColor,colorSwatchColor } from "../productSelectionColor";
 
 import { supabase } from "../../../../lib/supabase";
 import { uploadApprovedPrintArtwork } from "../../../../lib/upload-approved-print-artwork";
@@ -351,6 +351,57 @@ function PuzzleVariantControls({variants,selected,onChange}:{
    </label>
  </div>;
 }
+/** Actual Printify size/color combinations, not invented dropdown values.
+ * If a combination doesn't exist, choose the nearest real supplier
+ * variant rather than claiming a nonexistent size/color is for sale.
+ */
+function BabyKidsVariantPickers({variants,selected,onChange}:{
+  variants:typeof catalog;selected:typeof catalog[number];
+  onChange:(id:string)=>void;
+}){
+  const rows=variants.filter(v=>v.name===selected.name&&
+    parseBabyKidsSizeColor(v.option).valid);
+  const current=parseBabyKidsSizeColor(selected.option);
+  const sizes=Array.from(new Set(rows.map(v=>
+    parseBabyKidsSizeColor(v.option).size))).sort(compareBabyKidsSizes);
+  const colors=Array.from(new Set(rows.map(v=>
+    parseBabyKidsSizeColor(v.option).color))).sort((a,b)=>
+      a.localeCompare(b,undefined,{sensitivity:"base"}));
+  function choose(size:string,color:string,priority:"size"|"color"){
+    const exact=rows.find(v=>{const x=parseBabyKidsSizeColor(v.option);
+      return x.size===size&&x.color===color});
+    const alternative=rows.find(v=>{const x=parseBabyKidsSizeColor(v.option);
+      return priority==="size"?x.size===size:x.color===color});
+    const next=exact??alternative;
+    if(next)onChange(next.id);
+  }
+  return <div style={{display:"grid",gridTemplateColumns:
+    "repeat(auto-fit,minmax(140px,1fr))",gap:12}}>
+    <label style={{display:"grid",gap:6,fontWeight:700,fontSize:14}}>
+      Size
+      <select value={current.size} onChange={e=>
+        choose(e.target.value,current.color,"size")}
+        style={{width:"100%",padding:11,border:"1px solid #ccbcb0",
+          borderRadius:8,background:"white",color:"#333"}}>
+        {sizes.map(size=><option key={size} value={size}>{size}</option>)}
+      </select>
+    </label>
+    <label style={{display:"grid",gap:6,fontWeight:700,fontSize:14}}>
+      Color
+      <select value={current.color} onChange={e=>
+        choose(current.size,e.target.value,"color")}
+        style={{width:"100%",padding:11,border:"1px solid #ccbcb0",
+          borderRadius:8,background:"white",color:"#333"}}>
+        {colors.map(color=><option key={color} value={color}>{color}</option>)}
+      </select>
+      <span style={{display:"flex",alignItems:"center",gap:6,fontSize:12}}>
+        <span aria-hidden="true" style={{background:colorSwatchColor(current.color),
+          width:19,height:19,border:"1px solid #8c8384",borderRadius:4}}/>
+        Actual supplier color selection
+      </span>
+    </label>
+  </div>;
+}
 export default function UniversalPage() {
   const [variant,setVariant]=useState<string|null>(null);
   const [ready,setReady]=useState(false);
@@ -571,6 +622,9 @@ export default function UniversalPage() {
                  <strong style={{fontSize:14,color:"#492d35"}}>3. Puzzle size and orientation</strong>
                  <PuzzleVariantControls variants={options} selected={product} onChange={chooseProduct}/>
                </div>
+              :isBabyGarment
+              ?<BabyKidsVariantPickers variants={options} selected={product}
+                onChange={chooseProduct}/>
               :<label style={{fontWeight:700,fontSize:14,color:"#492d35"}}>3. Size, color or style
                 <select value={product.id} onChange={e=>chooseProduct(e.target.value)}
                   style={{display:"block",width:"100%",marginTop:7,fontSize:16,padding:12,border:"1px solid #cfc5b9",borderRadius:9,background:"white",color:"#333"}}>
@@ -699,7 +753,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
   // The supplier image is still shown as the product reference; this
   // affects only the artwork canvas and its transparency.
   const isVerifiedBabyFabric=BABY_KIDS_SALE_OPTIONS.some(v=>
-    String(v.variantId)===product.id&&v.title===product.name);
+    v.title===product.name);
   const fabricProduct = !!shirtPhoto || isTote || isVerifiedBabyFabric;
   const shapeText = `${product.name} ${product.option}`.toLowerCase();
   const shape = /heart/.test(shapeText) ? "heart" : /snowflake/.test(shapeText) ? "snowflake" : /stocking/.test(shapeText) ? "stocking" : /tree/.test(shapeText) ? "tree" : /bell/.test(shapeText) ? "bell" : /star/.test(shapeText) ? "star" : /round|circle|keyring tag|soapstone car coaster/.test(shapeText) ? "round" : /oval/.test(shapeText) ? "oval" : "rectangle";
@@ -720,13 +774,6 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
     .filter(item => editorCategory(item.name) === finalCategory).map(item => item.name)))
     .sort((a,b) => editorOptionCollator.compare(customerProductName(a),customerProductName(b)));
   const finalOptions = shopEditorOptions(selectableProducts.filter(item => item.name === product.name).sort(sortEditorVariants),product.id);
-  const parsedBabyOption=parseBabyKidsSizeColor(product.option);
-  const babySizeOptions=isVerifiedBabyFabric?Array.from(new Set(finalOptions
-    .map(p=>parseBabyKidsSizeColor(p.option)).filter(p=>p.valid).map(p=>p.size)))
-    .sort(compareBabyKidsSizes):[];
-  const babyColorOptions=isVerifiedBabyFabric?Array.from(new Set(finalOptions
-    .map(p=>parseBabyKidsSizeColor(p.option)).filter(p=>p.valid).map(p=>p.color)))
-    .sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"})):[];
   const currentShirtParts = product.option.split(" / ");
   const hasShirtOptions = /crew neck|v-neck/i.test(product.name) && currentShirtParts.length === 2 &&
     finalOptions.some(item => item.option.includes(" / "));
@@ -2443,6 +2490,9 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
                      <PuzzleVariantControls variants={finalOptions}
                        selected={product} onChange={onSelectProduct}/>
                    </div>
+                  :isVerifiedBabyFabric
+                   ?<BabyKidsVariantPickers variants={finalOptions}
+                      selected={product} onChange={onSelectProduct}/>
                   :hasShirtOptions ? <>
                   <label style={{display:"grid",gap:6,fontWeight:700}}>Shirt size
                     <select value={shirtSize} onChange={e=>{
@@ -2492,10 +2542,11 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
                   overflow:"hidden",background:"#fff",borderRadius:9,minWidth:0,minHeight:0}}>
                   {hasRealOrnamentPhoto(product.name)
                     ?<RealOrnamentPhoto title={product.name} option={product.option}/>
-                    :shirtPhoto
+                    :(shirtPhoto||isVerifiedBabyFabric)
                       ?<PrintifyShirtPreview name={product.name} option={product.option}
                           variantId={product.id} fallbackPhoto={finalProductPhoto.url}
-                          exactColorPhoto={finalProductPhoto.kind==="exact"}/>
+                          exactColorPhoto={finalProductPhoto.kind==="exact"}
+                          babyKids={isVerifiedBabyFabric}/>
                       :<SupplierPhotoDisplay photo={finalProductPhoto}
                           alt={product.name+" — "+product.option+
                             " — genuine Printify supplier photo"}/>}
