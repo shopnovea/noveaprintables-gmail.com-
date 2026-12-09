@@ -5,6 +5,7 @@ import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
+import {usePrintifyGallery} from "./usePrintifyGallery";
 import AutoCloseProductDetails from "./AutoCloseProductDetails";
 import { SPECIALTY_CATALOG } from "../../../lib/specialty-catalog";
 import { SELECTED_NEW_ARRIVALS } from "../../../lib/selected-new-arrivals";
@@ -1486,7 +1487,7 @@ function VariantSelectors({product:p,option,onChange}:{product:Product;option:st
 }
 function priceLabel(cents:number) { return new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"}).format(cents/100); }
 function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;stylePicker:React.ReactNode;toteSizePicker?:React.ReactNode}) {
- const images=Array.from(new Set(p.images));
+ const images=usePrintifyGallery(p.title,p.images);
  // Show the unique oval from the second ceramic supplier; its circle
  // duplicates the four-shape ornament. Keep original SKU index intact.
  const isOvalCeramic=p.title==="Ceramic Ornament, 1-Pack";
@@ -1501,10 +1502,10 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  const matchedPhoto=photoForSelectedProduct(p.title,option,images,p.options);
  const isWooden=p.title==="Wooden Ornaments";
  const isShirt=p.category==="T-Shirts";
- const thumbnailGallery=["Puzzles","Stickers","Tote Bags"].includes(p.category);
+ const thumbnailGallery=images.length>1&&p.title!=="Wooden Ornaments";
  // Wooden ornaments are always pictured one at a time. The supplier's
  // six-shape montage must never appear as a full photo of the product sold.
- const photo=browsedPhoto?.option===option&&!isWooden?browsedPhoto.index:matchedPhoto.index;
+ const photo=browsedPhoto?.option===option&&!isWooden&&images.length?browsedPhoto.index%images.length:matchedPhoto.index;
  const browsing=browsedPhoto?.option===option&&!isWooden;
  const displayPhoto=browsing
    ? {url:images[photo]||null,index:photo,kind:"general" as const}
@@ -1609,7 +1610,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
    {isShirt
      ? <PrintifyShirtPreview name={p.title} option={option}
          variantId={selectedVariantId} fallbackPhoto={displayPhoto.url}
-          exactColorPhoto={displayPhoto.kind==="exact"}/>
+          exactColorPhoto={displayPhoto.kind==="exact"} preferCatalogPhoto={browsing}/>
      : <>
          <SupplierPhotoDisplay photo={displayPhoto}
            alt={p.title+" — "+option+" — "+photoInfo}
@@ -1618,7 +1619,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
        </>}
  </div>
  {thumbnailGallery&&images.length>1&&<div className="novea-photo-thumbnails" aria-label={"More supplier photos of "+p.title}>
-   {images.slice(0,9).map((src,i)=><button key={src} type="button"
+   {images.map((src,i)=><button key={src} type="button"
      aria-pressed={photo===i} aria-label={"Show product photo "+(i+1)}
      onClick={()=>setBrowsedPhoto({option,index:i})}>
      <img src={src} alt={p.title+" supplier photo "+(i+1)} loading="lazy"/>
@@ -1774,7 +1775,7 @@ const wrappingCatalogOptions:Record<string,string[]> = {
   ],
 };
 function NewArrivalProductCard({product:p}:{product:Product}) {
-  const choices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS].filter(v=>v.title===p.title);
+  const choices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS].filter(v=>v.title===p.title).slice(0,3);
   const [rejectedVariants,setRejectedVariants]=useState<number[]>([]);
   // Never show a choice that lacks an exact approved variant ID.
   const supplierOptions=(wrappingCatalogOptions[p.title]??choices.map(v=>v.option))
@@ -1785,13 +1786,14 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   const selected=approvedChoice?.variantId??0;
   const [photoFailed,setPhotoFailed]=useState(false);
   const [photoIndex,setPhotoIndex]=useState(0);
+  const images=usePrintifyGallery(p.title,p.images);
   const [price,setPrice]=useState<number|null>(null);
   const [available,setAvailable]=useState(false);
   const [checking,setChecking]=useState(true);
   const realSupplierMatch=photoForSelectedProduct(
-    p.title,selectedOption,p.images,supplierOptions);
-  const photo=photoIndex>0?p.images[photoIndex]:
-    realSupplierMatch.url||p.images[0];
+    p.title,selectedOption,images,supplierOptions);
+  const photo=photoIndex>0?images[photoIndex]:
+    realSupplierMatch.url||images[0];
   useEffect(()=>{
     let active=true;
     setAvailable(false);setPrice(null);setChecking(true);
@@ -1834,9 +1836,9 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
           Supplier photograph temporarily unavailable
         </p>}
     </div>
-    {p.images.length>1&&<div className="novea-photo-thumbnails"
+    {images.length>1&&<div className="novea-photo-thumbnails"
       aria-label={"Supplier photos of "+p.title}>
-      {p.images.slice(0,7).map((src,i)=><button key={src} type="button"
+      {images.map((src,i)=><button key={src} type="button"
         aria-pressed={photoIndex===i} aria-label={"Show supplier photo "+(i+1)}
         onClick={()=>{setPhotoIndex(i);setPhotoFailed(false)}}>
         <img src={src} alt={p.title+" supplier photo "+(i+1)} loading="lazy"/>
