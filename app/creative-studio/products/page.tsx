@@ -1786,14 +1786,14 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   const approvedChoice=choices.find(v=>v.option===selectedOption);
   const selected=approvedChoice?.variantId??0;
   const [photoFailed,setPhotoFailed]=useState(false);
-  const [photoIndex,setPhotoIndex]=useState(0);
+  const [photoIndex,setPhotoIndex]=useState<number|null>(null);
   const images=usePrintifyGallery(p.title,p.images);
   const [price,setPrice]=useState<number|null>(null);
   const [available,setAvailable]=useState(false);
   const [checking,setChecking]=useState(true);
   const realSupplierMatch=photoForSelectedProduct(
     p.title,selectedOption,images,supplierOptions);
-  const photo=photoIndex>0?images[photoIndex]:
+  const photo=photoIndex!==null&&images[photoIndex]?images[photoIndex]:
     realSupplierMatch.url||images[0];
   useEffect(()=>{
     let active=true;
@@ -1864,7 +1864,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
     {supplierOptions.length>1&&<label style={{display:"block",fontSize:14,fontWeight:600}}>
       Choose size and finish
       <select value={selectedOption} onChange={e=>{
-          setSelectedOptionName(e.target.value);setPhotoIndex(0);setPhotoFailed(false);
+          setSelectedOptionName(e.target.value);setPhotoIndex(null);setPhotoFailed(false);
         }}
         style={{display:"block",width:"100%",padding:10,marginTop:5,
           border:"1px solid #cbbcc3",borderRadius:8,background:"white",color:"#333"}}>
