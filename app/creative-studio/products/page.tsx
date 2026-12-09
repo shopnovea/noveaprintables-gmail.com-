@@ -2174,7 +2174,8 @@ function catalogRetailPrice(p:Product,allInPrices:Record<string,number>):number|
 function firstSaleOption(product:Product):number|null{
  if(product.title==="Personalized Mouse Pad")return null; // separate live checkout
  if(product.pendingReview)return [...EXPANSION_SELLABLE_OPTIONS,
-   ...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS]
+   ...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,
+   ...BABY_KIDS_SALE_OPTIONS]
    .find(v=>v.title===product.title)?.variantId??null;
  if(product.specialty)return compactSpecialtyOptions(product.title,
    SPECIALTY_SALE_OPTIONS.filter(v=>v.title===product.title))[0]?.variantId??null;
