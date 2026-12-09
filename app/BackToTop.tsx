@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 
 export default function BackToTop() {
+  const pathname = usePathname();
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const update = () => setVisible(window.scrollY > 400);
@@ -10,6 +12,9 @@ export default function BackToTop() {
     window.addEventListener("scroll", update, { passive: true });
     return () => window.removeEventListener("scroll", update);
   }, []);
+
+  // Product shopping pages provide a larger accessible Back to Top control.
+  if(pathname?.startsWith("/creative-studio/products")) return null;
 
   return (
     <>
