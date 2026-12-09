@@ -2112,8 +2112,17 @@ function VerifiedCatalogCard({product,onUnavailable,children}:{
 export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
  const [page,setPage]=useState(1);
+ const [viewingProduct,setViewingProduct]=useState<Product|null>(null);
  const [fromStudio,setFromStudio]=useState(false);
  const [unavailableTitles,setUnavailableTitles]=useState<string[]>([]);
+ useEffect(()=>{
+   if(!viewingProduct)return;
+   function closeOnEscape(event:KeyboardEvent){if(event.key==="Escape")setViewingProduct(null);}
+   document.addEventListener("keydown",closeOnEscape);
+   const previousOverflow=document.body.style.overflow;
+   document.body.style.overflow="hidden";
+   return ()=>{document.removeEventListener("keydown",closeOnEscape);document.body.style.overflow=previousOverflow;};
+ },[viewingProduct]);
  const hideUnavailable=useCallback((title:string)=>{
    setUnavailableTitles(old=>old.includes(title)?old:[...old,title]);
  },[]);
@@ -2204,6 +2213,7 @@ export default function KeepsakeProducts() {
      <div className="novea-product-grid">
        {pageProducts.map(p=><div className="novea-product-slot" key={p.title}>
          {category==="All"&&<span className="novea-product-category">{storefrontCategory(p)}</span>}
+         <button type="button" className="novea-view-product" onClick={()=>setViewingProduct(p)} aria-label={"View "+customerProductName(p.title)+" details"}>View Product · Photos & Details</button>
          <VerifiedCatalogCard product={p} onUnavailable={hideUnavailable}>
            {p.title==="Medium Cotton Canvas Tote"
              ?<ToteSizeGroupCard/>
@@ -2213,6 +2223,28 @@ export default function KeepsakeProducts() {
          </VerifiedCatalogCard>
        </div>)}
      </div>
+     {viewingProduct&&<div className="novea-product-dialog-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setViewingProduct(null);}}>
+       <section className="novea-product-dialog" role="dialog" aria-modal="true"
+         aria-label={"View product: "+customerProductName(viewingProduct.title)}>
+         <div className="novea-product-dialog-header">
+           <div><strong>{customerProductName(viewingProduct.title)}</strong><p>View genuine supplier photos, read the details and select an option before customizing. No payment is taken here.</p></div>
+           <button type="button" autoFocus onClick={()=>setViewingProduct(null)} aria-label="Close product view">✕ Close</button>
+         </div>
+         <div className="novea-product-dialog-content">
+           <div className="novea-product-dialog-description">
+             <h3>About this product</h3>
+             <p>{shopperInfo(viewingProduct.title)?.summary??viewingProduct.description}</p>
+             {shopperInfo(viewingProduct.title)?.material&&<p><strong>Material:</strong> {shopperInfo(viewingProduct.title)?.material}</p>}
+             <p>Check the selected option and price shown alongside the actual supplier photo. You can customize for free before deciding whether to order.</p>
+           </div>
+           {viewingProduct.title==="Medium Cotton Canvas Tote"
+             ?<ToteSizeGroupCard/>
+             :viewingProduct.pendingReview?<NewArrivalProductCard product={viewingProduct}/>
+             :viewingProduct.specialty?<SpecialtyProductCard product={viewingProduct}/>
+             :<ProductCard product={viewingProduct} stylePicker={null}/>}
+         </div>
+       </section>
+     </div>}
      {totalPages>1&&<nav className="novea-pagination" aria-label="Product pages">
        <button type="button" disabled={currentPage===1}
          onClick={()=>navigate(category,currentPage-1)}>← Previous</button>
@@ -2250,6 +2282,19 @@ export default function KeepsakeProducts() {
       .novea-category{margin:26px 0 43px}
       .novea-section-title{display:flex;justify-content:space-between;gap:15px;align-items:end;flex-wrap:wrap;margin:0 0 18px}
       .novea-section-title p{font-size:13px;color:#604f55;margin:0}
+      .novea-view-product{border:1px solid #80546b;border-radius:9px;background:#f7edf1;color:#652c46;font-size:15px;font-weight:750;padding:12px;min-height:44px;cursor:pointer;order:2}
+      .novea-view-product:hover,.novea-view-product:focus-visible{background:#eadce5}
+      .novea-product-dialog-backdrop{position:fixed;inset:0;background:rgba(32,22,29,.72);z-index:2000;display:flex;align-items:center;justify-content:center;padding:14px}
+      .novea-product-dialog{background:#fffdfb;color:#393531;border-radius:16px;width:min(760px,100%);max-height:calc(100dvh - 28px);overflow:auto;box-shadow:0 24px 75px rgba(0,0,0,.3)}
+      .novea-product-dialog-header{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 18px;background:#f7f0ed;border-bottom:1px solid #e1d4d8}
+      .novea-product-dialog-header strong{font-size:19px;color:#652c46}
+      .novea-product-dialog-header p{font-size:12px;line-height:1.5;margin:4px 0 0}
+      .novea-product-dialog-header button{flex-shrink:0;border:1px solid #bda8b0;border-radius:9px;background:#fff;color:#652c46;font-weight:700;padding:10px;min-height:44px;cursor:pointer}
+      .novea-product-dialog-content{max-width:550px;margin:auto;padding:16px}
+      .novea-product-dialog-description{background:#f9f5ef;padding:15px;border-radius:10px;margin-bottom:15px;line-height:1.55;font-size:14px}
+      .novea-product-dialog-description h3{margin:0 0 8px;color:#652c46}
+      .novea-product-dialog-description p{margin:0 0 9px}
+      .novea-product-dialog-description p:last-child{margin-bottom:0}
       .novea-product-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px;align-items:stretch}
       .novea-product-slot{grid-column:span 2;min-width:0;display:flex;flex-direction:column;gap:7px;align-self:stretch;position:relative}
       .novea-product-slot>article{width:100%;height:auto!important;min-height:615px;max-height:none;flex:1 1 auto!important}
