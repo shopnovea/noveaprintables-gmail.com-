@@ -52,7 +52,13 @@ export async function verifyBabyKidsSupplierSku(variantId:number):Promise<Approv
  ]);
  const variants=Array.isArray(catalog)?catalog:catalog.variants??[];
  const exact=variants.filter(v=>v.id===variantId&&v.is_available!==false);
- if(exact.length!==1||exact[0].title?.trim()!==option.option)
+ // Supplier titles may present the same exact size/color in reverse
+ // sequence ("Black / S" versus "S / Black"). Variant ID remains fixed.
+ const labelParts=(title:string)=>
+   title.toLowerCase().replace(/[()]/g,"").split("/").map(x=>
+     x.trim().replace(/\\s+/g," ")).sort().join("|");
+ if(exact.length!==1||!exact[0].title||
+   labelParts(exact[0].title)!==labelParts(option.option))
    throw new Error("Fixed supplier variant, size or color has changed.");
  const area=PRINT_POSITIONS.flatMap(position=>
    (exact[0].placeholders??[]).filter(p=>p.position===position&&
