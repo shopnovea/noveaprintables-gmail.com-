@@ -201,16 +201,68 @@ export default function PreparePrivateApparelCosts(){
        }
        setRepairResults([...updates]);
      }
-     const held=updates.filter(row=>row.status==="HOLD");
-     setStatus(
-       (held.length===0
-         ?updates.length+" private supplier corrections were processed without "+
-           "a reported update error; exact SKU costs must still be reviewed."
-         :held.length+" of "+updates.length+
-           " supplier styles remain on HOLD. See each precise error above.")+
-       " Refresh the read-only supplier diagnosis for current costs. "+
-       "No customer checkout, order, or manufacturing was enabled."
-     );
+     // The diagnoses above were taken BEFORE the PUT. Never leave those
+     // stale neck warnings on screen as though they describe the outcome.
+     // Read the supplier again after all owner-confirmed private corrections.
+     const refreshed:typeof diagnostics=[];
+     const refreshedErrors:string[]=[];
+     for(let i=0;i<affected.length;i++){
+       const index=affected[i],item=PENDING_MERCH_PRICE_REVIEW[index];
+       setStatus("Verifying supplier response after correction "+
+         (i+1)+"/"+affected.length+": "+item.title);
+       try{
+         const response=await fetch(
+           "/api/admin/pending-merch-price-review?index="+index,{
+             headers:{Authorization:"Bearer "+token},cache:"no-store"
+           });
+         const report=await response.json() as {
+           status:string;error?:string;providersReviewed?:Array<{
+             providerId?:number;status:string;options?:Array<{
+               option:string;variantId:number;
+               exactShopManufacturingCostCents:number|null;
+               observedCostNotApprovedCents?:number|null;reason:string
+             }>
+           }>
+         };
+         if(!response.ok)throw Error(report.error??"Fresh supplier audit failed.");
+         const selected=reports.find(x=>x.index===index);
+         const provider=(report.providersReviewed??[]).find(p=>
+           p.providerId===selected?.providerId&&p.options?.length)
+           ??(report.providersReviewed??[]).find(p=>p.options?.length);
+         refreshed.push({
+           index,title:item.title,status:report.status,
+           providerId:provider?.providerId??null,options:provider?.options??[]
+         });
+       }catch(error){
+         const message=error instanceof Error?error.message:"Supplier lookup failed.";
+         refreshedErrors.push(item.title+": "+message);
+         refreshed.push({
+           index,title:item.title,status:"HOLD_AUDIT_UNAVAILABLE",
+           providerId:null,options:[{
+             variantId:0,option:"Supplier response unavailable",
+             exactShopManufacturingCostCents:null,reason:message
+           }]
+         });
+       }
+       setDiagnostics([...refreshed]);
+     }
+     const verified=refreshed.reduce((count,row)=>count+
+       row.options.filter(o=>Number.isSafeInteger(
+         o.exactShopManufacturingCostCents)&&
+         (o.exactShopManufacturingCostCents??0)>0).length,0);
+     const stillNeck=refreshed.filter(row=>
+       row.options.some(o=>o.reason.includes("neck/dtf")));
+     const correctionHolds=updates.filter(row=>row.status.startsWith("HOLD"));
+     const summary=refreshedErrors.length
+       ?"The post-correction supplier recheck is incomplete: "+
+         refreshedErrors.join(" | ")+"."
+       :"Fresh supplier results: "+verified+" of 16 selected size/color "+
+         "manufacturing costs verified; "+stillNeck.length+
+         " of 4 clothing styles still report extra neck artwork.";
+     setStatus(summary+" "+
+       correctionHolds.length+" correction request(s) returned HOLD. "+
+       "See the correction results above and fresh supplier diagnosis below. "+
+       "No checkout, printing, or customer payment was enabled.");
    }catch(error){
      setStatus("No records changed: "+(error instanceof Error?
        error.message:"Owner authorization unavailable."));
@@ -305,10 +357,11 @@ export default function PreparePrivateApparelCosts(){
    </div>
    <div style={{paddingTop:12}}>
      <p style={{fontSize:14,margin:"0 0 10px"}}>
-       If Printify added an unwanted neck print to an unpublished
-       supplier-cost record, this option rechecks the latest supplier
-       data and then asks for your approval before changing anything.
-       <strong> No public product, payment or manufacturing is affected.</strong>
+       <strong>Repair and verify:</strong> This button checks the actual supplier
+       records, asks for your approval, attempts to remove the extra neck print
+       from private cost-only templates, and then <strong>reloads the supplier
+       diagnosis</strong> so you see the result rather than the old report.
+       No public product, payment or manufacturing is affected.
      </p>
      <button type="button" disabled={working||diagnosing||repairing}
        onClick={()=>void repairPrivateNecks()}
