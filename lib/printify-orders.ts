@@ -1,3 +1,4 @@
+import {resolveKeepsakeProduct} from "./baby-kids-product";
 import "server-only";
 
 import {
@@ -78,7 +79,7 @@ type PrintifyOrderDetails = {
   }[];
 };
 
-function verifyApprovedOrder(
+async function verifyApprovedOrder(
   order: ApprovedOrder,
   requiredStatus: string
 ) {
@@ -105,7 +106,7 @@ function verifyApprovedOrder(
     );
   }
 
-  const product = getKeepsakeProduct(order.product_type);
+  const product = await resolveKeepsakeProduct(order.product_type);
 
   if (
     order.printify_blueprint_id !== product.blueprintId ||
@@ -125,7 +126,7 @@ export async function createPrintifyOrder(
   order: ApprovedOrder,
   shipping: ShippingAddress
 ) {
-  const product = verifyApprovedOrder(
+  const product = await verifyApprovedOrder(
     order,
     "processing"
   );
@@ -305,7 +306,7 @@ export async function verifyPrintifyOrderCost(
        productionCostCents<=0||shippingCostCents<0||taxCents<0||
        !Number.isSafeInteger(order.amount_paid_cents)||
        !Number.isSafeInteger(order.printify_shipping_method)||
-       order.item_price!==getKeepsakeProduct(order.product_type).priceCents/100||
+       order.item_price!==(await resolveKeepsakeProduct(order.product_type)).priceCents/100||
        Math.round((Number(order.item_price)+Number(order.shipping_amount))*100)!==order.amount_paid_cents)
       throw new Error("Merchandise costs or order price require review.");
     totalCostCents=productionCostCents+shippingCostCents+taxCents;
@@ -326,7 +327,7 @@ export async function verifyPrintifyOrderCost(
 export async function authorizePrintifyProduction(
   order: ApprovedOrder
 ): Promise<void> {
-  verifyApprovedOrder(
+  await verifyApprovedOrder(
     order,
     "authorizing"
   );
