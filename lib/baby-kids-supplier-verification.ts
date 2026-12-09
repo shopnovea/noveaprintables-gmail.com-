@@ -2,7 +2,7 @@ import "server-only";
 import type {ApprovedMerchSku} from "./keepsake-approved-merch";
 import {getPrintifyConfig} from "./printify";
 import {requireUSPrintifyProvider} from "./us-supplier-only";
-import {babyKidsSaleOption} from "./baby-kids-sale-options";
+import {resolveBabyKidsVariant} from "./baby-kids-variant-resolver";
 
 type CatalogVariant={
  id?:number;title?:string;is_available?:boolean;
@@ -29,16 +29,17 @@ async function get<T>(url:string,token:string):Promise<T>{
  return await response.json() as T;
 }
 /**
- * Only 11 EXACT, explicitly approved sample SKU IDs can reach a Stripe session.
- * All other Baby & Kids variants remain browse-only, even when they have
- * private cost-review records.
+ * Only the eleven reviewed garment STYLES and fixed U.S. suppliers may
+ * reach checkout. Other sizes/colors are permitted ONLY after exact
+ * per-SKU shop cost, print-position, current U.S. shipping, and minimum
+ * contribution checks. No "starting at" price authorizes any purchase.
  *
  * Independently rechecks catalog variant, U.S.-address fixed supplier,
  * single intended printed area, no other printed artwork, private shop cost,
  * U.S. economy shipping, and $5 contribution. No writes or orders.
  */
 export async function verifyBabyKidsSupplierSku(variantId:number):Promise<ApprovedMerchSku>{
- const option=babyKidsSaleOption(variantId);
+ const option=await resolveBabyKidsVariant(variantId);
  if(!option||option.variantId!==variantId)
    throw new Error("This Baby & Kids option is not enabled for checkout.");
  const {token,shopId}=getPrintifyConfig();
@@ -48,8 +49,13 @@ export async function verifyBabyKidsSupplierSku(variantId:number):Promise<Approv
  // previously held Light Cotton Tee may use a Standard US rate instead.
  // Supplier, method, variant and exact cost are still rechecked before
  // payment; a missing method is never replaced with a guessed price.
- const lightCottonFallback=variantId===164633&&
-   option.title==="Youth Light Cotton Tee"&&option.providerId===74;
+ const isOriginalSample=option.variantId===
+   (await import("./baby-kids-sale-options")).BABY_KIDS_SALE_OPTIONS[option.style].variantId;
+ const lightCottonFallback=option.title==="Youth Light Cotton Tee"&&
+   option.providerId===74;
+ // Newly offered size/color combinations may absorb supplier shipping
+ // differences ONLY if the exact combined cost still leaves >= $5.
+ const flexibleShipping=!isOriginalSample||lightCottonFallback;
  const [catalog,usRate]=await Promise.all([
    get<VariantResponse>("https://api.printify.com/v1"+path+"/variants.json",token),
    (async()=>{
@@ -57,7 +63,7 @@ export async function verifyBabyKidsSupplierSku(variantId:number):Promise<Approv
        return await get<ShipRate>("https://api.printify.com/v2"+path+
          "/shipping/economy.json",token);
      }catch(error){
-       if(!lightCottonFallback)throw error;
+       if(!flexibleShipping)throw error;
        // A provider may not publish economy at all. We will request
        // a distinct U.S.-only standard quote below.
        return {data:[]};
@@ -95,7 +101,7 @@ export async function verifyBabyKidsSupplierSku(variantId:number):Promise<Approv
       n!==undefined&&n>=0&&n<=10000);
  let selectedShippingMethod:"economy"|"standard"="economy";
  let rates=shippingRates(usRate,"economy");
- if(!rates.length&&lightCottonFallback){
+ if(!rates.length&&flexibleShipping){
    let standard:ShipRate;
    try{
      standard=await get<ShipRate>("https://api.printify.com/v2"+path+
@@ -107,8 +113,8 @@ export async function verifyBabyKidsSupplierSku(variantId:number):Promise<Approv
    selectedShippingMethod="standard";
  }
  if(!rates.length)
-   throw new Error(lightCottonFallback?
-     "Printify has no exact U.S. economy OR standard shipping quote for Black / XS. Remains on HOLD.":
+   throw new Error(flexibleShipping?
+     "Printify has no exact U.S. economy or standard shipping quote for this size/color. Remains on HOLD.":
      "Exact U.S. economy shipping quote is missing.");
  const actualUSShippingCents=Math.max(...rates);
  // The retail remains $25.99 with basic U.S. shipping included.
@@ -116,7 +122,7 @@ export async function verifyBabyKidsSupplierSku(variantId:number):Promise<Approv
  // owner's old 569-cent ledger allocation ONLY for this one SKU.
  // Charge no extra basic shipping: absorb only if exact manufacturer
  // cost plus the overage still leaves >= $5 after processing.
- if(actualUSShippingCents>option.shippingCents&&!lightCottonFallback)
+ if(actualUSShippingCents>option.shippingCents&&!flexibleShipping)
    throw new Error("U.S. economy shipping exceeds the owner's included allowance.");
  const shippingOverageCents=Math.max(0,actualUSShippingCents-option.shippingCents);
 
@@ -161,8 +167,8 @@ export async function verifyBabyKidsSupplierSku(variantId:number):Promise<Approv
  // Use the highest actual U.S. rate for the selected method; no
  // catalog starting price or guessed Economy/Standard shipping.
  if(costRows[0].cost+shippingOverageCents>costCeiling)
-    throw new Error(lightCottonFallback?
-      "Current U.S. shipping plus manufacturing exceeds the $25.99 retail budget and $5 contribution. No price changed.":
+    throw new Error(flexibleShipping?
+      "Current size/color manufacturing plus U.S. shipping exceeds the listed retail budget and $5 contribution. On HOLD.":
       "Exact manufacturing cost exceeds the approved retail budget.");
  const areas=(reference.print_areas??[]).filter(a=>a.variant_ids?.includes(variantId));
  const slots=areas.length===1?areas[0].placeholders:null;
