@@ -2331,7 +2331,13 @@ export default function KeepsakeProducts() {
  // The two canvas tote sizes share one catalog tile, not two separate pages.
  const catalogDisplayProducts=publishedProducts.filter(p=>
    p.title!=="Large Cotton Canvas Tote"&&!unavailableTitles.includes(p.title));
- const categoryBrowseStyles=browseOnlyStyles.filter(p=>
+ // If a formerly verified supplier SKU fails today's live checks,
+ // keep the product's genuine supplier photo as a clearly marked
+ // non-orderable preview rather than removing it from NOVÉA.
+ const currentlyHeldBabyStyles=reviewProducts.filter(p=>
+   BABY_KIDS_SALE_OPTIONS.some(x=>x.title===p.title)&&
+   unavailableTitles.includes(p.title));
+ const categoryBrowseStyles=[...browseOnlyStyles,...currentlyHeldBabyStyles].filter(p=>
    category==="All"||storefrontCategory(p)===category);
  const filteredProducts=catalogDisplayProducts
    .filter(p=>category==="All"||storefrontCategory(p)===category)
