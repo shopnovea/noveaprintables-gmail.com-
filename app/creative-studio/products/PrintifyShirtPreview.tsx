@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {colorSwatchColor,selectedColor,selectedSize} from "./productSelectionColor";
+import {supplierVariantPhoto} from "./shirtSupplierPhotoClient";
 
 type MatchedPhoto={variantId:number;url:string};
 
@@ -37,21 +38,11 @@ export default function PrintifyShirtPreview({
   useEffect(()=>{
     if(exactColorPhoto||preferCatalogPhoto||!canLookUp)return;
     let active=true;
-    fetch(babyKids?
-      "/api/baby-kids/variant-photo?variantId="+id:
-      "/api/shirt-variant-preview?variantId="+id+"&format=photo",{
-      cache:"default",
-    }).then(r=>r.ok?r.json():null).then(data=>{
-      if(!active)return;
-      if(data?.exact!==true||data.variantId!==id||
-        typeof data.src!=="string")return;
-      try{
-        const url=new URL(data.src);
-        if(url.protocol==="https:"&&url.hostname==="images.printify.com"){
-          setMatched({variantId:id,url:data.src});
-        }
-      }catch{/* Supplier returned no verified photo. */}
-    }).catch(()=>{/* Show original actual supplier photo and a clear color swatch. */});
+    void supplierVariantPhoto(id,babyKids).then(data=>{
+      if(!active||data?.exact!==true||data.variantId!==id||
+         typeof data.src!=="string")return;
+      setMatched({variantId:id,url:data.src});
+    });
     return()=>{active=false};
   },[id,canLookUp,exactColorPhoto,preferCatalogPhoto,babyKids]);
   const selectedMatchedPhoto=!preferCatalogPhoto&&!exactColorPhoto&&matched?.variantId===id?matched.url:null;
