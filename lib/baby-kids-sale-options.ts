@@ -4,7 +4,7 @@
  *
  * This file is an explicit FIXED variant release allowlist. Other colors/sizes
  * are still browsable from Printify but cannot accept payment until separately
- * wired and approved. Cost ceilings protect the $5 contribution minimum.
+ * wired and approved. The maximum permissible supplier cost is calculated\n * from the approved retail, U.S. shipping and the $5 margin requirement;\n * NEVER use public starting catalog prices as supplier manufacturing costs.
  * Real dimensions, printing method and supplier cost must pass fresh runtime
  * Printify checks before checkout. Never trust prices from this file alone.
  */
@@ -17,7 +17,6 @@ export const BABY_KIDS_SALE_OPTIONS = [
     "providerId": 29,
     "variantId": 61430,
     "option": "Black / S",
-    "productionCostCeilingCents": 1031,
     "shippingCents": 449,
     "retailCents": 2299
   },
@@ -29,7 +28,6 @@ export const BABY_KIDS_SALE_OPTIONS = [
     "providerId": 217,
     "variantId": 137373,
     "option": "XS / Black",
-    "productionCostCeilingCents": 2028,
     "shippingCents": 449,
     "retailCents": 3399
   },
@@ -41,7 +39,6 @@ export const BABY_KIDS_SALE_OPTIONS = [
     "providerId": 29,
     "variantId": 149268,
     "option": "S / Smoke",
-    "productionCostCeilingCents": 1834,
     "shippingCents": 449,
     "retailCents": 3199
   },
@@ -53,7 +50,6 @@ export const BABY_KIDS_SALE_OPTIONS = [
     "providerId": 74,
     "variantId": 164633,
     "option": "XS / Black",
-    "productionCostCeilingCents": 1199,
     "shippingCents": 569,
     "retailCents": 2599
   },
@@ -65,7 +61,6 @@ export const BABY_KIDS_SALE_OPTIONS = [
     "providerId": 217,
     "variantId": 87628,
     "option": "Atomic Blue / S",
-    "productionCostCeilingCents": 1818,
     "shippingCents": 449,
     "retailCents": 3099
   },
@@ -77,7 +72,6 @@ export const BABY_KIDS_SALE_OPTIONS = [
     "providerId": 39,
     "variantId": 71720,
     "option": "Black / 2T",
-    "productionCostCeilingCents": 2381,
     "shippingCents": 449,
     "retailCents": 3699
   },
@@ -89,7 +83,6 @@ export const BABY_KIDS_SALE_OPTIONS = [
     "providerId": 39,
     "variantId": 72090,
     "option": "Graphite Heather / 5T",
-    "productionCostCeilingCents": 820,
     "shippingCents": 449,
     "retailCents": 2099
   },
@@ -101,7 +94,6 @@ export const BABY_KIDS_SALE_OPTIONS = [
     "providerId": 39,
     "variantId": 70800,
     "option": "Black / NB (0-3M)",
-    "productionCostCeilingCents": 1361,
     "shippingCents": 449,
     "retailCents": 2699
   },
@@ -113,7 +105,6 @@ export const BABY_KIDS_SALE_OPTIONS = [
     "providerId": 39,
     "variantId": 71425,
     "option": "Black / 2T",
-    "productionCostCeilingCents": 1837,
     "shippingCents": 449,
     "retailCents": 3199
   },
@@ -125,7 +116,6 @@ export const BABY_KIDS_SALE_OPTIONS = [
     "providerId": 217,
     "variantId": 113755,
     "option": "2T / Black",
-    "productionCostCeilingCents": 1989,
     "shippingCents": 449,
     "retailCents": 3299
   },
@@ -137,7 +127,6 @@ export const BABY_KIDS_SALE_OPTIONS = [
     "providerId": 39,
     "variantId": 113027,
     "option": "Athletic Heather / 3-6M",
-    "productionCostCeilingCents": 1509,
     "shippingCents": 449,
     "retailCents": 2799
   }
