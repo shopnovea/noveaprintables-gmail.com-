@@ -172,7 +172,7 @@ export async function GET(request: Request) {
 
     const fulfillmentMode = getFulfillmentMode();
 
-    const results = (orders || []).map((order) => {
+    const results = await Promise.all((orders || []).map(async (order) => {
       // Owner's Dec 5 live-payment verification purchase. Keep the Stripe
       // and accounting record intact, but never treat it as a production job.
       // All four fulfillment mutation routes already reject this exact ID.
@@ -435,7 +435,7 @@ export async function GET(request: Request) {
         canCreatePrintifyOrder,
         canAuthorizeProduction,
       };
-    });
+    }));
 
     return reply({
       success: true,
