@@ -17,6 +17,7 @@ import { PHONE_CASE_OPTIONS } from "../../../lib/phone-case-options";
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
 import {customerProductName} from "../../../lib/customer-product-name";
+import {displayPrices} from "../../../lib/catalog-display-prices";
 import RealOrnamentPhoto,{hasRealOrnamentPhoto} from "./RealOrnamentPhoto";
 
 
@@ -2054,9 +2055,25 @@ const storefrontCategory = (product:Product) =>
 const categorySequence = ["Accessories","Baby & Kids","Clothing","Coasters","Gift Wrap & Packaging","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags"];
 const PRODUCTS_PER_PAGE = 6;
 const COLLECTION_PER_PAGE = 18;
+type CatalogSort="featured"|"price-low"|"price-high"|"name-asc"|"name-desc";
+type PriceFilter="all"|"under-20"|"20-to-35"|"35-plus";
+const catalogSortOptions:CatalogSort[]=["featured","price-low","price-high","name-asc","name-desc"];
+const priceFilterOptions:PriceFilter[]=["all","under-20","20-to-35","35-plus"];
+const nameComparer=new Intl.Collator("en-US",{numeric:true,sensitivity:"base"});
+
 
 
 const verifiedCatalogPrices=new Map<number,number>();
+/** This is a display-only retail-price lookup. Every item is separately
+ * verified by the supplier before it appears as orderable or takes payment.
+ * Never replace the sale price with an inferred/wholesale amount. */
+function catalogRetailPrice(p:Product):number|null {
+ const id=p.title==="Personalized Mouse Pad"?71923:firstSaleOption(p);
+ if(!id)return null;
+ const cents=verifiedCatalogPrices.get(id)??displayPrices[String(id)];
+ return Number.isSafeInteger(cents)&&cents>0?cents:null;
+}
+
 
 /** Read-only supplier and checkout check before displaying a merchandise card.
  * A database registration by itself is not authorization to sell a variant. */
@@ -2111,6 +2128,8 @@ function VerifiedCatalogCard({product,onUnavailable,children}:{
 }
 export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
+ const [sortOrder,setSortOrder]=useState<CatalogSort>("featured");
+ const [priceFilter,setPriceFilter]=useState<PriceFilter>("all");
  const [page,setPage]=useState(1);
  const [viewingProduct,setViewingProduct]=useState<Product|null>(null);
  const [fromStudio,setFromStudio]=useState(false);
@@ -2131,13 +2150,32 @@ export default function KeepsakeProducts() {
  // The two canvas tote sizes share one catalog tile, not two separate pages.
  const catalogDisplayProducts=publishedProducts.filter(p=>
    p.title!=="Large Cotton Canvas Tote"&&!unavailableTitles.includes(p.title));
- const sortedProducts=[...catalogDisplayProducts].sort((a,b)=>{
-   const group=categorySequence.indexOf(storefrontCategory(a))-categorySequence.indexOf(storefrontCategory(b));
-   return group||customerProductName(a.title).localeCompare(customerProductName(b.title),"en-US",{numeric:true});
- });
- const filteredProducts=category==="All"
-   ?sortedProducts
-   :sortedProducts.filter(p=>storefrontCategory(p)===category);
+ const filteredProducts=catalogDisplayProducts
+   .filter(p=>category==="All"||storefrontCategory(p)===category)
+   .filter(p=>{
+     if(priceFilter==="all")return true;
+     const cents=catalogRetailPrice(p);
+     if(cents===null)return false; // Unknown prices never enter a price band.
+     if(priceFilter==="under-20")return cents<2000;
+     if(priceFilter==="20-to-35")return cents>=2000&&cents<3500;
+     return cents>=3500;
+   })
+   .sort((a,b)=>{
+     const cat=categorySequence.indexOf(storefrontCategory(a))-
+       categorySequence.indexOf(storefrontCategory(b));
+     const byName=nameComparer.compare(customerProductName(a.title),customerProductName(b.title));
+     if(sortOrder==="name-asc")return byName;
+     if(sortOrder==="name-desc")return -byName;
+     if(sortOrder==="price-low"||sortOrder==="price-high"){
+       const pa=catalogRetailPrice(a),pb=catalogRetailPrice(b);
+       if(pa===null&&pb===null)return cat||byName;
+       if(pa===null)return 1;
+       if(pb===null)return -1;
+       const diff=sortOrder==="price-low"?pa-pb:pb-pa;
+       return diff||byName;
+     }
+     return cat||byName;
+   });
  const perPage=["Ornaments","Mouse Pads","Puzzles","Stickers","Tote Bags"].includes(category)?COLLECTION_PER_PAGE:PRODUCTS_PER_PAGE;
  const totalPages=Math.max(1,Math.ceil(filteredProducts.length/perPage));
  const currentPage=Math.min(Math.max(1,page),totalPages);
@@ -2151,6 +2189,10 @@ export default function KeepsakeProducts() {
    function syncFromUrl(){
      const params=new URLSearchParams(window.location.search);
      setFromStudio(params.get("fromStudio")==="1");
+     const requestedSort=params.get("sort") as CatalogSort;
+     setSortOrder(catalogSortOptions.includes(requestedSort)?requestedSort:"featured");
+     const requestedPrice=params.get("price") as PriceFilter;
+     setPriceFilter(priceFilterOptions.includes(requestedPrice)?requestedPrice:"all");
      const selected=params.get("category");
      setCategory(selected === "T-Shirts" ? "Clothing" : selected && categorySequence.includes(selected) ? selected : "All");
      const requested=Number(params.get("page"));
@@ -2164,6 +2206,18 @@ export default function KeepsakeProducts() {
    return ()=>window.removeEventListener("popstate",syncFromUrl);
  },[]);
 
+ function changeFilters(nextSort:CatalogSort,nextPrice:PriceFilter){
+   setSortOrder(nextSort);setPriceFilter(nextPrice);setPage(1);
+   const url=new URL(window.location.href);
+   if(nextSort==="featured")url.searchParams.delete("sort");
+   else url.searchParams.set("sort",nextSort);
+   if(nextPrice==="all")url.searchParams.delete("price");
+   else url.searchParams.set("price",nextPrice);
+   url.searchParams.delete("page");
+   window.history.pushState(null,"",url.toString());
+   window.requestAnimationFrame(()=>
+     document.getElementById("product-results")?.scrollIntoView({behavior:"smooth",block:"start"}));
+ }
  function navigate(nextCategory:string,nextPage:number){
    const targetPage=nextCategory!==category?1:Math.max(1,nextPage);
    setCategory(nextCategory);
@@ -2218,6 +2272,32 @@ export default function KeepsakeProducts() {
        </div>
        {category!=="All"&&<button type="button" onClick={()=>navigate("All",1)}>View all products →</button>}
      </div>
+     <div className="novea-filter-bar" aria-label="Product filters and sorting">
+       <label>Sort by
+         <select aria-label="Sort products" value={sortOrder}
+           onChange={event=>changeFilters(event.target.value as CatalogSort,priceFilter)}>
+           <option value="featured">Featured · Category</option>
+           <option value="price-low">Price: Low to High</option>
+           <option value="price-high">Price: High to Low</option>
+           <option value="name-asc">Name: A to Z</option>
+           <option value="name-desc">Name: Z to A</option>
+         </select>
+       </label>
+       <label>Price
+         <select aria-label="Filter products by price" value={priceFilter}
+           onChange={event=>changeFilters(sortOrder,event.target.value as PriceFilter)}>
+           <option value="all">All prices</option>
+           <option value="under-20">Under $20</option>
+           <option value="20-to-35">$20 to $34.99</option>
+           <option value="35-plus">$35 and up</option>
+         </select>
+       </label>
+       {(sortOrder!=="featured"||priceFilter!=="all")&&
+         <button type="button" onClick={()=>changeFilters("featured","all")}>Clear filters</button>}
+     </div>
+     {filteredProducts.length===0&&<p role="status" className="novea-empty-results">
+       No currently available products match these filters. Try another price range or clear filters.
+     </p>}
      <div className="novea-product-grid">
        {pageProducts.map(p=><div className="novea-product-slot" key={p.title}>
          {category==="All"&&<span className="novea-product-category">{storefrontCategory(p)}</span>}
@@ -2291,6 +2371,11 @@ export default function KeepsakeProducts() {
       .novea-category{margin:26px 0 43px}
       .novea-section-title{display:flex;justify-content:space-between;gap:15px;align-items:end;flex-wrap:wrap;margin:0 0 18px}
       .novea-section-title p{font-size:13px;color:#604f55;margin:0}
+      .novea-filter-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:0 0 21px;padding:14px;background:#fcf7f1;border:1px solid #e8dac6;border-radius:12px}
+      .novea-filter-bar label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:750;color:#652c46;flex:1 1 190px;max-width:320px}
+      .novea-filter-bar select{width:100%;font-size:16px;min-height:44px;border:1px solid #bda8b0;background:#fff;color:#393531;border-radius:9px;padding:9px 12px}
+      .novea-filter-bar button{font-size:14px;font-weight:700;min-height:44px;border:1px solid #bda8b0;border-radius:9px;background:#fff;color:#652c46;padding:9px 13px;cursor:pointer}
+      .novea-empty-results{padding:22px;background:#fbf6f3;border:1px solid #e8dac6;border-radius:10px;line-height:1.55}
       .novea-view-product{border:1px solid #80546b;border-radius:9px;background:#f7edf1;color:#652c46;font-size:15px;font-weight:750;padding:12px;min-height:44px;cursor:pointer;order:2}
       .novea-view-product:hover,.novea-view-product:focus-visible{background:#eadce5}
       .novea-product-dialog-backdrop{position:fixed;inset:0;background:rgba(32,22,29,.72);z-index:2000;display:flex;align-items:center;justify-content:center;padding:14px}
