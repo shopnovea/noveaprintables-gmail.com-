@@ -1519,7 +1519,12 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  const displayOptions=isOvalCeramic
    ? availableOptions.filter(o=>o.startsWith("Oval / "))
    : availableOptions;
- const [option,setOption]=useState(()=>displayOptions[0]??initialProductOption(p));
+ const preferredId=verifiedPreferredVariant.get(p.title);
+ const preferredIndex=variantIds[p.title]?.indexOf(String(preferredId));
+ const preferredOption=preferredIndex===undefined||preferredIndex<0?null:p.options[preferredIndex];
+ const [option,setOption]=useState(()=>
+   preferredOption&&displayOptions.includes(preferredOption)
+     ?preferredOption:displayOptions[0]??initialProductOption(p));
  // Only reset the browsed photo when the customer changes the actual variant.
  const [browsedPhoto,setBrowsedPhoto]=useState<{option:string;index:number}|null>(null);
  const matchedPhoto=photoForSelectedProduct(p.title,option,images,p.options);
@@ -1855,7 +1860,10 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   // Never show a choice that lacks an exact approved variant ID.
   const supplierOptions=(wrappingCatalogOptions[p.title]??choices.map(v=>v.option))
     .filter(option=>choices.some(v=>v.option===option&&!rejectedVariants.includes(v.variantId)));
-  const [selectedOptionName,setSelectedOptionName]=useState<string>(choices[0]?.option??supplierOptions[0]??"");
+  const preferredId=verifiedPreferredVariant.get(p.title);
+  const [selectedOptionName,setSelectedOptionName]=useState<string>(()=>
+    choices.find(v=>v.variantId===preferredId)?.option??
+      choices[0]?.option??supplierOptions[0]??"");
   const selectedOption=selectedOptionName||supplierOptions[0]||"";
   const approvedChoice=choices.find(v=>v.option===selectedOption);
   const selected=approvedChoice?.variantId??0;
@@ -2058,7 +2066,9 @@ function SpecialtyProductCard({product:p}:{product:Product}){
   const choices=compactSpecialtyOptions(
     p.title,SPECIALTY_SALE_OPTIONS.filter(v=>v.title===p.title))
     .filter(v=>!rejectedVariants.includes(v.variantId));
-  const [selected,setSelected]=useState(choices[0]?.variantId??0);
+  const [selected,setSelected]=useState(()=>
+    choices.find(v=>v.variantId===verifiedPreferredVariant.get(p.title))?.variantId
+      ??choices[0]?.variantId??0);
   const [available,setAvailable]=useState(false);
   const [loading,setLoading]=useState(true);
   const variant=choices.find(x=>x.variantId===selected);
@@ -2234,10 +2244,14 @@ const nameComparer=new Intl.Collator("en-US",{numeric:true,sensitivity:"base"});
 
 
 const verifiedCatalogPrices=new Map<number,number>();
+// If the first real SKU is temporarily unavailable, keep the style for sale
+// when a different already-reviewed SKU passes the same strict live checks.
+const verifiedPreferredVariant=new Map<string,number>();
 /** Sort against exactly the shipping-included quoted/verified retail price,
  * NEVER the lower item-only base price previously used here. */
 function catalogRetailPrice(p:Product,allInPrices:Record<string,number>):number|null {
- const id=p.title==="Personalized Mouse Pad"?71923:firstSaleOption(p);
+ const id=p.title==="Personalized Mouse Pad"?71923:
+    verifiedPreferredVariant.get(p.title)??firstSaleOption(p);
  if(!id)return null;
  const cents=verifiedCatalogPrices.get(id)??allInPrices[String(id)];
  return Number.isSafeInteger(cents)&&cents>0?cents:null;
@@ -2258,6 +2272,22 @@ function firstSaleOption(product:Product):number|null{
  const id=variantIds[product.title]?.[product.options.indexOf(chosen)];
  return id&&Number.isSafeInteger(Number(id))?Number(id):null;
 }
+/** Never infer a purchasable SKU from a style name. Try a few actual
+ * approved variants so an unavailable first choice does not erase a style. */
+function candidateSaleOptions(product:Product):number[]{
+  if(product.title==="Personalized Mouse Pad")return [];
+  const ids=product.pendingReview
+    ?[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,
+       ...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS]
+      .filter(v=>v.title===product.title).map(v=>v.variantId)
+    :product.specialty
+      ?compactSpecialtyOptions(product.title,
+         SPECIALTY_SALE_OPTIONS.filter(v=>v.title===product.title))
+        .map(v=>v.variantId)
+      :compactOptions(product).map(option=>
+        Number(variantIds[product.title]?.[product.options.indexOf(option)]));
+  return [...new Set(ids)].filter(id=>Number.isSafeInteger(id)&&id>0).slice(0,5);
+}
 function VerifiedCatalogCard({product,onUnavailable,onVerifiedPrice,children}:{
  product:Product;onUnavailable:(title:string)=>void;
  onVerifiedPrice:(id:number,price:number)=>void;children:React.ReactNode;
@@ -2268,26 +2298,38 @@ function VerifiedCatalogCard({product,onUnavailable,onVerifiedPrice,children}:{
  useEffect(()=>{
    let active=true;
    if(separateCheckout)return()=>{active=false};
-   const id=firstSaleOption(product);
+   const ids=candidateSaleOptions(product);
    async function verify(){
-     let valid=false;
-     try{
-       if(id){
+     let verified:{id:number;price:number}|null=null;
+     for(const id of ids){
+       if(!active)break;
+       const cached=verifiedCatalogPrices.get(id);
+       if(cached){
+         verified={id,price:cached};
+         break;
+       }
+       try{
          const response=await fetch("/api/merch-availability?variantId="+id,
            {cache:"no-store"});
          const data=response.ok?await response.json():null;
-         valid=data?.available===true&&data.variantId===id&&
+         if(data?.available===true&&data.variantId===id&&
            data.includedBasicUSShipping===true&&
-           Number.isSafeInteger(data.itemPriceCents)&&data.itemPriceCents>0;
-         if(valid){
-           verifiedCatalogPrices.set(id,data.itemPriceCents);
-           onVerifiedPrice(id,data.itemPriceCents);
+           Number.isSafeInteger(data.itemPriceCents)&&data.itemPriceCents>0){
+           verified={id,price:data.itemPriceCents};
+           break;
          }
-       }
-     }catch{/* Fail closed without exposing a broken checkout link. */}
+       }catch{/* A failed supplier check never authorizes a purchase. */}
+     }
      if(!active)return;
-     setStatus(valid?"available":"unavailable");
-     if(!valid)onUnavailable(product.title);
+     if(verified){
+       verifiedPreferredVariant.set(product.title,verified.id);
+       verifiedCatalogPrices.set(verified.id,verified.price);
+       onVerifiedPrice(verified.id,verified.price);
+       setStatus("available");
+     }else{
+       setStatus("unavailable");
+       onUnavailable(product.title);
+     }
    }
    void verify();
    return()=>{active=false};
