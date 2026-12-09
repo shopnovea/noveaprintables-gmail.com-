@@ -123,7 +123,7 @@ export default function StudioEditor(){
 
  function openWithClosedSmallGaps(art:HTMLImageElement,asset:string){
    if(!active)return;
-   const repaired=sealColoringLineGaps(art);
+   const repaired=sealColoringLineGaps(art,id);
    if(!repaired){openDesign(art,asset);return;}
    const corrected=new Image();
    corrected.onload=()=>openDesign(corrected,repaired);
