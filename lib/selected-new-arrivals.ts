@@ -92,7 +92,7 @@ export const SELECTED_NEW_ARRIVALS: ReadonlyArray<SelectedNewArrival> = [
     "title": "Toddler T-Shirt",
     "brand": "Gildan 64500P",
     "blueprintId": 617,
-    "sourceImage": "",
+    "sourceImage": "https://images.printify.com/66d6f4e695a3e19126073b92",
     "supplierStartingCostCents": 769
   },
   {
