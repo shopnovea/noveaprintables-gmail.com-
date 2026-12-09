@@ -12,6 +12,7 @@ type CostResponse={
  status:string;error?:string;createdPrivateCostTemplate?:boolean;
  variants?:Array<{variantId:number;option:string;exactManufacturingCostCents:number|null;
    proposedRetailCents:number|null;modeledContributionCents:number|null;
+   observedCostNotApprovedCents?:number|null;diagnostic?:string;
    status:string}>;
 };
 const priority=[0,2,3,4,5,6];
@@ -22,6 +23,59 @@ export default function PreparePrivateApparelCosts(){
  const [status,setStatus]=useState("");
  const [results,setResults]=useState<Array<{title:string;summary:string;
   variants?:CostResponse["variants"]}>>([]);
+ const [diagnosing,setDiagnosing]=useState(false);
+ const [diagnostics,setDiagnostics]=useState<Array<{
+   title:string;status:string;options:Array<{
+     option:string;variantId:number;exactShopManufacturingCostCents:number|null;
+     observedCostNotApprovedCents?:number|null;reason:string;
+   }>;
+ }>>([]);
+ /** Recheck ONLY existing supplier/shop records. This is read-only:
+  * no image uploads, no Printify writes, no production.
+  */
+ async function diagnoseFour(){
+   if(working||diagnosing)return;
+   setDiagnosing(true);setDiagnostics([]);
+   try{
+     const {data:{session}}=await supabase.auth.getSession();
+     if(!session?.access_token)throw Error("Sign into the NOVÉA owner account.");
+     const indexes=[0,2,3,4];
+     const reports:typeof diagnostics=[];
+     for(let j=0;j<indexes.length;j++){
+       const index=indexes[j],item=PENDING_MERCH_PRICE_REVIEW[index];
+       setStatus("Diagnosing "+(j+1)+"/4: "+item.title);
+       try{
+         const response=await fetch(
+           "/api/admin/pending-merch-price-review?index="+index,{
+           headers:{Authorization:"Bearer "+session.access_token},
+           cache:"no-store"
+         });
+         const report=await response.json() as {
+           status:string;error?:string;providersReviewed?:Array<{
+             status:string;options?:Array<{
+               option:string;variantId:number;
+               exactShopManufacturingCostCents:number|null;
+               observedCostNotApprovedCents?:number|null;reason:string
+             }>;
+           }>
+         };
+         if(!response.ok)throw Error(report.error??"Private review unavailable.");
+         reports.push({title:item.title,status:report.status,
+           options:(report.providersReviewed??[]).flatMap(p=>p.options??[])});
+       }catch(error){
+         reports.push({title:item.title,status:"HOLD_AUDIT_UNAVAILABLE",
+           options:[{variantId:0,option:"No supplier diagnosis",
+             exactShopManufacturingCostCents:null,
+             reason:error instanceof Error?error.message:"Supplier unavailable."}]});
+       }
+       setDiagnostics([...reports]);
+     }
+     setStatus("Supplier diagnosis finished. All four styles remain on hold "+
+       "until exact one-sided costs match.");
+   }catch(error){
+     setStatus(error instanceof Error?error.message:"Owner sign-in unavailable.");
+   }finally{setDiagnosing(false);}
+ }
  async function run(){
   if(working)return;
   if(!window.confirm("Create up to SIX PRIVATE unpublished Printify cost-only records? "+
@@ -99,7 +153,36 @@ export default function PreparePrivateApparelCosts(){
       {working?"Preparing costs...":
        "Prepare Private Costs for 6 Clothing Styles — No Purchase"}
    </button>
+   <div style={{paddingTop:12}}>
+     <button type="button" disabled={working||diagnosing}
+       onClick={()=>void diagnoseFour()}
+       style={{background:"#EEE5D8",color:"#342d36",
+         padding:"12px 16px",border:"1px solid #D4C8BB",borderRadius:9,
+         cursor:working||diagnosing?"wait":"pointer",fontWeight:700}}>
+       {diagnosing?"Inspecting private costs...":
+         "Diagnose the 4 Missing-Cost Styles — Read Only"}
+     </button>
+   </div>
    {status&&<p role="status" style={{fontWeight:700}}>{status}</p>}
+   {diagnostics.length>0&&<div style={{display:"grid",gap:10,marginTop:12}}>
+     {diagnostics.map(row=><article key={row.title}
+       style={{background:"#FAF6F8",borderRadius:9,padding:12}}>
+       <strong>{row.title}</strong>
+       <p style={{margin:"4px 0 8px",fontSize:13}}>
+         {row.status.replaceAll("_"," ")}</p>
+       {row.options.map(o=><div key={o.variantId}
+         style={{marginTop:8,fontSize:13}}>
+         <div><strong>{o.option}</strong></div>
+         <div>Approved exact manufacturing cost:
+           {" "}{money(o.exactShopManufacturingCostCents)}</div>
+         {o.observedCostNotApprovedCents!==null&&
+           o.observedCostNotApprovedCents!==undefined&&
+           <div>Supplier cost recorded but NOT approved:
+             {" "}{money(o.observedCostNotApprovedCents)}</div>}
+         <div>Reason: {o.reason}</div>
+       </div>)}
+     </article>)}
+   </div>}
    {results.length>0&&<div style={{display:"grid",gap:11}}>
     {results.map(row=><article key={row.title}
       style={{padding:12,background:"#FAF6F8",borderRadius:9}}>
@@ -107,9 +190,15 @@ export default function PreparePrivateApparelCosts(){
       <div>{row.summary}</div>
       {row.variants?.map(v=><div key={v.variantId}
         style={{fontSize:13,marginTop:4}}>
-        {v.option}: exact cost {money(v.exactManufacturingCostCents)};
+        <div>{v.option}: exact cost {money(v.exactManufacturingCostCents)};
         proposed total {money(v.proposedRetailCents)};
-        contribution {money(v.modeledContributionCents)}
+        contribution {money(v.modeledContributionCents)}</div>
+        {v.observedCostNotApprovedCents!==null&&
+          v.observedCostNotApprovedCents!==undefined&&
+          <div>Supplier cost observed (NOT approved):
+          {" "}{money(v.observedCostNotApprovedCents)}</div>}
+        {v.diagnostic&&v.proposedRetailCents===null&&
+          <div>Reason: {v.diagnostic}</div>
       </div>)}
     </article>)}
    </div>}
