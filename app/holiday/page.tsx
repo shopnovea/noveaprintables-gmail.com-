@@ -24,7 +24,7 @@ export default function HolidayPage() {
     <main className="holiday-page">
       <header className="header">
         <a href="/" className="logo" aria-label="NOVÉA Printables Home">NOVĒA</a>
-        <a href="/">← BACK TO HOME</a>
+        <a href="/"> BACK TO HOME</a>
       </header>
       <section className="intro">
         <span className="eyebrow">SEASONAL COLORING COLLECTIONS</span>
@@ -41,7 +41,7 @@ export default function HolidayPage() {
             <span className="category">{collection.category}</span>
             <h2>{collection.name}</h2>
             <p>{collection.description}</p>
-            <span className="view">VIEW COLLECTION →</span>
+            <span className="view">VIEW COLLECTION </span>
           </a>
         ))}
       </section>
