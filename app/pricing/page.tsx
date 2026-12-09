@@ -51,7 +51,7 @@ export default function PricingPage() {
       </header>
 
       <div className="back-to-shop-row">
-        <a className="back-to-shop" href="/#shop">← Back to Shop</a>
+        <a className="back-to-shop" href="/#shop">Home</a>
       </div>
 
       <div className="pricing-content">
