@@ -62,17 +62,49 @@ function selectedArea(v:Variant,clothing:boolean):Area|null{
       .test(p.position??"")):areas;
  return printed[0]??null;
 }
-function layoutMatches(p:ShopProduct,id:number,area:Area){
+/** Explain *why* a private Printify cost is not yet usable; the distinction
+ * between a supplier cost and a validated single-sided print price matters.
+ * These details are returned ONLY through authenticated owner endpoints.
+ */
+function diagnoseLayout(p:ShopProduct,id:number,area:Area){
  const groups=(p.print_areas??[]).filter(g=>g.variant_ids?.includes(id));
- if(groups.length!==1||!groups[0].placeholders?.length)return false;
- const parts=groups[0].placeholders!;
+ if(groups.length!==1)return {
+   matches:false,reason:"Printify returned "+groups.length+
+    " print-area groups for this SKU; exactly one is required.",
+   extraPrintedPositions:[] as string[]
+ };
+ const parts=groups[0].placeholders??[];
+ if(!parts.length)return {matches:false,
+   reason:"Supplier returned no print placeholders for this SKU.",
+   extraPrintedPositions:[] as string[]};
  if(parts.some(x=>!x.position||!x.decoration_method||!Array.isArray(x.images)))
-   return false;
+   return {matches:false,
+     reason:"Supplier print position, decoration method, or images array is incomplete.",
+     extraPrintedPositions:[] as string[]};
  const exact=parts.filter(x=>x.position===area.position&&
    x.decoration_method===area.decoration_method);
- return exact.length===1&&exact[0].images?.length===1&&
-   !!exact[0].images?.[0]?.id&&
-   parts.every(x=>x===exact[0]||x.images?.length===0);
+ if(exact.length!==1)return {matches:false,
+   reason:"Expected "+area.position+" / "+area.decoration_method+
+     " print area is missing or duplicated. Saved areas: "+
+     parts.map(p=>p.position+"/"+p.decoration_method).slice(0,8).join(", ")+".",
+   extraPrintedPositions:[] as string[]};
+ if(exact[0].images?.length!==1||!exact[0].images?.[0]?.id)
+   return {matches:false,
+     reason:"The selected front print area does not contain exactly one identifiable sample image.",
+     extraPrintedPositions:[] as string[]};
+ const extra=parts.filter(x=>x!==exact[0]&&(x.images?.length??0)>0);
+ const extraPrintedPositions=extra.map(x=>
+   x.position+"/"+x.decoration_method+" ("+(x.images?.length??0)+" image)");
+ if(extra.length)return {matches:false,
+   reason:"Supplier added another PRINTED artwork position: "+
+     extraPrintedPositions.join(", ")+
+     ". Manufacturing cost for front only cannot yet be approved.",
+   extraPrintedPositions};
+ return {matches:true,reason:"One matching front print area; other locations are unprinted.",
+   extraPrintedPositions:[] as string[]};
+}
+function layoutMatches(p:ShopProduct,id:number,area:Area){
+ return diagnoseLayout(p,id,area).matches;
 }
 function seasonalSurchargeCents(){
  // Printify's published US-order holiday surcharge: Oct 15, 2026–Jan 17, 2027.
@@ -108,23 +140,47 @@ async function exactShopCost(inventory:ShopProduct[],token:string,shopId:string,
    p.print_provider_id===providerId&&
    p.variants?.some(v=>v.id===variantId&&v.is_enabled===true&&
      v.is_available!==false));
- if(!summaries.length)return {cost:null,reason:"No cost-bearing shop product for exact supplier and option."};
- if(summaries.length>8)return {cost:null,reason:"Too many cost-bearing shop records to verify safely."};
+ if(!summaries.length)return {cost:null,unapprovedCostCents:null,
+   reason:"No cost-bearing shop product for this exact supplier/option."};
+ if(summaries.length>8)return {cost:null,unapprovedCostCents:null,
+   reason:"Too many conflicting shop records; manual supplier review required."};
  const costs=new Set<number>();
+ const seenCosts=new Set<number>();
+ const reasons=new Set<string>();
  for(const p of summaries){
    if(!p.id||!/^[A-Za-z0-9_-]+$/.test(p.id))
-     return {cost:null,reason:"Supplier shop product identity invalid."};
+     return {cost:null,unapprovedCostCents:null,
+       reason:"Supplier shop product identity invalid."};
    const full=await printify<ShopProduct>("https://api.printify.com/v1/shops/"+
      shopId+"/products/"+p.id+".json",token);
-   if(full.blueprint_id!==blueprintId||full.print_provider_id!==providerId||
-      !layoutMatches(full,variantId,area))continue;
-   const v=full.variants?.find(v=>v.id===variantId&&v.is_enabled===true&&
-     v.is_available!==false);
-   if(v&&Number.isSafeInteger(v.cost)&&(v.cost??0)>0)costs.add(v.cost!);
+   if(full.blueprint_id!==blueprintId||full.print_provider_id!==providerId){
+     reasons.add("Shop record supplier/blueprint no longer matches.");
+     continue;
+   }
+   const v=full.variants?.find(x=>x.id===variantId&&
+     x.is_enabled===true&&x.is_available!==false);
+   if(!v||!Number.isSafeInteger(v.cost)||(v.cost??0)<=0){
+     reasons.add("Exact shop variant has no enabled positive manufacturing cost.");
+     continue;
+   }
+   seenCosts.add(v.cost!);
+   const layout=diagnoseLayout(full,variantId,area);
+   if(!layout.matches){
+     reasons.add(layout.reason);
+     continue;
+   }
+   costs.add(v.cost!);
  }
- if(costs.size!==1)return {cost:null,reason:costs.size>1?
-   "Conflicting exact shop manufacturing costs.":"Print placement/method or exact manufacturing cost missing."};
- return {cost:[...costs][0],reason:"Exact cost-bearing shop record and print placement matched."};
+ if(costs.size!==1)return {
+   cost:null,
+   // An observed amount is diagnostic ONLY and MUST NOT approve checkout.
+   unapprovedCostCents:seenCosts.size===1?[...seenCosts][0]:null,
+   reason:costs.size>1?"Conflicting actual print costs between matching shop records.":
+     [...reasons].slice(0,3).join(" ")||
+       "Exact cost and print placement could not be verified."
+ };
+ return {cost:[...costs][0],unapprovedCostCents:null,
+   reason:"Exact cost-bearing shop record and single-sided print placement matched."};
 }
 async function rateForVariant(token:string,base:string,methods:Set<string>,id:number){
  for(const method of ["economy","standard"] as const){
@@ -191,6 +247,7 @@ async function supplierReview(item:(typeof PENDING_MERCH_PRICE_REVIEW)[number],
      shippingMethod:shipping.method,usShippingCents:shipping.cents,
      seasonalShippingAllowanceCents:surcharge,
      exactShopManufacturingCostCents:exact.cost,
+     observedCostNotApprovedCents:exact.unapprovedCostCents,
      proposedRetailCents:proposed?.retailCents??null,
      modeledContributionCents:proposed?.contributionCents??null,
      estimatedCardFeeCents:proposed?.estimatedCardFeeCents??null,
@@ -344,6 +401,99 @@ async function directPrintifyPost(url:string,token:string,body:object){
    "Printify declined unpublished supplier cost record (HTTP "+response.status+").");
  return response.json() as Promise<ShopProduct>;
 }
+/**
+ * A corrective action ONLY for the private DO NOT PRINT product created by
+ * NOVÉA's supplier-cost workflow. Printify sometimes auto-populates a neck
+ * artwork location on an otherwise front-only garment, changing the actual
+ * production price. Do not treat that extra printing as "free". No changes are
+ * attempted unless every target SKU's front already carries NOVÉA's own red-X
+ * cost-review image and the ONLY extra printed location is neck / dtf.
+ */
+async function repairPrivateNeckArtwork(input:{
+ full:ShopProduct; name:string;token:string;shopId:string;imageId:string;
+ choices:CostCandidate[];
+}):Promise<{product:ShopProduct;corrected:boolean;note:string}>{
+ const {full,name,token,shopId,imageId,choices}=input;
+ if(!full.id||full.visible!==false||full.title!==name||
+   !name.startsWith(COST_PREFIX)||!Array.isArray(full.print_areas)||
+   !Array.isArray(full.variants))
+   throw Error("Not a verified NOVÉA private cost-only supplier record.");
+ const ids=new Set(choices.map(v=>v.variantId));
+ const active=new Set(full.variants.filter(v=>v.is_enabled===true).map(v=>v.id));
+ if(ids.size!==choices.length||ids.size!==active.size||
+   [...ids].some(id=>!active.has(id)))
+   throw Error("Private supplier record variants changed; no print correction allowed.");
+ if(full.print_areas.some(group=>!Array.isArray(group.variant_ids)||
+   !Array.isArray(group.placeholders)||
+   group.variant_ids.some(id=>!ids.has(id))))
+   throw Error("Private print area groups contain unexpected SKUs.");
+ let needsCorrection=false;
+ for(const choice of choices){
+   const groups=full.print_areas.filter(p=>p.variant_ids?.includes(choice.variantId));
+   if(groups.length!==1)throw Error("SKU has an ambiguous print-area grouping.");
+   const placeholders=groups[0].placeholders??[];
+   const front=placeholders.filter(p=>
+     p.position===choice.printPosition&&p.decoration_method===choice.decorationMethod);
+   if(front.length!==1||front[0].images?.length!==1||
+      front[0].images[0]?.id!==imageId)
+      throw Error("Private print sample artwork or method no longer matches.");
+   for(const area of placeholders){
+     if(area===front[0])continue;
+     const images=area.images;
+     if(!Array.isArray(images))
+       throw Error("Supplier print location is missing its images array.");
+     if(images.length>0){
+       if(area.position!=="neck"||area.decoration_method!=="dtf"||
+         images.length!==1||!images[0]?.id)
+         throw Error("Non-neck extra artwork needs manual supplier review.");
+       needsCorrection=true;
+     }
+   }
+ }
+ if(!needsCorrection)return {product:full,corrected:false,
+   note:"No extra neck artwork is present. Other cost holds need supplier review."};
+ const fixedAreas=full.print_areas.map(group=>({
+   variant_ids:group.variant_ids!,
+   placeholders:(group.placeholders??[]).map(area=>({
+     position:area.position!,
+     images:area.position==="neck"&&area.decoration_method==="dtf"
+       ?[]:area.images!.map(a=>({
+          id:a.id!,x:0.5,y:0.5,scale:1,angle:0,
+       }))
+   }))
+ }));
+ const response=await fetch("https://api.printify.com/v1/shops/"+shopId+
+   "/products/"+encodeURIComponent(full.id)+".json",{
+   method:"PUT",headers:{
+     Authorization:"Bearer "+token,Accept:"application/json",
+     "Content-Type":"application/json",
+     "User-Agent":"NOVEA-Owner-Private-Neck-Only-Repair"
+   },
+   body:JSON.stringify({print_areas:fixedAreas}),
+   cache:"no-store",signal:AbortSignal.timeout(26000)
+ });
+ if(!response.ok)throw Error(
+   "Printify did not accept the private neck-only correction (HTTP "+
+   response.status+"). No customer product or sale price was changed.");
+ const updated=await printify<ShopProduct>(
+   "https://api.printify.com/v1/shops/"+shopId+
+   "/products/"+encodeURIComponent(full.id)+".json",token);
+ if(updated.id!==full.id||updated.title!==name||updated.visible!==false||
+   updated.blueprint_id!==full.blueprint_id||
+   updated.print_provider_id!==full.print_provider_id)
+   throw Error("Corrected internal supplier record identity changed.");
+ const unresolved=choices.filter(c=>!layoutMatches(updated,c.variantId,{
+   position:c.printPosition,decoration_method:c.decorationMethod??undefined,
+   width:c.printWidth,height:c.printHeight
+ }));
+ if(unresolved.length)throw Error(
+   "Printify retained an unexpected print layout after the private correction. "+
+   "Cost approval remains blocked.");
+ return {product:updated,corrected:true,
+   note:"Extra neck artwork cleared from a private cost-only record; "+
+     "fresh exact one-sided costs still require verification."};
+}
+
 /** Creates at most ONE hidden Printify cost-only template for ONE approved
  * fixed supplier, containing at most FOUR already-audited printed SKUs.
  * No store registration, customer checkout, Printify publish, orders, charges
@@ -354,7 +504,8 @@ export async function POST(request:Request){
    return json({error:"Verified NOVÉA owner sign-in required."},403);
  const body=await request.json().catch(()=>null);
  const index=body?.index,providerId=body?.providerId;
- if(body?.confirmed!=="prepare_unpublished_do_not_print_apparel_costs_only"||
+ const repairOnly=body?.confirmed==="repair_unpublished_neck_on_private_apparel_cost_record_only";
+ if(!repairOnly&&body?.confirmed!=="prepare_unpublished_do_not_print_apparel_costs_only"||
    !Number.isSafeInteger(index)||index<0||index>=PENDING_MERCH_PRICE_REVIEW.length||
    !Number.isSafeInteger(providerId)||providerId<=0||providerId===99)
    return json({error:"Explicit owner approval and fixed provider selection required."},400);
@@ -389,6 +540,9 @@ export async function POST(request:Request){
      return json({title:item.title,status:"HOLD_DUPLICATE_PRIVATE_RECORDS",
        noCheckout:true,noOrders:true},409);
    let target=found[0],created=false;
+   if(repairOnly&&!target)return json({
+     title:item.title,status:"HOLD_PRIVATE_RECORD_NOT_FOUND",
+     noCheckout:true,noOrders:true,noPublishing:true},409);
    if(target){
      const enabled=new Set((target.variants??[])
        .filter(v=>v.is_enabled===true).map(v=>v.id));
@@ -421,13 +575,22 @@ export async function POST(request:Request){
        target.title!==name)
        throw new Error("Unpublished supplier cost record identity needs manual review.");
    }
-   const full=await printify<ShopProduct>(
+   let full=await printify<ShopProduct>(
      "https://api.printify.com/v1/shops/"+shopId+
        "/products/"+encodeURIComponent(target.id!)+".json",token);
    if(full.id!==target.id||full.visible!==false||full.title!==name||
       full.blueprint_id!==item.blueprintId||
       full.print_provider_id!==providerId)
      throw new Error("Exact unpublished supplier record could not be reverified.");
+   let neckCorrectionStatus="Not attempted.";
+   if(repairOnly){
+     const imageId=await safeCostArtwork(token);
+     const result=await repairPrivateNeckArtwork({
+       full,name,token,shopId:String(shopId),imageId,choices
+     });
+     full=result.product;
+     neckCorrectionStatus=result.note;
+   }
    const rows=choices.map(v=>{
      const area:Area={
        position:v.printPosition,decoration_method:v.decorationMethod??undefined,
@@ -436,8 +599,13 @@ export async function POST(request:Request){
      const exact=full.variants?.filter(x=>x.id===v.variantId&&
        x.is_enabled===true&&x.is_available!==false&&
        Number.isSafeInteger(x.cost)&&(x.cost??0)>0)??[];
-     const cost=exact.length===1&&layoutMatches(full,v.variantId,area)
+     const layout=diagnoseLayout(full,v.variantId,area);
+     const cost=exact.length===1&&layout.matches
        ?exact[0].cost!:null;
+     const diagnosis=exact.length!==1
+       ?exact.length===0?"The supplier did not return an enabled positive SKU cost.":
+         "Supplier returned duplicate positive costs for this SKU."
+       :layout.reason;
      const surcharge=seasonalSurchargeCents();
      const proposal=cost===null?null:
        minimumRetail(cost,v.usShippingCents,surcharge);
@@ -445,6 +613,10 @@ export async function POST(request:Request){
        variantId:v.variantId,option:v.option,
        printPosition:v.printPosition,decorationMethod:v.decorationMethod,
        exactManufacturingCostCents:cost,
+       observedCostNotApprovedCents:cost===null&&exact.length===1?
+         exact[0].cost!:null,
+       diagnostic:diagnosis,
+       extraPrintedPositions:layout.extraPrintedPositions,
        usShippingCents:v.usShippingCents,shippingMethod:v.shippingMethod,
        seasonalShippingAllowanceCents:surcharge,
        proposedRetailCents:proposal?.retailCents??null,
@@ -459,6 +631,7 @@ export async function POST(request:Request){
        "PRIVATE_COST_FOUND_NOT_FOR_SALE":"HOLD_COST_OR_PRINT_LAYOUT",
      createdPrivateCostTemplate:created,
      privateCostTemplateVerified:full.visible===false,
+     neckCorrectionStatus,
      variants:rows,
      noCheckout:true,noSupplierPublishing:true,noOrders:true,
      noManufacturing:true,noPayments:true,retailApproved:false,

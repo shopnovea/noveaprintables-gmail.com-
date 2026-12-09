@@ -12,6 +12,7 @@ type CostResponse={
  status:string;error?:string;createdPrivateCostTemplate?:boolean;
  variants?:Array<{variantId:number;option:string;exactManufacturingCostCents:number|null;
    proposedRetailCents:number|null;modeledContributionCents:number|null;
+   observedCostNotApprovedCents?:number|null;diagnostic?:string;
    status:string}>;
 };
 const priority=[0,2,3,4,5,6];
@@ -22,6 +23,121 @@ export default function PreparePrivateApparelCosts(){
  const [status,setStatus]=useState("");
  const [results,setResults]=useState<Array<{title:string;summary:string;
   variants?:CostResponse["variants"]}>>([]);
+ const [diagnosing,setDiagnosing]=useState(false);
+ const [repairing,setRepairing]=useState(false);
+ const [repairResults,setRepairResults]=useState<Array<{
+   title:string;status:string;note:string
+ }>>([]);
+ const [diagnostics,setDiagnostics]=useState<Array<{
+   index:number;providerId:number|null;
+   title:string;status:string;options:Array<{
+     option:string;variantId:number;exactShopManufacturingCostCents:number|null;
+     observedCostNotApprovedCents?:number|null;reason:string;
+   }>;
+ }>>([]);
+ /** Recheck ONLY existing supplier/shop records. This is read-only:
+  * no image uploads, no Printify writes, no production.
+  */
+ async function diagnoseFour(){
+   if(working||diagnosing)return;
+   setDiagnosing(true);setDiagnostics([]);
+   try{
+     const {data:{session}}=await supabase.auth.getSession();
+     if(!session?.access_token)throw Error("Sign into the NOVÉA owner account.");
+     const indexes=[0,2,3,4];
+     const reports:typeof diagnostics=[];
+     for(let j=0;j<indexes.length;j++){
+       const index=indexes[j],item=PENDING_MERCH_PRICE_REVIEW[index];
+       setStatus("Diagnosing "+(j+1)+"/4: "+item.title);
+       try{
+         const response=await fetch(
+           "/api/admin/pending-merch-price-review?index="+index,{
+           headers:{Authorization:"Bearer "+session.access_token},
+           cache:"no-store"
+         });
+         const report=await response.json() as {
+           status:string;error?:string;providersReviewed?:Array<{
+             status:string;providerId?:number;options?:Array<{
+               option:string;variantId:number;
+               exactShopManufacturingCostCents:number|null;
+               observedCostNotApprovedCents?:number|null;reason:string
+             }>;
+           }>
+         };
+         if(!response.ok)throw Error(report.error??"Private review unavailable.");
+         const provider=(report.providersReviewed??[]).find(p=>p.options?.length);
+         reports.push({index,providerId:provider?.providerId??null,
+           title:item.title,status:report.status,
+           options:(provider?.options??[])});
+       }catch(error){
+         reports.push({index,providerId:null,title:item.title,
+           status:"HOLD_AUDIT_UNAVAILABLE",
+           options:[{variantId:0,option:"No supplier diagnosis",
+             exactShopManufacturingCostCents:null,
+             reason:error instanceof Error?error.message:"Supplier unavailable."}]});
+       }
+       setDiagnostics([...reports]);
+     }
+     setStatus("Supplier diagnosis finished. All four styles remain on hold "+
+       "until exact one-sided costs match.");
+   }catch(error){
+     setStatus(error instanceof Error?error.message:"Owner sign-in unavailable.");
+   }finally{setDiagnosing(false);}
+ }
+ async function repairPrivateNecks(){
+   if(working||diagnosing||repairing)return;
+   const candidates=diagnostics.filter(row=>row.providerId!==null&&
+     row.options.some(o=>o.reason.includes("neck/dtf")));
+   if(!candidates.length){
+     setStatus("The supplier review did not detect extra neck artwork. "+
+       "No print layout was changed.");
+     return;
+   }
+   if(!window.confirm("Correct extra NECK artwork ONLY in "+candidates.length+
+     " unpublished NOVÉA DO NOT PRINT cost templates? "+
+     "This will never edit public products or charge an order. "+
+     "All other print-layout problems will remain on hold."))return;
+   setRepairing(true);setRepairResults([]);
+   const updates:typeof repairResults=[];
+   try{
+     const {data:{session}}=await supabase.auth.getSession();
+     if(!session?.access_token)throw Error("Sign in as NOVÉA owner first.");
+     for(let i=0;i<candidates.length;i++){
+       const row=candidates[i];
+       setStatus("Inspecting private neck layouts "+(i+1)+"/"+
+         candidates.length+": "+row.title);
+       try{
+         const response=await fetch("/api/admin/pending-merch-price-review",{
+           method:"POST",cache:"no-store",
+           headers:{Authorization:"Bearer "+session.access_token,
+             "Content-Type":"application/json"},
+           body:JSON.stringify({
+             index:row.index,providerId:row.providerId,
+             confirmed:"repair_unpublished_neck_on_private_apparel_cost_record_only"
+           })
+         });
+         const result=await response.json() as CostResponse&{
+           neckCorrectionStatus?:string
+         };
+         if(!response.ok)throw Error(result.error??result.status);
+         const approved=(result.variants??[]).filter(v=>
+           v.proposedRetailCents!==null).length;
+         updates.push({title:row.title,status:result.status,
+           note:(result.neckCorrectionStatus??"Cost record inspected.")+
+            " "+approved+"/"+(result.variants?.length??0)+
+            " exact print-cost prices verified."});
+       }catch(error){
+         updates.push({title:row.title,status:"HOLD",
+           note:error instanceof Error?error.message:"Supplier rejected correction."});
+       }
+       setRepairResults([...updates]);
+     }
+     setStatus("Private neck-only correction review finished. "+
+       "Rerun read-only diagnostics before approving any retail price.");
+   }catch(error){
+     setStatus(error instanceof Error?error.message:"Owner authentication unavailable.");
+   }finally{setRepairing(false);}
+ }
  async function run(){
   if(working)return;
   if(!window.confirm("Create up to SIX PRIVATE unpublished Printify cost-only records? "+
@@ -99,7 +215,62 @@ export default function PreparePrivateApparelCosts(){
       {working?"Preparing costs...":
        "Prepare Private Costs for 6 Clothing Styles — No Purchase"}
    </button>
+   <div style={{paddingTop:12}}>
+     <button type="button" disabled={working||diagnosing}
+       onClick={()=>void diagnoseFour()}
+       style={{background:"#EEE5D8",color:"#342d36",
+         padding:"12px 16px",border:"1px solid #D4C8BB",borderRadius:9,
+         cursor:working||diagnosing?"wait":"pointer",fontWeight:700}}>
+       {diagnosing?"Inspecting private costs...":
+         "Diagnose the 4 Missing-Cost Styles — Read Only"}
+     </button>
+   </div>
+   {diagnostics.some(row=>row.providerId!==null&&
+       row.options.some(o=>o.reason.includes("neck/dtf")))&&
+     <div style={{paddingTop:10}}>
+       <p style={{fontSize:14,margin:"0 0 10px"}}>
+         Extra neck printing was detected on private supplier cost records.
+         NOVÉA can attempt a narrowly scoped correction; it will be blocked
+         unless the original front artwork and internal product identity match.
+       </p>
+       <button type="button" disabled={working||diagnosing||repairing}
+         onClick={()=>void repairPrivateNecks()}
+         style={{background:"#EEE5D8",color:"#342d36",
+           padding:"12px 16px",border:"1px solid #D4C8BB",
+           borderRadius:9,fontWeight:700,
+           cursor:working||diagnosing||repairing?"wait":"pointer"}}>
+         {repairing?"Checking neck-only correction...":
+           "Correct Extra Neck Print in Private Records — No Purchase"}
+       </button>
+     </div>}
+   {repairResults.length>0&&
+     <div style={{display:"grid",gap:7,marginTop:10}}>
+       {repairResults.map(row=><div key={row.title}
+         style={{fontSize:13,padding:10,background:"#FAF6F8"}}>
+         <strong>{row.title}: {row.status.replaceAll("_"," ")}</strong>
+         <div>{row.note}</div>
+       </div>)}
+     </div>}
    {status&&<p role="status" style={{fontWeight:700}}>{status}</p>}
+   {diagnostics.length>0&&<div style={{display:"grid",gap:10,marginTop:12}}>
+     {diagnostics.map(row=><article key={row.title}
+       style={{background:"#FAF6F8",borderRadius:9,padding:12}}>
+       <strong>{row.title}</strong>
+       <p style={{margin:"4px 0 8px",fontSize:13}}>
+         {row.status.replaceAll("_"," ")}</p>
+       {row.options.map(o=><div key={o.variantId}
+         style={{marginTop:8,fontSize:13}}>
+         <div><strong>{o.option}</strong></div>
+         <div>Approved exact manufacturing cost:
+           {" "}{money(o.exactShopManufacturingCostCents)}</div>
+         {o.observedCostNotApprovedCents!==null&&
+           o.observedCostNotApprovedCents!==undefined&&
+           <div>Supplier cost recorded but NOT approved:
+             {" "}{money(o.observedCostNotApprovedCents)}</div>}
+         <div>Reason: {o.reason}</div>
+       </div>)}
+     </article>)}
+   </div>}
    {results.length>0&&<div style={{display:"grid",gap:11}}>
     {results.map(row=><article key={row.title}
       style={{padding:12,background:"#FAF6F8",borderRadius:9}}>
@@ -107,9 +278,15 @@ export default function PreparePrivateApparelCosts(){
       <div>{row.summary}</div>
       {row.variants?.map(v=><div key={v.variantId}
         style={{fontSize:13,marginTop:4}}>
-        {v.option}: exact cost {money(v.exactManufacturingCostCents)};
+        <div>{v.option}: exact cost {money(v.exactManufacturingCostCents)};
         proposed total {money(v.proposedRetailCents)};
-        contribution {money(v.modeledContributionCents)}
+        contribution {money(v.modeledContributionCents)}</div>
+        {v.observedCostNotApprovedCents!==null&&
+          v.observedCostNotApprovedCents!==undefined&&
+          <div>Supplier cost observed (NOT approved):
+          {" "}{money(v.observedCostNotApprovedCents)}</div>}
+        {v.diagnostic&&v.proposedRetailCents===null&&
+          <div>Reason: {v.diagnostic}</div>}
       </div>)}
     </article>)}
    </div>}
