@@ -140,7 +140,7 @@ export default function Calendars() {
       </header>
 
       <div className="back-to-shop-row">
-        <button className="back-to-shop" type="button" disabled={checkingOut} onClick={() => { window.location.assign("/#shop"); }}>← Back to Shop</button>
+        <button className="back-to-shop" type="button" disabled={checkingOut} onClick={() => { window.location.assign("/#shop"); }}>Home</button>
       </div>
 
       <section className="calendar-intro">
