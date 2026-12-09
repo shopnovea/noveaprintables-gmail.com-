@@ -272,3 +272,4 @@ export default function FrontOnlyCostRecovery(){
      must pass separate production checks. No Printful integration is changed.
    </p>
  </section>;
+}
