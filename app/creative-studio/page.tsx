@@ -55,14 +55,14 @@ export default function CreativeStudioPage() {
   return (
     <main className="novea-studio">
       <div className="studio-wrap">
-        <nav className="studio-topbar" aria-label="Creative Studio navigation">
+        <div className="studio-topbar">
           <nav aria-label="Breadcrumb" style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",color:"#69565e",fontSize:14,fontWeight:650}}>
             <Link className="studio-back" href="/">Home</Link>
             <span aria-hidden="true">/</span>
             <span aria-current="page" style={{color:"#49333b",fontWeight:800}}>Creative Studio</span>
           </nav>
           <Link className="studio-saved" href="/my-designs">My Designs</Link>
-        </nav>
+        </div>
 
         <section className="studio-hero" aria-labelledby="studio-hero-title">
           <div>
