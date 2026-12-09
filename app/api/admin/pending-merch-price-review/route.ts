@@ -504,9 +504,31 @@ async function repairPrivateNeckArtwork(input:{
    body:JSON.stringify({print_areas:fixedAreas}),
    cache:"no-store",signal:AbortSignal.timeout(26000)
  });
- if(!response.ok)throw Error(
-   "Printify did not accept the private neck-only correction (HTTP "+
-   response.status+"). No customer product or sale price was changed.");
+ if(!response.ok){
+   // Earlier Baby & Kids correction failed on Printify validation. Show
+   // the owner its precise field error, never a generic HTTP-only HOLD.
+   let detail="No validation detail returned.";
+   try{
+     const parsed=await response.json() as {
+       message?:unknown;error?:unknown;errors?:unknown
+     };
+     const errs=parsed.errors;
+     const parts=errs&&typeof errs==="object"&&!Array.isArray(errs)
+       ?Object.entries(errs).slice(0,3).map(([field,value])=>{
+         const phrase=typeof value==="string"?value:
+           Array.isArray(value)?value.filter(x=>typeof x==="string").join(", "):
+           "Invalid print configuration.";
+         return field+": "+phrase;
+       }):[];
+     detail=(parts.join("; ")||
+       (typeof parsed.message==="string"?parsed.message:"")||
+       (typeof parsed.error==="string"?parsed.error:"")||
+       detail).replace(/[\\r\\n]+/g," ").slice(0,230);
+   }catch{/* Suppress raw supplier response data. */}
+   throw Error("Printify rejected the private front-only layout (HTTP "+
+     response.status+"): "+detail+
+     ". Store prices, checkout and orders remain unchanged.");
+ }
  const updated=await printify<ShopProduct>(
    "https://api.printify.com/v1/shops/"+shopId+
    "/products/"+encodeURIComponent(full.id)+".json",token);
@@ -514,13 +536,19 @@ async function repairPrivateNeckArtwork(input:{
    updated.blueprint_id!==full.blueprint_id||
    updated.print_provider_id!==full.print_provider_id)
    throw Error("Corrected internal supplier record identity changed.");
- const unresolved=choices.filter(c=>!layoutMatches(updated,c.variantId,{
-   position:c.printPosition,decoration_method:c.decorationMethod??undefined,
-   width:c.printWidth,height:c.printHeight
- }));
+ const unresolved=choices.map(c=>({
+   assessment:diagnoseLayout(updated,c.variantId,{
+     position:c.printPosition,decoration_method:c.decorationMethod??undefined,
+     width:c.printWidth,height:c.printHeight
+   })
+ })).filter(r=>!r.assessment.matches);
  if(unresolved.length)throw Error(
-   "Printify retained an unexpected print layout after the private correction. "+
-   "Cost approval remains blocked.");
+   "Printify accepted the private update, but its fresh product record still "+
+   "contains unexpected printing for "+unresolved.length+"/"+choices.length+
+   " selected variants: "+
+   [...new Set(unresolved.map(r=>r.assessment.reason))]
+     .slice(0,2).join("; ").slice(0,220)+
+   ". Exact front-only costs remain on HOLD.");
  return {product:updated,corrected:true,
    note:"Private sample artwork is now front-only for "+
      choices.length+" enabled SKU(s). "+disabledCatalogIds+
