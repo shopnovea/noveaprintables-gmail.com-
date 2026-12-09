@@ -66,7 +66,7 @@ export default function CreativeStudioPage() {
             <h1 id="studio-hero-title">Imagine it. <em>Create it.</em> Make it yours.</h1>
             <p className="studio-lede">
               Color online, draw something new, or turn a favorite photo into your own creation.
-              Then explore thoughtfully priced personalized gifts that bring your artwork into everyday life.
+              Then explore personalized gifts that bring your artwork into everyday life.
             </p>
             <div className="studio-actions">
               <Link className="studio-button studio-button-primary" href="/creative-studio/editor">
