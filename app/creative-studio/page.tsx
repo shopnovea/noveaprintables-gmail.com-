@@ -83,7 +83,7 @@ export default function CreativeStudioPage() {
             <p className="studio-smallprint">
               Creating, coloring, and uploading are free. The prices shown in our product shop
               are for finished personalized items, not design fees. You pay only if you order.
-              Sign in to save editable designs. FREE U.S. SHIPPING is included with eligible personalized products.
+              Sign in to save editable designs. <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span> is included with eligible personalized products.
             </p>
           </div>
 
