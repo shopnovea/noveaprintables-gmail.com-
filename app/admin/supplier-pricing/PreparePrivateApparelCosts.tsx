@@ -1,5 +1,5 @@
 "use client";
-import {useState} from "react";
+import {useRef,useState} from "react";
 import {supabase} from "../../../lib/supabase";
 import {PENDING_MERCH_PRICE_REVIEW} from "../../../lib/pending-merch-price-review";
 
@@ -25,6 +25,8 @@ export default function PreparePrivateApparelCosts(){
   variants?:CostResponse["variants"]}>>([]);
  const [diagnosing,setDiagnosing]=useState(false);
  const [repairing,setRepairing]=useState(false);
+ const [correctionCopied,setCorrectionCopied]=useState(false);
+ const correctionReportRef=useRef<HTMLDivElement>(null);
  const [repairResults,setRepairResults]=useState<Array<{
    title:string;status:string;note:string
  }>>([]);
@@ -90,7 +92,8 @@ export default function PreparePrivateApparelCosts(){
   */
  async function repairPrivateNecks(){
    if(working||diagnosing||repairing)return;
-   setRepairing(true);setRepairResults([]);
+   setRepairing(true);setRepairResults([]);setCorrectionCopied(false);
+   setDiagnostics([]);
    try{
      const {data:{session}}=await supabase.auth.getSession();
      if(!session?.access_token)throw Error("Sign in as NOVÉA owner first.");
@@ -263,6 +266,9 @@ export default function PreparePrivateApparelCosts(){
        correctionHolds.length+" correction request(s) returned HOLD. "+
        "See the correction results above and fresh supplier diagnosis below. "+
        "No checkout, printing, or customer payment was enabled.");
+     correctionReportRef.current?.scrollIntoView({
+       behavior:"smooth",block:"start"
+     });
    }catch(error){
      setStatus("No records changed: "+(error instanceof Error?
        error.message:"Owner authorization unavailable."));
@@ -373,14 +379,42 @@ export default function PreparePrivateApparelCosts(){
          "Correct Extra Neck Print in Private Records — No Purchase"}
      </button>
    </div>
+   <div ref={correctionReportRef}>
    {repairResults.length>0&&
-     <div style={{display:"grid",gap:7,marginTop:10}}>
-       {repairResults.map(row=><div key={row.title}
-         style={{fontSize:13,padding:10,background:"#FAF6F8"}}>
-         <strong>{row.title}: {row.status.replaceAll("_"," ")}</strong>
-         <div>{row.note}</div>
-       </div>)}
-     </div>}
+     <section aria-label="Private neck correction results"
+       style={{border:"2px solid #652C46",borderRadius:10,
+         padding:16,marginTop:16,background:"#FFF"}}>
+       <h3 style={{fontSize:19,margin:"0 0 8px",color:"#652C46"}}>
+         Neck Correction Results — Copy These Four Lines
+       </h3>
+       <p style={{margin:"0 0 12px",fontSize:14}}>
+         <strong>These are the actual responses to the supplier correction.</strong>
+         They are different from the long manufacturing-cost report below.
+         If any say HOLD, send these lines rather than the old pricing report.
+       </p>
+       <button type="button"
+         onClick={()=>{void navigator.clipboard.writeText([
+           "NOVÉA — Private neck correction results",
+           ...repairResults.map(row=>
+             row.title+" — "+row.status+" — "+row.note),
+           status
+         ].join("\n")).then(()=>setCorrectionCopied(true))
+           .catch(()=>setCorrectionCopied(false));}}
+         style={{padding:"11px 16px",borderRadius:8,
+           fontWeight:700,color:"#342d36",background:"#BFD3E3",
+           border:"1px solid #B4C8D8",cursor:"pointer"}}>
+         {correctionCopied?"Copied!":"Copy Neck Correction Results"}
+       </button>
+       <div style={{display:"grid",gap:7,marginTop:12}}>
+         {repairResults.map(row=><div key={row.title}
+           style={{fontSize:14,padding:11,background:"#FAF6F8",
+             borderRadius:8}}>
+           <strong>{row.title}: {row.status.replaceAll("_"," ")}</strong>
+           <div style={{marginTop:3,overflowWrap:"anywhere"}}>{row.note}</div>
+         </div>)}
+       </div>
+     </section>}
+   </div>
    {status&&<p role="status" style={{fontWeight:700}}>{status}</p>}
    {diagnostics.length>0&&<div style={{display:"grid",gap:10,marginTop:12}}>
      {diagnostics.map(row=><article key={row.title}
