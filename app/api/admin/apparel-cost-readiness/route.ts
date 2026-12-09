@@ -123,17 +123,44 @@ function chosenPrintArea(variant:Variant):PrintArea|null{
   }
   return null;
 }
+// Printify's shop-product response has historically omitted decoration_method
+// for some DTG/DTF placeholders even where the exact catalog blueprint/variant
+// identifies that printing method. Never infer a method for embroidery, other
+// suppliers, unrelated shop products or an explicitly contradictory method.
+//
+// Only NOVÉA's private supplier-cost records, generated with the exact
+// catalog-declared position/method, are eligible for an omitted-method match.
+// This is *cost research*, NOT sale/fulfillment authorization.
+function ownPrivateCostTemplate(product:Product){
+  if(product.visible!==false||!product.title?.startsWith(BABY_TEMPLATE_PREFIX))
+    return false;
+  return /^NOVÉA INTERNAL BABY KIDS DO NOT PRINT — .+ — \d+-\d+ — PART [1-9]\d*$/.test(product.title);
+}
+function printAreaMismatch(product:Product,variantId:number,area:PrintArea){
+  if(!product.print_areas?.length)return "Shop record has no print area.";
+  const applied=product.print_areas.filter(x=>x.variant_ids?.includes(variantId));
+  if(applied.length!==1)return "Shop record has "+applied.length+
+    " print-area groups for this SKU (expected one).";
+  const saved=applied[0].placeholders;
+  if(!saved||saved.length!==1)return "Shop record has "+(saved?.length??0)+
+    " placeholders for this SKU (expected one).";
+  if(saved[0].position!==area.position)
+    return "Position differs: catalog "+area.position+
+      ", shop "+(saved[0].position??"missing")+".";
+  if(!Array.isArray(saved[0].images)||saved[0].images.length!==1||
+    !saved[0].images[0]?.id)
+    return "Shop print placeholder lacks one identifiable artwork image.";
+  if(saved[0].decoration_method===area.decoration_method)return null;
+  if(!saved[0].decoration_method&&
+    (area.decoration_method==="dtg"||area.decoration_method==="dtf")&&
+    ownPrivateCostTemplate(product))return null;
+  if(!saved[0].decoration_method)
+    return "Shop record omitted decoration method, but it is not a trusted private DTG/DTF cost record.";
+  return "Print method differs: catalog "+area.decoration_method+
+    ", shop "+saved[0].decoration_method+".";
+}
 function exactPrintArea(product:Product,variantId:number,area:PrintArea){
-  if(!Array.isArray(product.print_areas)||!product.print_areas.length)return false;
-  const applied=product.print_areas.filter(a=>a.variant_ids?.includes(variantId));
-  if(applied.length!==1)return false;
-  const placeholders=applied[0].placeholders;
-  if(!Array.isArray(placeholders)||placeholders.length!==1||
-     placeholders[0].position!==area.position||
-     !Array.isArray(placeholders[0].images)||!placeholders[0].images?.length)
-     return false;
-  // Exact print placement AND method; no substitution of DTG, DTF or embroidery.
-  return !!area.decoration_method&&placeholders[0].decoration_method===area.decoration_method;
+  return printAreaMismatch(product,variantId,area)===null;
 }
 async function one(index:number,inventory:Product[],token:string){
   const item=rows[index],selection=candidates[index];
@@ -201,6 +228,12 @@ async function one(index:number,inventory:Product[],token:string){
       ?[{cost:v!.cost!,shopVisible:product.visible===true}]:[];
   });
   const distinctCosts=[...new Set(exact.map(x=>x.cost))];
+  const printAreaDiagnostics=placementMatches.length?[]:
+    candidatesInShop.slice(0,3).map(product=>({
+      privateRecord:ownPrivateCostTemplate(product),
+      reason:printAreaMismatch(product,selection.variantId,printArea)??
+        "Placement matches; manufacturing cost needs verification."
+    }));
   const costDiagnosis=distinctCosts.length>1?
     "Multiple existing Printify records disagree on the exact SKU cost.":
     sameSupplierProducts.length===0?
@@ -262,7 +295,7 @@ async function one(index:number,inventory:Product[],token:string){
     if(costs.length>1){coverage.conflictingCostVariants++;continue;}
     if(costs.length===1){
       coverage.exactCostVerifiedVariants++;
-      if(planning){
+      if(planning&&area.decoration_method!=="embroidery"){
         const cap=planning.retailCents-variantRate.cents-
           (Math.ceil(planning.retailCents*.029)+30)-500;
         if(costs[0]<=cap)coverage.withinPlanningPriceVariants++;
@@ -290,28 +323,32 @@ async function one(index:number,inventory:Product[],token:string){
     shopSupplierProductCount:sameSupplierProducts.length,
     shopVariantProductCount:sameVariantProducts.length,
     shopMatchingPrintAreaCount:placementMatches.length,
+    printAreaDiagnostics,
     costDiagnosis,
-    requiresEmbroideryFulfillmentReview:printArea.decoration_method==="embroidery",
-    status:exactCost===null?(distinctCosts.length>1?
+    excludedFromPersonalization:printArea.decoration_method==="embroidery",
+    status:printArea.decoration_method==="embroidery"?
+      "EXCLUDED_EMBROIDERY_NOT_OFFERED":
+      exactCost===null?(distinctCosts.length>1?
       "HOLD_CONFLICTING_SHOP_COSTS":"HOLD_EXACT_SHOP_COST_MISSING"):
-      printArea.decoration_method==="embroidery"?
-      "HOLD_EMBROIDERY_ARTWORK_AND_DIGITIZATION_REVIEW":
       suggestion?"COST_VERIFIED_PRICE_PROPOSED":"HOLD_COST_TOO_HIGH",
-    proposedRetailCents:suggestion?.retailCents??null,
+    proposedRetailCents:printArea.decoration_method==="embroidery"?null:
+      (suggestion?.retailCents??null),
     estimatedCardFeeCents:suggestion?.estimatedCardFeeCents??null,
     modeledContributionCents:suggestion?.modeledContributionCents??null,
     catalogStartingCostCents:item.supplierStartingCostCents,
     illustrativeStartingPriceCents:startingEstimate?.retailCents??null,
-    planningRetailCents:planning?.retailCents??null,
-    maxActualManufacturingCostCents,
+    planningRetailCents:printArea.decoration_method==="embroidery"?null:
+      (planning?.retailCents??null),
+    maxActualManufacturingCostCents:printArea.decoration_method==="embroidery"?null:
+      maxActualManufacturingCostCents,
     planningAllowanceAboveCatalogStartCents:200,
     variantCoverage:coverage,
     pricingBasis:"UNVERIFIED CATALOG STARTING COST + fixed U.S. shipping. NOT A SUPPLIER QUOTE.",
     approvedForCheckout:false,retailPriceApproved:false,
-    note:exactCost===null?
+    note:printArea.decoration_method==="embroidery"?
+      "This embroidery-only supplier option is EXCLUDED from NOVÉA personalized customer artwork. It is not a sale candidate. A separately verified printed youth hoodie is required.":
+      exactCost===null?
       costDiagnosis+" The catalog starting price is NOT exact manufacturing cost.":
-      printArea.decoration_method==="embroidery"?
-      "Embroidery requires digitization and a supplier-specific artwork workflow before sale. Even a verified production cost does not authorize embroidery checkout.":
       "Exact shop-product cost found for one verified print position and method. Retail is only a proposal; no tax, returns or overhead included.",
   };
 }
@@ -428,6 +465,22 @@ async function privateCostReview(index:number,part:number){
   const item=rows[index],selection=candidates[index];
   if(!item?.blueprintId||!selection)
     throw new Error("Requested apparel style is not configured.");
+  // Owner directed NOVÉA to stop offering embroidery artwork. This original
+  // supplier option is retained only as historical private cost evidence.
+  // Do not create any more unpublished embroidery supplier templates.
+  if(item.blueprintId===1688){
+    return {
+      index,title:item.title,part,partsTotal:1,
+      status:"EXCLUDED_EMBROIDERY_NOT_OFFERED",
+      reason:"This embroidery-only hoodie is excluded from customized artwork. A DTG youth hoodie will be audited separately.",
+      totalShippableVariants:0,processed:0,exactCostVerified:0,
+      withinTarget:0,overTarget:0,embroideryHold:0,
+      hiddenTemplateCreated:false,hiddenTemplateVerified:false,
+      variants:[] as CostOption[],
+      noCustomerCheckout:true,noSupplierOrders:true,noPayments:true,
+      noPublishing:true,noManufacturing:true,retailApproved:false
+    };
+  }
   const {shopId,token}=getPrintifyConfig();
   const base="/catalog/blueprints/"+item.blueprintId+
     "/print_providers/"+selection.providerId;
@@ -510,7 +563,8 @@ async function privateCostReview(index:number,part:number){
   // Refetch the shop record, NEVER infer a cost from catalog starting prices.
   const detailed=await read<Product>(
     "/v1/shops/"+shopId+"/products/"+encodeURIComponent(target.id!)+".json",token);
-  if(detailed.visible!==false||detailed.blueprint_id!==item.blueprintId||
+  if(detailed.visible!==false||detailed.title!==name||
+    detailed.blueprint_id!==item.blueprintId||
     detailed.print_provider_id!==selection.providerId)
     throw new Error("Exact unpublished cost record identity mismatch.");
   const sampleShip=shipping.get(selection.variantId)!;

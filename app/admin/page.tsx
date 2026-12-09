@@ -150,7 +150,7 @@ type PrivateBabyBatch={
   exactCostVerified?:number;withinTarget?:number;overTarget?:number;
   embroideryHold?:number;hiddenTemplateCreated?:boolean;
   hiddenTemplateVerified?:boolean;variants?:PrivateBabyCostOption[];
-  status?:string;error?:string;
+  status?:string;error?:string;reason?:string;
 };
 export default function AdminPage() {
   const [babyPrepBusy,setBabyPrepBusy]=useState(false);
@@ -189,7 +189,7 @@ export default function AdminPage() {
       setApparelReviewStatus(
         "Review complete. "+verified+" selected SKU costs verified; "+
         costsFound+" of "+variantTotal+" available U.S.-shippable print options"+
-        " have exact matching shop-product costs. No items made purchasable."
+        " have exact matching shop-product costs. Embroidery-only styles are excluded from personalized artwork. No items made purchasable."
       );
     }catch(error){
       setApparelReviewStatus(
@@ -234,9 +234,15 @@ export default function AdminPage() {
             });
             answer=await response.json() as PrivateBabyBatch;
             if(!response.ok||answer.index!==index||answer.part!==part||
-              !Array.isArray(answer.variants)||
-              answer.hiddenTemplateVerified!==true)
+              !Array.isArray(answer.variants))
               throw new Error(answer.error??"Supplier cost record was not verified.");
+            if(answer.status==="EXCLUDED_EMBROIDERY_NOT_OFFERED"){
+              gathered.push(answer);
+              setBabyPrepResults([...gathered]);
+              break;
+            }
+            if(answer.hiddenTemplateVerified!==true)
+              throw new Error(answer.error??"Private supplier cost record was not verified.");
             gathered.push(answer);
             setBabyPrepResults([...gathered]);
             setBabyPrepStatus("Prepared "+(complete+1)+
@@ -285,6 +291,7 @@ export default function AdminPage() {
           (r.hiddenTemplateCreated?"CREATED PRIVATE":"EXISTING PRIVATE"):
           "NOT VERIFIED"),
         ...(r.error?["HOLD reason: "+r.error]:[]),
+        ...(r.reason?["Excluded: "+r.reason]:[]),
         ...(r.variants??[]).map(v=>
           "SKU "+v.variantId+" "+v.option+" | exact cost "+money(v.costCents)+
           " | US basic shipping "+money(v.usShippingCents)+
@@ -2329,7 +2336,7 @@ export default function AdminPage() {
                             {row.variantCoverage.conflictingCostVariants} conflicting cost records
                           </div>}
                         {row.variantCoverage.embroideryVariants>0&&
-                          <div style={{fontSize:11}}>Embroidery requires separate approval</div>}
+                          <div style={{fontSize:11}}>Embroidery is not offered for personalized artwork</div>}
                       </>:"Cost coverage unavailable"}
                     </td>
                     <td style={{padding:10,borderBottom:"1px solid #eee",fontWeight:700}}>
