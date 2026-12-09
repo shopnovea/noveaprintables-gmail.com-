@@ -101,19 +101,36 @@ async function existingInventory(shopId:string,token:string){
   }
   throw new Error("Shop inventory exceeds safe read-only review limit.");
 }
-function exactFrontOnly(product:Product,variantId:number,method:string){
+type PrintArea=NonNullable<Variant["placeholders"]>[number];
+// Fixed catalog positions are provider-specific: front_dtg, front_side_dtf,
+// front_left_chest (embroidery), left_chest (DTF), and plain front.
+// Do NOT infer a "front" placement by string prefix without inspection.
+const allowedPrintAreas=[
+  "front","front_dtg","front_side_dtf","front_dtf","dtf_f",
+  "front_left_chest","left_chest"
+];
+function chosenPrintArea(variant:Variant):PrintArea|null{
+  const areas=variant.placeholders??[];
+  for(const position of allowedPrintAreas){
+    const match=areas.find(p=>p.position===position&&
+      Number.isSafeInteger(p.width)&&Number.isSafeInteger(p.height)&&
+      (p.width??0)>=100&&(p.height??0)>=100&&
+      ["dtg","dtf","embroidery"].includes(p.decoration_method??""));
+    if(match)return match;
+  }
+  return null;
+}
+function exactPrintArea(product:Product,variantId:number,area:PrintArea){
   if(!Array.isArray(product.print_areas)||!product.print_areas.length)return false;
   const applied=product.print_areas.filter(a=>a.variant_ids?.includes(variantId));
   if(applied.length!==1)return false;
   const placeholders=applied[0].placeholders;
   if(!Array.isArray(placeholders)||placeholders.length!==1||
-     placeholders[0].position!=="front"||
+     placeholders[0].position!==area.position||
      !Array.isArray(placeholders[0].images)||!placeholders[0].images?.length)
      return false;
-  const art=placeholders[0];
-  // Method is often absent in older created products. In that case the cost
-  // record is not a reliable exact match for DTG vs DTF/embroidery.
-  return !!art.decoration_method && art.decoration_method===method;
+  // Exact print placement AND method; no substitution of DTG, DTF or embroidery.
+  return !!area.decoration_method&&placeholders[0].decoration_method===area.decoration_method;
 }
 async function one(index:number,inventory:Product[],token:string){
   const item=rows[index],selection=candidates[index];
@@ -130,9 +147,7 @@ async function one(index:number,inventory:Product[],token:string){
       status:"HOLD_PROVIDER_NOT_US",providerId:selection.providerId};
   const variants=Array.isArray(variantsResponse)?variantsResponse:variantsResponse.variants??[];
   const matching=variants.filter(x=>x.id===selection.variantId&&x.is_available!==false);
-  const printArea=matching[0]?.placeholders?.find(p=>p.position==="front"&&
-    Number.isSafeInteger(p.width)&&Number.isSafeInteger(p.height)&&
-    (p.width??0)>=100&&(p.height??0)>=100);
+  const printArea=matching.length===1?chosenPrintArea(matching[0]):null;
   if(matching.length!==1||!printArea)
     return {index,title:item.title,blueprintId:item.blueprintId,
       providerId:selection.providerId,variantId:selection.variantId,
@@ -163,7 +178,7 @@ async function one(index:number,inventory:Product[],token:string){
     x.variants?.some(v=>v.id===selection.variantId&&v.is_enabled===true&&
       v.is_available!==false));
   const exact=candidatesInShop.flatMap(product=>{
-    if(!exactFrontOnly(product,selection.variantId,printArea.decoration_method??""))
+    if(!exactPrintArea(product,selection.variantId,printArea))
       return [];
     const v=product.variants?.find(v=>v.id===selection.variantId&&
       v.is_enabled===true&&v.is_available!==false);
@@ -180,12 +195,15 @@ async function one(index:number,inventory:Product[],token:string){
     providerCountry:"US",variantId:selection.variantId,
     variantName:matching[0].title??"Supplier option",
     decorationMethod:printArea.decoration_method??"unspecified",
-    printArea:{position:"front",width:printArea.width,height:printArea.height},
+    printArea:{position:printArea.position,width:printArea.width,height:printArea.height},
     shippingMethod:shipping.method,shippingCents:shipping.cents,
     productionCostCents:exactCost,
     sourceMatchCount:exact.length,
+    requiresEmbroideryFulfillmentReview:printArea.decoration_method==="embroidery",
     status:exactCost===null?(distinctCosts.length>1?
       "HOLD_CONFLICTING_SHOP_COSTS":"HOLD_EXACT_SHOP_COST_MISSING"):
+      printArea.decoration_method==="embroidery"?
+      "HOLD_EMBROIDERY_ARTWORK_AND_DIGITIZATION_REVIEW":
       suggestion?"COST_VERIFIED_PRICE_PROPOSED":"HOLD_COST_TOO_HIGH",
     proposedRetailCents:suggestion?.retailCents??null,
     estimatedCardFeeCents:suggestion?.estimatedCardFeeCents??null,
@@ -195,7 +213,9 @@ async function one(index:number,inventory:Product[],token:string){
     approvedForCheckout:false,retailPriceApproved:false,
     note:exactCost===null?
       "Only a catalog starting cost is recorded. This is NOT the exact selected SKU manufacturing cost.":
-      "Exact shop-product cost found for front-only supplier configuration. Retail is only a proposal; no tax, returns or overhead included.",
+      printArea.decoration_method==="embroidery"?
+      "Embroidery requires digitization and a supplier-specific artwork workflow before sale. Even a verified production cost does not authorize embroidery checkout.":
+      "Exact shop-product cost found for one verified print position and method. Retail is only a proposal; no tax, returns or overhead included.",
   };
 }
 export async function GET(request:Request){
