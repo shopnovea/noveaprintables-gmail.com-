@@ -72,7 +72,7 @@ const designs = [
     "name": "Cozy Cup of Cocoa",
     "id": "cozy-cup-of-cocoa",
     "category": "Cozy Moments",
-    "image": "/api/coloring-gallery/cozy-cup-of-cocoa?v=20261209-closed"
+    "image": "/creative-studio/designs/cozy-cup-of-cocoa-approved.png"
   },
   {
     "name": "Cozy Winter Cottage",
@@ -96,13 +96,13 @@ const designs = [
     "name": "Lighthouse by the Sea",
     "id": "lighthouse-by-the-sea",
     "category": "Seaside",
-    "image": "/api/coloring-gallery/lighthouse-by-the-sea?v=20261209-closed"
+    "image": "/creative-studio/designs/lighthouse-by-the-sea-approved.png"
   },
   {
     "name": "Midnight Celebration",
     "id": "midnight-celebration",
     "category": "New Year's",
-    "image": "/api/coloring-gallery/midnight-celebration?v=20261209-closed"
+    "image": "/api/coloring-gallery/midnight-celebration?v=20261210-organic"
   },
   {
     "name": "New Year's Celebration",
@@ -120,19 +120,19 @@ const designs = [
     "name": "Owl in the Pines",
     "id": "owl-in-the-pines",
     "category": "Woodland",
-    "image": "/api/coloring-gallery/owl-in-the-pines?v=20261209-closed"
+    "image": "/creative-studio/designs/owl-in-the-pines-approved.png"
   },
   {
     "name": "Seaside Escape",
     "id": "seaside-escape",
     "category": "Seaside",
-    "image": "/api/coloring-gallery/seaside-escape?v=20261209-closed"
+    "image": "/creative-studio/designs/seaside-escape-approved.png"
   },
   {
     "name": "Woodland Fox",
     "id": "woodland-fox",
     "category": "Animals",
-    "image": "/api/coloring-gallery/woodland-fox?v=20261209-closed"
+    "image": "/freebies/downloads/woodland-fox.png"
   }
 ];
 
