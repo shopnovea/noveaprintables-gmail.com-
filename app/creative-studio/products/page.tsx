@@ -1904,6 +1904,33 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   </article>;
 }
 
+/** Preview-only supplier styles: show every published official gallery view
+ * in Printify's order, without suggesting that the style is for sale.
+ */
+function SupplierStylePreviewCard({product:p}:{product:Product}){
+  const images=usePrintifyGallery(p.title,p.images);
+  const [view,setView]=useState(0);
+  const image=images[view]??images[0]??"";
+  return <article className="novea-preview-card">
+    <div className="novea-preview-photo">
+      {image?<img src={image} loading="lazy"
+        alt={p.title+" — Printify supplier example, view "+(images.indexOf(image)+1)}/>
+        :<p>Supplier photo unavailable</p>}
+    </div>
+    {images.length>1&&<div className="novea-photo-thumbnails"
+      aria-label={"Printify product photos in original order for "+p.title}>
+      {images.map((src,i)=><button type="button" key={src}
+        aria-pressed={images.indexOf(image)===i}
+        aria-label={"View supplier photo "+(i+1)}
+        onClick={()=>setView(i)}>
+        <img src={src} alt={p.title+" supplier photo "+(i+1)} loading="lazy"/>
+      </button>)}
+    </div>}
+    <h3>{customerProductName(p.title)}</h3>
+    {p.brand&&<p>{p.brand}</p>}
+    <p className="novea-preview-limited">Style preview · Not available to order</p>
+  </article>;
+}
 function SpecialtyProductCard({product:p}:{product:Product}){
   const images=usePrintifyGallery(p.title,p.images);
   const [galleryIndex,setGalleryIndex]=useState<number|null>(null);
@@ -2489,15 +2516,7 @@ export default function KeepsakeProducts() {
          <h2 id="novea-preview-heading">More styles to explore</h2>
          <p>These are genuine supplier product examples we're reviewing for NOVÉA. Sizes, prices, U.S. supplier availability, and printing options aren't confirmed. <strong>These styles cannot be ordered yet.</strong></p>
          <div className="novea-preview-grid">
-           {categoryBrowseStyles.map(p=><article key={p.title} className="novea-preview-card">
-             <div className="novea-preview-photo">
-               <img src={p.images[0]} loading="lazy"
-                 alt={p.title+" — supplier catalog photograph"}/>
-             </div>
-             <h3>{customerProductName(p.title)}</h3>
-             {p.brand&&<p>{p.brand}</p>}
-             <p className="novea-preview-limited">Style preview · Not available to order</p>
-           </article>)}
+           {categoryBrowseStyles.map(p=><SupplierStylePreviewCard key={p.title} product={p}/>)}
          </div>
        </section>}
    </section>
