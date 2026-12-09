@@ -52,13 +52,10 @@ export async function GET(request:Request){
          if(!Number.isSafeInteger(v.id)||v.is_available===false||
            typeof v.title!=="string"||!v.title.trim()||
            v.title.length>220)return [];
-         // Supplier's print position must exist. A catalog-only variant
-         // without artwork placement is not shown as selectable.
-         const printable=(v.placeholders??[]).some(p=>
-           typeof p.position==="string"&&p.position.length>0&&
-           Number.isSafeInteger(p.width)&&Number.isSafeInteger(p.height)&&
-           (p.width??0)>=100&&(p.height??0)>=100);
-         if(!printable)return [];
+         // Keep every currently listed option visible, even when its
+         // dimensions or print placement have not been validated. These
+         // entries are browse-only; the checkout allowlist and live
+         // print-area verification must independently approve sale.
          return [{
            variantId:v.id!,option:v.title.trim(),
            approved:approvedIds.has(v.id!)
