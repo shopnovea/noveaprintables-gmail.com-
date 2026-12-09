@@ -1212,7 +1212,7 @@ export default function MousePadPage() {
         padding:"12px 18px",background:"#fffdfb",border:"1px solid #EADBC8",
         borderRadius:12,color:"#652C46",fontSize:15,lineHeight:1.6}}>
         <strong>$14.99 for your finished personalized mouse pad</strong> with
-        FREE U.S. SHIPPING included. Designing is free — add your artwork
+        <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span> included. Designing is free — add your artwork
         and review it before choosing whether to order. There is no design fee.
         Taxes are confirmed before payment.
       </p>
@@ -1848,7 +1848,7 @@ export default function MousePadPage() {
             {!approved && hasArtwork && <p className="note">Please confirm again after any artwork change.</p>}
             {approved && <p className="success" role="status">✓ Design confirmed.</p>}
           </section>
-          <p className="note"><strong>$14.99 — FREE U.S. SHIPPING</strong></p>
+          <p className="note"><strong>$14.99 — <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span></strong></p>
           <p className="note" role="status">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized mouse pad."}</p>
           <p className="note"><a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account"}</a></p>
           {accountEmail && <section style={{border: "1px solid #d7d0c8", borderRadius: 12, padding: 16, marginBottom: 12}}>
