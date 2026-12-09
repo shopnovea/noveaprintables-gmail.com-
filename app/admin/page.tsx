@@ -115,7 +115,19 @@ async function authorizedRequest(path: string) {
   return result;
 }
 
+type PoloBlackSizeCost={
+ size:string;variantId:number|null;option:string|null;
+ printPosition:string|null;printMethod:string|null;
+ exactSwiftPODManufacturingCostCents:number|null;
+ economyUSShippingCents:number|null;standardUSShippingCents:number|null;
+ modelContributionAt2499Cents:number|null;
+ minimumRetailForFiveDollarContributionCents:number|null;
+ verifiedForCostReview:boolean;costVerificationStatus:string;
+ blockingPrintLayoutReasons:string[];
+};
 type ApparelReview = {
+ blackPoloSizes?:PoloBlackSizeCost[];
+ poloCostSource?:string;poloReferenceRetailCents?:number;
  index:number;title:string;brand?:string;providerName?:string;
  variantId?:number;variantName?:string;decorationMethod?:string;
  printArea?:{position:string;width:number;height:number};
@@ -341,6 +353,23 @@ export default function AdminPage() {
           money(r.maxActualManufacturingCostCents),
         "Starting catalog cost (NOT exact): "+money(r.catalogStartingCostCents),
         "Cost verification: "+(r.costDiagnosis??"Supplier review incomplete"),
+        ...(r.blackPoloSizes?.length?[
+          "SWIFTPOD BLACK POLO — EXACT SIZE-BY-SIZE API COMPARISON",
+          "Uses SwiftPOD only, blueprint 1947 / print provider 39; this is not the lowest-price Printify Choice quote or a Premium quote.",
+          "Owner retail PLAN: $24.99 shipping included; minimum modeled contribution: $5; no retail prices approved.",
+          ...(r.blackPoloSizes??[]).map(x=>
+            "Black / "+x.size+" | variant "+(x.variantId??"not found")+
+            " | exact Printify manufacturing: "+money(x.exactSwiftPODManufacturingCostCents)+
+            " | economy US shipping: "+money(x.economyUSShippingCents)+
+            " | standard US shipping: "+money(x.standardUSShippingCents)+
+            " | contribution at $24.99: "+money(x.modelContributionAt2499Cents)+
+            " | minimum retail meeting $5 target: "+
+              money(x.minimumRetailForFiveDollarContributionCents)+
+            " | print: "+(x.printPosition??"unknown")+"/"+(x.printMethod??"unknown")+
+            " | "+x.costVerificationStatus+
+            (x.blockingPrintLayoutReasons?.length?
+              " | layout hold: "+x.blockingPrintLayoutReasons.join("; "):""))
+        ]:[]),
         ...(r.printAreaDiagnostics??[]).map((d,i)=>[
           "Supplier record "+(i+1)+": "+(d.privateRecord?
             "PRIVATE DO NOT PRINT":"OTHER SHOP RECORD"),
@@ -2342,6 +2371,67 @@ export default function AdminPage() {
           </div>
           {apparelReviewStatus&&<p role="status" style={{color:"#652C46",
             fontWeight:700,marginTop:15}}>{apparelReviewStatus}</p>}
+          {apparelReviewRows.some(x=>x.blackPoloSizes?.length)&&<>
+            <div style={{marginTop:15,padding:14,border:"1px solid #DDCBD4",
+              borderRadius:10,background:"#FAF6F8"}}>
+              <h3 style={{marginTop:0}}>DryBlend Youth Polo — SwiftPOD Black, All Four Sizes</h3>
+              <p style={{fontSize:13,lineHeight:1.7}}>
+                Read directly from NOVÉA's private Printify API connection. Uses
+                fixed U.S. supplier SwiftPOD, not a changing Printify Choice
+                provider. Manufacturing costs require the exact matching
+                print location and method. Basic shipping and modeled
+                contribution are checked for each size. The $11.61 price in
+                the Printify catalog screenshot is not assumed to be SwiftPOD's
+                configured manufacturing cost.
+              </p>
+              <div style={{overflowX:"auto"}}>
+                <table style={{width:"100%",minWidth:660,borderCollapse:"collapse",
+                  textAlign:"left",fontSize:13}}>
+                  <thead><tr>
+                    {["Black size","Exact supplier cost","Economy U.S.",
+                      "Standard U.S.","Margin at $24.99","Lowest .99 retail",
+                      "Status"].map(h=><th key={h} scope="col"
+                        style={{padding:9,borderBottom:"1px solid #D8C7D0"}}>
+                        {h}</th>)}
+                  </tr></thead>
+                  <tbody>{apparelReviewRows.flatMap(r=>r.blackPoloSizes??[]).map(v=>{
+                    const money=(n:number|null|undefined)=>typeof n==="number"?
+                      "$"+(n/100).toFixed(2):"Unverified";
+                    return <tr key={v.size}>
+                      <td style={{padding:9,borderBottom:"1px solid #eee"}}>
+                        <strong>{v.size}</strong>
+                        <div style={{fontSize:11}}>SKU {v.variantId??"—"}</div>
+                      </td>
+                      <td style={{padding:9,borderBottom:"1px solid #eee"}}>
+                        {money(v.exactSwiftPODManufacturingCostCents)}
+                      </td>
+                      <td style={{padding:9,borderBottom:"1px solid #eee"}}>
+                        {money(v.economyUSShippingCents)}
+                      </td>
+                      <td style={{padding:9,borderBottom:"1px solid #eee"}}>
+                        {money(v.standardUSShippingCents)}
+                      </td>
+                      <td style={{padding:9,borderBottom:"1px solid #eee"}}>
+                        {money(v.modelContributionAt2499Cents)}
+                      </td>
+                      <td style={{padding:9,borderBottom:"1px solid #eee"}}>
+                        {money(v.minimumRetailForFiveDollarContributionCents)}
+                      </td>
+                      <td style={{padding:9,borderBottom:"1px solid #eee"}}>
+                        {v.costVerificationStatus.replaceAll("_"," ")}
+                      </td>
+                    </tr>;
+                  })}</tbody>
+                </table>
+              </div>
+              <p style={{fontSize:12,lineHeight:1.5}}>
+                Read-only cost research. Stripe fees estimated at 2.9% + $0.30,
+                excluding tax, returns, overhead and any subscription.
+                No supplier records, customer prices, or checkout permissions
+                are changed. Copy Private Cost Review includes this table.
+              </p>
+            </div>
+          </>}
           {apparelReviewRows.length>0&&<>
             <div style={{overflowX:"auto",maxWidth:"100%",marginTop:15}}>
               <table style={{borderCollapse:"collapse",width:"100%",
