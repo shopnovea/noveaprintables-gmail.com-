@@ -317,7 +317,7 @@ export default function UniversalPage() {
   return <>
     <section aria-label="Selected product" style={{background:"#fcf5eb",padding:"20px 18px",color:"#393531"}}>
       <div style={{maxWidth:980,margin:"0 auto"}}>
-        <Link href="/creative-studio/products" style={{color:"#652c46",fontSize:14}}>← Browse product categories</Link>
+        <Link href="/creative-studio/products" style={{color:"#652c46",fontSize:14}}>Products · Browse other styles</Link>
         <h2 style={{fontFamily:"Georgia, serif",color:"#652c46",margin:"13px 0 7px",fontSize:27}}>Your selected product</h2>
         <p style={{margin:"0 0 18px",fontSize:14,color:"#604f55"}}>Choose a category, product and option. The selection below updates before you personalize it.</p>
         <a href="#novea-edit-workspace" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"13px 20px",margin:"0 0 20px",borderRadius:12,background:"#652c46",color:"#ffffff",fontSize:16,fontWeight:700,textDecoration:"none",boxShadow:"0 3px 8px rgba(101,44,70,.15)",minHeight:48}}>
@@ -438,12 +438,12 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
   const verifiedPreview=shippingPreview?.variantId===Number(product.id)&&shippingPreview.productName===product.name
     ? shippingPreview : null;
   const displayPriceText=product.id==="71923"&&displayPrice!==undefined
-    ? displayMoney(displayPrice)+" — US shipping included"
+    ? displayMoney(displayPrice)+" · FREE U.S. SHIPPING"
     : verifiedPreview
-      ? displayMoney(verifiedPreview.itemPriceCents)+" — US shipping included"
+      ? displayMoney(verifiedPreview.itemPriceCents)+" · FREE U.S. SHIPPING"
       : shippingPreviewLoading
-        ? "Checking price with US shipping..."
-        : "US shipping-inclusive price not currently available";
+        ? "Checking shipping-included price..."
+        : "Shipping-included price not currently available";
   async function checkDraftShipping() {
     if (shippingPreviewLoading || product.id === "71923") return;
     setShippingPreviewLoading(true);
@@ -464,7 +464,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
         setShippingPreview({productName:product.name,variantId:Number(product.id),
           itemPriceCents:data.itemPriceCents,estimatedShippingCents:0,
           estimatedTotalCents:data.itemPriceCents,
-          shippingMethod:data.shippingMethod,disclaimer:"US shipping included",
+          shippingMethod:data.shippingMethod,disclaimer:"FREE U.S. SHIPPING",
           includedBasicUSShipping:true});
         return;
       }
@@ -1588,7 +1588,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
         href="/creative-studio/products"
         className="back"
       >
-        ← Try Another Product
+        Products · Choose another item
       </Link>
 
       <p className="note">Your working design is backed up automatically in this browser while you edit.
@@ -1599,7 +1599,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
       <h1>Personalize {displayName}</h1><p className="note" style={{textAlign:"center"}}>{product.option} · {product.position}</p>
       <p aria-live="polite" style={{textAlign:"center",fontSize:20,fontWeight:700}}>{displayPriceText}</p>
       <p style={{textAlign:"center",fontSize:14,fontWeight:650,color:"#652C46",maxWidth:760,margin:"8px auto 14px",lineHeight:1.55}}>
-        This price is for your finished personalized product with your design added — not a charge for designing. Create and edit for free; you pay only if you place an order. U.S. shipping is included in verified prices. 
+        This price is for your finished personalized product with your design added — not a charge for designing. Create and edit for free; you pay only if you place an order. FREE U.S. SHIPPING is included with eligible personalized products. 
       </p>
       <section aria-labelledby="novea-create-steps" style={{maxWidth:1150,margin:"18px auto 26px",background:"#FFFFFF",border:"1px solid #EADBC8",borderRadius:16,padding:"20px 24px"}}>
         <h2 id="novea-create-steps" style={{fontSize:24,color:"#652C46",margin:"0 0 14px",textAlign:"center"}}>How to make your {displayName}</h2>
@@ -1607,7 +1607,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
           <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>1. Add your picture</strong>Click <strong>Upload Photo or Artwork</strong> below, choose a saved design, or use the artwork you brought from Creative Studio.</li>
           <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>2. Make it yours</strong>Drag the image on the editing workspace to move it. Drag the corner handles to resize. Add text in the customization panel if you like.</li>
           <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>3. Confirm your design</strong>Review your design above, then check the confirmation box. Your print artwork prepares automatically.</li>
-          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>4. Order, if available</strong>Sign in, check US shipping, then click <strong>Continue to Secure Checkout</strong>. If checkout is unavailable, you can still save your design.</li>
+          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>4. Order, if available</strong>Sign in, review your order, then click <strong>Continue to Secure Checkout</strong>. If checkout is unavailable, you can still save your design.</li>
         </ol>
         <p role="status" style={{fontWeight:700,color:"#477D6A",margin:"16px 0 8px",textAlign:"center"}}>
           {hasArtwork ? "✓ Your artwork is on this item. Move or resize it below, then review your design." : "Start here: click Upload Photo or Artwork below. Creating a design is free."}
@@ -2374,7 +2374,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
           </section>
       {!mousePadCheckout && shippingPreviewError && (
         <p className="error" role="alert">
-          US shipping-inclusive pricing could not be verified for this option. Checkout is unavailable until pricing is confirmed.
+          Shipping-included pricing could not be verified for this option. Checkout is unavailable until pricing is confirmed.
         </p>
       )}
       {product.id==="149519" && (
