@@ -210,7 +210,7 @@ export default function MyOrders() {
         <nav className="top-links">
 
           <Link href="/">
-            ← Back to Shop
+            Home
           </Link>
 
           <Link href="/my-designs">
