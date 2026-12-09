@@ -217,9 +217,12 @@ function offeredInEditor(p:typeof catalog[number]):boolean{
   if(hiddenUntilSupplierVerified.has(p.name))return false;
   if(/crew neck|v-neck/i.test(p.name)){
     const [size,color]=p.option.split(" / ");
-    return ["S","M","L","XL"].includes(size)&&
-      ["Black","White","Navy","Red"].includes(color)&&
-      displayPrices[p.id]!==undefined;
+    const isLargeSize=/^(?:[2-9]XL|XXL|XXXL|XXXXL)$/i.test(size??"");
+    // Larger sizes can be designed/saved, but the backend MUST still
+    // refuse checkout until that exact supplier SKU and price are approved.
+    return editorApparelSizes.includes(size)&&
+      ["Black","White","Navy"].includes(color)&&
+      (displayPrices[p.id]!==undefined||isLargeSize);
   }
   const chosen=featuredEditorVariantIds[p.name];
   if(chosen)return chosen.includes(p.id);
@@ -239,7 +242,7 @@ function shopEditorOptions(rows:typeof catalog,activeId:string){
   if(!rows.length)return rows;
   const name=rows[0].name;
   if(/crew neck|v-neck/i.test(name)){
-    const sizes=new Set(["S","M","L","XL"]);
+    const sizes=new Set(editorApparelSizes);
     const colors=new Set(["Black","White","Navy"]);
     const options=rows.filter(item=>{
       const [size,color]=item.option.split(" / ");
@@ -342,6 +345,9 @@ export default function UniversalPage() {
       : "Real supplier photo example. The selected color, size, or puzzle option is shown separately; the photo may show a different variation.";
   const isWooden=product.name==="Wooden Ornaments";
   const isShirt=/crew neck|v-neck/i.test(product.name);
+  const largerSizeNeedsApproval=isShirt&&
+    /^(?:[2-9]XL|XXL|XXXL|XXXXL)$/i.test(product.option.split(" / ")[0]??"")&&
+    displayPrices[product.id]===undefined;
   const colorName=selectedColor(product.name,product.option)||"";
 
 
@@ -380,6 +386,11 @@ export default function UniversalPage() {
             <div aria-live="polite">
               <strong style={{display:"block",fontSize:19,color:"#652c46"}}>{isWooden?"Wooden Ornament — 1 Piece":customerProductName(product.name)}</strong>
               <span style={{display:"block",fontSize:14,marginTop:6}}>Selected: {product.option}</span>
+              {largerSizeNeedsApproval&&<span role="status" style={{display:"block",
+                fontSize:13,marginTop:8,lineHeight:1.45,color:"#775464"}}>
+                This size is listed by the supplier, but price and checkout
+                aren't approved yet. You can create and save your artwork.
+              </span>}
               {isWooden&&<p style={{fontSize:14,fontWeight:700,color:"#652c46",lineHeight:1.5,margin:"9px 0 0"}}>ONE wooden ornament in the chosen shape — not a set of six.</p>}
               {colorName&&<span style={{display:"block",fontSize:14,marginTop:9}}>
                  Selected color: <strong>{colorName}</strong>
