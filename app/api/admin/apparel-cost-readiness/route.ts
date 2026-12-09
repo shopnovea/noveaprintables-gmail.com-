@@ -123,14 +123,11 @@ function chosenPrintArea(variant:Variant):PrintArea|null{
   }
   return null;
 }
-// Printify's shop-product response has historically omitted decoration_method
-// for some DTG/DTF placeholders even where the exact catalog blueprint/variant
-// identifies that printing method. Never infer a method for embroidery, other
-// suppliers, unrelated shop products or an explicitly contradictory method.
-//
-// Only NOVÉA's private supplier-cost records, generated with the exact
-// catalog-declared position/method, are eligible for an omitted-method match.
-// This is *cost research*, NOT sale/fulfillment authorization.
+// Printify's SHOP LIST responses can omit decoration_method; the individual
+// product endpoint supplies it. Review ONLY the full individual shop-product
+// response for exact print-placement and method comparisons. A missing or
+// contradictory method MUST fail closed, even on a NOVÉA private template.
+// This is research only, never checkout/fulfillment authorization.
 function ownPrivateCostTemplate(product:Product){
   if(product.visible!==false||!product.title?.startsWith(BABY_TEMPLATE_PREFIX))
     return false;
@@ -151,18 +148,47 @@ function printAreaMismatch(product:Product,variantId:number,area:PrintArea){
     !saved[0].images[0]?.id)
     return "Shop print placeholder lacks one identifiable artwork image.";
   if(saved[0].decoration_method===area.decoration_method)return null;
-  if(!saved[0].decoration_method&&
-    (area.decoration_method==="dtg"||area.decoration_method==="dtf")&&
-    ownPrivateCostTemplate(product))return null;
   if(!saved[0].decoration_method)
-    return "Shop record omitted decoration method, but it is not a trusted private DTG/DTF cost record.";
+    return "Full shop-product detail did not return the exact decoration method.";
   return "Print method differs: catalog "+area.decoration_method+
     ", shop "+saved[0].decoration_method+".";
 }
 function exactPrintArea(product:Product,variantId:number,area:PrintArea){
   return printAreaMismatch(product,variantId,area)===null;
 }
-async function one(index:number,inventory:Product[],token:string){
+
+/** Shop list pages are NOT a definitive source of printed methods. Always
+ * re-fetch the individual product before examining its exact cost. Printify's
+ * API explicitly documents the distinction between these response shapes.
+ * Incomplete or mismatched details fail the owner review closed. */
+async function fullSupplierProducts(
+  summaries:Product[],shopId:string,token:string,
+  blueprintId:number,providerId:number
+):Promise<Product[]>{
+  if(summaries.length>30)
+    throw new Error("Too many supplier product records to verify safely.");
+  const ids=summaries.map(p=>p.id);
+  if(ids.some(id=>!id||!/^[A-Za-z0-9_-]+$/.test(id))||
+    new Set(ids).size!==ids.length)
+    throw new Error("Supplier inventory contains missing or duplicate record IDs.");
+  return Promise.all(summaries.map(async listed=>{
+    const detailed=await read<Product>(
+      "/v1/shops/"+shopId+"/products/"+listed.id+".json",token);
+    if(detailed.id!==listed.id||
+      detailed.blueprint_id!==blueprintId||
+      detailed.print_provider_id!==providerId||
+      !Array.isArray(detailed.variants)||
+      !Array.isArray(detailed.print_areas)||
+      (listed.visible===false&&detailed.visible!==false))
+      throw new Error("Supplier product details do not match the shop inventory.");
+    if(ownPrivateCostTemplate(listed)){
+      if(!ownPrivateCostTemplate(detailed)||detailed.title!==listed.title)
+        throw new Error("Private DO NOT PRINT cost record identity was changed.");
+    }
+    return detailed;
+  }));
+}
+async function one(index:number,inventory:Product[],token:string,shopId:string){
   const item=rows[index],selection=candidates[index];
   if(!item||!selection||!item.blueprintId)throw Error("Invalid selected apparel item.");
   const base="/catalog/blueprints/"+item.blueprintId+"/print_providers/"+selection.providerId;
@@ -211,9 +237,11 @@ async function one(index:number,inventory:Product[],token:string){
   if(!shipping)return {index,title:item.title,providerId:selection.providerId,
     variantId:selection.variantId,status:"HOLD_SHIPPING_NOT_VERIFIED"};
 
-  const sameSupplierProducts=inventory.filter(x=>
+  const summaries=inventory.filter(x=>
     x.blueprint_id===item.blueprintId&&
     x.print_provider_id===selection.providerId);
+  const sameSupplierProducts=await fullSupplierProducts(
+    summaries,shopId,token,item.blueprintId,selection.providerId);
   const sameVariantProducts=sameSupplierProducts.filter(x=>
     x.variants?.some(v=>v.id===selection.variantId));
   const candidatesInShop=sameVariantProducts.filter(x=>
@@ -270,6 +298,11 @@ async function one(index:number,inventory:Product[],token:string){
     exactCostVerifiedVariants:0,withinPlanningPriceVariants:0,
     overPlanningPriceVariants:0,conflictingCostVariants:0,
     embroideryVariants:0,
+    printedShippableVariants:0,verifiedPrintedVariants:0,
+    highestVerifiedManufacturingCostCents:null as number|null,
+    minimumUniformRetailForVerifiedPrintedOptionsCents:null as number|null,
+    uniformRetailForAllPrintedOptionsCents:null as number|null,
+    examplesOverPlan:[] as Array<{variantId:number;option:string;exactManufacturingCostCents:number;minimumRetailCents:number|null}>,
     examplesMissingExactCosts:[] as Array<{variantId:number;option:string;maxAllowedManufacturingCostCents:number|null}>
   };
   for(const v of variants){
@@ -282,6 +315,7 @@ async function one(index:number,inventory:Product[],token:string){
     const variantRate=variantShipping.get(v.id!);
     if(!variantRate)continue;
     coverage.usShippingVerifiedVariants++;
+    if(area.decoration_method!=="embroidery")coverage.printedShippableVariants++;
     const found=sameSupplierProducts.flatMap(product=>{
       if(!product.variants?.some(x=>x.id===v.id&&
         x.is_enabled===true&&x.is_available!==false)||
@@ -295,11 +329,31 @@ async function one(index:number,inventory:Product[],token:string){
     if(costs.length>1){coverage.conflictingCostVariants++;continue;}
     if(costs.length===1){
       coverage.exactCostVerifiedVariants++;
-      if(planning&&area.decoration_method!=="embroidery"){
-        const cap=planning.retailCents-variantRate.cents-
-          (Math.ceil(planning.retailCents*.029)+30)-500;
-        if(costs[0]<=cap)coverage.withinPlanningPriceVariants++;
-        else coverage.overPlanningPriceVariants++;
+      if(area.decoration_method!=="embroidery"){
+        coverage.verifiedPrintedVariants++;
+        coverage.highestVerifiedManufacturingCostCents=Math.max(
+          coverage.highestVerifiedManufacturingCostCents??0,costs[0]);
+        const needed=modeledPrice(costs[0],variantRate.cents);
+        if(needed){
+          coverage.minimumUniformRetailForVerifiedPrintedOptionsCents=Math.max(
+            coverage.minimumUniformRetailForVerifiedPrintedOptionsCents??0,
+            needed.retailCents);
+        }
+        if(planning){
+          const cap=planning.retailCents-variantRate.cents-
+            (Math.ceil(planning.retailCents*.029)+30)-500;
+          if(costs[0]<=cap)coverage.withinPlanningPriceVariants++;
+          else {
+            coverage.overPlanningPriceVariants++;
+            if(coverage.examplesOverPlan.length<5){
+              coverage.examplesOverPlan.push({
+                variantId:v.id!,option:v.title??("SKU "+v.id),
+                exactManufacturingCostCents:costs[0],
+                minimumRetailCents:needed?.retailCents??null
+              });
+            }
+          }
+        }
       }
     }else if(coverage.examplesMissingExactCosts.length<5){
       const cap=planning?planning.retailCents-variantRate.cents-
@@ -309,6 +363,12 @@ async function one(index:number,inventory:Product[],token:string){
         maxAllowedManufacturingCostCents:cap
       });
     }
+  }
+  if(coverage.printedShippableVariants>0&&
+    coverage.verifiedPrintedVariants===coverage.printedShippableVariants&&
+    coverage.conflictingCostVariants===0){
+    coverage.uniformRetailForAllPrintedOptionsCents=
+      coverage.minimumUniformRetailForVerifiedPrintedOptionsCents;
   }
   return {
     index,title:item.title,brand:item.brand,blueprintId:item.blueprintId,
@@ -366,7 +426,7 @@ export async function GET(request:Request){
     const {shopId,token}=getPrintifyConfig();
     const inventory=await existingInventory(shopId,token);
     const indexes=Array.from({length:REQUEST_LIMIT},(_,i)=>offset+i);
-    const checked=await Promise.allSettled(indexes.map(i=>one(i,inventory,token)));
+    const checked=await Promise.allSettled(indexes.map(i=>one(i,inventory,token,shopId)));
     const results=checked.map((item,i)=>item.status==="fulfilled"?item.value:
       {index:offset+i,title:rows[offset+i].title,status:"HOLD_SUPPLIER_CHECK_FAILED",
        error:item.reason instanceof Error?item.reason.message.slice(0,100):"Supplier unavailable"});
@@ -374,10 +434,12 @@ export async function GET(request:Request){
       readOnly:true,ownerOnly:true,total:rows.length,offset,
       nextOffset:offset+REQUEST_LIMIT<rows.length?offset+REQUEST_LIMIT:null,
       results,shopRecordsRead:inventory.length,
+      verificationSource:"EXACT_INDIVIDUAL_PRINTIFY_SHOP_PRODUCT",
+      fullProductDetailsRequired:true,
       noNewPrintifyProducts:true,noManufacturing:true,
       noPayments:true,noRetailApproval:true,
       priceMethod:"Lowest .99 price covering exact cost, highest matching U.S. economy/standard shipping, 2.9% + $0.30 estimated card fee and at least $5 modeled contribution.",
-      warning:"Variant coverage is a read-only inventory audit, NOT approval. A valid cost requires an existing shop product matching the exact provider, variant, print area and decoration method. Catalog STARTING costs do not verify manufacturing costs. Planning retail includes a $2 cost allowance and $5 modeled contribution. Tax, refunds, discounts and overhead are excluded.",
+      warning:"Variant coverage is a read-only inventory audit, NOT approval. All costs must come from FULL individual Printify shop-product detail matching the exact supplier, variant, print area and decoration method. Missing methods fail closed; catalog STARTING costs are not manufacturing quotes. Planning retail includes a $2 cost allowance and $5 modeled contribution. Tax, refunds, discounts and overhead are excluded.",
     },{headers});
   }catch(error){
     return NextResponse.json({error:error instanceof Error?
