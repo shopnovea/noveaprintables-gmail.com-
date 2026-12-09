@@ -1114,7 +1114,7 @@ export default function AdminPage() {
         setEmailDiagnosticId(result.emailId);
       setEmailDiagnosticResult(
         "Resend accepted the send request for "+result.recipient+
-        ", but delivery is NOT verified. Open Resend → Emails to look for this subject "+
+        ", but delivery is NOT verified. Open Resend  Emails to look for this subject "+
         "and check whether it shows Delivered, Bounced, or Suppressed. "+
         "Check Gmail All Mail, Spam, and the correct account."
       );
@@ -1664,7 +1664,7 @@ export default function AdminPage() {
         `  Provisional margin range: ${p.lowestProvisionalMarginCents == null ? "not available" : `${(p.lowestProvisionalMarginCents / 100).toFixed(2)}–${((p.highestProvisionalMarginCents ?? p.lowestProvisionalMarginCents) / 100).toFixed(2)}`} (${p.provisionalMarginsCalculated ?? 0} variants; not approved)`,
         ...(p.suggestedPriceAdjustments?.length ? [
           `  Suggested price review — ${p.suggestedPriceAdjustments.length} affected variants (NOT applied):`,
-          ...p.suggestedPriceAdjustments.map(v => `    #${v.variantId} ${v.option}: ${(v.currentPriceCents/100).toFixed(2)} → ${(v.suggestedPriceCents/100).toFixed(2)} (modeled margin ${(v.marginBeforeCents/100).toFixed(2)} → ${(v.marginAfterCents/100).toFixed(2)})`)
+          ...p.suggestedPriceAdjustments.map(v => `    #${v.variantId} ${v.option}: ${(v.currentPriceCents/100).toFixed(2)}  ${(v.suggestedPriceCents/100).toFixed(2)} (modeled margin ${(v.marginBeforeCents/100).toFixed(2)}  ${(v.marginAfterCents/100).toFixed(2)})`)
         ] : []),
         `  Blockers: ${p.blockers.join("; ")}`
       ].join("\n")).join("\n\n");
@@ -2014,7 +2014,7 @@ export default function AdminPage() {
       overflowWrap: "anywhere"
     }}>
       <div style={{ maxWidth: 1000, margin: "auto" }}>
-        <a href="/">← Back to Shop</a>
+        <a href="/">Home</a>
 
         <h1>NOVÉA Management</h1>
         <p>Private owner dashboard</p>
@@ -2044,7 +2044,7 @@ export default function AdminPage() {
             payment method. Verification/test orders are never sent to production.
           </p>
           <a href="/creative-studio/products" style={{color:"#652C46",fontWeight:700}}>
-            View customer-facing products →
+            View customer-facing products 
           </a>
         </section>
         <section style={panelStyle}>
