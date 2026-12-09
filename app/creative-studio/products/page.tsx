@@ -1493,7 +1493,23 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  // Show the unique oval from the second ceramic supplier; its circle
  // duplicates the four-shape ornament. Keep original SKU index intact.
  const isOvalCeramic=p.title==="Ceramic Ornament, 1-Pack";
- const availableOptions=compactOptions(p);
+ const expanded=useMoreSupplierChoices(p.title);
+ const normalizeSupplierLabel=(raw:string)=>{
+   if(p.category!=="T-Shirts")return raw;
+   // Exact Printify apparel variants can be formatted Color / Size,
+   // whereas the existing NOVÉA selector groups by Size / Color.
+   const parts=raw.split(" / ");
+   const sizes=/^(?:XS|S|M|L|XL|[2-9]XL|XXL|XXXL|XXXXL)$/i;
+   return parts.length===2&&sizes.test(parts[1])&&!sizes.test(parts[0])
+     ?parts[1]+" / "+parts[0]:raw;
+ };
+ const additions=expanded.choices
+   .filter(v=>!variantIds[p.title]?.includes(String(v.variantId)))
+   .map(v=>normalizeSupplierLabel(v.option))
+   .filter(o=>!p.options.includes(o));
+ const availableOptions=Array.from(new Set([
+   ...compactOptions(p),...additions
+ ])).sort((a,b)=>compareProductOptions(p,a,b));
  const displayOptions=isOvalCeramic
    ? availableOptions.filter(o=>o.startsWith("Oval / "))
    : availableOptions;
@@ -1505,7 +1521,10 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
      ?preferredOption:displayOptions[0]??initialProductOption(p));
  // Only reset the browsed photo when the customer changes the actual variant.
  const [browsedPhoto,setBrowsedPhoto]=useState<{option:string;index:number}|null>(null);
- const matchedPhoto=photoForSelectedProduct(p.title,option,images,p.options);
+ const selectedApprovedOption=p.options.includes(option);
+ const matchedPhoto=selectedApprovedOption
+   ?photoForSelectedProduct(p.title,option,images,p.options)
+   :{url:images[0]??null,index:0,kind:"general" as const};
  const isWooden=p.title==="Wooden Ornaments";
  const isShirt=p.category==="T-Shirts";
  // 2XL+ supplier variants are browsable/designable while supplier cost and
@@ -1535,10 +1554,14 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
    :p.title==="Acrylic Ornament with Ribbon"
    ?{id:112676,label:"Custom-cut acrylic ornament",price:"$16.99"}
    :null;
- const selectedVariantId=variantIds[p.title]?.[p.options.indexOf(option)] ?? null;
+ // Never derive an editor SKU for a supplier variant not in the
+ // owner's already-registered approved option list.
+ const selectedVariantId=selectedApprovedOption?
+   variantIds[p.title]?.[p.options.indexOf(option)]??null:null;
  const [canOrder,setCanOrder]=useState(false);
  const [priceLoading,setPriceLoading]=useState(true);
  const [confirmedPrice,setConfirmedPrice]=useState<{id:number;price:number;checkoutVerified:boolean}|null>(null);
+ const safeCanCustomize=Boolean(selectedApprovedOption&&selectedVariantId&&canOrder);
  // Display only a current, variant-specific all-in US amount. Never display an
  // item-only estimate as the customer's final merchandise price.
  const displayedPrice=live?1499:
@@ -1662,6 +1685,30 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
      <p><strong>Delivery:</strong> <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span> is included in the verified product price.</p>
    </div>
  </AutoCloseProductDetails>
+ <div style={{margin:"4px 0 8px"}}>
+   <button type="button" aria-expanded={expanded.open}
+     onClick={()=>expanded.setOpen(!expanded.open)}
+     style={{fontSize:13,borderRadius:8,border:"1px solid #b894a6",
+       background:"#fff",padding:"9px 12px",color:"#652c46",
+       cursor:"pointer",fontWeight:700}}>
+     {expanded.open?"Hide additional supplier options":
+       "View all other sizes, colors and finishes"}
+   </button>
+   {expanded.open&&<p role="status" style={{fontSize:12,color:"#604f55",
+     margin:"6px 0"}}>
+     {expanded.loading?"Checking current supplier options...":
+       expanded.error?"Supplier options temporarily unavailable: "+expanded.error:
+       additions.length?additions.length+
+         " additional supplier combinations. Pricing must be verified before ordering.":
+         "No additional sizes or options for this supplier."}
+   </p>}
+ </div>
+ {!selectedApprovedOption&&<p role="status" style={{
+   color:"#652c46",fontSize:13,fontWeight:700,margin:"2px 0"}}>
+   {option} — supplier-listed option only. Exact manufacturing cost,
+   U.S. shipping and retail price have not been approved.
+   This selection cannot enter product checkout.
+ </p>}
  {displayOptions.length>1&&<>
    <p className="novea-options-label">Choose size, color or style</p>
    <div className="novea-card-options">
@@ -1681,7 +1728,8 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  {toteSizePicker && <div className="novea-tote-size-picker" style={{background:"#f9f3ed",border:"1px solid #e4d5ca",borderRadius:12,padding:"12px 14px",marginTop:8}}>{toteSizePicker}</div>}
  <div className="novea-card-purchase">
  <p aria-live="polite" role="status" style={{fontSize:20,fontWeight:700,margin:0}}>
-   {displayedPrice!==null?priceLabel(displayedPrice):
+   {!selectedApprovedOption?"Price pending verification":
+     displayedPrice!==null?priceLabel(displayedPrice):
      priceLoading?"Checking current price…":
        largeApparelSize?"Price verification pending":"Price temporarily unavailable"}
    {isWooden&&<span style={{fontSize:13,fontWeight:600,marginLeft:8}}>for ONE ornament</span>}
@@ -1703,11 +1751,17 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
    {live
      ?<Link href="/creative-studio/products/mouse-pad"
         className="novea-purchase-link">Customize for Free</Link>
-     :<Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(variantIds[p.title][p.options.indexOf(option)])}`}
-        className="novea-purchase-link"
-        style={{background:canOrder?"#652C46":"#536c7c"}}>
-        {canOrder?"Customize for Free":largeApparelSize?"Design & Save This Size":"Create & Save Design"}
-      </Link>}
+     :selectedApprovedOption&&selectedVariantId
+       ?<Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(selectedVariantId)}`}
+          className="novea-purchase-link"
+          style={{background:safeCanCustomize?"#652C46":"#536c7c"}}>
+          {safeCanCustomize?"Customize for Free":
+            largeApparelSize?"Design & Save This Size":"Create & Save Design"}
+        </Link>
+       :<p style={{fontSize:13,color:"#604f55",margin:"4px 0"}}>
+         This unpriced supplier choice is not orderable. Select an
+         already-priced option to customize this product.
+       </p>}
  </div>
  </div>
  </article>;
