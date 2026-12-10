@@ -19,7 +19,7 @@ export async function GET(request:Request){
  const anon=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
  const service=process.env.SUPABASE_SERVICE_ROLE_KEY;
  const owner=process.env.KEEPSAKE_OWNER_EMAIL?.trim().toLowerCase();
- const token=request.headers.get("authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1];
+ const token=request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
  if(!url||!anon||!owner||!token)
   return send({error:"Signed-in NOVÉA owner is required."},403);
  const auth=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});
