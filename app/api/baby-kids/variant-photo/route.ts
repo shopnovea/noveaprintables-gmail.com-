@@ -3,6 +3,7 @@ import {NextResponse} from "next/server";
 import {getPrintifyConfig} from "../../../../lib/printify";
 import {resolveBabyKidsVariant} from "../../../../lib/baby-kids-variant-resolver";
 import {youthCompetitorSku,YOUTH_COMPETITOR_FIXED} from "../../../../lib/youth-competitor-sale";
+import {budgetGarmentSku} from "../../../../lib/budget-garment-sale";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export const maxDuration=60;
@@ -38,14 +39,19 @@ export async function GET(request:Request){
  const variantId=Number(raw);
  try{
   const competitor=youthCompetitorSku(variantId);
-  const approved=competitor??await resolveBabyKidsVariant(variantId);
+  const budget=budgetGarmentSku(variantId);
+  const approved=budget??competitor??await resolveBabyKidsVariant(variantId);
   if(!approved)return unavailable();
   const {token,shopId}=getPrintifyConfig();
-  const prefix=competitor
+  const prefix=budget
     ?"NOVÉA INTERNAL REPLACEMENT FRONT ONLY DO NOT PRINT — "+
-      YOUTH_COMPETITOR_FIXED.title+" — 1142-217-87747"
-    :"NOVÉA INTERNAL BABY KIDS DO NOT PRINT — "+approved.title+
-      " — "+approved.blueprintId+"-"+approved.providerId+" — PART ";
+      budget.title+" — "+budget.blueprintId+"-"+budget.providerId+
+      "-"+budget.variantId
+    :competitor
+      ?"NOVÉA INTERNAL REPLACEMENT FRONT ONLY DO NOT PRINT — "+
+        YOUTH_COMPETITOR_FIXED.title+" — 1142-217-87747"
+      :"NOVÉA INTERNAL BABY KIDS DO NOT PRINT — "+approved.title+
+        " — "+approved.blueprintId+"-"+approved.providerId+" — PART ";
   let picked:ShopProduct|null=null;
   // 50-item Printify inventory pages are often too large for the
   // 2 MB Next.js data cache. Keep the same 1000-product limit with
@@ -60,7 +66,7 @@ export async function GET(request:Request){
    const data=await response.json() as List;
    if(!Array.isArray(data.data)||!Number.isSafeInteger(data.last_page))break;
    const matches=data.data.filter(p=>p.visible===false&&
-     (competitor?p.title===prefix:p.title?.startsWith(prefix))&&
+     (budget||competitor?p.title===prefix:p.title?.startsWith(prefix))&&
      p.blueprint_id===approved.blueprintId&&
      p.print_provider_id===approved.providerId&&
      p.variants?.some(v=>v.id===variantId&&v.is_enabled===true));
@@ -81,7 +87,7 @@ export async function GET(request:Request){
   if(detail.id!==picked.id||detail.visible!==false||
     detail.blueprint_id!==approved.blueprintId||
     detail.print_provider_id!==approved.providerId||
-    !(competitor?detail.title===prefix:detail.title?.startsWith(prefix)))
+    !(budget||competitor?detail.title===prefix:detail.title?.startsWith(prefix)))
     return unavailable();
   const options=(detail.views??[])
     .filter(v=>/^(?:front|front_dtg|front_dtf|dtf_f|front_left_chest|left_chest)$/i
@@ -116,7 +122,7 @@ export async function GET(request:Request){
   // The replacement's private cost record can contain a DTF sample.
   // Return ONLY the supplier's native blank SVG for this exact SKU,
   // never a photographic mockup with the DO NOT PRINT sample art baked in.
-  const displayOptions=competitor?options.filter(f=>
+  const displayOptions=(budget||competitor)?options.filter(f=>
     typeof f.src==="string"&&/\.svg$/i.test(new URL(f.src).pathname)):options;
   if(!displayOptions[0]?.src)return unavailable();
   return NextResponse.json({variantId,src:displayOptions[0].src,exact:true,
