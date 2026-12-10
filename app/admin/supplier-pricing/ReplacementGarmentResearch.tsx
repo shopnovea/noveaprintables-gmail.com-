@@ -2,6 +2,7 @@
 import {useState} from "react";
 import {supabase} from "../../../lib/supabase";
 import {PENDING_MERCH_PRICE_REVIEW} from "../../../lib/pending-merch-price-review";
+import {BUDGET_GARMENT_CATALOG} from "../../../lib/budget-garment-catalog";
 
 type Alternative={
  replacementTitle:string;brand:string;model:string;
@@ -48,6 +49,12 @@ export default function ReplacementGarmentResearch(){
  const [budgetCostResults,setBudgetCostResults]=useState<CostResult[]>([]);
  const [budgetCostMessage,setBudgetCostMessage]=useState("");
  const [budgetCostCopied,setBudgetCostCopied]=useState(false);
+ const [budgetReleaseBusy,setBudgetReleaseBusy]=useState(false);
+ const [budgetReleaseResults,setBudgetReleaseResults]=useState<Array<{
+   title:string;variantId:number;status:string;reason?:string;
+ }>>([]);
+ const [budgetReleaseMessage,setBudgetReleaseMessage]=useState("");
+ const [budgetReleaseCopied,setBudgetReleaseCopied]=useState(false);
  const [approving,setApproving]=useState(false);
  const [draftResults,setDraftResults]=useState<DraftResult[]>([]);
  const [draftMessage,setDraftMessage]=useState("");
@@ -251,7 +258,86 @@ export default function ReplacementGarmentResearch(){
    void navigator.clipboard.writeText(lines.join("\n"))
      .then(()=>setDraftCopied(true)).catch(()=>setDraftCopied(false));
  }
-  async function verifyFourBudgetCosts(){
+  async function activateBudgetGarments(onlyCheapest:boolean){
+  if(budgetReleaseBusy||budgetCostBusy||loading||costBusy||approving)return;
+  const recommended=new Set([179114,261570]);
+  const selected=BUDGET_GARMENT_CATALOG.filter(v=>
+    !onlyCheapest||recommended.has(v.variantId));
+  const lines=selected.map(v=>"• "+v.title+": "+
+    usd(v.retailCents)+" INCLUDING basic U.S. shipping");
+  if(!window.confirm(
+    "APPROVE NOVÉA RETAIL PRICES AND ACTIVATE FOR CUSTOMER SALES?\n\n"+
+    lines.join("\n")+"\n\nOnly the exact U.S. provider, "+
+    "size/color, private manufacturing cost and front print layout will "+
+    "be accepted. Every current supplier cost and shipping rate is "+
+    "rechecked. Actual customer purchases can then use NOVÉA live "+
+    "Stripe checkout and manual fulfillment. This owner action "+
+    "does NOT charge a card, create a Printify order or start printing. "+
+    "Any failed supplier validation stays ON HOLD."
+  ))return;
+  setBudgetReleaseBusy(true);setBudgetReleaseCopied(false);
+  setBudgetReleaseResults([]);setBudgetReleaseMessage(
+    "Checking current costs and activating approved garments...");
+  const results:Array<{title:string;variantId:number;status:string;reason?:string}>=[];
+  try{
+   const {data:{session}}=await supabase.auth.getSession();
+   if(!session?.access_token)throw Error("NOVÉA verified owner sign-in required.");
+   for(let i=0;i<selected.length;i++){
+    const item=selected[i];
+    setBudgetReleaseMessage("Exact live U.S. supplier approval "+(i+1)+
+      "/"+selected.length+": "+item.title);
+    try{
+     const response=await fetch("/api/admin/activate-budget-garment",{
+       method:"POST",cache:"no-store",
+       headers:{"Content-Type":"application/json",
+         Authorization:"Bearer "+session.access_token},
+       body:JSON.stringify({
+         confirmed:"approve_exact_budget_garment_for_live_sale",
+         variantId:item.variantId,priceCents:item.retailCents,
+         title:item.title
+       })
+     });
+     const data=await response.json() as{
+       status?:string;reason?:string;title?:string
+     };
+     results.push({title:item.title,variantId:item.variantId,
+       status:response.ok&&data.title===item.title?
+         data.status??"HOLD":"HOLD",
+       reason:data.reason});
+    }catch(error){
+     results.push({title:item.title,variantId:item.variantId,
+       status:"HOLD",reason:error instanceof Error?
+         error.message:"Supplier or retail registration unavailable."});
+    }
+    setBudgetReleaseResults([...results]);
+   }
+   const active=results.filter(v=>[
+     "ACTIVATED_LIVE_CHECKOUT_GATED",
+     "ALREADY_ACTIVE_LIVE_SUPPLIER_VERIFIED"
+   ].includes(v.status)).length;
+   setBudgetReleaseMessage(active+"/"+selected.length+
+     " selected garment styles registered ACTIVE at approved retail. "+
+     (selected.length-active)+" HOLD. Each customer checkout still "+
+     "requires fresh supplier printing, cost and U.S. shipping checks.");
+  }catch(error){
+   setBudgetReleaseMessage(error instanceof Error?error.message:
+     "Owner retail activation unavailable.");
+  }finally{setBudgetReleaseBusy(false);}
+ }
+ function copyBudgetReleaseResults(){
+   void navigator.clipboard.writeText([
+     "NOVÉA — OWNER RELEASE OF VERIFIED BUDGET USA GARMENTS",
+     budgetReleaseMessage,
+     ...budgetReleaseResults.map(v=>v.title+" | "+v.status+
+       " | exact variant "+v.variantId+
+       (v.reason?" | HOLD: "+v.reason:"")),
+     "Live checkout remains gated per exact SKU; this approval action "+
+       "created NO payments, Printify orders or manufacturing.",
+     "Old Gildan DryBlend, original neck print and unresolved polo unchanged."
+   ].join("\n")).then(()=>setBudgetReleaseCopied(true))
+      .catch(()=>setBudgetReleaseCopied(false));
+ }
+ async function verifyFourBudgetCosts(){
   if(loading||costBusy||approving||releaseBusy||budgetCostBusy)return;
   if(!window.confirm(
     "Prepare or reuse FOUR separate HIDDEN DO NOT PRINT supplier-cost "+
@@ -572,12 +658,56 @@ export default function ReplacementGarmentResearch(){
           </div>}
        </article>)}
      </div>}
-   <p style={{margin:0,fontSize:13}}>
-     Lower-priced cotton shirts are not moisture-wicking DryBlend.
-     The original youth polo still has no verified front-only U.S.
-     supplier. Every replacement remains unpriced for customers and
-     not for sale until a separate approval and live checkout audit.
-   </p>
+   <div style={{borderTop:"1px solid #E5DCE1",
+      paddingTop:12,display:"grid",gap:9}}>
+     <strong>Owner retail approval — exact U.S. supplier records</strong>
+     <p style={{margin:0,fontSize:13}}>
+       Two lower-priced options are recommended: Youth Easy Cotton
+       $23.99 (Jet Black / Small) and American Apparel ¾ Raglan
+       $30.99 (White/Heather Cardinal / Small). The other two
+       qualifying alternatives are Gildan Heavy Cotton $24.99 and
+       Next Level Tri-Blend Raglan $34.99. All totals include
+       basic U.S. shipping. You may activate the economical pair
+       or all four, but only after explicit retail-price approval.
+     </p>
+     <div style={{display:"flex",flexWrap:"wrap",gap:10}}>
+       <button type="button" disabled={budgetReleaseBusy||budgetCostBusy}
+         onClick={()=>void activateBudgetGarments(true)}
+         style={{padding:"11px 16px",border:"1px solid #A6C5AF",
+           background:"#DDEBDD",borderRadius:9,fontWeight:700}}>
+         {budgetReleaseBusy?"Verifying U.S. suppliers...":
+           "Approve & Activate 2 Best-Value Garments — No Purchase"}
+       </button>
+       <button type="button" disabled={budgetReleaseBusy||budgetCostBusy}
+         onClick={()=>void activateBudgetGarments(false)}
+         style={{padding:"11px 16px",border:"1px solid #B4C8D8",
+           background:"#BFD3E3",borderRadius:9,fontWeight:700}}>
+         {budgetReleaseBusy?"Checking product records...":
+           "Approve & Activate All 4 Garments — No Purchase"}
+       </button>
+       {budgetReleaseResults.length>0&&<button type="button"
+         disabled={budgetReleaseBusy} onClick={copyBudgetReleaseResults}
+         style={{padding:"11px 16px",border:"1px solid #B4C8D8",
+           background:"white",borderRadius:9,fontWeight:700}}>
+          {budgetReleaseCopied?"Copied!":"Copy Retail Activation Results"}
+       </button>}
+     </div>
+     {budgetReleaseMessage&&<p role="status"
+       style={{margin:0,fontWeight:700}}>{budgetReleaseMessage}</p>}
+     {budgetReleaseResults.map(v=><div key={v.variantId}
+       style={{padding:9,background:"white",border:"1px solid #E5DCE1",
+         borderRadius:8,fontSize:13}}>
+        <strong>{v.title}</strong> — {v.status.replaceAll("_"," ")}
+        {v.reason&&<p style={{margin:0}}>HOLD: {v.reason}</p>}
+     </div>)}
+     <p style={{margin:0,fontSize:13}}>
+       The original youth polo still has no verified front-only
+       U.S. supplier. Everyday cotton shirts are not advertised as
+       moisture-wicking DryBlend. Previously held originals stay
+       unchanged, and no purchase or manufacturing occurs through
+       these owner approval buttons.
+     </p>
+   </div>
   </div>
   <div style={{borderTop:"1px solid #D8C6D0",paddingTop:14,
     display:"grid",gap:10}}>
