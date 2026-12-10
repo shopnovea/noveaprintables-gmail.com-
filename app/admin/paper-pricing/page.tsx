@@ -35,6 +35,8 @@ export default function PaperPricingReview(){
  const [error,setError]=useState("");
  const [activation,setActivation]=useState("");
  const [activationConfirmed,setActivationConfirmed]=useState(false);
+ const [activating,setActivating]=useState(false);
+ const activationBusy=useRef(false);
  const getToken=useCallback(async()=>{
   const {data,error}=await supabase.auth.getSession();
   if(error||!data.session?.access_token)
@@ -90,9 +92,12 @@ export default function PaperPricingReview(){
   }finally{busy.current=false;setWorking(false);}
  }
  async function activatePaperGoods(){
-  if(busy.current)return;
-  if(!window.confirm("Register NOVÉA Hardcover Journal at $25.99, Spiral Notebook at $23.99, and Gloss Poster at $22.99 with free basic U.S. shipping?\n\nAll three exact U.S. supplier costs, printed artwork sizes, and an $8 modeled contribution will be rechecked. This does NOT charge cards, submit Printify orders, publish on Printify or manufacture anything."))return;
-  busy.current=true;setWorking(true);setActivation("");setError("");
+  if(activationBusy.current)return;
+  // Clicking this button is the owner confirmation of the three previously
+  // approved prices. Do not force a second browser confirmation popup.
+  // Automatic read-only quote refreshes must not block owner activation.
+  activationBusy.current=true;setActivating(true);
+  setActivation("Registering the three owner-approved prices; checking current suppliers. No orders or payments are created.");setError("");
   try{
    const token=await getToken();
    const response=await fetch("/api/admin/activate-paper-goods",{
@@ -113,8 +118,11 @@ export default function PaperPricingReview(){
      " already active. Each customer checkout remains gated by live supplier verification.");
    setProgress("Price approval and owner registration complete.");
    setActivationConfirmed(true);
-  }catch(e){setError(e instanceof Error?e.message:"Paper-goods registration unavailable.");}
-  finally{busy.current=false;setWorking(false);}
+  }catch(e){
+   setActivation("");
+   setError("Activation could not finish: "+(e instanceof Error?e.message:"Paper-goods registration unavailable.")+" The three products remain protected from checkout.");
+  }
+  finally{activationBusy.current=false;setActivating(false);}
  }
  // Reopen the page without requiring the owner to repeat the three-button
  // price audit. A signed-in owner's previous private quote is refreshed
@@ -180,10 +188,11 @@ export default function PaperPricingReview(){
         background:"#EADCE5",fontWeight:700,color:"#452B3A",cursor:"pointer"}}>
       Prepare missing unpublished cost quotes
     </button>
-    <button type="button" disabled={working} onClick={()=>void activatePaperGoods()}
+    <button type="button" disabled={activating} onClick={()=>void activatePaperGoods()}
+      aria-busy={activating}
       style={{padding:"12px 17px",borderRadius:10,border:"1px solid #426B55",
-        background:"#D9EBDE",fontWeight:750,color:"#234833",cursor:"pointer"}}>
-      Activate approved journal, notebook &amp; poster prices
+        background:"#D9EBDE",fontWeight:750,color:"#234833",cursor:activating?"wait":"pointer"}}>
+      {activating?"Registering your approved prices…":"Activate approved journal, notebook & poster prices"}
     </button>
     <button type="button" disabled={!values.length||working}
       onClick={()=>void navigator.clipboard.writeText(JSON.stringify(
@@ -195,7 +204,7 @@ export default function PaperPricingReview(){
     </button>
    </div>
    <p aria-live="polite" style={{fontWeight:650}}>{working?"Verifying: ":""}{progress}</p>
-   {error&&<p role="alert" style={{color:"#9F2444",fontWeight:700}}>{error}</p>}
+   {error&&<p role="alert" aria-live="assertive" style={{color:"#9F2444",fontWeight:700,padding:"12px 14px",border:"1px solid #D8A4B0",borderRadius:8}}>{error}</p>}
    {activation&&<p role="status" style={{color:"#356B50",fontWeight:700}}>{activation}</p>}
    <p style={{margin:"8px 0 16px"}}><strong>3 of 3 owner-approved retail prices saved.</strong> {values.length===0?
     "Private supplier quotes are refreshing if you are signed in. You do not need to prepare new quote records.":
