@@ -4,7 +4,7 @@ import {getPrintifyConfig} from "./printify";
 import {requireUSPrintifyProvider} from "./us-supplier-only";
 
 /** One fixed, owner-priced Sport-Tek long-sleeve replacement for held Bella+Canvas youth jersey.
- * NOT the Gildan product. The previously approved Sport-Tek YST350LS
+ * NOT the held Bella+Canvas garment. The approved Sport-Tek YST350LS
  * Black / Small private FRONT-ONLY cost record is independently checked.
  * Do not overwrite the existing active Atomic Blue / Small seller listing.
  */
@@ -99,7 +99,8 @@ export async function verifyLongSleeveReplacementSupplier(
   read<Rates>("https://api.printify.com/v2"+base+
    "/shipping/economy.json",token)
  ]);
- if(blueprint.id!==c.blueprintId||blueprint.title!==c.title)
+ if(blueprint.id!==c.blueprintId||
+   blueprint.title!=="Youth Long Sleeve Competitor Tee")
   throw Error("Supplier changed the replacement garment identity.");
  const variants=Array.isArray(raw)?raw:raw.variants??[];
  const current=variants.filter(v=>v.id===c.variantId&&v.is_available!==false);
