@@ -4,6 +4,7 @@ import {useCallback,useRef,useState} from "react";
 import Link from "next/link";
 import {supabase} from "../../../lib/supabase";
 import {SIMPLE_PROFIT_MAKERS} from "../../../lib/simple-profit-makers";
+import {CANDLE_PRICING_POLICY} from "../../../lib/candle-pricing-policy";
 
 type Proposal={
  retailCents:number;manufacturingCostCents:number;shippingCents:number;
@@ -96,11 +97,13 @@ export default function CandlePricingReview(){
     provider, and current basic U.S. shipping. No estimates are used as exact costs.
    </p>
    <p style={{lineHeight:1.65,maxWidth:900}}>
-    Pricing is shipping-inclusive in USD and accounts for Printify manufacturing,
+    <strong>Printify Free plan — standard production cost only; no Premium discount.</strong>
+    Pricing is shipping-inclusive in USD and accounts for the exact regular Printify manufacturing cost,
     the highest verified basic U.S. shipping rate for that option, illustrative
     Stripe processing of 2.9% + $0.30, and a $0.40 seasonal buffer when applicable.
-    The minimum is modeled to leave $5.00; the recommended price targets
-    <strong> at least $8.00 contribution</strong> per item before advertising,
+    A $5.00 modeled floor is provided for comparison only and is <strong>not</strong> a selling-price recommendation.
+    The recommended price targets
+    <strong> at least ${(CANDLE_PRICING_POLICY.contributionTargetCents/100).toFixed(2)} contribution</strong> per item before advertising,
     refunds, income taxes and other business expenses.
    </p>
    <div style={{display:"flex",gap:12,flexWrap:"wrap",margin:"20px 0"}}>
@@ -131,7 +134,7 @@ export default function CandlePricingReview(){
     <table style={{borderCollapse:"collapse",minWidth:960,width:"100%",fontSize:14}}>
      <thead><tr style={{background:"#EEE5D8",textAlign:"left"}}>
       {["Candle style / exact SKU","Supplier production cost","U.S. shipping",
-        "Minimum price ≥$5","Suggested retail ≥$8","Modeled contribution","Status"].map(t=>
+        "Comparison price ≥$5","Suggested retail ≥$8","Modeled contribution","Status"].map(t=>
        <th key={t} scope="col" style={{padding:12,borderBottom:"1px solid #CCBBAE"}}>{t}</th>)}
      </tr></thead>
      <tbody>{candleNames.map((c,i)=>{
@@ -167,6 +170,7 @@ export default function CandlePricingReview(){
     </table>
    </div>
    <p style={{fontWeight:650,lineHeight:1.6,marginTop:18}}>
+    The <strong>suggested retail</strong> column is the only candidate for retail approval: it includes basic U.S. shipping and targets at least $8 modeled contribution at regular non-Premium cost. A lower comparison price must not be published.
     Owner-only cost proposals are not retail authorization. No candles are
     activated by either button. Live checkout requires a separate approved
     SKU registration with fresh supplier, artwork, U.S. shipping and price checks.
