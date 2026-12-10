@@ -4,6 +4,7 @@ import {getPrintifyConfig} from "./printify";
 import {nextScreen11Sku,privateQuoteNewEightSku} from "./next-screen-11-sale";
 import {NEW_EIGHT_CANDIDATES} from "./new-eight-candidates";
 import {verifyYouthCompetitorSupplier,YOUTH_COMPETITOR_FIXED} from "./youth-competitor-sale";
+import {LONG_SLEEVE_REPLACEMENT_FIXED,verifyLongSleeveReplacementSupplier} from "./long-sleeve-replacement-sale";
 import {privateBudgetGarmentSku,verifyBudgetGarment} from "./budget-garment-sale";
 const PREFIX="NOVÉA INTERNAL OWNER NEXT DO NOT PRINT — ";
 const EIGHT_PREFIX="NOVÉA PRIVATE EIGHT COST DO NOT PRINT — ";
@@ -43,6 +44,17 @@ async function supplier<T>(path:string,token:string):Promise<T>{
  * No customer payment, supplier product, order or manufacture created.
  */
 export async function verifyNextScreen11Sku(sku:ApprovedMerchSku, ownerQuoteOnly=false){
+ // Distinct Black/Small long-sleeve retail never inherits the current
+ // Atomic Blue/S base listing, price, or hidden supplier-cost template.
+ if(sku.variantId===LONG_SLEEVE_REPLACEMENT_FIXED.variantId){
+  if(ownerQuoteOnly||!nextScreen11Sku(sku.variantId))
+   throw Error("Separate long-sleeve price is not released for checkout.");
+  await verifyLongSleeveReplacementSupplier(sku);
+  return {verified:true,providerReturnAddressCountry:"US",inspectedPages:1,
+    variantId:sku.variantId,
+    productionCostCents:LONG_SLEEVE_REPLACEMENT_FIXED.manufacturingCents,
+    usShippingCents:LONG_SLEEVE_REPLACEMENT_FIXED.usShippingCents};
+ }
  // New economical garment variants must have matching currently released
  // fixed SKUs, plus read-only Printify verification at time of checkout.
  const budget=privateBudgetGarmentSku(sku.variantId);
