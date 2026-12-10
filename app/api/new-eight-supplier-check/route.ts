@@ -55,25 +55,44 @@ export async function GET(request:Request){
       fromPrintify<Methods>("/v2"+prefix+"/shipping.json",token)
     ]);
     const arr=Array.isArray(variantsRaw)?variantsRaw:variantsRaw.variants??[];
-    const valid=arr.filter(v=>v.is_available!==false&&
-      (v.placeholders??[]).some(a=>a.position&&a.decoration_method!=="embroidery"&&
-        (a.width??0)>=100&&(a.height??0)>=100));
+    const printableAreas=(v:Variant)=>(v.placeholders??[]).filter(a=>
+      a.position&&/^[a-z_]+$/.test(a.position)&&
+      a.decoration_method!=="embroidery"&&
+      Number.isSafeInteger(a.width)&&Number.isSafeInteger(a.height)&&
+      (a.width??0)>=100&&(a.height??0)>=100);
+    const valid=arr.filter(v=>Number.isSafeInteger(v.id)&&
+      typeof v.title==="string"&&v.title.trim()&&
+      v.is_available!==false&&printableAreas(v).length>0);
     const methodsFound=new Set((methods.data??[]).map(x=>x.attributes?.name));
-    const rates=new Set<number>();
+    const rates=new Map<number,{method:"economy"|"standard";cents:number}>();
     for(const method of ["economy","standard"] as const){
       if(!methodsFound.has(method))continue;
       const rows=await fromPrintify<Rates>("/v2"+prefix+"/shipping/"+method+".json",token);
       for(const entry of rows.data??[]){
         const a=entry.attributes,c=a?.shippingCost?.firstItem;
-        if(a?.shippingType===method&&a.country?.code==="US"&&c?.currency==="USD"&&
-          Number.isSafeInteger(c.amount)&&(c.amount??-1)>=0&&
-          Number.isSafeInteger(a.variantId))rates.add(a.variantId!);
+        if(a?.shippingType!==method||a.country?.code!=="US"||
+          c?.currency!=="USD"||!Number.isSafeInteger(c.amount)||
+          (c.amount??-1)<0||!Number.isSafeInteger(a.variantId))continue;
+        const prior=rates.get(a.variantId!);
+        // Prefer economy over standard; use the highest rate for the
+        // same method, so no one mistakes a cheaper shipping zone for all US.
+        if(!prior||method==="economy"&&prior.method==="standard")
+          rates.set(a.variantId!,{method,cents:c.amount!});
+        else if(prior.method===method&&prior.cents<c.amount!)
+          rates.set(a.variantId!,{method,cents:c.amount!});
       }
     }
-    const count=valid.filter(v=>rates.has(v.id??-1)).length;
-    return {name:detail.title??p.title??"Supplier",country,
-      status:count>0?"US_ADDRESS_AND_US_SHIPPING_FOUND":"HOLD_NO_MATCHING_US_SHIPPING",
-      printable:valid.length,usShippingMatched:count};
+    const matched=valid.filter(v=>rates.has(v.id!));
+    const variants=matched.slice(0,32).map(v=>{
+      const ship=rates.get(v.id!)!;
+      return {variantId:v.id!,option:v.title!.trim(),
+        areas:printableAreas(v).map(a=>({position:a.position!,
+          width:a.width!,height:a.height!,decorationMethod:a.decoration_method??null})),
+        basicUSShippingMethod:ship.method,basicUSShippingCents:ship.cents};
+    });
+    return {providerId:p.id,name:detail.title??p.title??"Supplier",country,
+      status:matched.length>0?"US_ADDRESS_AND_US_SHIPPING_FOUND":"HOLD_NO_MATCHING_US_SHIPPING",
+      printable:valid.length,usShippingMatched:matched.length,variants};
   }));
   const providers=reports.map((r,i)=>r.status==="fulfilled"?r.value:
     {name:"Supplier "+(i+1),status:"HOLD_SUPPLIER_API_ERROR",printable:0,usShippingMatched:0});
@@ -81,8 +100,9 @@ export async function GET(request:Request){
   return json({title:item.title,category:item.category,blueprintId:item.blueprintId,
     providersReviewed:providers.length,providers,providerCandidates:usable,
     status:usable?"REQUIRES_EXACT_COST_AND_EDITOR_APPROVAL":"HOLD_SUPPLIER",
+    variantSamplesArePublicCatalogOnly:true,
     exactManufacturingCostsVerified:false,retailApproved:false,checkoutEnabled:false,
-    note:"Country is provider address, not proof of manufacturing location. No orders, charges or shop changes."});
+    note:"Option names, print areas and US shipping are supplier-catalog evidence only; no exact shop manufacturing costs, retails or checkout approvals. Country is provider address, not proof of factory location. No orders or changes."});
  }catch(error){
   return json({title:item.title,status:"HOLD_REVIEW_UNAVAILABLE",
    reason:error instanceof Error?error.message:"Catalog error",
