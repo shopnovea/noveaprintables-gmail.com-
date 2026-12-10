@@ -2777,7 +2777,7 @@ export default function KeepsakeProducts() {
      <span><b>3</b><span>Review your design · Order only if you choose</span></span>
    </div>
    <label className="novea-shop-categories" htmlFor="novea-category-select">
-     Shop by category
+     <span className="novea-category-label">Shop by category {category==="Candles"&&<span className="novea-new-tag" aria-label="New category">NEW</span>}</span>
      <select id="novea-category-select" value={category}
        onChange={event=>navigate(event.target.value,1)}>
        <option value="All">All catalog styles ({totalCatalogStyles})</option>
@@ -2788,14 +2788,19 @@ export default function KeepsakeProducts() {
             pendingAdultClothingTitles.has(p.title))&&
            !publishedProducts.some(x=>x.title===p.title)&&
            storefrontCategory(p)===c).map(p=>p.title)).size;
-         return <option value={c} key={c}>{c} ({orderable+reviewing})</option>;
+         return <option value={c} key={c}>{c}{c==="Candles"?" · NEW":""} ({orderable+reviewing})</option>;
        })}
      </select>
    </label>
+   {category!=="Candles"&&<button type="button" className="novea-candle-new-shortcut"
+     onClick={()=>navigate("Candles",1)} aria-label="Browse new candle category">
+     <span className="novea-new-tag" aria-hidden="true">NEW</span>
+     <span>Candles</span>
+   </button>}
    <section id="product-results" className="novea-category" aria-label={category==="All"?"All personalized products":category}>
      <div className="novea-section-title">
        <div>
-         <h2>{category==="All"?"Personalized products":category}</h2>
+         <h2>{category==="All"?"Personalized products":category}{category==="Candles"&&<> <span className="novea-new-tag" aria-label="New category">NEW</span></>}</h2>
          <p role="status" aria-live="polite">
            {priceResultsReady
              ?`Showing ${firstShown}–${lastShown} of ${filteredProducts.length} purchasable products · Page ${currentPage} of ${totalPages}`
@@ -2994,6 +2999,12 @@ export default function KeepsakeProducts() {
       .novea-instructions b{width:25px;height:25px;border-radius:50%;background:#eadce5;color:#652c46;display:grid;place-items:center}
       .novea-shop-categories{display:block;width:min(100%,390px);margin:0 auto 25px;font-size:15px;font-weight:700;color:#652c46}
       .novea-shop-categories select{display:block;width:100%;font-size:16px;min-height:48px;padding:11px 12px;margin-top:7px;background:white;color:#393531;border:1px solid #bda8b0;border-radius:10px}
+      .novea-category-label{display:flex;align-items:center;gap:8px}
+      .novea-new-tag{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;border-radius:999px;background:#eadce5;border:1px solid #c8a0b5;color:#652c46;padding:3px 9px;letter-spacing:.075em;font-family:Arial,sans-serif;font-size:11px;font-weight:850;line-height:1.4;animation:novea-new-blink 1.8s ease-in-out infinite}
+      @keyframes novea-new-blink{0%,100%{opacity:1}48%{opacity:.22}52%{opacity:.22}}
+      @media(prefers-reduced-motion:reduce){.novea-new-tag{animation:none}}
+      .novea-candle-new-shortcut{display:flex;align-items:center;justify-content:center;gap:9px;margin:-15px auto 22px;padding:9px 14px;border:1px solid #d2b8c6;border-radius:999px;background:#fff8fb;color:#652c46;font-size:14px;font-weight:750;cursor:pointer}
+      .novea-candle-new-shortcut:hover,.novea-candle-new-shortcut:focus-visible{border-color:#9f6688;background:#f8edf4}
       .novea-budget{scroll-margin-top:18px;background:#fcf5eb;border:1px solid #e8dac6;border-radius:15px;padding:20px 22px;margin:0 0 38px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
       .novea-budget h2,.novea-section-title h2{font:normal clamp(24px,3vw,33px) Georgia,serif;color:#652c46;margin:0 0 8px}
       .novea-budget p:last-child{margin:0;font-size:14px;color:#604f55;line-height:1.55}
