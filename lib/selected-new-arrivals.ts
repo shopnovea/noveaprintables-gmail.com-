@@ -264,3 +264,9 @@ export const SELECTED_NEW_ARRIVALS: ReadonlyArray<SelectedNewArrival> = [
     "supplierStartingCostCents": 1475
   }
 ] as const;
+
+/** Shopper-visible selections. The retired youth polo stays only in legacy
+ * owner-research records so historical fixed-index audits stay aligned. */
+export const VISIBLE_SELECTED_NEW_ARRIVALS = SELECTED_NEW_ARRIVALS.filter(
+  item => item.blueprintId !== 1947
+);
