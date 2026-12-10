@@ -3,6 +3,7 @@ import type {ApprovedMerchSku} from "./keepsake-approved-merch";
 import {getPrintifyConfig} from "./printify";
 import {nextScreen11Sku,privateQuoteNewEightSku} from "./next-screen-11-sale";
 import {NEW_EIGHT_CANDIDATES} from "./new-eight-candidates";
+import {verifyYouthCompetitorSupplier,YOUTH_COMPETITOR_FIXED} from "./youth-competitor-sale";
 const PREFIX="NOVÉA INTERNAL OWNER NEXT DO NOT PRINT — ";
 const EIGHT_PREFIX="NOVÉA PRIVATE EIGHT COST DO NOT PRINT — ";
 const APRON_COLOR_PREFIX="NOVÉA PRIVATE APRON COLOR COST DO NOT PRINT — ";
@@ -41,6 +42,19 @@ async function supplier<T>(path:string,token:string):Promise<T>{
  * No customer payment, supplier product, order or manufacture created.
  */
 export async function verifyNextScreen11Sku(sku:ApprovedMerchSku, ownerQuoteOnly=false){
+ // This separately owner-priced Sport-Tek youth shirt uses a distinct
+ // private front-only supplier cost record, not the 20 accessory/apron
+ // quote templates or the older Gildan item. Never accept it in quote-only
+ // recovery mode and never bypass the fixed variant/price allowlist.
+ if(sku.variantId===YOUTH_COMPETITOR_FIXED.variantId){
+  if(ownerQuoteOnly||!nextScreen11Sku(sku.variantId))
+   throw new Error("Front-only youth replacement is not approved for checkout.");
+  await verifyYouthCompetitorSupplier(sku);
+  return {verified:true,providerReturnAddressCountry:"US",inspectedPages:1,
+    variantId:sku.variantId,
+    productionCostCents:YOUTH_COMPETITOR_FIXED.manufacturingCents,
+    usShippingCents:YOUTH_COMPETITOR_FIXED.usShippingCents};
+ }
  const expected=ownerQuoteOnly?privateQuoteNewEightSku(sku.variantId):nextScreen11Sku(sku.variantId);
  if(!expected||expected.title!==sku.title||
   expected.blueprintId!==sku.blueprintId||expected.providerId!==sku.providerId||
