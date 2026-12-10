@@ -1,7 +1,7 @@
 import "server-only";
 import type {ApprovedMerchSku} from "./keepsake-approved-merch";
 import {getPrintifyConfig} from "./printify";
-import {nextScreen11Sku} from "./next-screen-11-sale";
+import {nextScreen11Sku,privateQuoteNewEightSku} from "./next-screen-11-sale";
 import {NEW_EIGHT_CANDIDATES} from "./new-eight-candidates";
 const PREFIX="NOVÉA INTERNAL OWNER NEXT DO NOT PRINT — ";
 const EIGHT_PREFIX="NOVÉA PRIVATE EIGHT COST DO NOT PRINT — ";
@@ -35,8 +35,8 @@ async function supplier<T>(path:string,token:string):Promise<T>{
  * - >= $5 modeled contribution after fees
  * No customer payment, supplier product, order or manufacture created.
  */
-export async function verifyNextScreen11Sku(sku:ApprovedMerchSku){
- const expected=nextScreen11Sku(sku.variantId);
+export async function verifyNextScreen11Sku(sku:ApprovedMerchSku, ownerQuoteOnly=false){
+ const expected=ownerQuoteOnly?privateQuoteNewEightSku(sku.variantId):nextScreen11Sku(sku.variantId);
  if(!expected||expected.title!==sku.title||
   expected.blueprintId!==sku.blueprintId||expected.providerId!==sku.providerId||
   expected.printWidth!==sku.printWidth||expected.printHeight!==sku.printHeight||
