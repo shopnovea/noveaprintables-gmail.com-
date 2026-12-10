@@ -4,14 +4,23 @@ import {NEXT_SCREEN_11_BASE_CANDIDATES} from "./next-screen-11-candidates";
 import {NEXT_SCREEN_11_COSTS} from "./next-screen-11-costs";
 import {NEW_EIGHT_CANDIDATES} from "./new-eight-candidates";
 import {NEW_EIGHT_COSTS} from "./new-eight-costs";
-// New-eight quotes are private PROPOSALS only. Do not include them in checkout.
-const APPROVED_COST_ROWS=[...NEXT_SCREEN_11_COSTS] as const;
+// Private quotes are blocked until a separate, explicit server-side retail-release flag.
+const APPROVED_COST_ROWS=[...NEXT_SCREEN_11_COSTS,...NEW_EIGHT_COSTS] as const;
 /** Owner retail proposals and exact hidden supplier costs. A sale also needs
  * current costs/rates/print areas and an ACTIVE, unique seller product record.
  * At most one fixed provider is approved per Printify variant.
  */
 export function nextScreen11Skus():ApprovedMerchSku[]{
- return NEXT_SCREEN_11_BASE_CANDIDATES.flatMap(row=>{
+ // The 20 new cost quotes are not retail authorizations. They cannot
+ // become orderable merely because a matching product row already exists.
+ const quoteRows=NEW_EIGHT_CANDIDATES.filter(v=>v.title!=="Apron (AOP)");
+ const uniqueQuoteIds=new Set(quoteRows.map(v=>v.variantId));
+ const quoteRelease=process.env.NOVEA_PRIVATE_QUOTES_FOR_SALE==="true"&&
+   quoteRows.length===20&&uniqueQuoteIds.size===20&&
+   quoteRows.every(v=>privateQuoteNewEightSku(v.variantId)!==null);
+ const rows=quoteRelease?[...NEXT_SCREEN_11_BASE_CANDIDATES,...quoteRows]:
+   [...NEXT_SCREEN_11_BASE_CANDIDATES];
+ return rows.flatMap(row=>{
   const cost=APPROVED_COST_ROWS.filter(c=>c.title===row.title&&
     c.variantId===row.variantId&&c.providerId===row.providerId&&
     c.blueprintId===row.blueprintId);
