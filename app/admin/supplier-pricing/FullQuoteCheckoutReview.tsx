@@ -1,0 +1,221 @@
+"use client";
+
+import {useState} from "react";
+import {supabase} from "../../../lib/supabase";
+import {PENDING_MERCH_PRICE_REVIEW} from "../../../lib/pending-merch-price-review";
+
+type ReadOnlyQuote={
+ title?:string;variantId?:number;option?:string;status?:string;reason?:string;
+ exactManufacturingCostCents?:number;usShippingCents?:number;
+ proposedRetailCents?:number;conservativeContributionCents?:number;
+ printPositions?:string[];
+ registrationSafe?:boolean;registeredStatus?:string;
+ checkoutConfigPresent?:boolean;checkoutVariantAllowlisted?:boolean;
+};
+type SupplierOption={
+ variantId:number;option:string;status:string;
+ printPosition:string;decorationMethod?:string|null;printWidth?:number;printHeight?:number;
+ exactShopManufacturingCostCents?:number|null;
+ proposedRetailCents?:number|null;usShippingCents?:number;
+ shippingMethod?:string;modeledContributionCents?:number|null;reason?:string;
+};
+type ApronAudit={
+ status?:string;title?:string;providersReviewed?:Array<{
+  providerId?:number;country?:string;status?:string;options?:SupplierOption[];
+ }>;error?:string;
+};
+type Result={
+ title:string;variantId:number;option:string;status:"PASS_QUOTE_ONLY"|"HOLD";
+ cost?:number|null;shipping?:number|null;retail?:number|null;
+ contribution?:number|null;reason:string;
+};
+const otherQuotes=[
+ {title:"Sublimation Socks",id:45132},
+ {title:"Classic Dad Cap",id:105372},
+ {title:"Accessory Pouch w T-bottom",id:44526},
+ {title:"Custom Pin Buttons",id:62070},
+ {title:"Cushioned Crew Socks",id:71924},
+ {title:"Poker Playing Cards",id:72763},
+ {title:"Tablet Folio Case",id:111492}
+] as const;
+const apronQuotes=[
+ {title:"Kitchen Apron",providerId:80,position:"front",decoration:"digital-printing",ids:[397068]},
+ {title:"Full-Length Apron",providerId:217,position:"front_dtf",decoration:"dtf",
+  ids:[250676,250677,250678,250679,250680,250681,250682]},
+ {title:"Waist Apron with Pockets",providerId:217,position:"front_pocket_dtf",decoration:"dtf",
+  ids:[316169,316171,316173,316174,316175]}
+] as const;
+const ownerQuotedSamples:Record<number,{cost:number;shipping:number;retail:number}>={
+ 397068:{cost:1532,shipping:789,retail:2999},
+ 250676:{cost:1893,shipping:589,retail:3199},
+ 316169:{cost:1385,shipping:589,retail:2699}
+};
+const money=(c:number|null|undefined)=>
+ typeof c==="number"&&Number.isFinite(c)?"$"+(c/100).toFixed(2):"Not verified";
+const style={
+ background:"#BFD3E3",border:"1px solid #A9C1D1",color:"#342d36",
+ borderRadius:9,padding:"12px 17px",fontWeight:700 as const,cursor:"pointer"
+};
+
+export default function FullQuoteCheckoutReview(){
+ const [running,setRunning]=useState(false);
+ const [progress,setProgress]=useState("");
+ const [rows,setRows]=useState<Result[]>([]);
+ const [error,setError]=useState("");
+ const [ran,setRan]=useState(false);
+
+ async function review(){
+  if(running)return;
+  setRunning(true);setRows([]);setError("");setRan(false);
+  const collected:Result[]=[];
+  try{
+   const {data:{session}}=await supabase.auth.getSession();
+   if(!session?.access_token)throw Error("Sign in to NOVÉA Management as the owner.");
+   const headers={Authorization:"Bearer "+session.access_token};
+   for(let i=0;i<otherQuotes.length;i++){
+    const expected=otherQuotes[i];
+    setProgress("Checking "+(i+1)+"/20: "+expected.title);
+    try{
+     const response=await fetch("/api/admin/validate-private-quote?index="+i,{
+      headers,cache:"no-store"
+     });
+     const result=await response.json() as ReadOnlyQuote;
+     const safe=response.ok&&result.status==="SUPPLIER_PASS_QUOTE_ONLY"&&
+      result.registrationSafe===true&&result.checkoutConfigPresent===true&&
+      result.variantId===expected.id&&result.title===expected.title;
+     collected.push({
+      title:expected.title,variantId:expected.id,option:result.option??"",
+      status:safe?"PASS_QUOTE_ONLY":"HOLD",
+      cost:result.exactManufacturingCostCents,
+      shipping:result.usShippingCents,retail:result.proposedRetailCents,
+      contribution:result.conservativeContributionCents,
+      reason:safe?"Exact supplier quote, basic shipping, print layout, and checkout prerequisites passed. Activation still required.":
+       result.reason??result.status??"Supplier/checkout checks incomplete."
+     });
+    }catch(err){
+     collected.push({title:expected.title,variantId:expected.id,option:"",
+      status:"HOLD",reason:err instanceof Error?err.message:"Audit unavailable."});
+    }
+    setRows([...collected]);
+   }
+   for(const apron of apronQuotes){
+    const reviewIndex=PENDING_MERCH_PRICE_REVIEW.findIndex(p=>p.title===apron.title);
+    setProgress("Checking all "+apron.ids.length+" colors of "+apron.title);
+    let data:ApronAudit|null=null;
+    let responseOK=false;
+    if(reviewIndex>=0){
+     try{
+      const response=await fetch("/api/admin/pending-merch-price-review?index="+reviewIndex,{
+       headers,cache:"no-store"
+      });
+      data=await response.json() as ApronAudit;
+      responseOK=response.ok&&data.title===apron.title;
+     }catch{/* A failed remote check must hold all options. */}
+    }
+    for(const id of apron.ids){
+     const matching=(data?.providersReviewed??[])
+      .filter(p=>p.providerId===apron.providerId&&p.country==="US")
+      .flatMap(p=>p.options??[]).filter(x=>x.variantId===id);
+     const option=matching.length===1?matching[0]:null;
+     const retail=option?.proposedRetailCents??null;
+     const cost=option?.exactShopManufacturingCostCents??null;
+     const shipping=option?.usShippingCents??null;
+     const fee=retail!==null?Math.ceil(retail*0.029)+30:null;
+     const seasonal=Date.now()>=Date.UTC(2026,9,15)&&Date.now()<Date.UTC(2027,0,18)?40:0;
+     const contribution=retail!==null&&cost!==null&&shipping!==null&&fee!==null
+      ?retail-cost-shipping-fee-seasonal:null;
+     const sample=ownerQuotedSamples[id];
+     const valid=responseOK&&option?.status==="EXACT_COST_FOUND_PRICE_PROPOSAL_ONLY"&&
+      option.printPosition===apron.position&&
+      (option.decorationMethod??"").toLowerCase()===apron.decoration&&
+      Number.isSafeInteger(option.printWidth)&&(option.printWidth??0)>=100&&
+      Number.isSafeInteger(option.printHeight)&&(option.printHeight??0)>=100&&
+      cost!==null&&cost>0&&shipping!==null&&shipping>0&&
+      retail!==null&&retail%100===99&&contribution!==null&&contribution>=500&&
+      (!sample||(cost<=sample.cost&&shipping<=sample.shipping&&retail<=sample.retail));
+     collected.push({
+      title:apron.title,variantId:id,option:option?.option??"Supplier color not verified",
+      status:valid?"PASS_QUOTE_ONLY":"HOLD",cost,shipping,retail,contribution,
+      reason:valid?"Supplier cost, print placement and U.S. shipping passed; still needs exact editor/checkout activation.":
+       option?.reason??data?.error??"Exact matching U.S. supplier cost, color, print method or margin not verified."
+     });
+     setRows([...collected]);
+    }
+   }
+   setRan(true);
+   setProgress("Read-only review finished: "+
+    collected.filter(x=>x.status==="PASS_QUOTE_ONLY").length+
+    "/20 variants passed supplier preflight. None were activated or charged.");
+  }catch(e){
+   setError(e instanceof Error?e.message:"Owner-only review unavailable.");
+  }finally{setRunning(false);}
+ }
+ function copyResults(){
+  const report=[
+   "NOVÉA — SUPPLIER & CHECKOUT PREFLIGHT (READ ONLY)",
+   new Date().toISOString(),
+   "No customer payments, production, product activations or Printify orders.",
+   ...rows.map(r=>[
+    r.title+" — "+r.option+" — SKU "+r.variantId+" — "+r.status,
+    "Manufacturing "+money(r.cost)+" | basic US shipping "+money(r.shipping)+
+    " | proposed retail "+money(r.retail)+" | conservative modeled contribution "+money(r.contribution),
+    "Reason: "+r.reason,""
+   ].join("\n"))
+  ].join("\n");
+  void navigator.clipboard.writeText(report);
+ }
+ return <section id="complete-merch-preflight" style={{
+  background:"white",border:"1px solid #DDD5CC",borderRadius:14,padding:20,
+  marginBottom:18,display:"grid",gap:12
+ }}>
+  <h2 style={{margin:0,fontSize:21,color:"#652C46"}}>
+   Complete supplier and checkout preflight — 20 variants
+  </h2>
+  <p style={{margin:0}}>
+   This checks the seven non-apron quotes plus 13 selected apron colors
+   (including the three quoted apron options). It verifies live supplier
+   information, private manufacturing records, U.S. shipping, and proposed margins.
+   This check creates no payment, order, or production. It does not approve retail.
+  </p>
+  <button type="button" disabled={running} style={{
+   ...style,opacity:running?0.65:1
+  }} onClick={()=>void review()}>
+   {running?"Checking suppliers and prices…":"Verify All 20 Options — No Purchase"}
+  </button>
+  {progress&&<p role="status" style={{margin:0}}>{progress}</p>}
+  {error&&<p role="alert" style={{margin:0,color:"#a33"}}>{error}</p>}
+  {rows.length>0&&<>
+   <button type="button" onClick={copyResults} style={style}>
+    Copy Full Supplier and Checkout Preflight Report
+   </button>
+   <div style={{overflowX:"auto"}}>
+    <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+     <thead><tr style={{borderBottom:"2px solid #B4C8D8",textAlign:"left"}}>
+      <th style={{padding:7}}>Style / verified option</th>
+      <th style={{padding:7}}>Manufacturing</th>
+      <th style={{padding:7}}>US shipping</th>
+      <th style={{padding:7}}>Retail proposal</th>
+      <th style={{padding:7}}>Status</th>
+     </tr></thead>
+     <tbody>{rows.map(r=><tr key={r.variantId} style={{borderBottom:"1px solid #EEE"}}>
+      <td style={{padding:7}}><strong>{r.title}</strong><br/>
+       {r.option||"Option unavailable"} (SKU {r.variantId})</td>
+      <td style={{padding:7}}>{money(r.cost)}</td>
+      <td style={{padding:7}}>{money(r.shipping)}</td>
+      <td style={{padding:7}}>{money(r.retail)}</td>
+      <td style={{padding:7}}>
+       <strong style={{color:r.status==="HOLD"?"#A33":"#355E43"}}>
+        {r.status==="HOLD"?"HOLD":"Supplier preflight passed"}
+       </strong>
+       {r.status==="HOLD"&&<div style={{maxWidth:260}}>{r.reason}</div>}
+      </td>
+     </tr>)}</tbody>
+    </table>
+   </div>
+  </>}
+  {ran&&<p style={{margin:0,fontWeight:700,color:"#652C46"}}>
+   All prices remain proposals. No new variants are enabled for customer checkout.
+   Editor compatibility and an order-free checkout-path audit must pass before activation.
+  </p>}
+ </section>;
+}
