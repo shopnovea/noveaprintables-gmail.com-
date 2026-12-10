@@ -59,19 +59,30 @@ export async function GET(request:Request){
     position:p.position!,width:p.width!,height:p.height!,
     decorationMethod:p.decoration_method??null
   }));
-  const uniqueSizes=[...new Set(normalized.map(p=>p.width+"x"+p.height))];
+  // Printify can expose optional embroidery/neck locations in addition
+  // to the one print placement NOVÉA actually approved (notably Dad Cap DTF).
+  // Validate EXACTLY the selected placement, method and dimensions; do not
+  // count unselected catalog capabilities as printed artwork.
+  const selectedAreas=item.printPositions.flatMap(position=>
+    normalized.filter(p=>p.position===position&&
+      p.width===item.printWidth&&p.height===item.printHeight&&
+      p.decorationMethod===item.decorationMethod));
+  const exactSelectedLayout=selectedAreas.length===item.printPositions.length&&
+    new Set(selectedAreas.map(p=>p.position)).size===item.printPositions.length;
+  const uniqueSizes=[...new Set(selectedAreas.map(p=>p.width+"x"+p.height))];
+  const canEdit=exactSelectedLayout&&uniqueSizes.length===1;
   const maxShipping=shipping.length?Math.max(...shipping):null;
   return json({
     title:item.title,blueprintId:item.blueprintId,providerId:item.providerId,
     variantId,variantLabel:variant?.title??null,
     providerCountry:provider?.location?.country??null,
-    publicCatalogOnly:true,areas:normalized,
-    supportsSharedArtwork:normalized.length>0&&uniqueSizes.length===1,
+    publicCatalogOnly:true,areas:selectedAreas,
+    supportsSharedArtwork:canEdit,
     shippingMethod:item.shippingMethod,currentUsShippingCents:maxShipping,
     retailerProposalCents:item.retailCents,
     readyForEditor:provider?.id===item.providerId&&
       provider.location?.country==="US"&&
-      normalized.length>0&&uniqueSizes.length===1&&maxShipping!==null,
+      canEdit&&maxShipping!==null,
     checkoutActivated:false,
     note:"Public catalog only; manufacturing origin and current production costs require independent verification."
   },200,true);
