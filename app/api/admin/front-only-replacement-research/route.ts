@@ -19,6 +19,32 @@ type Rates={data?:Array<{attributes?:{
  shippingCost?:{firstItem?:{amount?:number;currency?:string}};
 }}>} ;
 const heldIndexes=new Set([0,2,3,4]);
+// Public Printify STARTING prices (Dec 2026) are for ranking only, NEVER
+// exact supplier manufacturing quotes, retail, or checkout approvals.
+// Gildan/Port & Company everyday tees are inexpensive but are NOT
+// moisture-wicking DryBlend equivalents; show that difference plainly.
+const budgetBlueprints:Record<number,number[]> = {
+ 0:[1702,1141],               // Actual youth long sleeves only
+ 2:[1947],                    // Original youth polo, alternate fixed US provider
+ 3:[157,81,3125,1142],        // Cheaper everyday tees + true performance tee
+ 4:[1916,5949,147],          // Genuine 3/4-sleeve raglans, NOT short sleeves
+};
+const startingCents:Record<number,number> = {
+ 157:713,81:947,3125:1063,1142:1634,
+ 1947:1158,1916:1718,5949:1786,147:2267,1141:1766,
+};
+const budgetCaveat:Record<number,string> = {
+ 157:"LOWER-COST EVERYDAY COTTON, NOT MOISTURE-WICKING DRYBLEND",
+ 81:"SOFTER EVERYDAY COTTON, NOT MOISTURE-WICKING DRYBLEND",
+ 3125:"EVERYDAY COTTON, NOT MOISTURE-WICKING DRYBLEND",
+ 1142:"GENUINE MOISTURE-WICKING SPORT-TEK ALTERNATIVE",
+ 1947:"ORIGINAL GILDAN POLO; ONLY A DIFFERENT SAFE US PROVIDER QUALIFIES",
+ 1916:"ORIGINAL TULTEX 3/4 RAGLAN; NECK-CAPABLE PRINTING IS BLOCKED",
+ 5949:"TRUE AMERICAN APPAREL 3/4 RAGLAN",
+ 147:"TRUE NEXT LEVEL 3/4 RAGLAN",
+ 1141:"TRUE SPORT-TEK YOUTH LONG SLEEVE",
+ 1702:"ORIGINAL BELLA+CANVAS LONG SLEEVE; ONLY A DIFFERENT SAFE US PROVIDER QUALIFIES"
+};
 const headers={"Cache-Control":"private, no-store"};
 
 async function owner(request:Request){
@@ -151,7 +177,9 @@ async function inspect(b:Blueprint,token:string){
 export async function GET(request:Request){
  if(!(await owner(request)))return NextResponse.json(
    {error:"Verified NOVÉA owner sign-in required."},{status:403,headers});
- const value=new URL(request.url).searchParams.get("index")??"";
+ const params=new URL(request.url).searchParams;
+ const budgetMode=params.get("budget")==="1";
+ const value=params.get("index")??"";
  if(!/^(0|2|3|4)$/.test(value))return NextResponse.json(
    {error:"Select one of the four held garments."},{status:400,headers});
  const index=Number(value),item=PENDING_MERCH_PRICE_REVIEW[index];
@@ -161,24 +189,34 @@ export async function GET(request:Request){
    const {token}=getPrintifyConfig();
    const all=await get<Blueprint[]>("https://api.printify.com/v1/catalog/blueprints.json",token);
    if(!Array.isArray(all))throw Error("Full supplier blueprint catalog unavailable.");
-   const options=all.filter(b=>Number.isSafeInteger(b.id)&&b.id!>0&&
-     b.id!==item.blueprintId&&similar(index,b))
-     .sort((a,b)=>score(index,b)-score(index,a)||(a.id??0)-(b.id??0))
-     .slice(0,8);
+   const budgetIds=budgetBlueprints[index]??[];
+   const options=budgetMode
+     ?all.filter(b=>Number.isSafeInteger(b.id)&&
+       budgetIds.includes(b.id!))
+      .sort((a,b)=>budgetIds.indexOf(a.id!)-budgetIds.indexOf(b.id!))
+     :all.filter(b=>Number.isSafeInteger(b.id)&&b.id!>0&&
+       b.id!==item.blueprintId&&similar(index,b))
+      .sort((a,b)=>score(index,b)-score(index,a)||(a.id??0)-(b.id??0))
+      .slice(0,8);
    const alternatives=[];
    // Sequential capped catalog checks avoid too many simultaneous Printify calls.
    for(const b of options){
      if(alternatives.length>=3)break;
      const found=await inspect(b,token);
-     if(found)alternatives.push({...found,originalTitle:item.title});
+     if(found)alternatives.push({...found,originalTitle:item.title,
+       publicCatalogStartingCents:budgetMode?startingCents[b.id!]??null:null,
+       publicCatalogCaveat:budgetMode?budgetCaveat[b.id!]??null:null});
    }
    return NextResponse.json({
      readOnly:true,index,title:item.title,originalBlueprintId:item.blueprintId,
+     budgetResearch:budgetMode,
      status:alternatives.length?"REPLACEMENT_RESEARCH_FOUND_NOT_APPROVED":
        "HOLD_NO_VERIFIED_REPLACEMENT_FOUND",
      candidatesInspected:options.length,
      alternatives,
-     note:"Style-matched preliminary candidates only. Fabric, fit and supplier must be independently reviewed. Missing true equivalents remain on HOLD. No new products, pricing, payment, orders or manufacturing. A fresh hidden Printify shop manufacturing cost, full retail review and owner approval are still required.",
+     note:budgetMode
+       ?"Budget research checked exact U.S.-address providers, front-only catalog print positions and exact U.S. supplier shipping for candidate garments. PUBLIC STARTING PRICES ARE NOT MANUFACTURING QUOTES. Cheaper cotton tees are not moisture-wicking DryBlend equivalents. A fresh unpublished one-position Printify shop cost, seller price, owner approval, and end-to-end checkout checks are still required. Original product records unchanged."
+       :"Style-matched preliminary candidates only. Fabric, fit and supplier must be independently reviewed. Missing true equivalents remain on HOLD. No new products, pricing, payment, orders or manufacturing. A fresh hidden Printify shop manufacturing cost, full retail review and owner approval are still required.",
      originalRecordsUnchanged:true,checkoutActivated:false
    },{headers});
  }catch(e){
