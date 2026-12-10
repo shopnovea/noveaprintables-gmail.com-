@@ -182,6 +182,11 @@ export default function PendingMerchPricingReview(){
   <div style={{maxWidth:1000,margin:"auto"}}>
    <p><Link href="/admin" style={{color:"#652C46"}}>Back to NOVÉA Management</Link></p>
    <h1 style={{fontSize:28,color:"#652C46"}}>Supplier &amp; Pricing Approval Review</h1>
+   <section style={{background:"#EAF2F7",padding:16,border:"1px solid #BFD3E3",borderRadius:12,margin:"14px 0 20px"}}>
+    <h2 style={{margin:"0 0 7px",color:"#652C46",fontSize:21}}>Candle cost &amp; profit review — 11 styles</h2>
+    <p style={{margin:"0 0 12px"}}>Check exact private Printify manufacturing costs, verified U.S. shipping and shipping-included retail proposals. No candles are made purchasable without a separate approved release.</p>
+    <Link href="/admin/candle-pricing" style={{display:"inline-block",background:"#BFD3E3",border:"1px solid #9AAEBE",padding:"11px 15px",borderRadius:8,fontWeight:700,color:"#342d36",textDecoration:"none"}}>Open private Candle Pricing Review</Link>
+   </section>
    <FullQuoteCheckoutReview/>
    <section id="eight-costs" style={{background:"#fff",border:"1px solid #DDD5CC",
     borderRadius:14,padding:20,marginBottom:18,display:"grid",gap:12}}>
