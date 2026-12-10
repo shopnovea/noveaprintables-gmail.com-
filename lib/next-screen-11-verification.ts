@@ -2,7 +2,9 @@ import "server-only";
 import type {ApprovedMerchSku} from "./keepsake-approved-merch";
 import {getPrintifyConfig} from "./printify";
 import {nextScreen11Sku} from "./next-screen-11-sale";
+import {NEW_EIGHT_CANDIDATES} from "./new-eight-candidates";
 const PREFIX="NOVÉA INTERNAL OWNER NEXT DO NOT PRINT — ";
+const EIGHT_PREFIX="NOVÉA PRIVATE EIGHT COST DO NOT PRINT — ";
 type Provider={id?:number;location?:{country?:string}};
 type Variant={id:number;is_available?:boolean;placeholders?:Array<{
  position?:string;width?:number;height?:number;decoration_method?:string}>};
@@ -69,7 +71,11 @@ export async function verifyNextScreen11Sku(sku:ApprovedMerchSku){
   .filter((v):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0);
  if(!shipping.length||Math.max(...shipping)>sku.estimatedShippingCents)
   throw new Error("Current exact U.S. supplier delivery cost exceeds approval.");
- const title=PREFIX+sku.title+" — "+sku.blueprintId+"-"+sku.providerId;
+ const isEight=NEW_EIGHT_CANDIDATES.some(c=>c.variantId===sku.variantId&&
+   c.blueprintId===sku.blueprintId&&c.providerId===sku.providerId&&
+   c.title===sku.title);
+ const title=(isEight?EIGHT_PREFIX:PREFIX)+sku.title+" — "+
+   sku.blueprintId+"-"+sku.providerId;
  let pages=0;const records:Template[]=[];
  for(let page=1;page<=25;page++){
   const data=await supplier<ShopPage>(
