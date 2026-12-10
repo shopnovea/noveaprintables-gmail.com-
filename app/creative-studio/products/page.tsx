@@ -40,7 +40,8 @@ const reviewProducts: Product[] = [
   // and Printify exact shop cost are still on hold: previews ONLY.
   ...SIMPLE_PROFIT_MAKERS.map(item=>({
     category:item.category,title:item.title,images:[] as string[],
-    description:item.description,options:[item.option],
+    description:item.description,
+    options:[item.option,...("moreOptions" in item?item.moreOptions.map(v=>v.option):[])],
     blueprintId:item.blueprintId,pendingReview:true
   })),
   {
@@ -2159,7 +2160,7 @@ function SupplierStylePreviewCard({product:p}:{product:Product}){
     {p.title==="Waist Apron with Pockets"&&<p>White is currently unavailable.</p>}
     <p className="novea-preview-limited">Preview only · Not yet available to order</p>
     {SIMPLE_PROFIT_MAKERS.some(item=>item.title===p.title)&&<>
-      <p>One supplier-verified option. Artwork customization is free; pricing and checkout are not enabled yet.</p>
+      <p>Supplier-screened options. Artwork customization is free; pricing and checkout are not enabled yet.</p>
       <a href={"/creative-studio/products/editor?variant="+SIMPLE_PROFIT_MAKERS.find(item=>item.title===p.title)!.variantId}
         style={{display:"inline-block",marginTop:8,padding:"10px 16px",borderRadius:10,background:"#BFD3E3",color:"#342d36",fontWeight:700,textDecoration:"none"}}>
         Create your design for free
@@ -2328,7 +2329,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
 // internal category (which selects shirt-only size, color and print tools).
 const storefrontCategory = (product:Product) =>
   product.category === "T-Shirts" ? "Clothing" : product.category;
-const categorySequence = ["Accessories","Baby & Kids","Clothing","Coasters","Gift Wrap & Packaging","Journals & Notebooks","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags","Wall Art & Posters"];
+const categorySequence = ["Accessories","Baby & Kids","Clothing","Coasters","Drinkware","Gift Wrap & Packaging","Home Decor","Journals & Notebooks","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags","Wall Art & Posters"];
 const pageSizeOptions=[12,24,48,60,72,"all"] as const;
 type PageSize=typeof pageSizeOptions[number];
 type CatalogSort="featured"|"price-low"|"price-high"|"name-asc"|"name-desc";
