@@ -8,6 +8,7 @@ type Alternative={
  blueprintId:number;providerId:number;providerName:string;country:string;
  variantId:number;option:string;frontPosition:string;decorationMethod:string;
  width:number;height:number;usShippingCents:number;shippingMethod:string;
+ publicCatalogStartingCents?:number|null;publicCatalogCaveat?:string|null;
  costVerified:boolean;retailApproved:boolean;sellable:boolean;
  note:string;
 };
@@ -38,6 +39,7 @@ export default function ReplacementGarmentResearch(){
  const [rows,setRows]=useState<Research[]>([]);
  const [progress,setProgress]=useState("");
  const [copied,setCopied]=useState(false);
+ const [researchMode,setResearchMode]=useState<"style"|"budget">("style");
  const [costBusy,setCostBusy]=useState(false);
  const [costResults,setCostResults]=useState<CostResult[]>([]);
  const [costMessage,setCostMessage]=useState("");
@@ -98,19 +100,21 @@ export default function ReplacementGarmentResearch(){
       e instanceof Error?e.message:"Supplier verification unavailable."));
   }finally{setReleaseBusy(false);}
  }
-  async function research(){
+  async function research(budget=false){
   if(loading)return;
   setLoading(true);setCopied(false);setRows([]);
+  setResearchMode(budget?"budget":"style");
   const reports:Research[]=[];
   try{
    const {data:{session}}=await supabase.auth.getSession();
    if(!session?.access_token)throw Error("NOVÉA owner sign-in required.");
    for(const index of indexes){
     const title=PENDING_MERCH_PRICE_REVIEW[index]?.title??"Held garment";
-    setProgress("Researching comparable front-only U.S. garment: "+title);
+    setProgress((budget?"Searching affordable U.S. front-only garments: ":"Researching comparable front-only U.S. garment: ")+title);
     try{
      const res=await fetch(
-      "/api/admin/front-only-replacement-research?index="+index,{
+      "/api/admin/front-only-replacement-research?index="+index+
+        (budget?"&budget=1":""),{
        headers:{Authorization:"Bearer "+session.access_token},
        cache:"no-store"
       });
@@ -124,9 +128,9 @@ export default function ReplacementGarmentResearch(){
     setRows([...reports]);
    }
    const found=reports.filter(x=>(x.alternatives?.length??0)>0).length;
-   setProgress("Cross-blueprint replacement research: "+found+
+   setProgress((budget?"Low-cost USA replacement search: ":"Cross-blueprint replacement research: ")+found+
     "/4 garments have one or more read-only supplier candidates. "+
-    "None is approved for sale or priced. Original products are unchanged.");
+    "No exact manufacturing prices verified. Original products unchanged.");
   }catch(e){
    setProgress(e instanceof Error?e.message:"Cannot research supplier replacements.");
   }finally{setLoading(false);}
@@ -314,7 +318,7 @@ export default function ReplacementGarmentResearch(){
  }
   function copy(){
   const lines=[
-   "NOVÉA — FRONT-ONLY REPLACEMENT GARMENTS (READ-ONLY / NOT FOR SALE)",
+   researchMode==="budget"?"NOVÉA — CHEAPER USA FRONT-ONLY GARMENTS — READ ONLY":"NOVÉA — FRONT-ONLY REPLACEMENT GARMENTS (READ-ONLY / NOT FOR SALE)",
    progress,
    ...rows.flatMap(r=>[
     r.title+" | "+r.status+
@@ -327,9 +331,14 @@ export default function ReplacementGarmentResearch(){
      " variant "+a.variantId+" | "+a.frontPosition+" / "+a.decorationMethod+
      " "+a.width+"×"+a.height+
      " | US "+a.shippingMethod+" shipping "+usd(a.usShippingCents)+
+     (a.publicCatalogStartingCents!=null?" | PUBLIC STARTING COST "+
+       usd(a.publicCatalogStartingCents)+" (NOT VERIFIED MANUFACTURING)":"")+
+     (a.publicCatalogCaveat?" | "+a.publicCatalogCaveat:"")+
      " | exact manufacturing NOT VERIFIED | retail NOT APPROVED")
    ]),
    "The candidate garments may differ in fabric, style, brand and fit. "+
+    "Budget cotton tees are NOT equivalent to moisture-wicking DryBlend; "+
+    "public starting prices are NOT exact fixed US supplier costs. "+
     "All remain unpublished, unpriced and unavailable for checkout.",
    "No existing neck-print supplier records or customer products were modified."
   ];
@@ -349,7 +358,10 @@ export default function ReplacementGarmentResearch(){
    long-sleeve youth tees, youth polos, performance tees and adult raglans
    from <strong>different</strong> Printify blueprints. It checks supplier
    location, the print layout and U.S. shipping. Comparable does not mean
-   identical. Exact manufacturing costs require a new private shop quote.
+   identical. The additional budget search includes cheap everyday cotton
+   youth tees that are NOT moisture-wicking DryBlend replacements. Public
+   catalog starting prices are only indicative; exact fixed-provider
+   manufacturing requires a new hidden private supplier shop quote.
   </p>
   <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
    <button type="button" onClick={()=>void research()} disabled={loading}
@@ -358,6 +370,13 @@ export default function ReplacementGarmentResearch(){
       cursor:loading?"wait":"pointer",fontWeight:700}}>
     {loading?"Checking replacement supplier catalog...":
       "Find 4 Front-Only Replacement Garments — No Purchase"}
+   </button>
+   <button type="button" onClick={()=>void research(true)} disabled={loading}
+    style={{padding:"11px 16px",background:"#F3E5D6",color:"#342d36",
+      border:"1px solid #D8C6AC",borderRadius:9,
+      cursor:loading?"wait":"pointer",fontWeight:700}}>
+    {loading?"Checking supplier costs and US shipping...":
+     "Find Lower-Cost USA Garments — No Purchase"}
    </button>
    {rows.length>0&&<button type="button" onClick={copy}
     disabled={loading}
@@ -384,6 +403,11 @@ export default function ReplacementGarmentResearch(){
       <div>{a.providerName} (U.S. provider) · {a.option}</div>
       <div>Front: {a.frontPosition} ({a.decorationMethod}) ·
        U.S. {a.shippingMethod} shipping {usd(a.usShippingCents)}</div>
+      {a.publicCatalogStartingCents!=null&&<div>
+       Public starting price: {usd(a.publicCatalogStartingCents)}
+       {" "}— NOT a verified exact manufacturing cost.
+      </div>}
+      {a.publicCatalogCaveat&&<div>{a.publicCatalogCaveat}</div>}
       <div><strong>Manufacturing: not verified. Retail: not approved.</strong></div>
       <div>Blueprint {a.blueprintId}, variant {a.variantId}</div>
      </div>)}
