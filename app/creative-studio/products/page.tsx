@@ -2329,7 +2329,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
 // internal category (which selects shirt-only size, color and print tools).
 const storefrontCategory = (product:Product) =>
   product.category === "T-Shirts" ? "Clothing" : product.category;
-const categorySequence = ["Accessories","Baby & Kids","Clothing","Coasters","Drinkware","Gift Wrap & Packaging","Home Decor","Journals & Notebooks","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags","Wall Art & Posters"];
+const categorySequence = ["Accessories","Baby & Kids","Candles","Clothing","Coasters","Drinkware","Gift Wrap & Packaging","Home Decor","Journals & Notebooks","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags","Wall Art & Posters"];
 const pageSizeOptions=[12,24,48,60,72,"all"] as const;
 type PageSize=typeof pageSizeOptions[number];
 type CatalogSort="featured"|"price-low"|"price-high"|"name-asc"|"name-desc";
