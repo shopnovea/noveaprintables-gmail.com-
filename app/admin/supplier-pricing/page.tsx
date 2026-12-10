@@ -179,13 +179,7 @@ export default function PendingMerchPricingReview(){
   <div style={{maxWidth:1000,margin:"auto"}}>
    <p><Link href="/admin" style={{color:"#652C46"}}>Back to NOVÉA Management</Link></p>
    <h1 style={{fontSize:28,color:"#652C46"}}>Supplier &amp; Pricing Approval Review</h1>
-   <p>This private report reviews held clothing, totes, stickers, and other accessories.
-    It checks fixed U.S.-address print providers, exact printable variants,
-    basic U.S. shipping, and matching manufacturing costs from your Printify shop.
-    Only a <strong>real exact supplier cost</strong> can produce a proposed .99 retail price. The eight newly selected styles are included in this same owner-only process; they remain non-purchasable until each SKU is approved.</p>
-   <p style={{fontWeight:700}}>Nothing is purchased, published, registered for
-    customer checkout, or submitted to production by this review.</p>
-   <section style={{background:"#fff",border:"1px solid #DDD5CC",
+   <section id="eight-costs" style={{background:"#fff",border:"1px solid #DDD5CC",
     borderRadius:14,padding:20,marginBottom:18,display:"grid",gap:12}}>
     <h2 style={{margin:0,fontSize:21,color:"#652C46"}}>Finish the 8 selected new products — supplier cost preparation</h2>
     <p style={{margin:0}}>These eight product styles already have a matched U.S.-addressed
@@ -193,7 +187,7 @@ export default function PendingMerchPricingReview(){
      creates unpublished, clearly marked DO NOT PRINT supplier cost records, then
      calculates a shipping-included .99 price when the exact printing cost is returned.
      No customer orders, charges or manufacturing are created.</p>
-    <button type="button" style={button} disabled={eightBusy}
+    <button type="button" style={{...button,fontSize:17,padding:"17px 18px",background:"#BFD3E3",border:"2px solid #652C46"}} disabled={eightBusy}
      onClick={()=>void prepareEight()}>
       {eightBusy?"Preparing private supplier prices...":
        "Verify Exact Costs for All 8 — No Purchase"}
@@ -217,6 +211,12 @@ export default function PendingMerchPricingReview(){
      </div>
     </>}
    </section>
+   <p>This private report reviews held clothing, totes, stickers, and other accessories.
+    It checks fixed U.S.-address print providers, exact printable variants,
+    basic U.S. shipping, and matching manufacturing costs from your Printify shop.
+    Only a <strong>real exact supplier cost</strong> can produce a proposed .99 retail price. The eight newly selected styles are included in this same owner-only process; they remain non-purchasable until each SKU is approved.</p>
+   <p style={{fontWeight:700}}>Nothing is purchased, published, registered for
+    customer checkout, or submitted to production by this review.</p>
    <section style={{background:"white",border:"1px solid #DDD5CC",
      borderRadius:14,padding:20,display:"grid",gap:12}}>
      <label htmlFor="supplier-style">Merchandise to review</label>
