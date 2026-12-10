@@ -46,7 +46,59 @@ export default function ReplacementGarmentResearch(){
  const [draftResults,setDraftResults]=useState<DraftResult[]>([]);
  const [draftMessage,setDraftMessage]=useState("");
  const [draftCopied,setDraftCopied]=useState(false);
- async function research(){
+ const [releaseBusy,setReleaseBusy]=useState(false);
+ const [releaseStatus,setReleaseStatus]=useState("");
+ const [releaseResult,setReleaseResult]=useState<{
+   status?:string;reason?:string;title?:string;
+   option?:string;retailCents?:number;variantId?:number;
+ }|null>(null);
+ async function releaseYouthCompetitor(){
+  if(releaseBusy||loading||approving||costBusy)return;
+  if(!window.confirm(
+    "Release ONLY Sport-Tek Youth Competitor Tee, Black / Small "+
+    "(Printify fixed U.S. supplier 217, variant 87747), at $27.99 "+
+    "INCLUDING basic U.S. shipping? NOVÉA independently verifies the "+
+    "exact manufacturing cost ($16.37), shipping ($4.49), front-only "+
+    "DTF print and saved supplier template before marking the "+
+    "existing private draft ACTIVE. This does not create any payment, "+
+    "supplier order or manufacturing. The held Gildan DryBlend original "+
+    "and all other unapproved variants stay blocked."
+  ))return;
+  setReleaseBusy(true);setReleaseStatus(
+    "Rechecking exact U.S. supplier, no neck printing, current cost and draft...");
+  setReleaseResult(null);
+  try{
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session?.access_token)throw Error("Sign in to NOVÉA as the owner.");
+    const response=await fetch("/api/admin/activate-youth-competitor",{
+      method:"POST",cache:"no-store",
+      headers:{Authorization:"Bearer "+session.access_token,
+        "Content-Type":"application/json"},
+      body:JSON.stringify({
+        confirmed:"release_one_sport_tek_youth_competitor_front_only",
+        variantId:87747,priceCents:2799
+      })
+    });
+    const data=await response.json() as{
+      status?:string;reason?:string;title?:string;
+      option?:string;retailCents?:number;variantId?:number
+    };
+    setReleaseResult(data);
+    const good=response.ok&&[
+      "ACTIVATED_EXACT_FRONT_ONLY_REPLACEMENT",
+      "ALREADY_ACTIVE_SUPPLIER_VERIFIED"
+    ].includes(data.status??"");
+    setReleaseStatus(good?
+      "Youth Competitor Tee Black / Small registered ACTIVE. "+
+      "Checkout still independently checks live U.S. supplier "+
+      "and approved price; no owner payment or production occurred.":
+      "HOLD — "+(data.reason??data.status??"Supplier approval unavailable."));
+  }catch(e){
+    setReleaseStatus("HOLD — "+(
+      e instanceof Error?e.message:"Supplier verification unavailable."));
+  }finally{setReleaseBusy(false);}
+ }
+  async function research(){
   if(loading)return;
   setLoading(true);setCopied(false);setRows([]);
   const reports:Research[]=[];
@@ -444,9 +496,45 @@ export default function ReplacementGarmentResearch(){
     {x.reason&&<p style={{margin:"5px 0 0"}}>HOLD: {x.reason}</p>}
    </article>)}
   </div>
+  <div style={{borderTop:"1px solid #D8C6D0",
+    paddingTop:14,display:"grid",gap:10}}>
+    <strong>Release the verified front-only Youth Competitor Tee</strong>
+    <p style={{margin:0,fontSize:14}}>
+      One Sport-Tek YST350 Black / Small shirt, <strong>$27.99
+      including basic U.S. shipping</strong>. The original Gildan
+      Youth DryBlend T-Shirt remains on HOLD. This action performs
+      a fresh, exact-cost, fixed-U.S.-supplier and front-only print
+      verification and activates only the existing owner-approved
+      draft. It does not create an order, payment or manufacturing.
+    </p>
+    <button type="button"
+      disabled={releaseBusy||approving||costBusy||loading}
+      onClick={()=>void releaseYouthCompetitor()}
+      style={{padding:"11px 16px",background:"#DDEBDD",
+        border:"1px solid #A6C5AF",borderRadius:9,
+        cursor:releaseBusy?"wait":"pointer",fontWeight:700,
+        justifySelf:"start"}}>
+      {releaseBusy?"Checking exact supplier and activating...":
+        "Activate 1 Youth Competitor Tee for Sale — No Purchase"}
+    </button>
+    {releaseStatus&&<p role="status" style={{margin:0,fontWeight:700}}>
+      {releaseStatus}
+    </p>}
+    {releaseResult&&<p style={{margin:0,fontSize:13}}>
+      {releaseResult.title??"Youth Competitor Tee"} —
+      {" "}{releaseResult.status??"HOLD"}
+      {releaseResult.reason?" · "+releaseResult.reason:""}
+    </p>}
+    <p style={{margin:0,fontSize:13}}>
+      The separately priced long-sleeve replacement is still a private draft:
+      the existing live long-sleeve listing must not be overwritten or
+      duplicated under another customer-facing name. The polo and
+      three-quarter-sleeve raglan still lack approved front-only suppliers.
+    </p>
+  </div>
   <p style={{margin:0,fontSize:13}}>
-   No Printify products, customer checkout, manufacturing, payments or original
-   supplier records are changed by this research.
+   Supplier research creates no customer payment, manufacturing, Printify
+   order or changes to the original held supplier records.
   </p>
  </section>;
 }
