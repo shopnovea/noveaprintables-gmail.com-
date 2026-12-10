@@ -16,7 +16,7 @@ export default function ChristmasDeliveryNotice({compact=false}:{compact?:boolea
   if(!visible)return null;
   return (
     <aside aria-label="Christmas delivery status" role="note" style={{
-      maxWidth:compact?undefined:1080,
+      maxWidth:compact?undefined:820,
       margin:compact?"8px 0":"16px auto",
       padding:compact?"10px 12px":"14px 18px",
       background:"#FFF9ED",
@@ -32,12 +32,11 @@ export default function ChristmasDeliveryNotice({compact=false}:{compact?:boolea
         🎄 Planning a Christmas gift?
       </strong>
       {compact
-        ? <span>Made especially for you! Order as early as possible for the best chance of arrival by December 24. Christmas delivery cannot be guaranteed.</span>
+        ? <span>Made especially for you! Order as early as possible for the best chance of arrival by December 24. Timing varies by product and destination.</span>
         : <p style={{margin:"5px 0 0"}}>
             Your NOVÉA gift is made especially for you! For the best chance of receiving it
             by <strong>December 24</strong>, we recommend ordering as early as possible.
-            Production and shipping times vary by product and destination, so Christmas
-            delivery cannot be guaranteed.
+            Production and shipping times vary by product and destination.
           </p>}
     </aside>
   );
