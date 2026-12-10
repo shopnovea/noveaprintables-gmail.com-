@@ -39,7 +39,7 @@ const otherQuotes=[
  {title:"Tablet Folio Case",id:111492}
 ] as const;
 const apronQuotes=[
- {title:"Kitchen Apron",providerId:80,position:"front",decoration:"digital-printing",ids:[397068]},
+ {title:"Kitchen Apron",providerId:80,position:"front",decoration:"",ids:[397068]},
  {title:"Full-Length Apron",providerId:217,position:"front_dtf",decoration:"dtf",
   ids:[250676,250677,250678,250679,250680,250681,250682]},
  {title:"Waist Apron with Pockets",providerId:217,position:"front_pocket_dtf",decoration:"dtf",
@@ -127,7 +127,7 @@ export default function FullQuoteCheckoutReview(){
      const sample=ownerQuotedSamples[id];
      const valid=responseOK&&option?.status==="EXACT_COST_FOUND_PRICE_PROPOSAL_ONLY"&&
       option.printPosition===apron.position&&
-      (option.decorationMethod??"").toLowerCase()===apron.decoration&&
+      (apron.decoration===""||((option.decorationMethod??"").toLowerCase()===apron.decoration))&&
       Number.isSafeInteger(option.printWidth)&&(option.printWidth??0)>=100&&
       Number.isSafeInteger(option.printHeight)&&(option.printHeight??0)>=100&&
       cost!==null&&cost>0&&shipping!==null&&shipping>0&&
