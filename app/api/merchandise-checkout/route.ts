@@ -84,6 +84,9 @@ export async function POST(request: Request) {
       return json({ error: "Select an approved merchandise variant and approve your design." }, 400);
     const variantId = Number(match[1]);
     if (variantId === 69369) return json({error:"This one-sided ceramic oval has been retired. Please choose a current ornament."},409);
+    // Owner HOLD: Gildan 8800B youth polo variant has no verified one-chest-only shop cost.
+    // No Stripe session, payment or manufacturing for this exact supplier variant.
+    if (variantId === 120770) return json({error:"The youth polo is not approved for checkout."},409);
     const matches = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus()].filter(v => v.variantId === variantId);
     const baby=await resolveBabyKidsVariant(variantId);
     const extra = matches.length === 0 && !baby ? additionalApprovedVariant(variantId) : null;

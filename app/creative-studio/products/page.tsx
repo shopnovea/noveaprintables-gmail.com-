@@ -70,9 +70,9 @@ const reviewProducts: Product[] = [
     brand:YOUTH_COMPETITOR_CATALOG.brand,
     pendingReview:true,
   },
-  // Owner discontinued embroidery for personalized artwork. Keep the
-  // historical Gildan SF500B cost record private, not shopper-facing.
-  ...SELECTED_NEW_ARRIVALS.filter(item=>item.blueprintId!==1688).map(item => ({
+  // Owner-only: discontinued embroidery hoodie and unverified youth polo
+  // remain in supplier research, but shoppers must not see unsellable products.
+  ...SELECTED_NEW_ARRIVALS.filter(item=>item.blueprintId!==1688&&item.blueprintId!==1947).map(item => ({
   category: item.category,
   title: item.title,
   images: item.sourceImage ? [item.sourceImage] : [],

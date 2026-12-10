@@ -34,6 +34,7 @@ export async function GET(request: Request) {
   if (!rawId || !/^[1-9][0-9]{1,8}$/.test(rawId)) return unavailable();
   const variantId = Number(rawId);
   if (variantId === 69369) return unavailable(); // One-sided oval retired; no new checkout.
+  if (variantId === 120770) return unavailable(); // Youth polo held: unverified single-chest supplier cost.
   const approved = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus()];
   const matches = approved.filter(v => v.variantId === variantId);
   const baby=await resolveBabyKidsVariant(variantId);
