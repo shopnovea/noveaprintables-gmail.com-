@@ -16,6 +16,13 @@ type Research={
  status:string;error?:string;candidatesInspected?:number;
  alternatives?:Alternative[];
 };
+type CostResult={
+ slot:string;originalTitle?:string;replacementTitle:string;providerName?:string;
+ option?:string;status:string;error?:string;diagnostic?:string;
+ exactManufacturingCostCents?:number|null;usShippingCents?:number|null;
+ proposedRetailCents?:number|null;modeledContributionCents?:number|null;
+ newPrivateRecordCreated?:boolean;
+};
 const indexes=[0,2,3,4] as const;
 const usd=(n:number)=>"$"+(n/100).toFixed(2);
 
@@ -24,6 +31,10 @@ export default function ReplacementGarmentResearch(){
  const [rows,setRows]=useState<Research[]>([]);
  const [progress,setProgress]=useState("");
  const [copied,setCopied]=useState(false);
+ const [costBusy,setCostBusy]=useState(false);
+ const [costResults,setCostResults]=useState<CostResult[]>([]);
+ const [costMessage,setCostMessage]=useState("");
+ const [costCopied,setCostCopied]=useState(false);
  async function research(){
   if(loading)return;
   setLoading(true);setCopied(false);setRows([]);
@@ -57,7 +68,76 @@ export default function ReplacementGarmentResearch(){
    setProgress(e instanceof Error?e.message:"Cannot research supplier replacements.");
   }finally{setLoading(false);}
  }
- function copy(){
+ async function verifyYouthCosts(){
+  if(costBusy||loading)return;
+  if(!window.confirm(
+   "Create at most TWO independent HIDDEN DO NOT PRINT Printify supplier "+
+   "cost-only records for: Youth Long Sleeve Competitor Tee and "+
+   "Youth Competitor Tee? Their old neck-print garment records are "+
+   "never edited. No products go on sale, no customer payment, "+
+   "Printify order, manufacturing or publication occurs. "+
+   "Any returned retail amount is an unapproved private proposal."
+  ))return;
+  setCostBusy(true);setCostCopied(false);setCostResults([]);
+  const reports:CostResult[]=[];
+  try{
+   const {data:{session}}=await supabase.auth.getSession();
+   if(!session?.access_token)throw Error("NOVÉA owner session required.");
+   for(const slot of ["long-sleeve","performance"] as const){
+    setCostMessage("Checking exact hidden shop manufacturing cost: "+
+      (slot==="long-sleeve"?"Youth Long Sleeve Competitor Tee":
+        "Youth Competitor Tee"));
+    try{
+     const response=await fetch("/api/admin/replacement-front-only-cost",{
+      method:"POST",cache:"no-store",
+      headers:{Authorization:"Bearer "+session.access_token,
+        "Content-Type":"application/json"},
+      body:JSON.stringify({
+       slot,confirmed:"prepare_private_front_only_replacement_quote_no_purchase"
+      })
+     });
+     const data=await response.json() as CostResult;
+     reports.push({...data,slot});
+    }catch(e){
+     reports.push({slot,replacementTitle:slot==="long-sleeve"?
+       "Youth Long Sleeve Competitor Tee":"Youth Competitor Tee",
+       status:"HOLD_PRIVATE_COST_UNAVAILABLE",
+       error:e instanceof Error?e.message:"Supplier verification unavailable."});
+    }
+    setCostResults([...reports]);
+   }
+   const verified=reports.filter(p=>p.status===
+     "EXACT_FRONT_ONLY_COST_FOUND_NOT_APPROVED").length;
+   setCostMessage("Private replacement manufacturing cost review: "+
+     verified+"/2 verified, "+(2-verified)+
+     " still HOLD. Neither replacement is for sale.");
+  }catch(e){
+   setCostMessage(e instanceof Error?e.message:
+     "Private exact-cost review unavailable.");
+  }finally{setCostBusy(false);}
+ }
+ function copyCostResults(){
+  const lines=[
+   "NOVÉA — EXACT COST OF TWO FRONT-ONLY YOUTH REPLACEMENTS (PRIVATE)",
+   costMessage,
+   ...costResults.map(x=>
+    x.replacementTitle+" | "+x.status+
+    " | manufacturing "+(x.exactManufacturingCostCents==null?
+      "NOT VERIFIED":usd(x.exactManufacturingCostCents))+
+    " | US shipping "+(x.usShippingCents==null?
+      "NOT VERIFIED":usd(x.usShippingCents))+
+    " | NOT-APPROVED retail proposal "+(x.proposedRetailCents==null?
+      "NOT VERIFIED":usd(x.proposedRetailCents))+
+    " | modeled contribution "+(x.modeledContributionCents==null?
+      "NOT VERIFIED":usd(x.modeledContributionCents))+
+    " | "+(x.error??x.diagnostic??"Supplier cost and front-only layout checked.")
+   ),
+   "No original supplier record changed; no checkout, manufacturing or payments."
+  ];
+  void navigator.clipboard.writeText(lines.join("\n"))
+   .then(()=>setCostCopied(true)).catch(()=>setCostCopied(false));
+ }
+  function copy(){
   const lines=[
    "NOVÉA — FRONT-ONLY REPLACEMENT GARMENTS (READ-ONLY / NOT FOR SALE)",
    progress,
@@ -139,6 +219,50 @@ export default function ReplacementGarmentResearch(){
    a new hidden exact-cost record, suitability review, owner-approved retail,
    and independent checkout and fulfillment checks.
   </p>}
+  <div style={{borderTop:"1px solid #D8C6D0",paddingTop:14,
+    display:"grid",gap:10}}>
+   <strong>Next: Verify exact costs for the two youth replacement styles</strong>
+   <p style={{margin:0,fontSize:14}}>
+    The Sport-Tek Youth Long Sleeve Competitor Tee and Youth Competitor Tee
+    use previously identified U.S.-address Fulfill Engine options with
+    front-only printing. NOVÉA checks the same fixed blueprints, supplier,
+    variant, print size, and live basic U.S. shipping again before creating
+    separate hidden cost-only records. Any supplier-added neck print is a HOLD.
+   </p>
+   <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+    <button type="button" disabled={costBusy||loading}
+      onClick={()=>void verifyYouthCosts()}
+      style={{padding:"11px 16px",background:"#BFD3E3",
+        border:"1px solid #B4C8D8",borderRadius:9,
+        cursor:costBusy?"wait":"pointer",fontWeight:700}}>
+     {costBusy?"Checking two fresh hidden shop costs...":
+      "Verify 2 Youth Replacement Costs — No Purchase"}
+    </button>
+    {costResults.length>0&&<button type="button" disabled={costBusy}
+      onClick={copyCostResults}
+      style={{padding:"11px 16px",background:"#FFFFFF",
+        border:"1px solid #B4C8D8",borderRadius:9,fontWeight:700}}>
+     {costCopied?"Copied!":"Copy Complete Youth Cost Results"}
+    </button>}
+   </div>
+   {costMessage&&<p role="status" style={{margin:0,fontWeight:700}}>
+     {costMessage}
+   </p>}
+   {costResults.map(x=><article key={x.slot}
+     style={{padding:12,background:"#FFFFFF",border:"1px solid #E5DCE1",
+       borderRadius:9,fontSize:13}}>
+    <strong>{x.replacementTitle} — {x.status.replaceAll("_"," ")}</strong>
+    <div>Exact manufacturing: {x.exactManufacturingCostCents==null?
+      "not verified":usd(x.exactManufacturingCostCents)}</div>
+    <div>Included U.S. basic shipping: {x.usShippingCents==null?
+      "not verified":usd(x.usShippingCents)}</div>
+    <div>Private retail proposal (NOT APPROVED): {x.proposedRetailCents==null?
+      "not verified":usd(x.proposedRetailCents)}</div>
+    <div>Modeled contribution: {x.modeledContributionCents==null?
+      "not verified":usd(x.modeledContributionCents)}</div>
+    {(x.error||x.diagnostic)&&<div>HOLD reason: {x.error??x.diagnostic}</div>}
+   </article>)}
+  </div>
   <p style={{margin:0,fontSize:13}}>
    No Printify products, customer checkout, manufacturing, payments or original
    supplier records are changed by this research.
