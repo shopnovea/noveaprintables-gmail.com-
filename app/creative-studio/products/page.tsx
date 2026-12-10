@@ -1340,7 +1340,7 @@ const publishedProducts = products
   .filter(p=>!unmatchedSupplierTitles.has(p.title))
   .concat(
     specialtyProducts.filter(p=>approvedSpecialtyTitles.has(p.title)),
-    reviewProducts.filter(p=>pricedPreviewTitles.has(p.title))
+    reviewProducts.filter(p=>pricedPreviewTitles.has(p.title)&&p.title!=="Apron (AOP)")
   )
   .filter(p=>!excludedNonUSWrapTitles.has(p.title));
 // Genuine supplier photos for discovery ONLY: no approved US supplier,
@@ -2099,6 +2099,7 @@ function SupplierStylePreviewCard({product:p}:{product:Product}){
     <h3>{customerProductName(p.title)}</h3>
     {p.brand&&<p>{p.brand}</p>}
     {colors&&<p><strong>One size · {colors.length===1?"Color":"Colors"}:</strong> {colors.join(", ")}</p>}
+    {p.title==="Apron (AOP)"&&<p>Full-coverage apron · One size</p>}
     {p.title==="Waist Apron with Pockets"&&<p>White is currently unavailable.</p>}
     <p className="novea-preview-limited">Preview only · Not yet available to order</p>
   </article>;
@@ -2533,6 +2534,7 @@ export default function KeepsakeProducts() {
   "Custom Pin Buttons",
   "Cushioned Crew Socks",
   "Poker Playing Cards",
+  "Apron (AOP)",
   "Kitchen Apron",
   "Full-Length Apron",
   "Waist Apron with Pockets",
