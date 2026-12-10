@@ -18,7 +18,7 @@ type Rates={data?:Array<{attributes?:{
  shippingType?:string;variantId?:number;country?:{code?:string};
  shippingCost?:{firstItem?:{amount?:number;currency?:string}};
 }}>} ;
-const heldIndexes=new Set([0,2,3,4]);
+const heldIndexes=new Set([0,3,4]);
 // Public Printify STARTING prices (Dec 2026) are for ranking only, NEVER
 // exact supplier manufacturing quotes, retail, or checkout approvals.
 // Gildan/Port & Company everyday tees are inexpensive but are NOT
@@ -189,7 +189,7 @@ export async function GET(request:Request){
  const params=new URL(request.url).searchParams;
  const budgetMode=params.get("budget")==="1";
  const value=params.get("index")??"";
- if(!/^(0|2|3|4)$/.test(value))return NextResponse.json(
+ if(!/^(0|3|4)$/.test(value))return NextResponse.json(
    {error:"Select one of the four held garments."},{status:400,headers});
  const index=Number(value),item=PENDING_MERCH_PRICE_REVIEW[index];
  if(!heldIndexes.has(index)||!item)return NextResponse.json(
