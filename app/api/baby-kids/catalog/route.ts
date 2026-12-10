@@ -41,6 +41,9 @@ export async function GET(request:Request){
   // print placement, US shipping and margin before it can take payment.
   const output=variants.flatMap(variant=>{
    if(variant.is_available===false||!Number.isSafeInteger(variant.id))return [];
+   // Black/S is a separately owner-priced replacement and must not
+   // appear as an option inside the original $30.99 Atomic Blue listing.
+   if(variant.id===87633)return [];
    const area=positions.flatMap(pos=>
      (variant.placeholders??[]).filter(p=>p.position===pos&&
        ["dtg","dtf"].includes(p.decoration_method??"")&&
