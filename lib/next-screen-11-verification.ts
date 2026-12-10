@@ -11,7 +11,9 @@ type Variant={id:number;is_available?:boolean;placeholders?:Array<{
 type Variants=Variant[]|{variants?:Variant[]};
 type Template={id?:string;title?:string;visible?:boolean;blueprint_id?:number;
  print_provider_id?:number;variants?:Array<{id:number;cost?:number;
- is_enabled?:boolean;is_available?:boolean}>};
+ is_enabled?:boolean;is_available?:boolean}>;
+ print_areas?:Array<{variant_ids?:number[];placeholders?:Array<{
+ position?:string;decoration_method?:string;images?:Array<{id?:string}>}>}>};
 type ShopPage={data?:Template[];last_page?:number};
 type Rates={data?:Array<{attributes?:{shippingType?:string;variantId?:number;
  country?:{code?:string};shippingCost?:{firstItem?:{amount?:number;currency?:string}}}}>} ;
@@ -58,10 +60,16 @@ export async function verifyNextScreen11Sku(sku:ApprovedMerchSku){
  const selection=offered.filter(v=>v.id===sku.variantId&&v.is_available!==false);
  if(selection.length!==1)throw new Error("Printify variant is no longer available.");
  const declared=selection[0].placeholders??[];
- if(declared.length!==places.length||
-   !places.every(pos=>declared.some(p=>p.position===pos&&
+ const isEight=NEW_EIGHT_CANDIDATES.some(c=>c.variantId===sku.variantId&&
+   c.blueprintId===sku.blueprintId&&c.providerId===sku.providerId&&
+   c.title===sku.title);
+ // The catalog sometimes exposes EXTRA printable capabilities. A hidden
+ // cost-only product must print only the selected positions. Enforce that
+ // exact saved print layout below; reject duplicate expected positions.
+ if((!isEight&&declared.length!==places.length)||
+   !places.every(pos=>declared.filter(p=>p.position===pos&&
      p.width===sku.printWidth&&p.height===sku.printHeight&&
-     p.decoration_method===sku.decorationMethod)))
+     p.decoration_method===sku.decorationMethod).length===1))
     throw new Error("Full print-area layout or decoration method changed.");
  const shipping=(rates.data??[]).filter(v=>v.attributes?.variantId===sku.variantId&&
   v.attributes?.shippingType===sku.shippingMethod&&
@@ -71,9 +79,6 @@ export async function verifyNextScreen11Sku(sku:ApprovedMerchSku){
   .filter((v):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0);
  if(!shipping.length||Math.max(...shipping)>sku.estimatedShippingCents)
   throw new Error("Current exact U.S. supplier delivery cost exceeds approval.");
- const isEight=NEW_EIGHT_CANDIDATES.some(c=>c.variantId===sku.variantId&&
-   c.blueprintId===sku.blueprintId&&c.providerId===sku.providerId&&
-   c.title===sku.title);
  const title=(isEight?EIGHT_PREFIX:PREFIX)+sku.title+" — "+
    sku.blueprintId+"-"+sku.providerId;
  let pages=0;const records:Template[]=[];
@@ -101,6 +106,32 @@ export async function verifyNextScreen11Sku(sku:ApprovedMerchSku){
  // selected variant enabled. Accept these ten specifically audited SKUs only;
  // still verify current catalog availability, location, print layout,
  // exact variant cost, US shipping, and the minimum contribution on every sale.
+ if(isEight){
+  // Only an actual saved image is a printed side. Printify may append an
+  // EMPTY "all" placeholder, but it cannot add a printed back/neck surface.
+  const current=await supplier<Template>(
+   "/v1/shops/"+shopId+"/products/"+record.id+".json",token);
+  if(current.id!==record.id||current.visible!==false||
+     current.title!==title||current.blueprint_id!==sku.blueprintId||
+     current.print_provider_id!==sku.providerId)
+   throw new Error("Unpublished exact-cost product identity changed.");
+  const groups=(current.print_areas??[]).filter(g=>
+    g.variant_ids?.includes(sku.variantId));
+  if(groups.length!==1)throw new Error("Saved supplier print group changed.");
+  const parts=groups[0].placeholders??[];
+  const printed=parts.filter(p=>p.images?.length);
+  const emptyAll=parts.filter(p=>p.position==="all"&&
+   p.decoration_method===sku.decorationMethod&&Array.isArray(p.images)&&
+   p.images.length===0);
+  if(printed.length!==places.length||emptyAll.length>1||
+     printed.length+emptyAll.length!==parts.length||
+     !places.every(pos=>printed.filter(p=>p.position===pos&&
+       p.decoration_method===sku.decorationMethod&&
+       p.images?.length===1&&!!p.images[0]?.id).length===1))
+   throw new Error("Hidden supplier template has extra or missing printed locations.");
+  if(!Array.isArray(current.variants))throw new Error("Unpublished SKU costs missing.");
+  record.variants=current.variants;
+ }
  const priceAuditedWrappingIds=new Set<number>([82083,91972,91973,91970,91971,102988,102989,102990,102991,102992]);
  const costs=record.variants.filter(v=>v.id===sku.variantId&&
   (v.is_enabled===true||(v.is_enabled===false&&priceAuditedWrappingIds.has(sku.variantId)))&&
