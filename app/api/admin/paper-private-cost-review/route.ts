@@ -138,7 +138,7 @@ async function review(index:number,allowPrepare=false){
   const artwork=await placeholder(token);
   const body={
    title:name,visible:false,blueprint_id:p.blueprintId,print_provider_id:p.providerId,
-   description:"NOVÉA INTERNAL CANDLE COST REVIEW ONLY. DO NOT PUBLISH, PRINT OR ORDER. PRICE IS A PLACEHOLDER.",
+   description:"NOVÉA INTERNAL PAPER-GOODS COST REVIEW ONLY. DO NOT PUBLISH, PRINT OR ORDER. PRICE IS A PLACEHOLDER.",
    variants:[{id:p.variantId,price:19999,is_enabled:true}],
    print_areas:[{variant_ids:[p.variantId],placeholders:[{
     position:p.printPosition,decoration_method:supplier.area.decoration_method,
@@ -224,9 +224,9 @@ export async function POST(request:Request){
  const input=await request.json().catch(()=>null);
  if(input?.confirmed!=="owner_prepare_unpublished_paper_goods_cost_only"||
     !checkedIndex(input?.index))
-  return reply({error:"Explicit owner approval and a single candle index required."},400);
+  return reply({error:"Explicit owner approval and a single paper-goods index required."},400);
  try{return reply(await review(input.index,true));}
- catch(error){return reply({index:input.index,title:candles[input.index].title,
+ catch(error){return reply({index:input.index,title:paperProducts[input.index].title,
   status:"HOLD_UNPUBLISHED_QUOTE_FAILED",
   error:error instanceof Error?error.message.slice(0,190):
    "Private quote preparation unavailable.",checkoutEnabled:false,
