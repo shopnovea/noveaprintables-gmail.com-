@@ -27,7 +27,7 @@ type Rates={data?:Array<{attributes?:{
 }}>} ;
 type ShopProduct={
  id?:string;title?:string;visible?:boolean;blueprint_id?:number;print_provider_id?:number;
- variants?:Array<{id?:number;cost?:number;is_enabled?:boolean;is_available?:boolean}>;
+ variants?:Array<{id?:number;cost?:number;price?:number;is_enabled?:boolean;is_available?:boolean}>;
  print_areas?:Array<{variant_ids?:number[];placeholders?:Array<{
    position?:string;decoration_method?:string;images?:Array<{id?:string}>
  }>}>;
@@ -685,6 +685,103 @@ async function repairPrivateNeckArtwork(input:{
 }
 
 /**
+ * Printify PUT validation requires the print_areas to cover ALL variants
+ * belonging to the saved product, including disabled colors/sizes. A
+ * four-variant-only PUT is rejected when Printify has expanded variants.
+ *
+ * Build the complete request from this exact unpublished shop product and
+ * its current fixed-provider catalog. Never reuse the original neck-print
+ * product, copy another product price, or add neck artwork. Preserve each
+ * saved variant's enabled status and private placeholder price verbatim.
+ * Return no writable request at all if any source is ambiguous.
+ */
+async function completeFreshFrontOnlyUpdate(input:{
+ full:ShopProduct;choices:CostCandidate[];imageId:string;token:string;
+}){
+ const {full,choices,imageId,token}=input;
+ if(full.visible!==false||!full.title?.startsWith(FRESH_FRONT_PREFIX)||
+   !Number.isSafeInteger(full.blueprint_id)||
+   !Number.isSafeInteger(full.print_provider_id)||
+   !Array.isArray(full.variants)||!full.variants.length||
+   full.variants.length>1800||
+   !Array.isArray(full.print_areas)||!full.print_areas.length)
+   throw Error("Fresh private product is incomplete; no update allowed.");
+ const all=full.variants;
+ const ids=new Set<number>();
+ const selected=new Set(choices.map(x=>x.variantId));
+ if(selected.size!==choices.length||!selected.size)
+   throw Error("Owner-selected private variants are ambiguous.");
+ for(const v of all){
+   if(!Number.isSafeInteger(v.id)||v.id!<=0||ids.has(v.id!)||
+     !Number.isSafeInteger(v.price)||v.price!<=0||
+     typeof v.is_enabled!=="boolean")
+     throw Error("Private product has an invalid or duplicated saved variant.");
+   ids.add(v.id!);
+   if(v.is_enabled!==selected.has(v.id!))
+     throw Error("A private variant's enabled status changed unexpectedly.");
+ }
+ if([...selected].some(id=>!ids.has(id)))
+   throw Error("A selected front-only SKU disappeared from private product.");
+ const base="/v1/catalog/blueprints/"+full.blueprint_id+
+   "/print_providers/"+full.print_provider_id+"/variants.json";
+ const raw=await printify<Variants>("https://api.printify.com"+base,token);
+ const catalog=Array.isArray(raw)?raw:raw.variants??[];
+ if(!Array.isArray(catalog)||!catalog.length)
+   throw Error("The fixed supplier variant catalog is unavailable.");
+ const lookup=new Map<number,Variant>();
+ for(const v of catalog){
+   if(Number.isSafeInteger(v.id)&&v.id!>0){
+     if(lookup.has(v.id!))throw Error("Supplier catalog contains repeated SKU IDs.");
+     lookup.set(v.id!,v);
+   }
+ }
+ const groups=new Map<string,{variant_ids:number[];
+   placeholders:Array<{position:string;decoration_method:string;
+    images:Array<{id:string;x:number;y:number;scale:number;angle:number}>}>}>();
+ for(const v of all){
+   const cat=lookup.get(v.id!);
+   const front=cat&&selectedArea(cat,true);
+   const expected=choices.find(x=>x.variantId===v.id);
+   if(!cat||!front||!front.position||!front.decoration_method||
+     !Number.isSafeInteger(front.width)||!Number.isSafeInteger(front.height)||
+     !["dtg","dtf"].includes(front.decoration_method))
+     throw Error("A saved supplier size lacks a validated FRONT print area.");
+   if(expected&&(expected.printPosition!==front.position||
+     expected.decorationMethod!==front.decoration_method||
+     expected.printWidth!==front.width||
+     expected.printHeight!==front.height))
+     throw Error("A selected SKU's front print dimensions changed.");
+   const key=front.position+"|"+front.decoration_method+"|"+
+     front.width+"x"+front.height;
+   let group=groups.get(key);
+   if(!group){
+     group={variant_ids:[],placeholders:[{
+       position:front.position,decoration_method:front.decoration_method,
+       images:[{id:imageId,x:0.5,y:0.5,scale:1,angle:0}]
+     }]};
+     groups.set(key,group);
+   }
+   group.variant_ids.push(v.id!);
+ }
+ const print_areas=[...groups.values()];
+ if(!print_areas.length||
+   print_areas.flatMap(x=>x.variant_ids).length!==all.length||
+   !print_areas.every(x=>x.placeholders.length===1&&
+     x.placeholders[0].images.length===1&&
+     x.variant_ids.every(id=>ids.has(id)))||
+   new Set(print_areas.flatMap(x=>x.variant_ids)).size!==all.length)
+   throw Error("Private front-only layout lacks complete variant coverage.");
+ return {
+   // Include all saved variant IDs and their unchanged private prices.
+   // Printify can reject a partial update if only four IDs are supplied.
+   variants:all.map(v=>({
+     id:v.id!,price:v.price!,is_enabled:v.is_enabled!
+   })),
+   print_areas
+ };
+}
+
+/**
  * New, isolated, hidden front-only shop-cost evidence. The old supplier
  * records (including their extra neck printing) are NEVER edited here.
  * One record per (garment, fixed U.S. provider); no publishing or orders.
@@ -781,18 +878,19 @@ async function prepareFreshFrontOnly(input:{
        throw Error("Supplier artwork differs from private front sample; "+
          "no supplier updates allowed.");
    }
+   const complete=await completeFreshFrontOnlyUpdate({
+     full,choices,imageId:placeholderId,token
+   });
    const response=await fetch(
      "https://api.printify.com/v1/shops/"+shopId+
      "/products/"+encodeURIComponent(target.id)+".json",{
        method:"PUT",headers:{
          Authorization:"Bearer "+token,Accept:"application/json",
          "Content-Type":"application/json",
-         "User-Agent":"NOVEA-Private-Explicit-Unprinted-Neck"
+         "User-Agent":"NOVEA-Private-Front-Only-Complete-Variants"
        },
        cache:"no-store",signal:AbortSignal.timeout(26000),
-       body:JSON.stringify({
-         print_areas:explicitFrontOnlyAreas(choices,placeholderId)
-       })
+       body:JSON.stringify(complete)
      });
    if(!response.ok){
      let detail="Supplier refused an explicitly unprinted neck.";
@@ -822,6 +920,16 @@ async function prepareFreshFrontOnly(input:{
       full.blueprint_id!==item.blueprintId||
       full.print_provider_id!==providerId)
      throw Error("Private record identity changed after front-only update.");
+   // Confirm Printify did not change ANY enabled selection or private price.
+   const before=complete.variants;
+   const after=full.variants??[];
+   if(after.length!==before.length||
+      after.some(v=>{
+       const saved=before.find(x=>x.id===v.id);
+       return !saved||v.is_enabled!==saved.is_enabled||
+         v.price!==saved.price;
+      }))
+     throw Error("Saved private variants or prices changed; quote on HOLD.");
  }
  const variants=choices.map(c=>{
    const costs=full.variants?.filter(v=>v.id===c.variantId&&
