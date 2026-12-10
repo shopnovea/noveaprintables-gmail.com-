@@ -266,12 +266,34 @@ export const EXTRA_OWNER_PREVIEWS:ReadonlyArray<ExtraOwnerPreview>=
   },
   {
     "category": "Accessories",
-    "title": "Apron (AOP)",
-    "blueprintId": 418,
+    "title": "Kitchen Apron",
+    "blueprintId": 10697,
     "brand": "Generic brand",
-    "description": "Full-coverage, all-over-print apron for cooking, crafting and gifts. Actual U.S. manufacturing option, artwork fit and final shipping-inclusive retail pending.",
+    "description": "White, one size. Clean, pocket-free adjustable bib apron with a full front printing area. Made to personalize with your artwork. Final NOVÉA pricing and checkout are still being reviewed.",
     "images": [
-      "https://images.printify.com/api/catalog/66cc254014508d07af080d62?s=520"
+      "https://images.printify.com/api/catalog/6ae203993e40a2cb27039a82?s=520"
+    ]
+  },
+  {
+    "category": "Accessories",
+    "title": "Full-Length Apron",
+    "blueprintId": 5541,
+    "brand": "Port Authority A520",
+    "description": "One size. Adjustable full-length apron with two front pockets and a pen pocket. Colors: Black, Red, Khaki, Hunter, Faded Blue, Navy, and White. Final NOVÉA pricing and checkout are still being reviewed.",
+    "images": [
+      "https://images.printify.com/api/catalog/69d7c4da9a9f4dacee048c45?s=520",
+      "https://images.printify.com/api/catalog/69d7c4da64e68b9445056881?s=520",
+      "https://images.printify.com/api/catalog/69d7c4ddfc1aa3578f0cece4?s=520"
+    ]
+  },
+  {
+    "category": "Accessories",
+    "title": "Waist Apron with Pockets",
+    "blueprintId": 7390,
+    "brand": "Q-Tees Q2115",
+    "description": "One size, waist-length apron with three-section front pockets. Available colors: Black, Red, Natural, Royal, Navy. White was listed out of stock and is not offered. Final NOVÉA pricing and checkout are still being reviewed.",
+    "images": [
+      "https://images.printify.com/api/catalog/6a06d1c968f422447503e455?s=520"
     ]
   },
   {

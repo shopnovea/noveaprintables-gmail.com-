@@ -35,7 +35,7 @@ async function fromPrintify<T>(path:string,token:string):Promise<T>{
 }
 export async function GET(request:Request){
  const value=new URL(request.url).searchParams.get("index")??"";
- if(!/^[0-7]$/.test(value))return json({error:"One of eight indexes required (0–7)."},400);
+ if(!/^[0-9]$/.test(value))return json({error:"One of ten indexes required (0–9)."},400);
  const index=Number(value),item=fixed[index];
  try{
   const {token}=getPrintifyConfig();
@@ -62,7 +62,9 @@ export async function GET(request:Request){
       (a.width??0)>=100&&(a.height??0)>=100);
     const valid=arr.filter(v=>Number.isSafeInteger(v.id)&&
       typeof v.title==="string"&&v.title.trim()&&
-      v.is_available!==false&&printableAreas(v).length>0);
+      v.is_available!==false&&printableAreas(v).length>0&&
+      (item.title!=="Kitchen Apron"||/\\bwhite\\b/i.test(v.title)||arr.length===1)&&
+      (item.title!=="Waist Apron with Pockets"||!/\\bwhite\\b/i.test(v.title)));
     const methodsFound=new Set((methods.data??[]).map(x=>x.attributes?.name));
     const rates=new Map<number,{method:"economy"|"standard";cents:number}>();
     for(const method of ["economy","standard"] as const){

@@ -2072,112 +2072,35 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   </article>;
 }
 
-type PreviewProviderOption={
- variantId:number;option:string;
- areas:Array<{position:string;width:number;height:number;decorationMethod:string|null}>;
- basicUSShippingMethod:"economy"|"standard";basicUSShippingCents:number
+/** Non-orderable styles are displayed as simple previews, never as a
+ * technical supplier audit or an apparently selectable checkout SKU. */
+const apronPreviewColors:Record<string,string[]> = {
+  "Kitchen Apron":["White"],
+  "Full-Length Apron":["Black","Red","Khaki","Hunter","Faded Blue","Navy","White"],
+  "Waist Apron with Pockets":["Black","Red","Natural","Royal","Navy"],
 };
-type PreviewProvider={
- providerId?:number;name:string;status:string;variants?:PreviewProviderOption[]
-};
-type NewEightCatalogReview={
- title:string;providerCandidates:number;providers?:PreviewProvider[];status:string;
-};
-const requestedEightTitles=[
- "Sublimation Socks","Classic Dad Cap","Accessory Pouch w T-bottom",
- "Custom Pin Buttons","Cushioned Crew Socks","Poker Playing Cards",
- "Apron (AOP)","Tablet Folio Case"
-] as const;
-function comparePreviewOptions(a:PreviewProviderOption,b:PreviewProviderOption){
- const firstA=a.option.split(" / ")[0].trim().toUpperCase();
- const firstB=b.option.split(" / ")[0].trim().toUpperCase();
- const orderA=apparelSizeOrder.indexOf(firstA),orderB=apparelSizeOrder.indexOf(firstB);
- if(orderA>=0&&orderB>=0)return orderA-orderB;
- return a.option.localeCompare(b.option,"en-US",{numeric:true,sensitivity:"base"});
-}
-
-/** Read-only supplier previews: genuine supplier gallery and, on request,
- * actual size/model options. Never imply that an unpriced option can be bought.
- * No invented product model photo or coloring of Printify supplier imagery.
- */
 function SupplierStylePreviewCard({product:p}:{product:Product}){
   const images=usePrintifyGallery(p.title,p.images);
   const [view,setView]=useState(0);
-  const [lookup,setLookup]=useState<NewEightCatalogReview|null>(null);
-  const [lookupBusy,setLookupBusy]=useState(false);
-  const [lookupError,setLookupError]=useState("");
-  const [selectedVariant,setSelectedVariant]=useState("");
   const image=images[view]??images[0]??"";
-  const selectedEightIndex=requestedEightTitles.indexOf(p.title as typeof requestedEightTitles[number]);
-  const actualProviders=(lookup?.providers??[]).filter(provider=>
-    provider.status==="US_ADDRESS_AND_US_SHIPPING_FOUND"&&
-    (provider.variants?.length??0)>0);
-  const selected=actualProviders.flatMap(provider=>provider.variants??[])
-    .find(v=>String(v.variantId)===selectedVariant);
-  async function checkSupplierOptions(){
-    if(lookupBusy||selectedEightIndex<0)return;
-    setLookupBusy(true);setLookupError("");
-    try{
-      const response=await fetch("/api/new-eight-supplier-check?index="+selectedEightIndex,{
-        cache:"no-store"
-      });
-      const data=await response.json() as NewEightCatalogReview;
-      if(!response.ok||data.title!==p.title||!Array.isArray(data.providers))
-        throw Error("Supplier options are unavailable at the moment.");
-      setLookup(data);
-    }catch(error){
-      setLookupError(error instanceof Error?error.message:"Supplier options unavailable.");
-    }finally{setLookupBusy(false);}
-  }
+  const colors=apronPreviewColors[p.title];
   return <article className="novea-preview-card">
     <div className="novea-preview-photo">
-      {image?<img src={image} loading="lazy"
-        alt={p.title+" — Printify supplier gallery example, view "+(images.indexOf(image)+1)}/>
-        :<p>Supplier photo unavailable</p>}
+      {image?<img src={image} loading="lazy" alt={customerProductName(p.title)+" — official supplier product photo"}/>
+        :<p>Product photo temporarily unavailable</p>}
     </div>
-    {images.length>1&&<div className="novea-photo-thumbnails"
-      aria-label={"Printify product photos in original order for "+p.title}>
+    {images.length>1&&<div className="novea-photo-thumbnails" aria-label={"More official photos of "+customerProductName(p.title)}>
       {images.map((src,i)=><button type="button" key={src}
-        aria-pressed={images.indexOf(image)===i}
-        aria-label={"View supplier photo "+(i+1)}
+        aria-pressed={view===i} aria-label={"View product photo "+(i+1)}
         onClick={()=>setView(i)}>
-        <img src={src} alt={p.title+" supplier photo "+(i+1)} loading="lazy"/>
-      </button>)}
+          <img src={src} alt={"Product photo "+(i+1)} loading="lazy"/>
+        </button>)}
     </div>}
     <h3>{customerProductName(p.title)}</h3>
     {p.brand&&<p>{p.brand}</p>}
-    {selectedEightIndex>=0&&<>
-      {!lookup&&<button type="button" className="novea-preview-choices"
-        disabled={lookupBusy} onClick={()=>void checkSupplierOptions()}>
-        {lookupBusy?"Checking Printify options…":"View available supplier sizes & styles"}
-      </button>}
-      {lookupError&&<p role="status">{lookupError}</p>}
-      {lookup&&actualProviders.length>0&&<>
-        <label className="novea-preview-choices-label" htmlFor={"browse-preview-"+selectedEightIndex}>
-          Supplier size, color or model (not yet for sale)
-        </label>
-        <select id={"browse-preview-"+selectedEightIndex} value={selectedVariant}
-          onChange={event=>setSelectedVariant(event.target.value)}
-          className="novea-preview-select">
-          <option value="">Choose an option</option>
-          {actualProviders.map(provider=><optgroup key={provider.providerId??provider.name}
-              label={provider.name}>
-            {[...(provider.variants??[])].sort(comparePreviewOptions).map(variant=><option
-              key={provider.name+"-"+variant.variantId} value={variant.variantId}>
-              {variant.option}
-            </option>)}
-          </optgroup>)}
-        </select>
-        {selected&&<p className="novea-preview-option-note">
-          {selected.option}. The photo above is the supplier&apos;s gallery example,
-          not a verified photo of this exact option. Availability and final price
-          remain subject to approval.
-        </p>}
-      </>}
-      {lookup&&actualProviders.length===0&&
-        <p role="status">This supplier style is still under review.</p>}
-    </>}
-    <p className="novea-preview-limited">Style preview · Not available to order</p>
+    {colors&&<p><strong>One size · {colors.length===1?"Color":"Colors"}:</strong> {colors.join(", ")}</p>}
+    {p.title==="Waist Apron with Pockets"&&<p>White is currently unavailable.</p>}
+    <p className="novea-preview-limited">Preview only · Not yet available to order</p>
   </article>;
 }
 function SpecialtyProductCard({product:p}:{product:Product}){
@@ -2610,7 +2533,9 @@ export default function KeepsakeProducts() {
   "Custom Pin Buttons",
   "Cushioned Crew Socks",
   "Poker Playing Cards",
-  "Apron (AOP)",
+  "Kitchen Apron",
+  "Full-Length Apron",
+  "Waist Apron with Pockets",
   "Tablet Folio Case"
  ]);
  // Once a newly approved SKU passes today's live checks, move the card into
@@ -2755,14 +2680,6 @@ export default function KeepsakeProducts() {
      </select>
    </label>
    <section id="product-results" className="novea-category" aria-label={category==="All"?"All personalized products":category}>
-     {categoryBrowseStyles.length>0&&
-       <section id="novea-new-eight-styles" className="novea-preview-section" aria-labelledby="novea-preview-heading">
-         <h2 id="novea-preview-heading">8 New NOVÉA Product Styles</h2>
-         <p>Explore these eight new NOVÉA product styles with genuine supplier photographs and real option choices. Exact costs, prices and print setups are still being finalized. <strong>These styles are not available to order yet.</strong></p>
-         <div className="novea-preview-grid">
-           {categoryBrowseStyles.map(p=><SupplierStylePreviewCard key={p.title} product={p}/>)}
-         </div>
-       </section>}
      <div className="novea-section-title">
        <div>
          <h2>{category==="All"?"Personalized products":category}</h2>
@@ -2883,6 +2800,14 @@ export default function KeepsakeProducts() {
          onClick={()=>navigate(category,currentPage+1)}>Next </button>
      </nav>}
 
+     {categoryBrowseStyles.length>0&&
+       <section id="novea-more-styles" className="novea-preview-section" aria-labelledby="novea-preview-heading">
+         <h2 id="novea-preview-heading">More styles to explore</h2>
+         <p>A first look at other personalized items we're preparing, including three apron styles. These product previews are not available to order yet; please shop the available products above.</p>
+         <div className="novea-preview-grid">
+           {categoryBrowseStyles.map(p=><SupplierStylePreviewCard key={p.title} product={p}/>)}
+         </div>
+       </section>}
    </section>
    <p className="novea-note">Only approved product options appear in the shop. Each order is checked again for an active U.S. supplier, exact price, eligible artwork, and included basic shipping. Product photos may not show the exact color, size or shape selected. Verified prices include <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span>. Taxes are confirmed before payment. Only supplier-verified eligible variants can be ordered.</p>
    <footer className="novea-footer">Questions? <a href="mailto:noveaprintables@gmail.com">Contact NOVÉA ODELIS</a></footer>

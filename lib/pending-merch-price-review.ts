@@ -51,7 +51,7 @@ const printedYouthHoodieCandidate:Pending={
  title:"Youth Heavy Blend Hooded Sweatshirt",category:"Baby & Kids",
  brand:"Gildan 18500B",blueprintId:314
 };
-/** Exactly the eight newly selected, not-yet-approved accessory and tablet
+/** Ten newly selected, not-yet-approved accessory, apron and tablet
  * products. They are deliberately price-review candidates, never sale SKUs. */
 export const NEW_EIGHT_PRICE_REVIEW_TITLES = [
   "Sublimation Socks",
@@ -60,14 +60,16 @@ export const NEW_EIGHT_PRICE_REVIEW_TITLES = [
   "Custom Pin Buttons",
   "Cushioned Crew Socks",
   "Poker Playing Cards",
-  "Apron (AOP)",
+  "Kitchen Apron",
+  "Full-Length Apron",
+  "Waist Apron with Pockets",
   "Tablet Folio Case"
 ] as const;
 const newEightTitles = new Set<string>(NEW_EIGHT_PRICE_REVIEW_TITLES);
 const newEight:Pending[]=EXTRA_OWNER_PREVIEWS.filter(p=>newEightTitles.has(p.title))
  .map(p=>({title:p.title,category:p.category,blueprintId:p.blueprintId,brand:p.brand}));
 if(newEight.length!==NEW_EIGHT_PRICE_REVIEW_TITLES.length)
- throw new Error("Eight selected supplier review records are incomplete.");
+ throw new Error("Selected supplier review records are incomplete.");
 export const PENDING_MERCH_PRICE_REVIEW:ReadonlyArray<Pending>=
  [...heldApparel,...photoSelections,...heldExpansion,printedYouthHoodieCandidate,...newEight].filter((row,index,all)=>
    all.findIndex(other=>other.title===row.title&&other.blueprintId===row.blueprintId)===index);
