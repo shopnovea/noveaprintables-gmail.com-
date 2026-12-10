@@ -5,6 +5,7 @@ import {NEXT_SCREEN_11_COSTS} from "./next-screen-11-costs";
 import {NEW_EIGHT_CANDIDATES} from "./new-eight-candidates";
 import {NEW_EIGHT_COSTS} from "./new-eight-costs";
 import {youthCompetitorSkus} from "./youth-competitor-sale";
+import {longSleeveReplacementSkus} from "./long-sleeve-replacement-sale";
 import {budgetGarmentSkus} from "./budget-garment-sale";
 // Private quotes are blocked until a separate, explicit server-side retail-release flag.
 const APPROVED_COST_ROWS=[...NEXT_SCREEN_11_COSTS,...NEW_EIGHT_COSTS] as const;
@@ -50,7 +51,7 @@ export function nextScreen11Skus():ApprovedMerchSku[]{
  });
  // A separately owner-approved Sport-Tek youth replacement is included
  // only with its own explicit production release, never as the old Gildan.
- return [...approved,...youthCompetitorSkus(),...budgetGarmentSkus()];
+ return [...approved,...youthCompetitorSkus(),...budgetGarmentSkus(),...longSleeveReplacementSkus()];
 }
 export function nextScreen11Sku(variantId:number):ApprovedMerchSku|null{
  const results=nextScreen11Skus().filter(x=>x.variantId===variantId);
