@@ -56,7 +56,7 @@ export async function POST(request:Request){
   return send({error:"A verified regular-cost retail price or print identity changed."},409);
  try{
   // No registration if any of the three exact quotes is no longer valid.
-  for(const {sku} of base)await verifyPaperGoodsSupplierSku(sku);
+  await Promise.all(base.map(({sku})=>verifyPaperGoodsSupplierSku(sku)));
   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:seller,error:sellerError}=await db.from("products")
    .select("seller_id").eq("id",KEEPSAKE_PRODUCTS["mouse-pad"].productId).single();
@@ -69,10 +69,10 @@ export async function POST(request:Request){
   for(const {sku,product} of base){
    const matches=existing.filter(x=>x.title===sku.title);
    if(matches.length>1||(matches.length===1&&
-     (Math.round(Number(matches[0].price)*100)!==sku.itemPriceCents||
+     (!Number.isFinite(Number(matches[0].price))||
       !["active","draft"].includes(matches[0].status)||
       matches[0].category!==product!.category)))
-    throw Error("Existing record conflicts with "+sku.title+"; nothing overwritten.");
+    throw Error("Existing product identity, category, or status conflicts for "+sku.title+"; nothing overwritten.");
   }
   const pending=base.filter(({sku})=>!existing.some(x=>x.title===sku.title));
   if(pending.length){
@@ -85,13 +85,27 @@ export async function POST(request:Request){
    if(createError||created?.length!==payload.length)
     throw Error("Store rejected active product registration.");
   }
-  const drafts=existing.filter(x=>x.status==="draft");
-  if(drafts.length){
-   const {data:changed,error:changeError}=await db.from("products")
-    .update({status:"active"}).eq("seller_id",seller.seller_id)
-    .in("id",drafts.map(x=>x.id)).eq("status","draft").select("id");
-   if(changeError||changed?.length!==drafts.length)
-    throw Error("Legacy draft activation was not confirmed.");
+  // The owner explicitly approved these three amounts. Repair older draft
+  // or active NOVÉA prices only when the exact title/category/seller match.
+  // Do not touch unrelated merchandise, checkout sessions or Printify.
+  let updatedPrices=0,activatedDrafts=0;
+  for(const {sku} of base){
+   const row=existing.find(x=>x.title===sku.title);
+   if(!row)continue;
+   const mismatched=Math.round(Number(row.price)*100)!==sku.itemPriceCents;
+   const draft=row.status==="draft";
+   if(!mismatched&&!draft)continue;
+   const {data:updated,error:updateError}=await db.from("products")
+    .update({price:sku.itemPriceCents/100,status:"active"})
+    .eq("id",row.id).eq("seller_id",seller.seller_id)
+    .eq("title",sku.title).eq("category",base.find(x=>x.sku.title===sku.title)!.product!.category)
+    .eq("status",row.status)
+    .select("id,price,status").maybeSingle();
+   if(updateError||updated?.status!=="active"||
+     Math.round(Number(updated.price)*100)!==sku.itemPriceCents)
+    throw Error("Unable to reconcile approved NOVÉA price for "+sku.title+".");
+   if(mismatched)updatedPrices++;
+   if(draft)activatedDrafts++;
   }
   const {data:final,error:finalError}=await db.from("products")
    .select("title,price,status,category").eq("seller_id",seller.seller_id)
@@ -104,10 +118,12 @@ export async function POST(request:Request){
   }))throw Error("Final registered product prices require reconciliation.");
   return send({status:"ACTIVE_CHECKOUT_GATED_BY_LIVE_SUPPLIER_CHECK",
    retailPrices:{journal:2599,notebook:2399,poster:2299},
-   registered:pending.length,activatedDrafts:drafts.length,alreadyActive:3-pending.length-drafts.length,
+   registered:pending.length,activatedDrafts,updatedPrices,
+   alreadyActive:3-pending.length-activatedDrafts,
    exactVariants:skus.map(x=>x.variantId),
    noPayments:true,noOrders:true,noManufacturing:true,noPrintifyPublication:true});
  }catch(e){
+  console.warn("NOVÉA paper activation held",{reason:e instanceof Error?e.message.slice(0,180):"Supplier validation or product record unavailable."});
   return send({status:"HOLD",error:e instanceof Error?e.message.slice(0,200):
    "Exact paper-goods supplier and store verification failed.",
    noPayments:true,noOrders:true,noManufacturing:true},409);
