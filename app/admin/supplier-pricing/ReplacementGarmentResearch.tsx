@@ -79,7 +79,50 @@ export default function ReplacementGarmentResearch(){
    setProgress(e instanceof Error?e.message:"Cannot research supplier replacements.");
   }finally{setLoading(false);}
  }
- async function approveTwoYouthDrafts(){
+ async function resolveLongSleeveOnly(){
+  if(approving||costBusy||loading)return;
+  if(!window.confirm(
+    "Resolve the existing Youth Long Sleeve Competitor Tee title conflict "+
+    "by keeping its old seller listing UNCHANGED and, only after "+
+    "fresh supplier and price verification, creating a separate "+
+    "Sport-Tek Front Print NON-SELLING DRAFT at $29.99 delivered? "+
+    "No customer checkout, payment, Printify order or production."
+  ))return;
+  setApproving(true);setDraftCopied(false);setDraftResults([]);
+  setDraftMessage("Checking the long-sleeve seller conflict and current supplier cost...");
+  try{
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session?.access_token)throw Error("Sign in as the NOVÉA owner.");
+    const response=await fetch("/api/admin/approve-youth-replacement-draft",{
+      method:"POST",cache:"no-store",
+      headers:{Authorization:"Bearer "+session.access_token,
+       "Content-Type":"application/json"},
+      body:JSON.stringify({
+       slot:"long-sleeve",
+       confirmed:"approve_current_front_only_youth_replacement_draft"
+      })
+    });
+    const result=await response.json() as DraftResult;
+    setDraftResults([result]);
+    const approved=[
+      "OWNER_APPROVED_DISTINCT_DRAFT_OLD_LISTING_PRESERVED",
+      "OWNER_APPROVED_DRAFT_CHECKOUT_BLOCKED",
+      "ALREADY_OWNER_APPROVED_DRAFT_NOT_FOR_SALE"
+    ].includes(result.status);
+    setDraftMessage(approved?
+      "Long-sleeve draft resolved. Existing seller listing preserved; "+
+      "Youth Competitor Tee remains in its previously approved draft. "+
+      "No customer checkout or manufacturing.":
+      "Long-sleeve still HOLD: "+(result.reason??result.status));
+  }catch(e){
+    const msg=e instanceof Error?e.message:"Supplier approval unavailable.";
+    setDraftResults([{slot:"long-sleeve",
+      title:"Youth Long Sleeve Competitor Tee",
+      status:"HOLD_APPROVAL_UNAVAILABLE",reason:msg}]);
+    setDraftMessage("Long-sleeve still HOLD: "+msg);
+  }finally{setApproving(false);}
+ }
+  async function approveTwoYouthDrafts(){
   if(approving||costBusy||loading)return;
   if(!window.confirm(
     "Owner approval requested for TWO DIFFERENT Sport-Tek garment styles "+
@@ -359,6 +402,14 @@ export default function ReplacementGarmentResearch(){
     under a distinct name—no existing prices or active products are changed.
    </p>
    <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+    <button type="button" disabled={approving||loading||costBusy}
+      onClick={()=>void resolveLongSleeveOnly()}
+      style={{padding:"11px 16px",background:"#BFD3E3",
+        border:"1px solid #B4C8D8",borderRadius:9,
+        cursor:approving?"wait":"pointer",fontWeight:700}}>
+     {approving?"Verifying private supplier draft...":
+       "Resolve Long-Sleeve Draft Conflict — No Purchase"}
+    </button>
     <button type="button" disabled={approving||loading||costBusy}
       onClick={()=>void approveTwoYouthDrafts()}
       style={{padding:"11px 16px",background:"#BFD3E3",
