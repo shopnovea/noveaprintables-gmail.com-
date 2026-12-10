@@ -158,6 +158,10 @@ function layout(full:Product,variantId:number,position:string,method:string,
 
 export async function POST(request:Request){
  if(!(await isOwner(request)))return json({error:"Verified NOVÉA owner sign-in required."},403);
+ // Owner retired this product. No new hidden Printify templates or quotes.
+ const retiredInput=await request.clone().json().catch(()=>null);
+ if(retiredInput?.slot==="polo-left-chest")
+   return json({error:"Youth polo removed from NOVÉA."},410);
  const input=await request.json().catch(()=>null);
  if(input?.confirmed!=="prepare_private_front_only_replacement_quote_no_purchase"||
    !Object.prototype.hasOwnProperty.call(candidates,input?.slot))
