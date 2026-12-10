@@ -25,6 +25,8 @@ type CostResult={
 };
 type DraftResult={
  slot:string;title:string;status:string;reason?:string;
+ sellerTitle?:string;
+ existingListingPreserved?:{title:string;status:string;price:number;category:string}|null;
  manufacturingCents?:number;shippingCents?:number;
  proposedRetailCents?:number;modeledContributionCents?:number;
 };
@@ -115,7 +117,9 @@ export default function ReplacementGarmentResearch(){
     }
     setDraftResults([...rows]);
    }
-   const staged=rows.filter(x=>x.status==="OWNER_APPROVED_DRAFT_CHECKOUT_BLOCKED"||
+   const staged=rows.filter(x=>
+     x.status==="OWNER_APPROVED_DRAFT_CHECKOUT_BLOCKED"||
+     x.status==="OWNER_APPROVED_DISTINCT_DRAFT_OLD_LISTING_PRESERVED"||
      x.status==="ALREADY_OWNER_APPROVED_DRAFT_NOT_FOR_SALE").length;
    setDraftMessage(staged+
      "/2 approved NOVÉA seller drafts. "+
@@ -129,8 +133,15 @@ export default function ReplacementGarmentResearch(){
     "NOVÉA — TWO FRONT-ONLY YOUTH OWNER DRAFT REGISTRATIONS",
     draftMessage,
     ...draftResults.map(x=>x.title+" | "+x.status+
+      (x.sellerTitle&&x.sellerTitle!==x.title?
+        " | NEW DISTINCT PRIVATE DRAFT: "+x.sellerTitle:"")+
       " | retail "+(x.proposedRetailCents==null?
        "UNVERIFIED":usd(x.proposedRetailCents))+
+      (x.existingListingPreserved?
+        " | PRESERVED EXISTING SELLER LISTING: "+
+        x.existingListingPreserved.title+" / "+
+        x.existingListingPreserved.status+" / $"+
+        Number(x.existingListingPreserved.price).toFixed(2):"")+
       " | "+(x.reason??"Owner-staged draft; public checkout blocked.")),
     "No original garment supplier, public checkout, orders or payments changed."
    ];
@@ -343,6 +354,9 @@ export default function ReplacementGarmentResearch(){
     garments, not the original shirt designs. This action checks current
     manufacturing costs, front printing and shipping again; only approved
     matches are saved as <strong>non-selling draft</strong> listings.
+    If a long-sleeve listing already exists at a different price or status,
+    it is preserved and the Sport-Tek front-print replacement is staged
+    under a distinct name—no existing prices or active products are changed.
    </p>
    <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
     <button type="button" disabled={approving||loading||costBusy}
@@ -367,6 +381,15 @@ export default function ReplacementGarmentResearch(){
      style={{padding:12,background:"#FFFFFF",border:"1px solid #E5DCE1",
        borderRadius:9,fontSize:13}}>
     <strong>{x.title}</strong> — {x.status.replaceAll("_"," ")}
+    {x.sellerTitle&&x.sellerTitle!==x.title&&
+     <p style={{margin:"5px 0 0"}}>
+      New separate non-selling draft: <strong>{x.sellerTitle}</strong>
+     </p>}
+    {x.existingListingPreserved&&<p style={{margin:"5px 0 0"}}>
+      Existing listing preserved unchanged: {x.existingListingPreserved.title}
+      {" "}({x.existingListingPreserved.status},
+      {" $"}{Number(x.existingListingPreserved.price).toFixed(2)}).
+     </p>}
     {x.reason&&<p style={{margin:"5px 0 0"}}>HOLD: {x.reason}</p>}
    </article>)}
   </div>
