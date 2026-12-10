@@ -504,17 +504,12 @@ export default function UniversalPage() {
     window.history.replaceState(null,"",url.toString());
     setVariant(id);
   }
-  const category=editorCategory(product.name);
-  const choices=editorCategoryOrder.filter(c=>availableProducts.some(p=>editorCategory(p.name)===c));
-  const styles=Array.from(new Set(availableProducts.filter(p=>editorCategory(p.name)===category).map(p=>p.name)))
-    .sort((a,b)=>editorOptionCollator.compare(customerProductName(a),customerProductName(b)));
+  // Product choice belongs in the storefront, NOT inside the editor.
+  // Only matching options for the product opened by the shopper may change.
   const options=shopEditorOptions((product.name==="Ceramic Ornament, 1-Pack" &&
       product.option.startsWith("Circle /")?
       catalog.filter(p=>p.name===product.name):
       availableProducts.filter(p=>p.name===product.name)).sort(sortEditorVariants),product.id);
-  function firstOption(style:string){
-    return availableProducts.filter(p=>p.name===style).sort(sortEditorVariants)[0];
-  }
   const supplierPhoto=photoForSelectedProduct(product.name,product.option,gallery,
     options.map(p=>p.option),product.referenceImage || shirtPhotos[product.name] || "");
   const selectedGalleryPhoto=galleryIndex!==null?gallery[galleryIndex]??null:null;
@@ -537,8 +532,13 @@ export default function UniversalPage() {
     <section aria-label="Selected product" style={{background:"#fcf5eb",padding:"20px 18px",color:"#393531"}}>
       <div style={{maxWidth:980,margin:"0 auto"}}>
         <Link href="/creative-studio/products" style={{color:"#652c46",fontSize:14}}>Products · Browse other styles</Link>
-        <h2 style={{fontFamily:"Georgia, serif",color:"#652c46",margin:"13px 0 7px",fontSize:27}}>Your selected product</h2>
-        <p style={{margin:"0 0 18px",fontSize:14,color:"#604f55"}}>Choose a category, product and option. The selection below updates before you personalize it.</p>
+        <h2 style={{fontFamily:"Georgia, serif",color:"#652c46",margin:"13px 0 7px",fontSize:27}}>
+          Personalize {customerProductName(product.name)}
+        </h2>
+        <p style={{margin:"0 0 18px",fontSize:14,color:"#604f55"}}>
+          You're customizing the product you chose in the shop. You can adjust
+          its available size, color or shape without changing to another product.
+        </p>
         <a href="#novea-edit-workspace" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"13px 20px",margin:"0 0 20px",borderRadius:12,background:"#652c46",color:"#ffffff",fontSize:16,fontWeight:700,textDecoration:"none",boxShadow:"0 3px 8px rgba(101,44,70,.15)",minHeight:48}}>
            Scroll Down to Personalize Your Product
         </a>
@@ -605,36 +605,48 @@ export default function UniversalPage() {
             </p>
           </div>
           <div style={{background:"white",border:"1px solid #eadbd0",borderRadius:14,padding:18,display:"grid",gap:15}}>
-            <label style={{fontWeight:700,fontSize:14,color:"#492d35"}}>1. Product category
-              <select value={category} onChange={e=>{
-                const first=availableProducts.filter(p=>editorCategory(p.name)===e.target.value)
-                  .sort((a,b)=>editorOptionCollator.compare(a.name,b.name)||sortEditorVariants(a,b))[0];
-                if(first)chooseProduct(first.id);
-              }} style={{display:"block",width:"100%",marginTop:7,fontSize:16,padding:12,border:"1px solid #cfc5b9",borderRadius:9,background:"white",color:"#333"}}>
-                {choices.map(c=><option value={c} key={c}>{c}</option>)}
-              </select>
-            </label>
-            <label style={{fontWeight:700,fontSize:14,color:"#492d35"}}>2. Choose a product
-              <select value={product.name} onChange={e=>{const first=firstOption(e.target.value);if(first)chooseProduct(first.id);}}
-                style={{display:"block",width:"100%",marginTop:7,fontSize:16,padding:12,border:"1px solid #cfc5b9",borderRadius:9,background:"white",color:"#333"}}>
-                {styles.map(name=><option value={name} key={name}>{customerProductName(name)}</option>)}
-              </select>
-            </label>
-            {product.name==="Puzzle"
-              ?<div style={{display:"grid",gap:8}}>
-                 <strong style={{fontSize:14,color:"#492d35"}}>3. Puzzle size and orientation</strong>
-                 <PuzzleVariantControls variants={options} selected={product} onChange={chooseProduct}/>
-               </div>
-              :isBabyGarment
-              ?<BabyKidsVariantPickers variants={options} selected={product}
-                onChange={chooseProduct}/>
-              :<label style={{fontWeight:700,fontSize:14,color:"#492d35"}}>3. Size, color or style
-                <select value={product.id} onChange={e=>chooseProduct(e.target.value)}
-                  style={{display:"block",width:"100%",marginTop:7,fontSize:16,padding:12,border:"1px solid #cfc5b9",borderRadius:9,background:"white",color:"#333"}}>
-                  {options.map(p=><option value={p.id} key={p.id}>{p.option}</option>)}
-                </select>
-              </label>}
-            <p style={{fontSize:13,lineHeight:1.5,color:"#604f55",margin:0}}>You can also change the color, size or shape beside your finished preview. Your artwork stays in the editor; review it and reconfirm before checkout.</p>
+            <div>
+              <strong style={{fontSize:16,color:"#652c46"}}>
+                {customerProductName(product.name)}
+              </strong>
+              <p style={{fontSize:13,color:"#604f55",margin:"6px 0 0"}}>
+                Selected from the shop. To customize a different product,
+                use the <Link href="/creative-studio/products"
+                  style={{color:"#652c46",fontWeight:700}}>product gallery</Link>.
+              </p>
+            </div>
+            {options.length>1
+              ?product.name==="Puzzle"
+                ?<div style={{display:"grid",gap:8}}>
+                   <strong style={{fontSize:14,color:"#492d35"}}>
+                     Puzzle size and orientation
+                   </strong>
+                   <PuzzleVariantControls variants={options}
+                     selected={product} onChange={chooseProduct}/>
+                 </div>
+                :isBabyGarment
+                  ?<BabyKidsVariantPickers variants={options}
+                    selected={product} onChange={chooseProduct}/>
+                  :<label style={{fontWeight:700,fontSize:14,color:"#492d35"}}>
+                    {customerProductName(product.name)} — available options
+                    <select value={product.id}
+                      onChange={e=>chooseProduct(e.target.value)}
+                      style={{display:"block",width:"100%",marginTop:7,fontSize:16,
+                        padding:12,border:"1px solid #cfc5b9",borderRadius:9,
+                        background:"white",color:"#333"}}>
+                      {options.map(p=><option value={p.id} key={p.id}>
+                        {p.option}
+                      </option>)}
+                    </select>
+                  </label>
+              :<p style={{fontSize:14,margin:0,color:"#604f55"}}>
+                <strong>Available option:</strong> {product.option}
+              </p>}
+            <p style={{fontSize:13,lineHeight:1.5,color:"#604f55",margin:0}}>
+              Only options for this product are shown. Your artwork stays in
+              the editor when you switch its size, color or shape; check the
+              preview and confirm again before checkout.
+            </p>
           </div>
         </div>
       </div>
@@ -778,16 +790,13 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
   const included = newSpecialtyIds.has(product.id) ? "One personalized product" : product.id === "71923" ? "One mouse pad" : /puzzle/i.test(product.name) ? `One puzzle (${product.option.split(" ")[0]} pieces)` : /set of 4|corkwood coaster set/i.test(product.name) ? "4 coasters" : quantityMatch ? `${quantityMatch[1]} item(s)` : "Quantity to be confirmed before purchase";
   const displayName = product.name === "Kiss-Cut Stickers" ? "Personalized Stickers" : customerProductName(product.name);
   const defaultTitle="My "+customerProductName(product.name);
-  // Offer a full selection again at the finished-product step, not just at the beginning.
+  // Only the currently selected product's own approved variants appear in
+  // the finished-product review. Switching product/category requires returning
+  // to the shop and starting a new product-specific editor session.
   const selectableProducts = availableProducts.some(item => item.id === product.id)
     ? availableProducts : [...availableProducts,product];
-  const finalCategory = editorCategory(product.name);
-  const finalCategories = editorCategoryOrder.filter(category =>
-    selectableProducts.some(item => editorCategory(item.name) === category));
-  const finalStyles = Array.from(new Set(selectableProducts
-    .filter(item => editorCategory(item.name) === finalCategory).map(item => item.name)))
-    .sort((a,b) => editorOptionCollator.compare(customerProductName(a),customerProductName(b)));
-  const finalOptions = shopEditorOptions(selectableProducts.filter(item => item.name === product.name).sort(sortEditorVariants),product.id);
+  const finalOptions = shopEditorOptions(selectableProducts
+    .filter(item => item.name === product.name).sort(sortEditorVariants),product.id);
   const currentShirtParts = product.option.split(" / ");
   const hasShirtOptions = /crew neck|v-neck/i.test(product.name) && currentShirtParts.length === 2 &&
     finalOptions.some(item => item.option.includes(" / "));
@@ -2486,27 +2495,21 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
           <section className="approval-panel">
             <h2>Your Finished Product</h2>
             <div style={{border:"1px solid #eadbd0",borderRadius:12,padding:"16px",margin:"14px 0 20px",background:"#fffdf9"}}>
-              <h3 style={{margin:"0 0 8px",color:"#652c46"}}>Change Color, Shape or Product</h3>
-              <p className="note" style={{margin:"0 0 14px"}}>Try other options with the same artwork. Your design stays here, but please review its placement and confirm again before ordering.</p>
+              <h3 style={{margin:"0 0 8px",color:"#652c46"}}>
+                Review {customerProductName(product.name)} Options
+              </h3>
+              <p className="note" style={{margin:"0 0 14px"}}>
+                Change the available size, color or shape of this product only.
+                Your artwork remains editable; review its placement and confirm
+                again before ordering.
+              </p>
               <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(175px,1fr))",gap:12}}>
-                <label style={{display:"grid",gap:6,fontWeight:700}}>Category
-                  <select value={finalCategory} onChange={e=>{
-                    const next=selectableProducts.filter(item => editorCategory(item.name) === e.target.value)
-                      .sort((a,b)=>editorOptionCollator.compare(a.name,b.name)||sortEditorVariants(a,b))[0];
-                    if(next)onSelectProduct(next.id);
-                  }} style={{width:"100%",padding:10,border:"1px solid #ccbcb0",borderRadius:8,background:"white"}}>
-                    {finalCategories.map(category=><option key={category} value={category}>{category}</option>)}
-                  </select>
-                </label>
-                <label style={{display:"grid",gap:6,fontWeight:700}}>Product
-                  <select value={product.name} onChange={e=>{
-                    const next=selectableProducts.filter(item=>item.name===e.target.value).sort(sortEditorVariants)[0];
-                    if(next)onSelectProduct(next.id);
-                  }} style={{width:"100%",padding:10,border:"1px solid #ccbcb0",borderRadius:8,background:"white"}}>
-                    {finalStyles.map(name=><option key={name} value={name}>{customerProductName(name)}</option>)}
-                  </select>
-                </label>
-                {product.name==="Puzzle"
+                {finalOptions.length===1
+                  ?<p style={{margin:0,fontSize:14}}>
+                    <strong>Selected option:</strong> {product.option}
+                  </p>
+                  :null}
+                {finalOptions.length>1&&(product.name==="Puzzle"
                   ?<div style={{gridColumn:"1 / -1"}}>
                      <PuzzleVariantControls variants={finalOptions}
                        selected={product} onChange={onSelectProduct}/>
@@ -2537,7 +2540,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
                     style={{width:"100%",padding:10,border:"1px solid #ccbcb0",borderRadius:8,background:"white"}}>
                     {finalOptions.map(item=><option key={item.id} value={item.id}>{item.option}</option>)}
                   </select>
-                </label>}
+                </label>)}
               </div>
               <p aria-live="polite" style={{fontSize:14,margin:"12px 0 0",color:"#652c46"}}>
                 Selected: {customerProductName(product.name)} — {product.option}
@@ -2546,10 +2549,10 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
             </div>
             <h3>Product &amp; Artwork Preview</h3>
             <p className="note" style={{margin:"8px 0"}}>
-              Changing the color, shape or product updates the genuine supplier
-              photo below. Your printable artwork is shown separately at its
-              actual proportions, without an invented product outline or
-              misleading mockup placement.
+              Changing this product's size, color or shape updates the
+              supplier photo below. Your printable artwork is shown separately
+              at its actual proportions, without an invented product outline
+              or misleading mockup placement.
             </p>
             <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(215px,1fr))",
               gap:16,alignItems:"start",margin:"16px 0 20px"}}>
