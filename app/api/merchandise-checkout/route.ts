@@ -18,6 +18,7 @@ import {verifyPhoneCaseSku} from "../../../lib/phone-case-verification";
 import { getFulfillmentMode, getKeepsakeMode, getKeepsakeStripeKey } from "../../../lib/keepsake-config";
 import { includedUSShippingTiers } from "../../../lib/merch-shipping-included";
 import { roundMerchTotalTo99 } from "../../../lib/merch-pricing";
+import { customerProductName } from "../../../lib/customer-product-name";
 import {specialtySaleSku,specialtySaleSkus} from "../../../lib/specialty-sale";
 import {requireUSPrintifyProvider} from "../../../lib/us-supplier-only";
 import {resolveBabyKidsVariant} from "../../../lib/baby-kids-variant-resolver";
@@ -205,7 +206,7 @@ export async function POST(request: Request) {
       mode: "payment", payment_method_types: ["card"],
       customer_email: user.email, client_reference_id: user.id,
       line_items: [{ price_data: { currency: "usd", product_data: {
-        name: "NOVÉA Personalized " + sku.title + " — " + sku.option,
+        name: "NOVÉA Personalized " + customerProductName(sku.title) + " — " + sku.option,
         description: "Personalized merchandise, one item. Basic US shipping included." }, unit_amount: displayPrice }, quantity: 1 }],
       phone_number_collection: { enabled: true },
       shipping_address_collection: { allowed_countries: ["US"] },
