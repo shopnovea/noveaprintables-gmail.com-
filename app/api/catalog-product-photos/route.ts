@@ -1,5 +1,5 @@
 import {NextResponse} from "next/server";
-import {SELECTED_NEW_ARRIVALS} from "../../../lib/selected-new-arrivals";
+import {VISIBLE_SELECTED_NEW_ARRIVALS} from "../../../lib/selected-new-arrivals";
 import {PRODUCT_EXPANSION_PREVIEWS} from "../../../lib/product-expansion-previews";
 import {EXTRA_OWNER_PREVIEWS} from "../../../lib/extra-owner-product-previews";
 import {SPECIALTY_CATALOG} from "../../../lib/specialty-catalog";
@@ -17,7 +17,7 @@ export const dynamic="force-dynamic";
 // All source records are NOVÉA's selected products. The mapping is not a
 // checkout allowlist and exposes no hidden Printify shop/product information.
 const approvedSources=[
-  ...SELECTED_NEW_ARRIVALS,
+  ...VISIBLE_SELECTED_NEW_ARRIVALS,
   ...PRODUCT_EXPANSION_PREVIEWS,
   ...EXTRA_OWNER_PREVIEWS,
   ...SPECIALTY_CATALOG,
