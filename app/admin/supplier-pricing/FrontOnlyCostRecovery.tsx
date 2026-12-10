@@ -231,8 +231,13 @@ export default function FrontOnlyCostRecovery(){
                " ("+(p.options?.length??0)+" front-print options; "+
                (p.options?.[0]?.shippingMethod??"US shipping")+" "+
                usd(p.options?.[0]?.usShippingCents)+")").join(" · "):
-             "No independently verified alternate supplier: "+(
-               row.error??row.status.replaceAll("_"," "))}</div>
+             "No verified U.S. front-only supplier for this exact garment: "+(
+               (row.providersReviewed??[])
+                 .filter(p=>p.status==="HOLD_NECK_PRINT_CAPABLE_SUPPLIER")
+                 .map(p=>(p.providerName??"Supplier "+p.providerId)+
+                   " adds/permits neck printing")
+                 .slice(0,3).join("; ")||
+               row.error||row.status.replaceAll("_"," "))}</div>
        </div>;
      })}
    </div>
