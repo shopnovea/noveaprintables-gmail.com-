@@ -18,6 +18,7 @@ import { NEXT_SCREEN_11_CANDIDATES,NEXT_SCREEN_11_BASE_CANDIDATES } from "../../
 import { FINAL_SIX_OPTIONS } from "../../../lib/final-six-options";
 import { PHONE_CASE_OPTIONS } from "../../../lib/phone-case-options";
 import {BABY_KIDS_SALE_OPTIONS} from "../../../lib/baby-kids-sale-options";
+import {YOUTH_COMPETITOR_CATALOG} from "../../../lib/youth-competitor-catalog";
 import {parseBabyKidsSizeColor,compareBabyKidsSizes} from "../../../lib/baby-kids-option-label";
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
@@ -32,6 +33,21 @@ const specialtyProducts: Product[] = [...SPECIALTY_CATALOG];
 // Newly owner-selected styles are visible for browsing only. No approved exact
 // Printify variants, USA origin checks or retail prices exist for these yet.
 const reviewProducts: Product[] = [
+  // A separately fixed and owner-priced U.S. front-only Sport-Tek replacement.
+  // Remains visibly unorderable unless active seller and current exact
+  // Printify manufacturing/shipping/print checks pass on the server.
+  {
+    category:YOUTH_COMPETITOR_CATALOG.category,
+    title:YOUTH_COMPETITOR_CATALOG.title,
+    images:[YOUTH_COMPETITOR_CATALOG.sourceImage],
+    description:"Moisture-wicking 100% polyester Sport-Tek youth tee. "+
+      "The approved replacement option is Black / Small. "+
+      "Free basic U.S. shipping is included when live checkout is available.",
+    options:[YOUTH_COMPETITOR_CATALOG.option],
+    blueprintId:YOUTH_COMPETITOR_CATALOG.blueprintId,
+    brand:YOUTH_COMPETITOR_CATALOG.brand,
+    pendingReview:true,
+  },
   // Owner discontinued embroidery for personalized artwork. Keep the
   // historical Gildan SF500B cost record private, not shopper-facing.
   ...SELECTED_NEW_ARRIVALS.filter(item=>item.blueprintId!==1688).map(item => ({
@@ -1324,6 +1340,7 @@ const pricedPreviewTitles=new Set<string>([
   ...FINAL_SIX_OPTIONS.map(v=>v.title),
   ...PHONE_CASE_OPTIONS.map(v=>v.title),
   ...BABY_KIDS_SALE_OPTIONS.map(v=>v.title),
+  YOUTH_COMPETITOR_CATALOG.title,
 ]);
 const approvedSpecialtyTitles=new Set<string>(SPECIALTY_SALE_OPTIONS.map(v=>v.title));
 // Only U.S.-address wrapping-paper suppliers belong in the storefront.
@@ -1866,7 +1883,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   },[babyStyle?.style,p.title]);
   // All already-approved options are selectable. The previous three-option
   // cap hid real supplier sizes and device variations without justification.
-  const baseChoices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS]
+  const baseChoices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS,YOUTH_COMPETITOR_CATALOG]
     .filter(v=>v.title===p.title);
   const choices=[...baseChoices,...babyOptions.filter(v=>
     !baseChoices.some(x=>x.variantId===v.variantId)).map(v=>({...v,title:p.title}))];
@@ -1945,7 +1962,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   },[selected]);
   return <article className="novea-specialty-card novea-equal-card">
     <div className="novea-specialty-image" style={{position:"relative"}}>
-      {babyStyle
+      {babyStyle||p.title===YOUTH_COMPETITOR_CATALOG.title
         ?<PrintifyShirtPreview name={p.title} option={selectedOption}
           variantId={selected} fallbackPhoto={photo??null}
           preferCatalogPhoto={photoIndex!==null} babyKids={true}/>
@@ -2338,7 +2355,8 @@ function candidateSaleOptions(product:Product):number[]{
   if(product.title==="Personalized Mouse Pad")return [];
   const ids=product.pendingReview
     ?[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,
-       ...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS]
+       ...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS,
+       YOUTH_COMPETITOR_CATALOG]
       .filter(v=>v.title===product.title).map(v=>v.variantId)
     :product.specialty
       ?compactSpecialtyOptions(product.title,
