@@ -10,7 +10,7 @@ import {usePrintifyGallery} from "./usePrintifyGallery";
 import PuzzlePrintLayout from "./PuzzlePrintLayout";
 import AutoCloseProductDetails from "./AutoCloseProductDetails";
 import { SPECIALTY_CATALOG } from "../../../lib/specialty-catalog";
-import { SELECTED_NEW_ARRIVALS } from "../../../lib/selected-new-arrivals";
+import { VISIBLE_SELECTED_NEW_ARRIVALS } from "../../../lib/selected-new-arrivals";
 import { PRODUCT_EXPANSION_PREVIEWS } from "../../../lib/product-expansion-previews";
 import { EXTRA_OWNER_PREVIEWS } from "../../../lib/extra-owner-product-previews";
 import { EXPANSION_SELLABLE_OPTIONS } from "../../../lib/expansion-sellable-options";
@@ -72,7 +72,7 @@ const reviewProducts: Product[] = [
   },
   // Owner-only: discontinued embroidery hoodie and unverified youth polo
   // remain in supplier research, but shoppers must not see unsellable products.
-  ...SELECTED_NEW_ARRIVALS.filter(item=>item.blueprintId!==1688&&item.blueprintId!==1947).map(item => ({
+  ...VISIBLE_SELECTED_NEW_ARRIVALS.filter(item=>item.blueprintId!==1688).map(item => ({
   category: item.category,
   title: item.title,
   images: item.sourceImage ? [item.sourceImage] : [],
