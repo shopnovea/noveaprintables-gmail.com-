@@ -1820,13 +1820,40 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
       if (saved.success !== true || saved.productType !== checkoutType || typeof saved.testMode !== "boolean" || typeof saved.artworkId !== "string" || typeof saved.artworkHash !== "string" || !/^[0-9a-f]{64}$/.test(saved.artworkHash)) {
         throw new Error("Unable to verify the approved print artwork.");
       }
-      const response = await fetch(mousePadCheckout ? "/api/keepsake-checkout" : "/api/merchandise-checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: authorization },
-        body: JSON.stringify({ variantId: product.id, productType: checkoutType, quantity: 1, shippingMethod: mousePadCheckout ? "economy" : shippingPreview?.shippingMethod, artworkId: saved.artworkId, artworkHash: saved.artworkHash, designApproved: true, approvalVersion: "1", testCheckout }),
-        cache: "no-store",
+      const checkoutBody={
+        variantId:product.id,productType:checkoutType,quantity:1,
+        shippingMethod:mousePadCheckout?"economy":shippingPreview?.shippingMethod,
+        artworkId:saved.artworkId,artworkHash:saved.artworkHash,
+        designApproved:true,approvalVersion:"1",testCheckout
+      };
+      const endpoint=mousePadCheckout?"/api/keepsake-checkout":"/api/merchandise-checkout";
+      const headers={"Content-Type":"application/json",Authorization:authorization};
+      let response=await fetch(endpoint,{
+        method:"POST",headers,body:JSON.stringify(checkoutBody),cache:"no-store"
       });
-      const data = await response.json();
+      let data=await response.json();
+      if(!testCheckout&&response.status===409&&
+         data?.code==="REPEAT_PURCHASE_CONFIRMATION_REQUIRED"){
+        const proceed=window.confirm(
+          (data.sameDesign
+            ?"You already purchased this exact personalized design."
+            :"You already purchased this product option in the past seven days.")+
+          "\n\nCheck My Orders before paying again."+
+          "\n\nIf you intentionally want an additional product, your card will be "+
+          "charged again only if you complete the new Stripe checkout."+
+          "\n\nDo you want to buy ANOTHER one?"
+        );
+        if(!proceed){
+          setCheckoutError("No new payment started. Review My Orders before trying again.");
+          return;
+        }
+        response=await fetch(endpoint,{
+          method:"POST",headers,
+          body:JSON.stringify({...checkoutBody,confirmRepeatPurchase:true}),
+          cache:"no-store"
+        });
+        data=await response.json();
+      }
       if (!response.ok || data.success !== true || data.testMode !== saved.testMode || typeof data.url !== "string") {
         throw new Error(data.error || "Checkout failed.");
       }
@@ -2701,6 +2728,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
             <p className="note" role="status" style={{fontWeight:700,color:"#652C46"}}>
               {!hasArtwork ? "To order: upload or add your artwork first." : !approved ? "Next: check the design confirmation box above." : !accountEmail ? "Next: sign in using My Designs." : !mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)) ? "US shipping-inclusive pricing is being verified." : "Your design is confirmed. You can continue to secure checkout."}
             </p>
+            <p className="note"><strong>Real payment checkout:</strong> Your card is charged only if you complete Stripe payment. Already ordered this product? Review <a href="/my-orders">My Orders</a> before paying again.</p>
             <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved || (!mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)))} onClick={() => startCheckout(false)}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
             <p className="note">Download or save your design before leaving. Payment is processed by Stripe. Orders are reviewed before manufacturing.</p>
           </> : <p className="note">Design preview only. Purchasing is not enabled for this product.</p>}
