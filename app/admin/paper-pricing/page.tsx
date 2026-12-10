@@ -29,6 +29,7 @@ export default function PaperPricingReview(){
  const busy=useRef(false);
  const [progress,setProgress]=useState("");
  const [error,setError]=useState("");
+ const [activation,setActivation]=useState("");
  const getToken=useCallback(async()=>{
   const {data,error}=await supabase.auth.getSession();
   if(error||!data.session?.access_token)
@@ -83,6 +84,32 @@ export default function PaperPricingReview(){
    setError(e instanceof Error?e.message:"Private supplier audit unavailable.");
   }finally{busy.current=false;setWorking(false);}
  }
+ async function activatePaperGoods(){
+  if(busy.current)return;
+  if(!window.confirm("Register NOVÉA Hardcover Journal at $25.99, Spiral Notebook at $23.99, and Gloss Poster at $22.99 with free basic U.S. shipping?\\n\\nAll three exact U.S. supplier costs, printed artwork sizes, and an $8 modeled contribution will be rechecked. This does NOT charge cards, submit Printify orders, publish on Printify or manufacture anything."))return;
+  busy.current=true;setWorking(true);setActivation("");setError("");
+  try{
+   const token=await getToken();
+   const response=await fetch("/api/admin/activate-paper-goods",{
+    method:"POST",cache:"no-store",
+    headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+    body:JSON.stringify({confirmed:"owner_activate_three_exact_shipped_paper_goods",
+     prices:{journal:2599,notebook:2399,poster:2299}})
+   });
+   const data=await response.json().catch(()=>null) as {
+     status?:string;error?:string;registered?:number;activatedDrafts?:number;
+     alreadyActive?:number
+   }|null;
+   if(!response.ok||data?.status!=="ACTIVE_CHECKOUT_GATED_BY_LIVE_SUPPLIER_CHECK")
+    throw Error(data?.error??"Current supplier verification or store registration is unavailable.");
+   setActivation("Three paper-goods prices registered ACTIVE. "+
+     (data.registered??0)+" new, "+(data.activatedDrafts??0)+
+     " drafts activated, "+(data.alreadyActive??0)+
+     " already active. Each customer checkout remains gated by live supplier verification.");
+   setProgress("Price approval and owner registration complete.");
+  }catch(e){setError(e instanceof Error?e.message:"Paper-goods registration unavailable.");}
+  finally{busy.current=false;setWorking(false);}
+ }
  const values=Object.values(results);
  const priced=values.filter(x=>x.status==="PRICE_PROPOSAL_READY_NOT_APPROVED").length;
  return <main style={{minHeight:"100vh",background:"#FCF5EB",
@@ -117,6 +144,11 @@ export default function PaperPricingReview(){
         background:"#EADCE5",fontWeight:700,color:"#452B3A",cursor:"pointer"}}>
       Prepare missing unpublished cost quotes
     </button>
+    <button type="button" disabled={working} onClick={()=>void activatePaperGoods()}
+      style={{padding:"12px 17px",borderRadius:10,border:"1px solid #426B55",
+        background:"#D9EBDE",fontWeight:750,color:"#234833",cursor:"pointer"}}>
+      Activate approved journal, notebook &amp; poster prices
+    </button>
     <button type="button" disabled={!values.length||working}
       onClick={()=>void navigator.clipboard.writeText(JSON.stringify(
         {reviewDate:new Date().toISOString(),paperGoods:paperNames.length,
@@ -128,6 +160,7 @@ export default function PaperPricingReview(){
    </div>
    <p aria-live="polite" style={{fontWeight:650}}>{working?"Verifying: ":""}{progress}</p>
    {error&&<p role="alert" style={{color:"#9F2444",fontWeight:700}}>{error}</p>}
+   {activation&&<p role="status" style={{color:"#356B50",fontWeight:700}}>{activation}</p>}
    <p style={{margin:"8px 0 16px"}}>{values.length} of {paperNames.length}
     {" "}reviewed · {priced} with proposals · {values.length-priced} on hold or unreviewed.</p>
    <div style={{overflowX:"auto",background:"white",border:"1px solid #E7DCD5",borderRadius:12}}>
@@ -159,7 +192,7 @@ export default function PaperPricingReview(){
         </td>
         <td style={{padding:12,borderBottom:"1px solid #ECE4DD",minWidth:190}}>
          {r?.status==="PRICE_PROPOSAL_READY_NOT_APPROVED"?
-          <strong style={{color:"#477D6A"}}>Quote ready · Not selling</strong>:
+          <strong style={{color:"#477D6A"}}>Cost verified · Retail price approved · Registration required</strong>:
           <span> {r?.status??"Not checked"}</span>}
          {r?.createdPrivateTemplate&&<div style={{fontSize:12}}>Unpublished cost record prepared</div>}
          {(r?.error||r?.holdReason)&&
@@ -170,10 +203,8 @@ export default function PaperPricingReview(){
     </table>
    </div>
    <p style={{fontWeight:650,lineHeight:1.6,marginTop:18}}>
-    The <strong>suggested retail</strong> column is the only candidate for retail approval: it includes basic U.S. shipping and targets at least $8 modeled contribution at regular non-Premium cost. A lower comparison price must not be published.
-    Owner-only cost proposals are not retail authorization. No paper-goods products are
-    activated by either button. Live checkout requires a separate approved
-    SKU registration with fresh supplier, artwork, U.S. shipping and price checks.
+    <strong>Owner-approved retail prices: Hardcover Journal $25.99, Spiral Notebook $23.99, Gloss Poster $22.99.</strong> Basic U.S. shipping is included. A lower comparison price is not authorized for sale.
+    The first two buttons only review or prepare private costs. The separate owner-only activation button registers the three exact styles in NOVÉA after fresh verification. Every subsequent live checkout checks the exact U.S. supplier, current manufacture, artwork and shipping again.
    </p>
    <p style={{fontSize:13,color:"#6B6267"}}>
     Internal cost records are clearly marked unpublished and DO NOT PRINT.
