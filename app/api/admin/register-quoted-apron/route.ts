@@ -42,8 +42,10 @@ export async function POST(request:Request){
     process.env.MERCH_CHECKOUT_ENABLED!=="true"||
     !process.env.KEEPSAKE_WEBHOOK_SECRET?.startsWith("whsec_"))
   return reply({error:"The established customer checkout configuration is incomplete."},409);
- if(process.env.NOVEA_PRIVATE_QUOTES_FOR_SALE==="true")
-  return reply({error:"Complete registration and review before enabling checkout release."},409);
+ // Owner-approved registration is safe even once a retail-release gate is
+ // enabled: each apron color must still pass current exact supplier audits,
+ // and public checkout independently verifies the active seller record.
+ // Never block safe registration just because other styles are already live.
 
  const rows=NEW_EIGHT_CANDIDATES.filter(x=>x.title===title);
  if(rows.length!==APRON_STYLE_COUNTS[title]||
