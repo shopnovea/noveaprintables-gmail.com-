@@ -2,6 +2,7 @@ import { LARGE_ARTWORK_LIMIT } from "../../../lib/artwork-limits";
 
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
+import {checkRecentPaidPurchase} from "../../../lib/checkout-repeat-protection";
 import { getMousePadShippingQuote } from "../../../lib/keepsake-shipping";
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
@@ -293,6 +294,27 @@ export async function POST(request: Request) {
       );
     }
 
+    // Require an explicit second consent if this account has already paid for
+    // this exact product within the past seven days. Prevents accidental
+    // repeat checkout even when the artwork upload receives a new UUID.
+    if (!testMode) {
+      let prior;
+      try {
+        prior=await checkRecentPaidPurchase(admin,user.id,productType,verifiedArtworkHash);
+      } catch {
+        return NextResponse.json({
+          error:"We could not check your previous orders. No payment was started. Please try again."
+        },{status:503});
+      }
+      if(prior.recent && body?.confirmRepeatPurchase!==true) {
+        return NextResponse.json({
+          code:"REPEAT_PURCHASE_CONFIRMATION_REQUIRED",
+          error:"You have already purchased a mouse pad in the last seven days. Check My Orders before paying again.",
+          sameDesign:prior.sameDesign
+        },{status:409});
+      }
+    }
+
     const shippingMethod = body?.shippingMethod ?? "economy";
     if (shippingMethod !== "economy" && shippingMethod !== "standard") {
       return NextResponse.json({ error: "Unsupported shipping method." }, { status: 400 });
@@ -408,6 +430,9 @@ export async function POST(request: Request) {
 
       cancel_url:
         `${productUrl}?${checkoutParameter}=cancelled`,
+    }, {idempotencyKey:
+      (testMode?"novea-test-mouse-":"novea-live-mouse-")+
+      user.id+"-"+artworkId+"-"+shippingMethod
     });
 
     if (!session.url) {
