@@ -9,6 +9,7 @@ import {FINAL_SIX_OPTIONS} from "../../../lib/final-six-options";
 import {PHONE_CASE_OPTIONS} from "../../../lib/phone-case-options";
 import {UNPRICED_SUPPLIER_CANDIDATES} from "../../../lib/keepsake-unpriced-supplier-candidates";
 import {additionalApprovedStyles} from "../../../lib/additional-approved-merch";
+import {SIMPLE_PROFIT_MAKERS} from "../../../lib/simple-profit-makers";
 import {getPrintifyConfig} from "../../../lib/printify";
 
 export const runtime="nodejs";
@@ -27,6 +28,7 @@ const approvedSources=[
   ...PHONE_CASE_OPTIONS,
   ...UNPRICED_SUPPLIER_CANDIDATES,
   ...additionalApprovedStyles(),
+  ...SIMPLE_PROFIT_MAKERS,
   {title:"Personalized Mouse Pad",blueprintId:608},
 ];
 const blueprints=new Map<string,number>();
