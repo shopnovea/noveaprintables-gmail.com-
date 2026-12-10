@@ -1315,8 +1315,12 @@ const unmatchedSupplierTitles = new Set([
 // previews. Keep source records in reviewProducts for future owner approval.
 const pricedPreviewTitles=new Set<string>([
   ...EXPANSION_SELLABLE_OPTIONS.map(v=>v.title),
-  // Quoted-only items remain supplier previews until the owner explicitly releases retail.
-  ...NEXT_SCREEN_11_BASE_CANDIDATES.map(v=>v.title),
+  // The ten quoted styles join the orderable cards ONLY after each
+  // selected SKU passes the live /api/merch-availability guard.
+  // That guard requires an active matching NOVÉA seller registration,
+  // production retail release, current exact Printify cost, printing,
+  // and U.S. shipping. Missing/held items remain labeled previews below.
+  ...NEXT_SCREEN_11_CANDIDATES.map(v=>v.title),
   ...FINAL_SIX_OPTIONS.map(v=>v.title),
   ...PHONE_CASE_OPTIONS.map(v=>v.title),
   ...BABY_KIDS_SALE_OPTIONS.map(v=>v.title),
@@ -2558,7 +2562,8 @@ export default function KeepsakeProducts() {
  ]);
  const sevenPendingPreviews=reviewProducts.filter(p=>
    sevenPendingStyles.has(p.title)&&
-   !publishedProducts.some(x=>x.title===p.title)&&
+   (!publishedProducts.some(x=>x.title===p.title)||
+    unavailableTitles.includes(p.title))&&
    (category==="All"||storefrontCategory(p)===category));
  // The original Clothing section had only the four T-shirt base products.
  // The adult tops below have genuine supplier images but are not yet
