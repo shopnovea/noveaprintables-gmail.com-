@@ -489,29 +489,29 @@ function costPrintAreas(options:CostCandidate[],imageId:string){
  }));
 }
 /**
- * Printify Product API requires an images array for each supplied placeholder.
- * In a FRESH, hidden internal quote, list supported neck/dtf as explicitly
- * UNPRINTED rather than omitting it and letting the supplier populate it.
- * Build one group per variant to avoid sharing a neck-enabled layout with
- * another size/color that lacks that print area.
- * This is not used for customer/public products or original cost records.
+ * Printify's product update endpoint can reject a supplied placeholder
+ * whose images array is empty (HTTP 400 "field is required"). Therefore
+ * send ONLY the exact verified front artwork placeholder, never a blank
+ * neck placeholder or a transparent dummy image.
+ *
+ * Printify may still auto-add artwork when saving. Approval is decided
+ * exclusively by reading the SAVED hidden template back and requiring
+ * diagnoseLayout() to find one printed front and NO printed neck/other
+ * positions. The original neck-print records are never modified.
  */
 function explicitFrontOnlyAreas(choices:CostCandidate[],imageId:string){
  return choices.map(c=>{
    if(!Number.isSafeInteger(c.variantId)||!c.decorationMethod||
       !["dtg","dtf"].includes(c.decorationMethod)||
-      !/^[a-z_]+$/.test(c.printPosition))
+      !/^[a-z_]+$/.test(c.printPosition)||
+      !/^[A-Za-z0-9_-]{8,}$/.test(imageId))
      throw Error("Cannot build unverified private front-only print layout.");
-   const front={
-     position:c.printPosition,decoration_method:c.decorationMethod,
-     images:[{id:imageId,x:0.5,y:0.5,scale:1,angle:0}]
-   };
    return {
      variant_ids:[c.variantId],
-     placeholders:c.supportsBlankNeck
-       ?[front,{position:"neck",decoration_method:"dtf",
-          images:[] as Array<{id:string}>}]
-       :[front]
+     placeholders:[{
+       position:c.printPosition,decoration_method:c.decorationMethod,
+       images:[{id:imageId,x:0.5,y:0.5,scale:1,angle:0}]
+     }]
    };
  });
 }
@@ -750,10 +750,11 @@ async function prepareFreshFrontOnly(input:{
    .filter(v=>v.is_enabled===true).map(v=>v.id));
  if(enabled.size!==choices.length||choices.some(c=>!enabled.has(c.variantId)))
    throw Error("Supplier changed enabled private variants: no cost approved.");
- // The saved product may include a Printify-generated neck image even
- // though the creation request explicitly left that position empty.
- // One guarded update on THIS NEW private record may clear it. The earlier
- // "pending cost" records remain unchanged. Fail closed on any mismatch.
+ // The supplier may auto-populate neck artwork despite the front-only
+ // CREATE request. One guarded partial PUT on this NEW, hidden record uses
+ // only front placeholders (no images:[] / no dummy neck image). Afterward,
+ // read the record back; do not approve if any extra position still prints.
+ // Old neck-print and all public/customer products remain untouched.
  const hasExtraNeck=choices.some(c=>{
    const layout=diagnoseLayout(full,c.variantId,{
      position:c.printPosition,decoration_method:c.decorationMethod??undefined,
@@ -810,8 +811,8 @@ async function prepareFreshFrontOnly(input:{
          (typeof parsed.error==="string"?parsed.error:"")||
          detail).replace(/[\r\n]+/g," ").slice(0,200);
      }catch{/* Do not expose raw API payload. */}
-     throw Error("Printify rejected the one-time private empty-neck "+
-       "update (HTTP "+response.status+"): "+detail+
+     throw Error("Printify rejected the one-time private front-only "+
+       "layout update (HTTP "+response.status+"): "+detail+
        ". No supplier cost approved.");
    }
    full=await printify<ShopProduct>(
@@ -820,7 +821,7 @@ async function prepareFreshFrontOnly(input:{
    if(full.id!==target.id||full.title!==name||full.visible!==false||
       full.blueprint_id!==item.blueprintId||
       full.print_provider_id!==providerId)
-     throw Error("Private record identity changed after empty-neck update.");
+     throw Error("Private record identity changed after front-only update.");
  }
  const variants=choices.map(c=>{
    const costs=full.variants?.filter(v=>v.id===c.variantId&&
