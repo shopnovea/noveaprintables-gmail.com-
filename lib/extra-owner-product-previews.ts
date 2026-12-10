@@ -266,6 +266,16 @@ export const EXTRA_OWNER_PREVIEWS:ReadonlyArray<ExtraOwnerPreview>=
   },
   {
     "category": "Accessories",
+    "title": "Apron (AOP)",
+    "blueprintId": 418,
+    "brand": "Generic brand",
+    "description": "Full-coverage, all-over-print apron for cooking, crafting and gifts. One size. Shown to customers simply as Apron. Price and checkout remain subject to separate approval.",
+    "images": [
+      "https://images.printify.com/api/catalog/66cc254014508d07af080d62?s=520"
+    ]
+  },
+  {
+    "category": "Accessories",
     "title": "Kitchen Apron",
     "blueprintId": 10697,
     "brand": "Generic brand",
