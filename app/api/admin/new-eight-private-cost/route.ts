@@ -243,6 +243,7 @@ export async function POST(request:Request){
  * 96+ character Vercel production secret and restricted to these eight SKUs.
  * Never enabled without the env secret; remove after owner's activation.
  * Uses the same supplier validation and hidden DO NOT PRINT records as POST.
+ * Temporary production-only credential is injected by Vercel at deployment.
  */
 export async function GET(request:Request){
  const url=new URL(request.url);
