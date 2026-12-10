@@ -2535,7 +2535,7 @@ export default function KeepsakeProducts() {
   "Custom Pin Buttons",
   "Cushioned Crew Socks",
   "Poker Playing Cards",
-  "Apron (AOP)",
+  // Old AOP apron was explicitly replaced by the three new apron styles.
   "Kitchen Apron",
   "Full-Length Apron",
   "Waist Apron with Pockets",
