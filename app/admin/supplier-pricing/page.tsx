@@ -5,6 +5,7 @@ import Link from "next/link";
 import {supabase} from "../../../lib/supabase";
 import {PENDING_MERCH_PRICE_REVIEW,NEW_EIGHT_PRICE_REVIEW_TITLES} from "../../../lib/pending-merch-price-review";
 import PreparePrivateApparelCosts from "./PreparePrivateApparelCosts";
+import FullQuoteCheckoutReview from "./FullQuoteCheckoutReview";
 
 type Quote={
  variantId:number;option:string;printPosition:string;
@@ -181,6 +182,7 @@ export default function PendingMerchPricingReview(){
   <div style={{maxWidth:1000,margin:"auto"}}>
    <p><Link href="/admin" style={{color:"#652C46"}}>Back to NOVÉA Management</Link></p>
    <h1 style={{fontSize:28,color:"#652C46"}}>Supplier &amp; Pricing Approval Review</h1>
+   <FullQuoteCheckoutReview/>
    <section id="eight-costs" style={{background:"#fff",border:"1px solid #DDD5CC",
     borderRadius:14,padding:20,marginBottom:18,display:"grid",gap:12}}>
     <h2 style={{margin:0,fontSize:21,color:"#652C46"}}>Verify exact costs for {NEW_EIGHT_PRICE_REVIEW_TITLES.length} selected products</h2>
