@@ -32,6 +32,28 @@ const samples=[
   positions:["front_pocket_dtf"]},
  {title:"Tablet Folio Case",bp:1598,provider:23,sku:111492,
   positions:["front"]},
+ // Ten additional customer-selected apron colors. Private cost-only records;
+ // NEVER publish, charge, submit a Printify order or initiate manufacture.
+ {title:"Full-Length Apron",bp:5541,provider:217,sku:250677,
+  positions:["front_dtf"]},
+ {title:"Full-Length Apron",bp:5541,provider:217,sku:250678,
+  positions:["front_dtf"]},
+ {title:"Full-Length Apron",bp:5541,provider:217,sku:250679,
+  positions:["front_dtf"]},
+ {title:"Full-Length Apron",bp:5541,provider:217,sku:250680,
+  positions:["front_dtf"]},
+ {title:"Full-Length Apron",bp:5541,provider:217,sku:250681,
+  positions:["front_dtf"]},
+ {title:"Full-Length Apron",bp:5541,provider:217,sku:250682,
+  positions:["front_dtf"]},
+ {title:"Waist Apron with Pockets",bp:7390,provider:217,sku:316171,
+  positions:["front_pocket_dtf"]},
+ {title:"Waist Apron with Pockets",bp:7390,provider:217,sku:316173,
+  positions:["front_pocket_dtf"]},
+ {title:"Waist Apron with Pockets",bp:7390,provider:217,sku:316174,
+  positions:["front_pocket_dtf"]},
+ {title:"Waist Apron with Pockets",bp:7390,provider:217,sku:316175,
+  positions:["front_pocket_dtf"]},
 ] as const;
 type Area={position?:string;width?:number;height?:number;decoration_method?:string};
 type Variant={id?:number;title?:string;is_available?:boolean;placeholders?:Area[]};
@@ -147,8 +169,10 @@ async function prepareSingle(index:number){
   }
   if(!shipping)throw Error("No exact basic US shipping quote.");
   // Preserve legacy name so existing hidden price records remain reusable.
-  const prefix="NOVÉA PRIVATE EIGHT COST DO NOT PRINT — ";
-  const title=prefix+item.title+" — "+item.bp+"-"+item.provider;
+  const prefix=index>=10?"NOVÉA PRIVATE APRON COLOR COST DO NOT PRINT — ":
+   "NOVÉA PRIVATE EIGHT COST DO NOT PRINT — ";
+  const title=prefix+item.title+" — "+item.bp+"-"+item.provider+
+   (index>=10?" — SKU "+item.sku:"");
   const existing:ShopProduct[]=[];
   for(let page=1;page<=20;page++){
    const batch=await supplier<ShopList>(
