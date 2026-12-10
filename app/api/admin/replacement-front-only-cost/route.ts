@@ -17,7 +17,22 @@ const candidates={
    printPosition:"front",method:"dtf",width:2228,height:2733},
  "performance":{index:3,title:"Youth Competitor Tee",
    blueprintId:1142,providerId:217,variantId:87747,
-   printPosition:"front",method:"dtf",width:2228,height:2733}
+   printPosition:"front",method:"dtf",width:2228,height:2733},
+ // Budget candidates selected from the latest owner-only U.S. shipping
+ // and front-only catalog report. Public "starting at" amounts are NOT
+ // used as shop manufacturing costs or retail approvals.
+ "budget-cotton":{index:3,title:"Kids Heavy Cotton™ Tee",
+   blueprintId:157,providerId:61,variantId:38526,
+   printPosition:"front",method:"dtg",width:2228,height:2733},
+ "budget-easy-cotton":{index:3,title:"Youth Easy Cotton Tee",
+   blueprintId:3125,providerId:74,variantId:179114,
+   printPosition:"front_dtg",method:"dtg",width:3000,height:3600},
+ "budget-raglan":{index:4,title:"Unisex CVC Three-Quarter Sleeve Tee",
+   blueprintId:5949,providerId:74,variantId:261570,
+   printPosition:"front_dtg",method:"dtg",width:3528,height:4536},
+ "budget-raglan-tri-blend":{index:4,title:"Unisex Tri-Blend 3\\4 Raglan Tee",
+   blueprintId:147,providerId:29,variantId:38037,
+   printPosition:"front",method:"dtg",width:3319,height:3761}
 } as const;
 
 type Provider={id?:number;title?:string;country?:string;location?:{country?:string}};
@@ -142,9 +157,10 @@ export async function POST(request:Request){
  const slot=input.slot as keyof typeof candidates;
  const c=candidates[slot];
  const existingOriginal=PENDING_MERCH_PRICE_REVIEW[c.index];
- if(!existingOriginal||c.index===0&&
-   existingOriginal.title!=="Youth Jersey Long Sleeve Tee"||
-   c.index===3&&existingOriginal.title!=="Youth DryBlend T-Shirt")
+ if(!existingOriginal||
+   c.index===0&&existingOriginal.title!=="Youth Jersey Long Sleeve Tee"||
+   c.index===3&&existingOriginal.title!=="Youth DryBlend T-Shirt"||
+   c.index===4&&existingOriginal.title!=="Unisex Three-Quarter Sleeve Raglan Shirt")
    return json({error:"Original held garment identity changed. Recovery stopped."},409);
  try{
    const {token,shopId}=getPrintifyConfig();
@@ -190,6 +206,8 @@ export async function POST(request:Request){
    }
    if(shippingCents===null||!shippingMethod)
      throw Error("No current exact U.S. basic shipping rate for this option.");
+   // Existing hidden records from earlier garment reviews are never
+   // modified. A separate identity is used for every blueprint/provider/SKU.
    const title=PRIVATE_PREFIX+c.title+" — "+c.blueprintId+"-"+c.providerId+
      "-"+c.variantId;
    const existing=(await inventory(token,id)).filter(p=>p.title===title);
