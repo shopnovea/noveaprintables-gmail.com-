@@ -76,10 +76,10 @@ export default function CreativeStudioPage() {
               <Link className="studio-button studio-button-primary" href="/creative-studio/gallery">
                 Color a Design
               </Link>
-              <Link className="studio-button studio-button-secondary" href="/creative-studio/editor">
+              <Link className="studio-button studio-button-primary" href="/creative-studio/editor">
                 Start Creating
               </Link>
-              <Link className="studio-button studio-button-secondary" href="/creative-studio/products">
+              <Link className="studio-button studio-button-primary" href="/creative-studio/products">
                 Shop Personalized Gifts
               </Link>
             </div>
