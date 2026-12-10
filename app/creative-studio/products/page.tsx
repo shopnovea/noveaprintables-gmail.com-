@@ -2560,17 +2560,28 @@ export default function KeepsakeProducts() {
    sevenPendingStyles.has(p.title)&&
    !publishedProducts.some(x=>x.title===p.title)&&
    (category==="All"||storefrontCategory(p)===category));
+ // The original Clothing section had only the four T-shirt base products.
+ // The adult tops below have genuine supplier images but are not yet
+ // checkout-approved. Keep them discoverable, without fabricating price
+ // or allowing customers to purchase.
+ const pendingAdultClothingTitles=new Set<string>([
+   "Unisex Three-Quarter Sleeve Raglan Shirt",
+   "Women's Core Cotton Tank Top",
+   "Women's Perfect Tri Long Sleeve Hoodie"
+ ]);
  // Other pending new styles (including all three replacement aprons)
  // remain visible separately, without counting a preview twice.
  const categoryBrowseStyles=reviewProducts.filter(p=>
-   ownerRequestedPendingTitles.has(p.title)&&
+   (ownerRequestedPendingTitles.has(p.title)||
+    pendingAdultClothingTitles.has(p.title))&&
    !sevenPendingStyles.has(p.title)&&
    (!publishedProducts.some(x=>x.title===p.title)||
     unavailableTitles.includes(p.title))&&
    (category==="All"||storefrontCategory(p)===category));
  const totalCatalogStyles=catalogDisplayProducts.length+
    new Set(reviewProducts.filter(p=>
-     ownerRequestedPendingTitles.has(p.title)&&
+     (ownerRequestedPendingTitles.has(p.title)||
+      pendingAdultClothingTitles.has(p.title))&&
      !publishedProducts.some(x=>x.title===p.title))
      .map(p=>p.title)).size;
  const filteredProducts=catalogDisplayProducts
@@ -2706,7 +2717,8 @@ export default function KeepsakeProducts() {
        {organizedCategories.map(c=>{
          const orderable=catalogDisplayProducts.filter(p=>storefrontCategory(p)===c).length;
          const reviewing=new Set(reviewProducts.filter(p=>
-           ownerRequestedPendingTitles.has(p.title)&&
+           (ownerRequestedPendingTitles.has(p.title)||
+            pendingAdultClothingTitles.has(p.title))&&
            !publishedProducts.some(x=>x.title===p.title)&&
            storefrontCategory(p)===c).map(p=>p.title)).size;
          return <option value={c} key={c}>{c} ({orderable+reviewing})</option>;
@@ -2738,8 +2750,12 @@ export default function KeepsakeProducts() {
            </p>}
          {category==="Clothing"&&categoryBrowseStyles.length>0&&
            <p style={{margin:"7px 0 0",fontSize:14}}>
-             Plus {categoryBrowseStyles.length} other clothing styles
-             undergoing supplier approval, shown separately below.
+             The three other adult clothing styles appear as photo previews
+             below until exact supplier, retail and printing approval is complete.
+             <button type="button" onClick={()=>navigate("Baby & Kids",1)}
+               style={{border:0,background:"transparent",fontWeight:700,
+                 color:"#652C46",textDecoration:"underline",cursor:"pointer",
+                 padding:"0 4px"}}>See Baby & Kids clothing too</button>
            </p>}
        </div>
        {category!=="All"&&<button type="button" onClick={()=>navigate("All",1)}>View all products </button>}
@@ -2868,10 +2884,17 @@ export default function KeepsakeProducts() {
 
      {categoryBrowseStyles.length>0&&
        <section id="novea-more-styles" className="novea-preview-section" aria-labelledby="novea-preview-heading">
-         <h2 id="novea-preview-heading">More styles to explore</h2>
-         <p>Additional supplier styles, including the three updated aprons.
-            These are genuine product previews but cannot be ordered until
-            their final retail and fulfillment checks are complete.</p>
+         <h2 id="novea-preview-heading">
+           {category==="Clothing"?"Additional clothing styles":"More styles to explore"}
+         </h2>
+         <p>{category==="Clothing"
+           ?"Three genuine adult clothing styles with supplier photos. "+
+             "Pricing and supplier verification are incomplete; they cannot be "+
+             "ordered yet. Baby & Kids garments are in their own section."
+           :"Additional supplier styles, including three replacement aprons "+
+             "and adult clothing under review. Photos are from Printify; "+
+             "ordering stays disabled until retail and fulfillment checks pass."}
+         </p>
          <div className="novea-preview-grid">
            {categoryBrowseStyles.map(p=><SupplierStylePreviewCard key={p.title} product={p}/>)}
          </div>
