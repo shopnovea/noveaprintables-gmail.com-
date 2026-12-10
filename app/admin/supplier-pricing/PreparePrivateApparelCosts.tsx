@@ -3,6 +3,7 @@ import {useRef,useState} from "react";
 import {supabase} from "../../../lib/supabase";
 import {PENDING_MERCH_PRICE_REVIEW} from "../../../lib/pending-merch-price-review";
 import FrontOnlyCostRecovery from "./FrontOnlyCostRecovery";
+import ReplacementGarmentResearch from "./ReplacementGarmentResearch";
 
 type Audit={
  status:string;error?:string;providersReviewed?:Array<{
@@ -352,6 +353,7 @@ export default function PreparePrivateApparelCosts(){
      unwanted neck artwork. A current exact supplier manufacturing cost
      is required before any private price proposal can be shown.</p>
    <FrontOnlyCostRecovery/>
+   <ReplacementGarmentResearch/>
    <details style={{marginTop:16,padding:12,border:"1px solid #DDD5CC",
      borderRadius:9}}>
      <summary style={{cursor:"pointer",fontWeight:700}}>
