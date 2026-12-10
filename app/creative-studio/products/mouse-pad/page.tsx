@@ -1074,13 +1074,37 @@ export default function MousePadPage() {
       if (saved.success !== true || typeof saved.testMode !== "boolean" || typeof saved.artworkId !== "string" || typeof saved.artworkHash !== "string" || !/^[0-9a-f]{64}$/.test(saved.artworkHash)) {
         throw new Error("Unable to verify the approved print artwork.");
       }
-      const response = await fetch("/api/mouse-pad-test-checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: authorization },
-        body: JSON.stringify({ artworkId: saved.artworkId, artworkHash: saved.artworkHash, designApproved: true, approvalVersion: "1", shippingMethod }),
-        cache: "no-store",
+      const checkoutBody={
+        artworkId:saved.artworkId,artworkHash:saved.artworkHash,
+        designApproved:true,approvalVersion:"1",shippingMethod
+      };
+      const headers={ "Content-Type":"application/json", Authorization:authorization };
+      let response=await fetch("/api/mouse-pad-test-checkout",{
+        method:"POST",headers,body:JSON.stringify(checkoutBody),cache:"no-store"
       });
-      const data = await response.json();
+      let data=await response.json();
+      if(response.status===409&&data?.code==="REPEAT_PURCHASE_CONFIRMATION_REQUIRED"){
+        const proceed=window.confirm(
+          (data.sameDesign
+            ?"You already purchased this exact mouse-pad design."
+            :"You already purchased a mouse pad in the last seven days.")+
+          "\n\nPlease check My Orders before making another payment."+
+          "\n\nIf you intentionally want another mouse pad, your card will be charged "+
+          (shippingMethod==="standard"?"$16.19":"$14.99")+
+          " plus applicable tax only if you complete the new Stripe checkout."+
+          "\n\nDo you want to buy ANOTHER mouse pad?"
+        );
+        if(!proceed){
+          setCheckoutError("No new payment started. Review My Orders before trying again.");
+          return;
+        }
+        response=await fetch("/api/mouse-pad-test-checkout",{
+          method:"POST",headers,
+          body:JSON.stringify({...checkoutBody,confirmRepeatPurchase:true}),
+          cache:"no-store"
+        });
+        data=await response.json();
+      }
       if (!response.ok || data.testMode !== saved.testMode || typeof data.url !== "string") {
         throw new Error(data.error || "Checkout failed.");
       }
@@ -1868,6 +1892,7 @@ export default function MousePadPage() {
           <p className="note" role="status" style={{fontWeight:700,color:"#652C46"}}>
             {!hasArtwork ? "To order: add a picture or text first." : !approved ? "Next: check the design confirmation box above." : !accountEmail ? "Next: sign in using My Designs." : "Your design is confirmed. You can continue to secure checkout."}
           </p>
+          <p className="note"><strong>Real payment checkout:</strong> Your card is charged only if you complete payment on Stripe. Already purchased a mouse pad? Check <a href="/my-orders">My Orders</a> before paying again.</p>
           <button className="checkout" disabled={testingCheckout || importing || proofLoading || !accountReady || !accountEmail || !approved || verification?.kind === "pending" || verification?.kind === "error"} onClick={startCheckout}>
             {testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}
           </button>
