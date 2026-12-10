@@ -103,7 +103,7 @@ export default function CandlePricingReview(){
     Stripe processing of 2.9% + $0.30, and a $0.40 seasonal buffer when applicable.
     A $5.00 modeled floor is provided for comparison only and is <strong>not</strong> a selling-price recommendation.
     The recommended price targets
-    <strong> at least ${(CANDLE_PRICING_POLICY.contributionTargetCents/100).toFixed(2)} contribution</strong> per item before advertising,
+    <strong> at least {"$"+(CANDLE_PRICING_POLICY.contributionTargetCents/100).toFixed(2)} contribution</strong> per item before advertising,
     refunds, income taxes and other business expenses.
    </p>
    <div style={{display:"flex",gap:12,flexWrap:"wrap",margin:"20px 0"}}>
