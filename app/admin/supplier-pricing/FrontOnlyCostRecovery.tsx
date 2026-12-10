@@ -99,7 +99,7 @@ export default function FrontOnlyCostRecovery(){
  async function prepareClean(){
    if(working||loading||!research.length)return;
    const selected=research.map(row=>({
-     index:row.index,title:row.title,providers:eligible(row).slice(0,2)
+     index:row.index,title:row.title,providers:eligible(row).slice(0,4)
    }));
    const total=selected.reduce((n,x)=>n+x.providers.length,0);
    if(!total){
