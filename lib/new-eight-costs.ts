@@ -92,4 +92,19 @@ export const NEW_EIGHT_COSTS=[
     "shippingMethod": "standard",
     "category": "Phone Cases & Accessories"
   }
+,
+  // NEW APRONS: fixed U.S.-address suppliers; exact per-color catalog print sizes and costs
+  {"title":"Kitchen Apron","blueprintId":10697,"providerId":80,"variantId":397068,"productionCostCents":1532,"shippingCents":789,"retailCents":2999,"shippingMethod":"standard","category":"Accessories"},
+  {"title":"Full-Length Apron","blueprintId":5541,"providerId":217,"variantId":250676,"productionCostCents":1893,"shippingCents":589,"retailCents":3199,"shippingMethod":"standard","category":"Accessories"},
+  {"title":"Full-Length Apron","blueprintId":5541,"providerId":217,"variantId":250677,"productionCostCents":1893,"shippingCents":589,"retailCents":3199,"shippingMethod":"standard","category":"Accessories"},
+  {"title":"Full-Length Apron","blueprintId":5541,"providerId":217,"variantId":250678,"productionCostCents":1893,"shippingCents":589,"retailCents":3199,"shippingMethod":"standard","category":"Accessories"},
+  {"title":"Full-Length Apron","blueprintId":5541,"providerId":217,"variantId":250679,"productionCostCents":1893,"shippingCents":589,"retailCents":3199,"shippingMethod":"standard","category":"Accessories"},
+  {"title":"Full-Length Apron","blueprintId":5541,"providerId":217,"variantId":250680,"productionCostCents":1893,"shippingCents":589,"retailCents":3199,"shippingMethod":"standard","category":"Accessories"},
+  {"title":"Full-Length Apron","blueprintId":5541,"providerId":217,"variantId":250681,"productionCostCents":1893,"shippingCents":589,"retailCents":3199,"shippingMethod":"standard","category":"Accessories"},
+  {"title":"Full-Length Apron","blueprintId":5541,"providerId":217,"variantId":250682,"productionCostCents":1893,"shippingCents":589,"retailCents":3199,"shippingMethod":"standard","category":"Accessories"},
+  {"title":"Waist Apron with Pockets","blueprintId":7390,"providerId":217,"variantId":316169,"productionCostCents":1385,"shippingCents":589,"retailCents":2699,"shippingMethod":"standard","category":"Accessories"},
+  {"title":"Waist Apron with Pockets","blueprintId":7390,"providerId":217,"variantId":316171,"productionCostCents":1385,"shippingCents":589,"retailCents":2699,"shippingMethod":"standard","category":"Accessories"},
+  {"title":"Waist Apron with Pockets","blueprintId":7390,"providerId":217,"variantId":316173,"productionCostCents":1385,"shippingCents":589,"retailCents":2699,"shippingMethod":"standard","category":"Accessories"},
+  {"title":"Waist Apron with Pockets","blueprintId":7390,"providerId":217,"variantId":316174,"productionCostCents":1385,"shippingCents":589,"retailCents":2699,"shippingMethod":"standard","category":"Accessories"},
+  {"title":"Waist Apron with Pockets","blueprintId":7390,"providerId":217,"variantId":316175,"productionCostCents":1385,"shippingCents":589,"retailCents":2699,"shippingMethod":"standard","category":"Accessories"}
 ] as const;
