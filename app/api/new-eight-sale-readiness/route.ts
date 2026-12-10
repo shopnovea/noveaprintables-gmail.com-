@@ -1,5 +1,6 @@
 import "server-only";
 import {NextResponse} from "next/server";
+import {createClient} from "@supabase/supabase-js";
 import {getPrintifyConfig} from "../../../lib/printify";
 
 export const runtime="nodejs";
@@ -38,7 +39,18 @@ type Product={id?:string;visible?:boolean;blueprint_id?:number;print_provider_id
  print_areas?:Array<{variant_ids?:number[];placeholders?:Array<{
  position?:string;decoration_method?:string;images?:Array<{id?:string}>}>}>};
 type List={data?:Product[];last_page?:number};
-const headers={"Cache-Control":"public, s-maxage=300, stale-while-revalidate=1800"};
+const headers={"Cache-Control":"private, no-store"};
+async function isOwner(request:Request){
+ const token=request.headers.get("authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1];
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
+ const anon=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+ const owner=process.env.KEEPSAKE_OWNER_EMAIL?.trim().toLowerCase();
+ if(!token||!url||!anon||!owner)return false;
+ const client=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});
+ const {data:{user},error}=await client.auth.getUser(token);
+ return !error&&!!user?.email_confirmed_at&&
+  user.email?.trim().toLowerCase()===owner;
+}
 const respond=(x:object,status=200)=>NextResponse.json(x,{status,headers});
 async function read<T>(path:string,token:string):Promise<T>{
  if(!/^\/v[12]\/catalog\//.test(path)&&
@@ -76,6 +88,7 @@ function priceProposal(cost:number,shipping:number):number|null{
  return null;
 }
 export async function GET(request:Request){
+ if(!(await isOwner(request)))return respond({error:"Verified NOVÉA owner required."},403);
  const indexText=new URL(request.url).searchParams.get("index")??"";
  if(!/^[0-7]$/.test(indexText))return respond({error:"Choose one of eight fixed products."},400);
  const item=samples[Number(indexText)];
