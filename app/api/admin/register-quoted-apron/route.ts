@@ -90,12 +90,12 @@ export async function POST(request:Request){
       .eq("seller_id",mouse.seller_id).eq("status","draft")
       .select("id,status").maybeSingle();
     if(updateError||updated?.status!=="active")throw Error("Activation of existing draft could not be verified.");
-    return reply({title,status:"REGISTERED_ACTIVE_CHECKOUT_STILL_BLOCKED",
-      newRows:0,variants:rows.length,checkoutReleased:false,
+    return reply({title,status:"REGISTERED_ACTIVE_SALE_GATED",
+      newRows:0,variants:rows.length,checkoutRequiresCurrentSupplierVerification:true,
       noPayments:true,noSupplierOrders:true,noManufacturing:true});
    }
-   return reply({title,status:"ALREADY_REGISTERED_CHECKOUT_STILL_BLOCKED",
-      newRows:0,variants:rows.length,checkoutReleased:false,
+   return reply({title,status:"ALREADY_REGISTERED_SALE_GATED",
+      newRows:0,variants:rows.length,checkoutRequiresCurrentSupplierVerification:true,
       noPayments:true,noSupplierOrders:true,noManufacturing:true});
   }
   const {data:inserted,error:insertError}=await db.from("products")
@@ -103,13 +103,13 @@ export async function POST(request:Request){
       price:base/100,status:"active"}).select("id,status").maybeSingle();
   if(insertError||!inserted||inserted.status!=="active")
    throw Error("Seller registration failed; no product was authorized for checkout.");
-  return reply({title,status:"REGISTERED_ACTIVE_CHECKOUT_STILL_BLOCKED",
-   newRows:1,variants:rows.length,checkoutReleased:false,
+  return reply({title,status:"REGISTERED_ACTIVE_SALE_GATED",
+   newRows:1,variants:rows.length,checkoutRequiresCurrentSupplierVerification:true,
    noPayments:true,noSupplierOrders:true,noManufacturing:true});
  }catch(error){
   return reply({title,status:"HOLD",reason:error instanceof Error?
    error.message.slice(0,180):"Supplier or store verification failed.",
-   checkoutReleased:false,noPayments:true,noSupplierOrders:true,
+   checkoutRequiresCurrentSupplierVerification:true,noPayments:true,noSupplierOrders:true,
    noManufacturing:true},409);
  }
 }
