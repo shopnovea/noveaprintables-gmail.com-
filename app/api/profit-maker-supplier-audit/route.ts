@@ -14,6 +14,10 @@ const items=[
  {title:"Hardcover Journal Matte (Lined)",category:"Journals & Notebooks",blueprintId:485},
  {title:"Spiral Notebook - Ruled Line",category:"Journals & Notebooks",blueprintId:74},
  {title:"Gloss Posters",category:"Wall Art & Posters",blueprintId:1267},
+ {title:"Frosted Pint Glass, 16oz",category:"Drinkware",blueprintId:1166},
+ {title:"Indoor and Outdoor Silk Posters",category:"Wall Art & Posters",blueprintId:763},
+ {title:"Garden & House Banner",category:"Home Decor",blueprintId:976},
+ {title:"Scented Soy Candle, 9oz",category:"Home Decor",blueprintId:1048},
 ] as const;
 const headers={"Cache-Control":"public, s-maxage=1800, stale-while-revalidate=1800"};
 type Provider={id?:number;title?:string;location?:{country?:string};country?:string};
@@ -116,8 +120,8 @@ async function checkProvider(blueprint:number,source:Provider,token:string){
 }
 export async function GET(request:Request){
   const raw=new URL(request.url).searchParams.get("index")??"";
-  if(!/^[012]$/.test(raw))
-    return fail("Select one profit-maker candidate index from 0 to 2.",400);
+  if(!/^[0-6]$/.test(raw))
+    return fail("Select one profit-maker candidate index from 0 to 6.",400);
   const index=Number(raw),item=items[index];
   if(!item)return fail("Product is not in the research catalog.",404);
   if(!item.blueprintId)return NextResponse.json({
