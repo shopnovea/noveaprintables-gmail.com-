@@ -1,6 +1,7 @@
 import { LARGE_ARTWORK_LIMIT } from "../../../lib/artwork-limits";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
+import {checkRecentPaidPurchase} from "../../../lib/checkout-repeat-protection";
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { getApprovedMerchCatalog, getApprovedMerchSku } from "../../../lib/keepsake-approved-merch";
@@ -140,6 +141,23 @@ export async function POST(request: Request) {
         artwork.readUInt32BE(20) !== sku.printHeight ||
         createHash("sha256").update(artwork).digest("hex") !== body.artworkHash)
       return json({ error: "Artwork changed or print dimensions do not match." }, 409);
+    // Do not silently open a second paid checkout for the same exact SKU
+    // when the customer has already purchased it recently. A deliberate
+    // additional purchase is allowed only after a second confirmation.
+    if (!testMode) {
+      let prior;
+      try {
+        prior=await checkRecentPaidPurchase(admin,user.id,productType,body.artworkHash);
+      } catch {
+        return json({error:"We could not check your previous orders. No payment was started. Please try again."},503);
+      }
+      if(prior.recent && body.confirmRepeatPurchase!==true)
+        return json({
+          code:"REPEAT_PURCHASE_CONFIRMATION_REQUIRED",
+          error:"You have already purchased this product option in the last seven days. Check My Orders before paying again.",
+          sameDesign:prior.sameDesign
+        },409);
+    }
     // Only one US item; the catalog estimate is a ceiling, not an
     // address-specific guarantee. Never charge if current supplier pricing
     // exceeds the owner-approved allowance.
