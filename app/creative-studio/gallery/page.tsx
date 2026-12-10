@@ -3,7 +3,7 @@ import GalleryThumbnail from "./gallery-thumbnail";
 
 export const metadata = {
   title: "Free Online Coloring Pages | NOVÉA Creative Studio",
-  description: "Color online for free with 14 selected NOVÉA coloring designs, including Christmas scenes, cozy winter moments, and woodland animals. Save your artwork or explore personalized gifts.",
+  description: "Color online for free with 18 selected NOVÉA coloring designs, including Christmas scenes, cozy winter moments, and woodland animals. Save your artwork or explore personalized gifts.",
   alternates: { canonical: "/creative-studio/gallery" },
   openGraph: {
     title: "Free Online Coloring Pages | NOVÉA ODELIS",
@@ -97,6 +97,30 @@ const designs = [
     "id": "woodland-fox",
     "category": "Animals",
     "image": "/freebies/downloads/woodland-fox.png"
+  },
+  {
+    "name": "Winter Robin in a Snowy Garden",
+    "id": "winter-robin-snowy-garden",
+    "category": "Winter",
+    "image": "/creative-studio/designs/winter-robin-snowy-garden.png"
+  },
+  {
+    "name": "Snowy Log Cabin",
+    "id": "snowy-log-cabin",
+    "category": "Winter",
+    "image": "/creative-studio/designs/snowy-log-cabin.png"
+  },
+  {
+    "name": "Cozy Fireplace & Sleeping Cat",
+    "id": "cozy-fireplace-sleeping-cat",
+    "category": "Cozy Moments",
+    "image": "/creative-studio/designs/cozy-fireplace-sleeping-cat.png"
+  },
+  {
+    "name": "New Year Village Fireworks",
+    "id": "new-year-village-fireworks",
+    "category": "New Year's",
+    "image": "/creative-studio/designs/new-year-village-fireworks.png"
   }
 ];
 
@@ -113,8 +137,8 @@ export default function GalleryPage() {
       </nav>
 
       <header className="gallery-heading">
-        <h1>Color a Design</h1><p><strong>14 pictures to choose from · A–Z</strong></p>
-        <p>Explore 14 coloring pages, alphabetically arranged: Christmas and New Year celebrations, cozy winter moments, animals and nature. Pick a picture to color online.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
+        <h1>Color a Design</h1><p><strong>18 pictures to choose from · A–Z</strong></p>
+        <p>Explore 18 coloring pages, alphabetically arranged: Christmas and New Year celebrations, cozy winter moments, animals and nature. Pick a picture to color online.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
         <p>No printing or payment needed to color. Merchandise is optional and priced separately; purchase availability depends on the product.</p>
       </header>
 
