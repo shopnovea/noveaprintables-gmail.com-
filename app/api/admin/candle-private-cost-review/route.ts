@@ -128,7 +128,7 @@ function proposal(cost:number,shipping:number,target:number){
   const stripeFeeCents=Math.ceil(retailCents*.029)+30;
   const contributionCents=retailCents-cost-shipping-stripeFeeCents-holiday;
   if(contributionCents>=target)return {
-    retailCents,manufacturingCostCents:cost,shippingCents,
+    retailCents,manufacturingCostCents:cost,shippingCents:shipping,
     stripeFeeCents,seasonalAllowanceCents:holiday,
     contributionCents,contributionPercent:Math.round(contributionCents/retailCents*1000)/10
   };
