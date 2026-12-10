@@ -18,6 +18,17 @@ const items=[
  {title:"Indoor and Outdoor Silk Posters",category:"Wall Art & Posters",blueprintId:763},
  {title:"Garden & House Banner",category:"Home Decor",blueprintId:976},
  {title:"Scented Soy Candle, 9oz",category:"Home Decor",blueprintId:1048},
+ {title:"Scented Soy Candle (Multi-Size, Amber Jar)",category:"Home Decor",blueprintId:1468},
+ {title:"Scented Soy Candles with Black Lid, 4 and 9oz",category:"Home Decor",blueprintId:1943},
+ {title:"Scented Candles, Coconut Apricot Wax, 4oz/9oz",category:"Home Decor",blueprintId:1488},
+ {title:"Scented Soy Candles with White Lid, 9oz",category:"Home Decor",blueprintId:755},
+ {title:"Frosted Glass Candle, 11oz",category:"Home Decor",blueprintId:1657},
+ {title:"Scented Soy Candles, 13.75oz",category:"Home Decor",blueprintId:805},
+ {title:"Tin Candles",category:"Home Decor",blueprintId:1379},
+ {title:"Glass Candle, 11oz",category:"Home Decor",blueprintId:1695},
+ {title:"Scented Candle - Full Glass, 11oz",category:"Home Decor",blueprintId:727},
+ {title:"Soy Wax Candle in Jar, 9oz",category:"Home Decor",blueprintId:2665},
+ {title:"Scented Soy Candle, 14oz Engraving",category:"Home Decor",blueprintId:2664},
 ] as const;
 const headers={"Cache-Control":"public, s-maxage=1800, stale-while-revalidate=1800"};
 type Provider={id?:number;title?:string;location?:{country?:string};country?:string};
@@ -120,8 +131,8 @@ async function checkProvider(blueprint:number,source:Provider,token:string){
 }
 export async function GET(request:Request){
   const raw=new URL(request.url).searchParams.get("index")??"";
-  if(!/^[0-6]$/.test(raw))
-    return fail("Select one profit-maker candidate index from 0 to 6.",400);
+  if(!/^(?:[0-9]|1[0-7])$/.test(raw))
+    return fail("Select one profit-maker candidate index from 0 to 17.",400);
   const index=Number(raw),item=items[index];
   if(!item)return fail("Product is not in the research catalog.",404);
   if(!item.blueprintId)return NextResponse.json({
