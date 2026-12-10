@@ -2070,17 +2070,60 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   </article>;
 }
 
-/** Preview-only supplier styles: show every published official gallery view
- * in Printify's order, without suggesting that the style is for sale.
+type PreviewProviderOption={
+ variantId:number;option:string;
+ areas:Array<{position:string;width:number;height:number;decorationMethod:string|null}>;
+ basicUSShippingMethod:"economy"|"standard";basicUSShippingCents:number
+};
+type PreviewProvider={
+ providerId?:number;name:string;status:string;variants?:PreviewProviderOption[]
+};
+type NewEightCatalogReview={
+ title:string;providerCandidates:number;providers?:PreviewProvider[];status:string;
+};
+const requestedEightTitles=[
+ "Sublimation Socks","Classic Dad Cap","Accessory Pouch w T-bottom",
+ "Custom Pin Buttons","Cushioned Crew Socks","Poker Playing Cards",
+ "Apron (AOP)","Tablet Folio Case"
+] as const;
+
+/** Read-only supplier previews: genuine supplier gallery and, on request,
+ * actual size/model options. Never imply that an unpriced option can be bought.
+ * No invented product model photo or coloring of Printify supplier imagery.
  */
 function SupplierStylePreviewCard({product:p}:{product:Product}){
   const images=usePrintifyGallery(p.title,p.images);
   const [view,setView]=useState(0);
+  const [lookup,setLookup]=useState<NewEightCatalogReview|null>(null);
+  const [lookupBusy,setLookupBusy]=useState(false);
+  const [lookupError,setLookupError]=useState("");
+  const [selectedVariant,setSelectedVariant]=useState("");
   const image=images[view]??images[0]??"";
+  const selectedEightIndex=requestedEightTitles.indexOf(p.title as typeof requestedEightTitles[number]);
+  const actualProviders=(lookup?.providers??[]).filter(provider=>
+    provider.status==="US_ADDRESS_AND_US_SHIPPING_FOUND"&&
+    (provider.variants?.length??0)>0);
+  const selected=actualProviders.flatMap(provider=>provider.variants??[])
+    .find(v=>String(v.variantId)===selectedVariant);
+  async function checkSupplierOptions(){
+    if(lookupBusy||selectedEightIndex<0)return;
+    setLookupBusy(true);setLookupError("");
+    try{
+      const response=await fetch("/api/new-eight-supplier-check?index="+selectedEightIndex,{
+        cache:"no-store"
+      });
+      const data=await response.json() as NewEightCatalogReview;
+      if(!response.ok||data.title!==p.title||!Array.isArray(data.providers))
+        throw Error("Supplier options are unavailable at the moment.");
+      setLookup(data);
+    }catch(error){
+      setLookupError(error instanceof Error?error.message:"Supplier options unavailable.");
+    }finally{setLookupBusy(false);}
+  }
   return <article className="novea-preview-card">
     <div className="novea-preview-photo">
       {image?<img src={image} loading="lazy"
-        alt={p.title+" — Printify supplier example, view "+(images.indexOf(image)+1)}/>
+        alt={p.title+" — Printify supplier gallery example, view "+(images.indexOf(image)+1)}/>
         :<p>Supplier photo unavailable</p>}
     </div>
     {images.length>1&&<div className="novea-photo-thumbnails"
@@ -2094,6 +2137,37 @@ function SupplierStylePreviewCard({product:p}:{product:Product}){
     </div>}
     <h3>{customerProductName(p.title)}</h3>
     {p.brand&&<p>{p.brand}</p>}
+    {selectedEightIndex>=0&&<>
+      {!lookup&&<button type="button" className="novea-preview-choices"
+        disabled={lookupBusy} onClick={()=>void checkSupplierOptions()}>
+        {lookupBusy?"Checking Printify options…":"View available supplier sizes & styles"}
+      </button>}
+      {lookupError&&<p role="status">{lookupError}</p>}
+      {lookup&&actualProviders.length>0&&<>
+        <label className="novea-preview-choices-label" htmlFor={"browse-preview-"+selectedEightIndex}>
+          Supplier size, color or model (not yet for sale)
+        </label>
+        <select id={"browse-preview-"+selectedEightIndex} value={selectedVariant}
+          onChange={event=>setSelectedVariant(event.target.value)}
+          className="novea-preview-select">
+          <option value="">Choose an option</option>
+          {actualProviders.map(provider=><optgroup key={provider.providerId??provider.name}
+              label={provider.name}>
+            {(provider.variants??[]).map(variant=><option
+              key={provider.name+"-"+variant.variantId} value={variant.variantId}>
+              {variant.option}
+            </option>)}
+          </optgroup>)}
+        </select>
+        {selected&&<p className="novea-preview-option-note">
+          {selected.option}. The photo above is the supplier&apos;s gallery example,
+          not a verified photo of this exact option. Availability and final price
+          remain subject to approval.
+        </p>}
+      </>}
+      {lookup&&actualProviders.length===0&&
+        <p role="status">This supplier style is still under review.</p>}
+    </>}
     <p className="novea-preview-limited">Style preview · Not available to order</p>
   </article>;
 }
@@ -2845,6 +2919,13 @@ export default function KeepsakeProducts() {
       .novea-preview-card h3{font-size:18px;line-height:1.32;color:#652c46;margin:4px 0 0}
       .novea-preview-card p{font-size:13px;line-height:1.45;color:#685a60;margin:0}
       .novea-preview-card .novea-preview-limited{margin-top:auto;font-weight:700;color:#735c67}
+      .novea-preview-choices{border:1px solid #bda8b0;border-radius:9px;background:#fffdfb;
+        color:#652c46;font-weight:700;font-size:13px;padding:10px;cursor:pointer;min-height:44px}
+      .novea-preview-choices:disabled{opacity:.65;cursor:wait}
+      .novea-preview-choices-label{font-size:13px;font-weight:700;color:#652c46}
+      .novea-preview-select{width:100%;border:1px solid #bda8b0;border-radius:9px;
+        padding:10px;font-size:14px;min-height:44px;background:white;color:#393531}
+      .novea-preview-option-note{font-size:12px;line-height:1.45;color:#66515a}
       @media(max-width:900px){.novea-preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
       @media(max-width:580px){.novea-preview-grid{grid-template-columns:minmax(0,1fr)}.novea-preview-photo{height:240px}}
       .novea-view-product{border:1px solid #80546b;border-radius:9px;background:#f7edf1;color:#652c46;font-size:15px;font-weight:750;padding:12px;min-height:44px;cursor:pointer;order:2}
