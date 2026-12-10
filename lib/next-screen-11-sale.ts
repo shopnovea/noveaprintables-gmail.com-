@@ -1,15 +1,15 @@
 import "server-only";
 import type {ApprovedMerchSku} from "./keepsake-approved-merch";
-import {NEXT_SCREEN_11_CANDIDATES,NEXT_SCREEN_11_BASE_CANDIDATES} from "./next-screen-11-candidates";
+import {NEXT_SCREEN_11_BASE_CANDIDATES} from "./next-screen-11-candidates";
 import {NEXT_SCREEN_11_COSTS} from "./next-screen-11-costs";
-import {NEW_EIGHT_COSTS} from "./new-eight-costs";
-const APPROVED_COST_ROWS=[...NEXT_SCREEN_11_COSTS,...NEW_EIGHT_COSTS] as const;
+// New-eight quotes are private PROPOSALS only. Do not include them in checkout.
+const APPROVED_COST_ROWS=[...NEXT_SCREEN_11_COSTS] as const;
 /** Owner retail proposals and exact hidden supplier costs. A sale also needs
  * current costs/rates/print areas and an ACTIVE, unique seller product record.
  * At most one fixed provider is approved per Printify variant.
  */
 export function nextScreen11Skus():ApprovedMerchSku[]{
- return NEXT_SCREEN_11_CANDIDATES.flatMap(row=>{
+ return NEXT_SCREEN_11_BASE_CANDIDATES.flatMap(row=>{
   const cost=APPROVED_COST_ROWS.filter(c=>c.title===row.title&&
     c.variantId===row.variantId&&c.providerId===row.providerId&&
     c.blueprintId===row.blueprintId);
