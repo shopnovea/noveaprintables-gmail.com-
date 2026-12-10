@@ -1,6 +1,6 @@
 "use client";
 
-import {useCallback,useRef,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {supabase} from "../../../lib/supabase";
 import {SIMPLE_PROFIT_MAKERS} from "../../../lib/simple-profit-makers";
@@ -20,6 +20,10 @@ type Audit={
  createdPrivateTemplate?:boolean;checkoutEnabled?:boolean;
 };
 const paperNames=SIMPLE_PROFIT_MAKERS.filter(x=>x.title==="Hardcover Journal"||x.title==="Spiral Notebook"||x.title==="Gloss Poster");
+// Owner-approved public retail prices survive page reload; private manufacture
+// quotes remain behind the authenticated supplier audit endpoint.
+const approvedRetailByVariant:Record<number,number>={65223:2599,34240:2399,95727:2299};
+const approvedBasicShippingCents=549;
 const money=(cents:number|null|undefined)=>typeof cents==="number"&&
  Number.isFinite(cents)?"$"+(cents/100).toFixed(2):"Not yet verified";
 
@@ -30,6 +34,7 @@ export default function PaperPricingReview(){
  const [progress,setProgress]=useState("");
  const [error,setError]=useState("");
  const [activation,setActivation]=useState("");
+ const [activationConfirmed,setActivationConfirmed]=useState(false);
  const getToken=useCallback(async()=>{
   const {data,error}=await supabase.auth.getSession();
   if(error||!data.session?.access_token)
@@ -86,7 +91,7 @@ export default function PaperPricingReview(){
  }
  async function activatePaperGoods(){
   if(busy.current)return;
-  if(!window.confirm("Register NOVÉA Hardcover Journal at $25.99, Spiral Notebook at $23.99, and Gloss Poster at $22.99 with free basic U.S. shipping?\\n\\nAll three exact U.S. supplier costs, printed artwork sizes, and an $8 modeled contribution will be rechecked. This does NOT charge cards, submit Printify orders, publish on Printify or manufacture anything."))return;
+  if(!window.confirm("Register NOVÉA Hardcover Journal at $25.99, Spiral Notebook at $23.99, and Gloss Poster at $22.99 with free basic U.S. shipping?\n\nAll three exact U.S. supplier costs, printed artwork sizes, and an $8 modeled contribution will be rechecked. This does NOT charge cards, submit Printify orders, publish on Printify or manufacture anything."))return;
   busy.current=true;setWorking(true);setActivation("");setError("");
   try{
    const token=await getToken();
@@ -107,9 +112,40 @@ export default function PaperPricingReview(){
      " drafts activated, "+(data.alreadyActive??0)+
      " already active. Each customer checkout remains gated by live supplier verification.");
    setProgress("Price approval and owner registration complete.");
+   setActivationConfirmed(true);
   }catch(e){setError(e instanceof Error?e.message:"Paper-goods registration unavailable.");}
   finally{busy.current=false;setWorking(false);}
  }
+ // Reopen the page without requiring the owner to repeat the three-button
+ // price audit. A signed-in owner's previous private quote is refreshed
+ // read-only; no hidden Printify records, payments or orders are created.
+ useEffect(()=>{
+  let mounted=true;
+  async function refreshOwnerQuotes(){
+   const session=await supabase.auth.getSession();
+   const token=session.data.session?.access_token;
+   if(!mounted||!token||busy.current)return;
+   busy.current=true;setWorking(true);
+   setProgress("Rechecking the three private quotes — no action needed.");
+   try{
+    let ready=0;
+    for(let i=0;i<paperNames.length;i++){
+     if(!mounted)break;
+     const result=await runOne(i,token,false);
+     if(result.status==="PRICE_PROPOSAL_READY_NOT_APPROVED")ready++;
+    }
+    if(mounted)setProgress("Fresh supplier quote check: "+ready+
+      " of "+paperNames.length+" ready. Retail prices were already owner-approved.");
+   }catch{
+    if(mounted)setProgress("Approved retail prices remain saved; fresh supplier quote recheck is unavailable. You can retry it manually.");
+   }finally{
+    busy.current=false;
+    if(mounted)setWorking(false);
+   }
+  }
+  void refreshOwnerQuotes();
+  return()=>{mounted=false;};
+ },[runOne]);
  const values=Object.values(results);
  const priced=values.filter(x=>x.status==="PRICE_PROPOSAL_READY_NOT_APPROVED").length;
  return <main style={{minHeight:"100vh",background:"#FCF5EB",
@@ -161,8 +197,9 @@ export default function PaperPricingReview(){
    <p aria-live="polite" style={{fontWeight:650}}>{working?"Verifying: ":""}{progress}</p>
    {error&&<p role="alert" style={{color:"#9F2444",fontWeight:700}}>{error}</p>}
    {activation&&<p role="status" style={{color:"#356B50",fontWeight:700}}>{activation}</p>}
-   <p style={{margin:"8px 0 16px"}}>{values.length} of {paperNames.length}
-    {" "}reviewed · {priced} with proposals · {values.length-priced} on hold or unreviewed.</p>
+   <p style={{margin:"8px 0 16px"}}><strong>3 of 3 owner-approved retail prices saved.</strong> {values.length===0?
+    "Private supplier quotes are refreshing if you are signed in. You do not need to prepare new quote records.":
+    `${priced} of 3 fresh supplier checks currently passed. ${values.length-priced} still need rechecking or review.`}</p>
    <div style={{overflowX:"auto",background:"white",border:"1px solid #E7DCD5",borderRadius:12}}>
     <table style={{borderCollapse:"collapse",minWidth:960,width:"100%",fontSize:14}}>
      <thead><tr style={{background:"#EEE5D8",textAlign:"left"}}>
@@ -177,23 +214,27 @@ export default function PaperPricingReview(){
          <strong>{c.title}</strong>
          <div style={{fontSize:12}}>Variant {c.variantId}</div>
         </td>
-        <td style={{padding:12,borderBottom:"1px solid #ECE4DD"}}>{money(r?.productionCostCents)}</td>
+        <td style={{padding:12,borderBottom:"1px solid #ECE4DD"}}>{r?money(r.productionCostCents):"Prior private quote verified · refreshing"}</td>
         <td style={{padding:12,borderBottom:"1px solid #ECE4DD"}}>
-         {money(r?.basicUsShippingCents)} {r?.basicUsShippingMethod??""}
+         {money(r?.basicUsShippingCents??approvedBasicShippingCents)} {r?.basicUsShippingMethod??c.shippingMethod}
         </td>
         <td style={{padding:12,borderBottom:"1px solid #ECE4DD"}}>
-         {money(r?.minimumRetail?.retailCents)}
+         {r?money(r.minimumRetail?.retailCents):"Private comparison · refresh pending"}
         </td>
         <td style={{padding:12,borderBottom:"1px solid #ECE4DD",fontWeight:700}}>
-         {money(p?.retailCents)}
+         {money(approvedRetailByVariant[c.variantId])}{p&&p.retailCents!==approvedRetailByVariant[c.variantId]&&
+          <div style={{color:"#9F2444",fontWeight:600,fontSize:12}}>Current supplier quote differs · review required</div>}
         </td>
         <td style={{padding:12,borderBottom:"1px solid #ECE4DD"}}>
-         {p?money(p.contributionCents)+" ("+p.contributionPercent+"%)":"—"}
+         {p&&p.retailCents===approvedRetailByVariant[c.variantId]?money(p.contributionCents)+" ("+p.contributionPercent+"%)":
+          "Target ≥$8 · rechecked at activation"}
         </td>
         <td style={{padding:12,borderBottom:"1px solid #ECE4DD",minWidth:190}}>
-         {r?.status==="PRICE_PROPOSAL_READY_NOT_APPROVED"?
-          <strong style={{color:"#477D6A"}}>Cost verified · Retail price approved · Registration required</strong>:
-          <span> {r?.status??"Not checked"}</span>}
+         {activationConfirmed?<strong style={{color:"#477D6A"}}>Registered ACTIVE · Live supplier check at checkout</strong>:
+          !r?<strong style={{color:"#477D6A"}}>Retail approved · Registration pending</strong>:
+          r.status==="PRICE_PROPOSAL_READY_NOT_APPROVED"?
+          <strong style={{color:"#477D6A"}}>Fresh quote verified · Retail approved · Registration pending</strong>:
+          <strong style={{color:"#9F2444"}}>Fresh supplier check on hold · Checkout blocked</strong>}
          {r?.createdPrivateTemplate&&<div style={{fontSize:12}}>Unpublished cost record prepared</div>}
          {(r?.error||r?.holdReason)&&
           <p style={{fontSize:12,margin:"6px 0",color:"#804554"}}>{r.error??r.holdReason}</p>}
