@@ -35,6 +35,8 @@ export default function PaperPricingReview(){
  const [error,setError]=useState("");
  const [activation,setActivation]=useState("");
  const [activationConfirmed,setActivationConfirmed]=useState(false);
+ const [liveVariants,setLiveVariants]=useState<Record<number,boolean>>({});
+ const [liveChecked,setLiveChecked]=useState(false);
  const [activating,setActivating]=useState(false);
  const activationBusy=useRef(false);
  const getToken=useCallback(async()=>{
@@ -154,6 +156,31 @@ export default function PaperPricingReview(){
   void refreshOwnerQuotes();
   return()=>{mounted=false;};
  },[runOne]);
+ useEffect(()=>{
+  let mounted=true;
+  async function checkCustomerCheckout(){
+   // Read-only public check: owner registration, paid-order configuration,
+   // live exact Printify manufacturing and basic U.S. shipping must pass.
+   const rows=await Promise.all(paperNames.map(async item=>{
+    try{
+     const response=await fetch("/api/merch-availability?variantId="+item.variantId,
+       {cache:"no-store"});
+     const data=await response.json() as {available?:boolean;variantId?:number;
+       itemPriceCents?:number;includedBasicUSShipping?:boolean};
+     return {id:item.variantId,available:response.ok&&data.available===true&&
+       data.variantId===item.variantId&&
+       data.itemPriceCents===approvedRetailByVariant[item.variantId]&&
+       data.includedBasicUSShipping===true};
+    }catch{return {id:item.variantId,available:false};}
+   }));
+   if(!mounted)return;
+   setLiveVariants(Object.fromEntries(rows.map(x=>[x.id,x.available])));
+   setLiveChecked(true);
+  }
+  void checkCustomerCheckout();
+  return()=>{mounted=false;};
+ },[activationConfirmed]);
+ const allLive=paperNames.every(p=>liveVariants[p.variantId]===true);
  const values=Object.values(results);
  const priced=values.filter(x=>x.status==="PRICE_PROPOSAL_READY_NOT_APPROVED").length;
  return <main style={{minHeight:"100vh",background:"#FCF5EB",
@@ -188,11 +215,12 @@ export default function PaperPricingReview(){
         background:"#EADCE5",fontWeight:700,color:"#452B3A",cursor:"pointer"}}>
       Prepare missing unpublished cost quotes
     </button>
-    <button type="button" disabled={activating} onClick={()=>void activatePaperGoods()}
+    <button type="button" disabled={activating||allLive} onClick={()=>void activatePaperGoods()}
       aria-busy={activating}
       style={{padding:"12px 17px",borderRadius:10,border:"1px solid #426B55",
         background:"#D9EBDE",fontWeight:750,color:"#234833",cursor:activating?"wait":"pointer"}}>
-      {activating?"Registering your approved prices…":"Activate approved journal, notebook & poster prices"}
+      {allLive?"All three products already available for checkout":
+       activating?"Registering your approved prices…":"Activate approved journal, notebook & poster prices"}
     </button>
     <button type="button" disabled={!values.length||working}
       onClick={()=>void navigator.clipboard.writeText(JSON.stringify(
@@ -206,7 +234,9 @@ export default function PaperPricingReview(){
    <p aria-live="polite" style={{fontWeight:650}}>{working?"Verifying: ":""}{progress}</p>
    {error&&<p role="alert" aria-live="assertive" style={{color:"#9F2444",fontWeight:700,padding:"12px 14px",border:"1px solid #D8A4B0",borderRadius:8}}>{error}</p>}
    {activation&&<p role="status" style={{color:"#356B50",fontWeight:700}}>{activation}</p>}
-   <p style={{margin:"8px 0 16px"}}><strong>3 of 3 owner-approved retail prices saved.</strong> {values.length===0?
+   <p style={{margin:"8px 0 16px"}}><strong>3 of 3 owner-approved retail prices saved.</strong> {allLive?
+    "All 3 exact variants currently pass live checkout verification. No further registration is needed.":
+    liveChecked?"Live checkout eligibility: "+paperNames.filter(p=>liveVariants[p.variantId]).length+" of 3 available. ":"Checking live checkout eligibility. "} {values.length===0?
     "Private supplier quotes are refreshing if you are signed in. You do not need to prepare new quote records.":
     `${priced} of 3 fresh supplier checks currently passed. ${values.length-priced} still need rechecking or review.`}</p>
    <div style={{overflowX:"auto",background:"white",border:"1px solid #E7DCD5",borderRadius:12}}>
@@ -239,7 +269,8 @@ export default function PaperPricingReview(){
           "Target ≥$8 · rechecked at activation"}
         </td>
         <td style={{padding:12,borderBottom:"1px solid #ECE4DD",minWidth:190}}>
-         {activationConfirmed?<strong style={{color:"#477D6A"}}>Registered ACTIVE · Live supplier check at checkout</strong>:
+         {liveVariants[c.variantId]?<strong style={{color:"#477D6A"}}>ACTIVE · Verified available for checkout</strong>:
+          activationConfirmed?<strong style={{color:"#477D6A"}}>Registered ACTIVE · Live supplier check at checkout</strong>:
           !r?<strong style={{color:"#477D6A"}}>Retail approved · Registration pending</strong>:
           r.status==="PRICE_PROPOSAL_READY_NOT_APPROVED"?
           <strong style={{color:"#477D6A"}}>Fresh quote verified · Retail approved · Registration pending</strong>:
