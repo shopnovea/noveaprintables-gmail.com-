@@ -18,6 +18,8 @@ import {phoneCaseSkus,phoneCaseSku} from "../../../lib/phone-case-sale";
 import {verifyPhoneCaseSku} from "../../../lib/phone-case-verification";
 import {paperGoodsSaleSku,paperGoodsSaleSkus} from "../../../lib/paper-goods-sale";
 import {verifyPaperGoodsSupplierSku} from "../../../lib/paper-goods-verification";
+import {candleSaleSku,candleSaleSkus} from "../../../lib/candle-sale";
+import {verifyCandleSupplierSku} from "../../../lib/candle-supplier-verification";
 import { getFulfillmentMode, getKeepsakeMode, getKeepsakeStripeKey } from "../../../lib/keepsake-config";
 import { includedUSShippingTiers } from "../../../lib/merch-shipping-included";
 import { roundMerchTotalTo99 } from "../../../lib/merch-pricing";
@@ -90,11 +92,11 @@ export async function POST(request: Request) {
     // Owner HOLD: Gildan 8800B youth polo variant has no verified one-chest-only shop cost.
     // No Stripe session, payment or manufacturing for this exact supplier variant.
     if (variantId === 120770) return json({error:"The youth polo is not approved for checkout."},409);
-    const matches = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus()].filter(v => v.variantId === variantId);
+    const matches = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus()].filter(v => v.variantId === variantId);
     const baby=await resolveBabyKidsVariant(variantId);
     const extra = matches.length === 0 && !baby ? additionalApprovedVariant(variantId) : null;
     let sku: ApprovedMerchSku | null = matches.length === 1
-      ? phoneCaseSku(variantId) ?? finalSixSku(variantId) ?? nextScreen11Sku(variantId) ?? expansionSaleSku(variantId) ?? paperGoodsSaleSku(variantId) ?? specialtySaleSku(variantId) ?? getApprovedMerchSku(matches[0].title, variantId) : null;
+      ? phoneCaseSku(variantId) ?? finalSixSku(variantId) ?? nextScreen11Sku(variantId) ?? expansionSaleSku(variantId) ?? paperGoodsSaleSku(variantId) ?? candleSaleSku(variantId) ?? specialtySaleSku(variantId) ?? getApprovedMerchSku(matches[0].title, variantId) : null;
     if (baby) {
       try{ sku=await verifyBabyKidsSupplierSku(variantId); }
       catch{ return json({error:"This Baby & Kids supplier option needs a fresh manufacturing-cost or print review."},409); }
@@ -127,7 +129,7 @@ export async function POST(request: Request) {
       .select("id,seller_id,title,price,status").eq("seller_id", mouse.seller_id)
       .eq("title", sku.title).limit(2);
     const basePrice = baby ? baby.retailCents-baby.shippingCents : extra ? additionalMinimumPrice(sku.title)
-      : Math.min(...[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus()]
+      : Math.min(...[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus()]
           .filter(v => v.title === sku.title).map(v => v.itemPriceCents));
     if (productError || registered?.length !== 1 || registered[0].status !== "active" ||
         Math.round(Number(registered[0].price) * 100) !== basePrice)
@@ -182,6 +184,7 @@ export async function POST(request: Request) {
         else if(nextScreen11Sku(variantId))await verifyNextScreen11Sku(sku);
         else if(expansionSaleSku(variantId))await verifyExpansionSupplierSku(sku);
         else if(paperGoodsSaleSku(variantId))await verifyPaperGoodsSupplierSku(sku);
+        else if(candleSaleSku(variantId))await verifyCandleSupplierSku(sku);
         else await verifyCurrentSupplierSku(sku);
       } catch {
         return json({ error: "This supplier option or shipping rate has changed. Checkout is paused for this product." }, 409);
