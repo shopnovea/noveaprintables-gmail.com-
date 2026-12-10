@@ -29,15 +29,15 @@ export default function ChristmasDeliveryNotice({compact=false}:{compact?:boolea
       width:"100%"
     }}>
       <strong style={{display:"block",color:"#643747",fontSize:compact?13:15}}>
-        🎄 Christmas delivery: Not guaranteed
+        🎄 Planning a Christmas gift?
       </strong>
       {compact
-        ? <span>Arrival by December 24 cannot be confirmed for made-to-order products.</span>
+        ? <span>Made especially for you! Order as early as possible for the best chance of arrival by December 24. Christmas delivery cannot be guaranteed.</span>
         : <p style={{margin:"5px 0 0"}}>
-            Each personalized item is made after you order. We cannot confirm arrival by
-            December 24, 2026. Production time, shipping destination and carrier delays
-            affect delivery. Faster shipping may be offered at checkout, but does not
-            shorten production time. Please plan for possible arrival after Christmas.
+            Your NOVÉA gift is made especially for you! For the best chance of receiving it
+            by <strong>December 24</strong>, we recommend ordering as early as possible.
+            Production and shipping times vary by product and destination, so Christmas
+            delivery cannot be guaranteed.
           </p>}
     </aside>
   );
