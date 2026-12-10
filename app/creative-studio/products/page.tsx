@@ -19,6 +19,7 @@ import { FINAL_SIX_OPTIONS } from "../../../lib/final-six-options";
 import { PHONE_CASE_OPTIONS } from "../../../lib/phone-case-options";
 import {BABY_KIDS_SALE_OPTIONS} from "../../../lib/baby-kids-sale-options";
 import {YOUTH_COMPETITOR_CATALOG} from "../../../lib/youth-competitor-catalog";
+import {LONG_SLEEVE_REPLACEMENT_CATALOG} from "../../../lib/long-sleeve-replacement-catalog";
 import {BUDGET_GARMENT_CATALOG} from "../../../lib/budget-garment-catalog";
 import {parseBabyKidsSizeColor,compareBabyKidsSizes} from "../../../lib/baby-kids-option-label";
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
@@ -34,6 +35,18 @@ const specialtyProducts: Product[] = [...SPECIALTY_CATALOG];
 // Newly owner-selected styles are visible for browsing only. No approved exact
 // Printify variants, USA origin checks or retail prices exist for these yet.
 const reviewProducts: Product[] = [
+  {
+    category:LONG_SLEEVE_REPLACEMENT_CATALOG.category,
+    title:LONG_SLEEVE_REPLACEMENT_CATALOG.title,
+    images:[LONG_SLEEVE_REPLACEMENT_CATALOG.sourceImage],
+    description:"Sport-Tek YST350LS Black / Small youth long-sleeve tee. "+
+      "U.S.-based front-only DTF printing. Basic U.S. shipping included "+
+      "when its exact supplier option passes live checkout.",
+    options:[LONG_SLEEVE_REPLACEMENT_CATALOG.option],
+    brand:LONG_SLEEVE_REPLACEMENT_CATALOG.brand,
+    blueprintId:LONG_SLEEVE_REPLACEMENT_CATALOG.blueprintId,
+    pendingReview:true
+  },
   ...BUDGET_GARMENT_CATALOG.map(item=>({
     title:item.title,category:item.category,brand:item.brand,
     description:"Actual U.S.-provider garment. Only this exact supplier size "+
@@ -1350,6 +1363,7 @@ const pricedPreviewTitles=new Set<string>([
   ...PHONE_CASE_OPTIONS.map(v=>v.title),
   ...BABY_KIDS_SALE_OPTIONS.map(v=>v.title),
   YOUTH_COMPETITOR_CATALOG.title,
+  LONG_SLEEVE_REPLACEMENT_CATALOG.title,
   ...BUDGET_GARMENT_CATALOG.map(v=>v.title),
 ]);
 const approvedSpecialtyTitles=new Set<string>(SPECIALTY_SALE_OPTIONS.map(v=>v.title));
@@ -1893,7 +1907,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   },[babyStyle?.style,p.title]);
   // All already-approved options are selectable. The previous three-option
   // cap hid real supplier sizes and device variations without justification.
-  const baseChoices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS,YOUTH_COMPETITOR_CATALOG,...BUDGET_GARMENT_CATALOG]
+  const baseChoices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS,YOUTH_COMPETITOR_CATALOG,LONG_SLEEVE_REPLACEMENT_CATALOG,...BUDGET_GARMENT_CATALOG]
     .filter(v=>v.title===p.title);
   const choices=[...baseChoices,...babyOptions.filter(v=>
     !baseChoices.some(x=>x.variantId===v.variantId)).map(v=>({...v,title:p.title}))];
@@ -1973,6 +1987,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   return <article className="novea-specialty-card novea-equal-card">
     <div className="novea-specialty-image" style={{position:"relative"}}>
       {babyStyle||p.title===YOUTH_COMPETITOR_CATALOG.title||
+        p.title===LONG_SLEEVE_REPLACEMENT_CATALOG.title||
         BUDGET_GARMENT_CATALOG.some(v=>v.title===p.title)
         ?<PrintifyShirtPreview name={p.title} option={selectedOption}
           variantId={selected} fallbackPhoto={photo??null}
@@ -2367,7 +2382,7 @@ function candidateSaleOptions(product:Product):number[]{
   const ids=product.pendingReview
     ?[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,
        ...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS,
-       YOUTH_COMPETITOR_CATALOG,...BUDGET_GARMENT_CATALOG]
+       YOUTH_COMPETITOR_CATALOG,LONG_SLEEVE_REPLACEMENT_CATALOG,...BUDGET_GARMENT_CATALOG]
       .filter(v=>v.title===product.title).map(v=>v.variantId)
     :product.specialty
       ?compactSpecialtyOptions(product.title,
