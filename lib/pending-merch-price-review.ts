@@ -8,6 +8,7 @@ import {SELECTED_NEW_ARRIVALS} from "./selected-new-arrivals";
 import {BABY_KIDS_SALE_TITLES} from "./baby-kids-sale-options";
 import {OWNER_SELECTED_SCREENSHOT_PRODUCTS} from "./owner-selected-screenshot-products";
 import {PRODUCT_EXPANSION_PREVIEWS} from "./product-expansion-previews";
+import {EXTRA_OWNER_PREVIEWS} from "./extra-owner-product-previews";
 
 type Pending = {
   title:string; category:string; blueprintId:number; brand:string;
@@ -50,6 +51,23 @@ const printedYouthHoodieCandidate:Pending={
  title:"Youth Heavy Blend Hooded Sweatshirt",category:"Baby & Kids",
  brand:"Gildan 18500B",blueprintId:314
 };
+/** Exactly the eight newly selected, not-yet-approved accessory and tablet
+ * products. They are deliberately price-review candidates, never sale SKUs. */
+export const NEW_EIGHT_PRICE_REVIEW_TITLES = [
+  "Sublimation Socks",
+  "Classic Dad Cap",
+  "Accessory Pouch w T-bottom",
+  "Custom Pin Buttons",
+  "Cushioned Crew Socks",
+  "Poker Playing Cards",
+  "Apron (AOP)",
+  "Tablet Folio Case"
+] as const;
+const newEightTitles = new Set<string>(NEW_EIGHT_PRICE_REVIEW_TITLES);
+const newEight:Pending[]=EXTRA_OWNER_PREVIEWS.filter(p=>newEightTitles.has(p.title))
+ .map(p=>({title:p.title,category:p.category,blueprintId:p.blueprintId,brand:p.brand}));
+if(newEight.length!==NEW_EIGHT_PRICE_REVIEW_TITLES.length)
+ throw new Error("Eight selected supplier review records are incomplete.");
 export const PENDING_MERCH_PRICE_REVIEW:ReadonlyArray<Pending>=
- [...heldApparel,...photoSelections,...heldExpansion,printedYouthHoodieCandidate].filter((row,index,all)=>
+ [...heldApparel,...photoSelections,...heldExpansion,printedYouthHoodieCandidate,...newEight].filter((row,index,all)=>
    all.findIndex(other=>other.title===row.title&&other.blueprintId===row.blueprintId)===index);
