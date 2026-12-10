@@ -3,6 +3,7 @@ import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {SIMPLE_PROFIT_MAKERS} from "../../../../lib/simple-profit-makers";
 import {getPrintifyConfig} from "../../../../lib/printify";
+import {CANDLE_PRICING_POLICY,proposedCandleRetail} from "../../../../lib/candle-pricing-policy";
 import {TEMPLATE_IMAGE_NAME,internalTemplateImageBase64} from "../../../../lib/printify-template-artwork";
 
 export const runtime="nodejs";
@@ -121,20 +122,6 @@ async function matchingPrivateCosts(shopId:string,token:string,p:typeof candles[
   reason:costs.size>1?"Different manufacturing costs in matching shop records.":
   costs.size===0?"No matching fully printed shop product with exact supplier cost.":null};
 }
-function proposal(cost:number,shipping:number,target:number){
- const holiday=Date.now()>=Date.UTC(2026,9,15)&&Date.now()<Date.UTC(2027,0,18)?40:0;
- for(let dollars=1;dollars<=200;dollars++){
-  const retailCents=dollars*100-1;
-  const stripeFeeCents=Math.ceil(retailCents*.029)+30;
-  const contributionCents=retailCents-cost-shipping-stripeFeeCents-holiday;
-  if(contributionCents>=target)return {
-    retailCents,manufacturingCostCents:cost,shippingCents:shipping,
-    stripeFeeCents,seasonalAllowanceCents:holiday,
-    contributionCents,contributionPercent:Math.round(contributionCents/retailCents*1000)/10
-  };
- }
- return null;
-}
 async function review(index:number,allowPrepare=false){
  const p=candles[index];
  const {token,shopId}=getPrintifyConfig();
@@ -174,19 +161,24 @@ async function review(index:number,allowPrepare=false){
   createdPrivateTemplate=true;
   reason=cost===null?"Supplier did not return a verifiable cost/layout for its private quote.":null;
  }
- const minimum=cost===null?null:proposal(cost,supplier.shippingCents,500);
- const recommended=cost===null?null:proposal(cost,supplier.shippingCents,800);
+ const minimum=cost===null?null:proposedCandleRetail(cost,supplier.shippingCents,
+   CANDLE_PRICING_POLICY.comparisonFloorCents);
+ const recommended=cost===null?null:proposedCandleRetail(cost,supplier.shippingCents);
  return {
   index,title:p.title,variantId:p.variantId,option:supplier.option,
   blueprintId:p.blueprintId,providerId:p.providerId,
   basicUsShippingMethod:p.shippingMethod,basicUsShippingCents:supplier.shippingCents,
   productionCostCents:cost,minimumRetail:minimum,recommendedRetail:recommended,
+  priceBasis:CANDLE_PRICING_POLICY.printifyPlan,
+  premiumDiscountApplied:CANDLE_PRICING_POLICY.premiumDiscountApplied,
+  basicUSShippingIncluded:CANDLE_PRICING_POLICY.includeBasicUSShipping,
+  targetContributionCents:CANDLE_PRICING_POLICY.contributionTargetCents,
   status:recommended?"PRICE_PROPOSAL_READY_NOT_APPROVED":
     "HOLD_EXACT_SHOP_COST_OR_LAYOUT_MISSING",
   holdReason:recommended?null:reason??"Retail could not be validated.",
   createdPrivateTemplate,checkoutEnabled:false,retailApproved:false,
   noPayments:true,noOrders:true,noManufacturing:true,noPublishing:true,
-  note:"Owner-only supplier quote. Cost and profit are modeled, not a retail release. Does not include refunds, advertising, income taxes or other business expenses."
+  note:"Regular (non-Premium) Printify shop-product cost only. Never use Premium discount or catalog starting-at cost. Shipping included; each exact SKU must target >= $8 modeled contribution. Owner-only quote, not a retail release. Excludes refunds, advertising, income taxes and other expenses."
  };
 }
 async function placeholder(token:string){
