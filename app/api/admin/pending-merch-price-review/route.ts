@@ -310,7 +310,14 @@ async function frontOnlyProviderCandidate(
  printable.sort((a,b)=>{
    const rank=(v:Variant)=>{
      const title=(v.title??"").toLowerCase();
-     return (v.id===item.preferredVariantId?100:0)+
+     // Prefer equivalent color/size options that do not even OFFER a
+     // neck-DTF location. Printify repeatedly inserted neck artwork for
+     // optional-neck styles despite a front-only private PUT; a supplier
+     // option without that capability is safer for a true front-only quote.
+     const hasNeck=(v.placeholders??[]).some(p=>
+       p.position==="neck"&&p.decoration_method==="dtf");
+     return (hasNeck?0:1000)+
+       (v.id===item.preferredVariantId?100:0)+
        (/black|white/.test(title)?10:0)+
        (/(?:^|\s|\/)s(?:$|\s|\/)/i.test(title)?5:0);
    };
@@ -370,9 +377,21 @@ export async function GET(request:Request){
    const providersAllowed=providers.filter(p=>p.id!==99&&Number.isSafeInteger(p.id));
    const preferred=item.preferredProviderId?
      providersAllowed.filter(p=>p.id===item.preferredProviderId):[];
+   // Inspect the existing fixed provider first and up to THREE other
+   // suppliers, but prioritize other providers whose official catalog
+   // metadata explicitly identifies a US location. Do not waste the limited
+   // alternative-provider slots on suppliers already marked as foreign.
+   const alternatives=providersAllowed
+     .filter(p=>p.id!==item.preferredProviderId)
+     .sort((a,b)=>{
+       const score=(p:Provider)=>{
+         const country=p.location?.country??p.country;
+         return country==="US"?0:!country?1:2;
+       };
+       return score(a)-score(b);
+     });
    const selected=alternateResearch?
-     [...preferred,...providersAllowed.filter(p=>p.id!==item.preferredProviderId)]
-       .slice(0,4):
+     [...preferred,...alternatives].slice(0,4):
      item.preferredProviderId?preferred:providersAllowed.slice(0,5);
    if(!selected.length)return json({readOnly:true,ownerOnly:true,index,...item,
      status:"HOLD_NO_FIXED_SUPPLIER",proposals:[],checkoutActivated:false});
