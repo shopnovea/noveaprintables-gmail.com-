@@ -472,9 +472,10 @@ export default function FullQuoteCheckoutReview(){
    This check creates no payment, order, or production. It does not approve retail.
   </p>
   <p style={{margin:0}}>
-   Ten apron color options have U.S. shipping quotes but are still missing exact
-   Printify manufacturing costs. This owner-only action creates or reuses
-   unpublished, DO NOT PRINT cost records for those specific colors only.
+   If any apron color fails its current exact manufacturing-cost check,
+   the owner-only button below can recover that option's private,
+   unpublished DO NOT PRINT supplier quote. Previously verified colors
+   do not need new records, and customer checkout is never bypassed.
   </p>
   <button type="button" disabled={costBusy||running} style={{
    ...style,opacity:costBusy||running?0.65:1
@@ -567,8 +568,10 @@ export default function FullQuoteCheckoutReview(){
    </div>
   </>}
   {ran&&<p style={{margin:0,fontWeight:700,color:"#652C46"}}>
-   All prices remain proposals. No new variants are enabled for customer checkout.
-   Editor compatibility and an order-free checkout-path audit must pass before activation.
+   This read-only supplier preflight creates no payments, orders or
+   supplier manufacturing. Retail activation is managed separately above;
+   every actual customer checkout still requires an active seller listing
+   and a fresh exact-variant supplier, cost and shipping verification.
   </p>}
  </section>;
 }
