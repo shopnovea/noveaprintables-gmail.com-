@@ -196,7 +196,8 @@ export default function StudioEditor(){
    // outlines let a roof, leaf or other small region leak into the page.
    // Unlike a visual thickening filter, these barriers do not modify the art.
    const onOuterMargin=Math.min(x,y,W-x,H-y)<Math.min(W,H)*.075;
-   if(boundary&&back>total*.18){
+   const touchesPageEdge=()=>{for(let k=0;k<back;k++){const p=queue[k],cx=p%W,cy=Math.floor(p/W);if(cx<2||cx>=W-2||cy<2||cy>=H-2)return true;}return false;};
+   if(boundary&&(back>total*.18||(!onOuterMargin&&touchesPageEdge()))){
      const originalInk=new Uint8Array(total);
      for(let p=0;p<total;p++) originalInk[p]=sourceInk(p)?1:0;
      for(const radius of [2,4,6,9,12]){
@@ -228,9 +229,9 @@ export default function StudioEditor(){
          if(p>=W)visit(p-W);
          if(p<(H-1)*W)visit(p+W);
        }
-       if(back>0&&(onOuterMargin||back<=total*.18))break;
+       if(back>0&&(onOuterMargin||(back<=total*.18&&!touchesPageEdge())))break;
      }
-     if(!onOuterMargin&&back>total*.18){
+     if(!onOuterMargin&&(back===0||back>total*.18||touchesPageEdge())){
        setMessage('This section has an unfinished outline. No color was applied. Try clicking farther inside the section.');
        return;
      }
