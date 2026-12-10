@@ -673,6 +673,8 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
   const ribbonMagnified=product.name==="Ribbon" &&
     PRINT_WIDTH===1136 && PRINT_HEIGHT===21600;
   const productType="keepsake-"+product.id;
+  const printsAllFourSockPanels=NEXT_SCREEN_11_CANDIDATES.some(v=>
+    v.variantId===Number(product.id)&&v.printPositions.length===4);
   const printsBothSides=NEXT_SCREEN_11_CANDIDATES.some(v=>
     v.variantId===Number(product.id)&&v.printPositions.length===2)||
     SPECIALTY_SALE_OPTIONS.some(v=>v.variantId===Number(product.id)&&
@@ -2626,6 +2628,11 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
                 This design will be applied identically to the front and back.
                 Confirm the same artwork on both sides before ordering.
               </p>}
+            {printsAllFourSockPanels&&
+              <p style={{fontWeight:700,color:"#652C46"}}>
+                Your confirmed design is printed identically on all four sock panels:
+                front-left, front-right, back-left and back-right.
+              </p>}
             {product.name==="Engraved Leatherette Ornament"&&
               <p style={{fontWeight:700,color:"#652C46"}}>
                 Laser engraving creates a single-color engraved result, not full-color
@@ -2645,6 +2652,8 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
             <p>Your design is already visible in the editing workspace and product preview above. Check the box to approve it for printing.</p>
             {printsBothSides&&
               <p className="note">The same confirmed design prints on BOTH sides. The preview shows one side.</p>}
+            {printsAllFourSockPanels&&
+              <p className="note">The preview shows only one of FOUR panels receiving the same design.</p>}
             <label className="approval-label">
               <input type="checkbox" checked={approved} disabled={!hasArtwork || proofLoading || testingCheckout || importing} onChange={e => { void confirmDesign(e.target.checked); }} />
               <span>I confirm the selected product option, {fabricProduct ? "fabric color" : "printed background"} and artwork for this design.</span>
