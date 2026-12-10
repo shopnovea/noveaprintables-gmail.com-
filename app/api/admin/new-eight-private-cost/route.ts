@@ -201,10 +201,19 @@ async function prepareSingle(index:number){
     g.variant_ids?.includes(item.sku));
   const parts=groups.length===1?groups[0].placeholders??[]:[];
   const methodsExpected=new Map(areas.map(a=>[a.position,a.decoration_method]));
-  const layoutValid=parts.length===item.positions.length&&
-    parts.every(p=>!!p.position&&methodsExpected.has(p.position)&&
+  // Printify appends an empty "all" template location on these catalog
+  // styles. It has NO images and therefore adds no printing cost. Reject any
+  // other additional printed areas or missing required supplier positions.
+  const printed=parts.filter(p=>p.images?.length);
+  const blankAll=parts.filter(p=>p.position==="all"&&
+    Array.isArray(p.images)&&p.images.length===0&&
+    areas.some(a=>a.decoration_method===p.decoration_method));
+  const layoutValid=printed.length===item.positions.length&&
+    blankAll.length<=1&&parts.length===printed.length+blankAll.length&&
+    printed.every(p=>!!p.position&&methodsExpected.has(p.position)&&
       p.decoration_method===methodsExpected.get(p.position)&&
-      p.images?.length===1&&!!p.images[0]?.id);
+      p.images?.length===1&&!!p.images[0]?.id)&&
+    new Set(printed.map(p=>p.position)).size===item.positions.length;
   const cost=full.length===1&&layoutValid?full[0].cost!:null;
   const proposed=cost!==null?retailProposal(cost,shipping.cents):null;
   return json({title:item.title,index,variantId:item.sku,
