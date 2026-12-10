@@ -307,7 +307,14 @@ async function frontOnlyProviderCandidate(
  const variants=Array.isArray(raw)?raw:raw.variants??[];
  const printable=variants.filter(v=>Number.isSafeInteger(v.id)&&
    v.is_available!==false&&selectedArea(v,true)!==null);
- printable.sort((a,b)=>{
+ // Front-only cost recovery must never use a variant whose catalog
+ // exposes a neck/label print surface: the provider repeatedly adds
+ // neck/dtf artwork to otherwise front-only hidden cost records.
+ // This strict filter affects ONLY these four private quote reviews,
+ // not existing products, providers, or any checkout.
+ const frontOnly=printable.filter(v=>!(v.placeholders??[]).some(p=>
+   /neck|label/i.test(p.position??"")));
+ frontOnly.sort((a,b)=>{
    const rank=(v:Variant)=>{
      const title=(v.title??"").toLowerCase();
      return (v.id===item.preferredVariantId?100:0)+
@@ -319,7 +326,7 @@ async function frontOnlyProviderCandidate(
  const methods=new Set((methodsRaw.data??[]).map(x=>x.attributes?.name)
    .filter((m):m is string=>typeof m==="string"));
  const options=[];
- for(const v of printable.slice(0,6)){
+ for(const v of frontOnly.slice(0,12)){
    if(options.length>=4)break;
    const shipping=await rateForVariant(token,base,methods,v.id!);
    if(!shipping)continue;
@@ -343,7 +350,17 @@ async function frontOnlyProviderCandidate(
  return {
    providerId,providerName:provider.title??"Supplier",country:"US",
    status:options.length?"SUPPLIER_WITH_US_SHIPPING":
-     "HOLD_NO_FRONT_PRINT_OR_US_SHIPPING",
+     printable.length&&frontOnly.length===0?
+       "HOLD_NECK_PRINT_CAPABLE_SUPPLIER":
+       "HOLD_NO_FRONT_PRINT_OR_US_SHIPPING",
+   reason:options.length?"Front-printable variants with NO neck label capability and verified US shipping.":
+     printable.length&&frontOnly.length===0?
+       "All available front-print options expose neck/label printing. "+
+       "This provider has repeatedly added neck artwork to private quotes; "+
+       "do not retry it for a front-only manufacturing cost.":
+       "No independently verified US shipping and neck-free front-print combination.",
+   frontPrintVariants:printable.length,
+   excludedNeckCapableVariants:printable.length-frontOnly.length,
    options
  };
 }
