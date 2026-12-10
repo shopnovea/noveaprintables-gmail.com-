@@ -3,7 +3,7 @@ import GalleryThumbnail from "./gallery-thumbnail";
 
 export const metadata = {
   title: "Free Online Coloring Pages | NOVÉA Creative Studio",
-  description: "Color online for free with 15 selected NOVÉA coloring designs, including Christmas scenes, cozy winter moments, and woodland animals. Save your artwork or explore personalized gifts.",
+  description: "Color online for free with 14 selected NOVÉA coloring designs, including Christmas scenes, cozy winter moments, and woodland animals. Save your artwork or explore personalized gifts.",
   alternates: { canonical: "/creative-studio/gallery" },
   openGraph: {
     title: "Free Online Coloring Pages | NOVÉA ODELIS",
@@ -31,12 +31,6 @@ const designs = [
     "id": "christmas-cottage-2026",
     "category": "Christmas",
     "image": "/creative-studio/designs/christmas-cottage-2026.webp"
-  },
-  {
-    "name": "Christmas Fireside Cat",
-    "id": "christmas-fireside-cat",
-    "category": "Christmas",
-    "image": "/api/coloring-gallery/christmas-fireside-cat"
   },
   {
     "name": "Christmas Magic",
@@ -119,8 +113,8 @@ export default function GalleryPage() {
       </nav>
 
       <header className="gallery-heading">
-        <h1>Color a Design</h1><p><strong>15 pictures to choose from · A–Z</strong></p>
-        <p>Explore 15 coloring pages, alphabetically arranged: Christmas and New Year celebrations, cozy winter moments, animals and nature. Pick a picture to color online.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
+        <h1>Color a Design</h1><p><strong>14 pictures to choose from · A–Z</strong></p>
+        <p>Explore 14 coloring pages, alphabetically arranged: Christmas and New Year celebrations, cozy winter moments, animals and nature. Pick a picture to color online.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
         <p>No printing or payment needed to color. Merchandise is optional and priced separately; purchase availability depends on the product.</p>
       </header>
 

@@ -8,7 +8,6 @@ export const newerGalleryDesignIds = new Set([
   "cheerful-snowman-new",
   "christmas-bells-and-blooms",
   "christmas-cottage-2026",
-  "christmas-fireside-cat",
   "christmas-magic",
   "christmas-snowy-cabin",
   "christmas-tree-companions",
