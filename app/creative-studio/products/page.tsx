@@ -2541,13 +2541,36 @@ export default function KeepsakeProducts() {
   "Waist Apron with Pockets",
   "Tablet Folio Case"
  ]);
- // Once a newly approved SKU passes today's live checks, move the card into
- // the regular purchasable catalog. Keep any held style visibly nonorderable.
+ // Seven owner-selected styles were previously counted among 95 products,
+ // but were removed from the main gallery after their exact private quotes
+ // were correctly separated from retail release (88 active + 7 pending).
+ // Show all seven as clearly NON-ORDERABLE supplier previews in the main
+ // catalog section instead of making them appear to have vanished.
+ // The excluded Apron (AOP) is intentionally NOT restored.
+ const sevenPendingStyles=new Set<string>([
+  "Sublimation Socks",
+  "Classic Dad Cap",
+  "Accessory Pouch w T-bottom",
+  "Custom Pin Buttons",
+  "Cushioned Crew Socks",
+  "Poker Playing Cards",
+  "Tablet Folio Case"
+ ]);
+ const sevenPendingPreviews=reviewProducts.filter(p=>
+   sevenPendingStyles.has(p.title)&&
+   !publishedProducts.some(x=>x.title===p.title)&&
+   (category==="All"||storefrontCategory(p)===category));
+ // Other pending new styles (including all three replacement aprons)
+ // remain visible separately, without counting a preview twice.
  const categoryBrowseStyles=reviewProducts.filter(p=>
    ownerRequestedPendingTitles.has(p.title)&&
+   !sevenPendingStyles.has(p.title)&&
    (!publishedProducts.some(x=>x.title===p.title)||
     unavailableTitles.includes(p.title))&&
    (category==="All"||storefrontCategory(p)===category));
+ const totalCatalogStyles=catalogDisplayProducts.length+
+   reviewProducts.filter(p=>sevenPendingStyles.has(p.title)&&
+     !publishedProducts.some(x=>x.title===p.title)).length;
  const filteredProducts=catalogDisplayProducts
    .filter(p=>category==="All"||storefrontCategory(p)===category)
    .filter(p=>{
@@ -2677,10 +2700,13 @@ export default function KeepsakeProducts() {
      Shop by category
      <select id="novea-category-select" value={category}
        onChange={event=>navigate(event.target.value,1)}>
-       <option value="All">All available products ({catalogDisplayProducts.length})</option>
+       <option value="All">All catalog styles ({totalCatalogStyles})</option>
        {organizedCategories.map(c=>{
          const orderable=catalogDisplayProducts.filter(p=>storefrontCategory(p)===c).length;
-         return <option value={c} key={c}>{c} ({orderable})</option>;
+         const reviewing=reviewProducts.filter(p=>sevenPendingStyles.has(p.title)&&
+           !publishedProducts.some(x=>x.title===p.title)&&
+           storefrontCategory(p)===c).length;
+         return <option value={c} key={c}>{c} ({orderable+reviewing})</option>;
        })}
      </select>
    </label>
@@ -2693,9 +2719,22 @@ export default function KeepsakeProducts() {
              ?`Showing ${firstShown}–${lastShown} of ${filteredProducts.length} purchasable products · Page ${currentPage} of ${totalPages}`
              :"Checking shipping-included prices for the correct order…"}
          </p>
+         {priceFilter==="all"&&sevenPendingPreviews.length>0&&
+           <p style={{margin:"7px 0 0",fontSize:14}}>
+             <strong>{catalogDisplayProducts.filter(p=>
+               category==="All"||storefrontCategory(p)===category).length+
+               sevenPendingPreviews.length} catalog styles</strong>
+             {" "}in this view:{" "}
+             {catalogDisplayProducts.filter(p=>
+               category==="All"||storefrontCategory(p)===category).length}
+             {" "}listed in the orderable gallery and{" "}
+             {sevenPendingPreviews.length} additional supplier styles undergoing
+             final checkout approval, shown with genuine supplier photos below.
+           </p>}
          {category==="Clothing"&&categoryBrowseStyles.length>0&&
            <p style={{margin:"7px 0 0",fontSize:14}}>
-             Plus {categoryBrowseStyles.length} more clothing styles undergoing supplier approval, shown below.
+             Plus {categoryBrowseStyles.length} other clothing styles
+             undergoing supplier approval, shown separately below.
            </p>}
        </div>
        {category!=="All"&&<button type="button" onClick={()=>navigate("All",1)}>View all products </button>}
@@ -2763,6 +2802,23 @@ export default function KeepsakeProducts() {
          </div>
        </VerifiedCatalogCard>)}
      </div>
+     {priceResultsReady&&priceFilter==="all"&&sevenPendingPreviews.length>0&&
+       <section id="novea-recent-supplier-previews" className="novea-preview-section"
+         aria-labelledby="novea-recent-supplier-previews-title">
+         <h2 id="novea-recent-supplier-previews-title">
+           Recently added products — Final supplier approval
+         </h2>
+         <p>These {sevenPendingPreviews.length} products are part of NOVÉA's
+           catalog and have genuine Printify supplier photos. Their manufacturing
+           quotes are private; customer purchase options stay disabled until
+           retail release, exact U.S. shipping, design editing and fulfillment
+           checks pass. They have <strong>not</strong> been deleted.
+         </p>
+         <div className="novea-preview-grid">
+           {sevenPendingPreviews.map(p=>
+             <SupplierStylePreviewCard key={p.title} product={p}/>)}
+         </div>
+       </section>}
      {false&&priceResultsReady&&category==="Clothing"&&priceFilter==="all"&&categoryBrowseStyles.length>0&&
        <section className="novea-preview-section" aria-labelledby="novea-clothing-review-heading">
          <h2 id="novea-clothing-review-heading">Additional clothing styles</h2>
@@ -2808,7 +2864,9 @@ export default function KeepsakeProducts() {
      {categoryBrowseStyles.length>0&&
        <section id="novea-more-styles" className="novea-preview-section" aria-labelledby="novea-preview-heading">
          <h2 id="novea-preview-heading">More styles to explore</h2>
-         <p>A first look at other personalized items we're preparing, including three apron styles. These product previews are not available to order yet; please shop the available products above.</p>
+         <p>Additional supplier styles, including the three updated aprons.
+            These are genuine product previews but cannot be ordered until
+            their final retail and fulfillment checks are complete.</p>
          <div className="novea-preview-grid">
            {categoryBrowseStyles.map(p=><SupplierStylePreviewCard key={p.title} product={p}/>)}
          </div>
