@@ -63,6 +63,47 @@ export default function FullQuoteCheckoutReview(){
  const [rows,setRows]=useState<Result[]>([]);
  const [error,setError]=useState("");
  const [ran,setRan]=useState(false);
+ const [registrationBusy,setRegistrationBusy]=useState(false);
+ const [registrationStatus,setRegistrationStatus]=useState("");
+ const [registrationRows,setRegistrationRows]=useState<Array<{
+  title:string;variants:number;status:string;
+  expectedStoredItemPriceCents:number|null;priceCustomerPaysCents:number|null;
+ }>>([]);
+ async function reviewRegistration(){
+  if(registrationBusy||running||costBusy)return;
+  setRegistrationBusy(true);setRegistrationStatus("");setRegistrationRows([]);
+  try{
+   const {data:{session}}=await supabase.auth.getSession();
+   if(!session?.access_token)throw Error("Sign in to NOVÉA Management as the owner.");
+   const response=await fetch("/api/admin/private-quote-registration-readiness",{
+    cache:"no-store",headers:{Authorization:"Bearer "+session.access_token}
+   });
+   const data=await response.json() as{
+    error?:string;ownerOnly?:boolean;readOnly?:boolean;
+    totalStyles?:number;totalVariants?:number;
+    rows?:typeof registrationRows;checkoutReleaseEnabled?:boolean;
+   };
+   if(!response.ok||!data.ownerOnly||!data.readOnly||
+     data.totalStyles!==10||data.totalVariants!==20||!Array.isArray(data.rows))
+    throw Error(data.error??"Private seller registration details are unavailable.");
+   setRegistrationRows(data.rows);
+   setRegistrationStatus("Checked 10 styles / 20 quoted variants. "+
+    (data.checkoutReleaseEnabled?"Retail release flag present.":"All new checkout remains blocked.")+
+    " No products, payments or orders were created.");
+  }catch(e){
+   setRegistrationStatus(e instanceof Error?e.message:"Registration review unavailable.");
+  }finally{setRegistrationBusy(false);}
+ }
+ function copyRegistration(){
+  void navigator.clipboard.writeText([
+   "NOVÉA — TEN STYLES / 20 VARIANTS — STORE REGISTRATION READINESS",
+   new Date().toISOString(),"Read-only. No checkout, order or product registration.",
+   ...registrationRows.map(x=>x.title+" | "+x.variants+" variants | "+x.status+
+    " | Stored base "+money(x.expectedStoredItemPriceCents)+
+    " | Retail with included US shipping "+money(x.priceCustomerPaysCents))
+  ].join("\n"));
+ }
+
  const [costBusy,setCostBusy]=useState(false);
  const [costProgress,setCostProgress]=useState("");
  const [colorQuoteRows,setColorQuoteRows]=useState<Array<{
@@ -286,6 +327,24 @@ export default function FullQuoteCheckoutReview(){
   }} onClick={()=>void review()}>
    {running?"Checking suppliers and prices…":"Verify All 20 Options — No Purchase"}
   </button>
+  <button type="button" disabled={registrationBusy||running||costBusy}
+   style={{...style,opacity:registrationBusy||running||costBusy?0.65:1}}
+   onClick={()=>void reviewRegistration()}>
+   {registrationBusy?"Checking current store registration…":
+    "Check 10 Product Registrations — No Purchase"}
+  </button>
+  {registrationStatus&&<p role="status" style={{margin:0}}>{registrationStatus}</p>}
+  {registrationRows.length>0&&<>
+   <button type="button" onClick={copyRegistration} style={style}>
+    Copy Product Registration Readiness Report
+   </button>
+   <div style={{display:"grid",gap:6,fontSize:13}}>
+    {registrationRows.map(x=><p key={x.title} style={{margin:0}}>
+     <strong>{x.title}</strong> · {x.variants} variants ·
+     {x.status.replace(/_/g," ")} · retail {money(x.priceCustomerPaysCents)}
+    </p>)}
+   </div>
+  </>}
   {progress&&<p role="status" style={{margin:0}}>{progress}</p>}
   {error&&<p role="alert" style={{margin:0,color:"#a33"}}>{error}</p>}
   {rows.length>0&&<>
