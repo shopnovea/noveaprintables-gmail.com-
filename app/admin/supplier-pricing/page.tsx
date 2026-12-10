@@ -40,6 +40,80 @@ export default function PendingMerchPricingReview(){
  const [progress,setProgress]=useState("");
  const [results,setResults]=useState<Record<number,Audit>>({});
  const [issue,setIssue]=useState("");
+ const [eightBusy,setEightBusy]=useState(false);
+ const [eightProgress,setEightProgress]=useState("");
+ const [eightResults,setEightResults]=useState<Array<{
+  title:string;status:string;index:number;variantId?:number;option?:string;
+  proposedRetailCents?:number|null;usShippingCents?:number;
+  exactManufacturingCostCents?:number|null;createdPrivateTemplate?:boolean;
+  printPositions?:string[];error?:string
+ }>>([]);
+ async function prepareEight(){
+  if(eightBusy)return;
+  if(!window.confirm(
+   "Prepare exactly 8 PRIVATE, UNPUBLISHED Printify cost-only records? "+
+   "They are labeled DO NOT PRINT and will NOT be published or sold. "+
+   "This creates NO Printify orders, customer charges or manufacturing. "+
+   "Exact manufacturing costs and proposed .99 prices will be checked. Continue?"
+  ))return;
+  setEightBusy(true);setEightResults([]);
+  const rows:typeof eightResults=[];
+  try{
+   const {data:{session}}=await supabase.auth.getSession();
+   if(!session?.access_token)throw Error("Please sign in to NOVÉA Management as the owner.");
+   for(let index=0;index<NEW_EIGHT_PRICE_REVIEW_TITLES.length;index++){
+    const title=NEW_EIGHT_PRICE_REVIEW_TITLES[index];
+    setEightProgress("Preparing private exact-cost quote "+(index+1)+"/8: "+title);
+    try{
+     const response=await fetch("/api/admin/new-eight-private-cost",{
+      method:"POST",cache:"no-store",
+      headers:{Authorization:"Bearer "+session.access_token,
+       "Content-Type":"application/json"},
+      body:JSON.stringify({
+       confirmed:"prepare_eight_private_unpublished_costs_only",index
+      })
+     });
+     const result=await response.json();
+     if(!result||result.title!==title)throw Error("Unexpected supplier identity.");
+     rows.push({title,index,status:result.status??"HOLD_UNCONFIRMED",
+      proposedRetailCents:result.proposedRetailCents,
+      exactManufacturingCostCents:result.exactManufacturingCostCents,
+      usShippingCents:result.usShippingCents,variantId:result.variantId,
+      option:result.option,createdPrivateTemplate:result.createdPrivateTemplate,
+      printPositions:result.printPositions,
+      error:response.ok?undefined:result.error??"Supplier cost unavailable."});
+    }catch(error){
+     rows.push({title,index,status:"HOLD_REVIEW_FAILED",
+      error:error instanceof Error?error.message:"Private quote unavailable."});
+    }
+    setEightResults([...rows]);
+   }
+   const ready=rows.filter(r=>r.status==="PRICE_PROPOSAL_READY_NOT_APPROVED").length;
+   setEightProgress("Supplier quote review complete: "+ready+
+    " of 8 exact-cost pricing proposals available. "+
+    "All prices remain private until verified for checkout; no orders or purchases.");
+  }catch(error){
+   setEightProgress(error instanceof Error?error.message:"Owner authorization unavailable.");
+  }finally{setEightBusy(false);}
+ }
+ function copyEightReport(){
+  void navigator.clipboard.writeText([
+   "NOVÉA — EIGHT PRIVATE PRINTIFY COST QUOTES",
+   "NO customer checkout, charges, supplier orders or production.",
+   ...eightResults.flatMap(r=>[
+    r.title+": "+r.status,
+    "SKU "+(r.variantId??"not verified")+
+    " | Option "+(r.option??"not verified")+
+    " | Exact cost "+price(r.exactManufacturingCostCents)+
+    " | US shipping "+price(r.usShippingCents)+
+    " | Private retail proposal "+price(r.proposedRetailCents),
+    r.error?"HOLD reason: "+r.error:"",
+    r.printPositions?.length?"Print areas: "+r.printPositions.join(", "):"",
+    ""
+   ])
+  ].join("\n"));
+ }
+
  async function review(indexes:number[]){
   if(busy)return;
   setBusy(true);setIssue("");
@@ -111,6 +185,38 @@ export default function PendingMerchPricingReview(){
     Only a <strong>real exact supplier cost</strong> can produce a proposed .99 retail price. The eight newly selected styles are included in this same owner-only process; they remain non-purchasable until each SKU is approved.</p>
    <p style={{fontWeight:700}}>Nothing is purchased, published, registered for
     customer checkout, or submitted to production by this review.</p>
+   <section style={{background:"#fff",border:"1px solid #DDD5CC",
+    borderRadius:14,padding:20,marginBottom:18,display:"grid",gap:12}}>
+    <h2 style={{margin:0,fontSize:21,color:"#652C46"}}>Finish the 8 selected new products — supplier cost preparation</h2>
+    <p style={{margin:0}}>These eight product styles already have a matched U.S.-addressed
+     supplier, shipping options, and print measurements. This owner-only process
+     creates unpublished, clearly marked DO NOT PRINT supplier cost records, then
+     calculates a shipping-included .99 price when the exact printing cost is returned.
+     No customer orders, charges or manufacturing are created.</p>
+    <button type="button" style={button} disabled={eightBusy}
+     onClick={()=>void prepareEight()}>
+      {eightBusy?"Preparing private supplier prices...":
+       "Verify Exact Costs for All 8 — No Purchase"}
+    </button>
+    {eightProgress&&<p role="status" style={{margin:0}}>{eightProgress}</p>}
+    {eightResults.length>0&&<>
+     <button type="button" style={button} onClick={copyEightReport}>
+       Copy All 8 Supplier Cost Results
+     </button>
+     <div style={{display:"grid",gap:10}}>
+      {eightResults.map(r=><article key={r.title} style={{
+       border:"1px solid #e9ded8",padding:12,borderRadius:9}}>
+       <strong>{r.title}</strong>
+       <p style={{margin:"4px 0"}}>{r.status.replaceAll("_"," ")}</p>
+       {r.proposedRetailCents!=null&&<p style={{margin:"4px 0"}}>
+         Exact cost {price(r.exactManufacturingCostCents)} · Basic U.S. shipping {price(r.usShippingCents)}
+         {" "}· Private .99 price proposal <strong>{price(r.proposedRetailCents)}</strong>
+       </p>}
+       {r.error&&<p role="alert" style={{color:"#9b273d"}}>{r.error}</p>}
+      </article>)}
+     </div>
+    </>}
+   </section>
    <section style={{background:"white",border:"1px solid #DDD5CC",
      borderRadius:14,padding:20,display:"grid",gap:12}}>
      <label htmlFor="supplier-style">Merchandise to review</label>
