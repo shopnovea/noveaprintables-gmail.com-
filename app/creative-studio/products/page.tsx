@@ -2569,8 +2569,10 @@ export default function KeepsakeProducts() {
     unavailableTitles.includes(p.title))&&
    (category==="All"||storefrontCategory(p)===category));
  const totalCatalogStyles=catalogDisplayProducts.length+
-   reviewProducts.filter(p=>sevenPendingStyles.has(p.title)&&
-     !publishedProducts.some(x=>x.title===p.title)).length;
+   new Set(reviewProducts.filter(p=>
+     ownerRequestedPendingTitles.has(p.title)&&
+     !publishedProducts.some(x=>x.title===p.title))
+     .map(p=>p.title)).size;
  const filteredProducts=catalogDisplayProducts
    .filter(p=>category==="All"||storefrontCategory(p)===category)
    .filter(p=>{
@@ -2703,9 +2705,10 @@ export default function KeepsakeProducts() {
        <option value="All">All catalog styles ({totalCatalogStyles})</option>
        {organizedCategories.map(c=>{
          const orderable=catalogDisplayProducts.filter(p=>storefrontCategory(p)===c).length;
-         const reviewing=reviewProducts.filter(p=>sevenPendingStyles.has(p.title)&&
+         const reviewing=new Set(reviewProducts.filter(p=>
+           ownerRequestedPendingTitles.has(p.title)&&
            !publishedProducts.some(x=>x.title===p.title)&&
-           storefrontCategory(p)===c).length;
+           storefrontCategory(p)===c).map(p=>p.title)).size;
          return <option value={c} key={c}>{c} ({orderable+reviewing})</option>;
        })}
      </select>
@@ -2719,17 +2722,19 @@ export default function KeepsakeProducts() {
              ?`Showing ${firstShown}–${lastShown} of ${filteredProducts.length} purchasable products · Page ${currentPage} of ${totalPages}`
              :"Checking shipping-included prices for the correct order…"}
          </p>
-         {priceFilter==="all"&&sevenPendingPreviews.length>0&&
+         {priceFilter==="all"&&
+          (sevenPendingPreviews.length+categoryBrowseStyles.length)>0&&
            <p style={{margin:"7px 0 0",fontSize:14}}>
              <strong>{catalogDisplayProducts.filter(p=>
                category==="All"||storefrontCategory(p)===category).length+
-               sevenPendingPreviews.length} catalog styles</strong>
-             {" "}in this view:{" "}
+               sevenPendingPreviews.length+categoryBrowseStyles.length}
+             {" "}catalog styles</strong> in this view:{" "}
              {catalogDisplayProducts.filter(p=>
                category==="All"||storefrontCategory(p)===category).length}
-             {" "}listed in the orderable gallery and{" "}
-             {sevenPendingPreviews.length} additional supplier styles undergoing
-             final checkout approval, shown with genuine supplier photos below.
+             {" "}in the ordering gallery, and{" "}
+             {sevenPendingPreviews.length+categoryBrowseStyles.length}
+             {" "}additional supplier styles visible below but not yet available
+             for checkout.
            </p>}
          {category==="Clothing"&&categoryBrowseStyles.length>0&&
            <p style={{margin:"7px 0 0",fontSize:14}}>
