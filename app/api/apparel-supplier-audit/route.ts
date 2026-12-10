@@ -1,5 +1,5 @@
 import {NextResponse} from "next/server";
-import {SELECTED_NEW_ARRIVALS} from "../../../lib/selected-new-arrivals";
+import {VISIBLE_SELECTED_NEW_ARRIVALS} from "../../../lib/selected-new-arrivals";
 import {getPrintifyConfig} from "../../../lib/printify";
 
 export const runtime="nodejs";
@@ -12,7 +12,7 @@ export const maxDuration=60;
  * Public response includes only supplier catalog data. It does NOT reveal
  * private shop inventory, wholesale costs, tokens, or customer details.
  */
-const items=SELECTED_NEW_ARRIVALS.filter(item=>
+const items=VISIBLE_SELECTED_NEW_ARRIVALS.filter(item=>
   item.category==="Baby & Kids"||item.category==="Clothing");
 const headers={"Cache-Control":"public, s-maxage=1800, stale-while-revalidate=1800"};
 type Provider={id?:number;title?:string;location?:{country?:string};country?:string};
