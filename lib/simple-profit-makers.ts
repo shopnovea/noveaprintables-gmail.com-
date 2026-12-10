@@ -61,12 +61,102 @@ export const SIMPLE_PROFIT_MAKERS=[
   {
     title:"Scented Soy Candle",
     printifyCatalogTitle:"Scented Soy Candle, 9oz",
-    category:"Home Decor",
+    category:"Candles",
     blueprintId:1048,providerId:219,variantId:80301,
     option:"9 oz · Clean Cotton",
     printPosition:"front",printWidth:900,printHeight:600,
     shippingMethod:"standard",basicUSShippingCents:829,
-    description:"A 9 oz scented soy candle with an editable label. Additional candle styles and scents require your selection and supplier checks."
+    description:"A 9 oz scented soy candle with an editable front label, assembled in the USA from globally sourced components."
+  },
+  {
+    title:"Amber Jar Candle",
+    printifyCatalogTitle:"Scented Soy Candle (Multi-Size, Amber Jar)",
+    category:"Candles",
+    blueprintId:1468,providerId:219,variantId:105841,
+    option:"4 oz · Amber · Peppered Passionfruit",
+    printPosition:"front",printWidth:612,printHeight:531,
+    shippingMethod:"standard",basicUSShippingCents:619,
+    description:"Amber glass soy candle with a personalized print on the front label."
+  },
+  {
+    title:"Black Lid Soy Candle",
+    printifyCatalogTitle:"Scented Soy Candles with Black Lid, (4 and 9oz)",
+    category:"Candles",
+    blueprintId:1943,providerId:91,variantId:120593,
+    option:"4 oz · Amber Jar · Black Lid · Vanilla Bean",
+    printPosition:"front",printWidth:675,printHeight:450,
+    shippingMethod:"standard",basicUSShippingCents:679,
+    description:"A small amber jar candle with black lid and personalized label."
+  },
+  {
+    title:"Coconut Apricot Candle",
+    printifyCatalogTitle:"Scented Candles, Coconut Apricot Wax (4oz, 9oz)",
+    category:"Candles",
+    blueprintId:1488,providerId:70,variantId:107587,
+    option:"4 oz · Clear Jar · Beachwood",
+    printPosition:"front",printWidth:624,printHeight:546,
+    shippingMethod:"standard",basicUSShippingCents:619,
+    description:"Coconut-apricot wax candle with a customizable front label."
+  },
+  {
+    title:"White Lid Soy Candle",
+    printifyCatalogTitle:"Scented Soy Candles with White Lid, 9oz",
+    category:"Candles",
+    blueprintId:755,providerId:91,variantId:74407,
+    option:"9 oz · White Lid · Comfort Spice",
+    printPosition:"front",printWidth:900,printHeight:600,
+    shippingMethod:"standard",basicUSShippingCents:829,
+    description:"A glass soy candle with white lid and personalized front label."
+  },
+  {
+    title:"Frosted Glass Candle",
+    printifyCatalogTitle:"Frosted Glass Candle, 11oz",
+    category:"Candles",
+    blueprintId:1657,providerId:70,variantId:114648,
+    option:"11 oz · Frosted · Vanilla",
+    printPosition:"front",printWidth:1050,printHeight:748,
+    shippingMethod:"standard",basicUSShippingCents:939,
+    description:"A frosted glass candle with a customizable printed label."
+  },
+  {
+    title:"Large Soy Candle",
+    printifyCatalogTitle:"Scented Soy Candles, 13.75oz",
+    category:"Candles",
+    blueprintId:805,providerId:91,variantId:76262,
+    option:"13.75 oz · Comfort Spice",
+    printPosition:"front",printWidth:900,printHeight:1125,
+    shippingMethod:"standard",basicUSShippingCents:1039,
+    description:"A larger personalized soy candle with a tall printed front label."
+  },
+  {
+    title:"Tin Candle",
+    printifyCatalogTitle:"Tin Candles",
+    category:"Candles",
+    blueprintId:1379,providerId:70,variantId:103124,
+    option:"4 oz · Black Tin · Evergreen",
+    printPosition:"front",printWidth:1425,printHeight:375,
+    shippingMethod:"standard",basicUSShippingCents:549,
+    description:"A compact tin candle with a customizable horizontal front print."
+  },
+  {
+    title:"Glass Jar Candle",
+    printifyCatalogTitle:"Glass Candle, 11oz",
+    category:"Candles",
+    blueprintId:1695,providerId:219,variantId:119914,
+    option:"11 oz · Clear Glass · Cinnamon Vanilla",
+    printPosition:"front",printWidth:825,printHeight:675,
+    shippingMethod:"standard",basicUSShippingCents:989,
+    description:"An 11 oz clear glass candle with a customizable printed front label."
+  },
+  {
+    title:"Soy Wax Jar Candle",
+    printifyCatalogTitle:"Soy Wax Candle in Jar, 9oz",
+    category:"Candles",
+    blueprintId:2665,providerId:80,variantId:147774,
+    option:"9 oz · Clear Jar · White Sage Lavender",
+    printPosition:"front",printWidth:913,printHeight:613,
+    shippingMethod:"standard",basicUSShippingCents:829,
+    description:"A personalized soy wax candle in a clear jar with a printed front label."
   }
 ] as const;
 
