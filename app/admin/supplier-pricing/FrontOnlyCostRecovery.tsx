@@ -180,6 +180,9 @@ export default function FrontOnlyCostRecovery(){
    }finally{setWorking(false);}
  }
  function copyResult(){
+   // An in-progress report omits suppliers still being checked.
+   // The owner must see the result of all four garments first.
+   if(working||loading||recovery.length===0)return;
    const lines=[
      "NOVÉA — FRESH FRONT-ONLY SUPPLIER COST REVIEW (PRIVATE)",
      message,
@@ -241,8 +244,11 @@ export default function FrontOnlyCostRecovery(){
          "Recover 4 Front-Only Clothing Costs — No Purchase"}
      </button>
      {recovery.length>0&&<button type="button"
-       onClick={copyResult} style={buttonStyle}>
-       {copied?"Copied!":"Copy Fresh Supplier Results"}
+       disabled={working||loading}
+       onClick={copyResult}
+       style={{...buttonStyle,opacity:working||loading?0.6:1}}>
+       {working?"Checking remaining suppliers…":
+        copied?"Copied!":"Copy Complete Fresh Supplier Results"}
      </button>}
    </div>
    <p role="status" style={{margin:0,fontWeight:700}}>{message}</p>
