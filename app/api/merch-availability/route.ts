@@ -14,6 +14,8 @@ import {finalSixSku,finalSixSkus} from "../../../lib/final-six-sale";
 import {verifyFinalSixSku} from "../../../lib/final-six-verification";
 import {phoneCaseSkus,phoneCaseSku} from "../../../lib/phone-case-sale";
 import {verifyPhoneCaseSku} from "../../../lib/phone-case-verification";
+import {paperGoodsSaleSku,paperGoodsSaleSkus} from "../../../lib/paper-goods-sale";
+import {verifyPaperGoodsSupplierSku} from "../../../lib/paper-goods-verification";
 import {requireUSPrintifyProvider} from "../../../lib/us-supplier-only";
 import {resolveBabyKidsVariant} from "../../../lib/baby-kids-variant-resolver";
 import {verifyBabyKidsSupplierSku} from "../../../lib/baby-kids-supplier-verification";
@@ -35,7 +37,7 @@ export async function GET(request: Request) {
   const variantId = Number(rawId);
   if (variantId === 69369) return unavailable(); // One-sided oval retired; no new checkout.
   if (variantId === 120770) return unavailable(); // Youth polo held: unverified single-chest supplier cost.
-  const approved = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus()];
+  const approved = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(,...paperGoodsSaleSkus()];
   const matches = approved.filter(v => v.variantId === variantId);
   const baby=await resolveBabyKidsVariant(variantId);
   const extra = matches.length === 0 && !baby ? additionalApprovedVariant(variantId) : null;
@@ -118,6 +120,7 @@ export async function GET(request: Request) {
     const finalSku=finalSixSku(variantId);
     const next=nextScreen11Sku(variantId);
     const expansion=expansionSaleSku(variantId);
+    const paperGoods=paperGoodsSaleSku(variantId);
     if(caseSku) {
       await verifyPhoneCaseSku(caseSku);
     } else if(finalSku) {
@@ -126,6 +129,8 @@ export async function GET(request: Request) {
       await verifyNextScreen11Sku(next);
     } else if(expansion) {
       await verifyExpansionSupplierSku(expansion);
+    } else if(paperGoods) {
+      await verifyPaperGoodsSupplierSku(paperGoods);
     } else if(isSpecialtyVariant(variantId)) {
       // A fresh supplier/template cost check is mandatory before showing
       // the new ornaments or mouse pads as purchasable.
