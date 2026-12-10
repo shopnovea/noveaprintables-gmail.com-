@@ -216,6 +216,17 @@ async function prepareSingle(index:number){
    exactManufacturingCostCents:cost,shippingMethod:shipping.method,
    usShippingCents:shipping.cents,proposedRetailCents:proposed?.price??null,
    modeledContributionCents:proposed?.contribution??null,
+   internalDiagnostic:{
+    catalogAreaCount:areas.length,savedAreaCount:parts.length,
+    savedGroupCount:groups.length,savedPositions:parts.map(p=>({
+     position:p.position??null,method:p.decoration_method??null,
+     imageCount:p.images?.length??null,
+    })),
+    savedCostCents:verified.variants?.find(v=>v.id===item.sku)?.cost??null,
+    savedEnabled:verified.variants?.find(v=>v.id===item.sku)?.is_enabled??null,
+    savedAvailable:verified.variants?.find(v=>v.id===item.sku)?.is_available??null,
+    layoutValid,validCostCount:full.length
+   },
    checkoutEnabled:false,retailApproved:false,
    noPayments:true,noManufacturing:true,noOrders:true,noPublishing:true,
    note:"These are private owner-only cost quotations. Not live retail pricing."});
