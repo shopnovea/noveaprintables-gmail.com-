@@ -45,6 +45,10 @@ export async function resolveBabyKidsVariant(
   variantId:number
 ):Promise<BabyKidsVariantSelection|null>{
  if(!Number.isSafeInteger(variantId)||variantId<1)return null;
+ // Black / Small 87633 is separately priced at $29.99 and has its own
+ // distinct owner-approved seller draft. Never resolve it as the older
+ // Atomic Blue / Small listing at $30.99.
+ if(variantId===87633)return null;
  const known=BABY_KIDS_SALE_OPTIONS.find(x=>x.variantId===variantId);
  if(known)return known;
  const matches=await Promise.all(BABY_KIDS_SALE_OPTIONS.map(async base=>{
