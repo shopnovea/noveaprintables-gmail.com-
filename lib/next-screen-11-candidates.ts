@@ -1,3 +1,4 @@
+import {NEW_EIGHT_CANDIDATES} from "./new-eight-candidates";
 /** Exact Printify catalog print sizes and positions were checked against
  * the selected blueprint/provider/variant on December 8, 2026.
  * This list is CLIENT-SAFE: no wholesale costs or API secrets.
@@ -5,7 +6,7 @@
  * supplier template cost, a current U.S. shipping rate and ACTIVE seller
  * registration. A U.S. provider return address is NOT proof of origin.
  */
-export const NEXT_SCREEN_11_CANDIDATES = [
+export const NEXT_SCREEN_11_BASE_CANDIDATES = [
   {
     "title": "Promotional Tote",
     "blueprintId": 7397,
@@ -346,3 +347,8 @@ export const NEXT_SCREEN_11_CANDIDATES = [
     "decorationMethod": "digital-printing"
   }
 ] as const;
+
+/** Extend the established fixed-provider production flow with eight owner-selected
+ * price-reviewed options. Original eleven activation checks use BASE only.
+ */
+export const NEXT_SCREEN_11_CANDIDATES=[...NEXT_SCREEN_11_BASE_CANDIDATES,...NEW_EIGHT_CANDIDATES] as const;
