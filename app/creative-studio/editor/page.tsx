@@ -189,6 +189,17 @@ export default function StudioEditor(){
      if(p<(H-1)*W)visit(p+W);
    }
    if(back===0)return;
+   // A region spilling from an interior detail into the outside page is
+   // almost always caused by a broken outline. Do not paint the whole picture
+   // accidentally. To color the actual background, tap its outer margin.
+   if(boundary && back>total*0.18){
+     const edgeDistance=Math.min(x,y,W-x,H-y);
+     const onOuterMargin=edgeDistance<Math.min(W,H)*0.075;
+     if(!onOuterMargin){
+       setMessage('This section has an open outline and connects to the background. No color was applied. To color the page background, tap near its outside edge.');
+       return;
+     }
+   }
    // Apply color only under the original artwork, never over black outlines.
    // Treat the background and enclosed details identically; existing fills can
    // be recolored because region boundaries come from the original line art.
