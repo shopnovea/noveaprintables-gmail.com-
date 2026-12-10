@@ -63,8 +63,8 @@ export async function GET(request:Request){
     const valid=arr.filter(v=>Number.isSafeInteger(v.id)&&
       typeof v.title==="string"&&v.title.trim()&&
       v.is_available!==false&&printableAreas(v).length>0&&
-      (item.title!=="Kitchen Apron"||/\\bwhite\\b/i.test(v.title)||arr.length===1)&&
-      (item.title!=="Waist Apron with Pockets"||!/\\bwhite\\b/i.test(v.title)));
+      (item.title!=="Kitchen Apron"||/(^|[^a-z])white([^a-z]|$)/i.test(v.title)||arr.length===1)&&
+      (item.title!=="Waist Apron with Pockets"||!/(^|[^a-z])white([^a-z]|$)/i.test(v.title)));
     const methodsFound=new Set((methods.data??[]).map(x=>x.attributes?.name));
     const rates=new Map<number,{method:"economy"|"standard";cents:number}>();
     for(const method of ["economy","standard"] as const){
