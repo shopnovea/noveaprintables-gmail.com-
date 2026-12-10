@@ -722,8 +722,13 @@ async function completeFreshFrontOnlyUpdate(input:{
  }
  if([...selected].some(id=>!ids.has(id)))
    throw Error("A selected front-only SKU disappeared from private product.");
+ // Include OUT-OF-STOCK disabled supplier variants: Printify's default
+ // catalog lookup hides them, but its saved product / PUT still requires
+ // every existing variant ID to be covered by exactly one print area.
+ // This does not enable, sell, or quote an unavailable product option.
  const base="/v1/catalog/blueprints/"+full.blueprint_id+
-   "/print_providers/"+full.print_provider_id+"/variants.json";
+   "/print_providers/"+full.print_provider_id+
+   "/variants.json?show-out-of-stock=1";
  const raw=await printify<Variants>("https://api.printify.com"+base,token);
  const catalog=Array.isArray(raw)?raw:raw.variants??[];
  if(!Array.isArray(catalog)||!catalog.length)
