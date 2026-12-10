@@ -215,6 +215,21 @@ export default function FullQuoteCheckoutReview(){
    setError(e instanceof Error?e.message:"Owner-only review unavailable.");
   }finally{setRunning(false);}
  }
+ function copyApronQuotes(){
+  const report=[
+   "NOVÉA — TEN MISSING APRON COLOR SUPPLIER QUOTES",
+   new Date().toISOString(),
+   "Unpublished DO NOT PRINT records only. No orders, payments, or production.",
+   ...colorQuoteRows.flatMap(x=>[
+    x.title+" | SKU "+x.sku+" | "+x.status,
+    "Exact manufacturing "+money(x.cost)+
+      " | basic US shipping "+money(x.shipping)+
+      " | proposed retail "+money(x.retail)+
+      (x.error?" | Error: "+x.error:"")
+   ])
+  ].join("\n");
+  void navigator.clipboard.writeText(report);
+ }
  function copyResults(){
   const report=[
    "NOVÉA — SUPPLIER & CHECKOUT PREFLIGHT (READ ONLY)",
@@ -254,6 +269,9 @@ export default function FullQuoteCheckoutReview(){
     "Verify 10 Missing Apron Color Costs — No Purchase"}
   </button>
   {costProgress&&<p role="status" style={{margin:0}}>{costProgress}</p>}
+  {colorQuoteRows.length>0&&<button type="button" onClick={copyApronQuotes} style={style}>
+   Copy 10 Apron Color Cost Quotes
+  </button>}
   {colorQuoteRows.length>0&&<div style={{display:"grid",gap:5,fontSize:13}}>
    {colorQuoteRows.map(x=><p key={x.sku} style={{margin:0}}>
     <strong>{x.title}</strong> · SKU {x.sku} ·
