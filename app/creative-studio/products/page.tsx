@@ -2748,6 +2748,14 @@ export default function KeepsakeProducts() {
      </select>
    </label>
    <section id="product-results" className="novea-category" aria-label={category==="All"?"All personalized products":category}>
+     {categoryBrowseStyles.length>0&&
+       <section id="novea-new-eight-styles" className="novea-preview-section" aria-labelledby="novea-preview-heading">
+         <h2 id="novea-preview-heading">8 New NOVÉA Product Styles</h2>
+         <p>Explore these eight new NOVÉA product styles with genuine supplier photographs and real option choices. Exact costs, prices and print setups are still being finalized. <strong>These styles are not available to order yet.</strong></p>
+         <div className="novea-preview-grid">
+           {categoryBrowseStyles.map(p=><SupplierStylePreviewCard key={p.title} product={p}/>)}
+         </div>
+       </section>}
      <div className="novea-section-title">
        <div>
          <h2>{category==="All"?"Personalized products":category}</h2>
@@ -2867,14 +2875,7 @@ export default function KeepsakeProducts() {
        <button type="button" disabled={currentPage===totalPages}
          onClick={()=>navigate(category,currentPage+1)}>Next </button>
      </nav>}
-     {priceResultsReady&&categoryBrowseStyles.length>0&&
-       <section className="novea-preview-section" aria-labelledby="novea-preview-heading">
-         <h2 id="novea-preview-heading">New product styles under supplier review</h2>
-         <p>You selected these products for NOVÉA. Supplier photographs are genuine, but exact U.S. supplier, sizes, print placement and shipping-included retail pricing are not yet approved. <strong>These styles are not available to order yet.</strong></p>
-         <div className="novea-preview-grid">
-           {categoryBrowseStyles.map(p=><SupplierStylePreviewCard key={p.title} product={p}/>)}
-         </div>
-       </section>}
+
    </section>
    <p className="novea-note">Only approved product options appear in the shop. Each order is checked again for an active U.S. supplier, exact price, eligible artwork, and included basic shipping. Product photos may not show the exact color, size or shape selected. Verified prices include <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span>. Taxes are confirmed before payment. Only supplier-verified eligible variants can be ordered.</p>
    <footer className="novea-footer">Questions? <a href="mailto:noveaprintables@gmail.com">Contact NOVÉA ODELIS</a></footer>
@@ -2916,7 +2917,7 @@ export default function KeepsakeProducts() {
       .novea-filter-bar select{width:100%;font-size:16px;min-height:44px;border:1px solid #bda8b0;background:#fff;color:#393531;border-radius:9px;padding:9px 12px}
       .novea-filter-bar button{font-size:14px;font-weight:700;min-height:44px;border:1px solid #bda8b0;border-radius:9px;background:#fff;color:#652c46;padding:9px 13px;cursor:pointer}
       .novea-empty-results{padding:22px;background:#fbf6f3;border:1px solid #e8dac6;border-radius:10px;line-height:1.55}
-      .novea-preview-section{margin:38px 0 12px;padding-top:22px;border-top:1px solid #e8dac6}
+      .novea-preview-section{margin:0 0 28px;padding:18px;border:1px solid #e8dac6;border-radius:15px;background:#fcf7f1;scroll-margin-top:18px}
       .novea-preview-section>h2{font:normal clamp(24px,3vw,32px) Georgia,serif;color:#652c46;margin:0 0 10px}
       .novea-preview-section>p{font-size:14px;line-height:1.6;max-width:780px;color:#604f55;margin:0 0 19px}
       .novea-preview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
