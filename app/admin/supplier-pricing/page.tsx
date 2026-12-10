@@ -51,7 +51,7 @@ export default function PendingMerchPricingReview(){
  async function prepareEight(){
   if(eightBusy)return;
   if(!window.confirm(
-   "Prepare exactly 8 PRIVATE, UNPUBLISHED Printify cost-only records? "+
+   "Prepare exactly "+NEW_EIGHT_PRICE_REVIEW_TITLES.length+" PRIVATE, UNPUBLISHED Printify cost-only records? "+
    "They are labeled DO NOT PRINT and will NOT be published or sold. "+
    "This creates NO Printify orders, customer charges or manufacturing. "+
    "Exact manufacturing costs and proposed .99 prices will be checked. Continue?"
@@ -63,7 +63,7 @@ export default function PendingMerchPricingReview(){
    if(!session?.access_token)throw Error("Please sign in to NOVÉA Management as the owner.");
    for(let index=0;index<NEW_EIGHT_PRICE_REVIEW_TITLES.length;index++){
     const title=NEW_EIGHT_PRICE_REVIEW_TITLES[index];
-    setEightProgress("Preparing private exact-cost quote "+(index+1)+"/8: "+title);
+    setEightProgress("Preparing private exact-cost quote "+(index+1)+"/"+NEW_EIGHT_PRICE_REVIEW_TITLES.length+": "+title);
     try{
      const response=await fetch("/api/admin/new-eight-private-cost",{
       method:"POST",cache:"no-store",
@@ -90,7 +90,7 @@ export default function PendingMerchPricingReview(){
    }
    const ready=rows.filter(r=>r.status==="PRICE_PROPOSAL_READY_NOT_APPROVED").length;
    setEightProgress("Supplier quote review complete: "+ready+
-    " of 8 exact-cost pricing proposals available. "+
+    " of "+NEW_EIGHT_PRICE_REVIEW_TITLES.length+" exact-cost pricing proposals available. "+
     "All prices remain private until verified for checkout; no orders or purchases.");
   }catch(error){
    setEightProgress(error instanceof Error?error.message:"Owner authorization unavailable.");
@@ -98,7 +98,7 @@ export default function PendingMerchPricingReview(){
  }
  function copyEightReport(){
   void navigator.clipboard.writeText([
-   "NOVÉA — EIGHT PRIVATE PRINTIFY COST QUOTES",
+   "NOVÉA — PRIVATE PRINTIFY COST QUOTES ("+NEW_EIGHT_PRICE_REVIEW_TITLES.length+")",
    "NO customer checkout, charges, supplier orders or production.",
    ...eightResults.flatMap(r=>[
     r.title+": "+r.status,
@@ -181,8 +181,8 @@ export default function PendingMerchPricingReview(){
    <h1 style={{fontSize:28,color:"#652C46"}}>Supplier &amp; Pricing Approval Review</h1>
    <section id="eight-costs" style={{background:"#fff",border:"1px solid #DDD5CC",
     borderRadius:14,padding:20,marginBottom:18,display:"grid",gap:12}}>
-    <h2 style={{margin:0,fontSize:21,color:"#652C46"}}>Finish the 8 selected new products — supplier cost preparation</h2>
-    <p style={{margin:0}}>These eight product styles already have a matched U.S.-addressed
+    <h2 style={{margin:0,fontSize:21,color:"#652C46"}}>Verify exact costs for {NEW_EIGHT_PRICE_REVIEW_TITLES.length} selected products</h2>
+    <p style={{margin:0}}>These {NEW_EIGHT_PRICE_REVIEW_TITLES.length} product styles already have a matched U.S.-addressed
      supplier, shipping options, and print measurements. This owner-only process
      creates unpublished, clearly marked DO NOT PRINT supplier cost records, then
      calculates a shipping-included .99 price when the exact printing cost is returned.
@@ -190,12 +190,12 @@ export default function PendingMerchPricingReview(){
     <button type="button" style={{...button,fontSize:17,padding:"17px 18px",background:"#BFD3E3",border:"2px solid #652C46"}} disabled={eightBusy}
      onClick={()=>void prepareEight()}>
       {eightBusy?"Preparing private supplier prices...":
-       "Verify Exact Costs for All 8 — No Purchase"}
+       "Verify Exact Costs for All "+NEW_EIGHT_PRICE_REVIEW_TITLES.length+" — No Purchase"}
     </button>
     {eightProgress&&<p role="status" style={{margin:0}}>{eightProgress}</p>}
     {eightResults.length>0&&<>
      <button type="button" style={button} onClick={copyEightReport}>
-       Copy All 8 Supplier Cost Results
+       Copy All {NEW_EIGHT_PRICE_REVIEW_TITLES.length} Supplier Cost Results
      </button>
      <div style={{display:"grid",gap:10}}>
       {eightResults.map(r=><article key={r.title} style={{
@@ -214,7 +214,7 @@ export default function PendingMerchPricingReview(){
    <p>This private report reviews held clothing, totes, stickers, and other accessories.
     It checks fixed U.S.-address print providers, exact printable variants,
     basic U.S. shipping, and matching manufacturing costs from your Printify shop.
-    Only a <strong>real exact supplier cost</strong> can produce a proposed .99 retail price. The eight newly selected styles are included in this same owner-only process; they remain non-purchasable until each SKU is approved.</p>
+    Only a <strong>real exact supplier cost</strong> can produce a proposed .99 retail price. The selected apron and accessory styles are included in this same owner-only process; they remain non-purchasable until each SKU is approved.</p>
    <p style={{fontWeight:700}}>Nothing is purchased, published, registered for
     customer checkout, or submitted to production by this review.</p>
    <section style={{background:"white",border:"1px solid #DDD5CC",
@@ -238,9 +238,9 @@ export default function PendingMerchPricingReview(){
          .slice(0,7).map((_,i)=>i))}>
        Review 7 Priority Clothing Styles
       </button>
-      <button type="button" disabled={busy||newEightIndexes.length!==8} style={button}
+      <button type="button" disabled={busy||newEightIndexes.length!==NEW_EIGHT_PRICE_REVIEW_TITLES.length} style={button}
        onClick={()=>void review(newEightIndexes)}>
-       {busy?"Checking selected products...":"Review All 8 New Accessories & Tablet Case — No Purchases"}
+       {busy?"Checking selected products...":"Review All "+NEW_EIGHT_PRICE_REVIEW_TITLES.length+" New Products — No Purchases"}
       </button>
      </div>
      {progress&&<p role="status" style={{margin:0}}>{progress}</p>}

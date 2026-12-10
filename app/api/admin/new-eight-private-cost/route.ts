@@ -9,8 +9,8 @@ export const dynamic="force-dynamic";
 export const maxDuration=60;
 const headers={"Cache-Control":"private, no-store"};
 const json=(x:object,status=200)=>NextResponse.json(x,{status,headers});
-// Exact print-provider/SKU matches from the live read-only eight-product
-// supplier and shipping audit. Never expand this allowlist from user input.
+// Exact provider/SKU matches from read-only supplier audits.
+// Fixed owner-reviewed samples only, never expanded using user input.
 const samples=[
  {title:"Sublimation Socks",bp:376,provider:1,sku:45132,
   positions:["front_left_leg","front_right_leg","back_left_leg","back_right_leg"]},
@@ -24,8 +24,12 @@ const samples=[
   positions:["left_leg","right_leg"]},
  {title:"Poker Playing Cards",bp:675,provider:59,sku:72763,
   positions:["front"]},
- {title:"Apron (AOP)",bp:418,provider:10,sku:61434,
+ {title:"Kitchen Apron",bp:10697,provider:80,sku:397068,
   positions:["front"]},
+ {title:"Full-Length Apron",bp:5541,provider:217,sku:250676,
+  positions:["front_dtf"]},
+ {title:"Waist Apron with Pockets",bp:7390,provider:217,sku:316169,
+  positions:["front_pocket_dtf"]},
  {title:"Tablet Folio Case",bp:1598,provider:23,sku:111492,
   positions:["front"]},
 ] as const;
@@ -142,6 +146,7 @@ async function prepareSingle(index:number){
    if(found.length){shipping={method,cents:Math.max(...found)};break;}
   }
   if(!shipping)throw Error("No exact basic US shipping quote.");
+  // Preserve legacy name so existing hidden price records remain reusable.
   const prefix="NOVÉA PRIVATE EIGHT COST DO NOT PRINT — ";
   const title=prefix+item.title+" — "+item.bp+"-"+item.provider;
   const existing:ShopProduct[]=[];
