@@ -42,16 +42,25 @@ async function get<T>(url:string,token:string):Promise<T>{
  return await response.json() as T;
 }
 function similar(index:number,b:Blueprint){
- const name=(b.title??"")+" "+(b.brand??"")+" "+(b.model??"");
+ const title=b.title??"";
+ const name=title+" "+(b.brand??"")+" "+(b.model??"");
  const youth=/(youth|kids|kid's|children|boys|girls|juvenile)/i.test(name);
- const clothing=/(tee|t-shirt|shirt|polo|raglan)/i.test(b.title??"");
- if(!clothing||/(hoodie|sweatshirt|bodysuit|tank top|dress|sweater)/i.test(b.title??""))
+ const clothing=/(tee|t-shirt|shirt|polo|raglan)/i.test(title);
+ if(!clothing||/(hoodie|sweatshirt|bodysuit|tank top|dress|sweater)/i.test(title))
    return false;
- if(index===0)return youth&&/long[\s-]*sleeve/i.test(b.title??"")&&!/polo/i.test(b.title??"");
- if(index===2)return youth&&/polo/i.test(b.title??"");
- if(index===3)return youth&&/(dryblend|performance|moisture|wicking|sport|active|jersey)/i.test(name)&&
-   !/long[\s-]*sleeve|polo/i.test(b.title??"");
- if(index===4)return !youth&&/(raglan|three[\s-]*quarter|3\/4)/i.test(b.title??"");
+ // Never recommend a completely different style as an equivalent:
+ // a women's scoop neck, short-sleeve tee or windshirt is NOT a unisex
+ // three-quarter-sleeve raglan, and a fine jersey tee is not DryBlend.
+ if(index===0)return youth&&/long[\s-]*sleeve/i.test(title)&&
+   !/polo|windshirt|wind shirt/i.test(title);
+ if(index===2)return youth&&/(polo|collared|golf shirt)/i.test(title);
+ if(index===3)return youth&&
+   /(dryblend|performance|moisture|wicking|competitor|athletic|sport|active)/i.test(name)&&
+   !/long[\s-]*sleeve|polo|collared/i.test(title);
+ if(index===4)return !youth&&
+   !/(women|ladies|female|girl|wind|jacket|short[\s-]*sleeve|scoop neck)/i.test(name)&&
+   /(raglan)/i.test(title)&&
+   /(three[\s-]*quarter|three[\s-]*fourth|3\s*\/\s*4|¾)/i.test(title);
  return false;
 }
 function score(index:number,b:Blueprint){
@@ -169,7 +178,7 @@ export async function GET(request:Request){
        "HOLD_NO_VERIFIED_REPLACEMENT_FOUND",
      candidatesInspected:options.length,
      alternatives,
-     note:"Different, comparable Printify products; they are not exact material/model replacements. Never promise equivalence. No new products, pricing, payment, orders or manufacturing. A fresh hidden Printify shop manufacturing cost, full retail review and owner approval are still required.",
+     note:"Style-matched preliminary candidates only. Fabric, fit and supplier must be independently reviewed. Missing true equivalents remain on HOLD. No new products, pricing, payment, orders or manufacturing. A fresh hidden Printify shop manufacturing cost, full retail review and owner approval are still required.",
      originalRecordsUnchanged:true,checkoutActivated:false
    },{headers});
  }catch(e){
