@@ -2264,7 +2264,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
 const storefrontCategory = (product:Product) =>
   product.category === "T-Shirts" ? "Clothing" : product.category;
 const categorySequence = ["Accessories","Baby & Kids","Clothing","Coasters","Gift Wrap & Packaging","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags"];
-const pageSizeOptions=[12,24,48] as const;
+const pageSizeOptions=[12,24,48,60,72,"all"] as const;
 type PageSize=typeof pageSizeOptions[number];
 type CatalogSort="featured"|"price-low"|"price-high"|"name-asc"|"name-desc";
 type PriceFilter="all"|"under-20"|"20-to-35"|"35-plus";
@@ -2573,19 +2573,21 @@ export default function KeepsakeProducts() {
      return cat||byName;
    });
  const priceResultsReady=!needRetailPrices||priceStatus==="ready";
- const totalPages=Math.max(1,Math.ceil(filteredProducts.length/perPage));
+ const effectivePageSize=perPage==="all"?Math.max(1,filteredProducts.length):perPage;
+ const totalPages=Math.max(1,Math.ceil(filteredProducts.length/effectivePageSize));
  const currentPage=Math.min(Math.max(1,page),totalPages);
- const first=(currentPage-1)*perPage;
- const pageProducts=priceResultsReady?filteredProducts.slice(first,first+perPage):[];
+ const first=(currentPage-1)*effectivePageSize;
+ const pageProducts=priceResultsReady?filteredProducts.slice(first,first+effectivePageSize):[];
  const pages=Array.from({length:totalPages},(_,i)=>i+1);
  const firstShown=filteredProducts.length?first+1:0;
- const lastShown=Math.min(first+perPage,filteredProducts.length);
+ const lastShown=Math.min(first+effectivePageSize,filteredProducts.length);
 
  useEffect(()=>{
    function syncFromUrl(){
      const params=new URLSearchParams(window.location.search);
      setFromStudio(params.get("fromStudio")==="1");
-     const requestedSize=Number(params.get("perPage"));
+     const rawSize=params.get("perPage");
+     const requestedSize=rawSize==="all"?"all":Number(rawSize);
      // Older shared links with 10/20/40 stay valid and round up to full rows.
      const normalizedSize=requestedSize===10?12:
        requestedSize===20?24:requestedSize===40?48:requestedSize;
@@ -2717,8 +2719,8 @@ export default function KeepsakeProducts() {
        </label>
        <label>Items per page
          <select aria-label="Items per page" value={perPage}
-           onChange={event=>changePageSize(Number(event.target.value) as PageSize)}>
-           {pageSizeOptions.map(size=><option key={size} value={size}>{size} products</option>)}
+           onChange={event=>changePageSize(event.target.value==="all"?"all":Number(event.target.value) as PageSize)}>
+           {pageSizeOptions.map(size=><option key={size} value={size}>{size==="all"?"All products":size+" products"}</option>)}
          </select>
        </label>
        {(sortOrder!=="featured"||priceFilter!=="all")&&
