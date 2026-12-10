@@ -2086,6 +2086,13 @@ const requestedEightTitles=[
  "Custom Pin Buttons","Cushioned Crew Socks","Poker Playing Cards",
  "Apron (AOP)","Tablet Folio Case"
 ] as const;
+function comparePreviewOptions(a:PreviewProviderOption,b:PreviewProviderOption){
+ const firstA=a.option.split(" / ")[0].trim().toUpperCase();
+ const firstB=b.option.split(" / ")[0].trim().toUpperCase();
+ const orderA=apparelSizeOrder.indexOf(firstA),orderB=apparelSizeOrder.indexOf(firstB);
+ if(orderA>=0&&orderB>=0)return orderA-orderB;
+ return a.option.localeCompare(b.option,"en-US",{numeric:true,sensitivity:"base"});
+}
 
 /** Read-only supplier previews: genuine supplier gallery and, on request,
  * actual size/model options. Never imply that an unpriced option can be bought.
@@ -2153,7 +2160,7 @@ function SupplierStylePreviewCard({product:p}:{product:Product}){
           <option value="">Choose an option</option>
           {actualProviders.map(provider=><optgroup key={provider.providerId??provider.name}
               label={provider.name}>
-            {(provider.variants??[]).map(variant=><option
+            {[...(provider.variants??[])].sort(comparePreviewOptions).map(variant=><option
               key={provider.name+"-"+variant.variantId} value={variant.variantId}>
               {variant.option}
             </option>)}
