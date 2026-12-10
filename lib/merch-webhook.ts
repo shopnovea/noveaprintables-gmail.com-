@@ -15,6 +15,7 @@ import {nextScreen11Sku,nextScreen11Skus} from "./next-screen-11-sale";
 import {finalSixSku,finalSixSkus} from "./final-six-sale";
 import {phoneCaseSku,phoneCaseSkus} from "./phone-case-sale";
 import {paperGoodsSaleSku,paperGoodsSaleSkus} from "./paper-goods-sale";
+import {candleSaleSku,candleSaleSkus} from "./candle-sale";
 import {BABY_KIDS_SALE_OPTIONS} from "./baby-kids-sale-options";
 import {resolveBabyKidsVariant} from "./baby-kids-variant-resolver";
 import {verifyBabyKidsSupplierSku} from "./baby-kids-supplier-verification";
@@ -34,10 +35,10 @@ export async function recordPaidMerchandise(
  const variantId=Number(m[1]);
  const session=await stripe.checkout.sessions.retrieve(raw.id,{expand:["payment_intent.latest_charge"]});
  const meta=session.metadata??{};
- const matches=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus()].filter(v=>v.variantId===variantId);
+ const matches=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus()].filter(v=>v.variantId===variantId);
  const baby=await resolveBabyKidsVariant(variantId);
  const sku=baby?await verifyBabyKidsSupplierSku(variantId).catch(()=>null):
-   matches.length===1?(phoneCaseSku(variantId)??finalSixSku(variantId)??nextScreen11Sku(variantId)??expansionSaleSku(variantId)??paperGoodsSaleSku(variantId)??specialtySaleSku(variantId)??getApprovedMerchSku(matches[0].title,variantId)):
+   matches.length===1?(phoneCaseSku(variantId)??finalSixSku(variantId)??nextScreen11Sku(variantId)??expansionSaleSku(variantId)??paperGoodsSaleSku(variantId)??candleSaleSku(variantId)??specialtySaleSku(variantId)??getApprovedMerchSku(matches[0].title,variantId)):
    paidAdditionalSku(variantId,meta);
  if(!sku)return reply({error:"Merchandise product or paid supplier quote is not approved."},409);
  let config;
@@ -152,7 +153,7 @@ export async function recordPaidMerchandise(
   return reply({error:"Merchandise seller verification failed."},503);
  const {data:products,error:productError}=await admin.from("products")
   .select("id,seller_id,title,price,status").eq("seller_id",mouse.seller_id).eq("title",sku.title).limit(2);
- const existingPrices=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus()]
+ const existingPrices=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus()]
   .filter(v=>v.title===sku.title).map(v=>v.itemPriceCents)
   .concat(BABY_KIDS_SALE_OPTIONS.filter(v=>v.title===sku.title)
     .map(v=>v.retailCents-v.shippingCents));
