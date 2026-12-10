@@ -18,6 +18,14 @@ const candidates={
  "performance":{index:3,title:"Youth Competitor Tee",
    blueprintId:1142,providerId:217,variantId:87747,
    printPosition:"front",method:"dtf",width:2228,height:2733},
+ // Gildan DryBlend 8800B: fixed SwiftPOD U.S. provider, original
+ // owner-inspected variant 120770. Only left chest is considered;
+ // optional catalog neck/back artwork slots are NEVER printed.
+ // The actual live left-chest method and dimensions must be read from
+ // Printify and rechecked in the saved HIDDEN DO NOT PRINT cost record.
+ "polo-left-chest":{index:2,title:"DryBlend® Youth Jersey Polo",
+   blueprintId:1947,providerId:39,variantId:120770,
+   printPosition:"left_chest",method:"dtf",width:0,height:0},
  // Budget candidates selected from the latest owner-only U.S. shipping
  // and front-only catalog report. Public "starting at" amounts are NOT
  // used as shop manufacturing costs or retail approvals.
@@ -160,6 +168,7 @@ export async function POST(request:Request){
  if(!existingOriginal||
    c.index===0&&existingOriginal.title!=="Youth Jersey Long Sleeve Tee"||
    c.index===3&&existingOriginal.title!=="Youth DryBlend T-Shirt"||
+   c.index===2&&existingOriginal.title!=="DryBlend Youth Jersey Polo"||
    c.index===4&&existingOriginal.title!=="Unisex Three-Quarter Sleeve Raglan Shirt")
    return json({error:"Original held garment identity changed. Recovery stopped."},409);
  try{
@@ -175,18 +184,38 @@ export async function POST(request:Request){
      supplier<Variants>("https://api.printify.com/v1"+base+"/variants.json",token),
      supplier<Methods>("https://api.printify.com/v2"+base+"/shipping.json",token)
    ]);
-   if(blueprint.id!==c.blueprintId||blueprint.title!==c.title||
+   const isPolo=slot==="polo-left-chest";
+   if(blueprint.id!==c.blueprintId||
+     (isPolo?
+       !/dryblend/i.test(blueprint.title??"")||
+       !/youth/i.test(blueprint.title??"")||
+       !/polo/i.test(blueprint.title??"")
+       :blueprint.title!==c.title)||
      provider.id!==c.providerId||
      (provider.location?.country??provider.country)!=="US")
-     throw Error("Replacement blueprint title or fixed US provider no longer matches.");
+     throw Error("Product identity or fixed U.S. print provider no longer matches.");
    const variants=Array.isArray(raw)?raw:raw.variants??[];
    const cat=variants.find(v=>v.id===c.variantId&&v.is_available!==false);
    if(!cat)throw Error("Selected replacement size/color is unavailable.");
-   if((cat.placeholders??[]).some(p=>/neck|label/i.test(p.position??"")))
-     throw Error("This replacement now exposes neck/label printing.");
-   const area=cat.placeholders?.find(p=>p.position===c.printPosition&&
-     p.decoration_method===c.method&&p.width===c.width&&p.height===c.height);
-   if(!area)throw Error("Fixed front artwork dimensions or method changed.");
+   // A polo provider can OFFER an OPTIONAL neck label without printing
+   // it. Do not reject that catalog feature alone. The saved private
+   // print areas below MUST have one painted left chest, no neck art.
+   if(!isPolo&&(cat.placeholders??[])
+      .some(p=>/neck|label/i.test(p.position??"")))
+     throw Error("This supplier exposes unwanted neck/label printing.");
+   const area=cat.placeholders?.find(p=>
+     (isPolo?
+       /^(left_chest|front_left_chest)$/i.test(p.position??"")&&
+       ["dtf","dtg"].includes(p.decoration_method??"")&&
+       Number.isSafeInteger(p.width)&&Number.isSafeInteger(p.height)&&
+       (p.width??0)>=100&&(p.height??0)>=100:
+       p.position===c.printPosition&&p.decoration_method===c.method&&
+       p.width===c.width&&p.height===c.height));
+   if(!area)throw Error(isPolo?
+     "No verified supplier left-chest printing for this exact youth polo size/color.":
+     "Fixed front artwork dimensions or method changed.");
+   const printedPosition=isPolo?area.position!:c.printPosition;
+   const printedMethod=isPolo?area.decoration_method!:c.method;
    const methodsAvailable=new Set((methods.data??[]).map(m=>m.attributes?.name));
    let shippingCents:number|null=null;
    let shippingMethod:"economy"|"standard"|null=null;
@@ -229,7 +258,7 @@ export async function POST(request:Request){
          blueprint_id:c.blueprintId,print_provider_id:c.providerId,
          variants:[{id:c.variantId,price:PLACEHOLDER_RETAIL,is_enabled:true}],
          print_areas:[{variant_ids:[c.variantId],placeholders:[{
-           position:c.printPosition,decoration_method:c.method,
+           position:printedPosition,decoration_method:printedMethod,
            images:[{id:artworkId,x:0.5,y:0.5,scale:1,angle:0}]
          }]}]
        })
@@ -251,7 +280,7 @@ export async function POST(request:Request){
    if(enabled.length!==1||enabled[0]?.id!==c.variantId||
      enabled[0]?.price!==PLACEHOLDER_RETAIL)
      throw Error("Supplier added or modified enabled options/private placeholder pricing.");
-   const reason=layout(full,c.variantId,c.printPosition,c.method,artworkId);
+   const reason=layout(full,c.variantId,printedPosition,printedMethod,artworkId);
    const cost=enabled[0].is_available!==false&&
      Number.isSafeInteger(enabled[0].cost)&&enabled[0].cost!>0&&
      !reason?enabled[0].cost!:null;
@@ -260,7 +289,9 @@ export async function POST(request:Request){
      slot,originalTitle:existingOriginal.title,replacementTitle:c.title,
      providerName:provider.title??"US supplier",providerId:c.providerId,
      blueprintId:c.blueprintId,variantId:c.variantId,
-     option:cat.title??"Size/color",printPosition:c.printPosition,
+     option:cat.title??"Size/color",printPosition:printedPosition,
+     decorationMethod:printedMethod,printWidth:area.width,
+     printHeight:area.height,leftChestOnly:isPolo,neckArtworkPermitted:false,
      status:proposal?"EXACT_FRONT_ONLY_COST_FOUND_NOT_APPROVED":
        "HOLD_NO_VERIFIED_FRONT_ONLY_MANUFACTURING_COST",
      newPrivateRecordCreated:created,
@@ -274,7 +305,9 @@ export async function POST(request:Request){
      diagnostic:reason??(cost===null?"Exact shop cost missing or option unavailable.":null),
      noCheckout:true,noPublishing:true,noOrders:true,noManufacturing:true,
      noPayments:true,retailApproved:false,originalNeckRecordsUnchanged:true,
-     note:"New replacement garment style, NOT original. Private exact-cost proposal only. Customer artwork, final retail, refunds and fulfillment must pass independent checks."
+     note:isPolo?
+       "Gildan 8800B youth polo fixed U.S. SwiftPOD supplier. ONLY left-chest custom printing. Catalog neck-label capability is NOT used: the hidden supplier record carries ZERO neck artwork and one chest design. Exact shop cost and U.S. shipping verified for a retail PROPOSAL only; not released for sale.":
+       "New replacement garment style, NOT original. Private exact-cost proposal only. Customer artwork, final retail, refunds and fulfillment must pass independent checks."
    });
  }catch(e){
    return json({
