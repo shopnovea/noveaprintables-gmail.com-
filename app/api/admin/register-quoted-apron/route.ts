@@ -61,10 +61,14 @@ export async function POST(request:Request){
    rows.some(x=>x.category!=="Accessories"))
   return reply({title,status:"HOLD",reason:"The proposed retail and seller category differ."},409);
  try{
-  // A genuine Printify shop cost / print-area / provider / delivery check.
-  // Other fixed SKUs are rechecked independently at each future checkout.
-  const first=await verifyNextScreen11Sku(confirmed[0],true);
-  if(!first.verified)throw Error("Supplier verification did not complete.");
+  // Independently verify EVERY apron color against its own unpublished
+  // DO NOT PRINT cost record, live US rate, provider, exact print layout
+  // and minimum contribution. Two simultaneous requests at most.
+  for(let index=0;index<confirmed.length;index+=2){
+   const group=await Promise.all(confirmed.slice(index,index+2).map(sku=>
+     verifyNextScreen11Sku(sku,true)));
+   if(group.some(x=>!x.verified))throw Error("An apron color failed its exact supplier check.");
+  }
   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:mouse,error:mouseError}=await db.from("products").select("seller_id")
    .eq("id",KEEPSAKE_PRODUCTS["mouse-pad"].productId).single();
