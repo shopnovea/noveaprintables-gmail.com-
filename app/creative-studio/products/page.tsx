@@ -6,7 +6,6 @@ import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
 import {usePrintifyGallery} from "./usePrintifyGallery";
-import {useMoreSupplierChoices} from "./useMoreSupplierChoices";
 import PuzzlePrintLayout from "./PuzzlePrintLayout";
 import AutoCloseProductDetails from "./AutoCloseProductDetails";
 import { SPECIALTY_CATALOG } from "../../../lib/specialty-catalog";
@@ -1493,26 +1492,12 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  // Show the unique oval from the second ceramic supplier; its circle
  // duplicates the four-shape ornament. Keep original SKU index intact.
  const isOvalCeramic=p.title==="Ceramic Ornament, 1-Pack";
- const expanded=useMoreSupplierChoices(p.title);
- const normalizeSupplierLabel=(raw:string)=>{
-   if(p.category!=="T-Shirts")return raw;
-   // Exact Printify apparel variants can be formatted Color / Size,
-   // whereas the existing NOVÉA selector groups by Size / Color.
-   const parts=raw.split(" / ");
-   const sizes=/^(?:XS|S|M|L|XL|[2-9]XL|XXL|XXXL|XXXXL)$/i;
-   return parts.length===2&&sizes.test(parts[1])&&!sizes.test(parts[0])
-     ?parts[1]+" / "+parts[0]:raw;
- };
- const additions=expanded.choices
-   .filter(v=>!variantIds[p.title]?.includes(String(v.variantId)))
-   .map(v=>normalizeSupplierLabel(v.option))
-   .filter(o=>!p.options.includes(o));
- const availableOptions=Array.from(new Set([
-   ...compactOptions(p),...additions
- ])).sort((a,b)=>compareProductOptions(p,a,b));
- const displayOptions=isOvalCeramic
-   ? availableOptions.filter(o=>o.startsWith("Oval / "))
-   : availableOptions;
+  // Show only exactly approved SKU options; do not imply that unpriced
+  // supplier-only sizes, colors or finishes can be purchased.
+  const availableOptions=compactOptions(p);
+  const displayOptions=isOvalCeramic
+    ?availableOptions.filter(o=>o.startsWith("Oval / "))
+    :availableOptions;
  const preferredId=verifiedPreferredVariant.get(p.title);
  const preferredIndex=variantIds[p.title]?.indexOf(String(preferredId));
  const preferredOption=preferredIndex===undefined||preferredIndex<0?null:p.options[preferredIndex];
@@ -1685,24 +1670,6 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
      <p><strong>Delivery:</strong> <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span> is included in the verified product price.</p>
    </div>
  </AutoCloseProductDetails>
- <div style={{margin:"4px 0 8px"}}>
-   <button type="button" aria-expanded={expanded.open}
-     onClick={()=>expanded.setOpen(!expanded.open)}
-     style={{fontSize:13,borderRadius:8,border:"1px solid #b894a6",
-       background:"#fff",padding:"9px 12px",color:"#652c46",
-       cursor:"pointer",fontWeight:700}}>
-     {expanded.open?"Hide additional supplier options":
-       "View all other sizes, colors and finishes"}
-   </button>
-   {expanded.open&&<p role="status" style={{fontSize:12,color:"#604f55",
-     margin:"6px 0"}}>
-     {expanded.loading?"Checking current supplier options...":
-       expanded.error?"Supplier options temporarily unavailable: "+expanded.error:
-       additions.length?additions.length+
-         " additional supplier combinations. Pricing must be verified before ordering.":
-         "No additional sizes or options for this supplier."}
-   </p>}
- </div>
  {!selectedApprovedOption&&<p role="status" style={{
    color:"#652c46",fontSize:13,fontWeight:700,margin:"2px 0"}}>
    {option} — supplier-listed option only. Exact manufacturing cost,
@@ -1896,20 +1863,12 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
     .filter(v=>v.title===p.title);
   const choices=[...baseChoices,...babyOptions.filter(v=>
     !baseChoices.some(x=>x.variantId===v.variantId)).map(v=>({...v,title:p.title}))];
-  const expanded=useMoreSupplierChoices(p.title);
   const isGiftWrapPapers=p.title==="Gift Wrap Papers";
   const isTinPuzzle=p.title==="Jigsaw Puzzle with Tin";
-  // Printify lists SIX tin-puzzle sizes. Only the one separately approved
-  // exact SKU can enter the editor/checkout; the other five remain browse-only.
-  const configuredOptions=isTinPuzzle?[...TIN_PUZZLE_SIZE_OPTIONS]:
-    (wrappingCatalogOptions[p.title]??choices.map(v=>v.option));
-  // Every additional label comes from the fixed actual supplier's current
-  // blueprint/provider catalog. It is BROWSE-ONLY unless it already exists
-  // as a separately approved exact SKU in "choices".
-  const moreOptions=!babyStyle&&!isGiftWrapPapers&&!isTinPuzzle?
-    expanded.choices.filter(v=>!choices.some(c=>c.variantId===v.variantId)&&
-      !configuredOptions.includes(v.option)).map(v=>v.option):[];
-  const supplierOptions=[...configuredOptions,...moreOptions].sort((a,b)=>
+  // Keep every registered, owner-approved variant available, but never
+  // show unpriced or complex supplier combinations as shop selections.
+  const configuredOptions=choices.map(v=>v.option);
+  const supplierOptions=Array.from(new Set(configuredOptions)).sort((a,b)=>
     a.localeCompare(b,"en-US",{numeric:true,sensitivity:"base"}));
   const preferredId=verifiedPreferredVariant.get(p.title);
   const [selectedOptionName,setSelectedOptionName]=useState<string>(()=>
@@ -1920,11 +1879,6 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   const selected=approvedChoice?.variantId??0;
   // An unverified 29-inch option must never carry a stale price, active
   // Customize button or approved SKU from the previously selected size.
-  const giftWrapParts=selectedOption.split(" / ");
-  const giftWrapSizes=Array.from(new Set(
-    (wrappingCatalogOptions["Gift Wrap Papers"]??[])
-      .map(option=>option.split(" / ")[0])));
-  const giftWrapPapers=["Matte","Satin"] as const;
   const selectedBaby=babyStyle;
   const currentBaby=parseBabyKidsSizeColor(selectedOption);
   const babySizes=Array.from(new Set(babyOptions.map(v=>v.size)))
@@ -2045,65 +1999,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
     </div>}
     {babyStyle&&babyLoadError&&<p role="status" style={{fontSize:12,
       color:"#775464"}}>{babyLoadError}</p>}
-    {isGiftWrapPapers&&<div style={{
-      display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(135px,1fr))",
-      gap:10,margin:"4px 0 10px"}}>
-      <label style={{display:"block",fontSize:14,fontWeight:600}}>
-        Size
-        <select aria-label="Gift Wrap Papers size"
-          value={giftWrapParts[0]??giftWrapSizes[0]??""}
-          onChange={e=>{
-            setSelectedOptionName(e.target.value+" / "+
-              (giftWrapParts[1]??"Matte"));
-            setPhotoIndex(null);setPhotoFailed(false);
-          }}
-          style={{display:"block",width:"100%",padding:10,marginTop:5,
-            border:"1px solid #cbbcc3",borderRadius:8,background:"#fff",color:"#333"}}>
-          {giftWrapSizes.map(size=><option key={size} value={size}>{size}</option>)}
-        </select>
-      </label>
-      <label style={{display:"block",fontSize:14,fontWeight:600}}>
-        Paper finish
-        <select aria-label="Gift Wrap Papers paper finish"
-          value={giftWrapParts[1]??"Matte"}
-          onChange={e=>{
-            setSelectedOptionName((giftWrapParts[0]??giftWrapSizes[0])+
-              " / "+e.target.value);
-            setPhotoIndex(null);setPhotoFailed(false);
-          }}
-          style={{display:"block",width:"100%",padding:10,marginTop:5,
-            border:"1px solid #cbbcc3",borderRadius:8,background:"#fff",color:"#333"}}>
-          {giftWrapPapers.map(paper=><option key={paper} value={paper}>{paper}</option>)}
-        </select>
-      </label>
-    </div>}
-    {isGiftWrapPapers&&!approvedChoice&&<p role="status" style={{
-      fontSize:13,color:"#652C46",fontWeight:700,margin:"4px 0 8px"}}>
-      This size and paper finish are shown in Printify's catalog, but
-      the exact NOVÉA manufacturing cost, U.S. supplier, shipping and
-      retail price are still pending. Ordering is unavailable.
-    </p>}
-    {!babyStyle&&!isGiftWrapPapers&&!isTinPuzzle&&<div style={{
-      margin:"4px 0 8px"}}>
-      <button type="button" onClick={()=>expanded.setOpen(!expanded.open)}
-        aria-expanded={expanded.open}
-        style={{border:"1px solid #b894a6",borderRadius:8,
-          background:"#fff",color:"#652c46",padding:"9px 12px",
-          cursor:"pointer",fontWeight:700,fontSize:13}}>
-        {expanded.open?"Hide additional supplier options":
-          "See all available sizes, colors and finishes"}
-      </button>
-      {expanded.open&&<p role="status" style={{
-        fontSize:12,margin:"5px 0",color:"#604f55"}}>
-        {expanded.loading?"Checking actual supplier variants...":
-          expanded.error?"Additional options temporarily unavailable: "+expanded.error:
-          expanded.choices.length?
-            expanded.choices.length+" additional supplier options. "+
-            "Prices and ordering are pending verification.":
-            "No additional supplier variants found for this item."}
-      </p>}
-    </div>}
-    {!babyStyle&&!isGiftWrapPapers&&supplierOptions.length>1&&<label style={{display:"block",fontSize:14,fontWeight:600}}>
+    {!babyStyle&&supplierOptions.length>1&&<label style={{display:"block",fontSize:14,fontWeight:600}}>
       {isTinPuzzle?"Choose puzzle size":"Choose size and finish"}
       <select aria-label={isTinPuzzle?"Jigsaw Puzzle with Tin size":"Size and finish for "+p.title}
         value={selectedOption} onChange={e=>{
@@ -2112,19 +2008,11 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
         style={{display:"block",width:"100%",padding:10,marginTop:5,
           border:"1px solid #cbbcc3",borderRadius:8,background:"white",color:"#333"}}>
         {supplierOptions.map(option=><option key={option} value={option}>
-          {!choices.some(v=>v.option===option)
-            ?option+" — price pending":option}
+          {option}
         </option>)}
       </select>
     </label>}
     {!babyStyle&&supplierOptions.length===1&&<p style={{fontSize:13,margin:"2px 0"}}>{supplierOptions[0]}</p>}
-    {isTinPuzzle&&<p style={{fontSize:12,margin:"2px 0 8px",lineHeight:1.5,
-      color:"#604f55"}}>
-      Six authentic Printify puzzle sizes, from 30 to 2,000 pieces.
-      The supplier photographs are examples, not a size-specific preview.
-      Only the 252-piece / 14 × 11-inch variant currently has a
-      NOVÉA-approved SKU and retail price.
-    </p>}
     {!approvedChoice&&!isTinPuzzle&&!isGiftWrapPapers&&<p role="status"
       style={{fontSize:13,color:"#652C46",fontWeight:700,margin:"4px 0"}}>
       This supplier option is shown for browsing only. NOVÉA has not
@@ -2893,7 +2781,7 @@ export default function KeepsakeProducts() {
          </div>
        </section>}
    </section>
-   <p className="novea-note">Product photos may not show the exact color, size or shape selected. Verified prices include <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span>. Taxes are confirmed before payment. Only supplier-verified eligible variants can be ordered.</p>
+   <p className="novea-note">Only approved product options appear in the shop. Each order is checked again for an active U.S. supplier, exact price, eligible artwork, and included basic shipping. Product photos may not show the exact color, size or shape selected. Verified prices include <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span>. Taxes are confirmed before payment. Only supplier-verified eligible variants can be ordered.</p>
    <footer className="novea-footer">Questions? <a href="mailto:noveaprintables@gmail.com">Contact NOVÉA ODELIS</a></footer>
    {showBackToTop&&!viewingProduct&&
      <button type="button" className="novea-back-to-top"
