@@ -164,11 +164,14 @@ export default function StudioEditor(){
        boundary=ref.getImageData(0,0,W,H).data;
      }
    }
-   const ink=(p:number)=>{if(!boundary)return false;const j=p*4;return Math.min(boundary[j],boundary[j+1],boundary[j+2])<195;};
+   let virtualBarrier:Uint8Array|null=null;
+   let virtualRadius=0;
+   const sourceInk=(p:number)=>{if(!boundary)return false;const j=p*4;return Math.min(boundary[j],boundary[j+1],boundary[j+2])<195;};
+   const ink=(p:number)=>virtualBarrier?!!virtualBarrier[p]:sourceInk(p);
    if(ink(pixel)){setMessage('Click inside the area, not on its black outline.');return;}
    const old=[data[pixel*4],data[pixel*4+1],data[pixel*4+2],data[pixel*4+3]];
    if(!boundary&&old.every((v,k)=>v===rgb[k]))return;
-   const seen=new Uint8Array(total),queue=new Int32Array(total);
+   let seen=new Uint8Array(total),queue=new Int32Array(total);
    let front=0,back=0;
    const visit=(p:number)=>{
      if(seen[p])return;seen[p]=1;
@@ -189,15 +192,61 @@ export default function StudioEditor(){
      if(p<(H-1)*W)visit(p+W);
    }
    if(back===0)return;
-   // A region spilling from an interior detail into the outside page is
-   // almost always caused by a broken outline. Do not paint the whole picture
-   // accidentally. To color the actual background, tap its outer margin.
-   if(boundary && back>total*0.18){
-     const edgeDistance=Math.min(x,y,W-x,H-y);
-     const onOuterMargin=edgeDistance<Math.min(W,H)*0.075;
-     if(!onOuterMargin){
-       setMessage('This section has an open outline and connects to the background. No color was applied. To color the page background, tap near its outside edge.');
+   // All NOVÉA gallery designs use adaptive invisible barriers when imperfect
+   // outlines let a roof, leaf or other small region leak into the page.
+   // Unlike a visual thickening filter, these barriers do not modify the art.
+   const onOuterMargin=Math.min(x,y,W-x,H-y)<Math.min(W,H)*.075;
+   if(boundary&&back>total*.18){
+     const originalInk=new Uint8Array(total);
+     for(let p=0;p<total;p++) originalInk[p]=sourceInk(p)?1:0;
+     for(const radius of [2,4,6,9,12]){
+       const horizontal=new Uint8Array(total),barrier=new Uint8Array(total);
+       for(let row=0;row<H;row++)for(let col=0;col<W;col++){
+         let found=0;
+         for(let dx=-radius;dx<=radius;dx++){
+           const nx=col+dx;
+           if(nx>=0&&nx<W&&originalInk[row*W+nx]){found=1;break;}
+         }
+         horizontal[row*W+col]=found;
+       }
+       for(let row=0;row<H;row++)for(let col=0;col<W;col++){
+         let found=0;
+         for(let dy=-radius;dy<=radius;dy++){
+           const ny=row+dy;
+           if(ny>=0&&ny<H&&horizontal[ny*W+col]){found=1;break;}
+         }
+         barrier[row*W+col]=found;
+       }
+       if(barrier[pixel])continue;
+       virtualBarrier=barrier;virtualRadius=radius;
+       seen=new Uint8Array(total);queue=new Int32Array(total);front=0;back=0;
+       visit(pixel);
+       while(front<back){
+         const p=queue[front++],cx=p%W;
+         if(cx>0)visit(p-1);
+         if(cx<W-1)visit(p+1);
+         if(p>=W)visit(p-W);
+         if(p<(H-1)*W)visit(p+W);
+       }
+       if(back>0&&(onOuterMargin||back<=total*.18))break;
+     }
+     if(!onOuterMargin&&back>total*.18){
+       setMessage('This section has an unfinished outline. No color was applied. Try clicking farther inside the section.');
        return;
+     }
+   }
+   // Fill the tiny halo next to the temporary barrier, stopping at real ink.
+   if(virtualBarrier&&virtualRadius&&back){
+     const paintSeen=new Uint8Array(total),distance=new Uint8Array(total);
+     for(let k=0;k<back;k++)paintSeen[queue[k]]=1;
+     let f=0;
+     while(f<back){
+       const p=queue[f++],cx=p%W;
+       if(distance[p]>=virtualRadius)continue;
+       for(const n of [cx>0?p-1:-1,cx<W-1?p+1:-1,p>=W?p-W:-1,p<(H-1)*W?p+W:-1]){
+         if(n<0||paintSeen[n]||sourceInk(n))continue;
+         paintSeen[n]=1;distance[n]=distance[p]+1;queue[back++]=n;
+       }
      }
    }
    // Apply color only under the original artwork, never over black outlines.
