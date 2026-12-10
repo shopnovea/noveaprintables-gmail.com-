@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import Link from "next/link";
+import ChristmasDeliveryNotice from "../ChristmasDeliveryNotice";
 import { supplierPhotoForOption } from "../supplierPhoto";
 import SupplierPhotoDisplay from "../SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "../photoForSelectedProduct";
@@ -1868,7 +1869,8 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
       <p style={{textAlign:"center",fontSize:14,fontWeight:650,color:"#652C46",maxWidth:760,margin:"8px auto 14px",lineHeight:1.55}}>
         This price is for your finished personalized product with your design added — not a charge for designing. Create and edit for free; you pay only if you place an order. <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span> is included with eligible personalized products. 
       </p>
-      <section aria-labelledby="novea-create-steps" style={{maxWidth:1150,margin:"18px auto 26px",background:"#FFFFFF",border:"1px solid #EADBC8",borderRadius:16,padding:"20px 24px"}}>
+      <ChristmasDeliveryNotice />
+       <section aria-labelledby="novea-create-steps" style={{maxWidth:1150,margin:"18px auto 26px",background:"#FFFFFF",border:"1px solid #EADBC8",borderRadius:16,padding:"20px 24px"}}>
         <h2 id="novea-create-steps" style={{fontSize:24,color:"#652C46",margin:"0 0 14px",textAlign:"center"}}>How to make your {displayName}</h2>
         <ol style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12,listStyle:"none",padding:0,margin:0}}>
           <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>1. Add your picture</strong>Click <strong>Upload Photo or Artwork</strong> below, choose a saved design, or use the artwork you brought from Creative Studio.</li>
@@ -2661,6 +2663,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
       )}
       {!canCheckout && <p className="note">Ordering is not currently available for this product option. You can still save your design.</p>}
           {canCheckout ? <>
+             <ChristmasDeliveryNotice compact />
             {mousePadCheckout && <p className="note"><strong>$14.99 — <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span></strong></p>}
             <p className="note">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized product."}</p>
             <p className="note"><a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account (new tab)"}</a>

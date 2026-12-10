@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import ChristmasDeliveryNotice from "./ChristmasDeliveryNotice";
 import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
@@ -1705,7 +1706,8 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  {displayedPrice!==null&&<p className="novea-free-shipping-text" style={{fontSize:13,margin:"5px 0 0",fontWeight:700,lineHeight:1.45}}>
    FREE U.S. SHIPPING
  </p>}
- {!live&&displayedPrice!==null&&!canOrder&&<p style={{fontSize:12,margin:"3px 0 0",color:"#604F55"}}>
+ {displayedPrice!==null&&<ChristmasDeliveryNotice compact />}
+  {!live&&displayedPrice!==null&&!canOrder&&<p style={{fontSize:12,margin:"3px 0 0",color:"#604F55"}}>
    Price and availability are verified again before payment.
  </p>}
  {largeApparelSize&&!canOrder&&!priceLoading&&<p role="status" style={{
@@ -2735,6 +2737,7 @@ export default function KeepsakeProducts() {
      <p className="novea-finished-price-note">Add your favorite photo, artwork, or personal touch to create something special. Designing is always free, and you only pay when you're ready to order.<strong className="novea-free-shipping">FREE U.S. SHIPPING on all eligible personalized products!</strong></p>
      {fromStudio&&<p role="status" className="novea-studio-message">Your Creative Studio artwork is ready. Pick the product you'd like to personalize.</p>}
    </header>
+   <ChristmasDeliveryNotice />
    <div className="novea-instructions" aria-label="Shopping steps">
      <span><b>1</b><span>Choose a product</span></span>
      <span><b>2</b><span>Customize your design</span></span>
