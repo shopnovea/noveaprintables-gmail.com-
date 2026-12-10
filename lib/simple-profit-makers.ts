@@ -157,6 +157,16 @@ export const SIMPLE_PROFIT_MAKERS=[
     printPosition:"front",printWidth:913,printHeight:613,
     shippingMethod:"standard",basicUSShippingCents:829,
     description:"A personalized soy wax candle in a clear jar with a printed front label."
+  },
+  {
+    title:"Full-Glass Scented Candle",
+    printifyCatalogTitle:"Scented Candle - Full Glass, 11oz",
+    category:"Candles",
+    blueprintId:727,providerId:75,variantId:73689,
+    option:"11 oz · Ocean Mist and Moss",
+    printPosition:"front",printWidth:2972,printHeight:675,
+    shippingMethod:"economy",basicUSShippingCents:869,
+    description:"An 11 oz scented glass candle with a wide customizable printed front design."
   }
 ] as const;
 
