@@ -310,14 +310,7 @@ async function frontOnlyProviderCandidate(
  printable.sort((a,b)=>{
    const rank=(v:Variant)=>{
      const title=(v.title??"").toLowerCase();
-     // Prefer equivalent color/size options that do not even OFFER a
-     // neck-DTF location. Printify repeatedly inserted neck artwork for
-     // optional-neck styles despite a front-only private PUT; a supplier
-     // option without that capability is safer for a true front-only quote.
-     const hasNeck=(v.placeholders??[]).some(p=>
-       p.position==="neck"&&p.decoration_method==="dtf");
-     return (hasNeck?0:1000)+
-       (v.id===item.preferredVariantId?100:0)+
+     return (v.id===item.preferredVariantId?100:0)+
        (/black|white/.test(title)?10:0)+
        (/(?:^|\s|\/)s(?:$|\s|\/)/i.test(title)?5:0);
    };
