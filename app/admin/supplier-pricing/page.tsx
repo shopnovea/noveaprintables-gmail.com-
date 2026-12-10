@@ -3,7 +3,7 @@
 import {useState} from "react";
 import Link from "next/link";
 import {supabase} from "../../../lib/supabase";
-import {PENDING_MERCH_PRICE_REVIEW} from "../../../lib/pending-merch-price-review";
+import {PENDING_MERCH_PRICE_REVIEW,NEW_EIGHT_PRICE_REVIEW_TITLES} from "../../../lib/pending-merch-price-review";
 import PreparePrivateApparelCosts from "./PreparePrivateApparelCosts";
 
 type Quote={
@@ -24,6 +24,8 @@ type Audit={
  customerRetailApproved?:boolean;checkoutActivated?:boolean;
  error?:string;note?:string;
 };
+const newEightTitles=new Set<string>(NEW_EIGHT_PRICE_REVIEW_TITLES);
+const newEightIndexes=PENDING_MERCH_PRICE_REVIEW.flatMap((p,i)=>newEightTitles.has(p.title)?[i]:[]);
 const price=(cents:number|null|undefined)=>
  cents===null||cents===undefined?"Not verified":
  "$"+(cents/100).toFixed(2);
@@ -106,7 +108,7 @@ export default function PendingMerchPricingReview(){
    <p>This private report reviews held clothing, totes, stickers, and other accessories.
     It checks fixed U.S.-address print providers, exact printable variants,
     basic U.S. shipping, and matching manufacturing costs from your Printify shop.
-    Only a <strong>real exact supplier cost</strong> can produce a proposed .99 retail price.</p>
+    Only a <strong>real exact supplier cost</strong> can produce a proposed .99 retail price. The eight newly selected styles are included in this same owner-only process; they remain non-purchasable until each SKU is approved.</p>
    <p style={{fontWeight:700}}>Nothing is purchased, published, registered for
     customer checkout, or submitted to production by this review.</p>
    <section style={{background:"white",border:"1px solid #DDD5CC",
@@ -129,6 +131,10 @@ export default function PendingMerchPricingReview(){
        onClick={()=>void review(PENDING_MERCH_PRICE_REVIEW
          .slice(0,7).map((_,i)=>i))}>
        Review 7 Priority Clothing Styles
+      </button>
+      <button type="button" disabled={busy||newEightIndexes.length!==8} style={button}
+       onClick={()=>void review(newEightIndexes)}>
+       {busy?"Checking selected products...":"Review All 8 New Accessories & Tablet Case — No Purchases"}
       </button>
      </div>
      {progress&&<p role="status" style={{margin:0}}>{progress}</p>}
