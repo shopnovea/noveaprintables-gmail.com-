@@ -44,6 +44,10 @@ export default function ReplacementGarmentResearch(){
  const [costResults,setCostResults]=useState<CostResult[]>([]);
  const [costMessage,setCostMessage]=useState("");
  const [costCopied,setCostCopied]=useState(false);
+ const [budgetCostBusy,setBudgetCostBusy]=useState(false);
+ const [budgetCostResults,setBudgetCostResults]=useState<CostResult[]>([]);
+ const [budgetCostMessage,setBudgetCostMessage]=useState("");
+ const [budgetCostCopied,setBudgetCostCopied]=useState(false);
  const [approving,setApproving]=useState(false);
  const [draftResults,setDraftResults]=useState<DraftResult[]>([]);
  const [draftMessage,setDraftMessage]=useState("");
@@ -247,6 +251,105 @@ export default function ReplacementGarmentResearch(){
    void navigator.clipboard.writeText(lines.join("\n"))
      .then(()=>setDraftCopied(true)).catch(()=>setDraftCopied(false));
  }
+  async function verifyFourBudgetCosts(){
+  if(loading||costBusy||approving||releaseBusy||budgetCostBusy)return;
+  if(!window.confirm(
+    "Prepare or reuse FOUR separate HIDDEN DO NOT PRINT supplier-cost "+
+    "records, only for the exact U.S. providers, colors, sizes and front "+
+    "printing positions in your latest budget report? "+
+    "Products: Gildan Kids Heavy Cotton Tee (Black/S), Port & Company "+
+    "Youth Easy Cotton Tee (Jet Black/S), American Apparel 3/4 Raglan "+
+    "(White/Heather Cardinal/S), and Next Level Tri-Blend Raglan "+
+    "(Premium Heather/Vintage Black/S). "+
+    "Only live Printify manufacturing costs can produce private retail "+
+    "proposals. No customer checkout, Printify orders, charges, "+
+    "production, public publishing, or changes to old records."
+  ))return;
+  setBudgetCostBusy(true);setBudgetCostCopied(false);
+  setBudgetCostResults([]);
+  const slots=["budget-cotton","budget-easy-cotton","budget-raglan",
+    "budget-raglan-tri-blend"] as const;
+  const labels=[
+    "Kids Heavy Cotton Tee (Gildan 5000B)",
+    "Youth Easy Cotton Tee (Port & Company PC43Y)",
+    "Unisex CVC Three-Quarter Sleeve Tee (American Apparel)",
+    "Unisex Tri-Blend 3/4 Raglan Tee (Next Level)"
+  ];
+  const results:CostResult[]=[];
+  try{
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session?.access_token)throw Error("Sign in as NOVÉA owner.");
+    for(let i=0;i<slots.length;i++){
+      const slot=slots[i];
+      setBudgetCostMessage("Private exact manufacture and U.S. shipping "+
+        "review "+(i+1)+"/4: "+labels[i]);
+      try{
+        const response=await fetch(
+          "/api/admin/replacement-front-only-cost",{
+          method:"POST",cache:"no-store",
+          headers:{Authorization:"Bearer "+session.access_token,
+            "Content-Type":"application/json"},
+          body:JSON.stringify({
+            slot,
+            confirmed:"prepare_private_front_only_replacement_quote_no_purchase"
+          })
+        });
+        const data=await response.json() as CostResult;
+        results.push({...data,slot,
+          replacementTitle:data.replacementTitle??labels[i]});
+      }catch(e){
+        results.push({slot,replacementTitle:labels[i],
+          status:"HOLD_COST_SERVICE_UNAVAILABLE",
+          error:e instanceof Error?e.message:"Supplier unavailable."});
+      }
+      setBudgetCostResults([...results]);
+    }
+    const verified=results.filter(x=>x.status===
+      "EXACT_FRONT_ONLY_COST_FOUND_NOT_APPROVED");
+    const sorted=[...verified].sort((a,b)=>
+      (a.proposedRetailCents??Number.POSITIVE_INFINITY)-
+      (b.proposedRetailCents??Number.POSITIVE_INFINITY));
+    setBudgetCostMessage(verified.length+"/4 exact front-only supplier "+
+      "costs verified; "+(4-verified.length)+" HOLD. "+
+      (sorted.length?"Lowest verified proposed retail: "+
+        sorted[0].replacementTitle+" "+
+        usd(sorted[0].proposedRetailCents!)+". ":"")+
+      "These are PRIVATE proposals, not approved prices or sellable items.");
+  }catch(e){
+    setBudgetCostMessage(e instanceof Error?e.message:
+      "Supplier cost verification unavailable.");
+  }finally{setBudgetCostBusy(false);}
+ }
+ function copyFourBudgetCosts(){
+   const verified=budgetCostResults.filter(x=>x.status===
+     "EXACT_FRONT_ONLY_COST_FOUND_NOT_APPROVED");
+   const lines=[
+     "NOVÉA — CHEAP USA GARMENT EXACT PRIVATE SUPPLIER COST COMPARISON",
+     budgetCostMessage,
+     ...budgetCostResults.map(x=>
+       x.replacementTitle+" | "+x.status+
+       " | exact shop manufacturing "+(x.exactManufacturingCostCents==null?
+         "HOLD":usd(x.exactManufacturingCostCents))+
+       " | exact US basic shipping "+(x.usShippingCents==null?
+         "HOLD":usd(x.usShippingCents))+
+       " | RETAIL PROPOSAL NOT APPROVED "+(x.proposedRetailCents==null?
+         "HOLD":usd(x.proposedRetailCents))+
+       " | modeled contribution "+(x.modeledContributionCents==null?
+         "HOLD":usd(x.modeledContributionCents))+
+       " | "+(x.error??x.diagnostic??"Front-only private supplier cost record verified.")
+     ),
+     "Cotton everyday youth tees are NOT a substitute for moisture-wicking "+
+       "DryBlend without changing the customer-facing product description.",
+     "Original long-sleeve Sport-Tek exact cost already verified $18.18; "+
+       "no need to repeat it. Youth polo still has NO eligible front-only "+
+       "supplier in the latest catalog search.",
+     "No customer checkout, order, payment, publishing or manufacturing.",
+     "Original neck print records and active seller listings unchanged."
+   ];
+   void navigator.clipboard.writeText(lines.join("\n"))
+     .then(()=>setBudgetCostCopied(true))
+     .catch(()=>setBudgetCostCopied(false));
+ }
   async function verifyYouthCosts(){
   if(costBusy||loading)return;
   if(!window.confirm(
@@ -418,6 +521,64 @@ export default function ReplacementGarmentResearch(){
    a new hidden exact-cost record, suitability review, owner-approved retail,
    and independent checkout and fulfillment checks.
   </p>}
+  <div style={{borderTop:"1px solid #D8C6D0",paddingTop:14,
+    display:"grid",gap:10}}>
+   <strong>Compare four lower-cost U.S.-provider garments using exact shop costs</strong>
+   <p style={{margin:0,fontSize:14}}>
+    Two everyday cotton youth tees and two genuine three-quarter-sleeve
+    raglans passed the U.S.-provider, front-print and shipping catalog
+    checks. The public starting prices are <strong>not</strong> their
+    actual Printify shop manufacturing costs. This owner-only review
+    creates or reuses hidden cost-only records and compares exact
+    manufacturing, U.S. shipping and proposed delivered retail with
+    NOVÉA's minimum $5 contribution. It does not enable sales.
+   </p>
+   <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+     <button type="button"
+       disabled={budgetCostBusy||costBusy||loading||approving||releaseBusy}
+       onClick={()=>void verifyFourBudgetCosts()}
+       style={{padding:"11px 16px",background:"#F3E5D6",
+         border:"1px solid #D8C6AC",borderRadius:9,
+         cursor:budgetCostBusy?"wait":"pointer",fontWeight:700}}>
+       {budgetCostBusy?"Verifying four exact hidden shop costs...":
+         "Verify 4 Budget USA Garment Costs — No Purchase"}
+     </button>
+     {budgetCostResults.length>0&&<button type="button"
+       disabled={budgetCostBusy} onClick={copyFourBudgetCosts}
+       style={{padding:"11px 16px",background:"white",
+         border:"1px solid #B4C8D8",borderRadius:9,fontWeight:700}}>
+       {budgetCostCopied?"Copied!":"Copy Complete Budget Cost Comparison"}
+     </button>}
+   </div>
+   {budgetCostMessage&&<p role="status"
+     style={{margin:0,fontWeight:700}}>{budgetCostMessage}</p>}
+   {budgetCostResults.length>0&&
+     <div style={{display:"grid",gap:7}}>
+       {budgetCostResults.map(x=><article key={x.slot}
+         style={{background:"white",border:"1px solid #E5DCE1",
+           borderRadius:9,padding:12,fontSize:13,display:"grid",gap:4}}>
+          <strong>{x.replacementTitle}</strong>
+          <div>{x.status.replaceAll("_"," ")}</div>
+          <div>Exact manufacturing: {x.exactManufacturingCostCents==null?
+            "Not verified":usd(x.exactManufacturingCostCents)}
+            {" · "}U.S. shipping: {x.usShippingCents==null?
+              "Not verified":usd(x.usShippingCents)}</div>
+          <div>Proposed delivered retail: {x.proposedRetailCents==null?
+            "On HOLD":usd(x.proposedRetailCents)}
+            {" · "}Modeled contribution: {x.modeledContributionCents==null?
+              "Not verified":usd(x.modeledContributionCents)}</div>
+          {(x.error||x.diagnostic)&&<div>
+            Supplier HOLD reason: {x.error??x.diagnostic}
+          </div>}
+       </article>)}
+     </div>}
+   <p style={{margin:0,fontSize:13}}>
+     Lower-priced cotton shirts are not moisture-wicking DryBlend.
+     The original youth polo still has no verified front-only U.S.
+     supplier. Every replacement remains unpriced for customers and
+     not for sale until a separate approval and live checkout audit.
+   </p>
+  </div>
   <div style={{borderTop:"1px solid #D8C6D0",paddingTop:14,
     display:"grid",gap:10}}>
    <strong>Next: Verify exact costs for the two youth replacement styles</strong>
