@@ -11,6 +11,7 @@ import PuzzlePrintLayout from "./PuzzlePrintLayout";
 import AutoCloseProductDetails from "./AutoCloseProductDetails";
 import { SPECIALTY_CATALOG } from "../../../lib/specialty-catalog";
 import { VISIBLE_SELECTED_NEW_ARRIVALS } from "../../../lib/selected-new-arrivals";
+import {SIMPLE_PROFIT_MAKERS} from "../../../lib/simple-profit-makers";
 import { PRODUCT_EXPANSION_PREVIEWS } from "../../../lib/product-expansion-previews";
 import { EXTRA_OWNER_PREVIEWS } from "../../../lib/extra-owner-product-previews";
 import { EXPANSION_SELLABLE_OPTIONS } from "../../../lib/expansion-sellable-options";
@@ -35,6 +36,13 @@ const specialtyProducts: Product[] = [...SPECIALTY_CATALOG];
 // Newly owner-selected styles are visible for browsing only. No approved exact
 // Printify variants, USA origin checks or retail prices exist for these yet.
 const reviewProducts: Product[] = [
+  // All three owner-selected, US-supplier-checked easy-to-design items. Price
+  // and Printify exact shop cost are still on hold: previews ONLY.
+  ...SIMPLE_PROFIT_MAKERS.map(item=>({
+    category:item.category,title:item.title,images:[] as string[],
+    description:item.description,options:[item.option],
+    blueprintId:item.blueprintId,pendingReview:true
+  })),
   {
     category:LONG_SLEEVE_REPLACEMENT_CATALOG.category,
     title:LONG_SLEEVE_REPLACEMENT_CATALOG.title,
@@ -2150,6 +2158,14 @@ function SupplierStylePreviewCard({product:p}:{product:Product}){
     {p.title==="Apron (AOP)"&&<p>Full-coverage apron · One size</p>}
     {p.title==="Waist Apron with Pockets"&&<p>White is currently unavailable.</p>}
     <p className="novea-preview-limited">Preview only · Not yet available to order</p>
+    {SIMPLE_PROFIT_MAKERS.some(item=>item.title===p.title)&&<>
+      <p>One supplier-verified option. Artwork customization is free; pricing and checkout are not enabled yet.</p>
+      <a href={"/creative-studio/products/editor?variant="+SIMPLE_PROFIT_MAKERS.find(item=>item.title===p.title)!.variantId}
+        style={{display:"inline-block",marginTop:8,padding:"10px 16px",borderRadius:10,background:"#BFD3E3",color:"#342d36",fontWeight:700,textDecoration:"none"}}>
+        Create your design for free
+      </a>
+    </>}
+
   </article>;
 }
 function SpecialtyProductCard({product:p}:{product:Product}){
@@ -2312,7 +2328,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
 // internal category (which selects shirt-only size, color and print tools).
 const storefrontCategory = (product:Product) =>
   product.category === "T-Shirts" ? "Clothing" : product.category;
-const categorySequence = ["Accessories","Baby & Kids","Clothing","Coasters","Gift Wrap & Packaging","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags"];
+const categorySequence = ["Accessories","Baby & Kids","Clothing","Coasters","Gift Wrap & Packaging","Journals & Notebooks","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags","Wall Art & Posters"];
 const pageSizeOptions=[12,24,48,60,72,"all"] as const;
 type PageSize=typeof pageSizeOptions[number];
 type CatalogSort="featured"|"price-low"|"price-high"|"name-asc"|"name-desc";
@@ -2616,7 +2632,8 @@ export default function KeepsakeProducts() {
  const pendingAdultClothingTitles=new Set<string>([
    "Unisex Three-Quarter Sleeve Raglan Shirt",
    "Women's Core Cotton Tank Top",
-   "Women's Perfect Tri Long Sleeve Hoodie"
+   "Women's Perfect Tri Long Sleeve Hoodie",
+  ...SIMPLE_PROFIT_MAKERS.map(item=>item.title)
  ]);
  // Other pending new styles (including all three replacement aprons)
  // remain visible separately, without counting a preview twice.
