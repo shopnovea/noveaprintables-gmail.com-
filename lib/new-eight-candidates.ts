@@ -1,4 +1,4 @@
-/** Eight exact owner-selected Printify SKU and artwork layouts. A SKU is never
+/** Exact owner-selected Printify SKU and artwork layouts. A SKU is never
  * orderable without live shop cost, US supplier rate, manual fulfillment and
  * active NOVÉA seller registration. Provider US address does not certify origin.
  */
@@ -135,4 +135,19 @@ export const NEW_EIGHT_CANDIDATES=[
     ],
     "decorationMethod": "uv"
   }
+,
+  // NEW APRONS: fixed U.S.-address suppliers; exact per-color catalog print sizes and costs
+  {"title":"Kitchen Apron","blueprintId":10697,"providerId":80,"variantId":397068,"retailCents":2999,"shippingMethod":"standard","category":"Accessories","option":"White / One size","printWidth":4800,"printHeight":6900,"printPositions":["front"],"decorationMethod":"uv"},
+  {"title":"Full-Length Apron","blueprintId":5541,"providerId":217,"variantId":250676,"retailCents":3199,"shippingMethod":"standard","category":"Accessories","option":"One size / Black","printWidth":2100,"printHeight":3000,"printPositions":["front_dtf"],"decorationMethod":"dtf"},
+  {"title":"Full-Length Apron","blueprintId":5541,"providerId":217,"variantId":250677,"retailCents":3199,"shippingMethod":"standard","category":"Accessories","option":"One size / Hunter","printWidth":2100,"printHeight":3000,"printPositions":["front_dtf"],"decorationMethod":"dtf"},
+  {"title":"Full-Length Apron","blueprintId":5541,"providerId":217,"variantId":250678,"retailCents":3199,"shippingMethod":"standard","category":"Accessories","option":"One size / Khaki","printWidth":2100,"printHeight":3000,"printPositions":["front_dtf"],"decorationMethod":"dtf"},
+  {"title":"Full-Length Apron","blueprintId":5541,"providerId":217,"variantId":250679,"retailCents":3199,"shippingMethod":"standard","category":"Accessories","option":"One size / Faded Blue","printWidth":2100,"printHeight":3000,"printPositions":["front_dtf"],"decorationMethod":"dtf"},
+  {"title":"Full-Length Apron","blueprintId":5541,"providerId":217,"variantId":250680,"retailCents":3199,"shippingMethod":"standard","category":"Accessories","option":"One size / Navy","printWidth":2100,"printHeight":3000,"printPositions":["front_dtf"],"decorationMethod":"dtf"},
+  {"title":"Full-Length Apron","blueprintId":5541,"providerId":217,"variantId":250681,"retailCents":3199,"shippingMethod":"standard","category":"Accessories","option":"One size / Red","printWidth":2100,"printHeight":3000,"printPositions":["front_dtf"],"decorationMethod":"dtf"},
+  {"title":"Full-Length Apron","blueprintId":5541,"providerId":217,"variantId":250682,"retailCents":3199,"shippingMethod":"standard","category":"Accessories","option":"One size / White","printWidth":2100,"printHeight":3000,"printPositions":["front_dtf"],"decorationMethod":"dtf"},
+  {"title":"Waist Apron with Pockets","blueprintId":7390,"providerId":217,"variantId":316169,"retailCents":2699,"shippingMethod":"standard","category":"Accessories","option":"One size / Natural","printWidth":3600,"printHeight":1800,"printPositions":["front_pocket_dtf"],"decorationMethod":"dtf"},
+  {"title":"Waist Apron with Pockets","blueprintId":7390,"providerId":217,"variantId":316171,"retailCents":2699,"shippingMethod":"standard","category":"Accessories","option":"One size / Navy","printWidth":3600,"printHeight":1800,"printPositions":["front_pocket_dtf"],"decorationMethod":"dtf"},
+  {"title":"Waist Apron with Pockets","blueprintId":7390,"providerId":217,"variantId":316173,"retailCents":2699,"shippingMethod":"standard","category":"Accessories","option":"One size / Red","printWidth":3600,"printHeight":1800,"printPositions":["front_pocket_dtf"],"decorationMethod":"dtf"},
+  {"title":"Waist Apron with Pockets","blueprintId":7390,"providerId":217,"variantId":316174,"retailCents":2699,"shippingMethod":"standard","category":"Accessories","option":"One size / Royal","printWidth":3600,"printHeight":1800,"printPositions":["front_pocket_dtf"],"decorationMethod":"dtf"},
+  {"title":"Waist Apron with Pockets","blueprintId":7390,"providerId":217,"variantId":316175,"retailCents":2699,"shippingMethod":"standard","category":"Accessories","option":"One size / Black","printWidth":3600,"printHeight":1800,"printPositions":["front_pocket_dtf"],"decorationMethod":"dtf"}
 ] as const;
