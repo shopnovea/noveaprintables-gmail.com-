@@ -64,6 +64,62 @@ export default function FullQuoteCheckoutReview(){
  const [error,setError]=useState("");
  const [ran,setRan]=useState(false);
  const [registrationBusy,setRegistrationBusy]=useState(false);
+ const [activationBusy,setActivationBusy]=useState(false);
+ const [activationStatus,setActivationStatus]=useState("");
+ const [activationResults,setActivationResults]=useState<Array<{
+  title:string;status:string;reason?:string;variants?:number
+ }>>([]);
+ async function registerAprons(){
+  if(activationBusy||running||costBusy||registrationBusy)return;
+  if(!window.confirm("REGISTER the three supplier-verified apron styles (13 exact options) as ACTIVE NOVÉA catalog records? This does not enable the separate checkout release, collect payments, create Printify orders, or begin manufacturing. Continue?"))return;
+  setActivationBusy(true);setActivationResults([]);
+  const results:typeof activationResults=[];
+  try{
+   const {data:{session}}=await supabase.auth.getSession();
+   if(!session?.access_token)throw Error("Sign in as the verified NOVÉA owner.");
+   for(const title of ["Kitchen Apron","Full-Length Apron","Waist Apron with Pockets"]){
+    setActivationStatus("Rechecking fixed supplier and registering "+title+"…");
+    try{
+     const response=await fetch("/api/admin/register-quoted-apron",{
+      method:"POST",cache:"no-store",
+      headers:{Authorization:"Bearer "+session.access_token,
+       "Content-Type":"application/json"},
+      body:JSON.stringify({
+       confirmed:"register_quoted_apron_after_exact_supplier_validation",
+       title
+      })
+     });
+     const data=await response.json() as{
+      title?:string;status?:string;reason?:string;error?:string;variants?:number
+     };
+     results.push({title,status:response.ok&&data.title===title?
+      data.status??"HOLD":"HOLD",reason:data.reason??data.error,
+      variants:data.variants});
+    }catch(e){
+     results.push({title,status:"HOLD",
+      reason:e instanceof Error?e.message:"Seller registration unavailable."});
+    }
+    setActivationResults([...results]);
+   }
+   const ok=results.filter(x=>x.status==="REGISTERED_ACTIVE_CHECKOUT_STILL_BLOCKED"||
+    x.status==="ALREADY_REGISTERED_CHECKOUT_STILL_BLOCKED").length;
+   setActivationStatus("Registration: "+ok+"/3 apron styles passed. "+
+    "Retail checkout remains blocked until separate production release.");
+  }catch(e){
+   setActivationStatus(e instanceof Error?e.message:"Registration unavailable.");
+  }finally{setActivationBusy(false);}
+ }
+ function copyActivation(){
+  void navigator.clipboard.writeText([
+   "NOVÉA — THREE APRON STYLE REGISTRATION",
+   new Date().toISOString(),
+   "Customer checkout release OFF. No payment, supplier order or manufacturing.",
+   ...activationResults.map(x=>x.title+" | "+x.status+
+    " | "+(x.variants??"unknown")+" variants"+
+    (x.reason?" | "+x.reason:""))
+  ].join("\n"));
+ }
+
  const [registrationStatus,setRegistrationStatus]=useState("");
  const [registrationRows,setRegistrationRows]=useState<Array<{
   title:string;variants:number;status:string;
@@ -342,6 +398,23 @@ export default function FullQuoteCheckoutReview(){
     {registrationRows.map(x=><p key={x.title} style={{margin:0}}>
      <strong>{x.title}</strong> · {x.variants} variants ·
      {x.status.replace(/_/g," ")} · retail {money(x.priceCustomerPaysCents)}
+    </p>)}
+   </div>
+  </>}
+  <button type="button" disabled={activationBusy||registrationBusy||running||costBusy}
+   style={{...style,opacity:activationBusy||registrationBusy||running||costBusy?0.65:1}}
+   onClick={()=>void registerAprons()}>
+   {activationBusy?"Registering verified apron styles…":
+    "Register 3 Verified Apron Styles — No Purchase"}
+  </button>
+  {activationStatus&&<p role="status" style={{margin:0}}>{activationStatus}</p>}
+  {activationResults.length>0&&<>
+   <button type="button" onClick={copyActivation} style={style}>
+    Copy Apron Registration Results
+   </button>
+   <div style={{fontSize:13,display:"grid",gap:6}}>
+    {activationResults.map(x=><p style={{margin:0}} key={x.title}>
+     <strong>{x.title}</strong> · {x.status.replace(/_/g," ")} {x.reason??""}
     </p>)}
    </div>
   </>}
