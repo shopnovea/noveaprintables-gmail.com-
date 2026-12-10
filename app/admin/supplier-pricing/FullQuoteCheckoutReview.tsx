@@ -65,11 +65,95 @@ export default function FullQuoteCheckoutReview(){
  const [ran,setRan]=useState(false);
  const [registrationBusy,setRegistrationBusy]=useState(false);
  const [activationBusy,setActivationBusy]=useState(false);
+ const [bulkBusy,setBulkBusy]=useState(false);
+ const [bulkMessage,setBulkMessage]=useState("");
+ const [bulkCopied,setBulkCopied]=useState(false);
+ const [bulkResults,setBulkResults]=useState<Array<{
+   title:string;status:string;variantIds?:number[];
+   variants?:number;retailCents?:number;reason?:string
+ }>>([]);
  const [activationStatus,setActivationStatus]=useState("");
  const [activationResults,setActivationResults]=useState<Array<{
   title:string;status:string;reason?:string;variants?:number
  }>>([]);
- async function registerAprons(){
+ async function activateQuotedStyles(){
+  if(bulkBusy||activationBusy||running||costBusy||registrationBusy)return;
+  if(!window.confirm(
+    "Activate all ten previously quoted NOVÉA product styles for LIVE CUSTOMER "+
+    "SALES when the verified supplier allows it? This checks every exact "+
+    "manufacturing cost, U.S. shipping rate, and print location, then "+
+    "registers ONLY the qualifying products as ACTIVE. Future customer "+
+    "purchases may charge their own cards and enter NOVÉA's established "+
+    "manual fulfillment workflow. This action creates no payments, "+
+    "Printify orders, or manufacturing. Held styles and unsuitable "+
+    "variants stay blocked. Continue?"
+  ))return;
+  setBulkBusy(true);setBulkCopied(false);setBulkResults([]);
+  const completed:typeof bulkResults=[];
+  const targets=[
+    ...otherQuotes.map(v=>({title:v.title,isApron:false})),
+    ...apronQuotes.map(v=>({title:v.title,isApron:true}))
+  ];
+  try{
+   const {data:{session}}=await supabase.auth.getSession();
+   if(!session?.access_token)throw Error("Sign in as the NOVÉA owner first.");
+   for(let i=0;i<targets.length;i++){
+     const target=targets[i];
+     setBulkMessage("Live seller registration "+(i+1)+"/10: "+target.title);
+     try{
+       const response=await fetch(target.isApron?
+         "/api/admin/register-quoted-apron":
+         "/api/admin/register-quoted-accessory",{
+        method:"POST",cache:"no-store",
+        headers:{Authorization:"Bearer "+session.access_token,
+          "Content-Type":"application/json"},
+        body:JSON.stringify({
+         title:target.title,
+         confirmed:target.isApron?
+          "register_quoted_apron_after_exact_supplier_validation":
+          "register_exact_quoted_accessory_for_retail"
+        })
+       });
+       const result=await response.json() as {
+         status?:string;title?:string;reason?:string;error?:string;
+         variants?:number;retailCents?:number;variantId?:number
+       };
+       completed.push({title:target.title,
+        status:response.ok&&result.title===target.title?
+          result.status??"HOLD":"HOLD",
+        reason:result.reason??result.error,
+        variants:result.variants??(target.isApron?undefined:1),
+        retailCents:result.retailCents});
+     }catch(e){
+       completed.push({title:target.title,status:"HOLD",
+        reason:e instanceof Error?e.message:"Supplier activation unavailable."});
+     }
+     setBulkResults([...completed]);
+   }
+   const active=completed.filter(x=>[
+    "ACTIVATED_SALE_GATED","ALREADY_ACTIVE_SALE_GATED",
+    "REGISTERED_ACTIVE_SALE_GATED","ALREADY_REGISTERED_SALE_GATED"
+   ].includes(x.status)).length;
+   setBulkMessage(active+"/10 styles registered ACTIVE at their exact "+
+     "owner-reviewed prices; "+(10-active)+
+     " HOLD pending correction. Customer ordering remains subject to "+
+     "per-variant live supplier availability and manual fulfillment checks.");
+  }catch(e){
+    setBulkMessage(e instanceof Error?e.message:"Owner activation unavailable.");
+  }finally{setBulkBusy(false);}
+ }
+ function copyBulk(){
+   void navigator.clipboard.writeText([
+     "NOVÉA — LIVE RETAIL ACTIVATION OF TEN QUOTED PRODUCT STYLES",
+     bulkMessage,
+     ...bulkResults.map(x=>x.title+" | "+x.status+
+       (x.variants?" | "+x.variants+" sample/approved options":"")+
+       (x.retailCents?" | delivered retail "+money(x.retailCents):"")+
+       (x.reason?" | HOLD reason: "+x.reason:"")),
+     "Existing held products were not changed. No customer charges or supplier orders were created by owner registration."
+   ].join("\n")).then(()=>setBulkCopied(true)).catch(()=>setBulkCopied(false));
+ }
+  async function registerAprons(){
   if(activationBusy||running||costBusy||registrationBusy)return;
   if(!window.confirm("REGISTER the three supplier-verified apron styles (13 exact options) as ACTIVE NOVÉA catalog records? This does not enable the separate checkout release, collect payments, create Printify orders, or begin manufacturing. Continue?"))return;
   setActivationBusy(true);setActivationResults([]);
@@ -101,10 +185,10 @@ export default function FullQuoteCheckoutReview(){
     }
     setActivationResults([...results]);
    }
-   const ok=results.filter(x=>x.status==="REGISTERED_ACTIVE_CHECKOUT_STILL_BLOCKED"||
-    x.status==="ALREADY_REGISTERED_CHECKOUT_STILL_BLOCKED").length;
+   const ok=results.filter(x=>x.status==="REGISTERED_ACTIVE_SALE_GATED"||
+    x.status==="ALREADY_REGISTERED_SALE_GATED").length;
    setActivationStatus("Registration: "+ok+"/3 apron styles passed. "+
-    "Retail checkout remains blocked until separate production release.");
+    "Each checkout still requires an active seller record and exact live supplier recheck.");
   }catch(e){
    setActivationStatus(e instanceof Error?e.message:"Registration unavailable.");
   }finally{setActivationBusy(false);}
@@ -113,7 +197,7 @@ export default function FullQuoteCheckoutReview(){
   void navigator.clipboard.writeText([
    "NOVÉA — THREE APRON STYLE REGISTRATION",
    new Date().toISOString(),
-   "Customer checkout release OFF. No payment, supplier order or manufacturing.",
+   "No payments, supplier orders or manufacturing created by this registration. Checkout requires exact live supplier verification.",
    ...activationResults.map(x=>x.title+" | "+x.status+
     " | "+(x.variants??"unknown")+" variants"+
     (x.reason?" | "+x.reason:""))
@@ -346,8 +430,41 @@ export default function FullQuoteCheckoutReview(){
   marginBottom:18,display:"grid",gap:12
  }}>
   <h2 style={{margin:0,fontSize:21,color:"#652C46"}}>
-   Complete supplier and checkout preflight — 20 variants
+   Live release — seven accessories and three apron styles
   </h2>
+  <p style={{margin:0}}>
+   These ten styles (20 fixed variants) have owner-reviewed prices and
+   private supplier manufacturing-cost records. The single action below
+   independently verifies each product with Printify and registers only
+   the matching styles as ACTIVE NOVÉA seller listings. Customer checkout
+   remains protected by present-day costs, printing, shipping, and the
+   existing manual fulfillment workflow.
+  </p>
+  <button type="button" style={{...style,background:"#DDEBDD",
+    borderColor:"#A6C5AF",opacity:bulkBusy?0.65:1}}
+    disabled={bulkBusy||activationBusy||running||costBusy||registrationBusy}
+    onClick={()=>void activateQuotedStyles()}>
+    {bulkBusy?"Rechecking and activating qualified products...":
+      "Activate All 10 Verified Styles for Customer Sale"}
+  </button>
+  {bulkMessage&&<p role="status" style={{margin:0,fontWeight:700}}>
+    {bulkMessage}
+  </p>}
+  {bulkResults.length>0&&<>
+    <button type="button" style={style} disabled={bulkBusy}
+      onClick={copyBulk}>
+      {bulkCopied?"Copied":"Copy Full Retail Activation Results"}
+    </button>
+    <div style={{display:"grid",gap:6,fontSize:13}}>
+      {bulkResults.map(r=><p key={r.title} style={{margin:0}}>
+        <strong>{r.title}</strong> — {r.status.replaceAll("_"," ")}
+        {r.reason&&<span> · {r.reason}</span>}
+      </p>)}
+    </div>
+  </>}
+  <h3 style={{margin:0,fontSize:18,color:"#652C46"}}>
+   Supplier and checkout preflight — 20 variants
+  </h3>
   <p style={{margin:0}}>
    This checks the seven non-apron quotes plus 13 selected apron colors
    (including the three quoted apron options). It verifies live supplier
