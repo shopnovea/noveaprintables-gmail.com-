@@ -32,7 +32,7 @@ type DraftResult={
  manufacturingCents?:number;shippingCents?:number;
  proposedRetailCents?:number;modeledContributionCents?:number;
 };
-const indexes=[0,2,3,4] as const;
+const indexes=[0,3,4] as const;
 const usd=(n:number)=>"$"+(n/100).toFixed(2);
 
 export default function ReplacementGarmentResearch(){
@@ -59,9 +59,6 @@ export default function ReplacementGarmentResearch(){
  const [draftResults,setDraftResults]=useState<DraftResult[]>([]);
  const [draftMessage,setDraftMessage]=useState("");
  const [draftCopied,setDraftCopied]=useState(false);
- const [poloBusy,setPoloBusy]=useState(false);
- const [poloResult,setPoloResult]=useState<CostResult|null>(null);
- const [poloMessage,setPoloMessage]=useState("");
  const [longSleeveBusy,setLongSleeveBusy]=useState(false);
  const [longSleeveMessage,setLongSleeveMessage]=useState("");
  const [longSleeveResult,setLongSleeveResult]=useState<{
@@ -73,45 +70,6 @@ export default function ReplacementGarmentResearch(){
    status?:string;reason?:string;title?:string;
    option?:string;retailCents?:number;variantId?:number;
  }|null>(null);
- async function verifyLeftChestPolo(){
-  if(poloBusy||loading||costBusy||budgetCostBusy||approving||releaseBusy)return;
-  if(!window.confirm(
-    "Find the EXACT U.S. supplier price for the Gildan DryBlend "+
-    "Youth Jersey Polo, fixed SwiftPOD provider 39 / variant 120770? "+
-    "Only a small LEFT-CHEST DTG/DTF print is permitted. All other "+
-    "print slots, especially the neck label, must contain ZERO artwork. "+
-    "This owner-only step may create/reuse one HIDDEN, unpublished, "+
-    "DO NOT PRINT supplier price template. It will return exact "+
-    "manufacturing, U.S. shipping and a private retail proposal. "+
-    "No customer checkout, payment, supplier order or printing occurs."
-  ))return;
-  setPoloBusy(true);setPoloResult(null);
-  setPoloMessage("Checking current SwiftPOD catalog, left-chest "+
-    "dimensions and U.S. shipping, then exact hidden shop cost...");
-  try{
-    const {data:{session}}=await supabase.auth.getSession();
-    if(!session?.access_token)throw Error("Verified NOVÉA owner login required.");
-    const response=await fetch("/api/admin/replacement-front-only-cost",{
-      method:"POST",cache:"no-store",
-      headers:{"Content-Type":"application/json",
-        Authorization:"Bearer "+session.access_token},
-      body:JSON.stringify({slot:"polo-left-chest",
-        confirmed:"prepare_private_front_only_replacement_quote_no_purchase"})
-    });
-    const data=await response.json() as CostResult;
-    setPoloResult(data);
-    setPoloMessage(response.ok&&data.status===
-      "EXACT_FRONT_ONLY_COST_FOUND_NOT_APPROVED"?
-      "One USA-based LEFT-CHEST-ONLY youth polo cost verified. "+
-      "Neck printing is disabled in the private supplier template. "+
-      "Price is a proposal, not customer-sale approval.":
-      "HOLD — "+(data.error??data.diagnostic??data.status??
-        "Exact U.S. polo manufacturing quote missing."));
-  }catch(e){
-    setPoloMessage("HOLD — "+(
-      e instanceof Error?e.message:"Supplier unavailable."));
-  }finally{setPoloBusy(false);}
- }
   async function activateLongSleeve(){
   if(longSleeveBusy||loading||approving||costBusy)return;
   if(!window.confirm(
@@ -905,70 +863,6 @@ export default function ReplacementGarmentResearch(){
      </p>}
     {x.reason&&<p style={{margin:"5px 0 0"}}>HOLD: {x.reason}</p>}
    </article>)}
-  </div>
-  <div style={{borderTop:"1px solid #D8C6D0",paddingTop:14,
-    display:"grid",gap:10}}>
-   <strong>Find an affordable U.S. Youth Polo — chest print only</strong>
-   <p style={{margin:0,fontSize:14}}>
-     Printify lists Gildan DryBlend 8800B through a U.S.-based
-     supplier at a low public starting cost, but that is not
-     NOVÉA's exact manufacture price. The shirt's approved
-     placement is <strong>left chest</strong>, NOT full-front artwork.
-     The supplier may also offer an optional neck label; NOVÉA will
-     require no artwork there and no printing anywhere except left
-     chest. This action checks the fixed SwiftPOD U.S. supplier,
-     print dimensions, exact shipping and hidden manufacturing cost.
-     It cannot activate customer checkout.
-   </p>
-   <button type="button" disabled={poloBusy||loading||costBusy}
-     onClick={()=>void verifyLeftChestPolo()}
-     style={{padding:"11px 16px",background:"#F3E5D6",
-       border:"1px solid #D8C6AC",borderRadius:9,
-       fontWeight:700,justifySelf:"start"}}>
-     {poloBusy?"Verifying exact supplier cost and chest print...":
-       "Check U.S. Youth Polo Exact Cost — No Purchase"}
-   </button>
-   {poloMessage&&<p role="status" style={{margin:0,fontWeight:700}}>
-     {poloMessage}
-   </p>}
-   {poloResult&&<div style={{background:"white",padding:12,
-     border:"1px solid #E5DCE1",borderRadius:9,fontSize:13,
-     display:"grid",gap:5}}>
-     <strong>{poloResult.replacementTitle} — {poloResult.status}</strong>
-     <div>Exact manufacturing: {poloResult.exactManufacturingCostCents==null?
-       "HOLD":usd(poloResult.exactManufacturingCostCents)}</div>
-     <div>U.S. shipping: {poloResult.usShippingCents==null?
-       "HOLD":usd(poloResult.usShippingCents)}</div>
-     <div>Proposed retail including shipping (not approved):
-       {" "}{poloResult.proposedRetailCents==null?
-         "HOLD":usd(poloResult.proposedRetailCents)}</div>
-     <div>Modeled contribution: {poloResult.modeledContributionCents==null?
-       "Not verified":usd(poloResult.modeledContributionCents)}</div>
-     {poloResult.diagnostic&&<div>{poloResult.diagnostic}</div>}
-     {poloResult.error&&<div>HOLD: {poloResult.error}</div>}
-     <button type="button" onClick={()=>{
-        void navigator.clipboard.writeText([
-          "NOVÉA — U.S. YOUTH POLO CHEST-ONLY SUPPLIER CHECK",
-          poloMessage,
-          poloResult.replacementTitle+" | "+poloResult.status,
-          "Exact manufacturing: "+(poloResult.exactManufacturingCostCents==null?
-            "HOLD":usd(poloResult.exactManufacturingCostCents)),
-          "Basic US shipping: "+(poloResult.usShippingCents==null?
-            "HOLD":usd(poloResult.usShippingCents)),
-          "Private retail proposal: "+(poloResult.proposedRetailCents==null?
-            "HOLD":usd(poloResult.proposedRetailCents)),
-          "Modeled contribution: "+(poloResult.modeledContributionCents==null?
-            "HOLD":usd(poloResult.modeledContributionCents)),
-          poloResult.error??poloResult.diagnostic??"",
-          "One LEFT-CHEST print only; neck stays blank. No purchases or production."
-        ].join("\n"));
-      }}
-      style={{padding:"9px 12px",background:"white",
-        border:"1px solid #D8C6AC",borderRadius:8,
-        justifySelf:"start",fontWeight:700}}>
-       Copy Polo Exact Cost Result
-     </button>
-   </div>}
   </div>
   <div style={{borderTop:"1px solid #D8C6D0",paddingTop:14,
     display:"grid",gap:10}}>
