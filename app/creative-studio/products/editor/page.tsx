@@ -783,7 +783,8 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
   // The supplier image is still shown as the product reference; this
   // affects only the artwork canvas and its transparency.
   const isVerifiedBabyFabric=BABY_KIDS_SALE_OPTIONS.some(v=>
-    v.title===product.name);
+    v.title===product.name)||
+    product.id===String(YOUTH_COMPETITOR_CATALOG.variantId);
   const fabricProduct = !!shirtPhoto || isTote || isVerifiedBabyFabric;
   const shapeText = `${product.name} ${product.option}`.toLowerCase();
   const shape = /heart/.test(shapeText) ? "heart" : /snowflake/.test(shapeText) ? "snowflake" : /stocking/.test(shapeText) ? "stocking" : /tree/.test(shapeText) ? "tree" : /bell/.test(shapeText) ? "bell" : /star/.test(shapeText) ? "star" : /round|circle|keyring tag|soapstone car coaster/.test(shapeText) ? "round" : /oval/.test(shapeText) ? "oval" : "rectangle";
