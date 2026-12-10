@@ -84,7 +84,7 @@ function safeBatches():Batch[]{
 }
 const approvedStatus=new Set(["activated","already_active"]);
 const heldStyles=[
- "Youth Jersey Long Sleeve Tee","DryBlend Youth Jersey Polo",
+ "Youth Jersey Long Sleeve Tee",
  "Youth DryBlend T-Shirt","Unisex Three-Quarter Sleeve Raglan Shirt"
 ];
 export default function ActivateReadyPage(){
