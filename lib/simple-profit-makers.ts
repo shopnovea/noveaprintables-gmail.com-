@@ -1,8 +1,10 @@
 /** NOVÉA owner-selected simple Printify products (December 10, 2026).
- * Exact catalog provider, SKU, one print area and US shipping were checked
- * by /api/profit-maker-supplier-audit. The supplier manufacturing COST is NOT
- * verified. These are product previews / free-to-design options ONLY.
- * Never use this module as a Stripe or Printify production allowlist.
+ * Catalog provider, exact SKU, print area and basic U.S. shipping audited.
+ * Hardcover Journal, Spiral Notebook and Gloss Poster additionally have
+ * exact private shop costs and owner-approved retail in paper-goods-sale.ts.
+ * All other simple styles remain preview/design-only pending cost approval.
+ * This source metadata is never a Stripe or Printify production allowlist;
+ * checkout rechecks the dedicated server-side approved SKU and supplier.
  */
 export const SIMPLE_PROFIT_MAKERS=[
   {
