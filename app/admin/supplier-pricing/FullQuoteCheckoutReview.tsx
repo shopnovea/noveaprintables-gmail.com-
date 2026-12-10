@@ -63,6 +63,71 @@ export default function FullQuoteCheckoutReview(){
  const [rows,setRows]=useState<Result[]>([]);
  const [error,setError]=useState("");
  const [ran,setRan]=useState(false);
+ const [costBusy,setCostBusy]=useState(false);
+ const [costProgress,setCostProgress]=useState("");
+ const [colorQuoteRows,setColorQuoteRows]=useState<Array<{
+  sku:number;title:string;status:string;cost:number|null;
+  shipping:number|null;retail:number|null;error:string;
+ }>>([]);
+
+ async function quoteMissingApronColors(){
+  if(costBusy||running)return;
+  if(!window.confirm("Create or reuse up to 10 private, UNPUBLISHED Printify cost-only records for the missing apron colors? They will say DO NOT PRINT and will not be published, ordered, charged or manufactured. No retail prices will be activated."))return;
+  setCostBusy(true);setCostProgress("");setColorQuoteRows([]);
+  const missing=[
+   {sku:250677,title:"Full-Length Apron — Hunter"},
+   {sku:250678,title:"Full-Length Apron — Khaki"},
+   {sku:250679,title:"Full-Length Apron — Faded Blue"},
+   {sku:250680,title:"Full-Length Apron — Navy"},
+   {sku:250681,title:"Full-Length Apron — Red"},
+   {sku:250682,title:"Full-Length Apron — White"},
+   {sku:316171,title:"Waist Apron — Navy"},
+   {sku:316173,title:"Waist Apron — Red"},
+   {sku:316174,title:"Waist Apron — Royal"},
+   {sku:316175,title:"Waist Apron — Black"}
+  ] as const;
+  const collected:typeof colorQuoteRows=[];
+  try{
+   const {data:{session}}=await supabase.auth.getSession();
+   if(!session?.access_token)throw Error("Sign in to NOVÉA Management as the owner.");
+   for(let n=0;n<missing.length;n++){
+    const item=missing[n];
+    setCostProgress("Retrieving exact supplier cost "+(n+1)+"/10: "+item.title);
+    try{
+     const res=await fetch("/api/admin/new-eight-private-cost",{
+      method:"POST",cache:"no-store",
+      headers:{Authorization:"Bearer "+session.access_token,
+       "Content-Type":"application/json"},
+      body:JSON.stringify({
+       confirmed:"prepare_eight_private_unpublished_costs_only",index:n+10
+      })
+     });
+     const data=await res.json() as{
+      title?:string;variantId?:number;status?:string;error?:string;
+      exactManufacturingCostCents?:number|null;usShippingCents?:number|null;
+      proposedRetailCents?:number|null
+     };
+     if(data.variantId!==undefined&&data.variantId!==item.sku)
+      throw Error("Supplier returned a different SKU.");
+     collected.push({sku:item.sku,title:item.title,
+      status:res.ok?data.status??"HOLD":"HOLD",
+      cost:data.exactManufacturingCostCents??null,
+      shipping:data.usShippingCents??null,
+      retail:data.proposedRetailCents??null,
+      error:data.error??""});
+    }catch(e){
+     collected.push({sku:item.sku,title:item.title,status:"HOLD",
+      cost:null,shipping:null,retail:null,
+      error:e instanceof Error?e.message:"Quote unavailable"});
+    }
+    setColorQuoteRows([...collected]);
+   }
+   const valid=collected.filter(x=>x.status==="PRICE_PROPOSAL_READY_NOT_APPROVED").length;
+   setCostProgress("Private quote review complete: "+valid+"/10 additional apron colors have exact costs. Use Verify All 20 Options to check supplier and checkout preflight. No payments or orders.");
+  }catch(e){
+   setCostProgress(e instanceof Error?e.message:"Owner-only cost audit unavailable.");
+  }finally{setCostBusy(false);}
+ }
 
  async function review(){
   if(running)return;
@@ -177,8 +242,29 @@ export default function FullQuoteCheckoutReview(){
    information, private manufacturing records, U.S. shipping, and proposed margins.
    This check creates no payment, order, or production. It does not approve retail.
   </p>
-  <button type="button" disabled={running} style={{
-   ...style,opacity:running?0.65:1
+  <p style={{margin:0}}>
+   Ten apron color options have U.S. shipping quotes but are still missing exact
+   Printify manufacturing costs. This owner-only action creates or reuses
+   unpublished, DO NOT PRINT cost records for those specific colors only.
+  </p>
+  <button type="button" disabled={costBusy||running} style={{
+   ...style,opacity:costBusy||running?0.65:1
+  }} onClick={()=>void quoteMissingApronColors()}>
+   {costBusy?"Retrieving 10 exact apron color costs…":
+    "Verify 10 Missing Apron Color Costs — No Purchase"}
+  </button>
+  {costProgress&&<p role="status" style={{margin:0}}>{costProgress}</p>}
+  {colorQuoteRows.length>0&&<div style={{display:"grid",gap:5,fontSize:13}}>
+   {colorQuoteRows.map(x=><p key={x.sku} style={{margin:0}}>
+    <strong>{x.title}</strong> · SKU {x.sku} ·
+    {x.status==="PRICE_PROPOSAL_READY_NOT_APPROVED"
+     ?" Exact cost "+money(x.cost)+" · US shipping "+money(x.shipping)+
+       " · private retail proposal "+money(x.retail)
+     :" HOLD — "+(x.error||x.status)}
+   </p>)}
+  </div>}
+  <button type="button" disabled={running||costBusy} style={{
+   ...style,opacity:running||costBusy?0.65:1
   }} onClick={()=>void review()}>
    {running?"Checking suppliers and prices…":"Verify All 20 Options — No Purchase"}
   </button>
