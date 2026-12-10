@@ -23,7 +23,7 @@ const paperNames=SIMPLE_PROFIT_MAKERS.filter(x=>x.title==="Hardcover Journal"||x
 const money=(cents:number|null|undefined)=>typeof cents==="number"&&
  Number.isFinite(cents)?"$"+(cents/100).toFixed(2):"Not yet verified";
 
-export default function CandlePricingReview(){
+export default function PaperPricingReview(){
  const [results,setResults]=useState<Record<number,Audit>>({});
  const [working,setWorking]=useState(false);
  const busy=useRef(false);
@@ -47,7 +47,7 @@ export default function CandlePricingReview(){
   });
   const body=await response.json().catch(()=>null) as Audit|null;
   const result:Audit=body&&typeof body==="object"&&typeof body.status==="string"
-   ?body:{index,title:paperNames[index]?.title??"Candle",
+   ?body:{index,title:paperNames[index]?.title??"Paper product",
     status:"HOLD_AUDIT_UNAVAILABLE",error:"Private supplier review did not return a usable result."};
   if(!response.ok&&result.status==="PRICE_PROPOSAL_READY_NOT_APPROVED")
    result.status="HOLD_AUDIT_UNAVAILABLE";
@@ -119,7 +119,7 @@ export default function CandlePricingReview(){
     </button>
     <button type="button" disabled={!values.length||working}
       onClick={()=>void navigator.clipboard.writeText(JSON.stringify(
-        {reviewDate:new Date().toISOString(),candles:paperNames.length,
+        {reviewDate:new Date().toISOString(),paperGoods:paperNames.length,
          reports:values.sort((a,b)=>a.index-b.index)},null,2))}
       style={{padding:"12px 17px",borderRadius:10,border:"1px solid #C9B7B0",
         background:"white",fontWeight:650,cursor:"pointer"}}>
