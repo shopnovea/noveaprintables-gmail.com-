@@ -14,7 +14,7 @@ import { SELECTED_NEW_ARRIVALS } from "../../../lib/selected-new-arrivals";
 import { PRODUCT_EXPANSION_PREVIEWS } from "../../../lib/product-expansion-previews";
 import { EXTRA_OWNER_PREVIEWS } from "../../../lib/extra-owner-product-previews";
 import { EXPANSION_SELLABLE_OPTIONS } from "../../../lib/expansion-sellable-options";
-import { NEXT_SCREEN_11_CANDIDATES } from "../../../lib/next-screen-11-candidates";
+import { NEXT_SCREEN_11_CANDIDATES,NEXT_SCREEN_11_BASE_CANDIDATES } from "../../../lib/next-screen-11-candidates";
 import { FINAL_SIX_OPTIONS } from "../../../lib/final-six-options";
 import { PHONE_CASE_OPTIONS } from "../../../lib/phone-case-options";
 import {BABY_KIDS_SALE_OPTIONS} from "../../../lib/baby-kids-sale-options";
@@ -1315,7 +1315,8 @@ const unmatchedSupplierTitles = new Set([
 // previews. Keep source records in reviewProducts for future owner approval.
 const pricedPreviewTitles=new Set<string>([
   ...EXPANSION_SELLABLE_OPTIONS.map(v=>v.title),
-  ...NEXT_SCREEN_11_CANDIDATES.map(v=>v.title),
+  // Quoted-only items remain supplier previews until the owner explicitly releases retail.
+  ...NEXT_SCREEN_11_BASE_CANDIDATES.map(v=>v.title),
   ...FINAL_SIX_OPTIONS.map(v=>v.title),
   ...PHONE_CASE_OPTIONS.map(v=>v.title),
   ...BABY_KIDS_SALE_OPTIONS.map(v=>v.title),
