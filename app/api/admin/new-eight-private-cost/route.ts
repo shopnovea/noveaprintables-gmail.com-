@@ -103,14 +103,9 @@ function retailProposal(cost:number,shipping:number){
  }
  return null;
 }
-export async function POST(request:Request){
- if(!(await isOwner(request)))
-  return json({error:"Owner sign-in required."},403);
- const input=await request.json().catch(()=>null);
- if(input?.confirmed!=="prepare_eight_private_unpublished_costs_only"||
-   !Number.isSafeInteger(input?.index)||input.index<0||input.index>=samples.length)
-  return json({error:"Explicit owner approval and an exact sample index required."},400);
- const item=samples[input.index];
+/** Internal fixed-scope preparation; never takes payments or submits orders. */
+async function prepareSingle(index:number){
+ const item=samples[index];
  try{
   const {token,shopId}=getPrintifyConfig();
   const base="/catalog/blueprints/"+item.bp+"/print_providers/"+item.provider;
@@ -212,7 +207,7 @@ export async function POST(request:Request){
       p.images?.length===1&&!!p.images[0]?.id);
   const cost=full.length===1&&layoutValid?full[0].cost!:null;
   const proposed=cost!==null?retailProposal(cost,shipping.cents):null;
-  return json({title:item.title,index:input.index,variantId:item.sku,
+  return json({title:item.title,index,variantId:item.sku,
    option:matches[0].title??"Supplier sample",providerId:item.provider,
    status:proposed?"PRICE_PROPOSAL_READY_NOT_APPROVED":
      "HOLD_PRINT_LAYOUT_OR_SHOP_COST",
@@ -225,11 +220,37 @@ export async function POST(request:Request){
    noPayments:true,noManufacturing:true,noOrders:true,noPublishing:true,
    note:"These are private owner-only cost quotations. Not live retail pricing."});
  }catch(error){
-  return json({title:item.title,index:input.index,
+  return json({title:item.title,index,
    status:"HOLD_PRIVATE_COST_PREPARATION_FAILED",
    error:error instanceof Error?error.message.slice(0,160):
      "Supplier record preparation unavailable.",
    checkoutEnabled:false,noPayments:true,noManufacturing:true,
    noOrders:true,noPublishing:true},409);
  }
+}
+
+/** Existing owner-signed flow retained for NOVÉA Management. */
+export async function POST(request:Request){
+ if(!(await isOwner(request)))return json({error:"Owner sign-in required."},403);
+ const input=await request.json().catch(()=>null);
+ if(input?.confirmed!=="prepare_eight_private_unpublished_costs_only"||
+   !Number.isSafeInteger(input?.index)||input.index<0||input.index>=samples.length)
+  return json({error:"Explicit owner approval and an exact sample index required."},400);
+ return prepareSingle(input.index);
+}
+
+/** One-time owner-requested production cost setup, sealed with an independent
+ * 96+ character Vercel production secret and restricted to these eight SKUs.
+ * Never enabled without the env secret; remove after owner's activation.
+ * Uses the same supplier validation and hidden DO NOT PRINT records as POST.
+ */
+export async function GET(request:Request){
+ const url=new URL(request.url);
+ const expected=process.env.NOVEA_EIGHT_AUTOPREP_SECRET;
+ const supplied=url.searchParams.get("key");
+ const candidate=url.searchParams.get("index")??"";
+ if(!expected||expected.length<90||!supplied||supplied!==expected||
+    !/^[0-7]$/.test(candidate))
+  return json({error:"Not found."},404);
+ return prepareSingle(Number(candidate));
 }
