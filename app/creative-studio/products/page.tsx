@@ -2611,8 +2611,12 @@ export default function KeepsakeProducts() {
   "Apron (AOP)",
   "Tablet Folio Case"
  ]);
+ // Once a newly approved SKU passes today's live checks, move the card into
+ // the regular purchasable catalog. Keep any held style visibly nonorderable.
  const categoryBrowseStyles=reviewProducts.filter(p=>
    ownerRequestedPendingTitles.has(p.title)&&
+   (!publishedProducts.some(x=>x.title===p.title)||
+    unavailableTitles.includes(p.title))&&
    (category==="All"||storefrontCategory(p)===category));
  const filteredProducts=catalogDisplayProducts
    .filter(p=>category==="All"||storefrontCategory(p)===category)
