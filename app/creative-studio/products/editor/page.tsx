@@ -308,7 +308,7 @@ function editorCategory(name:string):string {
   if(/tote/i.test(name)) return "Tote Bags";
   return "Other";
 }
-const editorCategoryOrder=["Accessories","Baby & Kids","Clothing","Coasters","Drinkware","Gift Wrap & Packaging","Home Decor","Journals & Notebooks","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags","Wall Art & Posters"];
+const editorCategoryOrder=["Accessories","Baby & Kids","Candles","Clothing","Coasters","Drinkware","Gift Wrap & Packaging","Home Decor","Journals & Notebooks","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags","Wall Art & Posters"];
 function sortEditorVariants(a:typeof catalog[number],b:typeof catalog[number]):number {
   if(a.name==="Puzzle"&&b.name==="Puzzle"){
     const aa=puzzleDetails(a.option),bb=puzzleDetails(b.option);
