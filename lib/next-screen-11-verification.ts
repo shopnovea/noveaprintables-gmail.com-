@@ -5,6 +5,11 @@ import {nextScreen11Sku,privateQuoteNewEightSku} from "./next-screen-11-sale";
 import {NEW_EIGHT_CANDIDATES} from "./new-eight-candidates";
 const PREFIX="NOVÉA INTERNAL OWNER NEXT DO NOT PRINT — ";
 const EIGHT_PREFIX="NOVÉA PRIVATE EIGHT COST DO NOT PRINT — ";
+const APRON_COLOR_PREFIX="NOVÉA PRIVATE APRON COLOR COST DO NOT PRINT — ";
+const individuallyQuotedApronColors=new Set<number>([
+ 250677,250678,250679,250680,250681,250682,
+ 316171,316173,316174,316175
+]);
 type Provider={id?:number;location?:{country?:string}};
 type Variant={id:number;is_available?:boolean;placeholders?:Array<{
  position?:string;width?:number;height?:number;decoration_method?:string}>};
@@ -79,8 +84,10 @@ export async function verifyNextScreen11Sku(sku:ApprovedMerchSku, ownerQuoteOnly
   .filter((v):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0);
  if(!shipping.length||Math.max(...shipping)>sku.estimatedShippingCents)
   throw new Error("Current exact U.S. supplier delivery cost exceeds approval.");
- const title=(isEight?EIGHT_PREFIX:PREFIX)+sku.title+" — "+
-   sku.blueprintId+"-"+sku.providerId;
+ const isApronColor=individuallyQuotedApronColors.has(sku.variantId);
+ const title=(isApronColor?APRON_COLOR_PREFIX:isEight?EIGHT_PREFIX:PREFIX)+
+   sku.title+" — "+sku.blueprintId+"-"+sku.providerId+
+   (isApronColor?" — SKU "+sku.variantId:"");
  let pages=0;const records:Template[]=[];
  for(let page=1;page<=25;page++){
   const data=await supplier<ShopPage>(
