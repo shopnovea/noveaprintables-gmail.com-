@@ -73,8 +73,11 @@ export default function CreativeStudioPage() {
               Then explore personalized gifts that bring your artwork into everyday life.
             </p>
             <div className="studio-actions">
-              <Link className="studio-button studio-button-primary" href="/creative-studio/editor">
-                Start Creating 
+              <Link className="studio-button studio-button-primary" href="/creative-studio/gallery">
+                Color a Design
+              </Link>
+              <Link className="studio-button studio-button-secondary" href="/creative-studio/editor">
+                Start Creating
               </Link>
               <Link className="studio-button studio-button-secondary" href="/creative-studio/products">
                 Shop Personalized Gifts
