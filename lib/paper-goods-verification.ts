@@ -13,8 +13,7 @@ type Product={id?:string;title?:string;visible?:boolean;blueprint_id?:number;pri
   position?:string;decoration_method?:string;images?:Array<{id?:string}>}>}>};
 type ShopPage={data?:Product[];last_page?:number};
 type Methods={data?:Array<{attributes?:{name?:string}}>} ;
-type Shipping={data?:Array<{attributes?:{shippingType?:string;variantId?:number;country?:{code?:string};
- shippingCost?:{firstItem?:{amount?:number;currency?:string}}}}>}};
+type Shipping={data?:Array<{attributes?:{shippingType?:string;variantId?:number;country?:{code?:string};shippingCost?:{firstItem?:{amount?:number;currency?:string}}}}>} ;
 
 const getV2=async<T>(path:string,token:string):Promise<T>=>{
  const res=await fetch("https://api.printify.com/v2"+path,{
