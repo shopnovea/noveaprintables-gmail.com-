@@ -99,16 +99,23 @@ function score(index:number,b:Blueprint){
  if(/gildan|bella\+canvas|sport-tek|port & company/.test(s))n+=4;
  return n;
 }
-function safeFront(v:Variant){
+function safeFront(v:Variant,poloLeftChestOnly=false){
  const parts=v.placeholders??[];
- if(parts.some(p=>/neck|label/i.test(p.position??"")))return null;
+ // Printify may OFFER a neck label as an optional print area, without
+ // printing it. Polo research can proceed only for a real left-chest
+ // artwork position; the later hidden product must contain exactly
+ // ONE printed left chest image and ZERO artwork on any neck or back.
+ if(!poloLeftChestOnly&&parts.some(p=>/neck|label/i.test(p.position??"")))
+   return null;
  return parts.find(p=>
-   /^(front|front_dtg|front_dtf|front_side_dtf|dtf_f|left_chest)$/i.test(p.position??"")&&
+   (poloLeftChestOnly?
+     /^(left_chest|front_left_chest)$/i.test(p.position??""):
+     /^(front|front_dtg|front_dtf|front_side_dtf|dtf_f|left_chest)$/i.test(p.position??""))&&
    ["dtg","dtf"].includes(p.decoration_method??"")&&
    Number.isSafeInteger(p.width)&&Number.isSafeInteger(p.height)&&
    (p.width??0)>=100&&(p.height??0)>=100)??null;
 }
-async function inspect(b:Blueprint,token:string){
+async function inspect(b:Blueprint,token:string,poloLeftChestOnly=false){
  const providers=await get<Provider[]>(
    "https://api.printify.com/v1/catalog/blueprints/"+b.id+
    "/print_providers.json",token);
@@ -132,7 +139,7 @@ async function inspect(b:Blueprint,token:string){
      ]);
      const variants=Array.isArray(raw)?raw:raw.variants??[];
      const usable=variants.filter(v=>Number.isSafeInteger(v.id)&&v.id!>0&&
-       v.is_available!==false&&!!safeFront(v));
+       v.is_available!==false&&!!safeFront(v,poloLeftChestOnly));
      usable.sort((a,c)=>{
        const rank=(v:Variant)=>{
          const s=(v.title??"").toLowerCase();
@@ -155,7 +162,7 @@ async function inspect(b:Blueprint,token:string){
                Number.isSafeInteger(s.amount)&&(s.amount??-1)>=0?[s.amount!]:[];
            });
            if(!amount.length)continue;
-           const front=safeFront(v)!;
+           const front=safeFront(v,poloLeftChestOnly)!;
            return {
              originalTitle:"",replacementTitle:b.title??"Unnamed",
              brand:b.brand??"",model:b.model??"",
@@ -165,7 +172,9 @@ async function inspect(b:Blueprint,token:string){
              width:front.width!,height:front.height!,
              usShippingCents:Math.max(...amount),shippingMethod:method,
              costVerified:false,retailApproved:false,sellable:false,
-             note:"Comparable blueprint, confirmed U.S.-address provider, one catalog front position and U.S. shipping. Exact new hidden shop cost NOT verified."
+             note:poloLeftChestOnly
+               ?"U.S.-based youth polo, LEFT-CHEST PRINT ONLY (not a full-front artwork area). Supplier may offer optional neck/other slots, but the private cost record must print ONLY the left chest. Exact shop cost and absence of extra printed images still require verification."
+               :"Comparable blueprint, confirmed U.S.-address provider, one catalog front position and U.S. shipping. Exact new hidden shop cost NOT verified."
            };
          }
        }catch{/* Continue to another real shipping method/provider. */}
@@ -202,7 +211,7 @@ export async function GET(request:Request){
    // Sequential capped catalog checks avoid too many simultaneous Printify calls.
    for(const b of options){
      if(alternatives.length>=3)break;
-     const found=await inspect(b,token);
+     const found=await inspect(b,token,index===2);
      if(found)alternatives.push({...found,originalTitle:item.title,
        publicCatalogStartingCents:budgetMode?startingCents[b.id!]??null:null,
        publicCatalogCaveat:budgetMode?budgetCaveat[b.id!]??null:null});
