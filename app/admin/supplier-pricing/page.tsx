@@ -187,6 +187,11 @@ export default function PendingMerchPricingReview(){
     <p style={{margin:"0 0 12px"}}>Check exact private Printify manufacturing costs, verified U.S. shipping and shipping-included retail proposals. No candles are made purchasable without a separate approved release.</p>
     <Link href="/admin/candle-pricing" style={{display:"inline-block",background:"#BFD3E3",border:"1px solid #9AAEBE",padding:"11px 15px",borderRadius:8,fontWeight:700,color:"#342d36",textDecoration:"none"}}>Open private Candle Pricing Review</Link>
    </section>
+   <section style={{background:"#F5EFE9",padding:16,border:"1px solid #E2D0BA",borderRadius:12,margin:"12px 0 20px"}}>
+    <h2 style={{margin:"0 0 7px",color:"#652C46",fontSize:21}}>Journal, notebook &amp; gloss poster — private supplier costs</h2>
+    <p style={{margin:"0 0 12px"}}>Three U.S.-supplier-screened personalized paper products. Verify exact regular Printify manufacturing cost, basic U.S. delivery, and a provisional shipping-inclusive retail price that targets at least $8 contribution. No customer orders or live pricing changes.</p>
+    <Link href="/admin/paper-pricing" style={{display:"inline-block",background:"#BFD3E3",border:"1px solid #9AAEBE",padding:"11px 15px",borderRadius:8,fontWeight:700,color:"#342d36",textDecoration:"none"}}>Review journal, notebook &amp; poster pricing</Link>
+   </section>
    <FullQuoteCheckoutReview/>
    <section id="eight-costs" style={{background:"#fff",border:"1px solid #DDD5CC",
     borderRadius:14,padding:20,marginBottom:18,display:"grid",gap:12}}>
