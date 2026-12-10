@@ -23,6 +23,11 @@ type CostResult={
  proposedRetailCents?:number|null;modeledContributionCents?:number|null;
  newPrivateRecordCreated?:boolean;
 };
+type DraftResult={
+ slot:string;title:string;status:string;reason?:string;
+ manufacturingCents?:number;shippingCents?:number;
+ proposedRetailCents?:number;modeledContributionCents?:number;
+};
 const indexes=[0,2,3,4] as const;
 const usd=(n:number)=>"$"+(n/100).toFixed(2);
 
@@ -35,6 +40,10 @@ export default function ReplacementGarmentResearch(){
  const [costResults,setCostResults]=useState<CostResult[]>([]);
  const [costMessage,setCostMessage]=useState("");
  const [costCopied,setCostCopied]=useState(false);
+ const [approving,setApproving]=useState(false);
+ const [draftResults,setDraftResults]=useState<DraftResult[]>([]);
+ const [draftMessage,setDraftMessage]=useState("");
+ const [draftCopied,setDraftCopied]=useState(false);
  async function research(){
   if(loading)return;
   setLoading(true);setCopied(false);setRows([]);
@@ -68,7 +77,67 @@ export default function ReplacementGarmentResearch(){
    setProgress(e instanceof Error?e.message:"Cannot research supplier replacements.");
   }finally{setLoading(false);}
  }
- async function verifyYouthCosts(){
+ async function approveTwoYouthDrafts(){
+  if(approving||costBusy||loading)return;
+  if(!window.confirm(
+    "Owner approval requested for TWO DIFFERENT Sport-Tek garment styles "+
+    "(not the original held shirts): Youth Long Sleeve Competitor Tee "+
+    "at $29.99 total and Youth Competitor Tee at $27.99 total, "+
+    "including basic U.S. shipping. Independently recheck both "+
+    "manufacturing costs and front-only print areas, then create "+
+    "NOVÉA HIDDEN DRAFT records only. NO customer checkout, "+
+    "Printify publishing, order, payment or printing. Approve?"
+  ))return;
+  setApproving(true);setDraftResults([]);setDraftCopied(false);
+  const rows:DraftResult[]=[];
+  try{
+   const {data:{session}}=await supabase.auth.getSession();
+   if(!session?.access_token)throw Error("Sign in as the verified NOVÉA owner.");
+   for(const slot of ["long-sleeve","performance"] as const){
+    setDraftMessage("Checking owner approval for "+
+      (slot==="long-sleeve"?"Youth Long Sleeve Competitor Tee":
+       "Youth Competitor Tee"));
+    try{
+      const response=await fetch("/api/admin/approve-youth-replacement-draft",{
+       method:"POST",cache:"no-store",
+       headers:{Authorization:"Bearer "+session.access_token,
+        "Content-Type":"application/json"},
+       body:JSON.stringify({slot,
+        confirmed:"approve_current_front_only_youth_replacement_draft"})
+      });
+      const result=await response.json() as DraftResult;
+      rows.push({...result,slot});
+    }catch(e){
+      rows.push({slot,title:slot==="long-sleeve"?
+       "Youth Long Sleeve Competitor Tee":"Youth Competitor Tee",
+       status:"HOLD_APPROVAL_UNAVAILABLE",
+       reason:e instanceof Error?e.message:"Owner review unavailable."});
+    }
+    setDraftResults([...rows]);
+   }
+   const staged=rows.filter(x=>x.status==="OWNER_APPROVED_DRAFT_CHECKOUT_BLOCKED"||
+     x.status==="ALREADY_OWNER_APPROVED_DRAFT_NOT_FOR_SALE").length;
+   setDraftMessage(staged+
+     "/2 approved NOVÉA seller drafts. "+
+     (2-staged)+" HOLD. No customer checkout, payment, publication or manufacturing.");
+  }catch(e){
+   setDraftMessage(e instanceof Error?e.message:"Approval service unavailable.");
+  }finally{setApproving(false);}
+ }
+ function copyDraftResults(){
+   const lines=[
+    "NOVÉA — TWO FRONT-ONLY YOUTH OWNER DRAFT REGISTRATIONS",
+    draftMessage,
+    ...draftResults.map(x=>x.title+" | "+x.status+
+      " | retail "+(x.proposedRetailCents==null?
+       "UNVERIFIED":usd(x.proposedRetailCents))+
+      " | "+(x.reason??"Owner-staged draft; public checkout blocked.")),
+    "No original garment supplier, public checkout, orders or payments changed."
+   ];
+   void navigator.clipboard.writeText(lines.join("\n"))
+     .then(()=>setDraftCopied(true)).catch(()=>setDraftCopied(false));
+ }
+  async function verifyYouthCosts(){
   if(costBusy||loading)return;
   if(!window.confirm(
    "Create at most TWO independent HIDDEN DO NOT PRINT Printify supplier "+
@@ -261,6 +330,44 @@ export default function ReplacementGarmentResearch(){
     <div>Modeled contribution: {x.modeledContributionCents==null?
       "not verified":usd(x.modeledContributionCents)}</div>
     {(x.error||x.diagnostic)&&<div>HOLD reason: {x.error??x.diagnostic}</div>}
+   </article>)}
+  </div>
+  <div style={{borderTop:"1px solid #D8C6D0",paddingTop:12,
+    display:"grid",gap:10}}>
+   <strong>Owner price approval — private seller drafts only</strong>
+   <p style={{margin:0,fontSize:14}}>
+    Exact front-only costs were previously independently verified for the
+    Sport-Tek youth replacements. The proposed delivered prices are
+    <strong> $29.99</strong> for Youth Long Sleeve Competitor Tee and
+    <strong> $27.99</strong> for Youth Competitor Tee. These are different
+    garments, not the original shirt designs. This action checks current
+    manufacturing costs, front printing and shipping again; only approved
+    matches are saved as <strong>non-selling draft</strong> listings.
+   </p>
+   <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+    <button type="button" disabled={approving||loading||costBusy}
+      onClick={()=>void approveTwoYouthDrafts()}
+      style={{padding:"11px 16px",background:"#BFD3E3",
+        border:"1px solid #B4C8D8",borderRadius:9,
+        cursor:approving?"wait":"pointer",fontWeight:700}}>
+     {approving?"Rechecking supplier and drafting...":
+       "Approve 2 Youth Prices as Hidden Drafts — No Purchase"}
+    </button>
+    {draftResults.length>0&&<button type="button" disabled={approving}
+      onClick={copyDraftResults}
+      style={{padding:"11px 16px",background:"#FFFFFF",
+        border:"1px solid #B4C8D8",borderRadius:9,fontWeight:700}}>
+      {draftCopied?"Copied!":"Copy Draft Registration Results"}
+    </button>}
+   </div>
+   {draftMessage&&<p role="status" style={{margin:0,fontWeight:700}}>
+    {draftMessage}
+   </p>}
+   {draftResults.map(x=><article key={x.slot}
+     style={{padding:12,background:"#FFFFFF",border:"1px solid #E5DCE1",
+       borderRadius:9,fontSize:13}}>
+    <strong>{x.title}</strong> — {x.status.replaceAll("_"," ")}
+    {x.reason&&<p style={{margin:"5px 0 0"}}>HOLD: {x.reason}</p>}
    </article>)}
   </div>
   <p style={{margin:0,fontSize:13}}>
