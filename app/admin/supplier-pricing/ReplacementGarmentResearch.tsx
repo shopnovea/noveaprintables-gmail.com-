@@ -59,13 +59,66 @@ export default function ReplacementGarmentResearch(){
  const [draftResults,setDraftResults]=useState<DraftResult[]>([]);
  const [draftMessage,setDraftMessage]=useState("");
  const [draftCopied,setDraftCopied]=useState(false);
+ const [longSleeveBusy,setLongSleeveBusy]=useState(false);
+ const [longSleeveMessage,setLongSleeveMessage]=useState("");
+ const [longSleeveResult,setLongSleeveResult]=useState<{
+   title?:string;status?:string;reason?:string;retailCents?:number
+ }|null>(null);
  const [releaseBusy,setReleaseBusy]=useState(false);
  const [releaseStatus,setReleaseStatus]=useState("");
  const [releaseResult,setReleaseResult]=useState<{
    status?:string;reason?:string;title?:string;
    option?:string;retailCents?:number;variantId?:number;
  }|null>(null);
- async function releaseYouthCompetitor(){
+ async function activateLongSleeve(){
+  if(longSleeveBusy||loading||approving||costBusy)return;
+  if(!window.confirm(
+    "Activate the EXISTING approved private draft "+
+    "'Youth Long Sleeve Competitor Tee (Sport-Tek Front Print)' "+
+    "Black / Small at $29.99 total including basic U.S. shipping? "+
+    "Supplier Fulfill Engine (U.S.), blueprint 1141, provider 217, "+
+    "variant 87633, front DTF only. NOVÉA will verify the exact "+
+    "$18.18 manufacturing cost and $4.49 U.S. shipping again, "+
+    "and confirm the current Atomic Blue / Small product remains "+
+    "unchanged at $30.99. Customer orders may use live checkout "+
+    "only if every supplier check passes. This activation does "+
+    "NOT charge a card, submit a supplier order, or manufacture anything."
+  ))return;
+  setLongSleeveBusy(true);
+  setLongSleeveMessage("Checking the original active listing, private "+
+    "Black/Small quote, U.S. supplier and front-only printing...");
+  setLongSleeveResult(null);
+  try{
+   const {data:{session}}=await supabase.auth.getSession();
+   if(!session?.access_token)throw Error("Sign in as the verified NOVÉA owner.");
+   const response=await fetch("/api/admin/activate-long-sleeve-replacement",{
+     method:"POST",cache:"no-store",
+     headers:{"Content-Type":"application/json",
+       Authorization:"Bearer "+session.access_token},
+     body:JSON.stringify({
+       confirmed:"release_distinct_sport_tek_youth_long_sleeve_black_small",
+       variantId:87633,priceCents:2999
+     })
+   });
+   const result=await response.json() as{
+     title?:string;status?:string;reason?:string;retailCents?:number
+   };
+   setLongSleeveResult(result);
+   const pass=response.ok&&[
+     "ACTIVATED_EXACT_LONG_SLEEVE_FRONT_ONLY",
+     "ALREADY_ACTIVE_LONG_SLEEVE_VERIFIED"
+   ].includes(result.status??"");
+   setLongSleeveMessage(pass?
+     "Sport-Tek Black / Small long sleeve ACTIVE at $29.99 delivered; "+
+     "Atomic Blue / Small preserved. Checkout still rechecks every "+
+     "supplier and shipping condition; no owner order or payment created.":
+     "HOLD — "+(result.reason??result.status??"Unable to verify release."));
+  }catch(e){
+   setLongSleeveMessage("HOLD — "+(
+     e instanceof Error?e.message:"Supplier approval unavailable."));
+  }finally{setLongSleeveBusy(false);}
+ }
+  async function releaseYouthCompetitor(){
   if(releaseBusy||loading||approving||costBusy)return;
   if(!window.confirm(
     "Release ONLY Sport-Tek Youth Competitor Tee, Black / Small "+
@@ -811,6 +864,33 @@ export default function ReplacementGarmentResearch(){
     {x.reason&&<p style={{margin:"5px 0 0"}}>HOLD: {x.reason}</p>}
    </article>)}
   </div>
+  <div style={{borderTop:"1px solid #D8C6D0",paddingTop:14,
+    display:"grid",gap:10}}>
+    <strong>Finish Youth Long Sleeve — Sport-Tek Black / Small</strong>
+    <p style={{margin:0,fontSize:14}}>
+      <strong>$29.99 delivered</strong> — owner-approved
+      U.S.-supplier front-only Sport-Tek YST350LS, fixed Printify
+      variant 87633. The separate existing Atomic Blue / Small
+      listing at $30.99 is preserved. This activates only the previously
+      approved private Black / Small draft after a current exact
+      $18.18 manufacturing, $4.49 shipping and print-placement review.
+    </p>
+    <button type="button" onClick={()=>void activateLongSleeve()}
+      disabled={longSleeveBusy||loading||approving||costBusy}
+      style={{padding:"11px 16px",background:"#DDEBDD",
+        border:"1px solid #A6C5AF",borderRadius:9,fontWeight:700,
+        justifySelf:"start",cursor:longSleeveBusy?"wait":"pointer"}}>
+      {longSleeveBusy?"Rechecking exact supplier cost and listing...":
+        "Activate Black / Small Long Sleeve for Sale — No Purchase"}
+    </button>
+    {longSleeveMessage&&<p role="status"
+      style={{margin:0,fontWeight:700}}>{longSleeveMessage}</p>}
+    {longSleeveResult&&<p style={{margin:0,fontSize:13}}>
+      {longSleeveResult.title??"Youth Long Sleeve Competitor Tee"}
+      {" — "}{longSleeveResult.status??"HOLD"}
+      {longSleeveResult.reason?" · "+longSleeveResult.reason:""}
+    </p>}
+  </div>
   <div style={{borderTop:"1px solid #D8C6D0",
     paddingTop:14,display:"grid",gap:10}}>
     <strong>Release the verified front-only Youth Competitor Tee</strong>
@@ -841,10 +921,14 @@ export default function ReplacementGarmentResearch(){
       {releaseResult.reason?" · "+releaseResult.reason:""}
     </p>}
     <p style={{margin:0,fontSize:13}}>
-      The separately priced long-sleeve replacement is still a private draft:
-      the existing live long-sleeve listing must not be overwritten or
-      duplicated under another customer-facing name. The polo and
-      three-quarter-sleeve raglan still lack approved front-only suppliers.
+      The long-sleeve replacement has its own exact-price owner
+      activation control above; its original seller entry is preserved.
+      For the youth polo, Printify currently lists a U.S. supplier
+      with a small left-chest area and an optional neck-label area.
+      The unprinted neck position must stay blank; no youth polo
+      checkout is approved until exact shop cost and fulfillment pass.
+      The two previously verified three-quarter-sleeve raglans have
+      already been registered ACTIVE separately.
     </p>
   </div>
   <p style={{margin:0,fontSize:13}}>
