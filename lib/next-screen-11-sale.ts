@@ -4,6 +4,7 @@ import {NEXT_SCREEN_11_BASE_CANDIDATES} from "./next-screen-11-candidates";
 import {NEXT_SCREEN_11_COSTS} from "./next-screen-11-costs";
 import {NEW_EIGHT_CANDIDATES} from "./new-eight-candidates";
 import {NEW_EIGHT_COSTS} from "./new-eight-costs";
+import {youthCompetitorSkus} from "./youth-competitor-sale";
 // Private quotes are blocked until a separate, explicit server-side retail-release flag.
 const APPROVED_COST_ROWS=[...NEXT_SCREEN_11_COSTS,...NEW_EIGHT_COSTS] as const;
 /** Owner retail proposals and exact hidden supplier costs. A sale also needs
@@ -20,7 +21,7 @@ export function nextScreen11Skus():ApprovedMerchSku[]{
    quoteRows.every(v=>privateQuoteNewEightSku(v.variantId)!==null);
  const rows=quoteRelease?[...NEXT_SCREEN_11_BASE_CANDIDATES,...quoteRows]:
    [...NEXT_SCREEN_11_BASE_CANDIDATES];
- return rows.flatMap(row=>{
+ const approved=rows.flatMap(row=>{
   const cost=APPROVED_COST_ROWS.filter(c=>c.title===row.title&&
     c.variantId===row.variantId&&c.providerId===row.providerId&&
     c.blueprintId===row.blueprintId);
@@ -46,6 +47,9 @@ export function nextScreen11Skus():ApprovedMerchSku[]{
    modeledContributionCents:contribution
   }];
  });
+ // A separately owner-approved Sport-Tek youth replacement is included
+ // only with its own explicit production release, never as the old Gildan.
+ return [...approved,...youthCompetitorSkus()];
 }
 export function nextScreen11Sku(variantId:number):ApprovedMerchSku|null{
  const results=nextScreen11Skus().filter(x=>x.variantId===variantId);
