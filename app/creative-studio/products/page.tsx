@@ -2654,7 +2654,8 @@ export default function KeepsakeProducts() {
     pendingAdultClothingTitles.has(p.title))&&
    !sevenPendingStyles.has(p.title)&&
    (!publishedProducts.some(x=>x.title===p.title)||
-    unavailableTitles.includes(p.title))&&
+    unavailableTitles.includes(p.title)||
+    (needRetailPrices&&catalogRetailPrice(p,retailPrices)===null))&&
    (category==="All"||storefrontCategory(p)===category));
  const totalCatalogStyles=catalogDisplayProducts.length+
    new Set(reviewProducts.filter(p=>
