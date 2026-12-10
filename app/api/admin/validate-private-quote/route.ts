@@ -10,9 +10,12 @@ export const dynamic="force-dynamic";
 export const maxDuration=60;
 const h={"Cache-Control":"private, no-store"};
 const send=(x:object,status=200)=>NextResponse.json(x,{status,headers:h});
-// Exactly the seven costed non-apron styles in the owner's ten-item report.
-// The three NEW apron samples and their ten other colors have a separate audit.
-const QUOTE_SKUS=[45132,105372,44526,62070,71924,72763,111492] as const;
+// Exactly the 20 owner-quoted variants: seven other styles and thirteen apron colors.
+// The original Apron (AOP) is retained separately and is not in this batch.
+const QUOTE_SKUS=[45132,105372,44526,62070,71924,72763,111492,
+ 397068,250676,316169,
+ 250677,250678,250679,250680,250681,250682,
+ 316171,316173,316174,316175] as const;
 
 export async function GET(request:Request){
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -27,7 +30,7 @@ export async function GET(request:Request){
  if(error||!user?.email_confirmed_at||user.email?.trim().toLowerCase()!==owner)
   return send({error:"Only the confirmed owner may review private supplier costs."},403);
  const i=new URL(request.url).searchParams.get("index");
- if(!i||!/^[0-6]$/.test(i))return send({error:"Valid quote index 0–6 required."},400);
+ if(!i||!/^(?:[0-9]|1[0-9])$/.test(i))return send({error:"Valid quote index 0–19 required."},400);
  const index=Number(i),variantId=QUOTE_SKUS[index];
  const sku=privateQuoteNewEightSku(variantId);
  if(!sku||sku.variantId!==variantId)
