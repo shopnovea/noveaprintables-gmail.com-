@@ -337,7 +337,6 @@ export default function AdminPage() {
       if(!session?.access_token)throw new Error("NOVÉA owner sign-in required.");
       for(const [index,title] of [
         [1,"Youth Jersey Long Sleeve Tee"],
-        [6,"DryBlend Youth Jersey Polo"],
         [13,"Youth DryBlend T-Shirt"]
       ] as const){
         try{
