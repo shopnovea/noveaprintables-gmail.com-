@@ -2518,7 +2518,21 @@ export default function KeepsakeProducts() {
    (unavailableTitles.includes(p.title)||
     (needRetailPrices&&catalogRetailPrice(p,retailPrices)===null)));
  // Keep pending supplier products out of the live shop; records remain for later.
-  const categoryBrowseStyles:Product[]=[];
+  // Owner-requested new Printify styles are visible for discovery only. No
+ // unverified product option, price, buy button, or checkout can appear here.
+ const ownerRequestedPendingTitles=new Set<string>([
+  "Sublimation Socks",
+  "Classic Dad Cap",
+  "Accessory Pouch w T-bottom",
+  "Custom Pin Buttons",
+  "Cushioned Crew Socks",
+  "Poker Playing Cards",
+  "Apron (AOP)",
+  "Tablet Folio Case"
+ ]);
+ const categoryBrowseStyles=reviewProducts.filter(p=>
+   ownerRequestedPendingTitles.has(p.title)&&
+   (category==="All"||storefrontCategory(p)===category));
  const filteredProducts=catalogDisplayProducts
    .filter(p=>category==="All"||storefrontCategory(p)===category)
    .filter(p=>{
@@ -2772,10 +2786,10 @@ export default function KeepsakeProducts() {
        <button type="button" disabled={currentPage===totalPages}
          onClick={()=>navigate(category,currentPage+1)}>Next </button>
      </nav>}
-     {false&&priceResultsReady&&category!=="Clothing"&&currentPage===totalPages&&categoryBrowseStyles.length>0&&
+     {priceResultsReady&&categoryBrowseStyles.length>0&&
        <section className="novea-preview-section" aria-labelledby="novea-preview-heading">
-         <h2 id="novea-preview-heading">More styles to explore</h2>
-         <p>These are genuine supplier product examples we're reviewing for NOVÉA. Sizes, prices, U.S. supplier availability, and printing options aren't confirmed. <strong>These styles cannot be ordered yet.</strong></p>
+         <h2 id="novea-preview-heading">New product styles under supplier review</h2>
+         <p>You selected these products for NOVÉA. Supplier photographs are genuine, but exact U.S. supplier, sizes, print placement and shipping-included retail pricing are not yet approved. <strong>These styles are not available to order yet.</strong></p>
          <div className="novea-preview-grid">
            {categoryBrowseStyles.map(p=><SupplierStylePreviewCard key={p.title} product={p}/>)}
          </div>
