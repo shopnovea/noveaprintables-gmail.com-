@@ -258,20 +258,3 @@ export async function POST(request:Request){
   return json({error:"Explicit owner approval and an exact sample index required."},400);
  return prepareSingle(input.index);
 }
-
-/** One-time owner-requested production cost setup, sealed with an independent
- * 96+ character Vercel production secret and restricted to these eight SKUs.
- * Never enabled without the env secret; remove after owner's activation.
- * Uses the same supplier validation and hidden DO NOT PRINT records as POST.
- * Temporary production-only credential is injected by Vercel at deployment.
- */
-export async function GET(request:Request){
- const url=new URL(request.url);
- const expected=process.env.NOVEA_EIGHT_AUTOPREP_SECRET;
- const supplied=url.searchParams.get("key");
- const candidate=url.searchParams.get("index")??"";
- if(!expected||expected.length<90||!supplied||supplied!==expected||
-    !/^[0-7]$/.test(candidate))
-  return json({error:"Not found."},404);
- return prepareSingle(Number(candidate));
-}
