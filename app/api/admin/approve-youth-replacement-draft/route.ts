@@ -182,31 +182,75 @@ export async function POST(request:Request){
    .select("seller_id").eq("id",KEEPSAKE_PRODUCTS["mouse-pad"].productId).single();
   if(mouseError||!mouse?.seller_id)throw Error("The verified NOVÉA seller is unavailable.");
   const baseCents=retail-shipping!;
+  // A seller listing with this display title may belong to an older
+  // product with different price/status/category. It is not evidence
+  // that the replacement SKU was registered; NEVER overwrite it.
   const {data:existing,error:queryError}=await db.from("products")
    .select("id,title,status,price,category").eq("seller_id",mouse.seller_id)
-   .eq("title",c.title).limit(2);
+   .eq("title",c.title).limit(3);
   if(queryError||!existing||existing.length>1)
-    throw Error("Seller listing must be unique before registering a draft.");
-  if(existing.length===1){
-   const row=existing[0];
-   if(row.status!=="draft"||row.category!==c.category||
-     Math.round(Number(row.price)*100)!==baseCents)
-     throw Error("An existing seller listing differs; cannot overwrite or activate it.");
-   return reply({slot,title:c.title,status:"ALREADY_OWNER_APPROVED_DRAFT_NOT_FOR_SALE",
-    manufacturingCents:c.expectedManufacturingCents,shippingCents:shipping,
-    proposedRetailCents:retail,modeledContributionCents:contribution,
-    noCheckout:true,noPrintifyOrders:true,noPayments:true,noManufacturing:true});
+    throw Error("Existing seller listings are duplicated or unavailable.");
+  const exact=existing[0];
+  const sameDraft=!!exact&&exact.status==="draft"&&
+    exact.category===c.category&&
+    Math.round(Number(exact.price)*100)===baseCents;
+  // For the confirmed long-sleeve title conflict, create a DISTINCT
+  // internal draft rather than silently recategorizing, repricing or
+  // deactivating an existing listing. This is a separate replacement
+  // style, not a correction to the original Bella+Canvas garment.
+  const alternateTitle="Youth Long Sleeve Competitor Tee (Sport-Tek Front Print)";
+  const needsDistinct=!!exact&&!sameDraft;
+  if(needsDistinct&&slot!=="long-sleeve")
+    throw Error("Existing unrelated seller product differs; manual review required.");
+  const sellerTitle=needsDistinct?alternateTitle:c.title;
+  const oldListingUnchanged=needsDistinct;
+  if(sameDraft){
+    return reply({slot,title:c.title,sellerTitle,
+      status:"ALREADY_OWNER_APPROVED_DRAFT_NOT_FOR_SALE",
+      manufacturingCents:c.expectedManufacturingCents,shippingCents:shipping,
+      proposedRetailCents:retail,modeledContributionCents:contribution,
+      oldListingUnchanged:true,
+      noCheckout:true,noPrintifyOrders:true,noPayments:true,noManufacturing:true});
+  }
+  if(needsDistinct){
+    const {data:alternate,error:alternateError}=await db.from("products")
+      .select("id,title,status,price,category").eq("seller_id",mouse.seller_id)
+      .eq("title",alternateTitle).limit(3);
+    if(alternateError||!alternate||alternate.length>1)
+      throw Error("Replacement draft title conflicts with multiple seller records.");
+    if(alternate.length===1){
+      const record=alternate[0];
+      if(record.status!=="draft"||record.category!==c.category||
+        Math.round(Number(record.price)*100)!==baseCents)
+        throw Error("Existing distinct replacement listing differs; no change allowed.");
+      return reply({slot,title:c.title,sellerTitle,
+        status:"ALREADY_OWNER_APPROVED_DRAFT_NOT_FOR_SALE",
+        existingListingPreserved:{title:c.title,
+          status:exact.status,price:exact.price,category:exact.category},
+        manufacturingCents:c.expectedManufacturingCents,
+        shippingCents:shipping,proposedRetailCents:retail,
+        modeledContributionCents:contribution,oldListingUnchanged:true,
+        noCheckout:true,noPrintifyOrders:true,noPayments:true,noManufacturing:true});
+    }
   }
   const {data:inserted,error:insertError}=await db.from("products")
-   .insert({seller_id:mouse.seller_id,title:c.title,category:c.category,
-     price:baseCents/100,status:"draft"}).select("id,status").maybeSingle();
-  if(insertError||inserted?.status!=="draft")
-    throw Error("The seller would not accept a hidden draft; no sale approved.");
-  return reply({slot,title:c.title,status:"OWNER_APPROVED_DRAFT_CHECKOUT_BLOCKED",
+   .insert({seller_id:mouse.seller_id,title:sellerTitle,
+     category:c.category,price:baseCents/100,status:"draft"})
+   .select("id,status,title").maybeSingle();
+  if(insertError||inserted?.status!=="draft"||
+     inserted.title!==sellerTitle)
+    throw Error("The seller would not accept a distinct hidden draft; no sale approved.");
+  return reply({slot,title:c.title,sellerTitle,
+   status:needsDistinct?
+     "OWNER_APPROVED_DISTINCT_DRAFT_OLD_LISTING_PRESERVED":
+     "OWNER_APPROVED_DRAFT_CHECKOUT_BLOCKED",
+   existingListingPreserved:needsDistinct?{title:c.title,
+     status:exact.status,price:exact.price,category:exact.category}:null,
    manufacturingCents:c.expectedManufacturingCents,shippingCents:shipping,
    proposedRetailCents:retail,modeledContributionCents:contribution,
+   oldListingUnchanged:true,
    noCheckout:true,noPrintifyOrders:true,noPayments:true,noManufacturing:true,
-   note:"This is a NOVÉA seller draft, NOT a public or Printify published product. Editor images, selectable sizes/colors, refunds, fulfillment and checkout still require separate verification."});
+   note:"A new NOVÉA draft, never public or Printify-published. Existing product listings, customer checkout and original neck-print records were NOT changed. Photos, sizes/colors, editor and fulfillment still need approval."});
  }catch(e){
   return reply({slot,title:c.title,status:"HOLD_NO_DRAFT_REGISTRATION",
    reason:e instanceof Error?e.message.slice(0,230):
