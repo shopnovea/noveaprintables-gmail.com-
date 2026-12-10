@@ -66,8 +66,15 @@ export const NEW_EIGHT_PRICE_REVIEW_TITLES = [
   "Tablet Folio Case"
 ] as const;
 const newEightTitles = new Set<string>(NEW_EIGHT_PRICE_REVIEW_TITLES);
+const fixedApronSuppliers:Record<string,{providerId:number;variantId:number}>={
+ "Kitchen Apron":{providerId:80,variantId:397068},
+ "Full-Length Apron":{providerId:217,variantId:250676},
+ "Waist Apron with Pockets":{providerId:217,variantId:316169},
+};
 const newEight:Pending[]=EXTRA_OWNER_PREVIEWS.filter(p=>newEightTitles.has(p.title))
- .map(p=>({title:p.title,category:p.category,blueprintId:p.blueprintId,brand:p.brand}));
+ .map(p=>({title:p.title,category:p.category,blueprintId:p.blueprintId,brand:p.brand,
+   preferredProviderId:fixedApronSuppliers[p.title]?.providerId,
+   preferredVariantId:fixedApronSuppliers[p.title]?.variantId}));
 if(newEight.length!==NEW_EIGHT_PRICE_REVIEW_TITLES.length)
  throw new Error("Selected supplier review records are incomplete.");
 export const PENDING_MERCH_PRICE_REVIEW:ReadonlyArray<Pending>=

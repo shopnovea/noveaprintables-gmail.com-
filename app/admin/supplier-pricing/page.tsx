@@ -26,6 +26,8 @@ type Audit={
 };
 const newEightTitles=new Set<string>(NEW_EIGHT_PRICE_REVIEW_TITLES);
 const newEightIndexes=PENDING_MERCH_PRICE_REVIEW.flatMap((p,i)=>newEightTitles.has(p.title)?[i]:[]);
+const selectedAprons=new Set(["Kitchen Apron","Full-Length Apron","Waist Apron with Pockets"]);
+const apronIndexes=PENDING_MERCH_PRICE_REVIEW.flatMap((p,i)=>selectedAprons.has(p.title)?[i]:[]);
 const price=(cents:number|null|undefined)=>
  cents===null||cents===undefined?"Not verified":
  "$"+(cents/100).toFixed(2);
@@ -237,6 +239,10 @@ export default function PendingMerchPricingReview(){
        onClick={()=>void review(PENDING_MERCH_PRICE_REVIEW
          .slice(0,7).map((_,i)=>i))}>
        Review 7 Priority Clothing Styles
+      </button>
+      <button type="button" disabled={busy||apronIndexes.length!==3} style={{...button,background:"#EADCE5",border:"2px solid #652C46"}}
+       onClick={()=>void review(apronIndexes)}>
+       {busy?"Checking apron suppliers...":"Review All 3 Aprons · 13 Colors — No Purchase"}
       </button>
       <button type="button" disabled={busy||newEightIndexes.length!==NEW_EIGHT_PRICE_REVIEW_TITLES.length} style={button}
        onClick={()=>void review(newEightIndexes)}>

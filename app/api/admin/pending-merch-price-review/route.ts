@@ -188,12 +188,18 @@ async function exactShopCost(inventory:ShopProduct[],token:string,shopId:string,
  return {cost:[...costs][0],unapprovedCostCents:null,
    reason:"Exact cost-bearing shop record and single-sided print placement matched."};
 }
-async function rateForVariant(token:string,base:string,methods:Set<string>,id:number){
+async function rateForVariant(token:string,base:string,methods:Set<string>,id:number,
+ cache?:Map<string,Promise<Rates>>){
  for(const method of ["economy","standard"] as const){
    if(!methods.has(method))continue;
    try{
-     const rates=await printify<Rates>("https://api.printify.com/v2"+base+
-       "/shipping/"+method+".json",token);
+     const url="https://api.printify.com/v2"+base+"/shipping/"+method+".json";
+     let pendingRates=cache?.get(url);
+     if(!pendingRates){
+       pendingRates=printify<Rates>(url,token);
+       cache?.set(url,pendingRates);
+     }
+     const rates=await pendingRates;
      const available=(rates.data??[]).flatMap(row=>{
        const a=row.attributes,s=a?.shippingCost?.firstItem;
        return a?.shippingType===method&&a?.variantId===id&&
@@ -220,8 +226,18 @@ async function supplierReview(item:(typeof PENDING_MERCH_PRICE_REVIEW)[number],
    printify<Methods>("https://api.printify.com/v2"+base+"/shipping.json",token)
  ]);
  const clothing=["Baby & Kids","Clothing"].includes(item.category);
+ // Customer-approved apron colors only: white kitchen; seven full-length;
+ // five waist colors (exclude the out-of-stock white waist apron).
+ // Never sample four and silently miss the remaining apron options.
+ const apronAllowedVariants:Record<string,readonly number[]>={
+   "Kitchen Apron":[397068],
+   "Full-Length Apron":[250676,250677,250678,250679,250680,250681,250682],
+   "Waist Apron with Pockets":[316169,316171,316173,316174,316175],
+ };
+ const allowedApronIds=apronAllowedVariants[item.title];
  const variants=Array.isArray(variantsData)?variantsData:(variantsData.variants??[]);
  const printable=variants.filter(v=>Number.isSafeInteger(v.id)&&v.is_available!==false&&
+   (!allowedApronIds||allowedApronIds.includes(v.id!))&&
    selectedArea(v,clothing)!==null);
  const prioritized=printable.sort((a,b)=>{
    const score=(v:Variant)=>{
@@ -231,14 +247,15 @@ async function supplierReview(item:(typeof PENDING_MERCH_PRICE_REVIEW)[number],
        (/(?:^|\s|\/)s(?:$|\s|\/)/i.test(s)?5:0);
    };
    return score(b)-score(a)||(a.id??0)-(b.id??0);
- }).slice(0,4);
+ }).slice(0,allowedApronIds?.length??4);
  if(!prioritized.length)return {providerId,providerName:provider.title??"Supplier",
    status:"HOLD_NO_PRINTABLE_VARIANT"};
  const methods=new Set((methodsData.data??[]).map(row=>row.attributes?.name).filter(
    (v):v is string=>typeof v==="string"));
+ const shippingCache=new Map<string,Promise<Rates>>();
  const results=[];
  for(const v of prioritized){
-   const shipping=await rateForVariant(token,base,methods,v.id!);
+   const shipping=await rateForVariant(token,base,methods,v.id!,shippingCache);
    if(!shipping)continue;
    const area=selectedArea(v,clothing)!;
    const exact=await exactShopCost(inventory,token,shopId,
