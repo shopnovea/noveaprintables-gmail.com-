@@ -203,4 +203,85 @@ export const EXTRA_OWNER_PREVIEWS:ReadonlyArray<ExtraOwnerPreview>=
       "https://images.printify.com/api/catalog/69737be7c85ea4d8b20a03c2?s=520"
     ]
   }
+,
+  {
+    "category": "Accessories",
+    "title": "Sublimation Socks",
+    "blueprintId": 376,
+    "brand": "Generic brand",
+    "description": "Three sizes of dye-sublimation socks for colorful personalized artwork. U.S. supplier review and exact all-in pricing required before checkout.",
+    "images": [
+      "https://images.printify.com/api/catalog/66d947dc66ff46a28c00e4f5?s=520"
+    ]
+  },
+  {
+    "category": "Accessories",
+    "title": "Classic Dad Cap",
+    "blueprintId": 1447,
+    "brand": "Yupoong 6245CM",
+    "description": "Six-panel cotton dad cap with adjustable strap. DTF printing only for full-color artwork; exclude embroidery from automatic fulfillment. Exact U.S. supplier and retail approval pending.",
+    "images": [
+      "https://images.printify.com/api/catalog/66c4719a26c12b30ed07acc2?s=520"
+    ]
+  },
+  {
+    "category": "Accessories",
+    "title": "Accessory Pouch w T-bottom",
+    "blueprintId": 357,
+    "brand": "Generic brand",
+    "description": "Zip-top accessory pouch with stand-up base and colorful all-over printing. Two sizes, supplier-cost and U.S. shipping confirmation pending.",
+    "images": [
+      "https://images.printify.com/api/catalog/66c5d88f752f380bad0e3423?s=520"
+    ]
+  },
+  {
+    "category": "Accessories",
+    "title": "Custom Pin Buttons",
+    "blueprintId": 430,
+    "brand": "Generic brand",
+    "description": "Customizable glossy metal pin-backed buttons. Choose a size once exact U.S. provider, print area and shipping-inclusive retail are approved.",
+    "images": [
+      "https://images.printify.com/api/catalog/66cc6126821637a4630f6ff3?s=520"
+    ]
+  },
+  {
+    "category": "Accessories",
+    "title": "Cushioned Crew Socks",
+    "blueprintId": 574,
+    "brand": "Generic brand",
+    "description": "One-size, cushioned crew socks with DTG artwork printing; exact U.S. supplier, printing surface and shipping-inclusive retail under review.",
+    "images": [
+      "https://images.printify.com/api/catalog/66d6e7ce4cec23dd2f07e2f3?s=520"
+    ]
+  },
+  {
+    "category": "Accessories",
+    "title": "Poker Playing Cards",
+    "blueprintId": 675,
+    "brand": "Generic brand",
+    "description": "Personalized 52-card poker deck with two jokers and a clear acrylic box; artwork is printed on the backs. Exact supplier costs and U.S. shipping pending.",
+    "images": [
+      "https://images.printify.com/api/catalog/6752e559173d160c0903c16f?s=520"
+    ]
+  },
+  {
+    "category": "Accessories",
+    "title": "Apron (AOP)",
+    "blueprintId": 418,
+    "brand": "Generic brand",
+    "description": "Full-coverage, all-over-print apron for cooking, crafting and gifts. Actual U.S. manufacturing option, artwork fit and final shipping-inclusive retail pending.",
+    "images": [
+      "https://images.printify.com/api/catalog/66cc254014508d07af080d62?s=520"
+    ]
+  },
+  {
+    "category": "Phone Cases & Accessories",
+    "title": "Tablet Folio Case",
+    "blueprintId": 1598,
+    "brand": "Generic brand",
+    "description": "Custom-printed folio-style tablet cover, with several device models. Each exact model and U.S. supplier must be approved before accepting orders.",
+    "images": [
+      "https://images.printify.com/api/catalog/66d841cc51590981bf0baff2?s=520"
+    ]
+  }
 ];
