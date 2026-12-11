@@ -91,6 +91,7 @@ export async function POST(request: Request) {
         body.designApproved !== true || body.approvalVersion !== "1")
       return json({ error: "Select an approved merchandise variant and approve your design." }, 400);
     const variantId = Number(match[1]);
+    if ([38526,179114,261570,38037,87747,87633].includes(variantId)) return json({error:"This garment option has been discontinued."},409);
     if (variantId === 69369) return json({error:"This one-sided ceramic oval has been retired. Please choose a current ornament."},409);
     // Owner HOLD: Gildan 8800B youth polo variant has no verified one-chest-only shop cost.
     // No Stripe session, payment or manufacturing for this exact supplier variant.
