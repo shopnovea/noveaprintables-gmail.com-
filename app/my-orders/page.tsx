@@ -90,7 +90,6 @@ export default function MyOrders() {
   const [zipSession, setZipSession] = useState("");
   const [zipProgress, setZipProgress] = useState("");
   const [zipError, setZipError] = useState("");
-  const [zipErrorSession, setZipErrorSession] = useState("");
   const [loading, setLoading] = useState(true);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [error, setError] = useState("");
@@ -202,63 +201,73 @@ export default function MyOrders() {
     return () => { active = false; };
   }, [user, refreshAttempt]);
 
-  async function downloadAllDigital(order: DigitalOrder) {
-    if (zipSession) return;
-    setZipSession(order.session_id);
-    setZipProgress("Verifying your download...");
+  async function downloadAllDigital() {
+    if (zipSession || digitalOrders.length === 0) return;
+    setZipSession("all");
+    setZipProgress("Verifying your digital purchases...");
     setZipError("");
-    setZipErrorSession("");
     try {
-      // Every file is individually authorized by the existing paid-Stripe-session
-      // /api/download endpoint. No public PDF files or new purchase required.
-      const response = await fetch(
-        `/api/download?session_id=${encodeURIComponent(order.session_id)}&all=1`,
-        { cache: "no-store" }
-      );
-      if (!response.ok) throw new Error("Download authorization failed");
-      const data = await response.json();
-      if (!Array.isArray(data.files) || data.files.length !== order.page_count ||
-          ![2,5,10,20].includes(data.files.length)) {
-        throw new Error("Incomplete purchased bundle");
-      }
+      // Each purchase is checked by the existing paid-session download endpoint.
+      // Keep every purchase in its own ZIP folder to avoid duplicate PDF filenames.
       const files: { name: string; bytes: Uint8Array }[] = [];
-      const seen = new Set<string>();
-      let totalBytes = 0;
-      for (const file of data.files) {
-        if (!file || typeof file.name !== "string" ||
-            !/^[a-z0-9_-]+\.pdf$/.test(file.name) || seen.has(file.name) ||
-            typeof file.url !== "string" || new URL(file.url).protocol !== "https:") {
-          throw new Error("Invalid download details");
-        }
-        setZipProgress(`Preparing page ${files.length + 1} of ${order.page_count}...`);
-        const pdf = await fetch(file.url, {
-          credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer",
-        });
-        if (!pdf.ok) throw new Error("PDF download failed");
-        const bytes = new Uint8Array(await pdf.arrayBuffer());
-        if (new TextDecoder().decode(bytes.subarray(0,5)) !== "%PDF-") {
-          throw new Error("Invalid PDF file");
-        }
-        totalBytes += bytes.length;
-        if (totalBytes > 250 * 1024 * 1024) throw new Error("Download exceeds size limit");
-        seen.add(file.name);
-        files.push({ name: file.name, bytes });
+      const expected = digitalOrders.reduce((sum, order) => sum + order.page_count, 0);
+      if (expected < 1 || expected > 500) {
+        throw new Error("Too many PDFs for a single download");
       }
+      let totalBytes = 0;
+      for (const [index, order] of digitalOrders.entries()) {
+        setZipProgress(`Verifying purchase ${index + 1} of ${digitalOrders.length}...`);
+        const response = await fetch(
+          `/api/download?session_id=${encodeURIComponent(order.session_id)}&all=1`,
+          { cache: "no-store" }
+        );
+        if (!response.ok) throw new Error("Purchase verification failed");
+        const data = await response.json();
+        if (!Array.isArray(data.files) || data.files.length !== order.page_count ||
+            ![2, 5, 10, 20].includes(data.files.length)) {
+          throw new Error("Incomplete purchase details");
+        }
+        const folder = `${String(index + 1).padStart(2, "0")}-${order.title
+          .toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 56) || "printables"}`;
+        const seen = new Set<string>();
+        for (const file of data.files) {
+          if (!file || typeof file.name !== "string" ||
+              !/^[a-z0-9_-]+\\.pdf$/.test(file.name) || seen.has(file.name) ||
+              typeof file.url !== "string") {
+            throw new Error("Invalid PDF listing");
+          }
+          const pdfUrl = new URL(file.url, window.location.origin);
+          if (pdfUrl.protocol !== "https:") throw new Error("Invalid PDF URL");
+          setZipProgress(`Preparing PDF ${files.length + 1} of ${expected}...`);
+          const pdf = await fetch(pdfUrl.href, {
+            credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer",
+          });
+          if (!pdf.ok) throw new Error("PDF download failed");
+          const bytes = new Uint8Array(await pdf.arrayBuffer());
+          if (new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") {
+            throw new Error("Invalid PDF file");
+          }
+          totalBytes += bytes.length;
+          if (totalBytes > 250 * 1024 * 1024) throw new Error("Download exceeds size limit");
+          seen.add(file.name);
+          files.push({ name: `${folder}/${file.name}`, bytes });
+        }
+      }
+      if (files.length !== expected) throw new Error("Incomplete downloads");
       setZipProgress("Creating your ZIP file...");
       const blobUrl = URL.createObjectURL(makePrintableZip(files));
       const link = document.createElement("a");
       link.href = blobUrl;
-      link.download = "NOVEA-Purchased-Printables.zip";
+      link.download = "NOVEA-All-Purchased-Printables.zip";
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-      setZipProgress("Your ZIP download has started.");
+      setZipProgress("Your ZIP download has started. Check your Downloads folder.");
     } catch (error) {
       console.error("Digital ZIP download failed:", error instanceof Error ? error.message : "Unknown error");
       setZipProgress("");
-      setZipError("We couldn't prepare your ZIP. Open Download Again to download individually or try the ZIP there.");
-      setZipErrorSession(order.session_id);
+      setZipError("We couldn't prepare all your PDFs as one ZIP. You can still use the individual download links below.");
     } finally {
       setZipSession("");
     }
@@ -473,6 +482,20 @@ export default function MyOrders() {
             }}>
               <h2 id="digital-downloads-heading" style={{margin:"0 0 8px",color:"#652C46"}}>Digital Downloads</h2>
               <p style={{margin:"0 0 18px",lineHeight:1.6}}>Purchased coloring pages, activities and cursive worksheets. Download them again any time without paying again.</p>
+              {!digitalLoading && !digitalError && digitalOrders.length > 0 && (
+                <div style={{margin:"12px 0 24px"}}>
+                  <button type="button" className="primary"
+                    disabled={Boolean(zipSession)}
+                    onClick={downloadAllDigital}>
+                    {zipSession ? "Preparing ZIP..." : "Download All"}
+                  </button>
+                  <p style={{fontSize:14,margin:"10px 0 0"}}>
+                    Save all your purchased printables in one ZIP, organized by purchase.
+                  </p>
+                  {zipProgress && <p role="status" style={{fontSize:14,marginTop:10}}>{zipProgress}</p>}
+                  {zipError && <p role="alert" style={{fontSize:14,marginTop:10}}>{zipError}</p>}
+                </div>
+              )}
               {digitalLoading ? (
                 <p role="status">Loading your printable purchases...</p>
               ) : digitalError ? (
@@ -497,26 +520,12 @@ export default function MyOrders() {
                       <p style={{margin:"0 0 16px",fontWeight:600}}>
                         {order.amount_paid===0?"Completed with promo code":money(order.amount_paid/100)}
                       </p>
-                      <div style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"}}>
-                        <button type="button" className="primary"
-                          disabled={Boolean(zipSession)}
-                          onClick={() => downloadAllDigital(order)}
-                          aria-label={`Download all ${order.page_count} purchased ${order.title} PDFs as a ZIP`}>
-                          {zipSession===order.session_id?"Preparing ZIP...":"Download All"}
-                        </button>
-                        <Link
-                          href={`/success?session_id=${encodeURIComponent(order.session_id)}#individual-downloads`}
-                          style={{color:"#652C46",textDecoration:"underline",fontWeight:600,fontSize:14}}
-                        >
-                          Download individual PDFs
-                        </Link>
-                      </div>
-                      {zipSession===order.session_id && zipProgress && (
-                        <p role="status" style={{fontSize:13,marginTop:12}}>{zipProgress}</p>
-                      )}
-                      {!zipSession && zipError && zipErrorSession===order.session_id && (
-                        <p role="alert" style={{fontSize:13,marginTop:12}}>{zipError}</p>
-                      )}
+                      <Link
+                        href={`/success?session_id=${encodeURIComponent(order.session_id)}#individual-downloads`}
+                        style={{color:"#652C46",textDecoration:"underline",fontWeight:600,fontSize:14}}
+                      >
+                        Download individual PDFs
+                      </Link>
                     </article>
                   ))}
                 </div>
