@@ -160,7 +160,7 @@ export default function FreePrintablesPage() {
           <a href="/">HOME</a>
           <a href="/coloring-pages">COLORING PAGES</a>
           <a href="/activity-center">ACTIVITY CENTER</a>
-          <a href="/calendars">CALENDARS</a>
+          <a href="/calendars">CALENDAR</a>
           <a href="/free-printables" aria-current="page">FREE PRINTABLES</a>
           <a href="/pricing">PRICING</a>
         </nav>
@@ -257,37 +257,6 @@ export default function FreePrintablesPage() {
           </section>
         ))}
       </div>
-
-      <section className="free-more">
-        <h2>Ready for more creativity?</h2>
-        <p>
-          Discover our coloring pages, activities and
-          beautiful calendar collections.
-        </p>
-
-        <div className="free-more-links">
-          <a
-            href="/coloring-pages"
-            style={{ backgroundColor: "#DDECE3" }}
-          >
-            Coloring Pages 
-          </a>
-
-          <a
-            href="/activity-center"
-            style={{ backgroundColor: "#E7DDEB" }}
-          >
-            Activity Center 
-          </a>
-
-          <a
-            href="/calendars"
-            style={{ backgroundColor: "#EADBC8" }}
-          >
-            Calendars 
-          </a>
-        </div>
-      </section>
 
       <section className="free-love">
         <h2>♡ Made with Love</h2>
