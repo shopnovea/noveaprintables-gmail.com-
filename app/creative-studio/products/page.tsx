@@ -1923,7 +1923,14 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   },[babyStyle?.style,p.title]);
   // All already-approved options are selectable. The previous three-option
   // cap hid real supplier sizes and device variations without justification.
-  const baseChoices=[...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS,YOUTH_COMPETITOR_CATALOG,LONG_SLEEVE_REPLACEMENT_CATALOG,...BUDGET_GARMENT_CATALOG]
+  // Candle and paper-goods prices were owner-approved, but this selector
+  // accidentally omitted their exact SKU list. That made genuinely approved
+  // styles display "Price pending verification" with no checkout option.
+  // Only registered, owner-priced variants may advance to live availability.
+  const simpleApprovedChoices=SIMPLE_PROFIT_MAKERS.filter(v=>
+    v.category==="Candles"||
+    ["Hardcover Journal","Spiral Notebook","Gloss Poster"].includes(v.title));
+  const baseChoices=[...simpleApprovedChoices,...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS,YOUTH_COMPETITOR_CATALOG,LONG_SLEEVE_REPLACEMENT_CATALOG,...BUDGET_GARMENT_CATALOG]
     .filter(v=>v.title===p.title);
   const choices=[...baseChoices,...babyOptions.filter(v=>
     !baseChoices.some(x=>x.variantId===v.variantId)).map(v=>({...v,title:p.title}))];
