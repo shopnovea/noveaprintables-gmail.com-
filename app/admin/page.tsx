@@ -3,6 +3,7 @@
 
 import { useState, useEffect } from "react";
 import { supabase } from "../../lib/supabase";
+import {STUDIO_OWNER_OPTOUT_KEY} from "../../lib/studio-activity";
 import { OWNER_SELECTED_SCREENSHOT_PRODUCTS } from "../../lib/owner-selected-screenshot-products";
 import {BABY_KIDS_SALE_OPTIONS} from "../../lib/baby-kids-sale-options";
 
@@ -113,6 +114,9 @@ async function authorizedRequest(path: string) {
     throw new Error(result.error || "Request failed.");
   }
 
+  // Only after a successful owner-authorized API request: exclude this
+  // browser from anonymous Creative Studio activity counters on future visits.
+  try { window.localStorage.setItem(STUDIO_OWNER_OPTOUT_KEY, "1"); } catch {}
   return result;
 }
 

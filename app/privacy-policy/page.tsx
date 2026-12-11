@@ -16,6 +16,7 @@ export default function PrivacyPolicy() {
 
         <h2 style={heading}>Website Analytics</h2>
         <p>We use Vercel Web Analytics to understand how visitors use our website and improve their shopping experience. Analytics may include page views, visitor counts, general geographic location, referring websites, browser types and device types.</p>
+        <p>We may also count anonymous Creative Studio actions, such as starting coloring, creating a design, downloading artwork, saving a design or choosing to use artwork on a product. These event counts do not send the artwork itself, filenames, design titles, account identifiers or email addresses.</p>
         <p>Vercel Web Analytics is designed to measure website usage without relying on traditional tracking cookies. Technical information may be processed to produce visitor statistics. Our analytics setup does not intentionally collect your name, email address or payment details.</p>
         <p>We configure our analytics to exclude sensitive purchase confirmation pages and remove URL query parameters from analytics events as a privacy precaution. Analytics information helps us understand which areas of our website are popular and improve our printable collections.</p>
         <p>You may use your browser's privacy settings or content-blocking tools to limit analytics collection. For more information, please review the <a href="https://vercel.com/legal/privacy-policy" target="_blank" rel="noopener noreferrer" style={{ color: '#652C46' }}>Vercel Privacy Policy</a>.</p>

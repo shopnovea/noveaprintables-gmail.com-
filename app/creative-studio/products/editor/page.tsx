@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import Link from "next/link";
+import {trackStudioActivity} from "../../../../lib/studio-activity";
 import ChristmasDeliveryNotice from "../ChristmasDeliveryNotice";
 import { supplierPhotoForOption } from "../supplierPhoto";
 import SupplierPhotoDisplay from "../SupplierPhotoDisplay";
@@ -1280,6 +1281,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
       if (error || !data) throw new Error("Unable to save design. Please try again.");
       if (accountRef.current !== owner) return;
       setSavedId(data.id); setDesignTitle(title); setDesignRefresh(n => n + 1);
+      trackStudioActivity("design-saved");
       setMessage("Product design saved. Your original artwork is unchanged.");
     } catch (err) {
       if (accountRef.current === owner) setError(err instanceof Error ? err.message : "Unable to save design.");
@@ -1894,6 +1896,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
 
       document.body.appendChild(link);
       link.click();
+      trackStudioActivity("artwork-downloaded");
       link.remove();
 
       window.setTimeout(() => {
