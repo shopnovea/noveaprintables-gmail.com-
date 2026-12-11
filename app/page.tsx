@@ -27,7 +27,7 @@ const homeSections = [
       {label: "Free Printables", href: "/free-printables"},
       {label: "Coloring Printables", href: "/coloring-pages"},
       {label: "Activity Center", href: "/activity-center"},
-      {label: "Calendars", href: "/calendars"},
+      {label: "Calendar", href: "/calendars"},
     ],
   },
 ];
@@ -114,7 +114,7 @@ export default function Home() {
         <nav aria-label="Main navigation">
           {[
             {href:"/activity-center",label:"ACTIVITY CENTER",tone:"sage"},
-            {href:"/calendars",label:"CALENDARS",tone:"peach"},
+            {href:"/calendars",label:"CALENDAR",tone:"peach"},
             {href:"/coloring-pages",label:"COLORING PAGES",tone:"blue"},
             {href:"/creative-studio",label:"CREATIVE STUDIO",tone:"mauve"},
             {href:"/pricing",label:"PRICING",tone:"linen"},
