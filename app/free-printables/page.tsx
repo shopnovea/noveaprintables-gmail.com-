@@ -117,7 +117,7 @@ const sections = [
       {name:"Christmas Cursive: Festive Writing",slug:"christmas-cursive-12-writing",age:"Ages 12+"},
     ].sort((a,b)=>a.name.localeCompare(b.name)).map(({name,slug,age})=>({
       name,slug,age,
-      preview: `/api/learning-sheet?id=${slug}&format=svg`,
+      preview: `/api/learning-sheet?id=${slug}&format=svg&preview=traditional-school-cursive-v3`,
       pdf: `/api/learning-sheet?id=${slug}&format=pdf`,
     })),
   },
