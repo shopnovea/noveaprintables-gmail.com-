@@ -6,6 +6,46 @@ import Link from "next/link";
 import { supabase } from "../../lib/supabase";
 import type { User } from "@supabase/supabase-js";
 
+// Same uncompressed, CRC-checked ZIP format as the printable checkout success page.
+// PDF files are already compressed, so the archive only needs to package them.
+function makePrintableZip(files: { name: string; bytes: Uint8Array }[]) {
+  const parts: BlobPart[] = [];
+  const central: BlobPart[] = [];
+  let offset = 0, centralSize = 0;
+  const table = Array.from({ length: 256 }, (_, n) => {
+    for (let k = 0; k < 8; k++) n = (n >>> 1) ^ ((n & 1) ? 0xedb88320 : 0);
+    return n >>> 0;
+  });
+  for (const file of files) {
+    const name = new TextEncoder().encode(file.name);
+    const bytes = file.bytes;
+    let crc = 0xffffffff;
+    for (const byte of bytes) crc = (crc >>> 8) ^ table[(crc ^ byte) & 255];
+    crc = (crc ^ 0xffffffff) >>> 0;
+    const local = new Uint8Array(30 + name.length);
+    const l = new DataView(local.buffer);
+    l.setUint32(0, 0x04034b50, true); l.setUint16(4, 20, true);
+    l.setUint16(6, 0x800, true); l.setUint16(12, 33, true);
+    l.setUint32(14, crc, true); l.setUint16(18, bytes.length, true); l.setUint32(22, bytes.length, true);
+    l.setUint16(26, name.length, true); local.set(name, 30);
+    const entry = new Uint8Array(46 + name.length);
+    const e = new DataView(entry.buffer);
+    e.setUint32(0, 0x02014b50, true); e.setUint16(4, 20, true);
+    e.setUint16(6, 20, true); e.setUint16(8, 0x800, true);
+    e.setUint32(16, crc, true); e.setUint32(20, bytes.length, true); e.setUint32(24, bytes.length, true);
+    e.setUint16(28, name.length, true); e.setUint32(42, offset, true); entry.set(name, 46);
+    parts.push(local.buffer, new Uint8Array(bytes).buffer);
+    central.push(entry.buffer);
+    offset += local.length + bytes.length;
+    centralSize += entry.length;
+  }
+  const end = new Uint8Array(22);
+  const e = new DataView(end.buffer);
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, centralSize, true); e.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end.buffer], { type: "application/zip" });
+}
+
 type DigitalOrder = {
   session_id: string;
   created_at: string;
@@ -47,6 +87,9 @@ export default function MyOrders() {
   const [digitalLoading, setDigitalLoading] = useState(true);
   const [digitalError, setDigitalError] = useState("");
   const [digitalIncomplete, setDigitalIncomplete] = useState(false);
+  const [zipSession, setZipSession] = useState("");
+  const [zipProgress, setZipProgress] = useState("");
+  const [zipError, setZipError] = useState("");
   const [loading, setLoading] = useState(true);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [error, setError] = useState("");
@@ -157,6 +200,66 @@ export default function MyOrders() {
     loadDigitalOrders();
     return () => { active = false; };
   }, [user, refreshAttempt]);
+
+  async function downloadAllDigital(order: DigitalOrder) {
+    if (zipSession) return;
+    setZipSession(order.session_id);
+    setZipProgress("Verifying your download...");
+    setZipError("");
+    try {
+      // Every file is individually authorized by the existing paid-Stripe-session
+      // /api/download endpoint. No public PDF files or new purchase required.
+      const response = await fetch(
+        `/api/download?session_id=${encodeURIComponent(order.session_id)}&all=1`,
+        { cache: "no-store" }
+      );
+      if (!response.ok) throw new Error("Download authorization failed");
+      const data = await response.json();
+      if (!Array.isArray(data.files) || data.files.length !== order.page_count ||
+          ![2,5,10,20].includes(data.files.length)) {
+        throw new Error("Incomplete purchased bundle");
+      }
+      const files: { name: string; bytes: Uint8Array }[] = [];
+      const seen = new Set<string>();
+      let totalBytes = 0;
+      for (const file of data.files) {
+        if (!file || typeof file.name !== "string" ||
+            !/^[a-z0-9_-]+\\.pdf$/.test(file.name) || seen.has(file.name) ||
+            typeof file.url !== "string" || new URL(file.url).protocol !== "https:") {
+          throw new Error("Invalid download details");
+        }
+        setZipProgress(`Preparing page ${files.length + 1} of ${order.page_count}...`);
+        const pdf = await fetch(file.url, {
+          credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer",
+        });
+        if (!pdf.ok) throw new Error("PDF download failed");
+        const bytes = new Uint8Array(await pdf.arrayBuffer());
+        if (new TextDecoder().decode(bytes.subarray(0,5)) !== "%PDF-") {
+          throw new Error("Invalid PDF file");
+        }
+        totalBytes += bytes.length;
+        if (totalBytes > 250 * 1024 * 1024) throw new Error("Download exceeds size limit");
+        seen.add(file.name);
+        files.push({ name: file.name, bytes });
+      }
+      setZipProgress("Creating your ZIP file...");
+      const blobUrl = URL.createObjectURL(makePrintableZip(files));
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = "NOVEA-Purchased-Printables.zip";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+      setZipProgress("Your ZIP download has started.");
+    } catch (error) {
+      console.error("Digital ZIP download failed:", error instanceof Error ? error.message : "Unknown error");
+      setZipProgress("");
+      setZipError("We couldn't prepare your ZIP. Open Download Again to download individually or try the ZIP there.");
+    } finally {
+      setZipSession("");
+    }
+  }
 
   const checkoutOrderRecorded = checkoutSessionId.length > 0 &&
     orders.some(order => order.stripe_session_id === checkoutSessionId);
@@ -391,9 +494,23 @@ export default function MyOrders() {
                       <p style={{margin:"0 0 16px",fontWeight:600}}>
                         {order.amount_paid===0?"Completed with promo code":money(order.amount_paid/100)}
                       </p>
-                      <Link className="primary" href={`/success?session_id=${encodeURIComponent(order.session_id)}`}>
-                        Download Again
-                      </Link>
+                      <div style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"}}>
+                        <button type="button" className="primary"
+                          disabled={Boolean(zipSession)}
+                          onClick={() => downloadAllDigital(order)}
+                          aria-label={`Download all ${order.page_count} purchased ${order.title} PDFs as a ZIP`}>
+                          {zipSession===order.session_id?"Preparing ZIP...":"Download All (ZIP)"}
+                        </button>
+                        <Link className="secondary" href={`/success?session_id=${encodeURIComponent(order.session_id)}`}>
+                          Download Again
+                        </Link>
+                      </div>
+                      {zipSession===order.session_id && zipProgress && (
+                        <p role="status" style={{fontSize:13,marginTop:12}}>{zipProgress}</p>
+                      )}
+                      {!zipSession && zipError && (
+                        <p role="alert" style={{fontSize:13,marginTop:12}}>{zipError}</p>
+                      )}
                     </article>
                   ))}
                 </div>
