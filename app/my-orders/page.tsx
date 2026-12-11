@@ -502,10 +502,13 @@ export default function MyOrders() {
                           disabled={Boolean(zipSession)}
                           onClick={() => downloadAllDigital(order)}
                           aria-label={`Download all ${order.page_count} purchased ${order.title} PDFs as a ZIP`}>
-                          {zipSession===order.session_id?"Preparing ZIP...":"Download All (ZIP)"}
+                          {zipSession===order.session_id?"Preparing ZIP...":"Download All"}
                         </button>
-                        <Link className="secondary" href={`/success?session_id=${encodeURIComponent(order.session_id)}`}>
-                          Download Again
+                        <Link
+                          href={`/success?session_id=${encodeURIComponent(order.session_id)}#individual-downloads`}
+                          style={{color:"#652C46",textDecoration:"underline",fontWeight:600,fontSize:14}}
+                        >
+                          Download individual PDFs
                         </Link>
                       </div>
                       {zipSession===order.session_id && zipProgress && (
