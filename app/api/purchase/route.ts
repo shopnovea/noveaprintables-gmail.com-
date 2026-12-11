@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
+import { paidCursiveSheets } from "../../../lib/paid-cursive";
 
 export const runtime = "nodejs";
 
@@ -122,7 +123,7 @@ const woodlandIds = [
   "woodland_20_butterfly",
 ];
 
-const activityCollections = ["brain_games", "creative_activities", "little_learners", "puzzles_and_mazes", "seasonal_fun", "word_fun"];
+const activityCollections = ["brain_games", "creative_activities", "little_learners", "puzzles_and_mazes", "seasonal_fun", "word_fun", "cursive_writing"];
 const activityIds = activityCollections.flatMap(collection =>
   Array.from({ length: 20 }, (_, index) =>
     `activity_${collection}_${String(index + 1).padStart(2, "0")}`
@@ -255,6 +256,7 @@ const pictureNames: Record<string, string> = {
 };
 const activityLabels: Record<string, string> = {
   brain_games: "Brain Games",
+  cursive_writing: "Cursive Writing Practice",
   creative_activities: "Creative Activities",
   little_learners: "Little Learners",
   puzzles_and_mazes: "Puzzles & Mazes",
@@ -263,7 +265,7 @@ const activityLabels: Record<string, string> = {
 };
 for (const id of activityIds) {
   const key = activityCollectionById.get(id)!.slice("activity_".length);
-  pictureNames[id] = `${activityLabels[key]} — ${id.slice(-2)}`;
+  pictureNames[id] = paidCursiveSheets.find(sheet => sheet.id === id)?.name ?? `${activityLabels[key]} — ${id.slice(-2)}`;
 }
 const bundlePrices: Record<string, number> = { "2": 149, "5": 299, "10": 499, "20": 799 };
 function hasPicture(id: string) {

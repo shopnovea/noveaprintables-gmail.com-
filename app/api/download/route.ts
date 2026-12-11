@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
+import { paidCursiveIds } from "../../../lib/paid-cursive";
+import { createPaidCursive } from "../learning-sheet/traditional-cursive";
 
 export const runtime = "nodejs";
 
@@ -154,7 +156,8 @@ const newPictureIds = new Set([
   ...woodlandIds,
 ]);
 
-const activityCollections = ["brain_games", "creative_activities", "little_learners", "puzzles_and_mazes", "seasonal_fun", "word_fun"];
+const activityCollections = ["brain_games", "creative_activities", "little_learners", "puzzles_and_mazes", "seasonal_fun", "word_fun", "cursive_writing"];
+const paidCursiveIdSet = new Set<string>(paidCursiveIds);
 const activityIds = activityCollections.flatMap(collection =>
   Array.from({ length: 20 }, (_, index) =>
     `activity_${collection}_${String(index + 1).padStart(2, "0")}`
@@ -432,8 +435,10 @@ export async function GET(request: NextRequest) {
     if (downloadAll) {
       const files = await Promise.all(
         selectedPictures.map(async id => ({
-          name: printableFiles[id].split("/").pop()!,
-          url: await signFile(printableFiles[id], 600),
+          name: paidCursiveIdSet.has(id) ? `${id}.pdf` : printableFiles[id].split("/").pop()!,
+          url: paidCursiveIdSet.has(id)
+            ? `https://noveaodelis.com/api/download?session_id=${encodeURIComponent(sessionId)}&picture=${encodeURIComponent(id)}`
+            : await signFile(printableFiles[id], 600),
         }))
       );
 
@@ -453,6 +458,19 @@ export async function GET(request: NextRequest) {
         { error: "Invalid printable" },
         { status: 400 }
       );
+    }
+
+    if (paidCursiveIdSet.has(pictureId)) {
+      const result = await createPaidCursive(pictureId, "pdf");
+      return new NextResponse(new Uint8Array(result.body), {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `attachment; filename="novea-${pictureId}.pdf"`,
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "no-referrer",
+        },
+      });
     }
 
     const downloadUrl = await signFile(

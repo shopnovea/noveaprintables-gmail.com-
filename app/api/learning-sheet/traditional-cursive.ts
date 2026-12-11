@@ -3,6 +3,7 @@ import path from "node:path";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import { christmasCursiveSheets } from "./christmas-cursive";
+import { paidCursiveSheets } from "../../../lib/paid-cursive";
 
 /**
  * All handwriting models use Playwrite US Trad, a traditional American
@@ -27,9 +28,9 @@ export const traditionalCursiveIds:string[]=[
 
 const escapeXml=(value:string)=>value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 
-export async function createTraditionalCursive(id:string,format:"pdf"|"svg"){
- const wordSheet=christmasCursiveSheets.find(item=>item.id===id);
- const letterSheet=warmups.find(item=>item.id===id);
+export async function createTraditionalCursive(id:string,format:"pdf"|"svg",access:"free"|"paid"="free"){
+ const wordSheet=access==="paid"?paidCursiveSheets.find(item=>item.id===id):christmasCursiveSheets.find(item=>item.id===id);
+ const letterSheet=access==="paid"?undefined:warmups.find(item=>item.id===id);
  if(!wordSheet&&!letterSheet)throw new Error("Unknown handwriting worksheet");
  const isWords=Boolean(wordSheet);
  const title=wordSheet?.name??letterSheet?.name??"Cursive Practice";
@@ -91,9 +92,9 @@ export async function createTraditionalCursive(id:string,format:"pdf"|"svg"){
    line(57,baseline,554,baseline,.60,1);
    line(57,baseline+16,554,baseline+16,.86,.7);
  };
- text(49,51,"NOVEA ODELIS  |  FREE CURSIVE PRACTICE",11,true,.2);
+ text(49,51,access==="paid"?"NOVEA ODELIS  |  CURSIVE WRITING PRACTICE":"NOVEA ODELIS  |  FREE CURSIVE PRACTICE",11,true,.2);
  text(49,87,title,22,true,.21);
- text(49,108,wordSheet?wordSheet.age.replace("–","-")+"  |  Christmas Word Practice":"Traditional American School Cursive",11,false,.35);
+ text(49,108,wordSheet?wordSheet.age.replace("–","-")+(access==="paid"?"  |  Cursive Writing Practice":"  |  Christmas Word Practice"):"Traditional American School Cursive",11,false,.35);
  text(49,130,"Trace the genuine cursive lettering, then write it yourself on the next lines.",11,false,.3);
  text(49,155,"Name: _____________________________   Date: _____________",11,false,.4);
  line(49,169,561,169,.7,1);
@@ -111,11 +112,17 @@ export async function createTraditionalCursive(id:string,format:"pdf"|"svg"){
    }
  });
  line(49,740,561,740,.82,.7);
- text(50,758,"Free US Letter printable  |  NOVÉA ODELIS  |  Personal use only",9,false,.47);
+ text(50,758,access==="paid"?"US Letter printable  |  NOVEA ODELIS  |  Personal use only":"Free US Letter printable  |  NOVÉA ODELIS  |  Personal use only",9,false,.47);
  if(format==="pdf")return{body:Buffer.from(await pdf.save()),mime:"application/pdf"};
  // Self-contained vector paths make the preview reliable without web fonts.
  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="612" height="792" viewBox="0 0 612 792">'+
   '<rect x="0" y="0" width="612" height="792" fill="#fff"/>'+
-  lines.join("")+'</svg>';
+  lines.join("")+(access==="paid"?'<text x="306" y="400" transform="rotate(-27 306 400)" fill="#70435C" opacity="0.18" font-family="Arial,sans-serif" font-size="40" font-weight="700" text-anchor="middle">NOVEA PREVIEW</text>':"")+'</svg>';
  return{body:svg,mime:"image/svg+xml; charset=utf-8"};
+}
+
+/** Paid PDF is only used after /api/download verifies Stripe payment. */
+export async function createPaidCursive(id:string,format:"pdf"|"svg"){
+ if(!paidCursiveSheets.some(sheet=>sheet.id===id))throw new Error("Unknown paid cursive worksheet");
+ return createTraditionalCursive(id,format,"paid");
 }

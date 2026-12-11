@@ -123,6 +123,7 @@ const woodlandIds = [
 ];
 const activityLabels: Record<string, string> = {
   activity_brain_games: "Brain Games",
+  activity_cursive_writing: "Cursive Writing Practice",
   activity_creative_activities: "Creative Activities",
   activity_little_learners: "Little Learners",
   activity_puzzles_and_mazes: "Puzzles & Mazes",

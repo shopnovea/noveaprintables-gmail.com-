@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { paidCursiveSheets } from "../../lib/paid-cursive";
 
 const pictures = [
   { id: "turtle", name: "Sea Turtle", image: "/ocean-friends-turtle-preview.png" },
@@ -383,26 +384,38 @@ const activityCards = [
     "emoji": "🍂"
   },
   {
+    "id": "activity_cursive_writing",
+    "label": "Cursive Writing Practice",
+    "color": "#EEDDE8",
+    "emoji": "✍️"
+  },
+  {
     "id": "activity_brain_games",
     "label": "Brain Games",
     "color": "#EADCC7",
     "emoji": "💡"
   }
 ];
-const activityPictures = activityCards.flatMap(card => Array.from({ length: 20 }, (_, i) => {
-  const number = String(i + 1).padStart(2, "0");
-  const id = `${card.id}_${number}`;
-  return { id, name: `${card.label} — ${number}`, image: `/activities/${id}_preview.jpg` };
-}));
+const activityPictures = activityCards.flatMap(card =>
+  card.id === "activity_cursive_writing"
+    ? paidCursiveSheets.map(sheet => ({
+        id: sheet.id, name: sheet.name, age: sheet.age,
+        image: `/api/paid-cursive-preview?id=${sheet.id}`,
+      }))
+    : Array.from({ length: 20 }, (_, i) => {
+        const number = String(i + 1).padStart(2, "0");
+        const id = `${card.id}_${number}`;
+        return { id, name: `${card.label} — ${number}`, age: "", image: `/activities/${id}_preview.jpg` };
+      })
+);
 
 const basketPictures = [...allPictures, ...activityPictures];
 
 const selectionCatalog = [
   ...[[pictures, "Ocean Friends"], [farmPictures, "Farm Friends"], [woodlandPictures, "Woodland Friends"], [christmasPictures, "Christmas"], [thanksgivingPictures, "Thanksgiving"], [cozyPictures, "Cozy Little Moments"], [flowersPictures, "Flowers & Butterflies"]].flatMap(([items, label]) => (items as typeof pictures).map(p => ({ ...p, collection: label as string }))),
-  ...Object.entries({ brain_games: "Brain Games", creative_activities: "Creative Activities", little_learners: "Little Learners", puzzles_and_mazes: "Puzzles & Mazes", seasonal_fun: "Seasonal Fun", word_fun: "Word Fun" }).flatMap(([key, label]) => Array.from({ length: 20 }, (_, i) => {
-    const number = String(i + 1).padStart(2, "0");
-    const id = `activity_${key}_${number}`;
-    return { id, name: `${label} — ${number}`, collection: label, image: `/activities/${id}_preview.jpg` };
+  ...activityPictures.map(p => ({
+    ...p,
+    collection: activityCards.find(card => p.id.startsWith(card.id + "_"))?.label ?? "Activity",
   })),
 ];
 
@@ -606,7 +619,7 @@ export default function ActivityCenter() {
 
         {notice && <span className="bundle-notice" role="status">{notice}</span>}
       </div>
-      <p style={{ fontSize: "0.95rem", margin: "12px 0" }}>Mix &amp; match coloring pages and activities. Your selections stay in your basket.</p>
+      <p style={{ fontSize: "0.95rem", margin: "12px 0" }}>Mix &amp; match coloring pages, activities, and cursive worksheets. Your selections stay in your basket.</p>
       <p style={{ fontSize: "0.9rem", margin: "6px 0 16px" }}>Looking for free cursive or learning worksheets? <a href="/free-printables#free-cursive-practice" style={{ textDecoration: "underline", color: "#652C46", fontWeight: 700 }}>Explore Free Printables</a>.</p>
       {chooser ? (
         <section aria-label="Choose a collection" className="collection-chooser">
@@ -674,6 +687,7 @@ export default function ActivityCenter() {
               >
                 {picture.name}
               </span>
+              {picture.age && <span style={{ display: "block", color: "#73576C", fontSize: "0.9rem" }}>{picture.age}</span>}
 
               <span
                 style={{
