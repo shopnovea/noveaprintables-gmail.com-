@@ -11,10 +11,10 @@ type WorksheetPen = {
 };
 
 export const christmasCursiveSheets = [
- { id:"christmas-cursive-6-8-words",name:"Christmas Cursive: First Words",age:"Ages 6–8",level:"Beginner",words:["joy","snow","star","tree","bell"] },
- { id:"christmas-cursive-6-8-cheer",name:"Christmas Cursive: Gifts & Cheer",age:"Ages 6–8",level:"Beginner",words:["gift","elf","santa","candy","holly"] },
- { id:"christmas-cursive-9-11-nature",name:"Christmas Cursive: Winter Words",age:"Ages 9–11",level:"Growing Skills",words:["winter","wreath","snowflake","reindeer","evergreen"] },
- { id:"christmas-cursive-9-11-traditions",name:"Christmas Cursive: Traditions",age:"Ages 9–11",level:"Growing Skills",words:["ornament","stocking","present","fireplace","christmas"] },
+ { id:"christmas-cursive-6-8-words",name:"Christmas Cursive: First Words",age:"Ages 6–8",level:"Beginner",words:["joy","snow","star","tree"] },
+ { id:"christmas-cursive-6-8-cheer",name:"Christmas Cursive: Gifts & Cheer",age:"Ages 6–8",level:"Beginner",words:["gift","bell","santa","holly"] },
+ { id:"christmas-cursive-9-11-nature",name:"Christmas Cursive: Winter Words",age:"Ages 9–11",level:"Growing Skills",words:["winter","wreath","snowflake","reindeer"] },
+ { id:"christmas-cursive-9-11-traditions",name:"Christmas Cursive: Traditions",age:"Ages 9–11",level:"Growing Skills",words:["ornament","stocking","present","christmas"] },
  { id:"christmas-cursive-12-phrases",name:"Christmas Cursive: Holiday Phrases",age:"Ages 12+",level:"Advanced",words:["merry christmas","peace and joy","winter wonderland","season of giving"] },
  { id:"christmas-cursive-12-writing",name:"Christmas Cursive: Festive Writing",age:"Ages 12+",level:"Advanced",words:["gingerbread house","sparkling snowflakes","a joyful christmas","warm winter wishes"] },
 ] as const;
@@ -86,9 +86,9 @@ function writeWord(p:WorksheetPen,word:string,y:number,age:string){
 function rules(p:WorksheetPen,baseY:number){
  const left=58,right=554;
  p.line(left,baseY-38,right,baseY-38,.85,.75);
- p.line(left,baseY-20,right,baseY-20,.87,.7);
+ p.line(left,baseY-19,right,baseY-19,.87,.7);
  p.line(left,baseY,right,baseY,.7,1);
- p.line(left,baseY+16,right,baseY+16,.87,.7);
+
 }
 function miniSnowflake(p:WorksheetPen,x:number,y:number){
  for(let k=0;k<3;k++){
@@ -102,20 +102,19 @@ export function drawChristmasCursiveWords(p:WorksheetPen,id:string):boolean{
  p.text(50,54,"NOVEA ODELIS  |  FREE CURSIVE PRACTICE",11,true,.15);
  miniSnowflake(p,551,48);
  p.text(50,86,sheet.name,22,true,.1);
- p.text(50,109,sheet.age+"  |  "+sheet.level+"  |  Christmas Words",12,false,.26);
+ p.text(50,109,sheet.age.replace("–","-")+"  |  "+sheet.level+"  |  Christmas Words",12,false,.26);
  p.text(50,131,"Trace each connected cursive word or phrase, then write it yourself.",11,false,.28);
  p.text(50,155,"Name: ___________________________     Date: _______________",11,false,.38);
  p.line(50,164,560,164,.52,1.2);
- const isPhrases=sheet.words.length===4;
- const first=isPhrases?246:227,space=isPhrases?130:108;
+ const first=236,space=140;
  sheet.words.forEach((word,index)=>{
   const y=first+index*space;
-  p.text(60,y-53,String(index+1)+". "+word,12,true,.19);
+  p.text(41,y-12,String(index+1)+".",11,true,.28);
   rules(p,y);
   writeWord(p,word,y,sheet.age);
-  rules(p,y+51);
+  rules(p,y+60);
  });
- p.line(50,727,560,727,.82,.8);
- p.text(50,747,"Always free  |  US Letter  |  For personal use",10,false,.52);
+ p.line(50,751,560,751,.82,.8);
+ p.text(50,773,"Always free  |  US Letter  |  For personal use",10,false,.52);
  return true;
 }
