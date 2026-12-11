@@ -336,7 +336,7 @@ export async function GET(req:NextRequest){
    return new NextResponse(result.body,{
     headers:{
      "Content-Type":result.mime,
-     "Cache-Control":"public,max-age=3600",
+     "Cache-Control":format==="svg"?"no-store, max-age=0, must-revalidate":"public,max-age=3600",
      "X-Content-Type-Options":"nosniff",
      ...(format==="pdf"?{"Content-Disposition":'attachment; filename="novea-'+id+'.pdf"'}:{})
     }
