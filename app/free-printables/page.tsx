@@ -31,12 +31,29 @@ const sections = [
     emoji: "🧩",
     color: "#E7DDEB",
     description: "Fun little moments of learning and discovery.",
-    items: activities.map(({ name, slug }) => ({
-      name,
-      slug,
-      preview: `/activities/${slug}_preview.jpg`,
-      pdf: `/activities/${slug}.pdf`,
-    })),
+    items: [
+      ...activities.map(({ name, slug }) => ({
+        name,
+        slug,
+        preview: `/activities/${slug}_preview.jpg`,
+        pdf: `/activities/${slug}.pdf`,
+      })),
+      ...[
+        { name: "Letter Writing Practice", slug: "letter-practice" },
+        { name: "Count the Snowflakes", slug: "counting" },
+        { name: "Winter Addition", slug: "addition" },
+        { name: "Winter Subtraction", slug: "subtraction" },
+        { name: "Finish the Pattern", slug: "patterns" },
+        { name: "Winter Word Search", slug: "word-search" },
+        { name: "Holiday Word Scramble", slug: "scramble" },
+        { name: "Match the Shapes", slug: "shapes" },
+        { name: "Winter Drawing Prompts", slug: "drawing" },
+      ].map(({ name, slug }) => ({
+        name, slug,
+        preview: `/api/learning-sheet?id=${slug}&format=svg`,
+        pdf: `/api/learning-sheet?id=${slug}&format=pdf`,
+      })),
+    ].sort((a,b) => a.name.localeCompare(b.name)),
   },
   {
     title: "Free Calendars",
@@ -78,6 +95,24 @@ const sections = [
       slug,
       preview: `/freebies/previews/${slug}_preview.jpg`,
       pdf: `/freebies/downloads/${slug}.pdf`,
+    })),
+  },
+
+  {
+    title: "Free Cursive Practice",
+    emoji: "✍️",
+    color: "#E9DFEB",
+    description: "Printable cursive warm-ups with flowing loops, ovals and practice lines.",
+    items: [
+      {name:"Cursive Loop Warm-Ups",slug:"cursive-loops"},
+      {name:"Smooth Cursive Waves",slug:"cursive-waves"},
+      {name:"Connected Cursive Humps",slug:"cursive-joins"},
+      {name:"Cursive Oval Practice",slug:"cursive-ovals"},
+      {name:"Cursive Flow & Baselines",slug:"cursive-baseline"},
+    ].sort((a,b) => a.name.localeCompare(b.name)).map(({name,slug})=>({
+      name,slug,
+      preview: `/api/learning-sheet?id=${slug}&format=svg`,
+      pdf: `/api/learning-sheet?id=${slug}&format=pdf`,
     })),
   },
 ];
