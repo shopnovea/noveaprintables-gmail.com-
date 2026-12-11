@@ -1,5 +1,6 @@
 import {NextRequest,NextResponse} from "next/server";
-import {christmasCursiveSheets,drawChristmasCursiveWords} from "./christmas-cursive";
+import {christmasCursiveSheets} from "./christmas-cursive";
+import {createTraditionalCursive,traditionalCursiveIds} from "./traditional-cursive";
 
 export const runtime="nodejs";
 const W=612,H=792;
@@ -329,15 +330,29 @@ export async function GET(req:NextRequest){
  const params=new URL(req.url).searchParams;
  const id=params.get("id")||"";
  const format=params.get("format")==="svg"?"svg":"pdf";
+ if(traditionalCursiveIds.includes(id)){
+  try{
+   const result=await createTraditionalCursive(id,format);
+   return new NextResponse(result.body,{
+    headers:{
+     "Content-Type":result.mime,
+     "Cache-Control":"public,max-age=3600",
+     "X-Content-Type-Options":"nosniff",
+     ...(format==="pdf"?{"Content-Disposition":'attachment; filename="novea-'+id+'.pdf"'}:{})
+    }
+   });
+  }catch(error){
+   console.error("Cursive sheet generation failed",error);
+   return NextResponse.json({error:"Unable to prepare worksheet"},{status:500});
+  }
+ }
  if(!christmasIds.includes(id)&&!practiceIds.includes(id))
   return NextResponse.json({error:"This worksheet is not available."},{status:404});
  const sheet=christmasIds.includes(id)?
   id==="christmas-tree-gifts"?treeScene():
   id==="christmas-snowman"?snowmanScene():
   id==="christmas-gingerbread"?cottageScene():wreathScene():
-  christmasCursiveSheets.some(item => item.id===id)
-    ? (()=>{const page=new Sheet();drawChristmasCursiveWords(page,id);return page;})()
-    : worksheet(id);
+  worksheet(id);
  const headers:Record<string,string>={
   "Cache-Control":"public,max-age=3600",
   "X-Content-Type-Options":"nosniff"
