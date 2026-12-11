@@ -40,6 +40,13 @@ type PrintifyProduct = {
     is_enabled: boolean;
     is_available?: boolean;
   }[];
+  print_areas?: {
+    variant_ids: number[];
+    placeholders: {
+      position: string;
+      images: {id:string; x:number; y:number; scale:number; angle:number}[];
+    }[];
+  }[];
 };
 
 export async function createPersonalizedProduct(
@@ -139,6 +146,28 @@ export async function createPersonalizedProduct(
     throw new Error(
       "Printify product requires manual review."
     );
+  }
+
+  // Verify that Printify received the original print-sized image at the
+  // exact centered position requested. This catches silent changes in the
+  // supplier product setup before the order is submitted for manufacturing.
+  // Other products retain their existing approval flow; this additional
+  // fail-closed check addresses the observed mouse pad placement complaint.
+  if (request.productType === "mouse-pad") {
+    const areas = result.print_areas?.filter(area =>
+      Array.isArray(area.variant_ids) && area.variant_ids.includes(product.variantId)
+    ) ?? [];
+    const front = areas.flatMap(area => area.placeholders ?? [])
+      .find(area => area.position === product.printPosition);
+    const placements = front?.images ?? [];
+    if (placements.length !== 1 ||
+        placements[0].id !== request.artworkId ||
+        placements[0].x !== 0.5 ||
+        placements[0].y !== 0.5 ||
+        placements[0].scale !== 1 ||
+        placements[0].angle !== 0) {
+      throw new Error("Printify did not confirm the approved, centered mouse pad print placement. Production is blocked pending review.");
+    }
   }
 
   const variant = result.variants?.find(
