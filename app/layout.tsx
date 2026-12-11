@@ -16,6 +16,7 @@ export const metadata: Metadata = {
     description: "Beautifully Personal. Refreshingly Affordable. Create and color online for free, then explore personalized gifts and creative activities at NOVÉA ODELIS.",
   },
   twitter: { card: "summary" },
+  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }], shortcut: "/icon.svg" },
   robots: {
     index: true,
     follow: true,
