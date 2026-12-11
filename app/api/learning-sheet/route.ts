@@ -1,4 +1,5 @@
 import {NextRequest,NextResponse} from "next/server";
+import {christmasCursiveSheets,drawChristmasCursiveWords} from "./christmas-cursive";
 
 export const runtime="nodejs";
 const W=612,H=792;
@@ -321,7 +322,8 @@ function worksheet(id:string){
 }
 const christmasIds=["christmas-tree-gifts","christmas-snowman","christmas-gingerbread","christmas-wreath"];
 const practiceIds=["cursive-loops","cursive-waves","cursive-joins","cursive-ovals","cursive-baseline",
- "letter-practice","counting","addition","subtraction","patterns","word-search","scramble","shapes","drawing"];
+ "letter-practice","counting","addition","subtraction","patterns","word-search","scramble","shapes","drawing",
+ ...christmasCursiveSheets.map(sheet=>sheet.id)];
 
 export async function GET(req:NextRequest){
  const params=new URL(req.url).searchParams;
@@ -333,7 +335,9 @@ export async function GET(req:NextRequest){
   id==="christmas-tree-gifts"?treeScene():
   id==="christmas-snowman"?snowmanScene():
   id==="christmas-gingerbread"?cottageScene():wreathScene():
-  worksheet(id);
+  christmasCursiveSheets.some(item => item.id===id)
+    ? (()=>{const page=new Sheet();drawChristmasCursiveWords(page,id);return page;})()
+    : worksheet(id);
  const headers:Record<string,string>={
   "Cache-Control":"public,max-age=3600",
   "X-Content-Type-Options":"nosniff"
