@@ -155,7 +155,7 @@ export default function ActivateReadyPage(){
    setBusy(true);setCompleted(false);
    const log:string[]=[
      "NOVÉA — VERIFIED PRODUCT ACTIVATION",
-     "The four unresolved neck-print garments remain ON HOLD.",
+     "Unverified original neck-print garments remain ON HOLD.",
      "No customer payments, Printify orders or manufacturing are initiated.",""
    ];
    const add=(s:string)=>{
@@ -226,17 +226,83 @@ export default function ActivateReadyPage(){
              processed++;
            }
          }else{
-           const valid=result.success===true&&(
-             task.expectedSuccess==="core"
-               ?result.activeStyles===20&&result.approvedVariants===50:
-             task.expectedSuccess==="additional"
-               ?result.additionalStyles===11&&result.additionalVariants===430:
-             task.expectedSuccess==="specialty"
-               ?result.activatedStyles===14&&result.eligibleVariants===67:
-             task.expectedSuccess==="ceramic"
-               ?result.activatedVariants===4&&result.registeredStyles===1:
-             false
-           );
+           const exactRelease=["candle","paper","budget","youth","long-sleeve"]
+             .includes(task.expectedSuccess??"");
+           const exactStatuses=[
+             "ACTIVE_CHECKOUT_GATED_BY_LIVE_SUPPLIER_CHECK",
+             "ALREADY_ACTIVE_LIVE_SUPPLIER_VERIFIED",
+             "ACTIVATED_LIVE_CHECKOUT_GATED",
+             "ALREADY_ACTIVE_SUPPLIER_VERIFIED",
+             "ACTIVATED_EXACT_FRONT_ONLY_REPLACEMENT",
+             "ALREADY_ACTIVE_LONG_SLEEVE_VERIFIED",
+             "ACTIVATED_EXACT_LONG_SLEEVE_FRONT_ONLY"
+           ];
+           const valid=exactRelease?
+             exactStatuses.includes(result.status??"")&&
+             (task.verifiedVariants?.length===1?
+               result.variantId===task.verifiedVariants[0]&&
+               (task.retailCents===undefined||result.retailCents===task.retailCents):
+               task.expectedSuccess==="paper"&&result.exactVariants?.length===3&&
+               task.verifiedVariants?.every(id=>result.exactVariants?.includes(id))):
+             result.success===true&&(
+               task.expectedSuccess==="core"
+                 ?result.activeStyles===20&&result.approvedVariants===50:
+               task.expectedSuccess==="additional"
+                 ?result.additionalStyles===11&&result.additionalVariants===430:
+               task.expectedSuccess==="specialty"
+                 ?result.activatedStyles===14&&result.eligibleVariants===67:
+               task.expectedSuccess==="ceramic"
+                 ?result.activatedVariants===4&&result.registeredStyles===1:
+               false
+             );
+           if(!valid)throw Error(
+             "Incomplete publication result; no approval assumed.");
+           if(task.verifiedVariants?.length){
+             // ACTIVE registration is only the first gate: every displayed
+             // checkout-ready result must pass live seller and supplier checks.
+             const checks=await Promise.all(task.verifiedVariants.map(async id=>{
+               try{
+                 const response=await fetch("/api/merch-availability?variantId="+id,
+                   {cache:"no-store"});
+                 const data=response.ok?await response.json():null;
+                 return {id,ok:data?.available===true&&data.variantId===id&&
+                   data.includedBasicUSShipping===true&&
+                   Number.isSafeInteger(data.itemPriceCents)&&data.itemPriceCents>0&&
+                   (task.retailCents===undefined||data.itemPriceCents===task.retailCents)};
+               }catch{return {id,ok:false};}
+             }));
+             for(const check of checks){
+               processed++;
+               if(check.ok){active++;add("CHECKOUT READY — "+task.group+" / SKU "+check.id);}
+               else{held++;add("HOLD — "+task.group+" / SKU "+check.id+
+                 ": exact live checkout verification did not pass.");}
+             }
+           }else{
+             const count=task.expectedSuccess==="core"?20:
+               task.expectedSuccess==="additional"?11:
+               task.expectedSuccess==="specialty"?14:1;
+             active+=count;processed+=count;
+             add("ACTIVE / REGISTERED — "+task.group+" ("+count+
+               " approved styles; checkout rechecks every SKU)");
+           }
+id=exactRelease?
+             exactStatuses.includes(result.status??"")&&
+             (task.verifiedVariants?.length===1?
+               result.variantId===task.verifiedVariants[0]&&
+               (task.retailCents===undefined||result.retailCents===task.retailCents):
+               task.expectedSuccess==="paper"&&result.exactVariants?.length===3&&
+               task.verifiedVariants?.every(id=>result.exactVariants?.includes(id))):
+             result.success===true&&(
+               task.expectedSuccess==="core"
+                 ?result.activeStyles===20&&result.approvedVariants===50:
+               task.expectedSuccess==="additional"
+                 ?result.additionalStyles===11&&result.additionalVariants===430:
+               task.expectedSuccess==="specialty"
+                 ?result.activatedStyles===14&&result.eligibleVariants===67:
+               task.expectedSuccess==="ceramic"
+                 ?result.activatedVariants===4&&result.registeredStyles===1:
+               false
+             );
            if(!valid)throw Error(
              "Incomplete publication result; no approval assumed.");
            const count=task.expectedSuccess==="core"?20:
@@ -270,7 +336,7 @@ export default function ActivateReadyPage(){
        " approved styles ACTIVE or already ACTIVE.");
      add("Supplier or record HOLD: "+held+
        " styles. Batches needing separate review: "+failed+".");
-     add("The four unresolved neck-print styles were not activated.");
+     add("Unverified original neck-print styles were not activated.");
      add("A product's exact SKU must STILL pass live price, shipping, "+
        "factory-area, store registration and fulfillment checks before payment.");
      add("No customer charges or Printify production orders created.");
@@ -298,10 +364,10 @@ export default function ActivateReadyPage(){
      spending more time on the four problem clothing styles. This one
      owner-only operation uses the existing approved supplier and retail
      checks for gifts, ornaments, coasters, totes, stickers, puzzles,
-     accessories, phone cases, and verified Baby &amp; Kids options.
+     accessories, phone cases, approved candles, paper goods, and verified Baby &amp; Kids options.
    </p>
    <p style={{lineHeight:1.6}}>
-     The four neck-print HOLD garments are excluded from activation.
+     Unverified neck-print garments are excluded from activation.
      No prices are invented. Real customer checkout is possible only
      for product options passing their own current supplier checks;
      subsequent manufacturing requires a separate manual approval.
@@ -311,7 +377,7 @@ export default function ActivateReadyPage(){
        fontWeight:700,fontSize:16,color:"#382d37",
        background:"#BFD3E3",cursor:busy?"wait":"pointer"}}>
      {busy?"Verifying and activating approved products...":
-       "Activate Eligible Products — No Purchase"}
+       "Activate All Approved Products — No Purchase"}
    </button>
    <p role="status" style={{minHeight:24,marginTop:18,fontWeight:700}}>
      {progress}
