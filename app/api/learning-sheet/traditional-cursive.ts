@@ -117,7 +117,7 @@ export async function createTraditionalCursive(id:string,format:"pdf"|"svg",acce
  // Self-contained vector paths make the preview reliable without web fonts.
  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="612" height="792" viewBox="0 0 612 792">'+
   '<rect x="0" y="0" width="612" height="792" fill="#fff"/>'+
-  lines.join("")+(access==="paid"?'<text x="306" y="400" transform="rotate(-27 306 400)" fill="#70435C" opacity="0.18" font-family="Arial,sans-serif" font-size="40" font-weight="700" text-anchor="middle">NOVEA PREVIEW</text>':"")+'</svg>';
+  lines.join("")+(access==="paid"?'<text x="306" y="400" transform="rotate(-27 306 400)" fill="#5F3A50" opacity="0.28" font-family="Arial,sans-serif" font-size="40" font-weight="700" text-anchor="middle">NOVEA PREVIEW</text>':"")+'</svg>';
  return{body:svg,mime:"image/svg+xml; charset=utf-8"};
 }
 
