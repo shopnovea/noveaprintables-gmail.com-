@@ -142,6 +142,14 @@ function SuccessContent() {
     return () => controller.abort();
   }, [sessionId]);
 
+  useEffect(() => {
+    if (pictures.length > 0 && window.location.hash === "#individual-downloads") {
+      window.requestAnimationFrame(() => {
+        document.getElementById("individual-downloads")?.scrollIntoView({ block: "start" });
+      });
+    }
+  }, [pictures]);
+
   const collectionNames: Record<string, string> = {
     ocean: "Ocean Friends",
     christmas: "Christmas",
@@ -183,7 +191,7 @@ function SuccessContent() {
             <p role="status" aria-live="polite">{zipProgress}</p>
             {zipError && <p role="alert" className="error">{zipError}</p>}
           </div>
-          <h2>Or download individually</h2>
+          <h2 id="individual-downloads">Or download individually</h2>
           <div className="downloads">
             {pictures.map(picture => (
               <a key={picture.id} className="download-button" target="_blank" rel="noopener noreferrer" href={`/api/download?session_id=${encodeURIComponent(sessionId!)}&picture=${encodeURIComponent(picture.id)}`}>
