@@ -95,7 +95,7 @@ function SuccessContent() {
       setZipProgress("Creating your ZIP file...");
       const url = URL.createObjectURL(makeZip(files));
       const link = document.createElement("a");
-      link.href = url; link.download = "NOVEA-Coloring-Pages.zip";
+      link.href = url; link.download = "NOVEA-Purchased-Printables.zip";
       document.body.appendChild(link); link.click(); link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 60000);
       setZipProgress("Your ZIP download has started. Check your Downloads folder.");
@@ -151,6 +151,13 @@ function SuccessContent() {
     farm: "Farm Friends",
     woodland: "Woodland Friends",
     mixed: "Mix & Match",
+    activity_cursive_writing: "Cursive Writing Practice",
+    activity_puzzles_and_mazes: "Puzzles & Mazes",
+    activity_little_learners: "Little Learners",
+    activity_word_fun: "Word Fun",
+    activity_creative_activities: "Creative Activities",
+    activity_seasonal_fun: "Seasonal Fun",
+    activity_brain_games: "Brain Games",
   };
   const collectionName = collectionNames[collection] ?? "";
 
@@ -168,7 +175,7 @@ function SuccessContent() {
       </div>}
       {!loading && !error && pictures.length > 0 && (
         <section aria-labelledby="download-heading">
-          <h2 id="download-heading">Your {pictures.length} {collectionName} Coloring Pages</h2>
+          <h2 id="download-heading">Your {pictures.length} {collectionName} Printables</h2>
           <div className="instruction-box"><p><strong>Your printable PDFs are ready!</strong></p><p>Choose Download All Pages to save one ZIP file, or download PDFs individually. Each individual download opens in a new browser tab. Save or print your PDF, then close only the PDF tab to return to this page. Please keep this purchase confirmation tab open until you have saved all your pages.</p></div>
           <div className="zip-section">
             <button type="button" className="download-button zip-button" disabled={zipBusy} onClick={downloadAll}>{zipBusy ? "Preparing your ZIP..." : "Download All Pages (ZIP)"}</button>
@@ -185,10 +192,10 @@ function SuccessContent() {
             ))}
           </div>
           <p className="download-note">Save each PDF to your device so you can print it whenever you like.</p>
-          <p className="download-note">You can bookmark this page privately to return to your downloads later.</p>
+          <p className="download-note">You can bookmark this page privately or <a href="/my-orders">visit My Orders</a> to download your purchased printables again. Sign in with the same email address used at checkout.</p>
           <section aria-labelledby="personal-use-heading" style={{ backgroundColor: "#EADBC8", color: "#492D35", borderRadius: "16px", padding: "20px", maxWidth: "650px", margin: "30px auto", lineHeight: 1.7 }}>
             <h2 id="personal-use-heading" style={{ color: "#652C46", fontSize: "1.5rem", margin: "0 0 12px" }}>♡ Made with Love, for Personal Use</h2>
-            <p style={{ margin: "0 0 12px" }}>Your purchased coloring pages may be printed as often as you like for personal use. Please do not share, redistribute, resell or upload the digital files elsewhere.</p>
+            <p style={{ margin: "0 0 12px" }}>Your purchased printables may be printed as often as you like for personal use. Please do not share, redistribute, resell or upload the digital files elsewhere.</p>
             <p style={{ margin: 0 }}>Thank you for supporting NOVÉA ODELIS PRINTABLES!</p>
           </section>
         </section>

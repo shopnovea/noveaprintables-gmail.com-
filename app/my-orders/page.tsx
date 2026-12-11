@@ -6,6 +6,14 @@ import Link from "next/link";
 import { supabase } from "../../lib/supabase";
 import type { User } from "@supabase/supabase-js";
 
+type DigitalOrder = {
+  session_id: string;
+  created_at: string;
+  title: string;
+  page_count: number;
+  amount_paid: number;
+};
+
 type Shipment = {
   carrier: string | null;
   tracking_number: string | null;
@@ -35,6 +43,10 @@ type Order = {
 export default function MyOrders() {
   const [user, setUser] = useState<User | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [digitalOrders, setDigitalOrders] = useState<DigitalOrder[]>([]);
+  const [digitalLoading, setDigitalLoading] = useState(true);
+  const [digitalError, setDigitalError] = useState("");
+  const [digitalIncomplete, setDigitalIncomplete] = useState(false);
   const [loading, setLoading] = useState(true);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [error, setError] = useState("");
@@ -110,6 +122,40 @@ export default function MyOrders() {
     return () => {
       active = false;
     };
+  }, [user, refreshAttempt]);
+
+  useEffect(() => {
+    setDigitalOrders([]);
+    setDigitalError("");
+    setDigitalIncomplete(false);
+    if (!user) {
+      setDigitalLoading(false);
+      return;
+    }
+    let active = true;
+    setDigitalLoading(true);
+    async function loadDigitalOrders() {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session || session.user.id !== user!.id) throw new Error("Please sign in again.");
+        const response = await fetch("/api/my-digital-orders", {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+          cache: "no-store",
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok || !Array.isArray(result?.orders)) throw new Error("Digital downloads unavailable");
+        if (active) {
+          setDigitalOrders(result.orders as DigitalOrder[]);
+          setDigitalIncomplete(Boolean(result.incomplete));
+        }
+      } catch {
+        if (active) setDigitalError("We couldn't load your digital downloads. Try refreshing your orders. You don't need to purchase again.");
+      } finally {
+        if (active) setDigitalLoading(false);
+      }
+    }
+    loadDigitalOrders();
+    return () => { active = false; };
   }, [user, refreshAttempt]);
 
   const checkoutOrderRecorded = checkoutSessionId.length > 0 &&
@@ -315,11 +361,53 @@ export default function MyOrders() {
 
             </section>
 
+            <section aria-labelledby="digital-downloads-heading" style={{
+              background:"#FFF9F3",border:"1px solid #DFCFC8",borderRadius:16,
+              padding:"22px",margin:"22px 0 30px"
+            }}>
+              <h2 id="digital-downloads-heading" style={{margin:"0 0 8px",color:"#652C46"}}>Digital Downloads</h2>
+              <p style={{margin:"0 0 18px",lineHeight:1.6}}>Purchased coloring pages, activities and cursive worksheets. Download them again any time without paying again.</p>
+              {digitalLoading ? (
+                <p role="status">Loading your printable purchases...</p>
+              ) : digitalError ? (
+                <div><p role="alert">{digitalError}</p>
+                  <button className="secondary" type="button" onClick={()=>setRefreshAttempt(count=>count+1)}>Try Again</button>
+                </div>
+              ) : digitalOrders.length===0 ? (
+                <p>No digital purchases found for this account yet. Use the same verified email address you entered at checkout.</p>
+              ) : (
+                <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,270px),1fr))",gap:16}}>
+                  {digitalOrders.map(order=>(
+                    <article key={order.session_id} className="order-card" style={{padding:20,margin:0}}>
+                      <div style={{display:"flex",gap:12,alignItems:"center",marginBottom:12}}>
+                        <span style={{fontSize:28}} aria-hidden="true">📄</span>
+                        <div><strong style={{color:"#602840"}}>{order.title}</strong>
+                          <p style={{margin:"4px 0 0",fontSize:14}}>{order.page_count} printable PDF{order.page_count!==1?"s":""}</p>
+                        </div>
+                      </div>
+                      <p style={{fontSize:14,margin:"0 0 6px"}}>
+                        {new Date(order.created_at).toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"})}
+                      </p>
+                      <p style={{margin:"0 0 16px",fontWeight:600}}>
+                        {order.amount_paid===0?"Completed with promo code":money(order.amount_paid/100)}
+                      </p>
+                      <Link className="primary" href={`/success?session_id=${encodeURIComponent(order.session_id)}`}>
+                        Download Again
+                      </Link>
+                    </article>
+                  ))}
+                </div>
+              )}
+              {!digitalLoading&&!digitalError&&digitalIncomplete&&(
+                <p style={{fontSize:14,marginTop:18}}>Some older digital orders may not be listed yet. Your original confirmation-page link still works for re-downloading your files.</p>
+              )}
+            </section>
+
             <div className="section-heading">
 
               <div>
 
-                <h2>Your Order History</h2>
+                <h2>Your Merchandise Orders</h2>
 
                 {!ordersLoading && !error && (
                   <p>
@@ -368,7 +456,7 @@ export default function MyOrders() {
 
                 <div className="large-icon">📦</div>
 
-                <h2>{checkoutSessionId && !checkoutOrderRecorded ? "Order confirmation pending" : "No Orders Yet"}</h2>
+                <h2>{checkoutSessionId && !checkoutOrderRecorded ? "Order confirmation pending" : "No Merchandise Orders Yet"}</h2>
 
                 <p>
                   Your future purchases will appear here.
