@@ -158,7 +158,7 @@ export async function GET(){
     const inStock=availability?.available===true &&
       availability.variantId===entry.variantId &&
       availability.includedBasicUSShipping===true &&
-      Number.isSafeInteger(availability.itemPriceCents) &&
+      Number.isSafeInteger(Number(availability.itemPriceCents)) &&
       Number(availability.itemPriceCents)>0;
     const priceCents=inStock?Number(availability!.itemPriceCents):baseCents;
     return {entry,priceCents,inStock};
