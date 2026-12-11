@@ -17,17 +17,6 @@ const homeSections = [
     ],
   },
   {
-    id: "personalized-candles",
-    eyebrow: "A LITTLE LIGHT • A PERSONAL TOUCH",
-    title: "Personalized Candles",
-    description: "Explore candles you can personalize with a favorite photo, artwork, or meaningful design. Choose an available style and make a thoughtful gift.",
-    color: "#F2DECB",
-    emoji: "🕯️",
-    links: [
-      {label: "Explore Personalized Candles", href: "/creative-studio/products?category=Candles"},
-    ],
-  },
-  {
     id: "printables-calendars",
     eyebrow: "PRINT AT HOME",
     title: "Printables & Calendars",
@@ -1010,15 +999,12 @@ export default function Home() {
         }
         main .keepsake-link.hero-shop-link:hover,
         main .keepsake-link.hero-studio-link:hover{background:#F7EDF1;color:#652C46;}
-        main .home-pathways-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 19px; }
+        main .home-pathways-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 19px; }
         main .home-pathway.featured-pathway {
           border: 2px solid #D4B5C4;
           box-shadow: 0 10px 26px #652C4616;
         }
         main #creative-studio { background: #FBF4F8; border-color: #D9B8CC; }
-        main #personalized-candles { background: #FFF7F0; border-color: #D8B9A0; }
-        main #personalized-candles .home-pathway-primary { background: #79554C; }
-        main #personalized-candles .home-pathway-primary:hover { background: #644239; }
         main .home-pathway.featured-pathway .home-pathway-symbol { height: 105px; font-size: 3.6rem; }
         main .home-pathway.featured-pathway h3 {
           font-size: clamp(1.65rem,2.6vw,2.1rem);
