@@ -8,9 +8,28 @@ export const metadata: Metadata = {
 
 const freebies = [
   { name: "Butterfly Garden", slug: "butterfly-garden" },
+  { name: "Woodland Fox", slug: "woodland-fox" },
+];
+
+// These existing NOVÉA freebies belong in Christmas; move the cards,
+// not the underlying download files.
+const christmasFreebies = [
   { name: "Christmas Magic", slug: "christmas-magic" },
   { name: "Cozy Winter Cottage", slug: "cozy-winter-cottage" },
-  { name: "Woodland Fox", slug: "woodland-fox" },
+];
+
+const newNatureColoring = [
+  { name: "Cozy Reading Cat", slug: "cozy-reading-cat", preview: "/creative-studio/designs/cozy-cat-reading-nook-novea.png" },
+  { name: "Daisy Meadow", slug: "daisy-meadow", preview: "/creative-studio/designs/daisy-meadow-approved.png" },
+  { name: "Owl in the Pines", slug: "owl-in-the-pines", preview: "/creative-studio/designs/owl-in-the-pines-approved.png" },
+  { name: "Seaside Escape", slug: "seaside-escape", preview: "/creative-studio/designs/seaside-escape-approved.png" },
+];
+
+const christmasArtwork = [
+  { name: "Christmas Bakery", slug: "christmas-bakery", preview: "/creative-studio/designs/snowy-holiday-bakery-novea.png" },
+  { name: "Christmas Cottage", slug: "christmas-cottage", preview: "/creative-studio/designs/christmas-cottage-2026.webp" },
+  { name: "Christmas Woodland Friends", slug: "christmas-woodland-friends", preview: "/creative-studio/designs/christmas-woodland-friends-2026.webp" },
+  { name: "Winter Deer Family", slug: "christmas-deer-family", preview: "/creative-studio/designs/cozy-deer-family-dec2026.png" },
 ];
 
 const activities = [
@@ -56,7 +75,7 @@ const sections = [
     ].sort((a,b) => a.name.localeCompare(b.name)),
   },
   {
-    title: "Free Calendars",
+    title: "Free Calendar",
     emoji: "📅",
     color: "#EDE2D4",
     description: "A little planning for a beautiful year.",
@@ -73,29 +92,36 @@ const sections = [
     title: "Free Christmas Printables",
     emoji: "🎄",
     color: "#F4E2D9",
-    description: "Four festive coloring pages to enjoy at home. Each page is a free US Letter PDF.",
+    description: "Six festive, hand-illustrated Christmas coloring pages — always free to print.",
     items: [
-      {name: "Christmas Tree & Gifts",slug: "christmas-tree-gifts"},
-      {name: "Snowman in the Snow",slug: "christmas-snowman"},
-      {name: "Gingerbread Cottage",slug: "christmas-gingerbread"},
-      {name: "Holiday Wreath & Ornaments",slug: "christmas-wreath"},
-    ].map(({name,slug})=>({
-      name,slug,
-      preview: "/api/learning-sheet?id="+slug+"&format=svg",
-      pdf: "/api/learning-sheet?id="+slug+"&format=pdf",
-    })),
+      ...christmasFreebies.map(({name,slug})=>({
+        name,slug,
+        preview: "/freebies/previews/"+slug+"_preview.jpg",
+        pdf: "/freebies/downloads/"+slug+".pdf",
+      })),
+      ...christmasArtwork.map(({name,slug,preview})=>({
+        name,slug,preview,
+        pdf: "/api/free-coloring?id="+slug,
+      })),
+    ].sort((a,b)=>a.name.localeCompare(b.name)),
   },
   {
     title: "Free Coloring Pages",
     emoji: "🎨",
     color: "#DDECE3",
     description: "Relax, imagine and add a little color to your day.",
-    items: freebies.map(({ name, slug }) => ({
-      name,
-      slug,
-      preview: `/freebies/previews/${slug}_preview.jpg`,
-      pdf: `/freebies/downloads/${slug}.pdf`,
-    })),
+    items: [
+      ...freebies.map(({ name, slug }) => ({
+        name,
+        slug,
+        preview: `/freebies/previews/${slug}_preview.jpg`,
+        pdf: `/freebies/downloads/${slug}.pdf`,
+      })),
+      ...newNatureColoring.map(({name,slug,preview})=>({
+        name,slug,preview,
+        pdf: "/api/free-coloring?id="+slug,
+      })),
+    ].sort((a,b)=>a.name.localeCompare(b.name)),
   },
 
   {
