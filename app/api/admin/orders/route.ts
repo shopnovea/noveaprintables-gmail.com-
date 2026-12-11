@@ -291,7 +291,7 @@ export async function GET(request: Request) {
             const totalPaid = Number(order.amount_paid_cents);
             const fee = Math.ceil(totalPaid * 0.029) + 30;
             if (!Number.isSafeInteger(totalPaid) ||
-                totalPaid - (productionCost + shippingCost + taxCost) - fee < 500)
+                totalPaid - (productionCost + shippingCost + taxCost) - fee < 500*order.quantity)
               throw new Error("Merchandise paid-order contribution is too low.");
           } else {
             verifyFulfillmentCost(
