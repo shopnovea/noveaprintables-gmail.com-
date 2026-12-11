@@ -572,6 +572,11 @@ export default function ActivityCenter() {
         <button className="back-to-shop" type="button" disabled={loading} onClick={() => { window.location.assign("/#shop"); }}>Home</button>
       </div>
       <h1 className="shop-title">Activity Center</h1>
+      <p style={{maxWidth:780,margin:"12px auto 18px",fontSize:"1rem",lineHeight:1.65}}>
+        Discover printable activities for kids and families, including mazes, word games,
+        brain teasers, seasonal worksheets and traditional cursive writing practice.
+        Choose your favorites and build a downloadable PDF bundle to print at home.
+      </p>
       <h2 style={{ fontFamily: "Georgia, serif", fontSize: "clamp(24px, 5vw, 36px)", fontWeight: "normal", margin: "12px 0" }}>Build Your Bundle</h2>
       <section className="bundle-picker" aria-label="Choose your bundle">
         {bundles.map(item => (
