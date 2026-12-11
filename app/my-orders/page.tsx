@@ -63,6 +63,7 @@ type Shipment = {
 
 type Order = {
   id: string;
+  product_type: string;
   product_name: string | null;
   quantity: number | null;
   item_price: number;
@@ -83,6 +84,41 @@ type Order = {
 export default function MyOrders() {
   const [user, setUser] = useState<User | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [approvedPrintProof, setApprovedPrintProof] = useState<{orderId:string; url:string} | null>(null);
+  const [printProofOrder, setPrintProofOrder] = useState<string | null>(null);
+  const [printProofLoading, setPrintProofLoading] = useState(false);
+  const [printProofError, setPrintProofError] = useState("");
+  useEffect(() => () => { if (approvedPrintProof) URL.revokeObjectURL(approvedPrintProof.url); }, [approvedPrintProof]);
+  useEffect(() => {
+    setApprovedPrintProof(null);
+    setPrintProofOrder(null);
+    setPrintProofError("");
+  }, [user?.id]);
+  async function viewApprovedPrintProof(orderId:string) {
+    setApprovedPrintProof(null);
+    setPrintProofOrder(orderId);
+    setPrintProofError("");
+    setPrintProofLoading(true);
+    try {
+      const {data: {session},error} = await supabase.auth.getSession();
+      if(error || !session?.access_token || session.user.id !== user?.id)
+        throw new Error("Sign in again to view the original print file.");
+      const response = await fetch("/api/order-artwork?orderId="+encodeURIComponent(orderId),{
+        headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"
+      });
+      if(!response.ok) {
+        const data = await response.json().catch(()=>null);
+        throw new Error(data?.error || "The original approved print file is unavailable.");
+      }
+      const blob=await response.blob();
+      if(blob.type!=="image/png"||blob.size<33)
+        throw new Error("Could not verify the saved print file.");
+      setApprovedPrintProof({orderId,url:URL.createObjectURL(blob)});
+    } catch(err) {
+      setPrintProofError(err instanceof Error?err.message:"Could not load this print file.");
+    } finally {setPrintProofLoading(false);}
+  }
+
   const [digitalOrders, setDigitalOrders] = useState<DigitalOrder[]>([]);
   const [digitalLoading, setDigitalLoading] = useState(true);
   const [digitalError, setDigitalError] = useState("");
@@ -704,6 +740,34 @@ export default function MyOrders() {
                         </strong>
 
                       </div>
+
+                      {order.product_type === "mouse-pad" && (
+                        <section style={{margin:"0 0 16px",padding:"12px 16px",background:"#fffaf5",border:"1px solid #e6d5ca",borderRadius:10}}>
+                          <button type="button" disabled={printProofLoading && printProofOrder===order.id}
+                            onClick={() => { void viewApprovedPrintProof(order.id); }}
+                            style={{background:"#652C46",border:0,color:"white",padding:"10px 16px",borderRadius:8,cursor:"pointer",fontWeight:700}}>
+                            View Original Approved Print File
+                          </button>
+                          <p style={{fontSize:13,margin:"8px 0 0"}}>
+                            View the original PNG saved with this paid order—not the current editable design.
+                            Use it to compare placement and color if a delivered item differs.
+                          </p>
+                          {printProofOrder===order.id && (
+                            <div style={{marginTop:12}}>
+                              {printProofLoading && <p role="status">Retrieving your saved order artwork…</p>}
+                              {printProofError && <p role="alert" style={{color:"#a52c39"}}>{printProofError}</p>}
+                              {approvedPrintProof?.orderId===order.id && (
+                                <img src={approvedPrintProof.url} alt="Exact original approved print artwork for this mouse pad order"
+                                  style={{display:"block",width:"100%",maxWidth:440,margin:"12px auto",border:"1px solid #d2c2b6",borderRadius:8}}/>
+                              )}
+                              <button type="button" onClick={() => {setPrintProofOrder(null);setApprovedPrintProof(null);setPrintProofError("");}}
+                                style={{marginTop:8,padding:"8px 15px",border:"1px solid #652C46",background:"white",borderRadius:8,cursor:"pointer"}}>
+                                Close Print File
+                              </button>
+                            </div>
+                          )}
+                        </section>
+                      )}
 
                       <div className="price-summary">
                         {basicIncluded ? <>
