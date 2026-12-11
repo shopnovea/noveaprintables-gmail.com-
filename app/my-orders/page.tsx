@@ -26,7 +26,7 @@ function makePrintableZip(files: { name: string; bytes: Uint8Array }[]) {
     const l = new DataView(local.buffer);
     l.setUint32(0, 0x04034b50, true); l.setUint16(4, 20, true);
     l.setUint16(6, 0x800, true); l.setUint16(12, 33, true);
-    l.setUint32(14, crc, true); l.setUint16(18, bytes.length, true); l.setUint32(22, bytes.length, true);
+    l.setUint32(14, crc, true); l.setUint32(18, bytes.length, true); l.setUint32(22, bytes.length, true);
     l.setUint16(26, name.length, true); local.set(name, 30);
     const entry = new Uint8Array(46 + name.length);
     const e = new DataView(entry.buffer);
@@ -90,6 +90,7 @@ export default function MyOrders() {
   const [zipSession, setZipSession] = useState("");
   const [zipProgress, setZipProgress] = useState("");
   const [zipError, setZipError] = useState("");
+  const [zipErrorSession, setZipErrorSession] = useState("");
   const [loading, setLoading] = useState(true);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [error, setError] = useState("");
@@ -206,6 +207,7 @@ export default function MyOrders() {
     setZipSession(order.session_id);
     setZipProgress("Verifying your download...");
     setZipError("");
+    setZipErrorSession("");
     try {
       // Every file is individually authorized by the existing paid-Stripe-session
       // /api/download endpoint. No public PDF files or new purchase required.
@@ -224,7 +226,7 @@ export default function MyOrders() {
       let totalBytes = 0;
       for (const file of data.files) {
         if (!file || typeof file.name !== "string" ||
-            !/^[a-z0-9_-]+\\.pdf$/.test(file.name) || seen.has(file.name) ||
+            !/^[a-z0-9_-]+\.pdf$/.test(file.name) || seen.has(file.name) ||
             typeof file.url !== "string" || new URL(file.url).protocol !== "https:") {
           throw new Error("Invalid download details");
         }
@@ -256,6 +258,7 @@ export default function MyOrders() {
       console.error("Digital ZIP download failed:", error instanceof Error ? error.message : "Unknown error");
       setZipProgress("");
       setZipError("We couldn't prepare your ZIP. Open Download Again to download individually or try the ZIP there.");
+      setZipErrorSession(order.session_id);
     } finally {
       setZipSession("");
     }
@@ -508,7 +511,7 @@ export default function MyOrders() {
                       {zipSession===order.session_id && zipProgress && (
                         <p role="status" style={{fontSize:13,marginTop:12}}>{zipProgress}</p>
                       )}
-                      {!zipSession && zipError && (
+                      {!zipSession && zipError && zipErrorSession===order.session_id && (
                         <p role="alert" style={{fontSize:13,marginTop:12}}>{zipError}</p>
                       )}
                     </article>
