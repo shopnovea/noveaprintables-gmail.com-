@@ -2745,7 +2745,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
                 onChange={e=>setOrderQuantity(Math.max(1,Math.min(99,Number.isSafeInteger(e.target.valueAsNumber)?e.target.valueAsNumber:1)))}/>
               {verifiedPreview&&<strong>Total: {displayMoney(verifiedPreview.itemPriceCents*orderQuantity)} · <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span></strong>}
               <p className="note" style={{width:"100%",margin:0}}>All copies use this product option and approved design. Basic U.S. shipping is included in each price. Supplier shipping is rechecked before payment.</p>
-            </div>
+            </div>}
             <p className="note">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized product."}</p>
             <p className="note"><a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account (new tab)"}</a>
               {!accountEmail&&" · After signing in, return to this tab. Your artwork should still be here."}</p>
