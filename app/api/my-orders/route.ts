@@ -50,6 +50,7 @@ export async function GET(request: Request) {
       .from("orders")
       .select(`
         id,
+        product_type,
         product_name,
         quantity,
         item_price,
