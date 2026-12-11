@@ -355,40 +355,59 @@ const activityCards = [
   {
     "id": "activity_puzzles_and_mazes",
     "label": "Puzzles & Mazes",
-    "color": "#A0BBD3",
+    "color": "#CADCEB",
     "emoji": "🧩"
   },
   {
     "id": "activity_little_learners",
     "label": "Little Learners",
-    "color": "#83A69A",
+    "color": "#CDE4D8",
     "emoji": "🔢"
   },
   {
     "id": "activity_word_fun",
     "label": "Word Fun",
-    "color": "#DDA078",
+    "color": "#F0D2C3",
     "emoji": "🔤"
   },
   {
     "id": "activity_creative_activities",
     "label": "Creative Activities",
-    "color": "#C4ACD3",
+    "color": "#E4D9EA",
     "emoji": "✏️"
   },
   {
     "id": "activity_seasonal_fun",
     "label": "Seasonal Fun",
-    "color": "#E4AD88",
+    "color": "#F4DCCC",
     "emoji": "🍂"
   },
   {
     "id": "activity_brain_games",
     "label": "Brain Games",
-    "color": "#D6B894",
+    "color": "#EADCC7",
     "emoji": "💡"
   }
 ];
+// New standalone FREE worksheets are deliberately kept outside the paid basket.
+// Every selection is an actual US Letter PDF generated at download time.
+const freePracticeExtras = [
+  {id:"cursive-loops",name:"Cursive Loop Warm-Ups",kind:"Cursive Practice"},
+  {id:"cursive-waves",name:"Smooth Cursive Waves",kind:"Cursive Practice"},
+  {id:"cursive-joins",name:"Connected Cursive Humps",kind:"Cursive Practice"},
+  {id:"cursive-ovals",name:"Cursive Oval Practice",kind:"Cursive Practice"},
+  {id:"cursive-baseline",name:"Cursive Flow & Baselines",kind:"Cursive Practice"},
+  {id:"letter-practice",name:"Letter Writing Practice",kind:"Learning & Games"},
+  {id:"counting",name:"Count the Snowflakes",kind:"Learning & Games"},
+  {id:"addition",name:"Winter Addition",kind:"Learning & Games"},
+  {id:"subtraction",name:"Winter Subtraction",kind:"Learning & Games"},
+  {id:"patterns",name:"Finish the Pattern",kind:"Learning & Games"},
+  {id:"word-search",name:"Winter Word Search",kind:"Learning & Games"},
+  {id:"scramble",name:"Holiday Word Scramble",kind:"Learning & Games"},
+  {id:"shapes",name:"Match the Shapes",kind:"Learning & Games"},
+  {id:"drawing",name:"Winter Drawing Prompts",kind:"Learning & Games"},
+] as const;
+
 const activityPictures = activityCards.flatMap(card => Array.from({ length: 20 }, (_, i) => {
   const number = String(i + 1).padStart(2, "0");
   const id = `${card.id}_${number}`;
@@ -407,10 +426,10 @@ const selectionCatalog = [
 ];
 
 const bundles = [
-  { count: 2, price: 149, label: "Mini Bundle", color: "#EDBC91" },
-  { count: 5, price: 299, label: "Little Bundle", color: "#ADD4C6" },
-  { count: 10, price: 499, label: "Happy Bundle", color: "#A0BBD3" },
-  { count: 20, price: 799, label: "Mega Bundle", color: "#C4ACD3" },
+  { count: 2, price: 149, label: "Mini Bundle", color: "#F2DED2" },
+  { count: 5, price: 299, label: "Little Bundle", color: "#DAE9DF" },
+  { count: 10, price: 499, label: "Happy Bundle", color: "#CADCEB" },
+  { count: 20, price: 799, label: "Mega Bundle", color: "#E4D9EA" },
 ];
 
 function money(cents: number) {
@@ -419,6 +438,7 @@ function money(cents: number) {
 
 export default function ActivityCenter() {
   const [collection, setCollection] = useState<string>("activity_puzzles_and_mazes");
+  const [freePracticeFilter,setFreePracticeFilter]=useState("All");
   const [chooser, setChooser] = useState(true);
   const [preferredSize, setPreferredSize] = useState(2);
   const [notice, setNotice] = useState("");
@@ -691,6 +711,27 @@ export default function ActivityCenter() {
 
       </>}
 
+      <section className="free-practice" aria-labelledby="practice-title" id="free-practice">
+        <h2 id="practice-title">Practice &amp; Play — Free Extras</h2>
+        <p>More ways to learn and create, including cursive handwriting warm-ups. Each worksheet is an actual US Letter PDF you can print at home, with no payment or sign-in.</p>
+        <div className="free-practice-filters" aria-label="Filter free practice sheets">
+          {["All","Cursive Practice","Learning & Games"].map(kind=><button type="button" key={kind}
+            aria-pressed={freePracticeFilter===kind} onClick={()=>setFreePracticeFilter(kind)}>{kind}</button>)}
+        </div>
+        <div className="free-practice-grid">
+          {freePracticeExtras.filter(item=>freePracticeFilter==="All"||item.kind===freePracticeFilter).map(item=>(
+            <article className="free-practice-card" key={item.id}>
+              <img loading="lazy" alt={item.name+" printable preview"}
+                src={"/api/learning-sheet?id="+item.id+"&format=svg"}/>
+              <h3>{item.name}</h3>
+              <p>{item.kind} · Always Free</p>
+              <a href={"/api/learning-sheet?id="+item.id+"&format=pdf"} download={"novea-"+item.id+".pdf"}>Download Free PDF</a>
+            </article>
+          ))}
+        </div>
+        <p className="free-practice-note">These free extras are separate from the paid printable bundles above.</p>
+      </section>
+
       {selected.length > 0 && (
       <section id="basket"
         style={{
@@ -824,6 +865,31 @@ export default function ActivityCenter() {
         .collection-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
         .collection-grid button { color: #492D35; border: 0; border-radius: 10px; padding: 10px 6px; font-size: .95rem; cursor: pointer; }
         .collection-grid span { font-size: .85rem; }
+        .free-practice { max-width: 1100px; margin: 42px auto 18px; padding: 28px 18px;
+          border: 1px solid #E9DCD1; border-radius: 16px; background: #FCF9F6; }
+        .free-practice h2 { font-family: Georgia,serif; color: #652C46; font-size: 1.65rem; font-weight: 400; margin: 0 0 8px; }
+        .free-practice > p { margin: 6px auto 20px; font-size: .95rem; max-width: 750px; }
+        .free-practice-filters { display: flex; align-items: center; justify-content: center;
+          gap: 8px; flex-wrap: wrap; margin: 12px 0 22px; }
+        .free-practice-filters button { border: 1px solid #CFBBC7; background: #F4EBF1; color: #652C46;
+          border-radius: 24px; font-size: .9rem; font-weight: 700; padding: 9px 14px; cursor: pointer; }
+        .free-practice-filters button[aria-pressed="true"] { background: #652C46; color: #FFFFFF; }
+        .free-practice-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; }
+        .free-practice-card { min-width: 0; padding: 10px; background: white; border-radius: 13px;
+          border: 1px solid #E4DAD3; display: flex; flex-direction: column; }
+        .free-practice-card img { display:block; width:100%; height:205px; object-fit:contain;
+          background:white; border-radius:7px; border:1px solid #ECE8E4; }
+        .free-practice-card h3 { color:#652C46; font-size: .99rem; margin: 9px 0 4px; line-height: 1.35; }
+        .free-practice-card p { font-size: .77rem; margin: 0 0 12px; color:#715A65; }
+        .free-practice-card a { margin-top:auto; display:block; padding: 8px 12px; border-radius:22px;
+          background:#DDECE3; color:#315443; font-size:.87rem; font-weight:700; text-decoration:none; }
+        .free-practice-card a:hover { background:#C5DFD0; }
+        .free-practice .free-practice-note { font-size:.79rem; margin:18px auto 0; }
+        @media(max-width:900px){ .free-practice-grid {grid-template-columns:repeat(3,minmax(0,1fr));} }
+        @media(max-width:650px){ .free-practice-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+          .free-practice {padding:20px 12px;} }
+        @media(max-width:380px){ .free-practice-grid {grid-template-columns:1fr;} }
+
 
         .coloring-accessible button { font-family: inherit; line-height: 1.5; min-height: 44px; max-width: 100%; }
         .coloring-accessible a { display: inline-block; padding-block: 10px; }
