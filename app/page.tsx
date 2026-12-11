@@ -34,6 +34,7 @@ const homeSections = [
 
 export default function Home() {
   const [accountLabel, setAccountLabel] = useState("SIGN IN");
+  const [selectedHomeLink,setSelectedHomeLink]=useState("");
 
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
@@ -111,14 +112,20 @@ export default function Home() {
         <p className="brand-tagline">Beautifully Personal. Refreshingly Affordable.</p>
 
         <nav aria-label="Main navigation">
-          <a href="/activity-center">ACTIVITY CENTER</a>
-          <a href="/calendars">CALENDARS</a>
-          <a href="/coloring-pages">COLORING PAGES</a>
-          <a href="/creative-studio" className="featured-nav-studio">CREATIVE STUDIO</a>
-          <a href="/pricing">PRICING</a>
-          <a href="#about">ABOUT</a>
-          <a href="/free-printables">FREE PRINTABLES</a>
-          <a href="/my-designs" className="account-nav-link">{accountLabel === "SIGN IN" ? "LOG IN" : accountLabel}</a>
+          {[
+            {href:"/activity-center",label:"ACTIVITY CENTER",tone:"sage"},
+            {href:"/calendars",label:"CALENDARS",tone:"peach"},
+            {href:"/coloring-pages",label:"COLORING PAGES",tone:"blue"},
+            {href:"/creative-studio",label:"CREATIVE STUDIO",tone:"mauve"},
+            {href:"/pricing",label:"PRICING",tone:"linen"},
+            {href:"#about",label:"ABOUT",tone:"sage"},
+            {href:"/free-printables",label:"FREE PRINTABLES",tone:"blue"},
+            {href:"/my-designs",label:accountLabel === "SIGN IN" ? "LOG IN" : accountLabel,tone:"mauve"},
+          ].map(link=>(
+            <a key={link.href} href={link.href} data-tone={link.tone}
+              data-selected={selectedHomeLink===link.href?"true":"false"}
+              onClick={()=>setSelectedHomeLink(link.href)}>{link.label}</a>
+          ))}
           {accountLabel !== "SIGN IN" && (
             <button type="button" className="account-sign-out" onClick={signOut} disabled={signingOut}>
               {signingOut ? "SIGNING OUT…" : "SIGN OUT"}
@@ -153,7 +160,10 @@ export default function Home() {
                 <p>{section.description}</p>
                 <div className="home-pathway-links">
                   {section.links.map((link, index) => (
-                    <a key={link.href} href={link.href} className={index === 0 ? "home-pathway-primary" : "home-pathway-secondary"}>
+                    <a key={link.href} href={link.href} className={index === 0 ? "home-pathway-primary" : "home-pathway-secondary"}
+                      data-selected={selectedHomeLink===link.href?"true":"false"}
+                      data-tone={["mauve","blue","sage","peach"][index%4]}
+                      onClick={()=>setSelectedHomeLink(link.href)}>
                       {link.label}
                     </a>
                   ))}
@@ -1103,7 +1113,53 @@ export default function Home() {
           .header .logo { max-width: calc(100vw - 28px); }
           .header .pinterest-header { position: static; }
         }
-      `}</style>
+      
+        /* Pastel rounded link circles, like the printable collections. */
+        main#home .header nav { gap: 8px; align-items: center; }
+        main#home .header nav a {
+          border-radius: 999px !important;
+          border: 1px solid #d7c7ce !important;
+          padding: 10px 16px !important;
+          min-height: 42px;
+          display: inline-flex;align-items:center;justify-content:center;
+          background: #F3E6EA !important;color:#572C45 !important;
+          font-size: .84rem !important;line-height:1.25 !important;
+          font-weight:700 !important;letter-spacing:.025em !important;
+          text-align:center; text-decoration: none !important;
+          box-shadow:none !important;
+          transition:background .15s ease,color .15s ease;
+        }
+        main#home .header nav a[data-tone="sage"] { background:#DCEBE1 !important; border-color:#C3D9CB !important; }
+        main#home .header nav a[data-tone="peach"] { background:#F5E3D9 !important; border-color:#E3CDC0 !important; }
+        main#home .header nav a[data-tone="blue"] { background:#DEEBF5 !important; border-color:#C5D7E5 !important; }
+        main#home .header nav a[data-tone="mauve"] { background:#EADFE9 !important; border-color:#DBC9D9 !important; }
+        main#home .header nav a[data-tone="linen"] { background:#EEE4D7 !important; border-color:#DECDBB !important; }
+        main#home .header nav a:hover,
+        main#home .header nav a[data-selected="true"],
+        main#home .header nav a:active {
+          background:#652C46 !important;color:white !important;border-color:#652C46 !important;
+          text-decoration:underline !important;text-decoration-thickness:2px !important;
+          text-underline-offset:4px !important;
+        }
+        main#home .home-pathway-links a {
+          color:#542B43 !important;background:#E9DDE8 !important;
+          border:1px solid #D6C5D1 !important;border-radius:999px !important;
+          text-decoration:none !important; transition:background .15s ease,color .15s ease;
+        }
+        main#home .home-pathway-links a[data-tone="blue"] {background:#DEEBF5 !important;border-color:#C6D8E6 !important}
+        main#home .home-pathway-links a[data-tone="sage"] {background:#DCEBE1 !important;border-color:#C4D9CB !important}
+        main#home .home-pathway-links a[data-tone="peach"] {background:#F5E3D9 !important;border-color:#E3CDC0 !important}
+        main#home .home-pathway-links a:hover,
+        main#home .home-pathway-links a[data-selected="true"],
+        main#home .home-pathway-links a:active {
+          background:#652C46 !important;color:#fff !important;border-color:#652C46 !important;
+          text-decoration:underline !important;text-decoration-thickness:2px !important;
+          text-underline-offset:4px !important;
+        }
+        main#home .header nav a:focus-visible,main#home .home-pathway-links a:focus-visible {
+          outline:3px solid #652C46;outline-offset:3px;
+        }
+`}</style>
     </main>
   );
 }
