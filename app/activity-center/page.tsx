@@ -625,6 +625,7 @@ export default function ActivityCenter() {
         {notice && <span className="bundle-notice" role="status">{notice}</span>}
       </div>
       <p style={{ fontSize: "0.95rem", margin: "12px 0" }}>Mix &amp; match coloring pages, activities, and cursive worksheets. Your selections stay in your basket.</p>
+      <p style={{fontSize:"0.95rem",margin:"6px 0 14px"}}>New to cursive? <a href="/cursive-writing-practice" style={{color:"#652C46",textDecoration:"underline",fontWeight:700}}>See our cursive writing worksheets, samples and age groups</a>.</p>
       <p style={{ fontSize: "0.9rem", margin: "6px 0 16px" }}>Looking for free cursive or learning worksheets? <a href="/free-printables#free-cursive-practice" style={{ textDecoration: "underline", color: "#652C46", fontWeight: 700 }}>Explore Free Printables</a>.</p>
       {chooser ? (
         <section aria-label="Choose a collection" className="collection-chooser">

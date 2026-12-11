@@ -27,6 +27,7 @@ const homeSections = [
       {label: "Free Printables", href: "/free-printables"},
       {label: "Coloring Printables", href: "/coloring-pages"},
       {label: "Activity Center", href: "/activity-center"},
+      {label: "Cursive Worksheets", href: "/cursive-writing-practice"},
       {label: "Calendar", href: "/calendars"},
     ],
   },

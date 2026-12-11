@@ -25,7 +25,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/activity-center?collection=activity_creative_activities",
     "/activity-center?collection=activity_seasonal_fun",
     "/activity-center?collection=activity_brain_games",
-    "/activity-center?collection=activity_cursive_writing",
+    "/cursive-writing-practice",
     "/calendars",
     "/creative-studio",
     "/creative-studio/gallery",

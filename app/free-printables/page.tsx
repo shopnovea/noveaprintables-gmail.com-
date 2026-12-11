@@ -255,6 +255,12 @@ export default function FreePrintablesPage() {
               {section.emoji} {section.title}
             </h2>
 
+            {section.title === "Free Cursive Practice" && (
+              <p style={{margin:"4px 0 22px",fontSize:15}}>
+                Want more practice? <a href="/cursive-writing-practice" style={{color:"#652C46",fontWeight:700,textDecoration:"underline"}}>Explore 20 printable cursive worksheets for ages 6–12+</a> in the paid Activity Center collection.
+              </p>
+            )}
+
             {section.title === "Free Cursive Practice" ? (
               cursiveAgeGroups.map((age) => (
                 <div key={age} className="free-age-group">
