@@ -39,13 +39,14 @@ export async function createTraditionalCursive(id:string,format:"pdf"|"svg"){
  const pdf=await PDFDocument.create();
  pdf.registerFontkit(fontkit);
  const font=await pdf.embedFont(fontBytes);
+ const face=(fontkit as typeof fontkit & {create:(data:Uint8Array)=>{unitsPerEm:number;layout:(text:string)=>{glyphs:Array<{path:{toSVG:()=>string}}>;positions:Array<{xOffset:number;yOffset:number;xAdvance:number;yAdvance:number}>}}}).create(fontBytes);
  const plain=await pdf.embedFont(StandardFonts.Helvetica);
  const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
  const page=pdf.addPage([W,H]);
  const isBeginner=wordSheet?.age==="Ages 6–8";
  const isIntermediate=wordSheet?.age==="Ages 9–11";
- const rowGap=groups===6?94:groups===5?112:137;
- const startY=groups===6?219:groups===5?223:235;
+ const rowGap=groups===6?87:groups===5?104:135;
+ const startY=groups===6?213:groups===5?215:238;
  // PDF is bottom-up, SVG is top-down. Both use the same page positions.
  const pY=(top:number)=>H-top;
  const lines:Array<string>=[];
@@ -63,7 +64,18 @@ export async function createTraditionalCursive(id:string,format:"pdf"|"svg"){
    // The font, unlike the previously hand-drawn glyphs, has authentic
    // uppercase, lowercase and naturally connecting school-script letters.
    page.drawText(t,{x,y:pY(y),font,size:adjusted,color:rgb(.55,.55,.55)});
-   lines.push('<text x="'+x+'" y="'+y+'" xml:space="preserve" font-family="Playwrite US Trad" font-size="'+adjusted.toFixed(2)+'" fill="#888">'+escapeXml(t)+'</text>');
+   // SVG previews use actual positioned font outlines, not a browser-dependent
+   // font-family fallback. The PDF and the preview share the same glyphs.
+   const run=face.layout(t);
+   let penX=0,penY=0;
+   const scale=adjusted/face.unitsPerEm;
+   run.glyphs.forEach((glyph,i)=>{
+     const pos=run.positions[i];
+     const originX=x+(penX+pos.xOffset)*scale;
+     const originY=y-(penY+pos.yOffset)*scale;
+     lines.push('<path d="'+glyph.path.toSVG()+'" fill="#888" transform="translate('+originX.toFixed(3)+' '+originY.toFixed(3)+') scale('+scale.toFixed(6)+' -'+scale.toFixed(6)+')"/>');
+     penX+=pos.xAdvance;penY+=pos.yAdvance;
+   });
  };
  const guides=(baseline:number)=>{
    line(57,baseline-36,554,baseline-36,.79,.7);
@@ -83,16 +95,18 @@ export async function createTraditionalCursive(id:string,format:"pdf"|"svg"){
    text(50,y-43,String(i+1)+".",11,true,.3);
    guides(y);
    cursive(67,y-2,word,letter);
-   guides(y+53);
+   if(groups===6) {
+     // Six alphabet rows have compact independent-practice baselines.
+     line(57,y+42,554,y+42,.65,1);
+   } else {
+     guides(y+(groups===5?49:53));
+   }
  });
  line(49,740,561,740,.82,.7);
  text(50,758,"Free US Letter printable  |  NOVÉA ODELIS  |  Personal use only",9,false,.47);
  if(format==="pdf")return{body:Buffer.from(await pdf.save()),mime:"application/pdf"};
- // The @font-face is embedded inline so an <img src=...svg> uses the
- // same actual letterforms as the fully embedded PDF even offline.
- const base64=fontBytes.toString("base64");
+ // Self-contained vector paths make the preview reliable without web fonts.
  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="612" height="792" viewBox="0 0 612 792">'+
-  '<style>@font-face{font-family:"Playwrite US Trad";src:url(data:font/ttf;base64,'+base64+') format("truetype");font-weight:400;font-style:normal}</style>'+
   '<rect x="0" y="0" width="612" height="792" fill="#fff"/>'+
   lines.join("")+'</svg>';
  return{body:svg,mime:"image/svg+xml; charset=utf-8"};
