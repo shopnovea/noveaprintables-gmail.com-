@@ -7,7 +7,8 @@ import { christmasCursiveSheets } from "./christmas-cursive";
 /**
  * All handwriting models use Playwrite US Trad, a traditional American
  * school-cursive typeface (SIL OFL). Do not hand-draw letter approximations.
- * Serve PDF with the font embedded; SVG previews are self-contained.
+ * Both PDFs and SVG previews use font-derived vector outlines, ensuring
+ * every connecting stroke appears identically when printed and previewed.
  */
 const W=612,H=792;
 const fontFilename="playwrite-us-trad.ttf";
@@ -37,8 +38,6 @@ export async function createTraditionalCursive(id:string,format:"pdf"|"svg"){
  const fontBytes=await readFile(path.join(process.cwd(),"public","assets",fontFilename));
  const sheetWords=words.map(word=>isWords?word.replace(/\b[a-z]/g,(c)=>c.toUpperCase()):word);
  const pdf=await PDFDocument.create();
- pdf.registerFontkit(fontkit);
- const font=await pdf.embedFont(fontBytes);
  const face=(fontkit as typeof fontkit & {create:(data:Uint8Array)=>{unitsPerEm:number;layout:(text:string)=>{glyphs:Array<{path:{toSVG:()=>string}}>;positions:Array<{xOffset:number;yOffset:number;xAdvance:number;yAdvance:number}>}}}).create(fontBytes);
  const plain=await pdf.embedFont(StandardFonts.Helvetica);
  const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -59,21 +58,22 @@ export async function createTraditionalCursive(id:string,format:"pdf"|"svg"){
    lines.push('<text x="'+x+'" y="'+y+'" font-size="'+size+'" font-family="Arial,sans-serif" font-weight="'+(boldText?"700":"400")+'" fill="#555">'+escapeXml(t)+'</text>');
  };
  const cursive=(x:number,y:number,t:string,size:number)=>{
-   const width=font.widthOfTextAtSize(t,size);
-   const adjusted=Math.min(size,size*493/Math.max(width,1));
-   // The font, unlike the previously hand-drawn glyphs, has authentic
-   // uppercase, lowercase and naturally connecting school-script letters.
-   page.drawText(t,{x,y:pY(y),font,size:adjusted,color:rgb(.55,.55,.55)});
-   // SVG previews use actual positioned font outlines, not a browser-dependent
-   // font-family fallback. The PDF and the preview share the same glyphs.
    const run=face.layout(t);
+   const advance=run.positions.reduce((sum,pos)=>sum+pos.xAdvance,0);
+   const width=advance*size/face.unitsPerEm;
+   const adjusted=Math.min(size,size*493/Math.max(width,1));
+   // The typeface provides contextual joining glyphs. pdf-lib's drawText
+   // omits some of those joiners, so draw the actual positioned glyph paths
+   // in BOTH media to avoid detached or incorrect handwritten letters.
    let penX=0,penY=0;
    const scale=adjusted/face.unitsPerEm;
    run.glyphs.forEach((glyph,i)=>{
      const pos=run.positions[i];
      const originX=x+(penX+pos.xOffset)*scale;
      const originY=y-(penY+pos.yOffset)*scale;
-     lines.push('<path d="'+glyph.path.toSVG()+'" fill="#888" transform="translate('+originX.toFixed(3)+' '+originY.toFixed(3)+') scale('+scale.toFixed(6)+' -'+scale.toFixed(6)+')"/>');
+     const glyphPath=glyph.path.toSVG();
+     page.drawSvgPath(glyphPath,{x:originX,y:pY(originY),scale,color:rgb(.55,.55,.55)});
+     lines.push('<path d="'+glyphPath+'" fill="#888" transform="translate('+originX.toFixed(3)+' '+originY.toFixed(3)+') scale('+scale.toFixed(6)+' -'+scale.toFixed(6)+')"/>');
      penX+=pos.xAdvance;penY+=pos.yAdvance;
    });
  };
