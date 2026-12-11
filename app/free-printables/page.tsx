@@ -29,7 +29,7 @@ const sections = [
   {
     title: "Free Activities",
     emoji: "🧩",
-    color: "#C4ACD3",
+    color: "#E7DDEB",
     description: "Fun little moments of learning and discovery.",
     items: activities.map(({ name, slug }) => ({
       name,
@@ -41,7 +41,7 @@ const sections = [
   {
     title: "Free Calendars",
     emoji: "📅",
-    color: "#EADBC8",
+    color: "#EDE2D4",
     description: "A little planning for a beautiful year.",
     items: [
       {
@@ -53,9 +53,25 @@ const sections = [
     ],
   },
   {
+    title: "Free Christmas Printables",
+    emoji: "🎄",
+    color: "#F4E2D9",
+    description: "Four festive coloring pages to enjoy at home. Each page is a free US Letter PDF.",
+    items: [
+      {name: "Christmas Tree & Gifts",slug: "christmas-tree-gifts"},
+      {name: "Snowman in the Snow",slug: "christmas-snowman"},
+      {name: "Gingerbread Cottage",slug: "christmas-gingerbread"},
+      {name: "Holiday Wreath & Ornaments",slug: "christmas-wreath"},
+    ].map(({name,slug})=>({
+      name,slug,
+      preview: "/api/learning-sheet?id="+slug+"&format=svg",
+      pdf: "/api/learning-sheet?id="+slug+"&format=pdf",
+    })),
+  },
+  {
     title: "Free Coloring Pages",
     emoji: "🎨",
-    color: "#ADD4C6",
+    color: "#DDECE3",
     description: "Relax, imagine and add a little color to your day.",
     items: freebies.map(({ name, slug }) => ({
       name,
@@ -211,14 +227,14 @@ export default function FreePrintablesPage() {
         <div className="free-more-links">
           <a
             href="/coloring-pages"
-            style={{ backgroundColor: "#ADD4C6" }}
+            style={{ backgroundColor: "#DDECE3" }}
           >
             Coloring Pages 
           </a>
 
           <a
             href="/activity-center"
-            style={{ backgroundColor: "#C4ACD3" }}
+            style={{ backgroundColor: "#E7DDEB" }}
           >
             Activity Center 
           </a>
