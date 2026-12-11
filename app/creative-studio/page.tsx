@@ -11,6 +11,7 @@ export const metadata = {
 const giftCategories = [
   "Accessories",
   "Baby & Kids",
+  "Candles",
   "Clothing",
   "Coasters",
   "Gift Wrap & Packaging",
@@ -73,14 +74,11 @@ export default function CreativeStudioPage() {
               Then explore personalized gifts that bring your artwork into everyday life.
             </p>
             <div className="studio-actions">
-              <Link className="studio-button studio-button-primary" href="/creative-studio/gallery">
-                Color a Design
-              </Link>
               <Link className="studio-button studio-button-primary" href="/creative-studio/editor">
-                Start Creating
+                Create a Design
               </Link>
-              <Link className="studio-button studio-button-primary" href="/creative-studio/products">
-                Shop Personalized Gifts
+              <Link className="studio-button studio-button-secondary" href="/creative-studio/products">
+                Shop Personalized Products
               </Link>
             </div>
             <p className="studio-smallprint">
@@ -91,12 +89,12 @@ export default function CreativeStudioPage() {
           </div>
 
           <div className="studio-showcase" aria-label="Explore all personalized product categories">
-            <div className="studio-showcase-label">More than just a few gifts</div>
+            <div className="studio-showcase-label">Shop Personalized Products</div>
             <h2 style={{fontFamily:"Georgia, serif",fontSize:"clamp(1.7rem, 3vw, 2.45rem)",fontWeight:400,lineHeight:1.2,color:"#652C46",textAlign:"center",margin:"14px 0 12px"}}>
               Your art belongs on so much more.
             </h2>
             <p style={{fontSize:16,lineHeight:1.6,textAlign:"center",color:"#604F55",margin:"0 auto 22px",maxWidth:460}}>
-              Shop our verified personalized products and explore additional styles under supplier review, including baby and kids' clothing.
+              Choose from personalized candles, clothing, ornaments, tote bags and more. Every orderable product option is checked against its current U.S. supplier.
             </p>
             <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10}}>
               {giftCategories.map((category) => (
@@ -108,7 +106,7 @@ export default function CreativeStudioPage() {
               ))}
             </div>
             <Link className="studio-button studio-button-primary" href="/creative-studio/products" style={{display:"flex",width:"100%",marginTop:22}}>
-              Browse All Personalized Products 
+              Shop Personalized Products
             </Link>
             <p className="studio-showcase-note" style={{fontSize:13,lineHeight:1.5}}>
               Supplier style previews are not available to order until U.S. shipping, options, and prices are confirmed.
@@ -120,7 +118,7 @@ export default function CreativeStudioPage() {
       <section className="studio-section" aria-labelledby="studio-choose-title">
         <div className="studio-wrap">
           <div className="studio-section-heading">
-            <h2 id="studio-choose-title">How would you like to create?</h2>
+            <h2 id="studio-choose-title">Create a Design</h2>
             <p>No experience needed. Pick the way you enjoy creating most.</p>
           </div>
           <div className="studio-pathways">
@@ -143,7 +141,7 @@ export default function CreativeStudioPage() {
               </p>
             </div>
             <Link className="studio-button studio-button-primary" href="/creative-studio/products">
-              Explore Personalized Gifts 
+              Shop Personalized Products
             </Link>
           </section>
         </div>
