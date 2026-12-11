@@ -21,6 +21,7 @@ import {verifyCandleSupplierSku} from "../../../lib/candle-supplier-verification
 import {requireUSPrintifyProvider} from "../../../lib/us-supplier-only";
 import {resolveBabyKidsVariant} from "../../../lib/baby-kids-variant-resolver";
 import {verifyBabyKidsSupplierSku} from "../../../lib/baby-kids-supplier-verification";
+import {longSleeveReplacementSkus,verifyLongSleeveReplacementSupplier} from "../../../lib/long-sleeve-replacement-sale";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,7 +40,7 @@ export async function GET(request: Request) {
   const variantId = Number(rawId);
   if (variantId === 69369) return unavailable(); // One-sided oval retired; no new checkout.
   if (variantId === 120770) return unavailable(); // Youth polo held: unverified single-chest supplier cost.
-  const approved = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus()];
+  const approved = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus(),...longSleeveReplacementSkus()];
   const matches = approved.filter(v => v.variantId === variantId);
   const baby=await resolveBabyKidsVariant(variantId);
   const extra = matches.length === 0 && !baby ? additionalApprovedVariant(variantId) : null;
@@ -124,7 +125,10 @@ export async function GET(request: Request) {
     const expansion=expansionSaleSku(variantId);
     const paperGoods=paperGoodsSaleSku(variantId);
     const candle=candleSaleSku(variantId);
-    if(caseSku) {
+    const longSleeve=longSleeveReplacementSkus().find(v=>v.variantId===variantId);
+    if(longSleeve) {
+      await verifyLongSleeveReplacementSupplier(longSleeve);
+    } else if(caseSku) {
       await verifyPhoneCaseSku(caseSku);
     } else if(finalSku) {
       await verifyFinalSixSku(finalSku);
