@@ -35,6 +35,15 @@ type Product = {category:string;title:string;images:string[];description:string;
 const specialtyProducts: Product[] = [...SPECIALTY_CATALOG];
 // Newly owner-selected styles are visible for browsing only. No approved exact
 // Printify variants, USA origin checks or retail prices exist for these yet.
+const temporarilyHiddenGarmentTitles = new Set<string>([
+  "Kids Heavy Cotton™ Tee",
+  "Youth Easy Cotton Tee",
+  "Unisex CVC Three-Quarter Sleeve Tee",
+  "Unisex Tri-Blend 3\\4 Raglan Tee",
+  "Youth Competitor Tee",
+  "Youth Long Sleeve Competitor Tee (Sport-Tek Front Print)",
+]);
+
 const reviewProducts: Product[] = [
   // All three owner-selected, US-supplier-checked easy-to-design items. Price
   // and Printify exact shop cost are still on hold: previews ONLY.
@@ -113,7 +122,7 @@ const reviewProducts: Product[] = [
     description:item.description,options:[],blueprintId:item.blueprintId,
     brand:item.brand,pendingReview:true,
   })),
-];
+].filter(p=>!temporarilyHiddenGarmentTitles.has(p.title));
 
 const products: Product[] = [
   {
