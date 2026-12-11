@@ -29,6 +29,8 @@ import {requireUSPrintifyProvider} from "../../../lib/us-supplier-only";
 import {resolveBabyKidsVariant} from "../../../lib/baby-kids-variant-resolver";
 import {verifyBabyKidsSupplierSku} from "../../../lib/baby-kids-supplier-verification";
 import {longSleeveReplacementSku,longSleeveReplacementSkus,verifyLongSleeveReplacementSupplier} from "../../../lib/long-sleeve-replacement-sale";
+import {youthCompetitorSku,youthCompetitorSkus,verifyYouthCompetitorSupplier} from "../../../lib/youth-competitor-sale";
+import {budgetGarmentSku,budgetGarmentSkus,verifyBudgetGarment} from "../../../lib/budget-garment-sale";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -93,11 +95,11 @@ export async function POST(request: Request) {
     // Owner HOLD: Gildan 8800B youth polo variant has no verified one-chest-only shop cost.
     // No Stripe session, payment or manufacturing for this exact supplier variant.
     if (variantId === 120770) return json({error:"The youth polo is not approved for checkout."},409);
-    const matches = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus(),...longSleeveReplacementSkus()].filter(v => v.variantId === variantId);
+    const matches = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus(),...longSleeveReplacementSkus(),...youthCompetitorSkus(),...budgetGarmentSkus()].filter(v => v.variantId === variantId);
     const baby=await resolveBabyKidsVariant(variantId);
     const extra = matches.length === 0 && !baby ? additionalApprovedVariant(variantId) : null;
     let sku: ApprovedMerchSku | null = matches.length === 1
-      ? longSleeveReplacementSku(variantId) ?? phoneCaseSku(variantId) ?? finalSixSku(variantId) ?? nextScreen11Sku(variantId) ?? expansionSaleSku(variantId) ?? paperGoodsSaleSku(variantId) ?? candleSaleSku(variantId) ?? specialtySaleSku(variantId) ?? getApprovedMerchSku(matches[0].title, variantId) : null;
+      ? longSleeveReplacementSku(variantId) ?? youthCompetitorSku(variantId) ?? budgetGarmentSku(variantId) ?? phoneCaseSku(variantId) ?? finalSixSku(variantId) ?? nextScreen11Sku(variantId) ?? expansionSaleSku(variantId) ?? paperGoodsSaleSku(variantId) ?? candleSaleSku(variantId) ?? specialtySaleSku(variantId) ?? getApprovedMerchSku(matches[0].title, variantId) : null;
     if (baby) {
       try{ sku=await verifyBabyKidsSupplierSku(variantId); }
       catch{ return json({error:"This Baby & Kids supplier option needs a fresh manufacturing-cost or print review."},409); }
@@ -130,7 +132,7 @@ export async function POST(request: Request) {
       .select("id,seller_id,title,price,status").eq("seller_id", mouse.seller_id)
       .eq("title", sku.title).limit(2);
     const basePrice = baby ? baby.retailCents-baby.shippingCents : extra ? additionalMinimumPrice(sku.title)
-      : Math.min(...[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus(),...longSleeveReplacementSkus()]
+      : Math.min(...[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus(),...longSleeveReplacementSkus(),...youthCompetitorSkus(),...budgetGarmentSkus()]
           .filter(v => v.title === sku.title).map(v => v.itemPriceCents));
     if (productError || registered?.length !== 1 || registered[0].status !== "active" ||
         Math.round(Number(registered[0].price) * 100) !== basePrice)
@@ -181,6 +183,8 @@ export async function POST(request: Request) {
       try {
         if(baby)await verifyBabyKidsSupplierSku(variantId);
         else if(longSleeveReplacementSku(variantId))await verifyLongSleeveReplacementSupplier(sku);
+        else if(youthCompetitorSku(variantId))await verifyYouthCompetitorSupplier(sku);
+        else if(budgetGarmentSku(variantId))await verifyBudgetGarment(sku);
         else if(phoneCaseSku(variantId))await verifyPhoneCaseSku(sku);
         else if(finalSixSku(variantId))await verifyFinalSixSku(sku);
         else if(nextScreen11Sku(variantId))await verifyNextScreen11Sku(sku);

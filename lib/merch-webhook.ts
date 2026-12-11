@@ -20,6 +20,8 @@ import {BABY_KIDS_SALE_OPTIONS} from "./baby-kids-sale-options";
 import {resolveBabyKidsVariant} from "./baby-kids-variant-resolver";
 import {verifyBabyKidsSupplierSku} from "./baby-kids-supplier-verification";
 import {longSleeveReplacementSku,longSleeveReplacementSkus} from "./long-sleeve-replacement-sale";
+import {youthCompetitorSku,youthCompetitorSkus} from "./youth-competitor-sale";
+import {budgetGarmentSku,budgetGarmentSkus} from "./budget-garment-sale";
 import {resolveKeepsakeProduct} from "./baby-kids-product";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -36,10 +38,10 @@ export async function recordPaidMerchandise(
  const variantId=Number(m[1]);
  const session=await stripe.checkout.sessions.retrieve(raw.id,{expand:["payment_intent.latest_charge"]});
  const meta=session.metadata??{};
- const matches=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus(),...longSleeveReplacementSkus()].filter(v=>v.variantId===variantId);
+ const matches=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus(),...longSleeveReplacementSkus(),...youthCompetitorSkus(),...budgetGarmentSkus()].filter(v=>v.variantId===variantId);
  const baby=await resolveBabyKidsVariant(variantId);
  const sku=baby?await verifyBabyKidsSupplierSku(variantId).catch(()=>null):
-   matches.length===1?(longSleeveReplacementSku(variantId)??phoneCaseSku(variantId)??finalSixSku(variantId)??nextScreen11Sku(variantId)??expansionSaleSku(variantId)??paperGoodsSaleSku(variantId)??candleSaleSku(variantId)??specialtySaleSku(variantId)??getApprovedMerchSku(matches[0].title,variantId)):
+   matches.length===1?(longSleeveReplacementSku(variantId)??youthCompetitorSku(variantId)??budgetGarmentSku(variantId)??phoneCaseSku(variantId)??finalSixSku(variantId)??nextScreen11Sku(variantId)??expansionSaleSku(variantId)??paperGoodsSaleSku(variantId)??candleSaleSku(variantId)??specialtySaleSku(variantId)??getApprovedMerchSku(matches[0].title,variantId)):
    paidAdditionalSku(variantId,meta);
  if(!sku)return reply({error:"Merchandise product or paid supplier quote is not approved."},409);
  let config;
@@ -154,7 +156,7 @@ export async function recordPaidMerchandise(
   return reply({error:"Merchandise seller verification failed."},503);
  const {data:products,error:productError}=await admin.from("products")
   .select("id,seller_id,title,price,status").eq("seller_id",mouse.seller_id).eq("title",sku.title).limit(2);
- const existingPrices=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus(),...longSleeveReplacementSkus()]
+ const existingPrices=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus(),...longSleeveReplacementSkus(),...youthCompetitorSkus(),...budgetGarmentSkus()]
   .filter(v=>v.title===sku.title).map(v=>v.itemPriceCents)
   .concat(BABY_KIDS_SALE_OPTIONS.filter(v=>v.title===sku.title)
     .map(v=>v.retailCents-v.shippingCents));

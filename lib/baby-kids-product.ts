@@ -4,6 +4,8 @@ import type {KeepsakeProduct} from "./keepsake-config";
 import {resolveBabyKidsVariant} from "./baby-kids-variant-resolver";
 import {verifyBabyKidsSupplierSku} from "./baby-kids-supplier-verification";
 import {longSleeveReplacementSku,verifyLongSleeveReplacementSupplier} from "./long-sleeve-replacement-sale";
+import {youthCompetitorSku,verifyYouthCompetitorSupplier} from "./youth-competitor-sale";
+import {budgetGarmentSku,verifyBudgetGarment} from "./budget-garment-sale";
 /**
  * Existing merchandise stays on its stable approved allowlist.
  * Only the explicitly released Baby & Kids sample SKU needs a live
@@ -30,6 +32,32 @@ export async function resolveKeepsakeProduct(productType:string):Promise<Keepsak
    shippingPreference:"cheapest",printPosition:sku.printPosition,
    decorationMethod:sku.decorationMethod,basicShippingMethod:sku.shippingMethod,
    enabled:true
+  };
+ }
+ // These previously owner-released fixed garments are separate from the
+ // eleven Baby & Kids dynamic-supplier options. Maintain their exact
+ // existing price, supplier, single printed front and release gates.
+ const youth=id!==null?youthCompetitorSku(id):null;
+ const budget=id!==null?budgetGarmentSku(id):null;
+ const fixed=youth??budget;
+ if(fixed){
+  if(youth)await verifyYouthCompetitorSupplier(youth);
+  else if(budget)await verifyBudgetGarment(budget);
+  const sku=fixed;
+  const maximum=sku.itemPriceCents+sku.estimatedShippingCents-
+   (Math.ceil((sku.itemPriceCents+sku.estimatedShippingCents)*.029)+30)-500;
+  if(maximum<sku.productionCostCents+sku.estimatedShippingCents)
+   throw new Error("Fixed garment supplier price no longer approved.");
+  return {
+   name:"NOVÉA Personalized "+sku.title+" — "+sku.option,
+   productId:"",blueprintId:sku.blueprintId,providerId:sku.providerId,
+   variantId:sku.variantId,priceCents:sku.itemPriceCents,
+   shippingCents:sku.estimatedShippingCents,currency:"usd",
+   printWidth:sku.printWidth,printHeight:sku.printHeight,
+   quantity:1,approvalVersion:"1",maxFulfillmentCostCents:maximum,
+   shippingPreference:"cheapest",printPosition:sku.printPosition,
+   printPositions:sku.printPositions,decorationMethod:sku.decorationMethod,
+   basicShippingMethod:sku.shippingMethod,enabled:true
   };
  }
  const option=id!==null?await resolveBabyKidsVariant(id):null;
