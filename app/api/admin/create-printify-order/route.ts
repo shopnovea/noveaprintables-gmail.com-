@@ -162,10 +162,10 @@ export async function POST(request: Request) {
       order.printify_blueprint_id !== product.blueprintId ||
       order.printify_provider_id !== product.providerId ||
       order.printify_variant_id !== product.variantId ||
-      order.quantity !== product.quantity ||
+      (order.product_type.startsWith("merch-") ? (!Number.isSafeInteger(order.quantity)||order.quantity<1||order.quantity>99) : order.quantity!==product.quantity) ||
       order.amount_paid_cents !==
         (order.product_type.startsWith("merch-") ?
-          Math.round((Number(order.item_price)+Number(order.shipping_amount))*100) :
+          Math.round((Number(order.item_price)*order.quantity+Number(order.shipping_amount))*100) :
           product.priceCents + product.shippingCents) ||
       (order.product_type.startsWith("merch-") &&
        (order.item_price !== product.priceCents/100 ||

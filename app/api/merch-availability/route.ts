@@ -108,7 +108,8 @@ export async function GET(request: Request) {
       const current=await verifyBabyKidsSupplierSku(variantId);
       return NextResponse.json({available:true,variantId,
         itemPriceCents:roundMerchTotalTo99(current.itemPriceCents,current.estimatedShippingCents),
-        includedBasicUSShipping:true,shippingMethod:current.shippingMethod}, {headers});
+        includedBasicUSShipping:true,shippingMethod:current.shippingMethod,
+        multiQuantityEnabled:process.env.NOVEA_MERCH_MULTI_QTY_ENABLED==="true"}, {headers});
     }
     // Expanded merchandise variants are allowed only while the CURRENT
     // Printify template, production cost and US shipping still preserve the
@@ -119,6 +120,7 @@ export async function GET(request: Request) {
         available:true,variantId,
         itemPriceCents:roundMerchTotalTo99(verified.itemPriceCents,verified.estimatedShippingCents),
         includedBasicUSShipping:true,shippingMethod:verified.shippingMethod,
+        multiQuantityEnabled:process.env.NOVEA_MERCH_MULTI_QTY_ENABLED==="true",
       },{headers});
     }
     const caseSku=phoneCaseSku(variantId);
@@ -157,6 +159,7 @@ export async function GET(request: Request) {
       available: true, variantId,
       itemPriceCents: roundMerchTotalTo99(matches[0].itemPriceCents,matches[0].estimatedShippingCents),
       includedBasicUSShipping:true,shippingMethod:matches[0].shippingMethod,
+      multiQuantityEnabled:process.env.NOVEA_MERCH_MULTI_QTY_ENABLED==="true",
     }, { headers });
   } catch (error) {
     // Never reveal supplier internals to shoppers, but retain a safe reason

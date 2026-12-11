@@ -84,10 +84,14 @@ export async function POST(request: Request) {
     const body = requestBody;
     if (!body || typeof body !== "object" || Array.isArray(body))
       return json({ error: "Invalid checkout request." }, 400);
+    const quantity=body.quantity;
+    if(!Number.isSafeInteger(quantity)||quantity<1||quantity>99||
+       (quantity>1&&process.env.NOVEA_MERCH_MULTI_QTY_ENABLED!=="true"))
+      return json({error:"This quantity is not available yet. No payment was started."},409);
     const productType = body.productType;
     const match = typeof productType === "string"
       ? /^merch-([1-9][0-9]{1,8})$/.exec(productType) : null;
-    if (!match || String(body.variantId) !== match[1] || body.quantity !== 1 ||
+    if (!match || String(body.variantId) !== match[1] ||
         body.designApproved !== true || body.approvalVersion !== "1")
       return json({ error: "Select an approved merchandise variant and approve your design." }, 400);
     const variantId = Number(match[1]);
@@ -165,9 +169,8 @@ export async function POST(request: Request) {
           sameDesign:prior.sameDesign
         },409);
     }
-    // Only one US item; the catalog estimate is a ceiling, not an
-    // address-specific guarantee. Never charge if current supplier pricing
-    // exceeds the owner-approved allowance.
+    // Each unit includes the US basic-shipping retail allowance; verify
+    // supplier additional-item charges before a multi-copy payment.
     // Move the approved basic US shipping into the item price, instead of
     // collecting it as a separate charge. The all-in base total does not
     // increase over the former item + basic shipping total.
@@ -175,9 +178,9 @@ export async function POST(request: Request) {
     const includedShipping = sku.estimatedShippingCents;
     const displayPrice = roundMerchTotalTo99(subtotal,includedShipping);
     const roundingCents=displayPrice-subtotal-includedShipping;
-    const total = displayPrice;
+    const total = displayPrice*quantity;
     const fee = Math.ceil(total * 0.029) + 30;
-    if (subtotal + roundingCents - sku.productionCostCents - fee < 500)
+    if ((subtotal+roundingCents-sku.productionCostCents)*quantity-fee < 500*quantity)
       return json({ error: "Supplier pricing requires review." }, 409);
     if (!extra) {
       try {
@@ -196,7 +199,7 @@ export async function POST(request: Request) {
         return json({ error: "This supplier option or shipping rate has changed. Checkout is paused for this product." }, 409);
       }
     }
-    const deliveryTiers=await includedUSShippingTiers(sku);
+    const deliveryTiers=await includedUSShippingTiers(sku,quantity);
     const shippingOptions:Stripe.Checkout.SessionCreateParams.ShippingOption[]=
       deliveryTiers.map(t=>({
         shipping_rate_data:{
@@ -204,7 +207,7 @@ export async function POST(request: Request) {
           display_name:t.extraCents===0
             ? "FREE US "+(t.method==="economy"?"Economy":"Standard")+" Shipping"
             : "US "+(t.method==="priority"?"Priority":"Standard")+" (faster)",
-          fixed_amount:{amount:t.extraCents,currency:"usd"},
+          fixed_amount:{amount:t.extraCents*quantity,currency:"usd"},
           metadata:{
             novea_variant:String(variantId),novea_method:t.method,
             novea_printify:String(t.printifyMethod),
@@ -233,21 +236,21 @@ export async function POST(request: Request) {
       checkout_display_price_cents: String(displayPrice),
       included_shipping_cents: String(includedShipping),
       delivery_tiers: JSON.stringify(deliveryTiers),
-      quantity: "1", currency: "usd"
+      quantity: String(quantity), currency: "usd"
     };
     const session = await stripe.checkout.sessions.create({
       mode: "payment", payment_method_types: ["card"],
       customer_email: user.email, client_reference_id: user.id,
       line_items: [{ price_data: { currency: "usd", product_data: {
         name: "NOVÉA Personalized " + customerProductName(sku.title) + " — " + sku.option,
-        description: "Personalized merchandise, one item. Basic US shipping included." }, unit_amount: displayPrice }, quantity: 1 }],
+        description: "Personalized merchandise. Basic US shipping included in each item price." }, unit_amount: displayPrice }, quantity }],
       phone_number_collection: { enabled: true },
       shipping_address_collection: { allowed_countries: ["US"] },
       shipping_options: shippingOptions,
       metadata, payment_intent_data: { metadata },
       success_url: testMode ? "https://noveaodelis.com/admin?merch_test_session={CHECKOUT_SESSION_ID}" : "https://noveaodelis.com/my-orders?checkout=success&session_id={CHECKOUT_SESSION_ID}",
       cancel_url: "https://noveaodelis.com/creative-studio/products/editor?variant=" + variantId + (testMode ? "&checkout=test_cancelled" : "&checkout=cancelled")
-    }, { idempotencyKey: (testMode ? "merch-test-" : "merch-live-") + user.id + "-" + body.artworkId + "-" + variantId + "-included-basic-99-v1" });
+    }, { idempotencyKey: (testMode ? "merch-test-" : "merch-live-") + user.id + "-" + body.artworkId + "-" + variantId + "-qty-" + quantity + "-included-basic-99-v2" });
     if (!session.url) return json({ error: "Unable to start payment." }, 503);
     return json({ success: true, url: session.url, testMode,
       orderMode: testMode ? "test" : "live", artworkId: body.artworkId });

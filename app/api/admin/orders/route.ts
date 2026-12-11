@@ -217,7 +217,7 @@ export async function GET(request: Request) {
         const paidTotal = Number(order.amount_paid_cents);
         const chargedShipping = Math.round(Number(order.shipping_amount) * 100);
         maxFulfillmentCostCents = merch && Number.isSafeInteger(paidTotal)
-          ? Math.max(0,paidTotal-(Math.ceil(paidTotal*0.029)+30)-500)
+          ? Math.max(0,paidTotal-(Math.ceil(paidTotal*0.029)+30)-500*(merch?order.quantity:1))
           : product.maxFulfillmentCostCents;
 
         productConfigurationValid =
@@ -227,14 +227,14 @@ export async function GET(request: Request) {
             product.providerId &&
           order.printify_variant_id ===
             product.variantId &&
-          order.quantity === product.quantity &&
+          (merch ? Number.isSafeInteger(order.quantity)&&order.quantity>=1&&order.quantity<=99 : order.quantity===product.quantity) &&
           order.currency === product.currency &&
           (merch
             ? Number.isSafeInteger(paidTotal) &&
               Number.isSafeInteger(chargedShipping) &&
               chargedShipping >= 0 &&
               order.item_price === product.priceCents / 100 &&
-              paidTotal === product.priceCents + chargedShipping
+              paidTotal === product.priceCents*order.quantity + chargedShipping
             : paidTotal === product.priceCents + product.shippingCents);
 
       } catch {
