@@ -232,7 +232,7 @@ export default function MyOrders() {
         const seen = new Set<string>();
         for (const file of data.files) {
           if (!file || typeof file.name !== "string" ||
-              !/^[a-z0-9_-]+\\.pdf$/.test(file.name) || seen.has(file.name) ||
+              !/^[a-z0-9_-]+\.pdf$/.test(file.name) || seen.has(file.name) ||
               typeof file.url !== "string") {
             throw new Error("Invalid PDF listing");
           }
