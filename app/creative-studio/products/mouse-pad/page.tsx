@@ -1021,16 +1021,11 @@ export default function MousePadPage() {
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [objects, background, hasArtwork]);
 
-  // A single confirmation click also prepares the full-resolution print file.
-  // Checkout still requires an approved blob matching the unchanged design.
-  async function confirmDesign(checked: boolean) {
-    if (!checked) { setApproval(null); return; }
+  // Customers must inspect the same full-resolution PNG that is uploaded to
+  // their private order. Preparing it must never implicitly approve it.
+  async function preparePrintProof() {
     if (proofLoading || checkoutLock.current || importing || testingCheckout || !hasArtwork) return;
     setCheckoutError("");
-    if (proofCurrent && proof) {
-      setApproval({ objects, background, owner: accountEmail, blob: proof.blob });
-      return;
-    }
     setApproval(null);
     setProofLoading(true);
     const confirmedObjects = objects;
@@ -1041,10 +1036,20 @@ export default function MousePadPage() {
       if (blob.size > LARGE_ARTWORK_LIMIT)
         throw new Error("This artwork is larger than 35 MB. Please choose a smaller photo.");
       setProof({objects: confirmedObjects, background: confirmedBackground, owner: confirmedOwner, blob, url: URL.createObjectURL(blob)});
-      setApproval({objects: confirmedObjects, background: confirmedBackground, owner: confirmedOwner, blob});
     } catch (err) {
-      setCheckoutError(err instanceof Error ? err.message : "Unable to prepare your artwork for printing.");
+      setCheckoutError(err instanceof Error ? err.message : "Unable to prepare your print proof.");
     } finally { setProofLoading(false); }
+  }
+
+  function confirmDesign(checked: boolean) {
+    if (!checked) { setApproval(null); return; }
+    if (proofLoading || checkoutLock.current || importing || testingCheckout || !hasArtwork || !proofCurrent || !proof) {
+      setApproval(null);
+      setCheckoutError("Prepare and inspect the exact print file before approving it.");
+      return;
+    }
+    setCheckoutError("");
+    setApproval({ objects, background, owner: accountEmail, blob: proof.blob });
   }
 
   async function startCheckout() {
@@ -1257,7 +1262,7 @@ export default function MousePadPage() {
         <ol style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12,listStyle:"none",padding:0,margin:0}}>
           <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>1. Add a picture</strong>In the customization tools below, open <strong>Upload Artwork or Photo</strong> or <strong>Choose from My Designs</strong>. Your colored Creative Studio artwork appears automatically if you brought it here.</li>
           <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>2. Adjust your design</strong>Drag the photo across the mouse pad preview to move it. Use the corners to resize, choose <strong>Fit Whole Photo</strong> to show everything, or <strong>Fill Product</strong> to cover the mouse pad (edges can crop).</li>
-          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>3. Confirm your artwork</strong>Review your design in the workspace above, then check the confirmation box. The print file prepares automatically.</li>
+          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>3. Confirm your artwork</strong>Prepare the exact print file, inspect its colors, centering and safe margins, then approve it before checkout.</li>
           <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>4. Order only if you choose</strong>Designing is free. When you're happy with your design, sign in, choose U.S. shipping, and use <strong>Continue to Secure Checkout</strong> to pay. Stripe handles payment.</li>
         </ol>
         <p role="status" style={{fontWeight:700,color:"#477D6A",margin:"16px 0 8px",textAlign:"center"}}>
@@ -1521,8 +1526,8 @@ export default function MousePadPage() {
             <p className="note">Your design on the finished mouse-pad shape. Updates automatically as you edit.</p>
             <div className="live-mouse-preview-scene">
               <div className="live-mouse-preview-pad">
-                {livePreview ? (
-                  <img src={livePreview} alt="Live preview of your design on a rectangular mouse pad" />
+                {(proofCurrent && proof ? proof.url : livePreview) ? (
+                  <img src={proofCurrent && proof ? proof.url : livePreview!} alt="Preview of the print design on a rectangular mouse pad" />
                 ) : (
                   <span>{hasArtwork ? "Preparing your preview..." : "Add a photo or design to preview your mouse pad."}</span>
                 )}
@@ -1865,14 +1870,51 @@ export default function MousePadPage() {
 
           <section className="approval-panel" id="novea-confirm-mousepad" style={{scrollMarginTop:24}}>
             <h2>Step 3: Confirm Your Design</h2>
-            <p>Your design is already visible in the workspace above. Check the box to approve it for printing.</p>
+            <p>First prepare and inspect the exact full-resolution print file. Then approve that image for printing.</p>
+            {!proofCurrent && (
+              <button type="button" onClick={() => { void preparePrintProof(); }}
+                disabled={!hasArtwork || proofLoading || testingCheckout || importing}
+                style={{display:"block",width:"100%",maxWidth:420,margin:"12px auto",padding:"13px 18px",
+                  background:"#652C46",color:"#fff",fontSize:16,fontWeight:700,border:0,borderRadius:9,cursor:"pointer"}}>
+                {proofLoading ? "Preparing full-resolution print proof..." : "Prepare Final Print Proof"}
+              </button>
+            )}
+            {proofCurrent && proof && (
+              <section aria-label="Exact full-resolution print file for approval"
+                style={{margin:"16px auto",padding:15,maxWidth:520,textAlign:"center",
+                  background:"#fffdf9",border:"1px solid #d7b9c8",borderRadius:12}}>
+                <h3 style={{fontSize:19,color:"#652C46",margin:"0 0 10px"}}>Final Print File — 2925 × 2502 pixels</h3>
+                <p style={{fontSize:14,lineHeight:1.5}}>
+                  This is the exact PNG that will be saved with your order and sent for production—not a product mockup.
+                </p>
+                <div style={{position:"relative",width:"100%",maxWidth:440,margin:"12px auto"}}>
+                  <img src={proof.url} alt="Full-resolution print design showing its exact background, positioning, and edges"
+                    style={{display:"block",width:"100%",height:"auto",border:"1px solid #b8a9a4",borderRadius:8}} />
+                  <div aria-hidden="true" style={{position:"absolute",inset:"8%",border:"2px dashed #945e78",borderRadius:5,pointerEvents:"none"}} />
+                </div>
+                <p style={{fontSize:14,lineHeight:1.6}}>
+                  The dashed line marks an approximate safe area and <strong>will not print</strong>.
+                  Keep logos, faces, and text inside it so small production shifts cannot cut them off.
+                  Background colors or full-bleed photos can extend to the edges.
+                </p>
+                <p style={{fontSize:14,lineHeight:1.6}}>
+                  Selected canvas background: <strong>{background.toUpperCase()}</strong>.
+                  An uploaded image may contain its own opaque background, which is not changed by the canvas color.
+                  Check for unwanted light rectangles or mismatched colors.
+                </p>
+              </section>
+            )}
             <label className="approval-label">
-              <input type="checkbox" checked={approved} disabled={!hasArtwork || proofLoading || testingCheckout || importing} onChange={e => { void confirmDesign(e.target.checked); }} />
-              <span>I have reviewed my design and confirm that everything is correct and ready for printing.</span>
+              <input type="checkbox" checked={approved}
+                disabled={!proofCurrent || !hasArtwork || proofLoading || testingCheckout || importing}
+                onChange={e => { confirmDesign(e.target.checked); }} />
+              <span>I inspected the exact print file above. I approve its background, centering, size, and artwork for production.</span>
             </label>
-            {proofLoading && <p className="note" role="status">Preparing your confirmed artwork for printing…</p>}
-            {!approved && hasArtwork && <p className="note">Please confirm again after any artwork change.</p>}
-            {approved && <p className="success" role="status">✓ Design confirmed.</p>}
+            {proofLoading && <p className="note" role="status">Preparing the full-resolution print file…</p>}
+            {!approved && hasArtwork && <p className="note">
+              {!proofCurrent ? "Create a new print proof after each design or background change." : "Inspect the final print file above, then check the approval box."}
+            </p>}
+            {approved && <p className="success" role="status">✓ Exact print file reviewed and approved.</p>}
           </section>
           <ChristmasDeliveryNotice compact />
            <p className="note"><strong>$14.99 — <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span></strong></p>
@@ -1890,7 +1932,7 @@ export default function MousePadPage() {
             <p className="note">US shipping only. Standard shipping rates are verified at checkout. Final delivery may vary.</p>
           </section>}
           <p className="note" role="status" style={{fontWeight:700,color:"#652C46"}}>
-            {!hasArtwork ? "To order: add a picture or text first." : !approved ? "Next: check the design confirmation box above." : !accountEmail ? "Next: sign in using My Designs." : "Your design is confirmed. You can continue to secure checkout."}
+            {!hasArtwork ? "To order: add a picture or text first." : !approved ? "Next: prepare the final print file, review it, and then check the approval box above." : !accountEmail ? "Next: sign in using My Designs." : "Your design is confirmed. You can continue to secure checkout."}
           </p>
           <p className="note"><strong>Real payment checkout:</strong> Your card is charged only if you complete payment on Stripe. Already purchased a mouse pad? Check <a href="/my-orders">My Orders</a> before paying again.</p>
           <button className="checkout" disabled={testingCheckout || importing || proofLoading || !accountReady || !accountEmail || !approved || verification?.kind === "pending" || verification?.kind === "error"} onClick={startCheckout}>
