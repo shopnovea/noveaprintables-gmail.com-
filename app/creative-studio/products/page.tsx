@@ -19,9 +19,6 @@ import { NEXT_SCREEN_11_CANDIDATES,NEXT_SCREEN_11_BASE_CANDIDATES } from "../../
 import { FINAL_SIX_OPTIONS } from "../../../lib/final-six-options";
 import { PHONE_CASE_OPTIONS } from "../../../lib/phone-case-options";
 import {BABY_KIDS_SALE_OPTIONS} from "../../../lib/baby-kids-sale-options";
-import {YOUTH_COMPETITOR_CATALOG} from "../../../lib/youth-competitor-catalog";
-import {LONG_SLEEVE_REPLACEMENT_CATALOG} from "../../../lib/long-sleeve-replacement-catalog";
-import {BUDGET_GARMENT_CATALOG} from "../../../lib/budget-garment-catalog";
 import {parseBabyKidsSizeColor,compareBabyKidsSizes} from "../../../lib/baby-kids-option-label";
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
@@ -35,15 +32,6 @@ type Product = {category:string;title:string;images:string[];description:string;
 const specialtyProducts: Product[] = [...SPECIALTY_CATALOG];
 // Newly owner-selected styles are visible for browsing only. No approved exact
 // Printify variants, USA origin checks or retail prices exist for these yet.
-const temporarilyHiddenGarmentTitles = new Set<string>([
-  "Kids Heavy Cotton™ Tee",
-  "Youth Easy Cotton Tee",
-  "Unisex CVC Three-Quarter Sleeve Tee",
-  "Unisex Tri-Blend 3\\4 Raglan Tee",
-  "Youth Competitor Tee",
-  "Youth Long Sleeve Competitor Tee (Sport-Tek Front Print)",
-]);
-
 const reviewProducts: Product[] = [
   // All three owner-selected, US-supplier-checked easy-to-design items. Price
   // and Printify exact shop cost are still on hold: previews ONLY.
@@ -53,41 +41,6 @@ const reviewProducts: Product[] = [
     options:[item.option,...("moreOptions" in item?item.moreOptions.map(v=>v.option):[])],
     blueprintId:item.blueprintId,pendingReview:true
   })),
-  {
-    category:LONG_SLEEVE_REPLACEMENT_CATALOG.category,
-    title:LONG_SLEEVE_REPLACEMENT_CATALOG.title,
-    images:[LONG_SLEEVE_REPLACEMENT_CATALOG.sourceImage],
-    description:"Sport-Tek YST350LS Black / Small youth long-sleeve tee. "+
-      "U.S.-based front-only DTF printing. Basic U.S. shipping included "+
-      "when its exact supplier option passes live checkout.",
-    options:[LONG_SLEEVE_REPLACEMENT_CATALOG.option],
-    brand:LONG_SLEEVE_REPLACEMENT_CATALOG.brand,
-    blueprintId:LONG_SLEEVE_REPLACEMENT_CATALOG.blueprintId,
-    pendingReview:true
-  },
-  ...BUDGET_GARMENT_CATALOG.map(item=>({
-    title:item.title,category:item.category,brand:item.brand,
-    description:"Actual U.S.-provider garment. Only this exact supplier size "+
-      "and fabric color are prepared for personalized front printing. "+
-      "Basic U.S. shipping is included when current supplier checkout is available.",
-    options:[item.option],images:[],
-    blueprintId:item.blueprintId,pendingReview:true,
-  })),
-  // A separately fixed and owner-priced U.S. front-only Sport-Tek replacement.
-  // Remains visibly unorderable unless active seller and current exact
-  // Printify manufacturing/shipping/print checks pass on the server.
-  {
-    category:YOUTH_COMPETITOR_CATALOG.category,
-    title:YOUTH_COMPETITOR_CATALOG.title,
-    images:[YOUTH_COMPETITOR_CATALOG.sourceImage],
-    description:"Moisture-wicking 100% polyester Sport-Tek youth tee. "+
-      "The approved replacement option is Black / Small. "+
-      "Free basic U.S. shipping is included when live checkout is available.",
-    options:[YOUTH_COMPETITOR_CATALOG.option],
-    blueprintId:YOUTH_COMPETITOR_CATALOG.blueprintId,
-    brand:YOUTH_COMPETITOR_CATALOG.brand,
-    pendingReview:true,
-  },
   // Owner-only: discontinued embroidery hoodie and unverified youth polo
   // remain in supplier research, but shoppers must not see unsellable products.
   ...VISIBLE_SELECTED_NEW_ARRIVALS.filter(item=>item.blueprintId!==1688).map(item => ({
@@ -122,7 +75,7 @@ const reviewProducts: Product[] = [
     description:item.description,options:[],blueprintId:item.blueprintId,
     brand:item.brand,pendingReview:true,
   })),
-].filter(p=>!temporarilyHiddenGarmentTitles.has(p.title));
+];
 
 const products: Product[] = [
   {
@@ -1387,9 +1340,6 @@ const pricedPreviewTitles=new Set<string>([
   ...FINAL_SIX_OPTIONS.map(v=>v.title),
   ...PHONE_CASE_OPTIONS.map(v=>v.title),
   ...BABY_KIDS_SALE_OPTIONS.map(v=>v.title),
-  YOUTH_COMPETITOR_CATALOG.title,
-  LONG_SLEEVE_REPLACEMENT_CATALOG.title,
-  ...BUDGET_GARMENT_CATALOG.map(v=>v.title),
 ]);
 const approvedSpecialtyTitles=new Set<string>(SPECIALTY_SALE_OPTIONS.map(v=>v.title));
 // Only U.S.-address wrapping-paper suppliers belong in the storefront.
@@ -1939,7 +1889,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   const simpleApprovedChoices=SIMPLE_PROFIT_MAKERS.filter(v=>
     v.category==="Candles"||
     ["Hardcover Journal","Spiral Notebook","Gloss Poster"].includes(v.title));
-  const baseChoices=[...simpleApprovedChoices,...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS,YOUTH_COMPETITOR_CATALOG,LONG_SLEEVE_REPLACEMENT_CATALOG,...BUDGET_GARMENT_CATALOG]
+  const baseChoices=[...simpleApprovedChoices,...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS]
     .filter(v=>v.title===p.title);
   const choices=[...baseChoices,...babyOptions.filter(v=>
     !baseChoices.some(x=>x.variantId===v.variantId)).map(v=>({...v,title:p.title}))];
@@ -2018,9 +1968,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   },[selected]);
   return <article className="novea-specialty-card novea-equal-card">
     <div className="novea-specialty-image" style={{position:"relative"}}>
-      {babyStyle||p.title===YOUTH_COMPETITOR_CATALOG.title||
-        p.title===LONG_SLEEVE_REPLACEMENT_CATALOG.title||
-        BUDGET_GARMENT_CATALOG.some(v=>v.title===p.title)
+      {babyStyle
         ?<PrintifyShirtPreview name={p.title} option={selectedOption}
           variantId={selected} fallbackPhoto={photo??null}
           preferCatalogPhoto={photoIndex!==null} babyKids={true}/>
@@ -2410,8 +2358,7 @@ function firstSaleOption(product:Product):number|null{
    ...EXPANSION_SELLABLE_OPTIONS,
    ...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,
    ...BABY_KIDS_SALE_OPTIONS,
-   YOUTH_COMPETITOR_CATALOG,LONG_SLEEVE_REPLACEMENT_CATALOG,
-   ...BUDGET_GARMENT_CATALOG]
+  ]
    .find(v=>v.title===product.title)?.variantId??null;
  if(product.specialty)return compactSpecialtyOptions(product.title,
    SPECIALTY_SALE_OPTIONS.filter(v=>v.title===product.title))[0]?.variantId??null;
@@ -2428,7 +2375,7 @@ function candidateSaleOptions(product:Product):number[]{
        (["Hardcover Journal","Spiral Notebook","Gloss Poster"].includes(v.title)||v.category==="Candles")),
       ...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,
        ...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS,
-       YOUTH_COMPETITOR_CATALOG,LONG_SLEEVE_REPLACEMENT_CATALOG,...BUDGET_GARMENT_CATALOG]
+       ]
       .filter(v=>v.title===product.title).map(v=>v.variantId)
     :product.specialty
       ?compactSpecialtyOptions(product.title,
