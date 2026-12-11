@@ -40,6 +40,7 @@ export async function GET(request: Request) {
   const rawId = params.get("variantId");
   if (!rawId || !/^[1-9][0-9]{1,8}$/.test(rawId)) return unavailable();
   const variantId = Number(rawId);
+  if ([38526,179114,261570,38037,87747,87633].includes(variantId)) return unavailable(); // Discontinued unverified garments.
   if (variantId === 69369) return unavailable(); // One-sided oval retired; no new checkout.
   if (variantId === 120770) return unavailable(); // Youth polo held: unverified single-chest supplier cost.
   const approved = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus(),...longSleeveReplacementSkus(),...youthCompetitorSkus(),...budgetGarmentSkus()];
