@@ -28,6 +28,17 @@ const homeSections = [
     ],
   },
   {
+    id: "personalized-candles",
+    eyebrow: "A LITTLE LIGHT • A PERSONAL TOUCH",
+    title: "Personalized Candles",
+    description: "Explore candles you can personalize with a favorite photo, artwork, or meaningful design. Choose an available style and make a thoughtful gift.",
+    color: "#F2DECB",
+    emoji: "🕯️",
+    links: [
+      {label: "Explore Personalized Candles", href: "/creative-studio/products?category=Candles"},
+    ],
+  },
+  {
     id: "printables-calendars",
     eyebrow: "PRINT AT HOME",
     title: "Printables & Calendars",
@@ -146,6 +157,7 @@ export default function Home() {
         <p>Color online, make your own art or add a favorite photo. Choose a personalized gift or a printable whenever you're ready.</p>
         <div className="keepsake-choices">
           <a href="/creative-studio/products" className="keepsake-link hero-shop-link">Shop Personalized Gifts</a>
+          <a href="/creative-studio/products?category=Candles" className="keepsake-link hero-shop-link">Explore Candles</a>
           <a href="/creative-studio" className="keepsake-link hero-studio-link">Color & Create Online</a>
           <a href="/my-designs" className="keepsake-link keepsake-link-outline account-hero-link">
             {accountLabel === "SIGN IN" ? "Log In / Create Account" : "My Account / My Designs"}
@@ -1011,13 +1023,16 @@ export default function Home() {
         }
         main .keepsake-link.hero-shop-link:hover,
         main .keepsake-link.hero-studio-link:hover{background:#F7EDF1;color:#652C46;}
-        main .home-pathways-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 19px; }
+        main .home-pathways-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 19px; }
         main .home-pathway.featured-pathway {
           border: 2px solid #D4B5C4;
           box-shadow: 0 10px 26px #652C4616;
         }
         main #create-for-free { background: #FBF4F8; border-color: #D9B8CC; }
         main #personalized-gifts { background: #F0F6FB; border-color: #A9C6DB; }
+        main #personalized-candles { background: #FFF7F0; border-color: #D8B9A0; }
+        main #personalized-candles .home-pathway-primary { background: #79554C; }
+        main #personalized-candles .home-pathway-primary:hover { background: #644239; }
         main .home-pathway.featured-pathway .home-pathway-symbol { height: 105px; font-size: 3.6rem; }
         main .home-pathway.featured-pathway h3 {
           font-size: clamp(1.65rem,2.6vw,2.1rem);
@@ -1046,9 +1061,9 @@ export default function Home() {
         main .home-pathway.printable-pathway .home-pathway-primary{padding:15px 18px;font-size:1rem;}
         @media(min-width:701px) and (max-width:1000px){
           main .home-pathways-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
-          main .home-pathway.printable-pathway{grid-column:1 / -1;}
+          main .home-pathway.printable-pathway{grid-column:auto;}
           main .home-pathway.printable-pathway .home-pathway-links{
-            display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+            display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
           }
         }
         @media (max-width: 700px) {
