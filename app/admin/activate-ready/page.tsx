@@ -107,29 +107,6 @@ function safeBatches():Batch[]{
    body:{confirmed:"owner_activate_three_exact_shipped_paper_goods",
      prices:{journal:2599,notebook:2399,poster:2299}},
    expectedSuccess:"paper",verifiedVariants:[65223,34240,95727]});
- const garments=[
-  ["Kids Heavy Cotton™ Tee",38526,2499],
-  ["Youth Easy Cotton Tee",179114,2399],
-  ["Unisex CVC Three-Quarter Sleeve Tee",261570,3099],
-  ["Unisex Tri-Blend 3\\4 Raglan Tee",38037,3499]
- ] as const;
- for(const [title,variantId,priceCents] of garments){
-  list.push({group:"Approved garment · "+title,
-    path:"/api/admin/activate-budget-garment",
-    body:{confirmed:"approve_exact_budget_garment_for_live_sale",
-      variantId,title,priceCents},expectedSuccess:"budget",
-    verifiedVariants:[variantId],retailCents:priceCents});
- }
- list.push({group:"Youth Competitor Tee · front-only",
-   path:"/api/admin/activate-youth-competitor",
-   body:{confirmed:"release_one_sport_tek_youth_competitor_front_only",
-     variantId:87747,priceCents:2799},
-   expectedSuccess:"youth",verifiedVariants:[87747],retailCents:2799});
- list.push({group:"Youth Long Sleeve Competitor Tee · front-only",
-   path:"/api/admin/activate-long-sleeve-replacement",
-   body:{confirmed:"release_distinct_sport_tek_youth_long_sleeve_black_small",
-     variantId:87633,priceCents:2999},
-   expectedSuccess:"long-sleeve",verifiedVariants:[87633],retailCents:2999});
  return list;
 }
 const approvedStatus=new Set(["activated","already_active"]);
@@ -146,8 +123,8 @@ export default function ActivateReadyPage(){
    if(busy)return;
    if(!window.confirm(
      "Register or activate only existing NOVÉA products with owner-approved "+
-     "prices and valid supplier checks? The four neck-print HOLD styles "+
-     "are EXCLUDED. Verified styles may accept real customer payments. "+
+     "prices and valid supplier checks? Discontinued garment options "+
+     "are excluded. Verified styles may accept real customer payments. "+
      "Printify manufacturing remains manual. This action itself "+
      "creates NO customer charge, Printify order, or supplier production. "+
      "Continue?"
@@ -226,16 +203,11 @@ export default function ActivateReadyPage(){
              processed++;
            }
          }else{
-           const exactRelease=["candle","paper","budget","youth","long-sleeve"]
+           const exactRelease=["candle","paper"]
              .includes(task.expectedSuccess??"");
            const exactStatuses=[
              "ACTIVE_CHECKOUT_GATED_BY_LIVE_SUPPLIER_CHECK",
-             "ALREADY_ACTIVE_LIVE_SUPPLIER_VERIFIED",
-             "ACTIVATED_LIVE_CHECKOUT_GATED",
-             "ALREADY_ACTIVE_SUPPLIER_VERIFIED",
-             "ACTIVATED_EXACT_FRONT_ONLY_REPLACEMENT",
-             "ALREADY_ACTIVE_LONG_SLEEVE_VERIFIED",
-             "ACTIVATED_EXACT_LONG_SLEEVE_FRONT_ONLY"
+             "ALREADY_ACTIVE_LIVE_SUPPLIER_VERIFIED"
            ];
            const valid=exactRelease?
              exactStatuses.includes(result.status??"")&&
@@ -334,8 +306,7 @@ export default function ActivateReadyPage(){
    <h1 style={{fontFamily:"Georgia,serif",fontSize:32,
      margin:"22px 0 12px"}}>Activate Approved Products</h1>
    <p style={{fontSize:16,lineHeight:1.65,maxWidth:760}}>
-     Focus on products NOVÉA already researched and priced, instead of
-     spending more time on the four problem clothing styles. This one
+     Focus on products NOVÉA already researched and priced. This
      owner-only operation uses the existing approved supplier and retail
      checks for gifts, ornaments, coasters, totes, stickers, puzzles,
      accessories, phone cases, approved candles, paper goods, and verified Baby &amp; Kids options.
