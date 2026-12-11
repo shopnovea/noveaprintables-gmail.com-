@@ -110,6 +110,16 @@ export async function recordPaidMerchandise(
  } else if(meta.shipping_policy){
    return reply({error:"Unknown shipping policy."},409);
  }
+ // Confirm the captured Stripe checkout is for exactly one approved SKU
+ // and the exact number of identical units before recording the order.
+ const lineItems=await stripe.checkout.sessions.listLineItems(session.id,{limit:2});
+ const expectedUnitPrice=productPrice+sku.estimatedShippingCents+roundingCents;
+ if(lineItems.has_more||lineItems.data.length!==1||
+    lineItems.data[0].quantity!==quantity||
+    lineItems.data[0].price?.unit_amount!==expectedUnitPrice||
+    lineItems.data[0].price?.currency!=="usd"||
+    lineItems.data[0].amount_total!==expectedUnitPrice*quantity)
+   return reply({error:"Paid merchandise line-item quantity or price mismatch."},409);
  const expectedTotal=quantity*(productPrice+shippingCents+roundingCents);
  const fee=Math.ceil(expectedTotal*0.029)+30;
  if(meta.product!==productType||meta.merch_title!==sku.title||
@@ -236,7 +246,8 @@ export async function recordPaidMerchandise(
  if(insertError?.code==="23505"){
   const saved=await currentOrder();
   if(!saved.error&&saved.data&&saved.data.buyer_id===buyer&&
-    saved.data.stripe_payment_intent_id===payment.id&&saved.data.approved_artwork_hash===meta.approved_artwork_hash)
+    saved.data.stripe_payment_intent_id===payment.id&&saved.data.approved_artwork_hash===meta.approved_artwork_hash&&
+    saved.data.quantity===quantity&&saved.data.amount_paid_cents===expectedTotal)
    return reply({received:true,alreadyRecorded:true,orderId:saved.data.id,fulfillmentEnabled:false});
  }
  if(insertError||typeof orderId!=="string"){
