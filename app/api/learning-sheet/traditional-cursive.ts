@@ -72,7 +72,15 @@ export async function createTraditionalCursive(id:string,format:"pdf"|"svg"){
      const originX=x+(penX+pos.xOffset)*scale;
      const originY=y-(penY+pos.yOffset)*scale;
      const glyphPath=glyph.path.toSVG();
-     page.drawSvgPath(glyphPath,{x:originX,y:pY(originY),scale,color:rgb(.55,.55,.55)});
+     // pdf-lib's drawSvgPath reverses Y internally. Font outlines are already
+     // Y-up, so invert the SVG path's Y coordinates before passing them in.
+     const commandNames:Record<string,string>={moveTo:"M",lineTo:"L",quadraticCurveTo:"Q",bezierCurveTo:"C",closePath:"Z"};
+     const pdfPath=(glyph.path as typeof glyph.path & {commands:Array<{command:string;args:number[]}>}).commands.map(part=>{
+       const operation=commandNames[part.command];
+       if(!operation)throw new Error("Unsupported school cursive outline command: "+part.command);
+       return operation+" "+part.args.map((num,idx)=>String(idx%2===1?-num:num)).join(" ");
+     }).join(" ");
+     page.drawSvgPath(pdfPath,{x:originX,y:pY(originY),scale,color:rgb(.55,.55,.55)});
      lines.push('<path d="'+glyphPath+'" fill="#888" transform="translate('+originX.toFixed(3)+' '+originY.toFixed(3)+') scale('+scale.toFixed(6)+' -'+scale.toFixed(6)+')"/>');
      penX+=pos.xAdvance;penY+=pos.yAdvance;
    });
