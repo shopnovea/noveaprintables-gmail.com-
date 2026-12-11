@@ -462,6 +462,7 @@ export async function GET(request: NextRequest) {
 
     if (paidCursiveIdSet.has(pictureId)) {
       const result = await createPaidCursive(pictureId, "pdf");
+      if (typeof result.body === "string") throw new Error("Expected a PDF document");
       return new NextResponse(new Uint8Array(result.body), {
         headers: {
           "Content-Type": "application/pdf",
