@@ -19,7 +19,7 @@ const warmups=[
   {id:"cursive-baseline",name:"Cursive Alphabet U–Z",letters:["U u","V v","W w","X x","Y y","Z z"]},
 ] as const;
 
-export const traditionalCursiveIds=[
+export const traditionalCursiveIds:string[]=[
   ...warmups.map(item=>item.id),
   ...christmasCursiveSheets.map(item=>item.id)
 ];
