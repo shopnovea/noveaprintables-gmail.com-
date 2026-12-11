@@ -54,8 +54,8 @@ export async function GET(request:Request){
      return {
        title:group.title,blueprintId:group.blueprintId,
        providerId:group.providerId,
-       status:unapproved.length?"ADDITIONAL_SUPPLIER_CHOICES_FOUND":
-         missingApproved.length?"APPROVED_SKU_NOT_CURRENTLY_AVAILABLE":
+       status:missingApproved.length?"APPROVED_SKU_NOT_CURRENTLY_AVAILABLE":
+         unapproved.length?"ADDITIONAL_SUPPLIER_CHOICES_FOUND":
          "MAPPED_ALL_AVAILABLE_SUPPLIER_OPTIONS",
        catalogVariantCount:available.length,
        approvedVariantCount:ids.size,

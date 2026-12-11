@@ -2393,7 +2393,9 @@ function firstSaleOption(product:Product):number|null{
     (["Hardcover Journal","Spiral Notebook","Gloss Poster"].includes(v.title)||v.category==="Candles")),
    ...EXPANSION_SELLABLE_OPTIONS,
    ...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,
-   ...BABY_KIDS_SALE_OPTIONS]
+   ...BABY_KIDS_SALE_OPTIONS,
+   YOUTH_COMPETITOR_CATALOG,LONG_SLEEVE_REPLACEMENT_CATALOG,
+   ...BUDGET_GARMENT_CATALOG]
    .find(v=>v.title===product.title)?.variantId??null;
  if(product.specialty)return compactSpecialtyOptions(product.title,
    SPECIALTY_SALE_OPTIONS.filter(v=>v.title===product.title))[0]?.variantId??null;
