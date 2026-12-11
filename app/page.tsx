@@ -1159,6 +1159,31 @@ export default function Home() {
         main#home .header nav a:focus-visible,main#home .home-pathway-links a:focus-visible {
           outline:3px solid #652C46;outline-offset:3px;
         }
+
+        /* Match Free Printables navigation exactly: one warm linen color for
+           every homepage tab, white selection and plum underline. */
+        main#home .header nav a,
+        main#home .header nav a[data-tone] {
+          background: #EADBC8 !important;
+          color: #652C46 !important;
+          border: 1px solid transparent !important;
+          border-radius: 999px !important;
+          box-shadow: none !important;
+          font-weight: 600 !important;
+          text-decoration: none !important;
+        }
+        main#home .header nav a:hover,
+        main#home .header nav a[data-selected="true"],
+        main#home .header nav a[aria-current="page"],
+        main#home .header nav a:active {
+          background: #FFFDFB !important;
+          color: #652C46 !important;
+          border-color: transparent !important;
+          text-decoration: underline !important;
+          text-decoration-color: #652C46 !important;
+          text-underline-offset: 4px !important;
+          text-decoration-thickness: 1.5px !important;
+        }
 `}</style>
     </main>
   );
