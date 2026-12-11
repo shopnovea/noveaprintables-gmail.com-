@@ -14,10 +14,12 @@ type ServerResult={
  activatedStyles?:number;eligibleVariants?:number;
  activatedVariants?:number;registeredStyles?:number;
  registered?:number;alreadyActive?:number;
+ status?:string;variantId?:number;retailCents?:number;exactVariants?:number[];
 };
 type Batch={
  group:string;path:string;body:Record<string,unknown>;
  expectedRows?:number;expectedSuccess?:string;
+ verifiedVariants?:number[];retailCents?:number;
 };
 function safeBatches():Batch[]{
  const list:Batch[]=[
@@ -80,6 +82,54 @@ function safeBatches():Batch[]{
      expectedStyles:11,offset},
    expectedRows:Math.min(2,11-offset)
   });
+ // These exact approved SKUs were not included in the general activation.
+ // All actions require signed-in owner auth and fresh U.S. supplier checks.
+ const candles=[
+  ["Scented Soy Candle",80301,3199],
+  ["Amber Jar Candle",105841,2599],
+  ["Black Lid Soy Candle",120593,2699],
+  ["Coconut Apricot Candle",107587,2499],
+  ["White Lid Soy Candle",74407,2999],
+  ["Frosted Glass Candle",114648,4099],
+  ["Large Soy Candle",76262,3899],
+  ["Tin Candle",103124,2399],
+  ["Glass Jar Candle",119914,3599],
+  ["Soy Wax Jar Candle",147774,2799],
+  ["Full-Glass Scented Candle",73689,4699]
+ ] as const;
+ for(const [title,variantId,retailCents] of candles){
+  list.push({group:"Candles · "+title,path:"/api/admin/activate-candles",
+    body:{confirmed:"owner_activate_exact_shipped_candle",variantId,retailCents},
+    expectedSuccess:"candle",verifiedVariants:[variantId],retailCents});
+ }
+ list.push({group:"Three approved paper goods",
+   path:"/api/admin/activate-paper-goods",
+   body:{confirmed:"owner_activate_three_exact_shipped_paper_goods",
+     prices:{journal:2599,notebook:2399,poster:2299}},
+   expectedSuccess:"paper",verifiedVariants:[65223,34240,95727]});
+ const garments=[
+  ["Kids Heavy Cotton™ Tee",38526,2499],
+  ["Youth Easy Cotton Tee",179114,2399],
+  ["Unisex CVC Three-Quarter Sleeve Tee",261570,3099],
+  ["Unisex Tri-Blend 3\\4 Raglan Tee",38037,3499]
+ ] as const;
+ for(const [title,variantId,priceCents] of garments){
+  list.push({group:"Approved garment · "+title,
+    path:"/api/admin/activate-budget-garment",
+    body:{confirmed:"approve_exact_budget_garment_for_live_sale",
+      variantId,title,priceCents},expectedSuccess:"budget",
+    verifiedVariants:[variantId],retailCents:priceCents});
+ }
+ list.push({group:"Youth Competitor Tee · front-only",
+   path:"/api/admin/activate-youth-competitor",
+   body:{confirmed:"release_one_sport_tek_youth_competitor_front_only",
+     variantId:87747,priceCents:2799},
+   expectedSuccess:"youth",verifiedVariants:[87747],retailCents:2799});
+ list.push({group:"Youth Long Sleeve Competitor Tee · front-only",
+   path:"/api/admin/activate-long-sleeve-replacement",
+   body:{confirmed:"release_distinct_sport_tek_youth_long_sleeve_black_small",
+     variantId:87633,priceCents:2999},
+   expectedSuccess:"long-sleeve",verifiedVariants:[87633],retailCents:2999});
  return list;
 }
 const approvedStatus=new Set(["activated","already_active"]);
