@@ -25,7 +25,7 @@ const homeSections = [
     emoji: "📅",
     links: [
       {label: "Free Printables", href: "/free-printables"},
-      {label: "Coloring Pages", href: "/coloring-pages"},
+      {label: "Coloring Printables", href: "/coloring-pages"},
       {label: "Activity Center", href: "/activity-center"},
       {label: "Calendars", href: "/calendars"},
     ],
