@@ -102,20 +102,44 @@ const sections = [
     title: "Free Cursive Practice",
     emoji: "✍️",
     color: "#E9DFEB",
-    description: "Printable cursive warm-ups with flowing loops, ovals and practice lines.",
+    description: "Learn beautiful cursive with free tracing sheets, plus six Christmas word and phrase worksheets for three age groups.",
     items: [
-      {name:"Cursive Loop Warm-Ups",slug:"cursive-loops"},
-      {name:"Smooth Cursive Waves",slug:"cursive-waves"},
-      {name:"Connected Cursive Humps",slug:"cursive-joins"},
-      {name:"Cursive Oval Practice",slug:"cursive-ovals"},
-      {name:"Cursive Flow & Baselines",slug:"cursive-baseline"},
-    ].sort((a,b) => a.name.localeCompare(b.name)).map(({name,slug})=>({
-      name,slug,
+      {name:"Cursive Loop Warm-Ups",slug:"cursive-loops",age:"Warm-Ups"},
+      {name:"Smooth Cursive Waves",slug:"cursive-waves",age:"Warm-Ups"},
+      {name:"Connected Cursive Humps",slug:"cursive-joins",age:"Warm-Ups"},
+      {name:"Cursive Oval Practice",slug:"cursive-ovals",age:"Warm-Ups"},
+      {name:"Cursive Flow & Baselines",slug:"cursive-baseline",age:"Warm-Ups"},
+      {name:"Christmas Cursive: First Words",slug:"christmas-cursive-6-8-words",age:"Ages 6–8"},
+      {name:"Christmas Cursive: Gifts & Cheer",slug:"christmas-cursive-6-8-cheer",age:"Ages 6–8"},
+      {name:"Christmas Cursive: Winter Words",slug:"christmas-cursive-9-11-nature",age:"Ages 9–11"},
+      {name:"Christmas Cursive: Traditions",slug:"christmas-cursive-9-11-traditions",age:"Ages 9–11"},
+      {name:"Christmas Cursive: Holiday Phrases",slug:"christmas-cursive-12-phrases",age:"Ages 12+"},
+      {name:"Christmas Cursive: Festive Writing",slug:"christmas-cursive-12-writing",age:"Ages 12+"},
+    ].sort((a,b)=>a.name.localeCompare(b.name)).map(({name,slug,age})=>({
+      name,slug,age,
       preview: `/api/learning-sheet?id=${slug}&format=svg`,
       pdf: `/api/learning-sheet?id=${slug}&format=pdf`,
     })),
   },
 ];
+
+const cursiveAgeGroups = ["Ages 6–8", "Ages 9–11", "Ages 12+", "Warm-Ups"];
+
+function FreePrintableCard({name,slug,preview,pdf}: {name:string;slug:string;preview:string;pdf:string}) {
+  return (
+    <article className="free-product">
+      <a href={preview} target="_blank" rel="noopener noreferrer" aria-label={`View ${name} preview`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={preview} alt={`${name} printable preview`} loading="lazy"/>
+      </a>
+      <h3>{name}</h3>
+      <p>FREE · US Letter PDF</p>
+      <a className="free-button" href={pdf} download={`${slug}.pdf`} aria-label={`Download ${name} free PDF`}>
+        ↓ Download PDF
+      </a>
+    </article>
+  );
+}
 
 export default function FreePrintablesPage() {
   return (
@@ -205,42 +229,24 @@ export default function FreePrintablesPage() {
               {section.emoji} {section.title}
             </h2>
 
-            <div className="free-product-grid">
-              {section.items.map(
-                ({ name, slug, preview, pdf }) => (
-                  <article
-                    key={slug}
-                    className="free-product"
-                  >
-                    <a
-                      href={preview}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={preview}
-                        alt={`${name} preview`}
-                        loading="lazy"
-                      />
-                    </a>
-
-                    <h3>{name}</h3>
-
-                    <p>FREE · US Letter PDF</p>
-
-                    <a
-                      className="free-button"
-                      href={pdf}
-                      download={`${slug}.pdf`}
-                      aria-label={`Download ${name} free PDF`}
-                    >
-                      ↓ Download PDF
-                    </a>
-                  </article>
-                )
-              )}
-            </div>
+            {section.title === "Free Cursive Practice" ? (
+              cursiveAgeGroups.map((age) => (
+                <div key={age} className="free-age-group">
+                  <h3 className="free-age-title">{age === "Warm-Ups" ? "Cursive Warm-Ups" : age + " — Christmas Cursive Words"}</h3>
+                  <div className="free-product-grid">
+                    {section.items.filter((item) => "age" in item && item.age === age).map((item) => (
+                      <FreePrintableCard key={item.slug} {...item} />
+                    ))}
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="free-product-grid">
+                {section.items.map((item) => (
+                  <FreePrintableCard key={item.slug} {...item} />
+                ))}
+              </div>
+            )}
 
             <a
               href="#free-categories"
@@ -545,6 +551,18 @@ export default function FreePrintablesPage() {
         .free-collection h2 {
           font-size: 1.8rem;
           margin: 20px 0 8px;
+        }
+
+        .free-age-group { margin: 14px 0 26px; }
+        .free-age-title {
+          text-align: left;
+          font-family: Georgia,serif;
+          color: #652C46;
+          font-size: 1.35rem;
+          font-weight: normal;
+          padding: 12px 0 6px;
+          border-bottom: 1px solid #E2D6DC;
+          margin: 14px 0 0;
         }
 
         .free-product-grid {
