@@ -39,6 +39,15 @@ import {customerProductName} from "../../../../lib/customer-product-name";
 import {displayPrices} from "../../../../lib/catalog-display-prices";
 import {readLocalDesign,writeLocalDesign} from "../../../../lib/local-design-backup";
 import RealOrnamentPhoto,{hasRealOrnamentPhoto} from "../RealOrnamentPhoto";
+const temporarilyHiddenGarmentVariantIds = new Set([
+  "38526",
+  "179114",
+  "261570",
+  "38037",
+  "87747",
+  "87633",
+]);
+
 const newSpecialtyIds=new Set([
  ...SPECIALTY_SALE_OPTIONS.map(x=>String(x.variantId)),
  ...EXPANSION_SELLABLE_OPTIONS.map(x=>String(x.variantId)),
@@ -232,6 +241,9 @@ for(const option of catalog){
   if(listed.size<4)listed.add(option.id);
 }
 function offeredInEditor(p:typeof catalog[number]):boolean{
+  // Exclude the five checkout-HOLD SKUs and the separate needs-review tee.
+  // Their admin cost records remain intact for future supplier review.
+  if(temporarilyHiddenGarmentVariantIds.has(p.id))return false;
   // Safe free design only until owner approves exact private production cost,
   // retail and catalog registration. Stripe checkout remains denied.
   if(SIMPLE_PROFIT_MAKER_EDITOR_OPTIONS.some(item=>item.id===p.id))return true;
