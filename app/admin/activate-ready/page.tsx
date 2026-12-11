@@ -285,32 +285,6 @@ export default function ActivateReadyPage(){
              add("ACTIVE / REGISTERED — "+task.group+" ("+count+
                " approved styles; checkout rechecks every SKU)");
            }
-id=exactRelease?
-             exactStatuses.includes(result.status??"")&&
-             (task.verifiedVariants?.length===1?
-               result.variantId===task.verifiedVariants[0]&&
-               (task.retailCents===undefined||result.retailCents===task.retailCents):
-               task.expectedSuccess==="paper"&&result.exactVariants?.length===3&&
-               task.verifiedVariants?.every(id=>result.exactVariants?.includes(id))):
-             result.success===true&&(
-               task.expectedSuccess==="core"
-                 ?result.activeStyles===20&&result.approvedVariants===50:
-               task.expectedSuccess==="additional"
-                 ?result.additionalStyles===11&&result.additionalVariants===430:
-               task.expectedSuccess==="specialty"
-                 ?result.activatedStyles===14&&result.eligibleVariants===67:
-               task.expectedSuccess==="ceramic"
-                 ?result.activatedVariants===4&&result.registeredStyles===1:
-               false
-             );
-           if(!valid)throw Error(
-             "Incomplete publication result; no approval assumed.");
-           const count=task.expectedSuccess==="core"?20:
-             task.expectedSuccess==="additional"?11:
-             task.expectedSuccess==="specialty"?14:1;
-           active+=count;processed+=count;
-           add("ACTIVE / REGISTERED — "+task.group+" ("+count+
-             " approved styles; checkout rechecks every SKU)");
          }
        }catch(error){
          failed++;
