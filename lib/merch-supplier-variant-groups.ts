@@ -6,6 +6,11 @@ import {expansionSaleSkus} from "./expansion-sale";
 import {nextScreen11Skus} from "./next-screen-11-sale";
 import {finalSixSkus} from "./final-six-sale";
 import {phoneCaseSkus} from "./phone-case-sale";
+import {paperGoodsSaleSkus} from "./paper-goods-sale";
+import {candleSaleSkus} from "./candle-sale";
+import {longSleeveReplacementSkus} from "./long-sleeve-replacement-sale";
+import {youthCompetitorSkus} from "./youth-competitor-sale";
+import {budgetGarmentSkus} from "./budget-garment-sale";
 import {BABY_KIDS_SALE_OPTIONS} from "./baby-kids-sale-options";
 import {KEEPSAKE_PRODUCTS} from "./keepsake-config";
 
@@ -29,6 +34,11 @@ export function allOwnerApproved():OptionRow[]{
     ...nextScreen11Skus(),
     ...finalSixSkus(),
     ...phoneCaseSkus(),
+    ...paperGoodsSaleSkus(),
+    ...candleSaleSkus(),
+    ...longSleeveReplacementSkus(),
+    ...youthCompetitorSkus(),
+    ...budgetGarmentSkus(),
     ...BABY_KIDS_SALE_OPTIONS.map(row=>({
       title:row.title,blueprintId:row.blueprintId,
       providerId:row.providerId,variantId:row.variantId,option:row.option

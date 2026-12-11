@@ -7,6 +7,9 @@ import {finalSixSkus} from "../../../lib/final-six-sale";
 import {phoneCaseSkus} from "../../../lib/phone-case-sale";
 import {paperGoodsSaleSkus} from "../../../lib/paper-goods-sale";
 import {candleSaleSkus} from "../../../lib/candle-sale";
+import {longSleeveReplacementSkus} from "../../../lib/long-sleeve-replacement-sale";
+import {youthCompetitorSkus} from "../../../lib/youth-competitor-sale";
+import {budgetGarmentSkus} from "../../../lib/budget-garment-sale";
 import {roundMerchTotalTo99} from "../../../lib/merch-pricing";
 
 export const runtime="nodejs";
@@ -30,6 +33,9 @@ export async function GET(){
     ...phoneCaseSkus(),
     ...paperGoodsSaleSkus(),
     ...candleSaleSkus(),
+    ...longSleeveReplacementSkus(),
+    ...youthCompetitorSkus(),
+    ...budgetGarmentSkus(),
   ];
   const prices:Record<string,number>={"71923":1499};
   const conflicts=new Set<string>();
