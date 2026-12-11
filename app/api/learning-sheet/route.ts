@@ -195,15 +195,30 @@ function cottageScene(){
  bow(p,305,670,.7);holly(p,124,690,.5);holly(p,501,696,.5);
  return p;
 }
+function sprigLeaf(p:Sheet,x:number,y:number,t:number,len:number,spread:number){
+ const ux=Math.cos(t),uy=Math.sin(t),nx=-uy,ny=ux;
+ const pt=(along:number,across:number)=>[
+   Math.round(x+ux*along+nx*across),Math.round(y+uy*along+ny*across)];
+ const start=pt(0,0),tip=pt(len,0),upper=pt(len*.42,spread),lower=pt(len*.52,-spread*.74);
+ p.path("M "+start.join(" ")+" Q "+upper.join(" ")+" "+tip.join(" ")+
+   " Q "+lower.join(" ")+" "+start.join(" ")+" Z",0,1.5);
+ p.line(start[0],start[1],tip[0],tip[1],0,.85);
+}
 function wreathScene(){
  const p=new Sheet();background(p);
+ // Organic overlapping pine-and-holly leaves, rather than repeated shapes.
  bow(p,307,142,1.1);
- for(let n=0;n<17;n++){
-  const t=(n/17)*Math.PI*2,xx=307+184*Math.cos(t),yy=418+205*Math.sin(t),angle=t;
-  p.ellipse(xx,yy,35,16,0,1.6);
-  const xx2=307+153*Math.cos(t+.11),yy2=418+172*Math.sin(t+.11);
-  p.ellipse(xx2,yy2,30,14,0,1.5);
-  if(n%3===0){p.ellipse(xx+12,yy-11,8);p.ellipse(xx-4,yy-15,8);p.ellipse(xx+4,yy+2,8);}
+ p.ellipse(307,421,174,194,0,1.7);
+ for(let n=0;n<23;n++){
+  const t=n*Math.PI*2/23;
+  const offset=5*Math.sin(n*2.37);
+  const x=307+(170+offset)*Math.cos(t),y=421+(193+offset)*Math.sin(t);
+  const tangent=t+Math.PI/2;
+  sprigLeaf(p,x,y,tangent-.48,53+5*Math.sin(n),16);
+  sprigLeaf(p,x-6*Math.cos(t),y-7*Math.sin(t),tangent+.48,46+7*Math.cos(n*.7),14);
+  if(n%4===0){
+    p.ellipse(x+10,y-7,7);p.ellipse(x-3,y-10,7);p.ellipse(x+1,y+2,7);
+  }
  }
  for(const [x,y,r,k] of [[241,398,56,0],[377,399,56,2],[305,542,53,1]])ornament(p,x,y,r,k);
  holly(p,137,622,.38);holly(p,472,643,.38);
