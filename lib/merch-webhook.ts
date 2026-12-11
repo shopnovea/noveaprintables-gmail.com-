@@ -56,6 +56,9 @@ export async function recordPaidMerchandise(
   return reply({error:"Live payment confirmation incomplete."},409);
  const pmeta=payment.metadata??{};
  const baseShipping=Number(meta.shipping_cents),production=Number(meta.supplier_cost_cents);
+ const quantity=Number(meta.quantity);
+ if(!Number.isSafeInteger(quantity)||quantity<1||quantity>99||meta.quantity!==String(quantity))
+  return reply({error:"Paid merchandise quantity requires review."},409);
  const rounded99=meta.shipping_policy==="included-basic-99-v1";
  const included=meta.shipping_policy==="included-basic-v1"||rounded99;
  const productPrice=sku.itemPriceCents;
@@ -90,7 +93,7 @@ export async function recordPaidMerchandise(
    const chosen=tiers.find(t=>rate.metadata?.novea_method===t.method);
    if(!chosen||rate.type!=="fixed_amount"||
       rate.fixed_amount?.currency!=="usd"||
-      rate.fixed_amount?.amount!==chosen.extraCents||
+      rate.fixed_amount?.amount!==chosen.extraCents*quantity||
       rate.metadata?.novea_variant!==String(variantId)||
       rate.metadata?.novea_supplier_cents!==String(chosen.supplierCents)||
       rate.metadata?.novea_extra_cents!==String(chosen.extraCents)||
@@ -107,12 +110,22 @@ export async function recordPaidMerchandise(
  } else if(meta.shipping_policy){
    return reply({error:"Unknown shipping policy."},409);
  }
- const expectedTotal=productPrice+shippingCents+roundingCents;
+ // Confirm the captured Stripe checkout is for exactly one approved SKU
+ // and the exact number of identical units before recording the order.
+ const lineItems=await stripe.checkout.sessions.listLineItems(session.id,{limit:2});
+ const expectedUnitPrice=productPrice+sku.estimatedShippingCents+roundingCents;
+ if(lineItems.has_more||lineItems.data.length!==1||
+    lineItems.data[0].quantity!==quantity||
+    lineItems.data[0].price?.unit_amount!==expectedUnitPrice||
+    lineItems.data[0].price?.currency!=="usd"||
+    lineItems.data[0].amount_total!==expectedUnitPrice*quantity)
+   return reply({error:"Paid merchandise line-item quantity or price mismatch."},409);
+ const expectedTotal=quantity*(productPrice+shippingCents+roundingCents);
  const fee=Math.ceil(expectedTotal*0.029)+30;
  if(meta.product!==productType||meta.merch_title!==sku.title||
     meta.blueprint_id!==String(sku.blueprintId)||meta.provider_id!==String(sku.providerId)||
     meta.variant_id!==String(variantId)||meta.price_cents!==String(productPrice)||
-    meta.currency!=="usd"||meta.quantity!=="1"||
+    meta.currency!=="usd"||
     meta.order_mode!==(testMode?"test":"live")||
     meta.test_order!==String(testMode)||meta.fulfillment!=="disabled"||
     meta.approval_version!=="1"||meta.design_approved!=="true"||
@@ -121,9 +134,9 @@ export async function recordPaidMerchandise(
     !Number.isSafeInteger(shippingCents)||shippingCents<0||shippingCents>10000||
     !Number.isSafeInteger(production)||production!==sku.productionCostCents||
     baseShipping!==sku.estimatedShippingCents||
-    productPrice+roundingCents-production-fee<500||session.amount_total!==expectedTotal||
+    (productPrice+roundingCents-production)*quantity-fee<500*quantity||session.amount_total!==expectedTotal||
     payment.amount_received!==expectedTotal||session.currency!=="usd"||payment.currency!=="usd"||
-    session.shipping_cost?.amount_total!==chargedShipping ||
+    session.shipping_cost?.amount_total!==chargedShipping*quantity ||
     !Object.entries(meta).every(([k,v])=>pmeta[k]===v))
   return reply({error:"Merchandise price or order metadata mismatch."},409);
  const charge=payment.latest_charge;
@@ -210,11 +223,11 @@ export async function recordPaidMerchandise(
  const order={
   buyer_id:buyer,seller_id:mouse.seller_id,product_id:products[0].id,
   product_name:rounded99?config.name+" · Basic US shipping included":config.name,
-  product_type:productType,quantity:1,
+  product_type:productType,quantity,
   // Retain the approved base item price for existing database and
   // fulfillment validations. The internal shipping allocation includes
   // the rounding increment; Stripe charges $0 for basic delivery.
-  item_price:productPrice/100,shipping_amount:(shippingCents+roundingCents)/100,
+  item_price:productPrice/100,shipping_amount:quantity*(shippingCents+roundingCents)/100,
   stripe_session_id:session.id,stripe_payment_intent_id:payment.id,
   artwork_path:path,design_approved_at:meta.design_approved_at,
   approved_artwork_hash:meta.approved_artwork_hash,approval_version:"1",
@@ -233,7 +246,8 @@ export async function recordPaidMerchandise(
  if(insertError?.code==="23505"){
   const saved=await currentOrder();
   if(!saved.error&&saved.data&&saved.data.buyer_id===buyer&&
-    saved.data.stripe_payment_intent_id===payment.id&&saved.data.approved_artwork_hash===meta.approved_artwork_hash)
+    saved.data.stripe_payment_intent_id===payment.id&&saved.data.approved_artwork_hash===meta.approved_artwork_hash&&
+    saved.data.quantity===quantity&&saved.data.amount_paid_cents===expectedTotal)
    return reply({received:true,alreadyRecorded:true,orderId:saved.data.id,fulfillmentEnabled:false});
  }
  if(insertError||typeof orderId!=="string"){

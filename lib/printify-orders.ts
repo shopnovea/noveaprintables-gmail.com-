@@ -56,6 +56,9 @@ type ApprovedOrder = {
   currency?: string;
 };
 
+const isMerchOrder=(type:string)=>/^merch-[1-9][0-9]{1,8}$/.test(type);
+const validMerchQuantity=(q:number)=>Number.isSafeInteger(q)&&q>=1&&q<=99;
+
 type PrintifyOrder = {
   id: string;
 };
@@ -112,7 +115,7 @@ async function verifyApprovedOrder(
     order.printify_blueprint_id !== product.blueprintId ||
     order.printify_provider_id !== product.providerId ||
     order.printify_variant_id !== product.variantId ||
-    order.quantity !== product.quantity
+    (isMerchOrder(order.product_type)?!validMerchQuantity(order.quantity):order.quantity!==product.quantity)
   ) {
     throw new Error(
       "Product configuration does not match."
@@ -157,9 +160,9 @@ export async function createPrintifyOrder(
         !Number.isSafeInteger(quote.shippingCostCents)||
         order.item_price!==product.priceCents / 100 ||
         order.currency!=="usd" ||
-        order.amount_paid_cents! !== Math.round((Number(order.item_price)+Number(order.shipping_amount))*100)||
+        order.amount_paid_cents! !== Math.round((Number(order.item_price)*order.quantity+Number(order.shipping_amount))*100)||
         order.amount_paid_cents! - quote.estimatedCostCents -
-          (Math.ceil(order.amount_paid_cents!*0.029)+30) < 500) {
+          (Math.ceil(order.amount_paid_cents!*0.029)+30) < 500*order.quantity) {
       throw new Error("Destination-specific merchandise fulfillment cost exceeds the approved margin.");
     }
   } else if (quote.estimatedCostCents > MAX_MOUSE_PAD_COST_CENTS) {
@@ -307,11 +310,11 @@ export async function verifyPrintifyOrderCost(
        !Number.isSafeInteger(order.amount_paid_cents)||
        !Number.isSafeInteger(order.printify_shipping_method)||
        order.item_price!==(await resolveKeepsakeProduct(order.product_type)).priceCents/100||
-       Math.round((Number(order.item_price)+Number(order.shipping_amount))*100)!==order.amount_paid_cents)
+       Math.round((Number(order.item_price)*order.quantity+Number(order.shipping_amount))*100)!==order.amount_paid_cents)
       throw new Error("Merchandise costs or order price require review.");
     totalCostCents=productionCostCents+shippingCostCents+taxCents;
     if (order.amount_paid_cents! - totalCostCents -
-         (Math.ceil(order.amount_paid_cents!*0.029)+30) < 500)
+         (Math.ceil(order.amount_paid_cents!*0.029)+30) < 500*order.quantity)
       throw new Error("Merchandise tax or shipping reduced margin below the approved reserve.");
   }
 

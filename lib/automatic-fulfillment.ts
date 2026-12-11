@@ -49,14 +49,14 @@ async function validatePaidOrder(order: Order, shipping: Shipping) {
       order.printify_blueprint_id !== product.blueprintId ||
       order.printify_provider_id !== product.providerId ||
       order.printify_variant_id !== product.variantId ||
-      order.quantity !== product.quantity ||
+      (order.product_type.startsWith("merch-") ? (!Number.isSafeInteger(order.quantity)||order.quantity<1||order.quantity>99) : order.quantity!==product.quantity) ||
       order.print_width !== product.printWidth ||
       order.print_height !== product.printHeight ||
       order.approval_version !== product.approvalVersion ||
       order.item_price !== product.priceCents / 100 ||
       order.currency !== product.currency ||
       !Number.isSafeInteger(Math.round(Number(order.shipping_amount) * 100)) ||
-      Math.round((Number(order.item_price) + Number(order.shipping_amount)) * 100) !== order.amount_paid_cents) {
+      Math.round((Number(order.item_price)*order.quantity + Number(order.shipping_amount)) * 100) !== order.amount_paid_cents) {
     throw new Error("Product, pricing, or shipping total differs from paid checkout.");
   }
   const pathPrefix = `live/${order.product_type}/${order.buyer_id}/`;
@@ -171,7 +171,7 @@ function supplierCostAllowed(order: Order, costs: {
       costs.productionCostCents, costs.shippingCostCents, costs.taxCents);
   } else {
     const fee = Math.ceil(order.amount_paid_cents * 0.029) + 30;
-    if (order.amount_paid_cents - costs.totalCostCents - fee < 500) {
+    if (order.amount_paid_cents - costs.totalCostCents - fee < 500*(order.product_type.startsWith("merch-")?order.quantity:1)) {
       throw new Error("Supplier total would reduce the approved $5 merchandise reserve.");
     }
   }

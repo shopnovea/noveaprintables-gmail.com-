@@ -849,16 +849,21 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
   const [message, setMessage] = useState("");
   const mousePadCheckout = product.id === "71923" && PRINT_WIDTH === 2925 && PRINT_HEIGHT === 2502;
   const [merchCheckoutEnabled, setMerchCheckoutEnabled] = useState(false);
+  const [multiQuantityEnabled,setMultiQuantityEnabled]=useState(false);
+  const [orderQuantity,setOrderQuantity]=useState(1);
   const [merchTestCheckoutEnabled, setMerchTestCheckoutEnabled] = useState(false);
   useEffect(() => {
     let live = true;
     setMerchCheckoutEnabled(false);
+    setMultiQuantityEnabled(false);
     if (mousePadCheckout) return () => { live = false; };
     fetch("/api/merch-availability?variantId=" + encodeURIComponent(product.id), {
       cache: "no-store"
     }).then(r => r.ok ? r.json() : null).then(data => {
-      if (live) setMerchCheckoutEnabled(data?.available === true &&
-        data?.variantId === Number(product.id));
+      if(live){
+        setMerchCheckoutEnabled(data?.available === true && data?.variantId === Number(product.id));
+        setMultiQuantityEnabled(data?.available === true && data?.multiQuantityEnabled === true);
+      }
     }).catch(() => { if (live) setMerchCheckoutEnabled(false); });
     return () => { live = false; };
   }, [product.id, mousePadCheckout]);
@@ -1831,7 +1836,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
         throw new Error("Unable to verify the approved print artwork.");
       }
       const checkoutBody={
-        variantId:product.id,productType:checkoutType,quantity:1,
+        variantId:product.id,productType:checkoutType,quantity:mousePadCheckout?1:(multiQuantityEnabled?orderQuantity:1),
         shippingMethod:mousePadCheckout?"economy":shippingPreview?.shippingMethod,
         artworkId:saved.artworkId,artworkHash:saved.artworkHash,
         designApproved:true,approvalVersion:"1",testCheckout
@@ -1851,7 +1856,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
           "\n\nCheck My Orders before paying again."+
           "\n\nIf you intentionally want an additional product, your card will be "+
           "charged again only if you complete the new Stripe checkout."+
-          "\n\nDo you want to buy ANOTHER one?"
+          "\n\nDo you want to place ANOTHER order?"
         );
         if(!proceed){
           setCheckoutError("No new payment started. Review My Orders before trying again.");
@@ -2675,7 +2680,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
             {shirtPhoto && <p style={{display:"flex",alignItems:"center",gap:8}}>{fabricColor(product.option) && <span style={{display:"inline-block",width:24,height:24,border:"1px solid #888",borderRadius:4,background:fabricColor(product.option)}}/>} Fabric color: {product.option.split(" / ").pop()} {fabricColor(product.option) ? "(approximate swatch)" : "(swatch not verified)"}</p>}
             {isTote && <p>Fabric color: <span style={{display:"inline-block",width:20,height:20,verticalAlign:"middle",border:"1px solid #888",background:toteColors(product.option).body}}/> {product.option} (approximate)</p>}
             {!fabricProduct && <p>Printed background: {background === "transparent" ? "Transparent" : background}</p>}
-            <p>Quantity: {included}</p>
+            <p>Each purchased unit includes: {included}</p>
             <p>Current design surface: {product.position}</p>
             <p>Artwork: {PRINT_WIDTH} × {PRINT_HEIGHT} pixels</p>
             {/sticker/i.test(product.name) && <p>Kiss-cut sticker: peels from a backing sheet. Cut lines and transparent areas can vary from the preview.</p>}
@@ -2733,6 +2738,14 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
           {canCheckout ? <>
              <ChristmasDeliveryNotice compact />
             {mousePadCheckout && <p className="note"><strong>$14.99 — <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span></strong></p>}
+            {!mousePadCheckout&&multiQuantityEnabled&&<div style={{padding:"12px 0",display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>
+              <label htmlFor="novea-order-quantity" style={{fontWeight:700}}>Number of copies (same design)</label>
+              <input id="novea-order-quantity" type="number" inputMode="numeric" min={1} max={99} step={1}
+                value={orderQuantity} disabled={testingCheckout} style={{width:85,padding:9,borderRadius:8,border:"1px solid #bbaeb4"}}
+                onChange={e=>setOrderQuantity(Math.max(1,Math.min(99,Number.isSafeInteger(e.target.valueAsNumber)?e.target.valueAsNumber:1)))}/>
+              {verifiedPreview&&<strong>Total: {displayMoney(verifiedPreview.itemPriceCents*orderQuantity)} · <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span></strong>}
+              <p className="note" style={{width:"100%",margin:0}}>All copies use this product option and approved design. Basic U.S. shipping is included in each price. Supplier shipping is rechecked before payment.</p>
+            </div>}
             <p className="note">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized product."}</p>
             <p className="note"><a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account (new tab)"}</a>
               {!accountEmail&&" · After signing in, return to this tab. Your artwork should still be here."}</p>
