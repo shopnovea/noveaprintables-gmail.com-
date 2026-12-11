@@ -376,10 +376,10 @@ const selectionCatalog = [
 ];
 
 const bundles = [
-  { count: 2, price: 149, label: "Mini Bundle", color: "#EDBC91" },
-  { count: 5, price: 299, label: "Little Bundle", color: "#ADD4C6" },
-  { count: 10, price: 499, label: "Happy Bundle", color: "#A0BBD3" },
-  { count: 20, price: 799, label: "Mega Bundle", color: "#C4ACD3" },
+  { count: 2, price: 149, label: "Mini Bundle" },
+  { count: 5, price: 299, label: "Little Bundle" },
+  { count: 10, price: 499, label: "Happy Bundle" },
+  { count: 20, price: 799, label: "Mega Bundle" },
 ];
 
 function money(cents: number) {
@@ -537,7 +537,7 @@ export default function ColoringPages() {
       <h2 style={{ fontFamily: "Georgia, serif", fontSize: "clamp(24px, 5vw, 36px)", fontWeight: "normal", margin: "12px 0" }}>Build Your Bundle</h2>
       <section className="bundle-picker" aria-label="Choose your bundle">
         {bundles.map(item => (
-          <button key={item.count} type="button" disabled={loading} aria-pressed={bundleSize === item.count} onClick={() => chooseBundle(item.count)} style={{ background: bundleSize === item.count ? "#652C46" : item.color, color: bundleSize === item.count ? "#FFF7ED" : "#492D35" }}>
+          <button key={item.count} type="button" disabled={loading} aria-pressed={bundleSize === item.count} onClick={() => chooseBundle(item.count)} style={{ background: bundleSize === item.count ? "#652C46" : "#EEE5D8", color: bundleSize === item.count ? "#FFF7ED" : "#492D35" }}>
             <strong>{item.label.replace(" Bundle", "")}</strong>
             <span>{item.count} pages</span>
             <strong className="bundle-price">{money(item.price)}</strong>
@@ -587,15 +587,15 @@ export default function ColoringPages() {
           <h2>Choose a collection</h2>
           <div className="collection-grid">
             {[
-              { id: "all", label: "All Collections", color: "#D6B894", count: allPictures.length },
-              { id: "christmas", label: "Christmas", color: "#83A69A", count: christmasPictures.length },
-              { id: "cozy", label: "Cozy Little Moments", color: "#EDBC91", count: cozyPictures.length },
-              { id: "farm", label: "Farm Friends", color: "#DDA078", count: farmPictures.length },
-              { id: "flowers", label: "Flowers & Butterflies", color: "#ADD4C6", count: flowersPictures.length },
-              { id: "ocean", label: "Ocean Friends", color: "#A0BBD3", count: pictures.length },
-              { id: "thanksgiving", label: "Thanksgiving", color: "#E4AD88", count: thanksgivingPictures.length },
-              { id: "woodland", label: "Woodland Friends", color: "#83A69A", count: woodlandPictures.length },
-            ].map(item => <button key={item.id} type="button" disabled={loading} style={{ background: item.color }} onClick={() => { setCollection(item.id as Collection); setChooser(false); setError(""); }}><strong>{item.label}</strong><span>{item.count} pages</span></button>)}
+              { id: "all", label: "All Collections", count: allPictures.length },
+              { id: "christmas", label: "Christmas", count: christmasPictures.length },
+              { id: "cozy", label: "Cozy Little Moments", count: cozyPictures.length },
+              { id: "farm", label: "Farm Friends", count: farmPictures.length },
+              { id: "flowers", label: "Flowers & Butterflies", count: flowersPictures.length },
+              { id: "ocean", label: "Ocean Friends", count: pictures.length },
+              { id: "thanksgiving", label: "Thanksgiving", count: thanksgivingPictures.length },
+              { id: "woodland", label: "Woodland Friends", count: woodlandPictures.length },
+            ].map(item => <button key={item.id} type="button" disabled={loading} onClick={() => { setCollection(item.id as Collection); setChooser(false); setError(""); }}><strong>{item.label}</strong><span>{item.count} pages</span></button>)}
           </div>
         </section>
       ) : <>
@@ -818,8 +818,10 @@ export default function ColoringPages() {
         .shop-back button:hover:not(:disabled) { background: #DECBB3; }
         .shop-title { font-family: Georgia, serif; font-weight: normal; color: #652C46; font-size: clamp(1.8rem, 4vw, 2.8rem); margin: 24px 0 8px; }
         @media (max-width: 600px) { .coloring-accessible .shop-header nav a { font-size: .75rem; padding: 10px 12px; } }
-        .bundle-picker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; max-width: 640px; margin: 8px auto 12px; }
-        .bundle-picker button { min-width: 0; border: 0; border-radius: 8px; padding: 10px 2px; font-size: .85rem; cursor: pointer; }
+        .bundle-picker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 640px; margin: 8px auto 12px; }
+        .bundle-picker button { min-width: 0; border: 1px solid #D8CBC4; border-radius: 10px; padding: 10px 2px; font-size: .85rem; cursor: pointer; transition: background-color .18s, border-color .18s; }
+        .bundle-picker button[aria-pressed="true"] { border-color: #652C46; }
+        .bundle-picker button:hover:not(:disabled):not([aria-pressed="true"]) { border-color: #AC859A; background: #E5D5DE !important; }
         .bundle-picker .bundle-price { font-size: 1.2rem; }
         .bundle-picker .per-page, .bundle-picker .value-label { font-size: .7rem; }
         .bundle-picker .value-label { font-weight: bold; }
@@ -852,7 +854,9 @@ export default function ColoringPages() {
         .collection-chooser { max-width: 700px; margin: 16px auto; }
         .collection-chooser h2 { font-family: Georgia, serif; color: #652C46; font-size: 1.5rem; font-weight: normal; }
         .collection-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-        .collection-grid button { color: #492D35; border: 0; border-radius: 10px; padding: 10px 6px; font-size: .95rem; cursor: pointer; }
+        .collection-grid button { background: #EADCE5; color: #492D35; border: 1px solid #D6BFCB; border-radius: 10px; padding: 10px 6px; font-size: .95rem; cursor: pointer; transition: background-color .18s, border-color .18s; }
+        .collection-grid button:nth-child(odd) { background: #EEE5D8; border-color: #DCCBC3; }
+        .collection-grid button:hover:not(:disabled) { background: #E0CAD6; border-color: #AC859A; }
         .collection-grid span { font-size: .85rem; }
 
         .coloring-accessible button { font-family: inherit; line-height: 1.5; min-height: 44px; max-width: 100%; }

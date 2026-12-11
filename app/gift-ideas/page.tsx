@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Personalized Gift Ideas | Turn Your Artwork Into Gifts | NOVÉA ODELIS",
-  description: "Turn a photo, coloring design, or a child's artwork into a personalized magnet, ornament, keychain and more. Creating is free; select an eligible item to order at NOVÉA ODELIS.",
-  alternates: { canonical: "/gift-ideas" },
+  title: "Personalized Photo Gifts, Ornaments & Keepsakes | NOVÉA ODELIS",
+  description: "Explore personalized photo gifts and custom keepsakes at NOVÉA ODELIS: ornaments, magnets, keychains and more. Upload your picture or color online, then personalize an eligible item.",
+  alternates: { canonical: "https://noveaodelis.com/gift-ideas" },
   openGraph: {
-    title: "Make a Personal Gift With Your Own Artwork | NOVÉA ODELIS",
-    description: "Color online for free or upload a favorite picture, then explore personalized magnets, ornaments, keychains and other gifts.",
+    title: "Personalized Photo Gifts & Custom Keepsakes | NOVÉA ODELIS",
+    description: "Explore customized keepsakes such as magnets, ornaments and keychains. Add a photo or original artwork to an eligible product in NOVÉA Creative Studio.",
     url: "https://noveaodelis.com/gift-ideas",
     type: "website",
     siteName: "NOVÉA ODELIS",
@@ -41,6 +41,39 @@ const gifts = [
   },
 ];
 
+// Describes the visible gift categories, not individual products with unverified
+// variant-specific prices or inventory. Google Merchant listings require exact offers.
+const giftsStructuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      "@id": "https://noveaodelis.com/gift-ideas#page",
+      url: "https://noveaodelis.com/gift-ideas",
+      name: "Personalized Photo Gifts and Custom Keepsakes",
+      description: "Find personalized gift ideas and create ornaments, magnets and keychains using your photos or artwork.",
+      isPartOf: { "@id": "https://noveaodelis.com/#website" },
+      mainEntity: {
+        "@type": "ItemList",
+        numberOfItems: gifts.length,
+        itemListElement: gifts.map((gift, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          name: gift.name,
+          url: "https://noveaodelis.com" + gift.href,
+        })),
+      },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: "https://noveaodelis.com/" },
+        { "@type": "ListItem", position: 2, name: "Personalized Gift Ideas", item: "https://noveaodelis.com/gift-ideas" },
+      ],
+    },
+  ],
+};
+
 const buttons = {
   display: "inline-block",
   textDecoration: "none",
@@ -54,6 +87,8 @@ const buttons = {
 export default function GiftIdeasPage() {
   return (
     <main style={{background:"#FCF5EB",minHeight:"100vh",color:"#49333B",fontFamily:"Arial,sans-serif"}}>
+      <script type="application/ld+json"
+        dangerouslySetInnerHTML={{__html:JSON.stringify(giftsStructuredData).replace(/</g,"\\u003c")}} />
       <div style={{maxWidth:1100,margin:"auto",padding:"24px 20px 70px"}}>
         <nav aria-label="Back to NOVÉA" style={{display:"flex",gap:22,flexWrap:"wrap",marginBottom:30,fontWeight:600}}>
           <Link href="/" style={{color:"#652C46"}}> NOVÉA Home</Link>
