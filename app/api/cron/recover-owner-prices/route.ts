@@ -120,7 +120,7 @@ async function save(admin:SupabaseClient,file:string,data:unknown){
   const {error}=await admin.storage.from(BUCKET).upload(file,
     new Blob([JSON.stringify(data)],{type:"application/json"}),
     {upsert:true,cacheControl:"0",contentType:"application/json"});
-  if(error)throw Error("Private cost recovery storage is unavailable.");
+  if(error)throw Error("Private cost recovery storage is unavailable: "+error.message.slice(0,160));
 }
 async function recoverOne(entry:Entry):Promise<{item:PublicItem;review:Review}|null>{
   const {shopId}=getPrintifyConfig();
