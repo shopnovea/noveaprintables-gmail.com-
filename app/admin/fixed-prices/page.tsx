@@ -14,6 +14,13 @@ type PrivatePrice={blueprintId:number;status:string;samples?:Sample[]};
 type SyncedSnapshot={items:Array<{blueprintId:number;title:string;category:string;image:string}>;
   priceReviews:Record<string,PrivatePrice>;quotedStyles:number;quotedOptions:number;
   savedAt:string;checkoutApproved:false};
+type DailyPriceReport={
+  kind:"NOVEA_DAILY_FIXED_PRICE_CHECK";startedAt:string;finishedAt:string;status:string;
+  hasExactSupplierSnapshot:boolean;stylesWithExactRecords:number;stylesChecked:number;
+  stylesFailed:number;stylesNotChecked:number;optionsChecked:number;
+  optionsOK:number;optionsFlagged:number;customerPricesChanged:number;productsRemoved:number;
+  issues:Array<{title:string;option:string;reason:string;fixedRetailCents:number}>
+};
 type ExistingRow={title:string;variantId:number;option:string;
   currentCents:number;proposedCents:number;costCents:number;
   shippingCents:number;reserveCents:number;contributionCents:number;
@@ -95,6 +102,8 @@ export default function FixedPriceReviewPage(){
   const [newRows,setNewRows]=useState<NewRow[]>([]);
   const [existing,setExisting]=useState<ExistingReview|null>(null);
   const [synced,setSynced]=useState<SyncedSnapshot|null>(null);
+  const [dailyReport,setDailyReport]=useState<DailyPriceReport|null>(null);
+  const [dailyStatus,setDailyStatus]=useState("First daily check has not run yet.");
   const [authMessage,setAuthMessage]=useState("Checking owner pricing records…");
   const [term,setTerm]=useState("");
   const [scope,setScope]=useState("all");
@@ -107,10 +116,20 @@ export default function FixedPriceReviewPage(){
         const {data,error}=await supabase.auth.getSession();
         if(error||!data.session?.access_token)throw Error("Sign in as NOVÉA owner in this browser to review existing approved supplier costs.");
         const ownerHeaders={Authorization:"Bearer "+data.session.access_token};
-        const [response,syncedResponse]=await Promise.all([
+        const [response,syncedResponse,dailyResponse]=await Promise.all([
           fetch("/api/admin/fixed-price-review",{headers:ownerHeaders,cache:"no-store"}),
-          fetch("/api/admin/expansion-price-sync",{headers:ownerHeaders,cache:"no-store"})
+          fetch("/api/admin/expansion-price-sync",{headers:ownerHeaders,cache:"no-store"}),
+          fetch("/api/admin/daily-price-report",{headers:ownerHeaders,cache:"no-store"})
         ]);
+        if(dailyResponse.ok){
+          const result=await dailyResponse.json();
+          if(active&&result.hasReport&&result.report){
+            setDailyReport(result.report as DailyPriceReport);
+            setDailyStatus("");
+          }else if(active&&typeof result.message==="string"){
+            setDailyStatus(result.message);
+          }
+        }
         if(syncedResponse.ok){
           const snapshot=await syncedResponse.json();
           if(snapshot.saved&&snapshot.quoteData&&active){
@@ -171,6 +190,30 @@ export default function FixedPriceReviewPage(){
     <p style={{margin:"12px 0 18px"}}><Link href="/admin/expansion-288" style={{display:"inline-block",padding:"11px 16px",border:"1px solid #ba97ac",borderRadius:9,background:"#eadce5",color:"#492b3e",fontWeight:700,textDecoration:"none"}}>Get missing exact supplier prices</Link> <span style={{fontSize:13}}>NOVÉA owner sign-in required. No checkout or customer orders are created.</span></p>
     {authMessage&&<p role="status" className="novea-fixed-notice">{authMessage}</p>}
     {synced&&<p role="status" style={{fontSize:14,color:"#355F4B"}}>Owner pricing saved to NOVÉA: {synced.quotedStyles} styles / {synced.quotedOptions} exact options. Checkout remains unchanged.</p>}
+    <section aria-label="Daily fixed-price check" style={{border:"1px solid #e1d4dc",borderRadius:12,padding:"16px 20px",background:"#fff"}}>
+      <h2>Daily fixed-price supplier check</h2>
+      <p>Scheduled every day. NOVÉA compares saved exact Printify manufacturing costs and U.S. shipping with the fixed customer prices and flags differences. Prices never automatically change; products are never automatically removed.</p>
+      {dailyReport?<div>
+        <p><strong>Last check:</strong> {new Date(dailyReport.finishedAt).toLocaleString("en-US",{timeZone:"America/New_York"})} ET
+          {" · "}<strong>Status:</strong> {dailyReport.status.replaceAll("_"," ")}
+          {" · "}<strong>Exact options checked:</strong> {dailyReport.optionsChecked}
+          {" · "}<strong>Flagged:</strong> {dailyReport.optionsFlagged}
+        </p>
+        {!dailyReport.hasExactSupplierSnapshot&&<p>Supplier audit details haven't synced to NOVÉA's server. Customer-facing prices remain fixed, but the checker cannot verify manufacturing and shipping costs until those records are saved.</p>}
+        {(dailyReport.stylesFailed>0||dailyReport.stylesNotChecked>0)&&<p>{dailyReport.stylesFailed} supplier reads failed and {dailyReport.stylesNotChecked} styles were not reached. Those prices were not automatically changed.</p>}
+        {dailyReport.issues.length>0&&<details className="novea-price-details">
+          <summary>View {dailyReport.issues.length} flagged supplier options</summary>
+          <div className="novea-fixed-table-wrap"><table>
+            <thead><tr><th>Product</th><th>Option</th><th>Current fixed price</th><th>Issue</th></tr></thead>
+            <tbody>{dailyReport.issues.map((issue,i)=><tr key={issue.title+"-"+i}>
+              <td>{issue.title}</td><td>{issue.option}</td>
+              <td>{dollars(issue.fixedRetailCents)}</td>
+              <td>{issue.reason.replaceAll("_"," ")}</td>
+            </tr>)}</tbody>
+          </table></div>
+        </details>}
+      </div>:<p role="status">{dailyStatus}</p>}
+    </section>
     <div className="novea-fixed-controls">
       <label>Find a product<input aria-label="Search price review" type="search" placeholder="Search product name" value={term} onChange={e=>setTerm(e.target.value)} /></label>
       <label>Collection<select value={scope} onChange={e=>setScope(e.target.value)}>
