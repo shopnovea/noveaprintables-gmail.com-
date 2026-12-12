@@ -5,7 +5,7 @@ import {supabase} from "../../../lib/supabase";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {NOV_FIVE_DOLLAR_PRICE_QUOTES} from "../../../lib/nov-archived-288-prices";
 import {NOV_PUBLIC_PRICE_BENCHMARKS} from "../../../lib/nov-public-price-benchmarks";
-import {NOV_OWNER_AUDIT_STYLE_QUOTES} from "../../../lib/nov-owner-audit-price-summaries";
+import {NOV_OWNER_AUDIT_STYLE_QUOTES,NOV_OWNER_AUDIT_UNMATCHED,NOV_OWNER_AUDIT_HELD} from "../../../lib/nov-owner-audit-price-summaries";
 
 type Sample={variantId:number;option:string;manufacturingCostCents:number;
   basicUSShippingCents:number;proposedRetailCents:number;
@@ -119,6 +119,14 @@ export default function FixedPriceReviewPage(){
   },[]);
   const existingVariants=useMemo(()=>existing?.styles.flatMap(x=>x.variants)??[],[existing]);
   const readyNew=newRows.filter(x=>x.status==="Cost-based proposal"||x.status==="Owner audit proposal");
+  const replacementQuotes=NOV_OWNER_AUDIT_UNMATCHED.filter(q=>
+    (scope==="all"||scope==="new")&&
+    (status==="all"||status==="ready")&&
+    q.title.toLowerCase().includes(term.toLowerCase().trim()));
+  const heldQuotes=NOV_OWNER_AUDIT_HELD.filter(q=>
+    (scope==="all"||scope==="new")&&
+    (status==="all"||status==="missing")&&
+    q.title.toLowerCase().includes(term.toLowerCase().trim()));
   const publicNew=newRows.filter(x=>x.status==="Public planning estimate");
   const filteredNew=newRows.filter(x=>
     (scope==="all"||scope==="new")&&
@@ -140,8 +148,8 @@ export default function FixedPriceReviewPage(){
     <div className="novea-fixed-stats">
       <div><strong>400</strong><span>Catalog styles</span></div>
       <div><strong>{existing?.existingStylesWithCostBasedProposals??"—"}</strong><span>Existing styles with cost comparisons</span></div>
-      <div><strong>{readyNew.length}</strong><span>New styles with supplier-cost proposals</span></div>
-      <div><strong>{publicNew.length}</strong><span>New public-price benchmarks; {288-readyNew.length-publicNew.length} awaiting cost research</span></div>
+      <div><strong>{readyNew.length}</strong><span>Original catalog styles with supplier-cost proposals</span></div>
+      <div><strong>{NOV_OWNER_AUDIT_UNMATCHED.length}</strong><span>Replacement styles with owner-audited price proposals</span></div>
     </div>
     <p style={{margin:"12px 0 18px"}}><Link href="/admin/expansion-288" style={{display:"inline-block",padding:"11px 16px",border:"1px solid #ba97ac",borderRadius:9,background:"#eadce5",color:"#492b3e",fontWeight:700,textDecoration:"none"}}>Get missing exact supplier prices</Link> <span style={{fontSize:13}}>NOVÉA owner sign-in required. No checkout or customer orders are created.</span></p>
     {authMessage&&<p role="status" className="novea-fixed-notice">{authMessage}</p>}
@@ -183,6 +191,25 @@ export default function FixedPriceReviewPage(){
       <p>All styles remain visible in the shop. The latest owner supplier-cost audit includes the lowest proposed price per matching product (not its complete size/color price list). Separate public planning estimates use Printify's regular-plan <em>starting</em> manufacturing and shipping figures; they are <strong>not</strong> exact U.S. shop-provider costs and cannot authorize checkout. None of these numbers approves all sizes or options.</p>
       <div className="novea-fixed-table-wrap"><table><thead><tr><th>Product</th><th>Supplier category</th><th>Status</th><th>Lowest quoted option</th><th>Supplier options quoted</th><th>Price source</th></tr></thead>
       <tbody>{filteredNew.map(p=><tr key={p.blueprintId}><td>{p.title}</td><td>{p.category}</td><td>{p.status}</td><td>{p.fixedFromCents===null?"—":dollars(p.fixedFromCents)}</td><td>{p.variantCount||"—"}</td><td>{p.status==="Public planning estimate"&&publicBenchmarksById.has(p.blueprintId)?<a href={publicBenchmarksById.get(p.blueprintId)!.supplierPage} target="_blank" rel="noreferrer">Printify public starting quote</a>:p.status==="Owner audit proposal"?"Owner supplier-cost audit summary":p.status==="Cost-based proposal"?"Previously saved exact shop costs":"Awaiting shop costs"}</td></tr>)}</tbody>
+      </table></div>
+    </section>}
+    {replacementQuotes.length>0&&<section>
+      <h2>63 replacement styles — audited price proposals</h2>
+      <p>The latest owner supplier batch replaced 63 of the original candidates. These are real, separately priced products, not alternate names for the original catalog. Their exact Printify blueprint IDs and supplier photos are needed before adding them to Shop Gifts. Original products remain listed, and none of these proposals authorizes checkout.</p>
+      <div className="novea-fixed-table-wrap"><table>
+        <thead><tr><th>Replacement product</th><th>Lowest shipping-included proposal</th><th>Audited options</th><th>Status</th></tr></thead>
+        <tbody>{replacementQuotes.map(q=><tr key={q.title}>
+          <td>{q.title}</td><td><strong>{dollars(q.retailCents)}</strong></td>
+          <td>{q.quotedSkuCount}</td><td>Matched to audit name only — needs exact blueprint ID</td>
+        </tr>)}</tbody>
+      </table></div>
+    </section>}
+    {heldQuotes.length>0&&<section>
+      <h2>6 supplier holds — no safe price yet</h2>
+      <p>These remain listed for browsing; checkout is not enabled. They need a printable supplier option or verified U.S. shipping before pricing.</p>
+      <div className="novea-fixed-table-wrap"><table>
+        <thead><tr><th>Product</th><th>Hold</th><th>Reason</th></tr></thead>
+        <tbody>{heldQuotes.map(q=><tr key={q.title}><td>{q.title}</td><td>{q.status}</td><td>{q.reason}</td></tr>)}</tbody>
       </table></div>
     </section>}
     <footer className="novea-fixed-footer">Read-only proposal. No catalog listing is deleted, no retail price is updated, and no payment or Printify order is created.</footer>
