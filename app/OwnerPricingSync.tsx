@@ -61,7 +61,17 @@ export default function OwnerPricingSync(){
         if(updatedPrices!==rawPrices)
           window.localStorage.setItem(PRICES,updatedPrices);
         const id=checksum(rawDiscovery+"|"+updatedPrices);
-        if(window.localStorage.getItem(SYNCED)===id)return;
+        if(window.localStorage.getItem(SYNCED)===id){
+          // An older save acknowledgement may precede a successful
+          // server-side store registration. Confirm the shared catalog
+          // really exists rather than leaving the shop permanently stale.
+          const check=await fetch("/api/expansion-catalog?ownerSync="+Date.now(),{
+            cache:"no-store"
+          }).then(r=>r.ok?r.json():null).catch(()=>null);
+          if(check?.available===true&&Array.isArray(check.items)&&
+             check.items.length===288)return;
+          window.localStorage.removeItem(SYNCED);
+        }
         const {data:{session},error}=await supabase.auth.getSession();
         if(error||!session?.access_token)return;
         const result=await fetch("/api/admin/expansion-price-sync",{
