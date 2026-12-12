@@ -1602,6 +1602,12 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
        // Preserve the size, shape or color the customer intentionally chose.
        // Unverified variants remain browsable, but cannot start checkout.
        if(largeApparelSize)return; // No unapproved retail quote for larger sizes.
+       // Display the owner's approved amount even if live checkout is held.
+       // This NEVER sets canOrder; payment remains independently gated.
+       const approvedRetail=await approvedRetailPriceForVariant(id);
+       if(!active)return;
+       if(approvedRetail!==null)
+         setConfirmedPrice({id,price:approvedRetail,checkoutVerified:false});
        // Checkout is not verified for this SKU. A fresh supplier shipping
        // preview may still provide a truthful browsing amount.
        const quoteResponse=await fetch(
@@ -1618,7 +1624,10 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
          setConfirmedPrice({id,price:quote.itemPriceCents,checkoutVerified:false});
        }
      }catch{
-       // Keep the selected option visible without a checkout-enabled price.
+       // A network or Printify error cannot erase an owner-approved price.
+       const approvedRetail=await approvedRetailPriceForVariant(Number(selectedVariantId));
+       if(active&&approvedRetail!==null)
+         setConfirmedPrice({id:Number(selectedVariantId),price:approvedRetail,checkoutVerified:false});
      }finally{
        if(active)setPriceLoading(false);
      }
@@ -1951,18 +1960,22 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
       return()=>{active=false};
     }
     checkLiveProductAvailability(selected)
-      .then(v=>{
+      .then(async v=>{
         if(!active)return;
         if(v?.available===true&&v.variantId===selected&&
            v.includedBasicUSShipping===true&&
            Number.isSafeInteger(v.itemPriceCents)&&v.itemPriceCents>0){
           verifiedCatalogPrices.set(selected,v.itemPriceCents);
           setPrice(v.itemPriceCents);setAvailable(true);
+        }else{
+          const approved=await approvedRetailPriceForVariant(selected);
+          if(active&&approved!==null)setPrice(approved);
         }
-        // Do not erase a real supplier option or reset the selected
-        // size/finish just because checkout is temporarily unavailable.
-      }).catch(()=>{
-        // Keep the selected option visible and clearly not orderable.
+        // Unavailable variants remain visible with an approved price,
+        // but cannot enter checkout until a fresh supplier check passes.
+      }).catch(async()=>{
+        const approved=await approvedRetailPriceForVariant(selected);
+        if(active&&approved!==null)setPrice(approved);
       }).finally(()=>{if(active)setChecking(false)});
     return()=>{active=false};
   },[selected]);
@@ -2070,10 +2083,11 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
     <div className="novea-specialty-bottom">
       <p className="novea-specialty-price" aria-live="polite">
         {!approvedChoice?"Price pending verification":
-          liveOrderable&&price!==null?priceLabel(price):
-          checking?"Checking current price…":"Price not currently available"}
+          price!==null?priceLabel(price):
+          checking?"Checking approved price…":"Price not currently available"}
       </p>
-      {liveOrderable&&price!==null&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
+      {price!==null&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
+      {price!==null&&!liveOrderable&&<p className="novea-specialty-status">Approved price · Ordering requires current supplier verification.</p>}
       {liveOrderable
         ?<p className="novea-specialty-status novea-free-shipping-text">FREE U.S. SHIPPING</p>
         :<p className="novea-specialty-status">
@@ -2279,10 +2293,11 @@ function SpecialtyProductCard({product:p}:{product:Product}){
       {p.title==="Engraved Leatherette Ornament"&&
         <p className="novea-specialty-status">Laser engraving is monochrome, not full-color printing.</p>}
       <p aria-live="polite" className="novea-specialty-price">
-        {loading?"Checking current price…":available&&variant
-          ?priceLabel(verifiedCatalogPrices.get(selected)??variant.retailCents):"Checking selected option…"}
+        {variant
+          ?priceLabel(verifiedCatalogPrices.get(selected)??variant.retailCents):"Price not approved"}
       </p>
-      {available&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
+      {variant&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
+      {!available&&variant&&<p className="novea-specialty-status">Approved price · Ordering requires current supplier verification.</p>}
       {available?<p className="novea-specialty-status novea-free-shipping-text">
         FREE U.S. SHIPPING
       </p>:<p className="novea-specialty-status">
@@ -2312,6 +2327,33 @@ const nameComparer=new Intl.Collator("en-US",{numeric:true,sensitivity:"base"});
 
 
 const verifiedCatalogPrices=new Map<number,number>();
+
+// Approved selling prices and supplier availability are different questions.
+// A transient Printify/checkout check must not erase an owner's approved
+// shipping-included price from a product card. This endpoint returns ONLY
+// explicitly approved retail amounts; it never authorizes a purchase.
+let approvedRetailIndex:Promise<Record<string,number>>|null=null;
+function approvedRetailPriceForVariant(variantId:number):Promise<number|null>{
+ if(!Number.isSafeInteger(variantId)||variantId<=0)return Promise.resolve(null);
+ if(!approvedRetailIndex){
+   approvedRetailIndex=fetch("/api/catalog-retail-prices",{cache:"no-store"})
+     .then(async response=>{
+       if(!response.ok)throw new Error("Approved prices unavailable.");
+       const data=await response.json();
+       if(!data||typeof data.prices!=="object"||Array.isArray(data.prices))
+         throw new Error("Invalid approved price index.");
+       return data.prices as Record<string,number>;
+     }).catch(()=>{
+       approvedRetailIndex=null; // Allow retry after a temporary fetch failure.
+       return {} as Record<string,number>;
+     });
+ }
+ return approvedRetailIndex.then(prices=>{
+   const cents=prices[String(variantId)];
+   return Number.isSafeInteger(cents)&&cents>0?cents:null;
+ });
+}
+
 /**
  * A single in-flight, current-supplier verification per SKU, even when a
  * catalog tile and its independent availability guard mount together.
@@ -2443,15 +2485,17 @@ function VerifiedCatalogCard({product,onUnavailable,onVerifiedPrice,children}:{
        onVerifiedPrice(verified.id,verified.price);
        setStatus("available");
      }else{
+       // Preserve the visible product and its approved price; this is not
+       // permission to checkout. The editor continues to gate the SKU.
        setStatus("unavailable");
-       onUnavailable(product.title);
      }
    }
    void verify();
    return()=>{active=false};
  },[product.title,onUnavailable,onVerifiedPrice,separateCheckout]);
- // Hold back the entire product tile until a currently eligible SKU passes.
- return status==="available"?<>{children}</>:null;
+ // Never make an existing priced product disappear when a supplier is slow or
+ // unavailable. The individual card handles checkout eligibility separately.
+ return <div data-checkout-status={status} style={{height:"100%",minWidth:0}}>{children}</div>;
 }
 export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
@@ -2780,7 +2824,7 @@ export default function KeepsakeProducts() {
          <h2>{category==="All"?"Personalized products":category}{category==="Candles"&&<> <span className="novea-new-tag" aria-label="New category">NEW</span></>}</h2>
          <p role="status" aria-live="polite">
            {priceResultsReady
-             ?`Showing ${firstShown}–${lastShown} of ${filteredProducts.length} purchasable products · Page ${currentPage} of ${totalPages}`
+             ?`Showing ${firstShown}–${lastShown} of ${filteredProducts.length} catalog products · Page ${currentPage} of ${totalPages}`
              :"Checking shipping-included prices for the correct order…"}
          </p>
          {priceFilter==="all"&&
