@@ -287,8 +287,8 @@ export default function BulkExpansion288(){
       }
       if(!cancel.current)setMessage(unavailable()===0?
         "All 288 unique candidate blueprints now have U.S. providers identified. "+
-        "Exact costs, shipping, $8 margin and checkout approval are STILL required. "+
-        "No customer listing was published.":
+        "Exact costs, shipping, $5 margin and checkout approval are STILL required. "+
+        "Public browsing is unchanged; no checkout was activated.":
         "Found "+substituted+" new U.S.-provider replacements. "+unavailable()+
         " held slots remain. Supplier inventory is limited; no products were released.");
     }catch(e){
@@ -557,7 +557,7 @@ export default function BulkExpansion288(){
         <strong>Supplier checked: {reviewed.length}</strong>
         <strong>U.S. provider identified: {usApproved.length}</strong>
         <strong>Held for review: {held.length}</strong>
-        <strong>New customer listings: 0</strong>
+        <strong>New customer listings: 288 (browse-only)</strong>
       </div>
       <div style={{height:9,borderRadius:6,background:"#E3DAD6",overflow:"hidden"}}>
         <div style={{height:"100%",width:(items.length?
@@ -566,7 +566,7 @@ export default function BulkExpansion288(){
       <p style={{fontSize:13,color:"#6E5961"}}>
         U.S. provider identified does NOT mean a product is approved to sell.
         For every style, a real Printify shop cost and verified shipping are
-        required before proposing a retail price with at least $8 modeled
+        required before proposing a retail price with at least $5 modeled
         contribution after card fees and seasonal allowance.
       </p>
       <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
@@ -645,7 +645,7 @@ export default function BulkExpansion288(){
       </p>
       <p style={{fontSize:13,color:"#625865",margin:"0 0 8px"}}>
         Price calculations require a real matching Printify shop manufacturing cost,
-        valid print area, published basic U.S. shipping and at least $8 modeled
+        valid print area, published basic U.S. shipping and at least $5 modeled
         contribution after card fees and the $1 seasonal allowance.
         Supplier-request errors from the earlier checker can be retried.
         Missing exact shop costs can be obtained through the separate
