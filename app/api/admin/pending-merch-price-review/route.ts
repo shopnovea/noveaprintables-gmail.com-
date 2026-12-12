@@ -430,7 +430,7 @@ export async function GET(request:Request){
      recommendedProposal:proposals[0]??null,
      customerRetailApproved:false,checkoutActivated:false,ordersCreated:false,
      paymentCreated:false,manufacturingEnabled:false,
-     pricingMethod:"Lowest $X.99 retail with exact shop-manufacturing cost, highest U.S. basic shipping zone, 40-cent seasonal allowance if applicable, illustrative 2.9% + $0.30 fee, and at least $5 contribution.",
+     pricingMethod:"Lowest $X.99 retail with exact shop-manufacturing cost, highest U.S. basic shipping zone, 40-cent seasonal allowance if applicable, illustrative 2.9% + $0.30 fee, and at least $8 contribution.",
      note:"A U.S.-addressed supplier is not proof of a U.S. factory. Quoted proposal is not a sale approval; active seller listing, validated artwork and fresh provider checks are still required. No cost is inferred from public starting prices.",
    });
  }catch(error){
