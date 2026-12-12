@@ -128,9 +128,10 @@ async function registerOwnerRelease(
 ){
   const {data:mouse,error:mouseError}=await admin.from("products")
     .select("seller_id").eq("id","7967c4b3-75ce-47a5-b21d-263c6298d794").single();
-  if(mouseError||!mouse?.seller_id)throw Error("NOVÉA seller record is missing.");
+  const sellerId=typeof mouse?.seller_id==="string"?mouse.seller_id:null;
+  if(mouseError||!sellerId)throw Error("NOVÉA seller record is missing.");
   const {data:existing,error:readError}=await admin.from("products")
-    .select("id,title,price,status").eq("seller_id",mouse.seller_id);
+    .select("id,title,price,status").eq("seller_id",sellerId);
   if(readError||!existing)throw Error("Existing active products could not be checked.");
   const byTitle=new Map<string,typeof existing>();
   for(const record of existing){
@@ -165,7 +166,7 @@ async function registerOwnerRelease(
         holds.push(row.title);continue;
       }
       if(old.status==="draft")activates.push(old.id);
-    }else creates.push({seller_id:mouse.seller_id,title:row.title,
+    }else creates.push({seller_id:sellerId,title:row.title,
       category:row.category,price:row.priceCents/100,status:"active"});
   }
   let inserted=0,activated=0;
@@ -180,7 +181,7 @@ async function registerOwnerRelease(
   for(let start=0;start<activates.length;start+=30){
     const batch=activates.slice(start,start+30);
     const {data:changed,error}=await admin.from("products")
-      .update({status:"active"}).eq("seller_id",mouse.seller_id)
+      .update({status:"active"}).eq("seller_id",sellerId)
       .in("id",batch).eq("status","draft").select("id");
     if(error||changed?.length!==batch.length)
       throw Error("Existing product activation requires reconciliation.");
