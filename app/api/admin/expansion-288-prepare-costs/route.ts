@@ -217,40 +217,42 @@ export async function POST(request:Request){
     {confirmed?:unknown;items?:unknown}|null;
   const items=body?.items;
   if(body?.confirmed!=="prepare_private_unpublished_shop_costs_only"||
-     !Array.isArray(items)||items.length!==1||
+     !Array.isArray(items)||items.length<1||items.length>2||
      items.some(x=>!x||typeof x!=="object"||
        !Number.isSafeInteger(x.blueprintId)||x.blueprintId<1||
        !Number.isSafeInteger(x.providerId)||x.providerId<1||
        typeof x.title!=="string"||x.title.length<4||x.title.length>130)||
      new Set(items.map(x=>x.blueprintId)).size!==items.length)
-    return json({error:"Explicit private-cost-only authorization and one exact supplier style are required."},400);
+    return json({error:"Explicit private-cost-only authorization and one or two distinct supplier styles are required."},400);
   try{
     const {shopId,token}=getPrintifyConfig();
     const records=await inventory(shopId);
-    let imgId:string|null=null;
-    const output=[];
-    for(const entry of items as Entry[]){
+    // Inventory is read ONCE for two distinct blueprint IDs. Each record
+    // still has its own verified provider, print layout and shipping.
+    // Concurrent writes are safe here only because blueprint IDs are unique
+    // and a single owner action submits a nonoverlapping pair.
+    let artworkPromise:Promise<string>|null=null;
+    const getArtwork=()=>artworkPromise??(artworkPromise=artwork());
+    const output=await Promise.all((items as Entry[]).map(async(entry)=>{
       const prefix=PREFIX+entry.blueprintId+"-"+entry.providerId+" — ";
       const existing=records.filter(p=>p.title?.startsWith(prefix));
       if(existing.length>1){
-        output.push({blueprintId:entry.blueprintId,title:entry.title,providerId:entry.providerId,
+        return {blueprintId:entry.blueprintId,title:entry.title,providerId:entry.providerId,
           status:"HOLD_DUPLICATE_PRIVATE_RECORD",reason:"Multiple existing internal records; manual review required.",
-          pricedVariants:0,quotableVariants:0,samples:[]});
-        continue;
+          pricedVariants:0,quotableVariants:0,samples:[]};
       }
       if(existing[0]&&(
         existing[0].visible!==false||existing[0].blueprint_id!==entry.blueprintId||
         existing[0].print_provider_id!==entry.providerId)){
-        output.push({blueprintId:entry.blueprintId,title:entry.title,providerId:entry.providerId,
+        return {blueprintId:entry.blueprintId,title:entry.title,providerId:entry.providerId,
           status:"HOLD_UNSAFE_PRIVATE_RECORD",reason:"Existing supplier record did not pass private safety checks.",
-          pricedVariants:0,quotableVariants:0,samples:[]});
-        continue;
+          pricedVariants:0,quotableVariants:0,samples:[]};
       }
       try{
         const {providerName,selected}=await options(entry);
         let product=existing[0],created=false;
         if(!product){
-          if(!imgId)imgId=await artwork();
+          const imgId=await getArtwork();
           const position=selected[0].area.position;
           const decoration=selected[0].area.decoration_method;
           const placeholder={
@@ -301,17 +303,17 @@ export async function POST(request:Request){
                Array.isArray(fresh.variants))product=fresh;
           }catch{/* Keep initial private record and mark cost unavailable. */}
         }
-        output.push(result(entry,product,selected,created,providerName));
+        return result(entry,product,selected,created,providerName);
       }catch(error){
         const reason=error instanceof Error?error.message.slice(0,240):
           "Supplier cost creation was not confirmed.";
-        output.push({blueprintId:entry.blueprintId,title:entry.title,
+        return {blueprintId:entry.blueprintId,title:entry.title,
           providerId:entry.providerId,
           status:reason.startsWith("UNKNOWN_CREATE_OUTCOME")?
             "HOLD_AMBIGUOUS_CREATE":"HOLD_PRIVATE_COST_PREPARATION",
-          reason,pricedVariants:0,quotableVariants:0,samples:[],storefrontPublished:false});
+          reason,pricedVariants:0,quotableVariants:0,samples:[],storefrontPublished:false};
       }
-    }
+    }));
     return json({ownerAuthorized:true,privateCostRecordsOnly:true,
       results:output,processed:output.length,
       pricedStyles:output.filter(r=>r.status==="PRICE_PROPOSAL_READY").length,
