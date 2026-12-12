@@ -2349,6 +2349,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
 // Categorizing a product never removes it or changes its checkout status.
 const categorySequence = [
   "Accessories",
+  "Art",
   "Bags",
   "Candles",
   "Clothing",
@@ -2358,8 +2359,7 @@ const categorySequence = [
   "Kids",
   "Pets",
   "Stationery",
-  "Tech",
-  "Art"
+  "Tech"
 ] as const;
 const originalToShopCategory:Record<string,string> = {
   "Accessories": "Accessories",
