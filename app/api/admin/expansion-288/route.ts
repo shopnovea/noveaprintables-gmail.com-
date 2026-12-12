@@ -109,7 +109,7 @@ export async function POST(request:Request){
             const checked=await fromPrintify<Provider>(
               "/catalog/print_providers/"+row.id+".json");
             if((checked.location?.country??checked.country)==="US"){
-              fixed={checked};break;
+              fixed=checked;break;
             }
           }
         }
