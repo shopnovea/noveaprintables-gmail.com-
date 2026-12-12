@@ -44,7 +44,8 @@ type Review={blueprintId:number;title:string;providerId:number;
 type PublicItem={blueprintId:number;title:string;category:string;brand:string;image:string};
 type Recover={kind:"NOVEA_AUTO_RECOVERED_EXACT_COST";checkoutApproved:false;
   items:PublicItem[];priceReviews:Record<string,Review>;
-  cursor:number;totalRecords:number;updatedAt:string;registered:number;held:number};
+  cursor:number;totalRecords:number;updatedAt:string;registered:number;held:number;
+  retryIds?:number[]};
 type Quote={title:string;retailCents:number};
 const quotedByBlueprint=new Map<number,Quote>(
   NOV_OWNER_AUDIT_STYLE_QUOTES.map(q=>[q.blueprintId,{title:q.title,retailCents:q.retailCents}])
@@ -283,26 +284,38 @@ export async function GET(request:Request){
     const seek=Number(params.get("seek"));
     const cursor=params.has("seek")&&Number.isSafeInteger(seek)&&seek>=0&&
       seek<=idx.records.length?seek:params.get("restart")==="yes"?0:saved.cursor;
-    const limit=Math.min(100,Math.max(1,Number(new URL(request.url).searchParams.get("limit"))||100));
-    const subset=idx.records.slice(cursor,cursor+limit);
+    const limit=Math.min(100,Math.max(1,Number(params.get("limit"))||100));
+    // Previous batches hit Printify HTTP 429. Treat any unmatched supplier
+    // template as needing one more paced check; never silently call the
+    // whole catalog complete while eligible prices are still unresolved.
+    const retry=new Set<number>(Array.isArray(saved.retryIds)?saved.retryIds:
+      idx.records.filter(e=>!saved.priceReviews[String(e.blueprintId)])
+        .map(e=>e.blueprintId));
+    const retryMode=cursor>=idx.records.length&&retry.size>0;
+    const subset=retryMode?idx.records.filter(e=>retry.has(e.blueprintId))
+      .slice(0,Math.min(limit,20)):idx.records.slice(cursor,cursor+limit);
     let offset=0,ready:Array<{item:PublicItem;review:Review}>=[];
     let notQualified=0,readErrors=0;
     const errorSamples:Array<{blueprintId:number;reason:string}>=[];
-    const workers=Array.from({length:Math.min(3,subset.length)},async()=>{
+    const workers=Array.from({length:Math.min(retryMode?1:3,subset.length)},async()=>{
       while(offset<subset.length){
         const entry=subset[offset++];
         try{
           const result=await recoverOne(entry);
           if(result)ready.push(result);
           else notQualified++;
+          retry.delete(entry.blueprintId);
         }catch(err){
           readErrors++;
+          retry.delete(entry.blueprintId);
+          retry.add(entry.blueprintId);
           if(errorSamples.length<12)errorSamples.push({blueprintId:entry.blueprintId,
             reason:err instanceof Error?err.message.slice(0,130):"Supplier lookup failed"});
           console.warn("NOVÉA recovered supplier cost held",entry.blueprintId,
             err instanceof Error?err.message:"Supplier check failed");
         }
-        if(offset<subset.length)await new Promise(resolve=>setTimeout(resolve,750));
+        if(offset<subset.length)await new Promise(resolve=>
+          setTimeout(resolve,retryMode?1800:750));
       }
     });
     await Promise.all(workers);
@@ -312,7 +325,9 @@ export async function GET(request:Request){
       saved.priceReviews[String(item.blueprintId)]=review;
     }
     const released=await register(admin,ready);
-    saved.cursor=params.has("seek")?Math.max(saved.cursor,cursor+subset.length):cursor+subset.length;
+    saved.cursor=retryMode?Math.max(saved.cursor,idx.records.length):
+      params.has("seek")?Math.max(saved.cursor,cursor+subset.length):cursor+subset.length;
+    saved.retryIds=[...retry];
     saved.totalRecords=idx.records.length;
     saved.updatedAt=new Date().toISOString();
     saved.registered+=released.registered;
@@ -322,7 +337,8 @@ export async function GET(request:Request){
       registered:released.registered,held:released.held,
       notQualified,readErrors,errorSamples,
       recoveredTotal:saved.items.length,position:saved.cursor,
-      total:saved.totalRecords,complete:saved.cursor>=saved.totalRecords,
+      total:saved.totalRecords,pendingRetry:saved.retryIds.length,
+      complete:saved.cursor>=saved.totalRecords&&saved.retryIds.length===0,
       ordersCreated:0,customerCharges:0,customerPricesChanged:0,
       customerListingsRemoved:0});
   }catch(err){
