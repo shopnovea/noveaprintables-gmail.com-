@@ -655,7 +655,7 @@ export default function BulkExpansion288(){
           <button type="button" disabled={running} style={{
             ...btn,background:"#E6DCE8",opacity:running?.6:1}}
             onClick={()=>void preparePrivateCosts()}>
-            Prepare Unpublished Printify Cost Records ({missingShopCosts+privateCostHolds})
+            Get Exact Printify Prices for {missingShopCosts+privateCostHolds} Products
           </button>}
         {held.length>0&&
           <button type="button" disabled={running} style={{
