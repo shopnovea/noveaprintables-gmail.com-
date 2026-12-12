@@ -20,6 +20,36 @@ type PriceResult={
     basicUSShippingCents:number;proposedRetailCents:number;
     modeledContributionCents:number}>;
 };
+/** Recalculate already-verified Printify cost snapshots at the new $5
+ * contribution target WITHOUT contacting Printify or creating any records.
+ * Fixed U.S. shipping, the 2.9% + $0.30 illustrative card fee and $1 seasonal
+ * buffer remain in the price. Any missing/invalid cost remains unpriced.
+ */
+function repriceSavedResultsForFive(rows:Record<string,PriceResult>){
+  const converted:Record<string,PriceResult>={};
+  for(const [key,result] of Object.entries(rows)){
+    if(!result||typeof result!=="object"||!Array.isArray(result.samples)){
+      converted[key]=result;continue;
+    }
+    const repriced=result.samples.map(sample=>{
+      const cost=sample.manufacturingCostCents,ship=sample.basicUSShippingCents;
+      if(!Number.isSafeInteger(cost)||cost<=0||!Number.isSafeInteger(ship)||ship<0)
+        return sample;
+      let proposed:number|null=null;
+      for(let dollars=1;dollars<=500;dollars++){
+        const retail=dollars*100-1;
+        const fee=Math.ceil(retail*.029)+30;
+        if(retail-cost-ship-fee-100>=500){proposed=retail;break;}
+      }
+      if(proposed===null)return sample;
+      const fee=Math.ceil(proposed*.029)+30;
+      return {...sample,proposedRetailCents:proposed,
+        modeledContributionCents:proposed-cost-ship-fee-100};
+    });
+    converted[key]={...result,samples:repriced};
+  }
+  return converted;
+}
 const PRICE_KEY="novea_private_288_exact_cost_20261212";
 const STORE_KEY="novea_private_288_discovery_20261212";
 const btn={padding:"12px 16px",borderRadius:9,border:"1px solid #8C667A",
@@ -50,8 +80,12 @@ export default function BulkExpansion288(){
         const priced=window.localStorage.getItem(PRICE_KEY);
         if(priced){
           const parsed=JSON.parse(priced) as Record<string,PriceResult>;
-          if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))
-            setPriceReviews(parsed);
+          if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed)){
+            const reviewed=repriceSavedResultsForFive(parsed);
+            setPriceReviews(reviewed);
+            try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(reviewed));}
+            catch{/* Saved browser state remains available in memory. */}
+          }
         }
       }
     }catch{/* No prior private audit progress to recover. */}
@@ -628,7 +662,7 @@ export default function BulkExpansion288(){
         Exact Printify Costs & Shipping</h2>
       <p style={{margin:"0 0 10px"}}>
         <strong>Reviewed: {priceReviewed}/288</strong> ·
-        Preliminary price proposals: <strong>{priceProposed}</strong> ·
+        $5-target preliminary price proposals: <strong>{priceProposed}</strong> ·
         Still blocked: <strong>{priceHeld}</strong>
         {priceRequestErrors>0&&<span> · Supplier request errors:
           <strong> {priceRequestErrors}</strong></span>}
@@ -654,6 +688,10 @@ export default function BulkExpansion288(){
         not customer products. They do not place orders or collect payments.
         Nothing is released to customers before exact retail and checkout approval.
       </p>
+      {priceProposed>0&&<p role="status" style={{fontSize:13,color:"#35644F"}}>
+        Existing verified-cost proposals were recalculated for the lower $5 target
+        using saved data. No new supplier requests, payments, or price approvals.
+      </p>}
       {priceReviewed>0&&<div style={{maxHeight:360,overflowY:"auto"}}>
         {items.filter(p=>priceReviews[String(p.blueprintId)]).map(p=>{
           const record=priceReviews[String(p.blueprintId)];
