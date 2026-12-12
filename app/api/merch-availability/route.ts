@@ -48,6 +48,19 @@ export async function GET(request: Request) {
   const baby=await resolveBabyKidsVariant(variantId);
   const extra = matches.length === 0 && !baby ? additionalApprovedVariant(variantId) : null;
   if (matches.length !== 1 && !extra && !baby) return unavailable();
+  // Mirror the existing Stripe checkout contribution floor BEFORE listing
+  // a product as purchasable. Never expose an approved price if its
+  // manufacturing, included U.S. delivery and estimated card fees leave
+  // less than the existing $5 pre-overhead contribution allowance.
+  // Extra and baby SKUs have separate live cost checks below.
+  const fixed=matches.length===1&&!baby?matches[0]:null;
+  if(fixed){
+    const total=roundMerchTotalTo99(fixed.itemPriceCents,
+      fixed.estimatedShippingCents);
+    const cardFees=Math.ceil(total*0.029)+30;
+    if(total-fixed.productionCostCents-fixed.estimatedShippingCents-
+        cardFees<500)return unavailable();
+  }
   const title = baby?.title ?? extra?.title ?? matches[0].title;
 
   const readiness = {
