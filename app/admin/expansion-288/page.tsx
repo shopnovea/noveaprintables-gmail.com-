@@ -339,8 +339,13 @@ export default function BulkExpansion288(){
    * checks. Read-only and resumable with all U.S. audit results preserved.
    */
   async function reviewCosts(){
-    if(running||items.length!==288||items.some(p=>
-      audits[String(p.blueprintId)]?.status!=="US_PROVIDER_IDENTIFIED"))return;
+    // Price all currently verified U.S. providers. Held styles should never
+    // prevent otherwise eligible products receiving exact shop-cost quotes.
+    const eligible=items.filter(p=>
+      audits[String(p.blueprintId)]?.status==="US_PROVIDER_IDENTIFIED"&&
+      Number.isSafeInteger(audits[String(p.blueprintId)]?.usProviderId)&&
+      (audits[String(p.blueprintId)]?.usProviderId??0)>0);
+    if(running||items.length!==288||eligible.length===0)return;
     cancel.current=false;setRunning(true);setMessage("");
     try{
       const {data:{session}}=await supabase.auth.getSession();
@@ -352,7 +357,7 @@ export default function BulkExpansion288(){
         try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(examined));}
         catch{/* Reports remain available for this browser session. */}
       };
-      const needsCoverage=items.filter(p=>
+      const needsCoverage=eligible.filter(p=>
         !examined[String(p.blueprintId)]||
         examined[String(p.blueprintId)]?.status==="HOLD_SUPPLIER_READ");
       if(needsCoverage.length){
@@ -372,12 +377,12 @@ export default function BulkExpansion288(){
           examined[String(result.blueprintId)]=result;
         savePriceReports();
       }
-      const detail=items.filter(p=>examined[String(p.blueprintId)]?.
+      const detail=eligible.filter(p=>examined[String(p.blueprintId)]?.
         status==="SHOP_COST_FOUND_AWAITING_VERIFICATION");
       if(!detail.length){
-        const missing=items.filter(p=>
+        const missing=eligible.filter(p=>
           examined[String(p.blueprintId)]?.status==="HOLD_EXACT_SHOP_COST").length;
-        const quotes=items.filter(p=>
+        const quotes=eligible.filter(p=>
           examined[String(p.blueprintId)]?.status==="PRICE_PROPOSAL_READY").length;
         setMessage("Cost coverage finished: "+quotes+
           " fully quoted; "+missing+" need exact unpublished shop cost records. "+
@@ -405,9 +410,9 @@ export default function BulkExpansion288(){
         if(i+2<detail.length&&!cancel.current)await pause(15000);
       }
       if(!cancel.current){
-        const quotes=items.filter(p=>examined[String(p.blueprintId)]?.
+        const quotes=eligible.filter(p=>examined[String(p.blueprintId)]?.
           status==="PRICE_PROPOSAL_READY").length;
-        const missing=items.filter(p=>examined[String(p.blueprintId)]?.
+        const missing=eligible.filter(p=>examined[String(p.blueprintId)]?.
           status==="HOLD_EXACT_SHOP_COST").length;
         setMessage("Review finished: "+quotes+
           " shipping-included proposals; "+missing+
@@ -426,9 +431,11 @@ export default function BulkExpansion288(){
    * Results survive pauses and reloading this same browser.
    */
   async function preparePrivateCosts(){
-    if(running||items.length!==288||items.some(p=>
-      audits[String(p.blueprintId)]?.status!=="US_PROVIDER_IDENTIFIED"))return;
-    const pending=items.filter(p=>[
+    if(running||items.length!==288)return;
+    const pending=items.filter(p=>
+      audits[String(p.blueprintId)]?.status==="US_PROVIDER_IDENTIFIED"&&
+      Number.isSafeInteger(audits[String(p.blueprintId)]?.usProviderId)&&
+      (audits[String(p.blueprintId)]?.usProviderId??0)>0&&[
       "HOLD_EXACT_SHOP_COST",
       "HOLD_PRIVATE_COST_PREPARATION",
       "HOLD_PRIVATE_RECORD_COST_UNAVAILABLE"
@@ -635,16 +642,16 @@ export default function BulkExpansion288(){
             onClick={()=>void replaceHeld()}>
             Find New U.S. Products to Replace {held.length} Held Styles
           </button>}
-        {items.length===288&&usApproved.length===288&&
+        {items.length===288&&usApproved.length>0&&
           <button type="button" disabled={running} style={{
             ...btn,background:"#DCE8F2",opacity:running?.6:1}}
             onClick={()=>void reviewCosts()}>
             {priceRequestErrors>0?"Retry "+priceRequestErrors+" Failed Supplier Requests":
               priceReviewed===288?"Cost Reports Complete":
               priceReviewed>0?"Resume Exact Cost & Shipping Review":
-              "Review Actual Costs & U.S. Shipping for 288 Products"}
+              "Get Actual Prices for "+usApproved.length+" U.S.-Supplier Products"}
           </button>}
-        {(missingShopCosts>0||privateCostHolds>0)&&items.length===288&&usApproved.length===288&&
+        {(missingShopCosts>0||privateCostHolds>0)&&items.length===288&&usApproved.length>0&&
           <button type="button" disabled={running} style={{
             ...btn,background:"#E6DCE8",opacity:running?.6:1}}
             onClick={()=>void preparePrivateCosts()}>
@@ -689,6 +696,8 @@ export default function BulkExpansion288(){
         valid print area, published basic U.S. shipping and at least $5 modeled
         contribution after card fees and the $1 seasonal allowance.
         Supplier-request errors from the earlier checker can be retried.
+        Products without an identified U.S. provider remain in supplier review
+        while prices for verified providers proceed independently.
         Missing exact shop costs can be obtained through the separate
         owner-authorized UNPUBLISHED cost-record action above. Those private
         Printify templates contain conspicuous DO NOT PRINT artwork and are
