@@ -2550,6 +2550,49 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
   const [details,setDetails]=useState<SupplierPublicDetails|null>(null);
   const [loading,setLoading]=useState(true);
   const [selectedImage,setSelectedImage]=useState(0);
+  const [readyOptions,setReadyOptions]=useState<Array<{
+    variantId:number;option:string;priceCents:number
+  }>>([]);
+  const [selectedOptionId,setSelectedOptionId]=useState<number|null>(null);
+  const [optionsLoading,setOptionsLoading]=useState(false);
+  useEffect(()=>{
+    const id=product.blueprintId;
+    const controller=new AbortController();
+    setReadyOptions([]);setSelectedOptionId(null);
+    if(!id)return()=>controller.abort();
+    setOptionsLoading(true);
+    void fetch("/api/expansion-editor-options?blueprintId="+id,{
+      signal:controller.signal,cache:"no-store"
+    }).then(r=>r.ok?r.json():null).then(async data=>{
+      if(controller.signal.aborted||!data?.available||!Array.isArray(data.options))return;
+      const valid=data.options.filter((p:{
+        variantId:number;priceCents:number
+      })=>Number.isSafeInteger(p.variantId)&&Number.isSafeInteger(p.priceCents));
+      // Release only SKUs that the independent checkout availability guard
+      // accepts. A quoted product without supplier support stays browsable.
+      const checked=await Promise.all(valid.map(async (p:{
+        variantId:number;option:string;priceCents:number
+      })=>{
+        try{
+          const r=await fetch("/api/merch-availability?variantId="+p.variantId,{
+            cache:"no-store",signal:controller.signal
+          });
+          const response=r.ok?await r.json():null;
+          return response?.available===true&&response.variantId===p.variantId&&
+            response.includedBasicUSShipping===true&&
+            response.itemPriceCents===p.priceCents?p:null;
+        }catch{return null;}
+      }));
+      if(controller.signal.aborted)return;
+      const available=checked.filter((p):p is {
+        variantId:number;option:string;priceCents:number
+      }=>p!==null);
+      setReadyOptions(available);
+      setSelectedOptionId(available[0]?.variantId??null);
+    }).catch(()=>{/* No speculative Printify checkout promises. */})
+      .finally(()=>{if(!controller.signal.aborted)setOptionsLoading(false);});
+    return()=>controller.abort();
+  },[product.blueprintId]);
   useEffect(()=>{
     const id=product.blueprintId;
     const controller=new AbortController();
@@ -2571,6 +2614,7 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
   ].filter(src=>typeof src==="string"&&
     src.startsWith("https://images.printify.com/")))];
   const chosen=Math.min(selectedImage,Math.max(0,gallery.length-1));
+  const chosenReady=readyOptions.find(p=>p.variantId===selectedOptionId);
   return <div className="novea-browse-detail">
     <div className="novea-browse-detail-gallery">
       {gallery[chosen]
@@ -2589,10 +2633,32 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
     <div className="novea-browse-detail-copy">
       <p className="novea-product-category">{storefrontCategory(product)}</p>
       <h3>{customerProductName(product.title)}</h3>
-      {quote&&<p className="novea-browse-detail-quote">
+      {chosenReady?<p className="novea-browse-detail-quote">
+        <strong>{"$"+(chosenReady.priceCents/100).toFixed(2)}</strong>
+        <span> Fixed price · FREE U.S. SHIPPING · personalizing is free.</span>
+      </p>:quote&&<p className="novea-browse-detail-quote">
         <strong>{"$"+(quote.cents/100).toFixed(2)}</strong>
         <span> {previewPriceLabel(quote)}. Basic U.S. shipping modeled in this estimate. Not a final order price or checkout approval.</span>
       </p>}
+      {readyOptions.length>0&&<div style={{display:"grid",gap:9,margin:"14px 0"}}>
+        {readyOptions.length>1&&<label style={{fontWeight:700}}>
+          Choose size, color or option
+          <select value={selectedOptionId??""} onChange={e=>setSelectedOptionId(Number(e.target.value))}
+            style={{display:"block",width:"100%",padding:12,marginTop:8,borderRadius:8,
+              border:"1px solid #c7a4b7",background:"white",color:"#372734"}}>
+            {readyOptions.map(p=><option key={p.variantId} value={p.variantId}>
+              {p.option} — {"$"+(p.priceCents/100).toFixed(2)}
+            </option>)}
+          </select>
+        </label>}
+        {chosenReady&&product.blueprintId&&<Link
+          href={"/creative-studio/products/editor?variant="+chosenReady.variantId+
+            "&blueprintId="+product.blueprintId}
+          className="novea-purchase-link">
+          Customize for Free
+        </Link>}
+      </div>}
+      {optionsLoading&&<p style={{fontSize:13}}>Checking exact U.S. supplier options…</p>}
       {!quote&&<p className="novea-browse-detail-quote">Price being researched · not yet orderable.</p>}
       {details?.brand&&details.brand!=="Generic brand"&&
         <p><strong>Brand:</strong> {details.brand}</p>}
@@ -2614,12 +2680,12 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
       </section>}
       {!loading&&!details?.description&&!details?.features?.length&&
         <p>Detailed supplier specifications are not available for this style.</p>}
-      <p className="novea-browse-pending">
+      {!chosenReady&&<p className="novea-browse-pending">
         {quote?.kind==="public"?"This public-catalog estimate is based on Printify starting prices. Actual NOVÉA manufacturing and shipping charges may differ. ":""}
         {quote?.kind==="owner"?"The NOVÉA owner cost audit supplied the lowest price for this style, not the full size/color price schedule. ":""}
         NOVÉA will enable customization and checkout only after the exact
         U.S. supplier option, manufacturing cost and finished price are approved.
-      </p>
+      </p>}
     </div>
   </div>;
 }
