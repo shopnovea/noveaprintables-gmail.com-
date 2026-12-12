@@ -3,6 +3,7 @@ import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {timingSafeEqual} from "node:crypto";
 import {getPrintifyConfig} from "../../../../lib/printify";
+import {NOV_PUBLIC_288_STYLES} from "../../../../lib/nov-public-288-styles";
 
 /** Daily comparison of current Printify costs/shipping with NOVÉA's
  * fixed customer prices. NEVER changes retail, hides listings, sends
@@ -12,6 +13,7 @@ export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export const maxDuration=300;
 const SOURCE="internal/owner-pricing/expansion-288.json";
+const RECOVERED="internal/owner-pricing/auto-recovered-288.json";
 const DESTINATION="internal/owner-pricing/daily-fixed-price-report.json";
 const BUCKET="novea-private-pricing";
 const LIMIT_MS=235000;
@@ -129,6 +131,21 @@ export async function GET(request:Request){
   const {data:blob,error}=await admin.storage.from(BUCKET).download(SOURCE);
   let source:Saved|null=null;
   if(!error&&blob){try{source=JSON.parse(await blob.text()) as Saved;}catch{/* record missing */}}
+  // The owner's unpublished exact-cost records can have been recovered
+  // server-side even before their browser supplier-audit report is synced.
+  if(!source||source.kind!=="NOVEA_OWNER_PRICING_PRELIMINARY_ONLY"||
+     source.checkoutApproved!==false||source.items?.length!==288){
+    const recovered=await admin.storage.from(BUCKET).download(RECOVERED);
+    if(!recovered.error&&recovered.data){
+      try{
+        const candidate=JSON.parse(await recovered.data.text()) as Saved;
+        if(candidate.kind==="NOVEA_AUTO_RECOVERED_EXACT_COST"&&
+           candidate.checkoutApproved===false&&
+           Array.isArray(candidate.items)&&candidate.priceReviews)
+          source=candidate;
+      }catch{/* Keep existing unavailable source. */}
+    }
+  }
   const rows=source?.items??[];
   const reviewed=source?.priceReviews??{};
   const eligible=rows.flatMap(item=>{
@@ -140,8 +157,10 @@ export async function GET(request:Request){
   const allSamples=eligible.reduce((n,v)=>n+v.review.samples.length,0);
   const outcome={checked:0,ok:0,issues:[] as Issue[]};
   let stylesChecked=0,stylesFailed=0,notChecked=0;
-  if(source?.kind==="NOVEA_OWNER_PRICING_PRELIMINARY_ONLY"&&
-     source.checkoutApproved===false&&rows.length===288){
+  const sourceReady=source?.checkoutApproved===false&&(
+    source.kind==="NOVEA_OWNER_PRICING_PRELIMINARY_ONLY"&&rows.length===288||
+    source.kind==="NOVEA_AUTO_RECOVERED_EXACT_COST"&&rows.length>0);
+  if(sourceReady){
     const begin=Date.now();
     // Bounded parallel reads avoid one supplier request per storefront view.
     let cursor=0;
@@ -172,7 +191,9 @@ export async function GET(request:Request){
   }
   // A completed request is not a completed pricing audit. Preserve an explicit
   // count of the styles without verified, matching exact-cost price options.
-  const pendingExactStyles=rows.filter(item=>{
+  const pendingBaseline=source?.kind==="NOVEA_AUTO_RECOVERED_EXACT_COST"?
+    NOV_PUBLIC_288_STYLES:rows;
+  const pendingExactStyles=pendingBaseline.filter(item=>{
     const review=reviewed[String(item.blueprintId)];
     return review?.status!=="PRICE_PROPOSAL_READY"||
       !Array.isArray(review.samples)||review.samples.length===0;
@@ -187,13 +208,14 @@ export async function GET(request:Request){
     printifyOrdersCreated:0,customerPaymentsCreated:0,
     quotedProductStyles:282,quotedProductOptionsFromSummary:588,
     originalStylesWithoutOwnerPrice:69,
-    hasExactSupplierSnapshot:rows.length===288,
+    hasExactSupplierSnapshot:sourceReady,
+    recoveredSupplierPricing:source?.kind==="NOVEA_AUTO_RECOVERED_EXACT_COST",
     stylesWithExactRecords:eligible.length,exactOptionsInSavedRecords:allSamples,
     stylesMissingExactProposal,pendingExactStyles,
     stylesChecked,stylesFailed,stylesNotChecked:notChecked,
     optionsChecked:outcome.checked,optionsOK:outcome.ok,
     optionsFlagged:outcome.issues.length,
-    status:rows.length!==288?"AWAITING_EXACT_SUPPLIER_RECORDS":
+    status:!sourceReady?"AWAITING_EXACT_SUPPLIER_RECORDS":
       stylesFailed||notChecked?"INCOMPLETE":
       stylesMissingExactProposal||outcome.issues.length?"NEEDS_PRICE_REVIEW":"OK",
     // Keep actionable supplier details PRIVATE to the owner's management page.
