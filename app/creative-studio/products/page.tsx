@@ -3071,6 +3071,7 @@ export default function KeepsakeProducts() {
 
       .novea-supplier-quote{display:flex;flex-direction:column;gap:4px;margin:0 0 3px;border-top:1px solid #f0e9ec;padding-top:10px}
       .novea-supplier-quote strong{font-size:22px;color:#482d40;font-weight:750}
+      .novea-supplier-quote .novea-quote-pending{font-size:14px;line-height:1.35;color:#725b6a;font-weight:700}
       .novea-supplier-quote span{font-size:12px;color:#725b6a;font-weight:700}
       .novea-supplier-quote small{font-size:11px;line-height:1.5;color:#5b7663}
       .novea-browse-detail-quote{margin:10px 0 14px!important;padding:12px;background:#fcf7f9;border:1px solid #e6dbe2;border-radius:9px}
