@@ -333,3 +333,6 @@ export async function GET(request:Request){
       detail:err instanceof Error?err.message.slice(0,180):"Unknown supplier failure"},503);
   }
 }
+
+/** POST prevents an intermediary from replaying a previous GET recovery reply. */
+export async function POST(request:Request){return GET(request);}
