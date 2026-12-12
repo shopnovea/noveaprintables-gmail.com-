@@ -2754,17 +2754,24 @@ export default function KeepsakeProducts() {
  const extraStyles=NOV_PUBLIC_288_STYLES;
  useEffect(()=>{
    const controller=new AbortController();
-   void fetch("/api/expansion-catalog",{
-     signal:controller.signal,cache:"default"
-   }).then(response=>response.ok?response.json():null).then(data=>{
-     if(controller.signal.aborted||!data?.available||!Array.isArray(data.items))return;
-     const items=data.items.filter((p:Record<string,unknown>)=>
-       Number.isSafeInteger(p.blueprintId)&&typeof p.title==="string"&&
-       typeof p.category==="string"&&typeof p.image==="string"&&
-       (p.priceFromCents===null||Number.isSafeInteger(p.priceFromCents)));
-     setOwnerCatalog(items);
-   }).catch(()=>{/* Keep all fixed catalog styles when records are unavailable. */});
-   return()=>controller.abort();
+   const fetchPrices=()=>{
+     void fetch("/api/expansion-catalog",{
+       signal:controller.signal,cache:"no-store"
+     }).then(response=>response.ok?response.json():null).then(data=>{
+       if(controller.signal.aborted||!data?.available||!Array.isArray(data.items))return;
+       const items=data.items.filter((p:Record<string,unknown>)=>
+         Number.isSafeInteger(p.blueprintId)&&typeof p.title==="string"&&
+         typeof p.category==="string"&&typeof p.image==="string"&&
+         (p.priceFromCents===null||Number.isSafeInteger(p.priceFromCents)));
+       setOwnerCatalog(items);
+     }).catch(()=>{/* Keep all fixed catalog styles when records are unavailable. */});
+   };
+   fetchPrices();
+   window.addEventListener("novea-owner-pricing-synced",fetchPrices);
+   return()=>{
+     controller.abort();
+     window.removeEventListener("novea-owner-pricing-synced",fetchPrices);
+   };
  },[]);
  const [showBackToTop,setShowBackToTop]=useState(false);
  useEffect(()=>{
