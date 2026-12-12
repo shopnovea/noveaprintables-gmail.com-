@@ -197,7 +197,7 @@ async function register(admin:ReturnType<typeof createClient>,
   if(!rows.length)return{registered:0,held:0};
   const {data:mouse,error:mouseErr}=await admin.from("products")
     .select("seller_id").eq("id","7967c4b3-75ce-47a5-b21d-263c6298d794").single();
-  if(mouseErr||!mouse?.seller_id)throw Error("Store seller registration is unavailable.");
+  if(mouseErr||!mouse||!mouse.seller_id)throw Error("Store seller registration is unavailable.");
   const sellerId=mouse.seller_id as string;
   const {data:existing,error}=await admin.from("products")
     .select("id,title,price,status").eq("seller_id",sellerId);
