@@ -36,6 +36,46 @@ function fallback(){
 
 type Row={blueprintId:number;title:string;category:string;brand:string;
   image:string;priceFromCents:number|null;quotedOptions:number};
+/** Allow recovered options to join the regular public storefront; this is
+ * a read from private storage, never a live Printify call per shop page.
+ */
+async function recovered(admin:ReturnType<typeof createClient>){
+  try{
+    const {data,error}=await admin.storage.from("customer-artwork")
+      .download("internal/owner-pricing/auto-recovered-288.json");
+    if(error||!data)return fallback();
+    const src=JSON.parse(await data.text()) as {
+      kind?:string;items?:Array<{blueprintId:number;title:string;
+        category:string;brand:string;image:string}>;
+      priceReviews?:Record<string,{status:string;samples?:Array<{proposedRetailCents:number}>}>;
+    };
+    if(src.kind!=="NOVEA_AUTO_RECOVERED_EXACT_COST"||
+       !Array.isArray(src.items)||!src.priceReviews)return fallback();
+    const all=new Map(fallbackItems.map(p=>[p.blueprintId,p]));
+    for(const item of src.items){
+      if(!Number.isSafeInteger(item.blueprintId)||item.blueprintId<1||
+         typeof item.title!=="string"||!item.title.trim())continue;
+      const review=src.priceReviews[String(item.blueprintId)];
+      const prices=(review?.status==="PRICE_PROPOSAL_READY"&&
+        Array.isArray(review.samples)?review.samples:[]).filter(x=>
+        Number.isSafeInteger(x.proposedRetailCents)&&
+        x.proposedRetailCents>=599&&x.proposedRetailCents%100===99);
+      if(!prices.length)continue;
+      const original=all.get(item.blueprintId);
+      all.set(item.blueprintId,{
+        blueprintId:item.blueprintId,title:item.title,
+        category:original?.category??item.category??"Accessories",
+        brand:original?.brand??item.brand??"",
+        image:original?.image??item.image??"",
+        priceFromCents:Math.min(...prices.map(x=>x.proposedRetailCents)),
+        quotedOptions:prices.length
+      });
+    }
+    return NextResponse.json({available:true,source:"recovered-supplier",
+      exactSupplierSnapshotAvailable:true,items:[...all.values()],
+      checkoutApproved:false},{headers});
+  }catch{return fallback();}
+}
 export async function GET(){
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -44,7 +84,7 @@ export async function GET(){
     const admin=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
     const {data,error}=await admin.storage.from("customer-artwork")
       .download("internal/owner-pricing/expansion-288.json");
-    if(error||!data)return fallback();
+    if(error||!data)return recovered(admin);
     const src=JSON.parse(await data.text()) as {
       kind?:string;checkoutApproved?:boolean;
       items?:Array<{blueprintId:number;title:string;category:string;brand:string;image:string}>;
