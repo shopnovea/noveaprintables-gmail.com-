@@ -24,6 +24,7 @@ import {verifyBabyKidsSupplierSku} from "../../../lib/baby-kids-supplier-verific
 import {longSleeveReplacementSkus,verifyLongSleeveReplacementSupplier} from "../../../lib/long-sleeve-replacement-sale";
 import {youthCompetitorSku,youthCompetitorSkus,verifyYouthCompetitorSupplier} from "../../../lib/youth-competitor-sale";
 import {budgetGarmentSku,budgetGarmentSkus,verifyBudgetGarment} from "../../../lib/budget-garment-sale";
+import {resolveExpansionSku,expansionStyleMinimumBase} from "../../../lib/novea-expansion-sale";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,13 +48,17 @@ export async function GET(request: Request) {
   const matches = approved.filter(v => v.variantId === variantId);
   const baby=await resolveBabyKidsVariant(variantId);
   const extra = matches.length === 0 && !baby ? additionalApprovedVariant(variantId) : null;
-  if (matches.length !== 1 && !extra && !baby) return unavailable();
+  // Release only exact owner-quoted variants whose original private Printify
+  // shop cost, present-day U.S. shipping and print layout agree.
+  const expansionSku = matches.length===0&&!extra&&!baby
+    ? await resolveExpansionSku(variantId).catch(()=>null):null;
+  if (matches.length !== 1 && !extra && !baby && !expansionSku) return unavailable();
   // Mirror the existing Stripe checkout contribution floor BEFORE listing
   // a product as purchasable. Never expose an approved price if its
   // manufacturing, included U.S. delivery and estimated card fees leave
   // less than the existing $5 pre-overhead contribution allowance.
   // Extra and baby SKUs have separate live cost checks below.
-  const fixed=matches.length===1&&!baby?matches[0]:null;
+  const fixed=matches.length===1&&!baby?matches[0]:expansionSku;
   if(fixed){
     const total=roundMerchTotalTo99(fixed.itemPriceCents,
       fixed.estimatedShippingCents);
@@ -61,7 +66,7 @@ export async function GET(request: Request) {
     if(total-fixed.productionCostCents-fixed.estimatedShippingCents-
         cardFees<500)return unavailable();
   }
-  const title = baby?.title ?? extra?.title ?? matches[0].title;
+  const title = baby?.title ?? extra?.title ?? expansionSku?.title ?? matches[0].title;
 
   const readiness = {
     checkoutEnabled:process.env.MERCH_CHECKOUT_ENABLED === "true",
@@ -88,7 +93,7 @@ export async function GET(request: Request) {
     return unavailable();
   }
   try {
-    await requireUSPrintifyProvider(baby?.providerId ?? extra?.providerId ?? matches[0].providerId);
+    await requireUSPrintifyProvider(baby?.providerId ?? extra?.providerId ?? expansionSku?.providerId ?? matches[0].providerId);
     const db = createClient(url, service, {
       auth: { persistSession: false, autoRefreshToken: false }
     });
@@ -103,7 +108,9 @@ export async function GET(request: Request) {
     const { data: listings, error } = await db.from("products")
       .select("title,status,price").eq("seller_id", mouse.seller_id)
       .eq("title", title).limit(2);
-    const basePrice = baby ? baby.retailCents-baby.shippingCents : extra ? additionalMinimumPrice(title) : Math.min(...approved
+    const basePrice = expansionSku ? await expansionStyleMinimumBase(title) :
+      baby ? baby.retailCents-baby.shippingCents :
+      extra ? additionalMinimumPrice(title) : Math.min(...approved
       .filter(v => v.title === title)
       .map(v => v.itemPriceCents));
     if (error || listings?.length !== 1 || listings[0].status !== "active" ||
@@ -118,6 +125,13 @@ export async function GET(request: Request) {
       return unavailable();
     }
 
+    if(expansionSku){
+      return NextResponse.json({available:true,variantId,
+        itemPriceCents:expansionSku.itemPriceCents+
+          expansionSku.estimatedShippingCents,
+        includedBasicUSShipping:true,
+        shippingMethod:expansionSku.shippingMethod},{headers});
+    }
     if(baby){
       const current=await verifyBabyKidsSupplierSku(variantId);
       return NextResponse.json({available:true,variantId,
