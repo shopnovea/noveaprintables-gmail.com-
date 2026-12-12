@@ -271,10 +271,15 @@ export default function BulkExpansion288(){
       const {data:{session}}=await supabase.auth.getSession();
       if(!session?.access_token)throw Error("Sign in as the NOVÉA owner first.");
       const token=session.access_token;
-      const todo=items.filter(p=>!priceReviews[String(p.blueprintId)]);
+      // Previous versions rejected the supplier detail URL before quoting.
+      // Retry those transient/invalid-request reports instead of treating
+      // them as completed product cost reviews.
+      const todo=items.filter(p=>!priceReviews[String(p.blueprintId)]||
+        priceReviews[String(p.blueprintId)]?.status==="HOLD_SUPPLIER_READ");
       if(!todo.length){
-        setMessage("All 288 candidate styles have an exact-cost review result. "+
-          "Pricing proposals are not retail approvals or customer listings.");
+        setMessage("All 288 candidates have current cost-review reports. "+
+          "Any missing exact manufacturing costs require further private "+
+          "shop cost records; no prices or products were published.");
         return;
       }
       let examined={...priceReviews};
@@ -343,6 +348,10 @@ export default function BulkExpansion288(){
   const priceProposed=items.filter(p=>
     priceReviews[String(p.blueprintId)]?.status==="PRICE_PROPOSAL_READY").length;
   const priceHeld=priceReviewed-priceProposed;
+  const priceRequestErrors=items.filter(p=>
+    priceReviews[String(p.blueprintId)]?.status==="HOLD_SUPPLIER_READ").length;
+  const missingShopCosts=items.filter(p=>
+    priceReviews[String(p.blueprintId)]?.status==="HOLD_EXACT_SHOP_COST").length;
   const byCategory=Object.entries(items.reduce((acc,product)=>{
     acc[product.category]=(acc[product.category]??0)+1;return acc;
   },{} as Record<string,number>)).sort((a,b)=>b[1]-a[1]);
@@ -407,7 +416,8 @@ export default function BulkExpansion288(){
           <button type="button" disabled={running} style={{
             ...btn,background:"#DCE8F2",opacity:running?.6:1}}
             onClick={()=>void reviewCosts()}>
-            {priceReviewed===288?"Exact Cost Review Complete":
+            {priceRequestErrors>0?"Retry "+priceRequestErrors+" Failed Supplier Requests":
+              priceReviewed===288?"Cost Reports Complete":
               priceReviewed>0?"Resume Exact Cost & Shipping Review":
               "Review Actual Costs & U.S. Shipping for 288 Products"}
           </button>}
@@ -431,12 +441,18 @@ export default function BulkExpansion288(){
       <p style={{margin:"0 0 10px"}}>
         <strong>Reviewed: {priceReviewed}/288</strong> ·
         Preliminary price proposals: <strong>{priceProposed}</strong> ·
-        Needs further cost review: <strong>{priceHeld}</strong>
+        Still blocked: <strong>{priceHeld}</strong>
+        {priceRequestErrors>0&&<span> · Supplier request errors:
+          <strong> {priceRequestErrors}</strong></span>}
+        {missingShopCosts>0&&<span> · Missing exact shop costs:
+          <strong> {missingShopCosts}</strong></span>}
       </p>
       <p style={{fontSize:13,color:"#625865",margin:"0 0 8px"}}>
         Price calculations require a real matching Printify shop manufacturing cost,
         valid print area, published basic U.S. shipping and at least $8 modeled
         contribution after card fees and the $1 seasonal allowance.
+        Supplier-request errors from the earlier checker can be retried.
+        Missing exact shop costs need a separate supplier cost-record step.
         These checks never create supplier products, payments or listings.
       </p>
       {priceReviewed>0&&<div style={{maxHeight:360,overflowY:"auto"}}>
