@@ -136,10 +136,22 @@ async function ensurePrivatePricingBucket(admin:SupabaseClient){
   if(createError&&!/already exists|duplicate/i.test(createError.message))
     throw Error("Could not prepare private price storage: "+createError.message.slice(0,160));
 }
-async function readStorage<T>(admin:SupabaseClient,file:string):Promise<T|null>{
-  const {data,error}=await admin.storage.from(BUCKET).download(file);
-  if(error||!data)return null;
-  try{return JSON.parse(await data.text()) as T;}catch{return null;}
+async function readStorage<T>(_admin:SupabaseClient,file:string):Promise<T|null>{
+  // A fixed object key is overwritten after each batch. Fetch the private
+  // object with a distinct query to avoid stale CDN reads losing progress.
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const service=process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if(!url||!service)throw Error("Private price storage credentials unavailable.");
+  const key=file.split("/").map(encodeURIComponent).join("/");
+  const endpoint=url.replace(/\/$/,"")+"/storage/v1/object/authenticated/"+
+    BUCKET+"/"+key+"?recovery_revision="+Date.now()+"-"+Math.random().toString(36).slice(2);
+  const r=await fetch(endpoint,{method:"GET",headers:{
+    apikey:service,Authorization:"Bearer "+service,
+    "Cache-Control":"no-cache",Pragma:"no-cache"
+  },cache:"no-store",signal:AbortSignal.timeout(14000)});
+  if(r.status===404)return null;
+  if(!r.ok)throw Error("Private price storage read HTTP "+r.status);
+  try{return await r.json() as T;}catch{throw Error("Private price JSON record is invalid.");}
 }
 async function save(admin:SupabaseClient,file:string,data:unknown){
   const {error}=await admin.storage.from(BUCKET).upload(file,
