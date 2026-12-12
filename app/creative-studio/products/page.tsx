@@ -67,8 +67,8 @@ function browsingPrice(product:Product):BrowsingPrice|undefined{
 function previewPriceLabel(quote:BrowsingPrice):string{
   if(quote.kind==="public")return "Planning estimate · public starting costs";
   if(quote.kind==="owner")return quote.options===1?
-    "Proposed price · supplier-cost audit":
-    "Proposed price · lowest of "+quote.options+" audited options";
+    "Fixed listed price · supplier-cost quote":
+    "Fixed listed starting price · "+quote.options+" audited options";
   return quote.options===1?"Proposed price · one quoted option":
     "Proposed price · lowest of "+quote.options+" quoted options";
 }
