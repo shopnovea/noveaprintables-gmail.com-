@@ -15,6 +15,7 @@ type PriceResult={
   blueprintId:number;title:string;providerId:number;providerName?:string;
   status:string;reason:string;shippableVariants?:number;shopRecords?:number;
   pricedVariants:number;quotableVariants:number;
+  hiddenCostRecordId?:string|null;hiddenRecordCreated?:boolean;
   samples:Array<{variantId:number;option:string;manufacturingCostCents:number;
     basicUSShippingCents:number;proposedRetailCents:number;
     modeledContributionCents:number}>;
@@ -349,6 +350,75 @@ export default function BulkExpansion288(){
         ". Saved results are preserved. Choose Review again to retry.");
     }finally{setRunning(false);}
   }
+  /** An explicit owner-initiated Printify write. Creates ONLY unpublished,
+   * red-X DO NOT PRINT shop templates to obtain actual variant.cost records.
+   * Never touches the NOVÉA sale allowlist, payment or manufacturing APIs.
+   * Results survive pauses and reloading this same browser.
+   */
+  async function preparePrivateCosts(){
+    if(running||items.length!==288||items.some(p=>
+      audits[String(p.blueprintId)]?.status!=="US_PROVIDER_IDENTIFIED"))return;
+    const pending=items.filter(p=>
+      priceReviews[String(p.blueprintId)]?.status==="HOLD_EXACT_SHOP_COST");
+    if(!pending.length)return;
+    if(!window.confirm(
+      "Create UNPUBLISHED Printify cost-only records for "+pending.length+
+      " products? Each uses a clear DO NOT PRINT marker. This does not publish "+
+      "NOVÉA listings, charge a card, submit an order, or start production."))return;
+    cancel.current=false;setRunning(true);setMessage("");
+    try{
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session?.access_token)throw Error("Sign in as the NOVÉA owner first.");
+      const token=session.access_token;
+      const priced={...priceReviews};
+      let done=0;
+      for(let i=0;i<pending.length;i+=3){
+        if(cancel.current){
+          setMessage("Unpublished cost preparation paused. Completed results saved.");
+          break;
+        }
+        const batch=pending.slice(i,i+3);
+        setMessage("Preparing PRIVATE Printify shop cost records · "+
+          Math.min(i+1,pending.length)+"–"+Math.min(i+3,pending.length)+
+          " of "+pending.length+" missing-cost products…");
+        const res=await api("/api/admin/expansion-288-prepare-costs",token,{
+          confirmed:"prepare_private_unpublished_shop_costs_only",
+          items:batch.map(p=>({blueprintId:p.blueprintId,
+            providerId:audits[String(p.blueprintId)]!.usProviderId,
+            title:p.title}))
+        });
+        if(res.privateCostRecordsOnly!==true||res.storefrontPublished!==false||
+          res.ordersCreated!==0||res.paymentsCreated!==0||
+          !Array.isArray(res.results)||res.results.length!==batch.length||
+          res.results.some((r:PriceResult)=>!batch.some(p=>
+            p.blueprintId===r.blueprintId)))
+          throw Error("A private supplier-cost preparation response is incomplete.");
+        for(const record of res.results as PriceResult[]){
+          priced[String(record.blueprintId)]=record;
+          done++;
+        }
+        setPriceReviews({...priced});
+        try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(priced));}
+        catch{/* Still available in this browser session. */}
+        // Limit catalog API requests and avoid burst load on Printify.
+        if(i+3<pending.length&&!cancel.current)await pause(10000);
+      }
+      if(!cancel.current){
+        const ready=items.filter(p=>
+          priced[String(p.blueprintId)]?.status==="PRICE_PROPOSAL_READY").length;
+        const left=items.filter(p=>
+          priced[String(p.blueprintId)]?.status==="HOLD_EXACT_SHOP_COST").length;
+        setMessage("Private cost record review finished for "+done+" products. "+
+          ready+" preliminary price proposals available, "+left+
+          " have no shop cost record yet. Other blocked products need separate "+
+          "supplier review. No customer listings, payments or orders created.");
+      }
+    }catch(e){
+      setMessage("Private cost-record preparation stopped: "+
+        (e instanceof Error?e.message:"Supplier unavailable")+
+        ". Completed records were saved; run the remaining review again.");
+    }finally{setRunning(false);}
+  }
   async function copyHeld(){
     const heldItems=items.filter(p=>!!audits[String(p.blueprintId)]&&
       audits[String(p.blueprintId)].status!=="US_PROVIDER_IDENTIFIED");
@@ -384,6 +454,11 @@ export default function BulkExpansion288(){
     priceReviews[String(p.blueprintId)]?.status==="HOLD_EXACT_SHOP_COST").length;
   const pendingExactChecks=items.filter(p=>
     priceReviews[String(p.blueprintId)]?.status==="SHOP_COST_FOUND_AWAITING_VERIFICATION").length;
+  const privateCostRecords=items.filter(p=>
+    !!priceReviews[String(p.blueprintId)]?.hiddenCostRecordId).length;
+  const privateCostHolds=items.filter(p=>
+    priceReviews[String(p.blueprintId)]?.status==="HOLD_PRIVATE_COST_PREPARATION"||
+    priceReviews[String(p.blueprintId)]?.status==="HOLD_PRIVATE_RECORD_COST_UNAVAILABLE").length;
   const byCategory=Object.entries(items.reduce((acc,product)=>{
     acc[product.category]=(acc[product.category]??0)+1;return acc;
   },{} as Record<string,number>)).sort((a,b)=>b[1]-a[1]);
@@ -453,6 +528,12 @@ export default function BulkExpansion288(){
               priceReviewed>0?"Resume Exact Cost & Shipping Review":
               "Review Actual Costs & U.S. Shipping for 288 Products"}
           </button>}
+        {missingShopCosts>0&&items.length===288&&usApproved.length===288&&
+          <button type="button" disabled={running} style={{
+            ...btn,background:"#E6DCE8",opacity:running?.6:1}}
+            onClick={()=>void preparePrivateCosts()}>
+            Prepare Unpublished Printify Cost Records ({missingShopCosts})
+          </button>}
         {held.length>0&&
           <button type="button" disabled={running} style={{
             ...btn,background:"#F6EFF3",opacity:running?.6:1}}
@@ -480,14 +561,21 @@ export default function BulkExpansion288(){
           <strong> {missingShopCosts}</strong></span>}
         {pendingExactChecks>0&&<span> · Needs final variant/shipping check:
           <strong> {pendingExactChecks}</strong></span>}
+        {privateCostRecords>0&&<span> · Private supplier cost records:
+          <strong> {privateCostRecords}</strong></span>}
+        {privateCostHolds>0&&<span> · Private cost creation issues:
+          <strong> {privateCostHolds}</strong></span>}
       </p>
       <p style={{fontSize:13,color:"#625865",margin:"0 0 8px"}}>
         Price calculations require a real matching Printify shop manufacturing cost,
         valid print area, published basic U.S. shipping and at least $8 modeled
         contribution after card fees and the $1 seasonal allowance.
         Supplier-request errors from the earlier checker can be retried.
-        Missing exact shop costs need a separate supplier cost-record step.
-        These checks never create supplier products, payments or listings.
+        Missing exact shop costs can be obtained through the separate
+        owner-authorized UNPUBLISHED cost-record action above. Those private
+        Printify templates contain conspicuous DO NOT PRINT artwork and are
+        not customer products. They do not place orders or collect payments.
+        Nothing is released to customers before exact retail and checkout approval.
       </p>
       {priceReviewed>0&&<div style={{maxHeight:360,overflowY:"auto"}}>
         {items.filter(p=>priceReviews[String(p.blueprintId)]).map(p=>{
