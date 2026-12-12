@@ -429,6 +429,7 @@ export default function UniversalPage() {
   const [variant,setVariant]=useState<string|null>(null);
   const [ready,setReady]=useState(false);
   const [babyEditorOptions,setBabyEditorOptions]=useState<Array<(typeof catalog)[number]>>([]);
+  const [ownerEditorOptions,setOwnerEditorOptions]=useState<Array<(typeof catalog)[number]>>([]);
   useEffect(()=>{
     let active=true;
     const sync=async()=>{
@@ -490,6 +491,33 @@ export default function UniversalPage() {
           setBabyEditorOptions([]);setVariant(null);
         }finally{if(active)setReady(true);}
       }else{
+        const blueprintId=Number(params.get("blueprintId"));
+        if(id&&/^[1-9][0-9]{1,8}$/.test(id)&&
+           Number.isSafeInteger(blueprintId)&&blueprintId>0){
+          setReady(false);
+          try{
+            const response=await fetch("/api/expansion-editor-options?blueprintId="+blueprintId,
+              {cache:"no-store"});
+            const data=response.ok?await response.json():null;
+            const rows=Array.isArray(data?.options)?data.options:[];
+            const matches=rows.filter((p:{variantId:number})=>String(p.variantId)===id);
+            if(matches.length===1&&active){
+              const selections=rows.filter((p:{
+                variantId:number;width:number;height:number;position:string
+              })=>Number.isSafeInteger(p.variantId)&&p.variantId>0&&
+                Number.isSafeInteger(p.width)&&p.width>=100&&
+                Number.isSafeInteger(p.height)&&p.height>=100&&
+                typeof p.position==="string"&&/^[a-z_]+$/.test(p.position));
+              setOwnerEditorOptions(selections.map((p:{
+                variantId:number;title:string;option:string;width:number;
+                height:number;position:string;image:string
+              })=>({id:String(p.variantId),name:p.title,option:p.option,
+                width:p.width,height:p.height,position:p.position,
+                referenceImage:p.image??""})));
+              setVariant(id);setReady(true);return;
+            }
+          }catch{/* Keep legacy edit choices, no invented supplier SKU. */}
+        }
         if(!active)return;
         setVariant(id && catalog.some(p=>p.id===id &&
           (offeredInEditor(p)||safeLinkedEditorVariant(p)))?id:null);
@@ -503,6 +531,7 @@ export default function UniversalPage() {
   const standardProducts=catalog.filter(offeredInEditor);
   const directlySelected=variant?catalog.find(p=>p.id===variant&&safeLinkedEditorVariant(p)):null;
   const availableProducts=[...standardProducts,...babyEditorOptions,
+    ...ownerEditorOptions,
     ...(directlySelected&&!standardProducts.some(p=>p.id===directlySelected.id)
       ?[directlySelected]:[])];
   const product=availableProducts.find(p=>p.id===variant);
@@ -524,6 +553,9 @@ export default function UniversalPage() {
     const baby=BABY_KIDS_SALE_OPTIONS.find(v=>v.title===selected?.name);
     if(baby)url.searchParams.set("babyStyle",String(baby.style));
     else url.searchParams.delete("babyStyle");
+    // Keep the confirmed Printify blueprint when switching sizes or colors.
+    if(!ownerEditorOptions.some(p=>p.id===id))
+      url.searchParams.delete("blueprintId");
     url.searchParams.set("variant",id);
     url.searchParams.delete("saved");
     window.history.replaceState(null,"",url.toString());
