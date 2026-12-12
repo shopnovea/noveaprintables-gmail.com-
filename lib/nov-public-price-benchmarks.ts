@@ -70,5 +70,21 @@ export const NOV_PUBLIC_PRICE_BENCHMARKS:ReadonlyArray<NoveaPublicBenchmark>=[
   {blueprintId:568,title:"Baby Short Sleeve Onesie®",startingProductionCents:1440,startingUSShippingCents:399,supplierPage:"https://printify.com/app/products/568/gerber-childrenswear/baby-short-sleeve-onesie"},
   {blueprintId:438,title:"Area Rugs",startingProductionCents:2450,startingUSShippingCents:1179,supplierPage:"https://printify.com/app/products/438/generic-brand/area-rugs"},
   {blueprintId:1236,title:"Framed Paper Posters",startingProductionCents:3546,startingUSShippingCents:969,supplierPage:"https://printify.com/app/products/1236/generic-brand/framed-paper-posters/"},
-  {blueprintId:585,title:"Baby Swaddle Blanket",startingProductionCents:2731,startingUSShippingCents:639,supplierPage:"https://printify.com/app/products/585/generic-brand/baby-swaddle-blanket"}
+  {blueprintId:585,title:"Baby Swaddle Blanket",startingProductionCents:2731,startingUSShippingCents:639,supplierPage:"https://printify.com/app/products/585/generic-brand/baby-swaddle-blanket"},
+  {blueprintId:608,title:"Mouse Pad (Rectangle)",startingProductionCents:495,startingUSShippingCents:619,supplierPage:"https://printify.com/app/products/608/generic-brand/mouse-pad-rectangle"},
+  {blueprintId:1404,title:"Softcover Journal (with Inside Prints)",startingProductionCents:826,startingUSShippingCents:549,supplierPage:"https://printify.com/app/products/1404/generic-brand/softcover-journal-with-inside-prints"},
+  {blueprintId:643,title:"Cutting Board",startingProductionCents:2820,startingUSShippingCents:1519,supplierPage:"https://printify.com/app/products/643/generic-brand/cutting-board"},
+  {blueprintId:507,title:"Canvas Tote Bag, 5-Color Straps",startingProductionCents:1874,startingUSShippingCents:609,supplierPage:"https://printify.com/app/products/507/generic-brand/canvas-tote-bag-5-color-straps"},
+  {blueprintId:157,title:"Kids Heavy Cotton™ Tee",startingProductionCents:713,startingUSShippingCents:399,supplierPage:"https://printify.com/app/products/157/gildan/kids-heavy-cotton-tee"},
+  {blueprintId:566,title:"Pet Tag",startingProductionCents:1146,startingUSShippingCents:569,supplierPage:"https://printify.com/app/products/566/generic-brand/pet-tag"},
+  {blueprintId:479,title:"Black Mug (11oz, 15oz)",startingProductionCents:711,startingUSShippingCents:579,supplierPage:"https://printify.com/app/products/479/generic-brand/black-mug-11oz-15oz"},
+  {blueprintId:486,title:"Spiral Bound Journal",startingProductionCents:1176,startingUSShippingCents:619,supplierPage:"https://printify.com/app/products/486/generic-brand/spiral-bound-journal"},
+  {blueprintId:807,title:"Hardboard Back Coaster",startingProductionCents:614,startingUSShippingCents:569,supplierPage:"https://printify.com/app/products/807/generic-brand/hardboard-back-coaster"},
+  {blueprintId:1152,title:"Black Mug, 15oz",startingProductionCents:877,startingUSShippingCents:869,supplierPage:"https://printify.com/app/products/1152/generic-brand/black-mug-15oz"},
+  {blueprintId:1680,title:"Clear Glass Mug with Handle, 10oz",startingProductionCents:1962,startingUSShippingCents:659,supplierPage:"https://printify.com/app/products/1680/generic-brand/clear-glass-mug-with-handle-10oz"},
+  {blueprintId:284,title:"Matte Horizontal Posters",startingProductionCents:496,startingUSShippingCents:519,supplierPage:"https://printify.com/app/products/284/generic-brand/tiktok"},
+  {blueprintId:623,title:"Pet Feeding Mats",startingProductionCents:1685,startingUSShippingCents:559,supplierPage:"https://printify.com/app/products/623/generic-brand/pet-feeding-mats"},
+  {blueprintId:10664,title:"Hardcover Journal Matte (Blank)",startingProductionCents:1058,startingUSShippingCents:619,supplierPage:"https://printify.com/app/products/10664/generic-brand/hardcover-journal-matte-blank"},
+  {blueprintId:1632,title:"Ceramic Decoration Ornament, (1pc)",startingProductionCents:490,startingUSShippingCents:479,supplierPage:"https://printify.com/app/products/1632/generic-brand/ceramic-decoration-ornament-1pc"},
+  {blueprintId:5117,title:"6-Can Cube Cooler",startingProductionCents:1893,startingUSShippingCents:959,supplierPage:"https://printify.com/app/products/5117/port-authority/6-can-cube-cooler"}
 ];
