@@ -578,11 +578,18 @@ export default function BulkExpansion288(){
       Back to Supplier & Pricing Review
     </Link>
     <h1 style={{color:"#652C46",marginBottom:5}}>NOVÉA · 400 Distinct Products Goal</h1>
-    <p>112 catalog products currently displayed + 288 distinct new styles = 400 target. Build one deduplicated batch from the current Printify catalog,
-      including the 19 previously selected candidates. Sizes and colors are
-      not counted separately. Every product remains private until exact
-      U.S. manufacturing costs, print layout, basic shipping, an approved
-      shipping-included price and safe checkout are verified.</p>
+    <p>All 400 product styles are already browsable in NOVÉA's main shop.
+      This owner-only review checks manufacturing costs and U.S. shipping for
+      the 288 additions. Sizes and colors are not counted separately.
+      A listing stays visible even when its checkout price is not approved.</p>
+    <p style={{margin:"15px 0",fontSize:16}}>
+      <Link href="/admin/fixed-prices" style={{
+        display:"inline-block",padding:"12px 17px",background:"#EADCE5",
+        border:"1px solid #BC96AD",borderRadius:10,color:"#412D3B",
+        fontWeight:700,textDecoration:"none"}}>
+        Review fixed prices for all 400 products · $5 target
+      </Link>
+    </p>
     <section style={{background:"#FCF5EB",border:"1px solid #E4D5C7",
       padding:20,borderRadius:12,margin:"16px 0"}}>
       <div style={{display:"flex",flexWrap:"wrap",gap:25,marginBottom:12}}>
