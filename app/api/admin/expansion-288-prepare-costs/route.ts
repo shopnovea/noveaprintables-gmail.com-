@@ -65,20 +65,39 @@ async function read<T>(path:string):Promise<T>{
   }
   throw Error(lastError);
 }
+/** Read the current inventory for EACH write (no stale cross-request cache).
+ * Fetch later pages four at a time instead of 20 serial network calls.
+ * Abort if pagination moves during the scan: duplicate avoidance is more
+ * important than speed, and no product is created on an incomplete scan.
+ */
 async function inventory(shopId:string):Promise<ShopProduct[]>{
-  const records:ShopProduct[]=[];
-  for(let page=1;page<=20;page++){
-    const result=await read<ShopPage>(
-      "/v1/shops/"+shopId+"/products.json?page="+page+"&limit=50");
-    if(!Array.isArray(result.data)||!nonnegative(result.last_page)||
-       result.last_page<1||result.last_page>20)
-      throw Error("Shop inventory is incomplete; no hidden product may be created.");
-    records.push(...result.data);
-    if(page>=result.last_page)return records;
+  const root="/v1/shops/"+shopId+"/products.json?page=";
+  const first=await read<ShopPage>(root+"1&limit=50");
+  if(!Array.isArray(first.data)||!nonnegative(first.last_page)||
+     first.last_page<1||first.last_page>20)
+    throw Error("Shop inventory cannot be safely scanned; no record created.");
+  const last=first.last_page,records=[...first.data];
+  for(let start=2;start<=last;start+=4){
+    const count=Math.min(4,last-start+1);
+    const pages=await Promise.all(Array.from({length:count},(_,i)=>
+      read<ShopPage>(root+(start+i)+"&limit=50")));
+    for(const page of pages){
+      if(!Array.isArray(page.data)||page.last_page!==last)
+        throw Error("Printify inventory changed while scanning; retry without creating records.");
+      records.push(...page.data);
+    }
   }
-  throw Error("Shop inventory limit reached; no new records were created.");
+  const ids=records.map(p=>p.id).filter((id):id is string=>
+    typeof id==="string"&&id.length>0);
+  if(new Set(ids).size!==ids.length)
+    throw Error("Inventory pages overlap; cannot safely check private duplicates.");
+  return records;
 }
+// Reuse only the known internal upload ID in warm invocations; never
+// reuse the shop inventory because its contents change after a write.
+let cachedInternalArtworkId:string|null=null;
 async function artwork():Promise<string>{
+  if(cachedInternalArtworkId)return cachedInternalArtworkId;
   for(let page=1;page<=10;page++){
     const result=await read<MediaPage>("/v1/uploads.json?page="+page+"&limit=50");
     if(!Array.isArray(result.data)||!nonnegative(result.last_page)||
@@ -86,7 +105,7 @@ async function artwork():Promise<string>{
     const found=result.data.find(x=>x.file_name===TEMPLATE_IMAGE_NAME&&
       x.mime_type==="image/png"&&x.width===1536&&x.height===1536&&
       typeof x.id==="string"&&x.id.length>8);
-    if(found?.id)return found.id;
+    if(found?.id){cachedInternalArtworkId=found.id;return found.id;}
     if(page>=result.last_page)break;
   }
   // A conspicuous internal marker, never a purchasable/customer design.
@@ -102,6 +121,7 @@ async function artwork():Promise<string>{
   if(!img.id||img.file_name!==TEMPLATE_IMAGE_NAME||
     img.mime_type!=="image/png"||img.width!==1536||img.height!==1536)
     throw Error("Private artwork marker response requires manual review.");
+  cachedInternalArtworkId=img.id;
   return img.id;
 }
 async function options(entry:Entry){

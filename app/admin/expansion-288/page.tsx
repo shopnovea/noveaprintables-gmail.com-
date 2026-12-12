@@ -427,8 +427,9 @@ export default function BulkExpansion288(){
         setPriceReviews({...priced});
         try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(priced));}
         catch{/* Still available in this browser session. */}
-        // Limit catalog API requests and avoid burst load on Printify.
-        if(i+1<pending.length&&!cancel.current)await pause(7000);
+        // Maintain a modest 4-second gap to stay within Printify catalog
+        // rate limits; one product and its result are saved per request.
+        if(i+1<pending.length&&!cancel.current)await pause(4000);
       }
       if(!cancel.current){
         const ready=items.filter(p=>
