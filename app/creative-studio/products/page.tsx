@@ -1,7 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import ChristmasDeliveryNotice from "./ChristmasDeliveryNotice";
 import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
@@ -1568,17 +1567,26 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  const [canOrder,setCanOrder]=useState(false);
  const [priceLoading,setPriceLoading]=useState(true);
  const [confirmedPrice,setConfirmedPrice]=useState<{id:number;price:number;checkoutVerified:boolean}|null>(null);
- const safeCanCustomize=Boolean(selectedApprovedOption&&selectedVariantId&&canOrder);
- // Display only a current, variant-specific all-in US amount. Never display an
- // item-only estimate as the customer's final merchandise price.
+ const [approvedItemPrice,setApprovedItemPrice]=useState<{id:number;price:number}|null>(null);
+ // A supplier-verified total includes U.S. shipping. For older approved
+ // SKUs with a separate item price, show that amount explicitly as item-only
+ // while the shipping-included final total is verified; never advertise it as
+ // the final delivered price.
  const displayedPrice=live?1499:
    confirmedPrice?.id===Number(selectedVariantId)?confirmedPrice.price:null;
+ const displayedItemPrice=approvedItemPrice?.id===Number(selectedVariantId)?
+   approvedItemPrice.price:null;
  useEffect(()=>{
    let active=true;
    setCanOrder(false);
    setConfirmedPrice(null);
+   setApprovedItemPrice(null);
    setPriceLoading(!live&&!!selectedVariantId);
    if(live||!selectedVariantId)return ()=>{active=false;};
+   const selectedId=Number(selectedVariantId);
+   void approvedItemPriceForVariant(selectedId).then(cents=>{
+     if(active&&cents!==null)setApprovedItemPrice({id:selectedId,price:cents});
+   });
    const previousPrice=verifiedCatalogPrices.get(Number(selectedVariantId));
    if(previousPrice){
      setCanOrder(true);
@@ -1728,15 +1736,20 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  <p aria-live="polite" role="status" style={{fontSize:20,fontWeight:700,margin:0}}>
    {!selectedApprovedOption?"Price pending verification":
      displayedPrice!==null?priceLabel(displayedPrice):
-     priceLoading?"Checking current price…":
+     displayedItemPrice!==null?"Approved item: "+priceLabel(displayedItemPrice):
+     priceLoading?"Checking current delivered price…":
        largeApparelSize?"Price verification pending":"Price temporarily unavailable"}
    {isWooden&&<span style={{fontSize:13,fontWeight:600,marginLeft:8}}>for ONE ornament</span>}
  </p>
  {displayedPrice!==null&&<p style={{fontSize:12,margin:"4px 0 0",fontWeight:650,color:"#652C46"}}>Finished personalized product · No design fee</p>}
+ {displayedPrice===null&&displayedItemPrice!==null&&
+  <p style={{fontSize:12,margin:"4px 0 0",color:"#604F55"}}>
+    Item-only approved amount, not the final delivered price. NOVÉA is
+    checking U.S. shipping before it can offer checkout.
+  </p>}
  {displayedPrice!==null&&<p className="novea-free-shipping-text" style={{fontSize:13,margin:"5px 0 0",fontWeight:700,lineHeight:1.45}}>
    FREE U.S. SHIPPING
  </p>}
- {displayedPrice!==null&&<ChristmasDeliveryNotice compact />}
   {!live&&displayedPrice!==null&&!canOrder&&<p style={{fontSize:12,margin:"3px 0 0",color:"#604F55"}}>
    Price and availability are verified again before payment.
  </p>}
@@ -1752,10 +1765,8 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
         className="novea-purchase-link">Customize for Free</Link>
      :selectedApprovedOption&&selectedVariantId
        ?<Link href={`/creative-studio/products/editor?variant=${encodeURIComponent(selectedVariantId)}`}
-          className="novea-purchase-link"
-          style={{background:safeCanCustomize?"#652C46":"#536c7c"}}>
-          {safeCanCustomize?"Customize for Free":
-            largeApparelSize?"Design & Save This Size":"Create & Save Design"}
+          className="novea-purchase-link">
+          Customize for Free
         </Link>
        :<p style={{fontSize:13,color:"#604f55",margin:"4px 0"}}>
          This unpriced supplier choice is not orderable. Select an
@@ -2104,11 +2115,10 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
             :"Choose a priced option above to customize this product. "+
               "Unpriced options are not orderable yet."}
         </p>
-        :<Link className={liveOrderable?"novea-specialty-contact":"novea-specialty-design"}
-          href={liveOrderable?"/creative-studio/products/editor?variant="+selected+
-                      (selectedBaby?"&babyStyle="+selectedBaby.style:""):
-               "/creative-studio/editor"}>
-          {liveOrderable?"Customize for Free":"Create & Save Your Artwork"}
+        :<Link className="novea-specialty-contact"
+          href={"/creative-studio/products/editor?variant="+selected+
+               (selectedBaby?"&babyStyle="+selectedBaby.style:"")}>
+          Customize for Free
         </Link>}
     </div>
   </article>;
@@ -2267,7 +2277,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
       </p>}
       <Link className="novea-specialty-contact"
         href={"/creative-studio/products/editor?variant="+selected}>
-        {available?"Customize for Free":"Create & Save Design"}
+        Customize for Free
       </Link>
     </div>
   </article>;
@@ -2294,24 +2304,40 @@ const verifiedCatalogPrices=new Map<number,number>();
 // A transient Printify/checkout check must not erase an owner's approved
 // shipping-included price from a product card. This endpoint returns ONLY
 // explicitly approved retail amounts; it never authorizes a purchase.
-let approvedRetailIndex:Promise<Record<string,number>>|null=null;
-function approvedRetailPriceForVariant(variantId:number):Promise<number|null>{
- if(!Number.isSafeInteger(variantId)||variantId<=0)return Promise.resolve(null);
+type ApprovedPrices={
+  prices:Record<string,number>;
+  itemPrices:Record<string,number>;
+};
+let approvedRetailIndex:Promise<ApprovedPrices>|null=null;
+function getApprovedPrices():Promise<ApprovedPrices>{
  if(!approvedRetailIndex){
    approvedRetailIndex=fetch("/api/catalog-retail-prices",{cache:"no-store"})
      .then(async response=>{
        if(!response.ok)throw new Error("Approved prices unavailable.");
        const data=await response.json();
-       if(!data||typeof data.prices!=="object"||Array.isArray(data.prices))
+       if(!data||typeof data.prices!=="object"||Array.isArray(data.prices)||
+          !data.itemPrices||typeof data.itemPrices!=="object"||Array.isArray(data.itemPrices))
          throw new Error("Invalid approved price index.");
-       return data.prices as Record<string,number>;
+       return {prices:data.prices as Record<string,number>,
+         itemPrices:data.itemPrices as Record<string,number>};
      }).catch(()=>{
-       approvedRetailIndex=null; // Allow retry after a temporary fetch failure.
-       return {} as Record<string,number>;
+       approvedRetailIndex=null; // Allow retry after temporary fetch failure.
+       return {prices:{},itemPrices:{}};
      });
  }
- return approvedRetailIndex.then(prices=>{
-   const cents=prices[String(variantId)];
+ return approvedRetailIndex;
+}
+function approvedRetailPriceForVariant(variantId:number):Promise<number|null>{
+ if(!Number.isSafeInteger(variantId)||variantId<=0)return Promise.resolve(null);
+ return getApprovedPrices().then(data=>{
+   const cents=data.prices[String(variantId)];
+   return Number.isSafeInteger(cents)&&cents>0?cents:null;
+ });
+}
+function approvedItemPriceForVariant(variantId:number):Promise<number|null>{
+ if(!Number.isSafeInteger(variantId)||variantId<=0)return Promise.resolve(null);
+ return getApprovedPrices().then(data=>{
+   const cents=data.itemPrices[String(variantId)];
    return Number.isSafeInteger(cents)&&cents>0?cents:null;
  });
 }
@@ -2685,7 +2711,6 @@ export default function KeepsakeProducts() {
      <p className="novea-finished-price-note">Add your favorite photo, artwork, or personal touch to create something special. Designing is always free, and you only pay when you're ready to order.<strong className="novea-free-shipping">FREE U.S. SHIPPING on all eligible personalized products!</strong></p>
      {fromStudio&&<p role="status" className="novea-studio-message">Your Creative Studio artwork is ready. Pick the product you'd like to personalize.</p>}
    </header>
-   <ChristmasDeliveryNotice />
    <div className="novea-instructions" aria-label="Shopping steps">
      <span><b>1</b><span>Choose a product</span></span>
      <span><b>2</b><span>Customize your design</span></span>
