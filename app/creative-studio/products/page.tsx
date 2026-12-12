@@ -2344,49 +2344,58 @@ function SpecialtyProductCard({product:p}:{product:Product}){
 // product for supplier options, artwork dimensions, checkout and fulfillment.
 // Consolidate 21+ supplier-facing categories into 14 understandable groups
 // without deleting, suppressing, reclassifying at the supplier, or repricing.
+// Short, customer-facing browse labels only. Original category remains on
+// every product for print layouts, supplier options, pricing and fulfillment.
+// Categorizing a product never removes it or changes its checkout status.
 const categorySequence = [
-  "Accessories & Keychains",
-  "Baby & Kids",
-  "Bags & Totes",
+  "Accessories",
+  "Bags",
   "Candles",
   "Clothing",
-  "Drinkware",
-  "Games & Puzzles",
-  "Home & Kitchen",
-  "Ornaments & Gifts",
-  "Pet Accessories",
-  "Phone & Tech",
-  "Stationery & Gift Wrap",
-  "Stickers & Magnets",
-  "Wall Art & Posters",
+  "Games",
+  "Gifts",
+  "Home",
+  "Kids",
+  "Pets",
+  "Stationery",
+  "Tech",
+  "Art"
 ] as const;
-const originalToShopCategory:Record<string,string>={
-  "Accessories":"Accessories & Keychains",
-  "Keychains":"Accessories & Keychains",
-  "Baby & Kids":"Baby & Kids",
-  "Tote Bags":"Bags & Totes",
-  "Candles":"Candles",
-  "Clothing":"Clothing",
-  "T-Shirts":"Clothing",
-  "Drinkware":"Drinkware",
-  "Games & Gifts":"Games & Puzzles",
-  "Puzzles":"Games & Puzzles",
-  "Coasters":"Home & Kitchen",
-  "Home Decor":"Home & Kitchen",
-  "Kitchen & Dining":"Home & Kitchen",
-  "Ornaments":"Ornaments & Gifts",
-  "Other Gifts":"Ornaments & Gifts",
-  "Pet Accessories":"Pet Accessories",
-  "Phone Cases & Accessories":"Phone & Tech",
-  "Mouse Pads":"Phone & Tech",
-  "Journals & Notebooks":"Stationery & Gift Wrap",
-  "Gift Wrap & Packaging":"Stationery & Gift Wrap",
-  "Stickers":"Stickers & Magnets",
-  "Magnets":"Stickers & Magnets",
-  "Wall Art & Posters":"Wall Art & Posters",
+const originalToShopCategory:Record<string,string> = {
+  "Accessories": "Accessories",
+  "Keychains": "Accessories",
+  "Stickers": "Accessories",
+  "Magnets": "Accessories",
+  "Baby & Kids": "Kids",
+  "Tote Bags": "Bags",
+  "Candles": "Candles",
+  "Clothing": "Clothing",
+  "T-Shirts": "Clothing",
+  "Drinkware": "Home",
+  "Coasters": "Home",
+  "Home Decor": "Home",
+  "Kitchen & Dining": "Home",
+  "Games & Gifts": "Games",
+  "Puzzles": "Games",
+  "Ornaments": "Gifts",
+  "Other Gifts": "Gifts",
+  "Pet Accessories": "Pets",
+  "Phone Cases & Accessories": "Tech",
+  "Mouse Pads": "Tech",
+  "Journals & Notebooks": "Stationery",
+  "Gift Wrap & Packaging": "Stationery",
+  "Wall Art & Posters": "Art",
+  "Accessories & Keychains": "Accessories",
+  "Bags & Totes": "Bags",
+  "Games & Puzzles": "Games",
+  "Home & Kitchen": "Home",
+  "Ornaments & Gifts": "Gifts",
+  "Phone & Tech": "Tech",
+  "Stationery & Gift Wrap": "Stationery",
+  "Stickers & Magnets": "Accessories"
 };
 const storefrontCategory = (product:Product) =>
-  originalToShopCategory[product.category]??"Ornaments & Gifts";
+  originalToShopCategory[product.category] ?? "Gifts";
 const pageSizeOptions=[12,24,48,60,72,"all"] as const;
 type PageSize=typeof pageSizeOptions[number];
 type CatalogSort="featured"|"price-low"|"price-high"|"name-asc"|"name-desc";
