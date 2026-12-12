@@ -1,0 +1,222 @@
+"use client";
+import {useEffect,useRef,useState} from "react";
+import Link from "next/link";
+import {supabase} from "../../../lib/supabase";
+type Product={
+  blueprintId:number;title:string;brand:string;category:string;
+  image:string;source:string;
+};
+type Audit={
+  blueprintId:number;status:string;usProviderId:number|null;
+  usProviderName:string|null;reason:string;
+};
+type Saved={items:Product[];audits:Record<string,Audit>};
+const STORE_KEY="novea_private_288_discovery_20261212";
+const btn={padding:"12px 16px",borderRadius:9,border:"1px solid #8C667A",
+  color:"#3A2531",background:"#EADCE5",fontWeight:700,cursor:"pointer"};
+const pause=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
+export default function BulkExpansion288(){
+  const [items,setItems]=useState<Product[]>([]);
+  const [audits,setAudits]=useState<Record<string,Audit>>({});
+  const [running,setRunning]=useState(false);
+  const [message,setMessage]=useState("");
+  const [showAll,setShowAll]=useState(false);
+  const cancel=useRef(false);
+  useEffect(()=>{
+    try{
+      const raw=window.localStorage.getItem(STORE_KEY);
+      if(!raw)return;
+      const state=JSON.parse(raw) as Saved;
+      if(Array.isArray(state.items)&&state.audits&&
+         typeof state.audits==="object"){
+        setItems(state.items);setAudits(state.audits);
+      }
+    }catch{/* No prior private audit progress to recover. */}
+  },[]);
+  function save(items:Product[],audits:Record<string,Audit>){
+    setItems(items);setAudits(audits);
+    try{window.localStorage.setItem(STORE_KEY,JSON.stringify({items,audits}));}
+    catch{/* Session still displays the running audit. */}
+  }
+  async function api(path:string,token:string,body?:object){
+    const response=await fetch(path,{method:body?"POST":"GET",
+      cache:"no-store",headers:{
+        Authorization:"Bearer "+token,
+        ...(body?{"Content-Type":"application/json"}:{})
+      },...(body?{body:JSON.stringify(body)}:{})});
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error??"NOVÉA supplier check failed.");
+    return result;
+  }
+  async function start(){
+    if(running)return;
+    cancel.current=false;setRunning(true);setMessage("");
+    try{
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session?.access_token)throw Error(
+        "Sign in to NOVÉA Management as the owner first.");
+      const token=session.access_token;
+      let selected=items,checked={...audits};
+      if(selected.length===0){
+        setMessage("Discovering current Printify blueprints and excluding NOVÉA products…");
+        const data=await api("/api/admin/expansion-288",token);
+        if(!Array.isArray(data.items)||data.researchCandidates!==data.items.length)
+          throw Error("Supplier discovery returned an incomplete batch.");
+        selected=data.items as Product[];
+        if(selected.length!==288){
+          save(selected,checked);
+          throw Error("Printify returned only "+selected.length+
+            " distinct eligible candidate blueprints. No extra styles were invented.");
+        }
+        save(selected,checked);
+      }
+      const unreviewed=selected.filter(x=>!checked[String(x.blueprintId)]);
+      if(!unreviewed.length){
+        setMessage("All 288 candidates have initial U.S.-provider audit results. "+
+          "Exact supplier print costs, delivered retail and owner approval are still required.");
+        return;
+      }
+      // One user action; intentionally paced to respect Printify's published
+      // 100 catalog API requests/minute limit. Keep this browser tab open.
+      for(let i=0;i<unreviewed.length;i+=5){
+        if(cancel.current){setMessage("Batch paused; progress saved. Resume any time.");break;}
+        const chunk=unreviewed.slice(i,i+5);
+        const audited=Object.keys(checked).length;
+        setMessage("Checking U.S. supplier locations · "+
+          audited+"/"+selected.length+" candidate styles reviewed…");
+        try{
+          const response=await api("/api/admin/expansion-288",token,{
+            ids:chunk.map(x=>x.blueprintId)
+          });
+          if(!Array.isArray(response.reviewed)||
+             response.reviewed.length!==chunk.length)
+            throw Error("Partial supplier response");
+          for(const record of response.reviewed as Audit[]){
+            if(chunk.some(c=>c.blueprintId===record.blueprintId))
+              checked[String(record.blueprintId)]=record;
+          }
+          save(selected,{...checked});
+        }catch(e){
+          // A transient timeout never means a style is not available.
+          setMessage("The supplier check was interrupted: "+
+            (e instanceof Error?e.message:"Unknown supplier error")+
+            ". Batch progress is saved; choose Resume to continue.");
+          break;
+        }
+        if(i+5<unreviewed.length&&!cancel.current)
+          await pause(15000);
+      }
+      if(!cancel.current&&Object.keys(checked).length===selected.length)
+        setMessage("All 288 distinct product styles received their initial "+
+          "supplier-location review. Products with unverified suppliers "+
+          "remain privately held; none is automatically published.");
+    }catch(e){
+      setMessage(e instanceof Error?e.message:"Bulk discovery failed.");
+    }finally{setRunning(false);}
+  }
+  const reviewed=items.filter(x=>audits[String(x.blueprintId)]);
+  const usApproved=reviewed.filter(x=>
+    audits[String(x.blueprintId)]?.status==="US_PROVIDER_IDENTIFIED");
+  const held=reviewed.filter(x=>
+    audits[String(x.blueprintId)]?.status!=="US_PROVIDER_IDENTIFIED");
+  const byCategory=Object.entries(items.reduce((acc,product)=>{
+    acc[product.category]=(acc[product.category]??0)+1;return acc;
+  },{} as Record<string,number>)).sort((a,b)=>b[1]-a[1]);
+  const shown=showAll?items:items.slice(0,25);
+  return <main style={{maxWidth:1060,margin:"auto",padding:"24px 16px 60px",
+    color:"#3C3036",fontFamily:"Arial,sans-serif",lineHeight:1.55}}>
+    <Link href="/admin/supplier-pricing" style={{color:"#652C46"}}>
+      Back to Supplier & Pricing Review
+    </Link>
+    <h1 style={{color:"#652C46",marginBottom:5}}>NOVÉA · One Batch of 288 New Products</h1>
+    <p>Build one deduplicated batch from the current Printify catalog,
+      including the 19 previously selected candidates. Sizes and colors are
+      not counted separately. Every product remains private until exact
+      U.S. manufacturing costs, print layout, basic shipping, an approved
+      shipping-included price and safe checkout are verified.</p>
+    <section style={{background:"#FCF5EB",border:"1px solid #E4D5C7",
+      padding:20,borderRadius:12,margin:"16px 0"}}>
+      <div style={{display:"flex",flexWrap:"wrap",gap:25,marginBottom:12}}>
+        <strong>Target: 288 new styles</strong>
+        <strong>Discovered: {items.length}</strong>
+        <strong>Supplier checked: {reviewed.length}</strong>
+        <strong>U.S. provider identified: {usApproved.length}</strong>
+        <strong>Held for review: {held.length}</strong>
+        <strong>New customer listings: 0</strong>
+      </div>
+      <div style={{height:9,borderRadius:6,background:"#E3DAD6",overflow:"hidden"}}>
+        <div style={{height:"100%",width:(items.length?
+          100*reviewed.length/items.length:0)+"%",background:"#8F6980"}}/>
+      </div>
+      <p style={{fontSize:13,color:"#6E5961"}}>
+        U.S. provider identified does NOT mean a product is approved to sell.
+        For every style, a real Printify shop cost and verified shipping are
+        required before proposing a retail price with at least $8 modeled
+        contribution after card fees and seasonal allowance.
+      </p>
+      <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+        <button type="button" disabled={running} style={{
+          ...btn,opacity:running?.6:1}} onClick={()=>void start()}>
+          {running?"Review running…":items.length===0?
+            "Build & Review One 288-Product Batch":
+            reviewed.length===items.length?
+              "Review Complete":"Resume One 288-Product Batch"}
+        </button>
+        {running&&<button type="button" style={btn}
+          onClick={()=>{cancel.current=true;setMessage(
+            "Stopping after the current supplier request. Audit results are saved.");}}>
+          Pause & Save Progress
+        </button>}
+      </div>
+      {running&&<p style={{fontSize:13}}>Keep this page open while checking
+        suppliers; this is a paced foreground review, not a background job.</p>}
+      {message&&<p role="status" style={{fontWeight:650,color:"#652C46"}}>
+        {message}
+      </p>}
+    </section>
+    {byCategory.length>0&&<section style={{background:"white",padding:16,
+      border:"1px solid #E5DADD",borderRadius:12}}>
+      <h2 style={{margin:"0 0 10px",fontSize:20,color:"#652C46"}}>
+        Batch by product category</h2>
+      <div style={{display:"flex",gap:9,flexWrap:"wrap"}}>
+        {byCategory.map(([category,count])=><span key={category}
+          style={{border:"1px solid #DBCFD4",borderRadius:20,
+            padding:"7px 12px",fontSize:13}}>{category}: <b>{count}</b></span>)}
+      </div>
+    </section>}
+    {items.length>0&&<section style={{marginTop:25}}>
+      <h2 style={{color:"#652C46",fontSize:22}}>All-new product discovery list</h2>
+      <p style={{fontSize:13}}>Genuine Printify blueprint names and photos.
+        Product research only—no unavailable items will appear in the
+        customer shop.</p>
+      <div style={{display:"grid",gridTemplateColumns:
+        "repeat(auto-fill,minmax(190px,1fr))",gap:12}}>
+        {shown.map(p=><article key={p.blueprintId}
+          style={{border:"1px solid #DDD1D7",borderRadius:9,
+            padding:12,background:"white"}}>
+          {p.image&&<img src={p.image} alt={p.title+" — Printify catalog example"}
+            loading="lazy" style={{width:"100%",height:130,
+              objectFit:"contain",background:"#F8F6F3"}}/>}
+          <h3 style={{fontSize:14,margin:"7px 0 3px"}}>{p.title}</h3>
+          <p style={{fontSize:12,margin:0,color:"#755E6A"}}>{p.category}</p>
+          <p style={{fontSize:12,margin:"7px 0 0"}}>
+            {audits[String(p.blueprintId)]?.status==="US_PROVIDER_IDENTIFIED"
+              ?"U.S. provider located · Retail not yet approved":
+              audits[String(p.blueprintId)]?
+                "Supplier review needed":"Awaiting supplier check"}
+          </p>
+        </article>)}
+      </div>
+      {items.length>25&&<button type="button" style={{...btn,marginTop:16}}
+        onClick={()=>setShowAll(v=>!v)}>
+        {showAll?"Show First 25":"Show All "+items.length+" Candidate Products"}
+      </button>}
+    </section>}
+    <p style={{marginTop:25,fontSize:13,color:"#6C5B62"}}>
+      No customer checkout, active product registration, Stripe payment,
+      supplier order, or Printify manufacturing is triggered by this page.
+      Only final verified, priced, owner-approved products count toward
+      NOVÉA's goal of 400 purchasable styles.
+    </p>
+  </main>;
+}
