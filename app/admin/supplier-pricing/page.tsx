@@ -250,7 +250,7 @@ export default function PendingMerchPricingReview(){
        style={{background:"#FCF5EB",border:"1px solid #BDA6B1",borderRadius:10,
          padding:16,display:"grid",gap:10}}>
        <strong style={{color:"#652C46",fontSize:18}}>
-         Next Product Expansion · ${NOV_EXPANSION_BATCH.length} New Styles
+         Next Product Expansion · {NOV_EXPANSION_BATCH.length} New Styles
        </strong>
        <p style={{margin:0,fontSize:14}}>
          Review every unique selected bath, home, pet, kitchen, tech, book and bag
