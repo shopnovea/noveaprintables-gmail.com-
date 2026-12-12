@@ -19,9 +19,13 @@ const clean=(v:unknown,max=160)=>typeof v==="string"?v.trim().slice(0,max):"";
 type Item={blueprintId:number;title:string;brand:string;category:string;image:string;source:string};
 type Audit={blueprintId:number;status:string;usProviderId:number|null;usProviderName:string|null;reason:string};
 type PriceResult={blueprintId:number;title:string;providerId:number;providerName:string;
+  hiddenCostRecordId:string|null;
   status:string;reason:string;pricedVariants:number;samples:Array<{variantId:number;
   option:string;manufacturingCostCents:number;basicUSShippingCents:number;
-  proposedRetailCents:number;modeledContributionCents:number}>};
+  proposedRetailCents:number;modeledContributionCents:number;
+  basicShippingMethod:"economy"|"standard"|null;
+  printPosition:string|null;printWidth:number|null;printHeight:number|null;
+  decorationMethod:string|null}>};
 async function clients(request:Request){
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -86,14 +90,26 @@ function normalize(body:unknown){
       const calculated=(retail as number)-(cost as number)-(shipping as number)-card-100;
       if((retail as number)%100!==99||modeled!==calculated||calculated<500)return null;
       unique.add(variantId as number);
+      const shippingMethod=s.basicShippingMethod==="economy"||
+        s.basicShippingMethod==="standard"?s.basicShippingMethod:null;
+      const printPosition=/^[a-z_]{1,40}$/.test(clean(s.printPosition,40))
+        ?clean(s.printPosition,40):null;
+      const printWidth=cents(s.printWidth,100)?s.printWidth as number:null;
+      const printHeight=cents(s.printHeight,100)?s.printHeight as number:null;
       samples.push({variantId:variantId as number,option:clean(s.option,240),
         manufacturingCostCents:cost as number,basicUSShippingCents:shipping as number,
-        proposedRetailCents:retail as number,modeledContributionCents:modeled as number});
+        proposedRetailCents:retail as number,modeledContributionCents:modeled as number,
+        basicShippingMethod:shippingMethod,
+        printPosition,printWidth,printHeight,
+        decorationMethod:clean(s.decorationMethod,50)||null});
     }
     if(priced&&samples.length===0)return null;
     if(priced){quotedStyles++;quotedOptions+=samples.length;}
     priceReviews[key]={blueprintId:id,title:items.find(p=>p.blueprintId===id)!.title,
       providerId,providerName:clean(q.providerName,150),
+      hiddenCostRecordId:typeof q.hiddenCostRecordId==="string"&&
+        /^[a-zA-Z0-9]{12,64}$/.test(q.hiddenCostRecordId)?
+          q.hiddenCostRecordId:null,
       status:clean(q.status,80),reason:clean(q.reason,420),
       pricedVariants:samples.length,samples};
   }
@@ -101,6 +117,79 @@ function normalize(body:unknown){
     checkoutApproved:false,pricingGoalContributionCents:500,
     currency:"USD",items,audits,priceReviews,quotedStyles,quotedOptions};
 }
+/** Owner authorized public registration. Existing live merchandise is
+ * never repriced or deleted; an existing title/price conflict stays on hold.
+ * Payment still requires a current matching exact supplier SKU, print layout,
+ * U.S. shipping, customer art, seller listing and payment/webhook checks.
+ */
+async function registerOwnerRelease(
+  admin:ReturnType<typeof createClient>,
+  data:NonNullable<ReturnType<typeof normalize>>
+){
+  const {data:mouse,error:mouseError}=await admin.from("products")
+    .select("seller_id").eq("id","7967c4b3-75ce-47a5-b21d-263c6298d794").single();
+  if(mouseError||!mouse?.seller_id)throw Error("NOVÉA seller record is missing.");
+  const {data:existing,error:readError}=await admin.from("products")
+    .select("id,title,price,status").eq("seller_id",mouse.seller_id);
+  if(readError||!existing)throw Error("Existing active products could not be checked.");
+  const byTitle=new Map<string,typeof existing>();
+  for(const record of existing){
+    const rows=byTitle.get(record.title)??[];
+    rows.push(record);byTitle.set(record.title,rows);
+  }
+  const incoming=data.items.flatMap(item=>{
+    const review=data.priceReviews[String(item.blueprintId)];
+    if(!review||review.status!=="PRICE_PROPOSAL_READY"||
+       !review.hiddenCostRecordId||!review.samples.length)return [];
+    const bases=review.samples.map(s=>s.proposedRetailCents-s.basicUSShippingCents);
+    const priceCents=Math.min(...bases);
+    if(!Number.isSafeInteger(priceCents)||priceCents<100)return [];
+    return[{title:item.title,category:item.category,priceCents}];
+  });
+  const duplicates=new Set<string>();
+  for(const candidate of incoming){
+    if(incoming.filter(x=>x.title===candidate.title).length>1)
+      duplicates.add(candidate.title);
+  }
+  const holds:string[]=[],creates:Array<{
+    seller_id:string;title:string;category:string;price:number;status:string
+  }>=[],activates:string[]=[];
+  for(const row of incoming){
+    if(duplicates.has(row.title)){holds.push(row.title);continue;}
+    const existingRows=byTitle.get(row.title)??[];
+    if(existingRows.length>1){holds.push(row.title);continue;}
+    if(existingRows.length===1){
+      const old=existingRows[0];
+      if(Math.round(Number(old.price)*100)!==row.priceCents||
+         !["active","draft"].includes(old.status)){
+        holds.push(row.title);continue;
+      }
+      if(old.status==="draft")activates.push(old.id);
+    }else creates.push({seller_id:mouse.seller_id,title:row.title,
+      category:row.category,price:row.priceCents/100,status:"active"});
+  }
+  let inserted=0,activated=0;
+  for(let start=0;start<creates.length;start+=30){
+    const batch=creates.slice(start,start+30);
+    const {data:added,error}=await admin.from("products").insert(batch)
+      .select("id");
+    if(error||added?.length!==batch.length)
+      throw Error("Registration needs reconciliation; do not retry blindly.");
+    inserted+=batch.length;
+  }
+  for(let start=0;start<activates.length;start+=30){
+    const batch=activates.slice(start,start+30);
+    const {data:changed,error}=await admin.from("products")
+      .update({status:"active"}).eq("seller_id",mouse.seller_id)
+      .in("id",batch).eq("status","draft").select("id");
+    if(error||changed?.length!==batch.length)
+      throw Error("Existing product activation requires reconciliation.");
+    activated+=batch.length;
+  }
+  return {inserted,activated,unchanged:incoming.length-inserted-activated-holds.length,
+    held:holds.length,heldNames:holds.slice(0,12)};
+}
+
 export async function POST(request:Request){
   const admin=await clients(request);
   if(!admin)return reply({error:"NOVÉA owner sign-in required."},403);
@@ -117,8 +206,17 @@ export async function POST(request:Request){
     new Blob([payload],{type:"application/json"}),{
       contentType:"application/json",upsert:true,cacheControl:"0"});
   if(error)return reply({error:"Private pricing storage was unavailable: "+error.message},503);
-  return reply({saved:true,quotedStyles:data.quotedStyles,quotedOptions:data.quotedOptions,
-    items:data.items.length,checkoutApproved:false});
+  try{
+    const release=await registerOwnerRelease(admin,data);
+    return reply({saved:true,quotedStyles:data.quotedStyles,quotedOptions:data.quotedOptions,
+      items:data.items.length,ownerRelease:true,registered:release,
+      printifyOrdersCreated:0,paymentsCreated:0});
+  }catch(e){
+    return reply({saved:true,quotedStyles:data.quotedStyles,quotedOptions:data.quotedOptions,
+      items:data.items.length,registered:false,
+      registrationNeedsReview:e instanceof Error?e.message:"Seller registration unavailable",
+      printifyOrdersCreated:0,paymentsCreated:0});
+  }
 }
 export async function GET(request:Request){
   const admin=await clients(request);
