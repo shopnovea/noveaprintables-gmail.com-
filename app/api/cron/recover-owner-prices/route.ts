@@ -76,6 +76,15 @@ async function get<T>(path:string):Promise<T>{
   if(!r.ok)throw Error("Supplier response HTTP "+r.status);
   return r.json() as Promise<T>;
 }
+async function optionalShipping(path:string):Promise<Rates|null>{
+  try{return await get<Rates>(path);}catch(error){
+    // A supplier simply may not offer one of the two methods. However,
+    // throttle errors or supplier outages must be RETRIED, not reported
+    // as an unavailable product.
+    if(error instanceof Error&&/HTTP (400|404)(?:\D|$)/.test(error.message))return null;
+    throw error;
+  }
+}
 async function inventory(){
   const {shopId}=getPrintifyConfig();
   const path="/v1/shops/"+shopId+"/products.json?page=";
@@ -147,8 +156,8 @@ async function recoverOne(entry:Entry):Promise<{item:PublicItem;review:Review}|n
   const [record,variants,eco,std]=await Promise.all([
     get<Product>("/v1/shops/"+shopId+"/products/"+entry.id+".json"),
     get<CatalogVariant[]|{variants?:CatalogVariant[]}>(base+"/variants.json"),
-    get<Rates>(shippingBase+"economy.json").catch(()=>null),
-    get<Rates>(shippingBase+"standard.json").catch(()=>null)
+    optionalShipping(shippingBase+"economy.json"),
+    optionalShipping(shippingBase+"standard.json")
   ]);
   if(record.id!==entry.id||record.visible!==false||
      record.blueprint_id!==entry.blueprintId||
@@ -268,20 +277,29 @@ export async function GET(request:Request){
       previous:{kind:"NOVEA_AUTO_RECOVERED_EXACT_COST",checkoutApproved:false,
         items:[],priceReviews:{},cursor:0,totalRecords:idx.records.length,
         updatedAt:new Date().toISOString(),registered:0,held:0};
-    const cursor=saved.cursor;
+    // Authenticated restart retries supplier reads without deleting any
+    // recovered prices or pre-existing active catalog listings.
+    const cursor=new URL(request.url).searchParams.get("restart")==="yes"?0:saved.cursor;
     const limit=Math.min(50,Math.max(1,Number(new URL(request.url).searchParams.get("limit"))||30));
     const subset=idx.records.slice(cursor,cursor+limit);
     let offset=0,ready:Array<{item:PublicItem;review:Review}>=[];
-    const workers=Array.from({length:Math.min(8,subset.length)},async()=>{
+    let notQualified=0,readErrors=0;
+    const errorSamples:Array<{blueprintId:number;reason:string}>=[];
+    const workers=Array.from({length:Math.min(3,subset.length)},async()=>{
       while(offset<subset.length){
         const entry=subset[offset++];
         try{
           const result=await recoverOne(entry);
           if(result)ready.push(result);
+          else notQualified++;
         }catch(err){
+          readErrors++;
+          if(errorSamples.length<12)errorSamples.push({blueprintId:entry.blueprintId,
+            reason:err instanceof Error?err.message.slice(0,130):"Supplier lookup failed"});
           console.warn("NOVÉA recovered supplier cost held",entry.blueprintId,
             err instanceof Error?err.message:"Supplier check failed");
         }
+        if(offset<subset.length)await new Promise(resolve=>setTimeout(resolve,750));
       }
     });
     await Promise.all(workers);
@@ -299,6 +317,7 @@ export async function GET(request:Request){
     await save(admin,OUTPUT,saved);
     return response({success:true,processed:subset.length,ready:ready.length,
       registered:released.registered,held:released.held,
+      notQualified,readErrors,errorSamples,
       recoveredTotal:saved.items.length,position:saved.cursor,
       total:saved.totalRecords,complete:saved.cursor>=saved.totalRecords,
       ordersCreated:0,customerCharges:0,customerPricesChanged:0,
