@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
-import {NOV_SINGLE_SKU_PRICE_QUOTES} from "../../../lib/nov-archived-288-prices";
+import {NOV_FIVE_DOLLAR_PRICE_QUOTES} from "../../../lib/nov-archived-288-prices";
+import {NOV_PUBLIC_PRICE_BENCHMARKS} from "../../../lib/nov-public-price-benchmarks";
 import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
@@ -30,6 +31,33 @@ import RealOrnamentPhoto,{hasRealOrnamentPhoto} from "./RealOrnamentPhoto";
 
 
 type Product={category:string;title:string;images:string[];description:string;options:string[];specialty?:boolean;blueprintId?:number;pendingReview?:boolean;brand?:string;browseOnly?:boolean};
+/** Browse-only estimates, NEVER exact SKU checkout or sale authorization. */
+type BrowsingPrice={cents:number;kind:"private"|"public";options:number};
+const browseQuoteByBlueprint=new Map<number,BrowsingPrice>();
+for(const q of NOV_FIVE_DOLLAR_PRICE_QUOTES){
+  browseQuoteByBlueprint.set(q.blueprintId,{cents:q.retailCents,kind:"private",options:q.quotedSkuCount});
+}
+for(const quote of NOV_PUBLIC_PRICE_BENCHMARKS){
+  if(browseQuoteByBlueprint.has(quote.blueprintId))continue;
+  const cost=quote.startingProductionCents,shipping=quote.startingUSShippingCents;
+  for(let dollars=1;dollars<=500;dollars++){
+    const retail=dollars*100-1,fee=Math.ceil(retail*.029)+30;
+    if(retail-cost-shipping-fee-100>=500){
+      browseQuoteByBlueprint.set(quote.blueprintId,{cents:retail,kind:"public",options:0});
+      break;
+    }
+  }
+}
+function browsingPrice(product:Product):BrowsingPrice|undefined{
+  if(!product.browseOnly||!product.blueprintId)return undefined;
+  return browseQuoteByBlueprint.get(product.blueprintId);
+}
+function previewPriceLabel(quote:BrowsingPrice):string{
+  if(quote.kind==="public")return "Planning estimate · public starting costs";
+  return quote.options===1?"Proposed price · one quoted option":
+    "Proposed price · lowest of "+quote.options+" quoted options";
+}
+
 // Real supplier catalog styles. These are visible for discovery, but MUST NOT
 // enter Stripe checkout without exact approved variant, shipping and fulfillment.
 const specialtyProducts: Product[] = [...SPECIALTY_CATALOG];
@@ -2422,10 +2450,7 @@ const verifiedPreferredVariant=new Map<string,number>();
 /** Sort against exactly the shipping-included quoted/verified retail price,
  * NEVER the lower item-only base price previously used here. */
 function catalogRetailPrice(p:Product,allInPrices:Record<string,number>):number|null {
- if(p.browseOnly){
-   const quoted=p.blueprintId?NOV_SINGLE_SKU_PRICE_QUOTES[p.blueprintId]:undefined;
-   return typeof quoted==="number"&&Number.isSafeInteger(quoted)&&quoted>0?quoted:null;
- }
+ if(p.browseOnly)return browsingPrice(p)?.cents??null;
  const id=p.title==="Personalized Mouse Pad"?71923:
     verifiedPreferredVariant.get(p.title)??firstSaleOption(p);
  if(!id)return null;
@@ -2506,7 +2531,7 @@ type SupplierPublicDetails={
  * Unapproved products have NO inferred prices or checkout routes.
  */
 function BrowseOnlyProductDetails({product}:{product:Product}){
-  const quote=product.blueprintId?NOV_SINGLE_SKU_PRICE_QUOTES[product.blueprintId]:undefined;
+  const quote=browsingPrice(product);
   const [details,setDetails]=useState<SupplierPublicDetails|null>(null);
   const [loading,setLoading]=useState(true);
   const [selectedImage,setSelectedImage]=useState(0);
@@ -2550,9 +2575,10 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
       <p className="novea-product-category">{storefrontCategory(product)}</p>
       <h3>{customerProductName(product.title)}</h3>
       {quote&&<p className="novea-browse-detail-quote">
-        <strong>{"$"+(quote/100).toFixed(2)}</strong>
-        <span> Supplier cost-based quote for one exact option. Basic U.S. shipping included. Not yet approved for checkout.</span>
+        <strong>{"$"+(quote.cents/100).toFixed(2)}</strong>
+        <span> {previewPriceLabel(quote)}. Basic U.S. shipping modeled in this estimate. Not a final order price or checkout approval.</span>
       </p>}
+      {!quote&&<p className="novea-browse-detail-quote">Price being researched · not yet orderable.</p>}
       {details?.brand&&details.brand!=="Generic brand"&&
         <p><strong>Brand:</strong> {details.brand}</p>}
       {details?.model&&<p><strong>Model:</strong> {details.model}</p>}
@@ -2574,7 +2600,7 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
       {!loading&&!details?.description&&!details?.features?.length&&
         <p>Detailed supplier specifications are not available for this style.</p>}
       <p className="novea-browse-pending">
-        The fixed shipping-included retail price is being finalized.
+        {quote?.kind==="public"?"This public-catalog estimate is based on Printify starting prices. Actual NOVÉA manufacturing and shipping charges may differ. ":""}
         NOVÉA will enable customization and checkout only after the exact
         U.S. supplier option, manufacturing cost and finished price are approved.
       </p>
@@ -2582,7 +2608,7 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
   </div>;
 }
 function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void}){
- const quote=product.blueprintId?NOV_SINGLE_SKU_PRICE_QUOTES[product.blueprintId]:undefined;
+ const quote=browsingPrice(product);
  return <article className="novea-browse-card">
    <button className="novea-browse-photo" type="button" onClick={onView}
      aria-label={"View "+customerProductName(product.title)+" details"}>
@@ -2594,11 +2620,18 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    <div className="novea-browse-body">
       <span className="novea-product-category">{storefrontCategory(product)}</span>
       <h3>{customerProductName(product.title)}</h3>
-      {quote&&<div className="novea-supplier-quote" role="note">
-        <strong>{"$"+(quote/100).toFixed(2)}</strong>
-        <span>Supplier-verified quote · one option</span>
-        <small>Basic U.S. shipping included · not yet orderable</small>
-      </div>}
+      <div className="novea-supplier-quote" role="note">
+        {quote?
+          <>
+            <strong>{"$"+(quote.cents/100).toFixed(2)}</strong>
+            <span>{previewPriceLabel(quote)}</span>
+            <small>Basic U.S. shipping modeled · not yet orderable</small>
+          </>:
+          <>
+            <strong className="novea-quote-pending">Price being researched</strong>
+            <small>Not yet orderable</small>
+          </>}
+      </div>
       <button type="button" className="novea-browse-view" onClick={onView}>
         View Product · Photos &amp; Details
       </button>
