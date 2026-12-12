@@ -9,6 +9,7 @@ import {BABY_KIDS_SALE_TITLES} from "./baby-kids-sale-options";
 import {OWNER_SELECTED_SCREENSHOT_PRODUCTS} from "./owner-selected-screenshot-products";
 import {PRODUCT_EXPANSION_PREVIEWS} from "./product-expansion-previews";
 import {EXTRA_OWNER_PREVIEWS} from "./extra-owner-product-previews";
+import {NOV_EXPANSION_BATCH} from "./nov-expansion-batch";
 
 type Pending = {
   title:string; category:string; blueprintId:number; brand:string;
@@ -78,5 +79,6 @@ const newEight:Pending[]=EXTRA_OWNER_PREVIEWS.filter(p=>newEightTitles.has(p.tit
 if(newEight.length!==NEW_EIGHT_PRICE_REVIEW_TITLES.length)
  throw new Error("Selected supplier review records are incomplete.");
 export const PENDING_MERCH_PRICE_REVIEW:ReadonlyArray<Pending>=
- [...heldApparel,...photoSelections,...heldExpansion,printedYouthHoodieCandidate,...newEight].filter((row,index,all)=>
+ [...heldApparel,...photoSelections,...heldExpansion,printedYouthHoodieCandidate,
+  ...newEight,...NOV_EXPANSION_BATCH].filter((row,index,all)=>
    all.findIndex(other=>other.title===row.title&&other.blueprintId===row.blueprintId)===index);
