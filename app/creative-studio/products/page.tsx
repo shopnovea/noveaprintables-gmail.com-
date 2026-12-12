@@ -2910,6 +2910,13 @@ export default function KeepsakeProducts() {
        const diff=sortOrder==="price-low"?pa-pb:pb-pa;
        return diff||byName;
      }
+     // Preserve all products and category groupings; price-quoted styles
+     // appear before unpriced discovery styles within each category.
+     if(sortOrder==="featured"&&cat===0){
+       const aQuoted=catalogRetailPrice(a,retailPrices)!==null;
+       const bQuoted=catalogRetailPrice(b,retailPrices)!==null;
+       if(aQuoted!==bQuoted)return aQuoted?-1:1;
+     }
      return cat||byName;
    });
  const priceResultsReady=true; // Listings remain visible while prices load.
@@ -3082,7 +3089,7 @@ export default function KeepsakeProducts() {
      </p>}
      <div className="novea-product-grid">
        {pageProducts.map(p=>p.browseOnly
-         ?<div key={"browse-"+p.blueprintId} className="novea-product-grid-item"
+         ?<div key={"browse-"+(p.blueprintId??"audited-"+p.title)} className="novea-product-grid-item"
            data-checkout-status="disabled">
              <BrowseOnlyProductCard product={p} onView={()=>setViewingProduct(p)}/>
            </div>
