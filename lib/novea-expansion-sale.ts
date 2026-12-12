@@ -27,7 +27,22 @@ async function snapshot():Promise<Snapshot|null>{
   if(!url||!service)return null;
   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data,error}=await db.storage.from("customer-artwork").download(PRICE_PATH);
-  if(error||!data){cached={until:Date.now()+12000,result:null};return null;}
+  if(error||!data){
+    // The owner may have 280+ existing unpublished Printify cost records
+    // before their private browser audit has been synchronized.
+    const recovered=await db.storage.from("customer-artwork")
+      .download("internal/owner-pricing/auto-recovered-288.json");
+    if(recovered.error||!recovered.data){cached={until:Date.now()+12000,result:null};return null;}
+    try{
+      const value=JSON.parse(await recovered.data.text()) as Snapshot;
+      if(value.kind!=="NOVEA_AUTO_RECOVERED_EXACT_COST"||
+         value.checkoutApproved!==false||!Array.isArray(value.items)||
+         !value.items.length||!value.priceReviews)
+        throw Error("Invalid recovered supplier data");
+      cached={until:Date.now()+25000,result:value};
+      return value;
+    }catch{cached={until:Date.now()+12000,result:null};return null;}
+  }
   try{
     const value=JSON.parse(await data.text()) as Snapshot;
     if(value.kind!=="NOVEA_OWNER_PRICING_PRELIMINARY_ONLY"||
