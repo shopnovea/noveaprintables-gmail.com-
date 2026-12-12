@@ -17,7 +17,7 @@ import {NOV_OWNER_AUDIT_STYLE_QUOTES,NOV_OWNER_AUDIT_UNMATCHED}
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export const maxDuration=300;
-const BUCKET="customer-artwork";
+const BUCKET="novea-private-pricing";
 const INDEX="internal/owner-pricing/recovered-template-index.json";
 const OUTPUT="internal/owner-pricing/auto-recovered-288.json";
 const PREFIX="NOVÉA INTERNAL 288 COST DO NOT PRINT — ";
@@ -110,6 +110,21 @@ async function inventory(){
   // Conflicting unpublished records are never assigned to a customer item.
   return matched.filter(x=>grouped.get(x.blueprintId)?.length===1)
     .sort((a,b)=>a.blueprintId-b.blueprintId);
+}
+/** The artwork bucket intentionally accepts images only. Price JSON must
+ * live in its own nonpublic bucket, never mislabelled as a PNG.
+ */
+async function ensurePrivatePricingBucket(admin:SupabaseClient){
+  const {data,error}=await admin.storage.getBucket(BUCKET);
+  if(!error&&data){
+    if(data.public)throw Error("Internal pricing bucket cannot be public.");
+    return;
+  }
+  const {error:createError}=await admin.storage.createBucket(BUCKET,{
+    public:false,allowedMimeTypes:["application/json"],fileSizeLimit:5242880
+  });
+  if(createError&&!/already exists|duplicate/i.test(createError.message))
+    throw Error("Could not prepare private price storage: "+createError.message.slice(0,160));
 }
 async function readStorage<T>(admin:SupabaseClient,file:string):Promise<T|null>{
   const {data,error}=await admin.storage.from(BUCKET).download(file);
@@ -242,6 +257,7 @@ export async function GET(request:Request){
   if(!url||!key)return response({error:"Private shop storage unavailable"},503);
   const admin=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
   try{
+    await ensurePrivatePricingBucket(admin);
     let idx=await readStorage<{records:Entry[]}>(admin,INDEX);
     if(!idx||!Array.isArray(idx.records)){
       idx={records:await inventory()};
