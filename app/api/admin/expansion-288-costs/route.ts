@@ -75,7 +75,28 @@ function retail99(cost:number,shipping:number):number|null{
 function parseVariants(raw:Variant[]|{variants?:Variant[]}):Variant[]{
   return Array.isArray(raw)?raw:Array.isArray(raw?.variants)?raw.variants:[];
 }
+/** Exact shop prices are only present on matching shop product variants.
+ * Avoid multiple Printify catalog calls for a blueprint that has NO cost
+ * records yet. This is a cost-data gap, not a failed supplier check.
+ */
+function costCoverage(item:Candidate,products:ShopProduct[]){
+  const same=products.filter(p=>p.blueprint_id===item.blueprintId&&
+    p.print_provider_id===item.providerId&&Array.isArray(p.variants));
+  const hasExactCost=same.some(p=>(p.variants??[]).some(v=>
+    v.is_enabled===true&&v.is_available!==false&&
+    valid(v.cost)&&v.cost>0));
+  const info={blueprintId:item.blueprintId,title:item.title,
+    providerId:item.providerId,shopRecords:same.length,
+    pricedVariants:0,quotableVariants:0,samples:[]};
+  return hasExactCost?
+    {...info,status:"SHOP_COST_FOUND_AWAITING_VERIFICATION",
+      reason:"Matching Printify shop cost exists; supplier location, print area, shipping and exact variant still need verification."}:
+    {...info,status:"HOLD_EXACT_SHOP_COST",
+      reason:"No active matching Printify shop variant has an exact manufacturing cost. This is a cost-record gap, not evidence the U.S. supplier or shipping is unavailable."};
+}
 async function inspect(item:Candidate,products:ShopProduct[]){
+  const coverage=costCoverage(item,products);
+  if(coverage.status==="HOLD_EXACT_SHOP_COST")return coverage;
   const root="/catalog/blueprints/"+item.blueprintId+"/print_providers/"+item.providerId;
   const [provider,associated,rawVariants,methods]=await Promise.all([
     get<Provider>("/v1/catalog/print_providers/"+item.providerId+".json"),
@@ -165,9 +186,12 @@ async function inspect(item:Candidate,products:ShopProduct[]){
  * products, uploads artwork, starts payment, or touches customer checkout. */
 export async function POST(request:Request){
   if(!(await owner(request)))return quote({error:"NOVÉA owner sign-in required."},403);
-  const body=await request.json().catch(()=>null) as {items?:unknown}|null;
+  const body=await request.json().catch(()=>null) as
+    {items?:unknown;mode?:unknown}|null;
   const input=body?.items;
-  if(!Array.isArray(input)||input.length<1||input.length>2||
+  const coverageOnly=body?.mode==="coverage";
+  const maxItems=coverageOnly?288:2;
+  if(!Array.isArray(input)||input.length<1||input.length>maxItems||
      input.some(p=>!p||typeof p!=="object"||
        !Number.isSafeInteger(p.blueprintId)||p.blueprintId<1||
        !Number.isSafeInteger(p.providerId)||p.providerId<1||
@@ -177,6 +201,13 @@ export async function POST(request:Request){
   try{
     const {shopId}=getPrintifyConfig();
     const inventory=await shopProducts(shopId);
+    if(coverageOnly){
+      return quote({readOnly:true,coverageOnly:true,
+        results:(input as Candidate[]).map(item=>costCoverage(item,inventory)),
+        totalChecked:input.length,noPayment:true,noSupplierProductCreated:true,
+        noPublicListing:true,retailApproval:false,checkoutApproved:false,
+        note:"Shop cost coverage only: does not claim variant, shipping or supplier eligibility and creates no records."});
+    }
     const results=[];
     for(const entry of input as Candidate[]){
       try{results.push(await inspect(entry,inventory));}

@@ -263,6 +263,10 @@ export default function BulkExpansion288(){
   /** Authenticated read-only review of exact Printify shop manufacturing
    * costs and basic US shipping. No product, payment or order is created.
    */
+  /** First use ONE shop-inventory scan to classify missing costs across
+   * 288 products. Only actual-cost matches need expensive variant/shipping
+   * checks. Read-only and resumable with all U.S. audit results preserved.
+   */
   async function reviewCosts(){
     if(running||items.length!==288||items.some(p=>
       audits[String(p.blueprintId)]?.status!=="US_PROVIDER_IDENTIFIED"))return;
@@ -271,52 +275,78 @@ export default function BulkExpansion288(){
       const {data:{session}}=await supabase.auth.getSession();
       if(!session?.access_token)throw Error("Sign in as the NOVÉA owner first.");
       const token=session.access_token;
-      // Previous versions rejected the supplier detail URL before quoting.
-      // Retry those transient/invalid-request reports instead of treating
-      // them as completed product cost reviews.
-      const todo=items.filter(p=>!priceReviews[String(p.blueprintId)]||
-        priceReviews[String(p.blueprintId)]?.status==="HOLD_SUPPLIER_READ");
-      if(!todo.length){
-        setMessage("All 288 candidates have current cost-review reports. "+
-          "Any missing exact manufacturing costs require further private "+
-          "shop cost records; no prices or products were published.");
+      let examined={...priceReviews};
+      const savePriceReports=()=>{
+        setPriceReviews({...examined});
+        try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(examined));}
+        catch{/* Reports remain available for this browser session. */}
+      };
+      const needsCoverage=items.filter(p=>
+        !examined[String(p.blueprintId)]||
+        examined[String(p.blueprintId)]?.status==="HOLD_SUPPLIER_READ");
+      if(needsCoverage.length){
+        setMessage("Checking existing Printify shop manufacturing costs for "+
+          needsCoverage.length+" candidates in one inventory scan…");
+        const res=await api("/api/admin/expansion-288-costs",token,{
+          mode:"coverage",
+          items:needsCoverage.map(p=>({blueprintId:p.blueprintId,
+            providerId:audits[String(p.blueprintId)]!.usProviderId,title:p.title}))
+        });
+        if(res.readOnly!==true||res.coverageOnly!==true||
+          !Array.isArray(res.results)||res.results.length!==needsCoverage.length||
+          res.results.some((r:PriceResult)=>!needsCoverage.some(p=>
+            p.blueprintId===r.blueprintId)))
+          throw Error("Printify cost coverage returned an incomplete response.");
+        for(const result of res.results as PriceResult[])
+          examined[String(result.blueprintId)]=result;
+        savePriceReports();
+      }
+      const detail=items.filter(p=>examined[String(p.blueprintId)]?.
+        status==="SHOP_COST_FOUND_AWAITING_VERIFICATION");
+      if(!detail.length){
+        const missing=items.filter(p=>
+          examined[String(p.blueprintId)]?.status==="HOLD_EXACT_SHOP_COST").length;
+        const quotes=items.filter(p=>
+          examined[String(p.blueprintId)]?.status==="PRICE_PROPOSAL_READY").length;
+        setMessage("Cost coverage finished: "+quotes+
+          " fully quoted; "+missing+" need exact unpublished shop cost records. "+
+          "No product was published or ordered.");
         return;
       }
-      let examined={...priceReviews};
-      for(let i=0;i<todo.length;i+=2){
-        if(cancel.current){setMessage("Price review paused. Verified results are saved.");break;}
-        const batch=todo.slice(i,i+2);
-        setMessage("Reviewing exact Printify manufacturing costs and U.S. shipping · "+
-          (Object.keys(examined).length)+"/288 report(s) recorded…");
+      for(let i=0;i<detail.length;i+=2){
+        if(cancel.current){setMessage("Detailed supplier checks paused; progress saved.");break;}
+        const batch=detail.slice(i,i+2);
+        setMessage("Verifying exact variant, U.S. shipping and retail price · "+
+          Math.min(i+2,detail.length)+"/"+detail.length+
+          " products with shop costs…");
         const res=await api("/api/admin/expansion-288-costs",token,{
           items:batch.map(p=>({blueprintId:p.blueprintId,
-            providerId:audits[String(p.blueprintId)]!.usProviderId,
-            title:p.title}))
+            providerId:audits[String(p.blueprintId)]!.usProviderId,title:p.title}))
         });
-        if(!res.readOnly||!Array.isArray(res.results)||
+        if(res.readOnly!==true||!Array.isArray(res.results)||
           res.results.length!==batch.length||
           res.results.some((r:PriceResult)=>!batch.some(p=>
             p.blueprintId===r.blueprintId)))
-          throw Error("A supplier cost verification response was incomplete.");
-        for(const record of res.results as PriceResult[])
-          examined[String(record.blueprintId)]=record;
-        setPriceReviews({...examined});
-        try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(examined));}
-        catch{/* Results remain visible for this session. */}
-        if(i+2<todo.length&&!cancel.current)await pause(15000);
+          throw Error("Exact supplier cost review returned incomplete results.");
+        for(const result of res.results as PriceResult[])
+          examined[String(result.blueprintId)]=result;
+        savePriceReports();
+        if(i+2<detail.length&&!cancel.current)await pause(15000);
       }
       if(!cancel.current){
-        const matched=items.filter(p=>
-          examined[String(p.blueprintId)]?.status==="PRICE_PROPOSAL_READY").length;
-        setMessage("Exact-cost review finished. "+matched+
-          " styles have preliminary shipping-included price proposals; "+
-          (288-matched)+" require more cost or supplier verification. "+
-          "No price or customer listing was activated.");
+        const quotes=items.filter(p=>examined[String(p.blueprintId)]?.
+          status==="PRICE_PROPOSAL_READY").length;
+        const missing=items.filter(p=>examined[String(p.blueprintId)]?.
+          status==="HOLD_EXACT_SHOP_COST").length;
+        setMessage("Review finished: "+quotes+
+          " shipping-included proposals; "+missing+
+          " missing exact shop cost records. These are not supplier failures. "+
+          "No payments, orders or listings were created.");
       }
     }catch(e){
-      setMessage("Exact-cost review stopped: "+
-        (e instanceof Error?e.message:"Supplier API unavailable")+
-        ". Previous results are saved. Choose Resume Price Review to continue.");
+      setMessage("Cost review stopped: "+
+        (e instanceof Error?e.message:"Supplier lookup unavailable")+
+        ". Saved results are preserved. Choose Review again to retry.");
     }finally{setRunning(false);}
   }
   async function copyHeld(){
@@ -352,6 +382,8 @@ export default function BulkExpansion288(){
     priceReviews[String(p.blueprintId)]?.status==="HOLD_SUPPLIER_READ").length;
   const missingShopCosts=items.filter(p=>
     priceReviews[String(p.blueprintId)]?.status==="HOLD_EXACT_SHOP_COST").length;
+  const pendingExactChecks=items.filter(p=>
+    priceReviews[String(p.blueprintId)]?.status==="SHOP_COST_FOUND_AWAITING_VERIFICATION").length;
   const byCategory=Object.entries(items.reduce((acc,product)=>{
     acc[product.category]=(acc[product.category]??0)+1;return acc;
   },{} as Record<string,number>)).sort((a,b)=>b[1]-a[1]);
@@ -446,6 +478,8 @@ export default function BulkExpansion288(){
           <strong> {priceRequestErrors}</strong></span>}
         {missingShopCosts>0&&<span> · Missing exact shop costs:
           <strong> {missingShopCosts}</strong></span>}
+        {pendingExactChecks>0&&<span> · Needs final variant/shipping check:
+          <strong> {pendingExactChecks}</strong></span>}
       </p>
       <p style={{fontSize:13,color:"#625865",margin:"0 0 8px"}}>
         Price calculations require a real matching Printify shop manufacturing cost,
