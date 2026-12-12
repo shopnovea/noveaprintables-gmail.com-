@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import SafeAnalytics from "./Analytics";
 import BackToTop from "./BackToTop";
 import NavigationPolish from "./NavigationPolish";
+import OwnerPricingSync from "./OwnerPricingSync";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://noveaodelis.com"),
@@ -120,6 +121,7 @@ export default function RootLayout({
             Pinterest
           </a>
         </div>
+        <OwnerPricingSync />
         <NavigationPolish />
         <style>{`header nav a[aria-current="page"],
 .header nav a[aria-current="page"],
