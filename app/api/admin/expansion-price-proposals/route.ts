@@ -182,7 +182,7 @@ export async function GET(request:Request){
    results,marginTargetCents:MIN_CONTRIBUTION_CENTS,
    seasonalAllowanceCents:SEASONAL_ALLOWANCE_CENTS,
    priceIncludesBasicUSShipping:true,
-   pricingMethod:"Lowest .99 price with at least $8 modeled contribution after exact supplier cost, included basic US shipping, processing fees and $1 seasonal allowance.",
+   pricingMethod:"Lowest .99 price with at least $5 modeled contribution after exact supplier cost, included basic US shipping, processing fees and $1 seasonal allowance.",
    assumptions:"Excludes applicable taxes, refunds, optional faster delivery and overhead beyond the $1 seasonal allowance. A US provider return address is not proof of factory origin.",
    missingBeforeSale:"Owner retail approval, actual US manufacturing confirmation, artwork/size previews, exact SKU checkout and manual fulfillment registration.",
    note:"Read-only supplier cost research: NO products created, changed, published or purchased, no Stripe sessions and no manufacturing."
