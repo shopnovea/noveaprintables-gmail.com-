@@ -4,6 +4,7 @@ import Link from "next/link";
 import {supabase} from "../../../lib/supabase";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {NOV_FIVE_DOLLAR_PRICE_QUOTES} from "../../../lib/nov-archived-288-prices";
+import {NOV_PUBLIC_PRICE_BENCHMARKS} from "../../../lib/nov-public-price-benchmarks";
 
 type Sample={variantId:number;option:string;manufacturingCostCents:number;
   basicUSShippingCents:number;proposedRetailCents:number;
@@ -38,10 +39,11 @@ function fixedProposal(cost:number,shipping:number){
   return null;
 }
 type NewRow={blueprintId:number;title:string;category:string;
-  status:"Cost-based proposal"|"Exact cost needed";variantCount:number;
+  status:"Cost-based proposal"|"Public planning estimate"|"Exact cost needed";variantCount:number;
   fixedFromCents:number|null;contributionCents:number|null;
   sampleCostCents:number|null;sampleShippingCents:number|null};
 const historicQuoteById=new Map(NOV_FIVE_DOLLAR_PRICE_QUOTES.map(q=>[q.blueprintId,q]));
+const publicBenchmarksById=new Map(NOV_PUBLIC_PRICE_BENCHMARKS.map(q=>[q.blueprintId,q]));
 function privateRows():NewRow[]{
   let saved:Record<string,PrivatePrice>={};
   try{
@@ -57,6 +59,9 @@ function privateRows():NewRow[]{
     // records, the dated supplier-audit summary still supplies a conservative
     // $5-target preliminary quote. It never authorizes customer checkout.
     const historic=historicQuoteById.get(p.blueprintId);
+    const benchmark=publicBenchmarksById.get(p.blueprintId);
+    const benchmarkPrice=benchmark?fixedProposal(
+      benchmark.startingProductionCents,benchmark.startingUSShippingCents):null;
     const quotes=(report?.samples??[]).flatMap(s=>{
       if(!validCents(s?.manufacturingCostCents,1)||
          !validCents(s?.basicUSShippingCents))return [];
@@ -67,12 +72,13 @@ function privateRows():NewRow[]{
     quotes.sort((a,b)=>a.retail-b.retail);
     return {
       blueprintId:p.blueprintId,title:p.title,category:p.category,
-      status:quotes.length||historic?"Cost-based proposal" as const:"Exact cost needed" as const,
+      status:quotes.length||historic?"Cost-based proposal" as const:
+        benchmarkPrice?"Public planning estimate" as const:"Exact cost needed" as const,
       variantCount:quotes.length||historic?.quotedSkuCount||0,
-      fixedFromCents:quotes[0]?.retail??historic?.retailCents??null,
-      contributionCents:quotes[0]?.contribution??null,
-      sampleCostCents:quotes[0]?.cost??null,
-      sampleShippingCents:quotes[0]?.shipping??null
+      fixedFromCents:quotes[0]?.retail??historic?.retailCents??benchmarkPrice?.retail??null,
+      contributionCents:quotes[0]?.contribution??benchmarkPrice?.contribution??null,
+      sampleCostCents:quotes[0]?.cost??benchmark?.startingProductionCents??null,
+      sampleShippingCents:quotes[0]?.shipping??benchmark?.startingUSShippingCents??null
     };
   });
 }
@@ -107,7 +113,8 @@ export default function FixedPriceReviewPage(){
     return()=>{active=false;};
   },[]);
   const existingVariants=useMemo(()=>existing?.styles.flatMap(x=>x.variants)??[],[existing]);
-  const readyNew=newRows.filter(x=>x.fixedFromCents!==null);
+  const readyNew=newRows.filter(x=>x.status==="Cost-based proposal");
+  const publicNew=newRows.filter(x=>x.status==="Public planning estimate");
   const filteredNew=newRows.filter(x=>
     (scope==="all"||scope==="new")&&
     (status==="all"||status==="ready"&&x.fixedFromCents!==null||
@@ -129,7 +136,7 @@ export default function FixedPriceReviewPage(){
       <div><strong>400</strong><span>Catalog styles</span></div>
       <div><strong>{existing?.existingStylesWithCostBasedProposals??"—"}</strong><span>Existing styles with cost comparisons</span></div>
       <div><strong>{readyNew.length}</strong><span>New styles with verified-cost proposals</span></div>
-      <div><strong>{288-readyNew.length}</strong><span>New styles awaiting exact costs</span></div>
+      <div><strong>{publicNew.length}</strong><span>New public-price benchmarks; {288-readyNew.length-publicNew.length} awaiting cost research</span></div>
     </div>
     {authMessage&&<p role="status" className="novea-fixed-notice">{authMessage}</p>}
     <div className="novea-fixed-controls">
@@ -141,7 +148,7 @@ export default function FixedPriceReviewPage(){
       </select></label>
       <label>Price status<select value={status} onChange={e=>setStatus(e.target.value)}>
         <option value="all">All statuses</option>
-        <option value="ready">Cost-based proposal</option>
+        <option value="ready">Price available (including public benchmarks)</option>
         <option value="missing">Needs exact cost</option>
       </select></label>
     </div>
@@ -167,9 +174,9 @@ export default function FixedPriceReviewPage(){
     </section>}
     {filteredNew.length>0&&<section>
       <h2>288 newer products — fixed-price proposals</h2>
-      <p>All styles remain visible in the shop. Previous exact-cost supplier quotes have been lowered from the $8 target to the $5 contribution target. These are preliminary amounts for specific supplier options, not approval for all sizes or for checkout.</p>
-      <div className="novea-fixed-table-wrap"><table><thead><tr><th>Product</th><th>Supplier category</th><th>Status</th><th>Lowest quoted option</th><th>Supplier options quoted</th></tr></thead>
-      <tbody>{filteredNew.map(p=><tr key={p.blueprintId}><td>{p.title}</td><td>{p.category}</td><td>{p.status}</td><td>{p.fixedFromCents===null?"—":dollars(p.fixedFromCents)}</td><td>{p.variantCount||"—"}</td></tr>)}</tbody>
+      <p>All styles remain visible in the shop. Previous exact-cost supplier quotes have been lowered from the $8 target to the $5 contribution target. Separate public planning estimates use Printify's regular-plan <em>starting</em> manufacturing and shipping figures; they are <strong>not</strong> exact U.S. shop-provider costs and cannot authorize checkout. None of these numbers approves all sizes or options.</p>
+      <div className="novea-fixed-table-wrap"><table><thead><tr><th>Product</th><th>Supplier category</th><th>Status</th><th>Lowest quoted option</th><th>Supplier options quoted</th><th>Price source</th></tr></thead>
+      <tbody>{filteredNew.map(p=><tr key={p.blueprintId}><td>{p.title}</td><td>{p.category}</td><td>{p.status}</td><td>{p.fixedFromCents===null?"—":dollars(p.fixedFromCents)}</td><td>{p.variantCount||"—"}</td><td>{p.status==="Public planning estimate"&&publicBenchmarksById.has(p.blueprintId)?<a href={publicBenchmarksById.get(p.blueprintId)!.supplierPage} target="_blank" rel="noreferrer">Printify public starting quote</a>:p.status==="Cost-based proposal"?"Previously saved exact shop costs":"Awaiting shop costs"}</td></tr>)}</tbody>
       </table></div>
     </section>}
     <footer className="novea-fixed-footer">Read-only proposal. No catalog listing is deleted, no retail price is updated, and no payment or Printify order is created.</footer>
