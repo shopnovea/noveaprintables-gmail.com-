@@ -1516,7 +1516,10 @@ function VariantSelectors({product:p,option,onChange}:{product:Product;option:st
  return choices.length>1?<label key={key} style={{fontSize:16,fontWeight:600}}>{key}<select value={fields[key]} onChange={e=>{const matches=candidates.filter(v=>optionFields(p,v)[key]===e.target.value);const best=matches.find(v=>keys.slice(index+1).every(k=>optionFields(p,v)[k]===fields[k]))||matches[0];if(best)onChange(best);}} style={{display:"block",width:"100%",marginTop:4,fontSize:16,padding:10,border:"1px solid #bbb",borderRadius:8,background:"white",color:"#333"}}>{choices.map(v=>{
     const matches=candidates.filter(row=>optionFields(p,row)[key]===v);
     const priced=matches.some(row=>isPricedClothingOption(p,row));
-    return <option key={v} value={v} disabled={!priced}>
+    // Keep every supplier-listed size selectable for browsing. Approval
+    // controls the selling price and checkout, not whether customers can see
+    // what sizes and colors the supplier lists.
+    return <option key={v} value={v}>
       {v}{!priced?" — Price not approved":""}
     </option>;
   })}</select></label>:<p key={key} style={{margin:0,fontSize:16}}><strong>{key}:</strong> {key==="Size"&&p.title==="Medium Cotton Canvas Tote"?"Medium":key==="Size"&&p.title==="Large Cotton Canvas Tote"?"Large":fields[key]}</p>;
@@ -1754,7 +1757,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  {toteSizePicker && <div className="novea-tote-size-picker" style={{background:"#f9f3ed",border:"1px solid #e4d5ca",borderRadius:12,padding:"12px 14px",marginTop:8}}>{toteSizePicker}</div>}
  <div className="novea-card-purchase">
  <p aria-live="polite" role="status" style={{fontSize:20,fontWeight:700,margin:0}}>
-   {!selectedApprovedOption?"Price pending verification":
+   {!selectedApprovedOption?"Price not approved":
      displayedPrice!==null?priceLabel(displayedPrice):
      priceLoading?"Checking current delivered price…":
        largeApparelSize?"Not available to order":"Price temporarily unavailable"}
