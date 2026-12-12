@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import Link from "next/link";
 import {trackStudioActivity} from "../../../../lib/studio-activity";
-import ChristmasDeliveryNotice from "../ChristmasDeliveryNotice";
 import { supplierPhotoForOption } from "../supplierPhoto";
 import SupplierPhotoDisplay from "../SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "../photoForSelectedProduct";
@@ -549,128 +548,6 @@ export default function UniversalPage() {
 
 
   return <>
-    <section aria-label="Selected product" style={{background:"#fcf5eb",padding:"20px 18px",color:"#393531"}}>
-      <div style={{maxWidth:980,margin:"0 auto"}}>
-        <Link href="/creative-studio/products" style={{color:"#652c46",fontSize:14}}>Products · Browse other styles</Link>
-        <h2 style={{fontFamily:"Georgia, serif",color:"#652c46",margin:"13px 0 7px",fontSize:27}}>
-          Personalize {customerProductName(product.name)}
-        </h2>
-        <p style={{margin:"0 0 18px",fontSize:14,color:"#604f55"}}>
-          You're customizing the product you chose in the shop. You can adjust
-          its available size, color or shape without changing to another product.
-        </p>
-        <a href="#novea-edit-workspace" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"13px 20px",margin:"0 0 20px",borderRadius:12,background:"#652c46",color:"#ffffff",fontSize:16,fontWeight:700,textDecoration:"none",boxShadow:"0 3px 8px rgba(101,44,70,.15)",minHeight:48}}>
-           Scroll Down to Personalize Your Product
-        </a>
-        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:20,alignItems:"start"}}>
-          <div style={{background:"white",border:"1px solid #eadbd0",borderRadius:14,padding:18,display:"grid",gap:12}}>
-            <div style={{height:280,position:"relative",isolation:"isolate",background:"#f8f5f0",borderRadius:10,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",minWidth:0,minHeight:0}}>
-              {selectedGalleryPhoto
-                ?isShirt
-                  ?<PrintifyShirtPreview name={product.name} option={product.option}
-                      variantId={Number(product.id)} fallbackPhoto={selectedGalleryPhoto}
-                      preferCatalogPhoto={true} babyKids={isBabyGarment}/>
-                  :<SupplierPhotoDisplay
-                      photo={{url:selectedGalleryPhoto,index:galleryIndex??0,kind:"general"}}
-                      alt={product.name+" — Printify supplier gallery photo"}
-                      imageZoom={1}/>
-                :hasRealOrnamentPhoto(product.name)
-                  ?<RealOrnamentPhoto title={product.name} option={product.option}/>
-                  :isShirt
-                    ?<PrintifyShirtPreview name={product.name} option={product.option}
-                        variantId={Number(product.id)} fallbackPhoto={reference}
-                        exactColorPhoto={supplierPhoto.kind==="exact"} babyKids={isBabyGarment}/>
-                    :<SupplierPhotoDisplay photo={supplierPhoto}
-                        alt={product.name+" — "+product.option+" — "+referenceNote}
-                        imageZoom={1}/>}
-
-            </div>
-            <div aria-live="polite">
-              <strong style={{display:"block",fontSize:19,color:"#652c46"}}>{isWooden?"Wooden Ornament — 1 Piece":customerProductName(product.name)}</strong>
-              <span style={{display:"block",fontSize:14,marginTop:6}}>Selected: {product.option}</span>
-              {largerSizeNeedsApproval&&<span role="status" style={{display:"block",
-                fontSize:13,marginTop:8,lineHeight:1.45,color:"#775464"}}>
-                This size is listed by the supplier, but price and checkout
-                aren't approved yet. You can create and save your artwork.
-              </span>}
-              {isWooden&&<p style={{fontSize:14,fontWeight:700,color:"#652c46",lineHeight:1.5,margin:"9px 0 0"}}>ONE wooden ornament in the chosen shape — not a set of six.</p>}
-              {colorName&&<span style={{display:"block",fontSize:14,marginTop:9}}>
-                 Selected color: <strong>{colorName}</strong>
-              </span>}
-            </div>
-            
-            {product.name==="Puzzle"&&<PuzzlePrintLayout option={product.option}/>}
-            {gallery.length>1&&<div aria-label={"Supplier gallery in Printify order for "+product.name}
-              style={{display:"flex",gap:8,overflowX:"auto",padding:"10px 2px",maxWidth:"100%"}}>
-              {gallery.map((url,index)=>
-                <button key={url} type="button"
-                  aria-label={"Show supplier product photo "+(index+1)}
-                  aria-pressed={galleryIndex===index}
-                  onClick={()=>setGalleryIndex(index)}
-                  style={{padding:3,width:72,height:72,flex:"0 0 72px",
-                    background:"#fff",borderRadius:8,cursor:"pointer",
-                    border:galleryIndex===index?"2px solid #652C46":"1px solid #e8dacd"}}>
-                  <img src={url} alt={product.name+" product view "+(index+1)}
-                    loading="lazy" style={{width:"100%",height:"100%",objectFit:"contain"}}/>
-                </button>)}
-            </div>}
-            <p style={{margin:0,color:"#66515a",fontSize:12,lineHeight:1.5}}>
-              {hasRealOrnamentPhoto(product.name)
-                ?"Real product photo. Where an exact photo is not available, the example is identified underneath. Your selected option is stated above."
-                :isShirt
-                  ?"Real supplier shirt photo. It may show a different fabric color; artwork placement is not a production proof."
-                  :reference
-                    ?"The product photograph may show a different option. Your selected option is shown above."
-                    :"Product photo unavailable for this option."}
-            </p>
-          </div>
-          <div style={{background:"white",border:"1px solid #eadbd0",borderRadius:14,padding:18,display:"grid",gap:15}}>
-            <div>
-              <strong style={{fontSize:16,color:"#652c46"}}>
-                {customerProductName(product.name)}
-              </strong>
-              <p style={{fontSize:13,color:"#604f55",margin:"6px 0 0"}}>
-                Selected from the shop. To customize a different product,
-                use the <Link href="/creative-studio/products"
-                  style={{color:"#652c46",fontWeight:700}}>product gallery</Link>.
-              </p>
-            </div>
-            {options.length>1
-              ?product.name==="Puzzle"
-                ?<div style={{display:"grid",gap:8}}>
-                   <strong style={{fontSize:14,color:"#492d35"}}>
-                     Puzzle size and orientation
-                   </strong>
-                   <PuzzleVariantControls variants={options}
-                     selected={product} onChange={chooseProduct}/>
-                 </div>
-                :isBabyGarment
-                  ?<BabyKidsVariantPickers variants={options}
-                    selected={product} onChange={chooseProduct}/>
-                  :<label style={{fontWeight:700,fontSize:14,color:"#492d35"}}>
-                    {customerProductName(product.name)} — available options
-                    <select value={product.id}
-                      onChange={e=>chooseProduct(e.target.value)}
-                      style={{display:"block",width:"100%",marginTop:7,fontSize:16,
-                        padding:12,border:"1px solid #cfc5b9",borderRadius:9,
-                        background:"white",color:"#333"}}>
-                      {options.map(p=><option value={p.id} key={p.id}>
-                        {p.option}
-                      </option>)}
-                    </select>
-                  </label>
-              :<p style={{fontSize:14,margin:0,color:"#604f55"}}>
-                <strong>Available option:</strong> {product.option}
-              </p>}
-            <p style={{fontSize:13,lineHeight:1.5,color:"#604f55",margin:0}}>
-              Only options for this product are shown. Your artwork stays in
-              the editor when you switch its size, color or shape; check the
-              preview and confirm again before checkout.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
     <ProductEditor product={product} availableProducts={availableProducts} onSelectProduct={chooseProduct}/>
   </>;
 }
@@ -816,7 +693,10 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
   const selectableProducts = availableProducts.some(item => item.id === product.id)
     ? availableProducts : [...availableProducts,product];
   const finalOptions = shopEditorOptions(selectableProducts
-    .filter(item => item.name === product.name).sort(sortEditorVariants),product.id);
+    .filter(item => item.name === product.name &&
+      (!/crew neck|v-neck/i.test(product.name) ||
+        displayPrices[item.id]!==undefined || item.id===product.id))
+    .sort(sortEditorVariants),product.id);
   const currentShirtParts = product.option.split(" / ");
   const hasShirtOptions = /crew neck|v-neck/i.test(product.name) && currentShirtParts.length === 2 &&
     finalOptions.some(item => item.option.includes(" / "));
@@ -1914,41 +1794,22 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
 
   return (
     <main className="keepsake-page" inert={testingCheckout || saving || importing}>
-      <Link
-        href="/creative-studio/products"
-        className="back"
-      >
-        Products · Choose another item
-      </Link>
-
-      <p className="note">Your working design is backed up automatically in this browser while you edit.
-        If you need to sign in, open My Designs in a new tab, then return to this editor.
-        Saved account designs are separate and still require choosing Save Design.</p>
-      {draftWarning && <p role="alert">{draftWarning}</p>}
-      <button type="button" onClick={() => { if (window.confirm("Clear the working artwork? Saved designs will not be deleted.")) { setObjects([]); setSelected(null); setSavedId(null); setDesignTitle(defaultTitle); setBackground("#ffffff"); } }}>Start a New Design</button>
-      <h1>Personalize {displayName}</h1><p className="note" style={{textAlign:"center"}}>{product.option} · {product.position}</p>
-      <p aria-live="polite" style={{textAlign:"center",fontSize:20,fontWeight:700}}>{renderPriceWithGreenShipping(displayPriceText)}</p>
-      <p style={{textAlign:"center",fontSize:14,fontWeight:650,color:"#652C46",maxWidth:760,margin:"8px auto 14px",lineHeight:1.55}}>
-        This price is for your finished personalized product with your design added — not a charge for designing. Create and edit for free; you pay only if you place an order. <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span> is included with eligible personalized products. 
-      </p>
-      <ChristmasDeliveryNotice />
-       <section aria-labelledby="novea-create-steps" style={{maxWidth:1150,margin:"18px auto 26px",background:"#FFFFFF",border:"1px solid #EADBC8",borderRadius:16,padding:"20px 24px"}}>
-        <h2 id="novea-create-steps" style={{fontSize:24,color:"#652C46",margin:"0 0 14px",textAlign:"center"}}>How to make your {displayName}</h2>
-        <ol style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12,listStyle:"none",padding:0,margin:0}}>
-          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>1. Add your picture</strong>Click <strong>Upload Photo or Artwork</strong> below, choose a saved design, or use the artwork you brought from Creative Studio.</li>
-          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>2. Make it yours</strong>Drag the image on the editing workspace to move it. Drag the corner handles to resize. Add text in the customization panel if you like.</li>
-          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>3. Confirm your design</strong>Review your design above, then check the confirmation box. Your print artwork prepares automatically.</li>
-          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>4. Order, if available</strong>Sign in, review your order, then click <strong>Continue to Secure Checkout</strong>. If checkout is unavailable, you can still save your design.</li>
-        </ol>
-        <p role="status" style={{fontWeight:700,color:"#477D6A",margin:"16px 0 8px",textAlign:"center"}}>
-          {hasArtwork ? "✓ Your artwork is on this item. Move or resize it below, then review your design." : "Start here: click Upload Photo or Artwork below. Creating a design is free."}
-        </p>
-        {hasArtwork && <p style={{textAlign:"center",margin:0}}><a href="#novea-confirm-design" style={{color:"#652C46",fontWeight:700}}>Go to Review &amp; Order </a></p>}
-      </section>
-
+      <header className="novea-editor-heading">
+        <Link href="/creative-studio/products" className="back">← All Products</Link>
+        <h1>Customize {displayName}</h1>
+        <div className="novea-editor-meta">
+          <span>{product.option}</span>
+          <strong aria-live="polite">{renderPriceWithGreenShipping(displayPriceText)}</strong>
+        </div>
+        {draftWarning&&<p role="alert">{draftWarning}</p>}
+      </header>
       <div className="workspace">
         <section ref={stickyWorkspaceRef} className="preview-section" id="novea-edit-workspace" style={{scrollMarginTop:24,top:stickyWorkspaceTop}}>
-          <h2>Your Editing Workspace — Move &amp; Resize Here</h2>
+          <h2>Design Workspace</h2>
+          <button className="novea-new-design" type="button"
+            onClick={()=>{if(window.confirm("Clear the working artwork? Saved designs will not be deleted.")){setObjects([]);setSelected(null);setSavedId(null);setDesignTitle(defaultTitle);setBackground("#ffffff");}}}>
+            Start a New Design
+          </button>
           {ribbonMagnified&&<p className="note" role="note"
             style={{textAlign:"center",fontWeight:600}}>
             Ribbon design workspace is magnified 8× horizontally for editing.
@@ -2206,7 +2067,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
         </section>
 
         <section className="controls">
-          <h2>Customize Your Product</h2>
+          <h2 className="novea-tools-heading">Your Tools</h2>
           {(!!shirtPhoto||isVerifiedBabyFabric)&&
             <div className="novea-shirt-art-preview">
               <h3 style={{textAlign:"center",margin:"0 0 10px",color:"#652c46"}}>
@@ -2220,15 +2081,43 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
                   exactColorPhoto={finalProductPhoto.kind==="exact"}
                   babyKids={isVerifiedBabyFabric} artwork={hasArtwork?livePreview:null}/>
               </div>
-              <p style={{fontSize:12,color:"#604f55",lineHeight:1.45,
-                textAlign:"center",margin:"8px 0 0"}}>
-                Move or resize your artwork in the workspace. Its position
-                updates here using the supplier's actual front print area
-                when available. Preview only.
-              </p>
+              <p className="novea-preview-note">Move or resize your artwork on the left to preview its placement here.</p>
             </div>}
 
 
+          <section className="novea-product-options" aria-label="Choose product option">
+            <h3 style={{margin:"0 0 10px",color:"#652c46"}}>Size, Color &amp; Style</h3>
+            {finalOptions.length>1
+              ?product.name==="Puzzle"
+                ?<PuzzleVariantControls variants={finalOptions} selected={product} onChange={onSelectProduct}/>
+                :isVerifiedBabyFabric
+                  ?<BabyKidsVariantPickers variants={finalOptions} selected={product} onChange={onSelectProduct}/>
+                  :hasShirtOptions
+                    ?<div className="novea-option-grid">
+                      <label>Size
+                        <select value={shirtSize} onChange={e=>{
+                          const next=finalOptions.find(v=>v.option===e.target.value+" / "+shirtColor)
+                            ||finalOptions.find(v=>v.option.startsWith(e.target.value+" / "));
+                          if(next)onSelectProduct(next.id);
+                        }}>{shirtSizes.map(v=><option key={v} value={v}>{v}</option>)}</select>
+                      </label>
+                      <label>Color
+                        <select value={shirtColor} onChange={e=>{
+                          const next=finalOptions.find(v=>v.option===shirtSize+" / "+e.target.value);
+                          if(next)onSelectProduct(next.id);
+                        }}>{shirtColors.map(v=><option key={v} value={v}>{v}</option>)}</select>
+                      </label>
+                    </div>
+                    :<label>Product option
+                      <select value={product.id} onChange={e=>onSelectProduct(e.target.value)}>
+                        {finalOptions.map(v=><option key={v.id} value={v.id}>{v.option}</option>)}
+                      </select>
+                    </label>
+              :<p style={{margin:"0 0 8px",fontSize:14}}>{product.option}</p>}
+            {displayPrices[product.id]===undefined&&/crew neck|v-neck/i.test(product.name)&&
+              <p className="novea-option-hold">This size or color isn't priced for sale.
+                Choose an approved option to order.</p>}
+          </section>
           <details open>
             <summary>Choose from My Designs</summary>
             <div className="tool-content">
@@ -2590,19 +2479,13 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
             {!approved && hasArtwork && <p className="note">Please confirm again after any artwork or product change.</p>}
             {approved && <p className="success" role="status">✓ Design confirmed.</p>}
           </section>
-      {!mousePadCheckout && shippingPreviewError && (
-        <p className="error" role="alert">
-          Shipping-included pricing could not be verified for this option. Checkout is unavailable until pricing is confirmed.
-        </p>
-      )}
       {product.id==="149519" && (
         <p className="note">
           Looking for a more affordable 4-piece set? <a href="/creative-studio/products/editor?variant=72872">See the Corkwood Coaster Set</a>.
         </p>
       )}
-      {!canCheckout && <p className="note">Ordering is not currently available for this product option. You can still save your design.</p>}
+      {!canCheckout && <p className="novea-option-hold">This option is unavailable to order right now. You can still save your design.</p>}
           {canCheckout ? <>
-             <ChristmasDeliveryNotice compact />
             {mousePadCheckout && <p className="note"><strong>$14.99 — <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span></strong></p>}
             <p className="note">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized product."}</p>
             <p className="note"><a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account (new tab)"}</a>
@@ -2658,6 +2541,24 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
           margin-bottom: 32px;
         }
 
+        .novea-editor-heading {
+          max-width:1150px;margin:0 auto 16px;display:flex;align-items:center;
+          justify-content:space-between;gap:10px 16px;flex-wrap:wrap;
+        }
+        .novea-editor-heading h1 {font-size:24px;text-align:left;margin:0;flex:1 1 300px;color:#652c46;}
+        .novea-editor-meta {display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;
+          font-size:14px;color:#604f55;}
+        .novea-editor-meta strong {font-size:17px;color:#652c46;}
+        .novea-new-design {float:right;font-size:12px;padding:6px 10px;margin:-3px 0 10px;}
+        .novea-tools-heading {font-size:18px;margin:16px 0 12px;}
+        .novea-preview-note {font-size:12px;color:#66505a;margin:8px 0 0;text-align:center;}
+        .novea-product-options {border:1px solid #eadbd0;padding:14px;border-radius:12px;
+          margin:12px 0;background:#fffdfb;}
+        .novea-product-options label {margin:0;font-weight:600;font-size:13px;}
+        .novea-product-options select {display:block;width:100%;margin:5px 0 0;min-width:0;
+          padding:10px;border:1px solid #cbbac3;border-radius:8px;background:#fff;color:#333;}
+        .novea-option-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+        .novea-option-hold {font-size:13px;color:#604f55;text-align:center;line-height:1.45;}
         .workspace {
           max-width: 1150px;
           margin: auto;
