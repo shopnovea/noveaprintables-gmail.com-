@@ -450,7 +450,7 @@ export default function UniversalPage() {
           const data=await response.json();
           const selectedId=id?Number(id):0;
           const all=Array.isArray(data.variants)?data.variants:[];
-          const chosen=all.filter((v:{variantId:number})=>v.variantId===selectedId);
+          const chosen=all.filter((v:{variantId:number;inStock?:boolean})=>v.variantId===selectedId&&v.inStock!==false);
           if(data.title!==baby.title||data.blueprintId!==baby.blueprintId||
              data.providerId!==baby.providerId||chosen.length!==1||
              !parseBabyKidsSizeColor(chosen[0].option).valid||
@@ -466,8 +466,8 @@ export default function UniversalPage() {
           if(!active)return;
           const validOptions=all.filter((v:{
             variantId:number;option:string;width:number;height:number;
-            position:string;decorationMethod:string
-          })=>Number.isSafeInteger(v.variantId)&&
+            position:string;decorationMethod:string;inStock?:boolean
+          })=>Number.isSafeInteger(v.variantId)&&v.inStock!==false&&
             typeof v.option==="string"&&parseBabyKidsSizeColor(v.option).valid&&
             Number.isSafeInteger(v.width)&&Number.isSafeInteger(v.height)&&
             v.width>=100&&v.height>=100&&typeof v.position==="string"&&
