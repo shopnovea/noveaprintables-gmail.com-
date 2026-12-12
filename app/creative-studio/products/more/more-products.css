@@ -1,0 +1,51 @@
+
+.novea-more-root{background:#fbfaf8;color:#382e34;min-height:100vh;padding:20px 16px 70px;font-family:Arial,sans-serif}
+.novea-more-shell{max-width:1210px;margin:0 auto}
+.novea-more-root *{box-sizing:border-box}
+.novea-more-crumb{display:flex;gap:10px;flex-wrap:wrap;font-size:14px;margin:4px 0 24px}
+.novea-more-crumb a{color:#70485f;text-underline-offset:3px}
+.novea-more-header{text-align:center;padding:35px 18px 31px;border-radius:22px;background:linear-gradient(130deg,#eadce5,#f6f1eb 55%,#e3edf5)}
+.novea-more-eyebrow{text-transform:uppercase;letter-spacing:.12em;font-size:12px;font-weight:700;color:#62485b}
+.novea-more-header h1{font-family:Georgia,serif;font-size:clamp(29px,4.4vw,49px);margin:12px 0;color:#432e3b;line-height:1.12}
+.novea-more-header p{max-width:720px;margin:12px auto;font-size:16px;line-height:1.6}
+.novea-more-header .novea-more-info{font-size:14px;color:#53444c}
+.novea-more-shop-link{display:inline-block;margin-top:13px;background:#cfb4c3;padding:13px 18px;border-radius:12px;color:#352735;font-weight:700;text-decoration:none}
+.novea-more-shop-link:hover,.novea-more-shop-link:focus-visible{background:#bfa0b2;text-decoration:underline}
+.novea-more-error{text-align:center;padding:45px 15px;font-size:16px}
+.novea-more-error a{color:#754b67;font-weight:700}
+.novea-more-collection{padding:26px 0 10px}
+.novea-more-heading{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.novea-more-heading h2{margin:6px 0;font-family:Georgia,serif;font-size:clamp(23px,3vw,30px);color:#4b3544}
+.novea-more-heading p{font-size:14px;line-height:1.5;color:#685762;max-width:610px}
+.novea-more-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;background:#fff;padding:16px;border:1px solid #e8dde1;border-radius:14px}
+.novea-more-controls label{display:flex;flex-direction:column;gap:7px;font-size:13px;font-weight:700;color:#5f4858}
+.novea-more-controls input,.novea-more-controls select{background:#fff;border:1px solid #d4bcc8;border-radius:8px;height:44px;padding:9px;color:#352936;width:100%;font:inherit;font-size:14px;font-weight:400}
+.novea-more-controls input:focus-visible,.novea-more-controls select:focus-visible{outline:2px solid #8a607c;outline-offset:2px}
+.novea-more-results-heading{margin:22px 1px 13px;display:flex;justify-content:space-between;align-items:center;scroll-margin-top:20px;font-size:14px;color:#594751}
+.novea-more-results-heading button{border:0;background:transparent;color:#5d3454;text-decoration:underline;cursor:pointer;font-weight:700}
+.novea-more-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.novea-more-card{display:flex;flex-direction:column;min-width:0;overflow:hidden;background:#fff;border:1px solid #e7e0e3;border-radius:14px;box-shadow:0 3px 9px rgba(62,43,53,.045)}
+.novea-more-card:hover{border-color:#ceb4c3}
+.novea-more-photo{display:flex;border:0;background:#f7f5f2;padding:13px;width:100%;height:255px;align-items:center;justify-content:center;cursor:pointer}
+.novea-more-photo img{width:100%;height:100%;object-fit:contain;object-position:center}
+.novea-more-card-body{display:flex;flex:1;flex-direction:column;padding:16px;gap:10px}
+.novea-more-category{font-size:12px;font-weight:700;color:#876177;letter-spacing:.04em;text-transform:uppercase}
+.novea-more-card h3{font-family:Georgia,serif;font-size:19px;line-height:1.3;margin:0;flex:1;color:#382e34}
+.novea-more-view{width:100%;border:1px solid #b58ca5;border-radius:9px;background:#eadce5;color:#392537;padding:12px 14px;cursor:pointer;font-size:14px;font-weight:700}
+.novea-more-view:hover,.novea-more-view:focus-visible{background:#dec8d5;text-decoration:underline}
+.novea-more-pages{display:flex;align-items:center;justify-content:center;gap:20px;margin:24px 0 5px;font-size:14px}
+.novea-more-pages button{padding:11px 16px;background:#eadce5;color:#352735;border:1px solid #b58ca5;border-radius:9px;font-weight:700;cursor:pointer}
+.novea-more-pages button:disabled{opacity:.35;cursor:default}
+.novea-more-empty{text-align:center;padding:40px 0}
+.novea-more-modal-backdrop{position:fixed;z-index:10000;inset:0;background:rgba(35,24,33,.66);display:flex;align-items:center;justify-content:center;padding:18px}
+.novea-more-modal{width:min(900px,100%);max-height:min(92vh,1100px);overflow:auto;border-radius:15px;background:#fff;box-shadow:0 20px 70px rgba(0,0,0,.2)}
+.novea-more-modal-top{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;border-bottom:1px solid #e9e0e4;padding:18px 23px}
+.novea-more-modal-top h2{font-family:Georgia,serif;font-size:25px;margin:0;line-height:1.3;color:#382e34}
+.novea-more-modal-top button{border:1px solid #c9b3bf;background:#f6eff3;color:#3f2d3b;padding:9px 13px;border-radius:8px;white-space:nowrap;cursor:pointer}
+.novea-more-modal-body{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:23px;padding:22px}
+.novea-more-modal-body img{display:block;width:100%;max-height:65vh;object-fit:contain;object-position:center;background:#faf8f6;border-radius:10px}
+.novea-more-modal-body p{line-height:1.7;font-size:15px;color:#4a3c45}
+.novea-more-modal-note{font-size:13px!important;color:#665b62!important}
+@media(max-width:900px){.novea-more-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.novea-more-root{padding:12px 12px 40px}.novea-more-header{padding:25px 14px}.novea-more-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.novea-more-photo{height:160px;padding:8px}.novea-more-card-body{padding:11px}.novea-more-card h3{font-size:16px}.novea-more-modal-body{grid-template-columns:1fr}.novea-more-modal-body img{max-height:45vh}.novea-more-modal-top h2{font-size:19px}}
+@media(max-width:460px){.novea-more-controls{grid-template-columns:1fr}.novea-more-grid{gap:9px}.novea-more-photo{height:136px}.novea-more-card h3{font-size:15px}.novea-more-category{font-size:11px}.novea-more-pages{gap:10px}}
