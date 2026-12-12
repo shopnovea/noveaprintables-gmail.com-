@@ -1,6 +1,7 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
@@ -27,7 +28,7 @@ import {displayPrices} from "../../../lib/catalog-display-prices";
 import RealOrnamentPhoto,{hasRealOrnamentPhoto} from "./RealOrnamentPhoto";
 
 
-type Product = {category:string;title:string;images:string[];description:string;options:string[];specialty?:boolean;blueprintId?:number;pendingReview?:boolean;brand?:string};
+type Product={category:string;title:string;images:string[];description:string;options:string[];specialty?:boolean;blueprintId?:number;pendingReview?:boolean;brand?:string;browseOnly?:boolean};
 // Real supplier catalog styles. These are visible for discovery, but MUST NOT
 // enter Stripe checkout without exact approved variant, shipping and fulfillment.
 const specialtyProducts: Product[] = [...SPECIALTY_CATALOG];
@@ -2345,7 +2346,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
 const storefrontCategory = (product:Product) =>
   product.category === "T-Shirts" || product.category === "Baby & Kids"
     ? "Clothing" : product.category;
-const categorySequence = ["Accessories","Candles","Clothing","Coasters","Drinkware","Gift Wrap & Packaging","Home Decor","Journals & Notebooks","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags","Wall Art & Posters"];
+const categorySequence = ["Accessories","Candles","Clothing","Coasters","Drinkware","Games & Gifts","Gift Wrap & Packaging","Home Decor","Journals & Notebooks","Keychains","Kitchen & Dining","Magnets","Mouse Pads","Ornaments","Other Gifts","Pet Accessories","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags","Wall Art & Posters"];
 const pageSizeOptions=[12,24,48,60,72,"all"] as const;
 type PageSize=typeof pageSizeOptions[number];
 type CatalogSort="featured"|"price-low"|"price-high"|"name-asc"|"name-desc";
@@ -2496,65 +2497,31 @@ function candidateSaleOptions(product:Product):number[]{
     (id):id is number=>Number.isSafeInteger(id)&&typeof id==="number"&&id>0
   ).slice(0,5);
 }
-function VerifiedCatalogCard({product,onUnavailable,onVerifiedPrice,children}:{
- product:Product;onUnavailable:(title:string)=>void;
- onVerifiedPrice:(id:number,price:number)=>void;children:React.ReactNode;
-}){
- const separateCheckout=product.title==="Personalized Mouse Pad";
- const [status,setStatus]=useState<"checking"|"available"|"unavailable">(
-   separateCheckout?"available":"checking");
- useEffect(()=>{
-   let active=true;
-   if(separateCheckout)return()=>{active=false};
-   const ids=candidateSaleOptions(product);
-   async function verify(){
-     let verified:{id:number;price:number}|null=null;
-     for(const id of ids){
-       if(!active)break;
-       const cached=verifiedCatalogPrices.get(id);
-       if(cached){
-         verified={id,price:cached};
-         break;
-       }
-       try{
-         const data=await checkLiveProductAvailability(id);
-         if(data?.available===true&&data.variantId===id&&
-           data.includedBasicUSShipping===true&&
-           Number.isSafeInteger(data.itemPriceCents)&&data.itemPriceCents>0){
-           verified={id,price:data.itemPriceCents};
-           break;
-         }
-       }catch{/* A failed supplier check never authorizes a purchase. */}
-     }
-     if(!active)return;
-     if(verified){
-       verifiedPreferredVariant.set(product.title,verified.id);
-       verifiedCatalogPrices.set(verified.id,verified.price);
-       onVerifiedPrice(verified.id,verified.price);
-       setStatus("available");
-     }else{
-       // A failed current supplier/price check is NOT a customer product.
-       // Remove it from the current catalog instead of showing a dead
-       // Customize link or "Price temporarily unavailable" card.
-       setStatus("unavailable");
-       onUnavailable(product.title);
-     }
-   }
-   void verify();
-   return()=>{active=false};
- },[product.title,onUnavailable,onVerifiedPrice,separateCheckout]);
- // Fail closed: only genuinely orderable, shipping-inclusive product cards
- // are public. Neutral placeholders are shown while verifying; failures
- // disappear from the current catalog and pagination counts.
- if(status==="unavailable")return null;
- if(status==="checking")return <div className="novea-product-grid-item"
-   aria-busy="true" role="status" style={{minHeight:300,padding:20,
-     background:"#fbf9f6",borderRadius:14,color:"#715e66",
-     display:"grid",placeItems:"center",textAlign:"center"}}>
-   Checking product and delivered price…
- </div>;
- return <div className="novea-product-grid-item"
-   data-checkout-status="available">{children}</div>;
+/** A browsable card never exposes a purchase link before approval. */
+function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void}){
+ return <article className="novea-browse-card">
+   <button className="novea-browse-photo" type="button" onClick={onView}
+     aria-label={"View "+customerProductName(product.title)+" details"}>
+     {product.images[0]
+       ?<img src={product.images[0]} loading="lazy"
+          alt={customerProductName(product.title)+" — genuine supplier example"}/>
+       :<span>Supplier photo under review</span>}
+   </button>
+   <div className="novea-browse-body">
+      <span className="novea-product-category">{storefrontCategory(product)}</span>
+      <h3>{customerProductName(product.title)}</h3>
+      <button type="button" className="novea-browse-view" onClick={onView}>
+        View Product · Photos &amp; Details
+      </button>
+   </div>
+ </article>;
+}
+/** Customer product listings must never depend on a Printify response
+ * just to appear. Product components and checkout retain separate
+ * approved-SKU and financial validation before any purchase.
+ */
+function VerifiedCatalogCard({children}:{children:React.ReactNode}){
+  return <div className="novea-product-grid-item" data-listing-status="visible">{children}</div>;
 }
 export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
@@ -2567,7 +2534,7 @@ export default function KeepsakeProducts() {
  const [priceRetry,setPriceRetry]=useState(0);
  const [viewingProduct,setViewingProduct]=useState<Product|null>(null);
  const [fromStudio,setFromStudio]=useState(false);
- const [unavailableTitles,setUnavailableTitles]=useState<string[]>([]);
+ const extraStyles=NOV_PUBLIC_288_STYLES;
  const [showBackToTop,setShowBackToTop]=useState(false);
  useEffect(()=>{
    const onScroll=()=>setShowBackToTop(window.scrollY>500);
@@ -2583,14 +2550,6 @@ export default function KeepsakeProducts() {
    document.body.style.overflow="hidden";
    return ()=>{document.removeEventListener("keydown",closeOnEscape);document.body.style.overflow=previousOverflow;};
  },[viewingProduct]);
- const hideUnavailable=useCallback((title:string)=>{
-   setUnavailableTitles(old=>old.includes(title)?old:[...old,title]);
- },[]);
- const handleVerifiedPrice=useCallback((id:number,cents:number)=>{
-   verifiedCatalogPrices.set(id,cents);
-   setRetailPrices(previous=>previous[String(id)]===cents
-     ?previous:{...previous,[String(id)]:cents});
- },[]);
  const needRetailPrices=sortOrder==="price-low"||sortOrder==="price-high"||priceFilter!=="all";
  // Price sorting is not displayed until the full across-page price index
  // has loaded. Otherwise a $11.99 product can appear after $18.99.
@@ -2613,37 +2572,8 @@ export default function KeepsakeProducts() {
          if(/^\d+$/.test(id)&&Number.isSafeInteger(value)&&
            typeof value==="number"&&value>0)prices[id]=value;
        }
-       // Additional supplier styles need a live price and US shipping
-       // check; base item prices never substitute for these figures.
-       const missingIds=Array.from(new Set(publishedProducts
-         .filter(product=>product.title!=="Large Cotton Canvas Tote")
-         .map(product=>firstSaleOption(product))
-         .filter((id):id is number=>id!==null&&
-           !prices[String(id)]&&!verifiedCatalogPrices.has(id))));
-       let cursor=0;
-       async function checkNext(){
-         while(cursor<missingIds.length&&!controller.signal.aborted){
-           const id=missingIds[cursor++];
-           try{
-             const found=await fetch("/api/merch-availability?variantId="+id,{
-               cache:"no-store",signal:controller.signal,
-             });
-             const item=found.ok?await found.json():null;
-             if(item?.available===true&&item.variantId===id&&
-                item.includedBasicUSShipping===true&&
-                Number.isSafeInteger(item.itemPriceCents)&&item.itemPriceCents>0){
-               prices[String(id)]=item.itemPriceCents;
-               verifiedCatalogPrices.set(id,item.itemPriceCents);
-             }
-           }catch{
-             if(controller.signal.aborted)return;
-             // Unavailable products cannot appear in a price-sorted result
-             // without a trustworthy shipping-included retail price.
-           }
-         }
-       }
-       await Promise.all(Array.from(
-         {length:Math.min(5,missingIds.length)},()=>checkNext()));
+       // Load fixed, approved NOVÉA prices without contacting Printify.
+       // A shopper sorting prices must not initiate hundreds of catalog checks.
        if(active){
          for(const [id,cents] of verifiedCatalogPrices)prices[String(id)]=cents;
          setRetailPrices(prices);
@@ -2656,20 +2586,28 @@ export default function KeepsakeProducts() {
    void loadShippingIncludedPrices();
    return()=>{active=false;controller.abort();};
  },[needRetailPrices,priceRetry]);
- // Keep the same category list as Creative Studio even if an entire
- // category currently contains only non-orderable supplier previews.
- const organizedCategories=categorySequence.filter(c=>publishedProducts.some(p=>storefrontCategory(p)===c));
- // The two canvas tote sizes share one catalog tile, not two separate pages.
- const catalogDisplayProducts=publishedProducts.filter(p=>
-   p.title!=="Large Cotton Canvas Tote"&&!unavailableTitles.includes(p.title));
+ // All 288 additional styles appear in the same categories and pagination
+ // as existing products. Supplier checks never remove a product listing.
+ // Keep the existing medium/large tote as the owner's one grouped tile.
+ const browseAdditions:Product[]=extraStyles.map(p=>({
+   category:p.category,title:p.title,brand:p.brand,images:[p.image],
+   blueprintId:p.blueprintId,options:[],browseOnly:true,
+   description:"Genuine supplier product style. Personalization and ordering require confirmed print options, final shipping-included retail and checkout approval."
+ }));
+ const catalogDisplayProducts:Product[]=[
+   ...publishedProducts.filter(p=>p.title!=="Large Cotton Canvas Tote"),
+   ...browseAdditions
+ ];
+ const organizedCategories=categorySequence.filter(c=>
+   catalogDisplayProducts.some(p=>storefrontCategory(p)===c));
  const totalCatalogStyles=catalogDisplayProducts.length;
  const filteredProducts=catalogDisplayProducts
    .filter(p=>category==="All"||storefrontCategory(p)===category)
    .filter(p=>{
-     if(!needRetailPrices)return true;
+     if(!needRetailPrices||priceFilter==="all")return true;
      const cents=catalogRetailPrice(p,retailPrices);
-     if(cents===null)return false; // No guessed prices.
-     if(priceFilter==="all")return true;
+     if(cents===null)return false; // Only explicit price-range filtering.
+
      if(priceFilter==="under-20")return cents<2000;
      if(priceFilter==="20-to-35")return cents>=2000&&cents<3500;
      return cents>=3500;
@@ -2690,7 +2628,7 @@ export default function KeepsakeProducts() {
      }
      return cat||byName;
    });
- const priceResultsReady=!needRetailPrices||priceStatus==="ready";
+ const priceResultsReady=true; // Listings remain visible while prices load.
  const effectivePageSize=perPage==="all"?Math.max(1,filteredProducts.length):perPage;
  const totalPages=Math.max(1,Math.ceil(filteredProducts.length/effectivePageSize));
  const currentPage=Math.min(Math.max(1,page),totalPages);
@@ -2781,12 +2719,7 @@ export default function KeepsakeProducts() {
      <p>Turn your favorite photo, drawing, or design into a personalized gift.</p>
      <p className="novea-finished-price-note">Add your favorite photo, artwork, or personal touch to create something special. Designing is always free, and you only pay when you're ready to order.<strong className="novea-free-shipping">FREE U.S. SHIPPING on all eligible personalized products!</strong></p>
      {fromStudio&&<p role="status" className="novea-studio-message">Your Creative Studio artwork is ready. Pick the product you'd like to personalize.</p>}
-     <div style={{marginTop:24,display:"flex",gap:12,justifyContent:"center",alignItems:"center",flexWrap:"wrap"}}>
-       <Link href="/creative-studio/products/more" style={{display:"inline-block",padding:"13px 19px",borderRadius:12,
-         border:"1px solid #a47c96",background:"#eadce5",color:"#392737",textDecoration:"none",fontWeight:700}}>
-         Explore 288 More Product Styles
-       </Link>
-     </div>
+
    </header>
    <div className="novea-instructions" aria-label="Shopping steps">
      <span><b>1</b><span>Choose a product</span></span>
@@ -2799,8 +2732,8 @@ export default function KeepsakeProducts() {
        onChange={event=>navigate(event.target.value,1)}>
        <option value="All">All catalog styles ({totalCatalogStyles})</option>
        {organizedCategories.map(c=>{
-         const orderable=catalogDisplayProducts.filter(p=>storefrontCategory(p)===c).length;
-         return <option value={c} key={c}>{c} ({orderable})</option>;
+         const shown=catalogDisplayProducts.filter(p=>storefrontCategory(p)===c).length;
+         return <option value={c} key={c}>{c} ({shown})</option>;
        })}
      </select>
    </label>
@@ -2851,18 +2784,22 @@ export default function KeepsakeProducts() {
          <button type="button" onClick={()=>setPriceRetry(n=>n+1)}
            style={{marginLeft:10,padding:9,borderRadius:8}}>Try again</button>
        </div>}
-     {needRetailPrices&&!priceResultsReady&&priceStatus!=="error"&&
+     {needRetailPrices&&priceStatus==="loading"&&
        <p className="novea-empty-results" role="status">
-         Checking U.S. shipping-included prices across all products so the lowest prices appear first.
+         Sorting NOVÉA fixed retail prices; all products stay visible.
        </p>}
      {priceResultsReady&&filteredProducts.length===0&&<p role="status" className="novea-empty-results">
        {category!=="All"&&priceFilter==="all"
-         ?"No approved products are listed in this category. Explore another category."
-         :"No currently listed products match these filters. Try another price range or clear filters."}
+         ?"No products are listed in this category."
+         :"No products match these filters. Try another price range or clear filters."}
      </p>}
      <div className="novea-product-grid">
-       {pageProducts.map(p=><VerifiedCatalogCard key={p.title} product={p}
-         onUnavailable={hideUnavailable} onVerifiedPrice={handleVerifiedPrice}>
+       {pageProducts.map(p=>p.browseOnly
+         ?<div key={"browse-"+p.blueprintId} className="novea-product-grid-item"
+           data-checkout-status="disabled">
+             <BrowseOnlyProductCard product={p} onView={()=>setViewingProduct(p)}/>
+           </div>
+         :<VerifiedCatalogCard key={"sale-"+p.title}>
          <div className="novea-product-slot">
            {category==="All"&&<span className="novea-product-category">{storefrontCategory(p)}</span>}
            <button type="button" className="novea-view-product"
@@ -2889,13 +2826,22 @@ export default function KeepsakeProducts() {
              <h3>About this product</h3>
              <p>{shopperInfo(viewingProduct.title)?.summary??viewingProduct.description}</p>
              {shopperInfo(viewingProduct.title)?.material&&<p><strong>Material:</strong> {shopperInfo(viewingProduct.title)?.material}</p>}
-             <p>Check the selected option and price shown alongside the actual supplier photo. You can customize for free before deciding whether to order.</p>
+             {viewingProduct.browseOnly
+             ?<p>Explore this product using the actual supplier photo. Customization and ordering are enabled only after printing, U.S. shipping and final pricing have been approved.</p>
+             :<p>Check the selected option and price shown alongside the actual supplier photo. You can customize for free before deciding whether to order.</p>}
            </div>
-           {viewingProduct.title==="Medium Cotton Canvas Tote"
-             ?<ToteSizeGroupCard/>
-             :viewingProduct.pendingReview?<NewArrivalProductCard product={viewingProduct}/>
-             :viewingProduct.specialty?<SpecialtyProductCard product={viewingProduct}/>
-             :<ProductCard product={viewingProduct} stylePicker={null}/>}
+           {viewingProduct.browseOnly
+             ?<div className="novea-browse-dialog-photo">
+                {viewingProduct.images[0]&&<img src={viewingProduct.images[0]}
+                   alt={customerProductName(viewingProduct.title)+" — supplier photo"}/>}
+                <p>This product remains available to browse. Ordering is disabled
+                until exact supplier, print options, shipping and retail are verified.</p>
+              </div>
+             :viewingProduct.title==="Medium Cotton Canvas Tote"
+               ?<ToteSizeGroupCard/>
+               :viewingProduct.pendingReview?<NewArrivalProductCard product={viewingProduct}/>
+               :viewingProduct.specialty?<SpecialtyProductCard product={viewingProduct}/>
+               :<ProductCard product={viewingProduct} stylePicker={null}/>}
          </div>
        </section>
      </div>}
@@ -2985,6 +2931,26 @@ export default function KeepsakeProducts() {
       .novea-product-dialog-description p:last-child{margin-bottom:0}
       .novea-product-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
       .novea-product-grid-item{min-width:0;display:flex;align-self:stretch}
+      .novea-browse-card{width:100%;display:flex;flex-direction:column;min-width:0;
+        border:1px solid #e2d4dc;border-radius:12px;background:#fff;overflow:hidden}
+      .novea-browse-photo{display:flex;align-items:center;justify-content:center;
+        padding:13px;background:#f7f6f3;border:0;width:100%;height:232px;
+        color:#624c5a;cursor:pointer}
+      .novea-browse-photo img{display:block;width:100%;height:100%;
+        max-width:100%;max-height:100%;object-fit:contain;object-position:center}
+      .novea-browse-body{display:flex;flex-direction:column;gap:12px;
+        flex:1;padding:16px}
+      .novea-browse-body h3{font-family:Georgia,serif;font-size:19px;
+        color:#42333d;line-height:1.3;margin:0;flex:1}
+      .novea-browse-view{padding:13px 12px;border-radius:9px;
+        background:#eadce5;border:1px solid #b596a8;color:#3b2836;
+        font-size:14px;font-weight:700;cursor:pointer}
+      .novea-browse-view:hover,.novea-browse-view:focus-visible{
+        background:#dec9d5;text-decoration:underline}
+      .novea-browse-dialog-photo img{display:block;width:100%;max-height:510px;
+        object-fit:contain;object-position:center;background:#faf7f6;border-radius:10px}
+      .novea-browse-dialog-photo p{font-size:14px;line-height:1.6;
+        padding:10px 5px;color:#69545e}
       .novea-product-slot{width:100%;min-width:0;display:flex;flex-direction:column;gap:8px;align-self:stretch;position:relative}
       .novea-product-slot>article{width:100%;height:auto!important;min-height:0!important;max-height:none;flex:1 1 auto!important}
       .novea-product-slot>.novea-view-product{margin-top:auto;flex-shrink:0}
