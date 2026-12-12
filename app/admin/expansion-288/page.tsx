@@ -10,7 +10,7 @@ type Audit={
   blueprintId:number;status:string;usProviderId:number|null;
   usProviderName:string|null;reason:string;
 };
-type Saved={items:Product[];audits:Record<string,Audit>;deepCheckedIds?:number[]};
+type Saved={items:Product[];audits:Record<string,Audit>;deepCheckedIds?:number[];reserveCheckedIds?:number[]};
 const STORE_KEY="novea_private_288_discovery_20261212";
 const btn={padding:"12px 16px",borderRadius:9,border:"1px solid #8C667A",
   color:"#3A2531",background:"#EADCE5",fontWeight:700,cursor:"pointer"};
@@ -22,6 +22,7 @@ export default function BulkExpansion288(){
   const [message,setMessage]=useState("");
   const [showAll,setShowAll]=useState(false);
   const [deepCheckedIds,setDeepCheckedIds]=useState<number[]>([]);
+  const [reserveCheckedIds,setReserveCheckedIds]=useState<number[]>([]);
   const cancel=useRef(false);
   useEffect(()=>{
     try{
@@ -33,14 +34,17 @@ export default function BulkExpansion288(){
         setItems(state.items);setAudits(state.audits);
         if(Array.isArray(state.deepCheckedIds))
           setDeepCheckedIds(state.deepCheckedIds.filter(Number.isSafeInteger));
+        if(Array.isArray(state.reserveCheckedIds))
+          setReserveCheckedIds(state.reserveCheckedIds.filter(Number.isSafeInteger));
       }
     }catch{/* No prior private audit progress to recover. */}
   },[]);
   function save(items:Product[],audits:Record<string,Audit>,
-    deeper:number[]=deepCheckedIds){
+    deeper:number[]=deepCheckedIds,reserves:number[]=reserveCheckedIds){
     setItems(items);setAudits(audits);setDeepCheckedIds(deeper);
+    setReserveCheckedIds(reserves);
     try{window.localStorage.setItem(STORE_KEY,JSON.stringify({
-      items,audits,deepCheckedIds:deeper}));}
+      items,audits,deepCheckedIds:deeper,reserveCheckedIds:reserves}));}
     catch{/* Session still displays the running audit. */}
   }
   async function api(path:string,token:string,body?:object){
@@ -177,6 +181,69 @@ export default function BulkExpansion288(){
         ". Existing results are saved; choose Search again to resume.");
     }finally{setRunning(false);}
   }
+  /** Keep the original verified 225, then replace held slots with genuinely
+   * different Printify blueprints that pass a fresh U.S.-provider location audit.
+   * This DOES NOT verify cost, checkout or retail price and publishes nothing.
+   * Check attempts are persisted, so Resume never re-checks the same reserve.
+   */
+  async function replaceHeld(){
+    if(running||items.length!==288||
+       items.some(p=>!audits[String(p.blueprintId)]))return;
+    cancel.current=false;setRunning(true);setMessage("");
+    try{
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session?.access_token)throw Error("Sign in as the NOVÉA owner first.");
+      const token=session.access_token;
+      const reserveData=await api("/api/admin/expansion-288?reserves=1",token);
+      if(!reserveData.readOnly||!Array.isArray(reserveData.items))
+        throw Error("No current, private Printify reserve catalog was returned.");
+      let selected=[...items],checked={...audits},attempted=[...reserveCheckedIds];
+      const unavailable=()=>selected.filter(p=>
+        checked[String(p.blueprintId)]?.status!=="US_PROVIDER_IDENTIFIED").length;
+      const previous=new Set(selected.map(p=>p.blueprintId));
+      const reserves=(reserveData.items as Product[]).filter(p=>
+        Number.isSafeInteger(p.blueprintId)&&!previous.has(p.blueprintId)&&
+        !attempted.includes(p.blueprintId));
+      let substituted=0,examined=0;
+      for(let i=0;i<reserves.length&&unavailable()>0;i+=5){
+        if(cancel.current){setMessage("Replacement sourcing paused. Progress saved.");break;}
+        const chunk=reserves.slice(i,i+5);
+        setMessage("Searching new U.S. suppliers · "+unavailable()+
+          " held slots remain · "+examined+" reserve blueprints checked.");
+        const response=await api("/api/admin/expansion-288",token,{
+          ids:chunk.map(p=>p.blueprintId)});
+        if(!Array.isArray(response.reviewed)||response.reviewed.length!==chunk.length)
+          throw Error("The replacement supplier check was incomplete.");
+        for(const candidate of chunk){
+          const record=(response.reviewed as Audit[]).find(r=>
+            r.blueprintId===candidate.blueprintId);
+          if(!record)throw Error("A reserve supplier result is missing.");
+          attempted.push(candidate.blueprintId);examined++;
+          if(record.status!=="US_PROVIDER_IDENTIFIED")continue;
+          const slot=selected.findIndex(p=>
+            checked[String(p.blueprintId)]?.status!=="US_PROVIDER_IDENTIFIED");
+          if(slot<0)continue;
+          delete checked[String(selected[slot].blueprintId)];
+          selected[slot]=candidate;
+          checked[String(candidate.blueprintId)]=record;
+          substituted++;
+        }
+        save(selected,{...checked},deepCheckedIds,[...attempted]);
+        if(i+5<reserves.length&&unavailable()>0&&!cancel.current)
+          await pause(15000);
+      }
+      if(!cancel.current)setMessage(unavailable()===0?
+        "All 288 unique candidate blueprints now have U.S. providers identified. "+
+        "Exact costs, shipping, $8 margin and checkout approval are STILL required. "+
+        "No customer listing was published.":
+        "Found "+substituted+" new U.S.-provider replacements. "+unavailable()+
+        " held slots remain. Supplier inventory is limited; no products were released.");
+    }catch(e){
+      setMessage("Replacement search stopped: "+
+        (e instanceof Error?e.message:"Supplier lookup unavailable")+
+        ". Completed results are saved; run the search again to resume.");
+    }finally{setRunning(false);}
+  }
   async function copyHeld(){
     const heldItems=items.filter(p=>!!audits[String(p.blueprintId)]&&
       audits[String(p.blueprintId)].status!=="US_PROVIDER_IDENTIFIED");
@@ -211,8 +278,8 @@ export default function BulkExpansion288(){
     <Link href="/admin/supplier-pricing" style={{color:"#652C46"}}>
       Back to Supplier & Pricing Review
     </Link>
-    <h1 style={{color:"#652C46",marginBottom:5}}>NOVÉA · One Batch of 288 New Products</h1>
-    <p>Build one deduplicated batch from the current Printify catalog,
+    <h1 style={{color:"#652C46",marginBottom:5}}>NOVÉA · 400 Distinct Products Goal</h1>
+    <p>112 catalog products currently displayed + 288 distinct new styles = 400 target. Build one deduplicated batch from the current Printify catalog,
       including the 19 previously selected candidates. Sizes and colors are
       not counted separately. Every product remains private until exact
       U.S. manufacturing costs, print layout, basic shipping, an approved
@@ -255,6 +322,12 @@ export default function BulkExpansion288(){
             ...btn,background:"#DDEAE4",opacity:running?.6:1}}
             onClick={()=>void recheckHeld()}>
             Search U.S. Suppliers for {held.length} Held Products
+          </button>}
+        {held.length>0&&reviewed.length===items.length&&
+          <button type="button" disabled={running} style={{
+            ...btn,background:"#E4EDDF",opacity:running?.6:1}}
+            onClick={()=>void replaceHeld()}>
+            Find New U.S. Products to Replace {held.length} Held Styles
           </button>}
         {held.length>0&&
           <button type="button" disabled={running} style={{
