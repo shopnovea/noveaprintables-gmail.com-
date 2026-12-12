@@ -6,7 +6,7 @@ import {TEMPLATE_IMAGE_NAME,internalTemplateImageBase64} from "../../../../lib/p
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-export const maxDuration=60;
+export const maxDuration=120;
 const HEADERS={"Cache-Control":"private, no-store"};
 const PREFIX="NOVÉA INTERNAL 288 COST DO NOT PRINT — ";
 const HIDDEN_PLACEHOLDER_RETAIL=19999;
@@ -49,11 +49,21 @@ async function read<T>(path:string):Promise<T>{
      !/^\/v2\/catalog\/blueprints\/[0-9]+\/print_providers\/[0-9]+\/shipping(?:\/(?:economy|standard))?\.json$/.test(path))
     throw Error("Unsupported Printify cost-review read request.");
   const {token}=getPrintifyConfig();
-  const r=await fetch("https://api.printify.com"+path,{
-    method:"GET",headers:{Authorization:"Bearer "+token,Accept:"application/json"},
-    cache:"no-store",signal:AbortSignal.timeout(11000)});
-  if(!r.ok)throw Error("Supplier read returned HTTP "+r.status);
-  return r.json() as Promise<T>;
+  let lastError="Printify supplier read timed out.";
+  for(let attempt=0;attempt<2;attempt++){
+    try{
+      const r=await fetch("https://api.printify.com"+path,{
+        method:"GET",headers:{Authorization:"Bearer "+token,Accept:"application/json"},
+        cache:"no-store",signal:AbortSignal.timeout(18000)});
+      if(r.ok)return r.json() as Promise<T>;
+      lastError="Supplier read returned HTTP "+r.status;
+      if(![429,500,502,503,504].includes(r.status))break;
+    }catch(error){
+      lastError=error instanceof Error?error.message:"Printify request timed out.";
+    }
+    if(attempt===0)await new Promise(resolve=>setTimeout(resolve,900));
+  }
+  throw Error(lastError);
 }
 async function inventory(shopId:string):Promise<ShopProduct[]>{
   const records:ShopProduct[]=[];
@@ -187,13 +197,13 @@ export async function POST(request:Request){
     {confirmed?:unknown;items?:unknown}|null;
   const items=body?.items;
   if(body?.confirmed!=="prepare_private_unpublished_shop_costs_only"||
-     !Array.isArray(items)||items.length<1||items.length>4||
+     !Array.isArray(items)||items.length!==1||
      items.some(x=>!x||typeof x!=="object"||
        !Number.isSafeInteger(x.blueprintId)||x.blueprintId<1||
        !Number.isSafeInteger(x.providerId)||x.providerId<1||
        typeof x.title!=="string"||x.title.length<4||x.title.length>130)||
      new Set(items.map(x=>x.blueprintId)).size!==items.length)
-    return json({error:"Explicit private-cost-only authorization and 1–4 distinct supplier styles are required."},400);
+    return json({error:"Explicit private-cost-only authorization and one exact supplier style are required."},400);
   try{
     const {shopId,token}=getPrintifyConfig();
     const records=await inventory(shopId);
@@ -234,10 +244,19 @@ export async function POST(request:Request){
             variants:selected.map(v=>({id:v.id,price:HIDDEN_PLACEHOLDER_RETAIL,is_enabled:true})),
             print_areas:[{variant_ids:selected.map(v=>v.id),placeholders:[placeholder]}]
           };
-          const r=await fetch("https://api.printify.com/v1/shops/"+shopId+"/products.json",{
-            method:"POST",headers:{Authorization:"Bearer "+token,
-              "Content-Type":"application/json"},
-            cache:"no-store",body:JSON.stringify(payload),signal:AbortSignal.timeout(23000)});
+          // Once a POST is submitted, a timeout leaves its outcome unknown.
+          // Never automatically retry that write: the product may exist even
+          // if Printify did not return a response before the connection ended.
+          let r:Response;
+          try{
+            r=await fetch("https://api.printify.com/v1/shops/"+shopId+"/products.json",{
+              method:"POST",headers:{Authorization:"Bearer "+token,
+                "Content-Type":"application/json"},
+              cache:"no-store",body:JSON.stringify(payload),
+              signal:AbortSignal.timeout(32000)});
+          }catch{
+            throw Error("UNKNOWN_CREATE_OUTCOME: Printify may have created the hidden record. Check the private shop inventory before any retry.");
+          }
           if(!r.ok)throw Error("Printify declined the hidden cost record (HTTP "+r.status+").");
           product=await r.json() as ShopProduct;
           created=true;
@@ -264,16 +283,19 @@ export async function POST(request:Request){
         }
         output.push(result(entry,product,selected,created,providerName));
       }catch(error){
+        const reason=error instanceof Error?error.message.slice(0,240):
+          "Supplier cost creation was not confirmed.";
         output.push({blueprintId:entry.blueprintId,title:entry.title,
-          providerId:entry.providerId,status:"HOLD_PRIVATE_COST_PREPARATION",
-          reason:error instanceof Error?error.message.slice(0,200):"Supplier cost creation was not confirmed.",
-          pricedVariants:0,quotableVariants:0,samples:[],storefrontPublished:false});
+          providerId:entry.providerId,
+          status:reason.startsWith("UNKNOWN_CREATE_OUTCOME")?
+            "HOLD_AMBIGUOUS_CREATE":"HOLD_PRIVATE_COST_PREPARATION",
+          reason,pricedVariants:0,quotableVariants:0,samples:[],storefrontPublished:false});
       }
     }
     return json({ownerAuthorized:true,privateCostRecordsOnly:true,
       results:output,processed:output.length,
       pricedStyles:output.filter(r=>r.status==="PRICE_PROPOSAL_READY").length,
-      hiddenRecordsCreated:output.filter(r=>r.status==="PRICE_PROPOSAL_READY"&&
+      hiddenRecordsCreated:output.filter(r=>
         "hiddenRecordCreated" in r&&r.hiddenRecordCreated===true).length,
       storefrontPublished:false,ordersCreated:0,paymentsCreated:0,
       manufacturingRequested:false,checkoutApproved:false,
