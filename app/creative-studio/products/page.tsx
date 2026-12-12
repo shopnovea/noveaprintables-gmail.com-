@@ -4,6 +4,7 @@ import Link from "next/link";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {NOV_FIVE_DOLLAR_PRICE_QUOTES} from "../../../lib/nov-archived-288-prices";
 import {NOV_PUBLIC_PRICE_BENCHMARKS} from "../../../lib/nov-public-price-benchmarks";
+import {NOV_OWNER_AUDIT_STYLE_QUOTES} from "../../../lib/nov-owner-audit-price-summaries";
 import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
@@ -32,7 +33,7 @@ import RealOrnamentPhoto,{hasRealOrnamentPhoto} from "./RealOrnamentPhoto";
 
 type Product={category:string;title:string;images:string[];description:string;options:string[];specialty?:boolean;blueprintId?:number;pendingReview?:boolean;brand?:string;browseOnly?:boolean};
 /** Browse-only estimates, NEVER exact SKU checkout or sale authorization. */
-type BrowsingPrice={cents:number;kind:"private"|"public";options:number};
+type BrowsingPrice={cents:number;kind:"owner"|"private"|"public";options:number};
 const browseQuoteByBlueprint=new Map<number,BrowsingPrice>();
 for(const q of NOV_FIVE_DOLLAR_PRICE_QUOTES){
   browseQuoteByBlueprint.set(q.blueprintId,{cents:q.retailCents,kind:"private",options:q.quotedSkuCount});
@@ -48,12 +49,23 @@ for(const quote of NOV_PUBLIC_PRICE_BENCHMARKS){
     }
   }
 }
+// Most recent owner-provided NOVÉA Management supplier-cost summaries override
+// older quotes or public Printify starting-price estimates for browsing only.
+// These are not approved Stripe/Printify variant prices.
+for(const q of NOV_OWNER_AUDIT_STYLE_QUOTES){
+  browseQuoteByBlueprint.set(q.blueprintId,{
+    cents:q.retailCents,kind:"owner",options:q.quotedSkuCount
+  });
+}
 function browsingPrice(product:Product):BrowsingPrice|undefined{
   if(!product.browseOnly||!product.blueprintId)return undefined;
   return browseQuoteByBlueprint.get(product.blueprintId);
 }
 function previewPriceLabel(quote:BrowsingPrice):string{
   if(quote.kind==="public")return "Planning estimate · public starting costs";
+  if(quote.kind==="owner")return quote.options===1?
+    "Proposed price · supplier-cost audit":
+    "Proposed price · lowest of "+quote.options+" audited options";
   return quote.options===1?"Proposed price · one quoted option":
     "Proposed price · lowest of "+quote.options+" quoted options";
 }
@@ -2601,6 +2613,7 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
         <p>Detailed supplier specifications are not available for this style.</p>}
       <p className="novea-browse-pending">
         {quote?.kind==="public"?"This public-catalog estimate is based on Printify starting prices. Actual NOVÉA manufacturing and shipping charges may differ. ":""}
+        {quote?.kind==="owner"?"The NOVÉA owner cost audit supplied the lowest price for this style, not the full size/color price schedule. ":""}
         NOVÉA will enable customization and checkout only after the exact
         U.S. supplier option, manufacturing cost and finished price are approved.
       </p>
