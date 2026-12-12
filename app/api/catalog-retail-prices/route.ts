@@ -11,6 +11,7 @@ import {longSleeveReplacementSkus} from "../../../lib/long-sleeve-replacement-sa
 import {youthCompetitorSkus} from "../../../lib/youth-competitor-sale";
 import {budgetGarmentSkus} from "../../../lib/budget-garment-sale";
 import {roundMerchTotalTo99} from "../../../lib/merch-pricing";
+import {additionalApprovedVariants} from "../../../lib/additional-approved-merch";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -51,7 +52,19 @@ export async function GET(){
     }catch{/* Invalid or incomplete shipping is never listed as a price. */}
   }
   for(const key of conflicts)delete prices[key];
-  return NextResponse.json({prices},{
+  // Additional owner-approved SKUs have item-only retail amounts. Their
+  // U.S. shipping is quoted live; never mislabel item-only as delivered total.
+  const itemPrices:Record<string,number>={};
+  const itemPriceConflicts=new Set<string>();
+  for(const item of additionalApprovedVariants()){
+    const key=String(item.variantId);
+    if(!Number.isSafeInteger(item.priceCents)||item.priceCents<=0)continue;
+    if(itemPrices[key]!==undefined&&itemPrices[key]!==item.priceCents)
+      itemPriceConflicts.add(key);
+    else itemPrices[key]=item.priceCents;
+  }
+  for(const key of itemPriceConflicts)delete itemPrices[key];
+  return NextResponse.json({prices,itemPrices},{
     headers:{"Cache-Control":"private, no-store"},
   });
 }
