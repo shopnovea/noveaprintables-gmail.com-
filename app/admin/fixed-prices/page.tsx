@@ -18,6 +18,8 @@ type DailyPriceReport={
   kind:"NOVEA_DAILY_FIXED_PRICE_CHECK";startedAt:string;finishedAt:string;status:string;
   hasExactSupplierSnapshot:boolean;stylesWithExactRecords:number;stylesChecked:number;
   stylesFailed:number;stylesNotChecked:number;optionsChecked:number;
+  stylesMissingExactProposal?:number;
+  pendingExactStyles?:Array<{title:string;status:string}>;
   optionsOK:number;optionsFlagged:number;customerPricesChanged:number;productsRemoved:number;
   issues:Array<{title:string;option:string;reason:string;fixedRetailCents:number}>
 };
@@ -200,6 +202,8 @@ export default function FixedPriceReviewPage(){
           {" · "}<strong>Flagged:</strong> {dailyReport.optionsFlagged}
         </p>
         {!dailyReport.hasExactSupplierSnapshot&&<p>Supplier audit details haven't synced to NOVÉA's server. Customer-facing prices remain fixed, but the checker cannot verify manufacturing and shipping costs until those records are saved.</p>}
+        {!!dailyReport.stylesMissingExactProposal&&<p><strong>{dailyReport.stylesMissingExactProposal} product styles still lack a saved exact-cost price proposal.</strong> Their listings stay visible; the daily audit will never silently mark them complete.</p>}
+        {!!dailyReport.pendingExactStyles?.length&&<details className="novea-price-details"><summary>View styles needing exact prices</summary><ul>{dailyReport.pendingExactStyles.map((row,i)=><li key={row.title+'-'+i}>{row.title} — {row.status.replaceAll('_',' ')}</li>)}</ul></details>}
         {(dailyReport.stylesFailed>0||dailyReport.stylesNotChecked>0)&&<p>{dailyReport.stylesFailed} supplier reads failed and {dailyReport.stylesNotChecked} styles were not reached. Those prices were not automatically changed.</p>}
         {dailyReport.issues.length>0&&<details className="novea-price-details">
           <summary>View {dailyReport.issues.length} flagged supplier options</summary>
