@@ -7,6 +7,8 @@ export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export const maxDuration=60;
 const headers={"Cache-Control":"private, no-store"};
+const MIN_CONTRIBUTION_CENTS=800;
+const SEASONAL_ALLOWANCE_CENTS=100;
 
 type ShopVariant={id:number;cost?:number;is_enabled?:boolean;is_available?:boolean};
 type ShopProduct={id?:string;title?:string;visible?:boolean;blueprint_id?:number;
@@ -68,7 +70,7 @@ function cheapest99(cost:number,shipping:number):number|null{
    // One-item contribution after production, basic US shipping and
    // illustrative 2.9% + 30-cent payment processing.
    const fees=Math.ceil(price*0.029)+30;
-   if(price-cost-shipping-fees>=500)return price;
+   if(price-cost-shipping-fees-SEASONAL_ALLOWANCE_CENTS>=MIN_CONTRIBUTION_CENTS)return price;
  }
  return null;
 }
@@ -125,7 +127,7 @@ async function candidateQuote(p:ShopProduct,blueprintId:number){
      productionCostCents:stock.cost!,basicUSShippingCents:shipping.amount,
      shippingMethod:shipping.method,proposedRetailCents:proposed,
      estimatedProcessingFeeCents:fee,
-     modeledContributionCents:proposed-stock.cost!-shipping.amount-fee,
+     modeledContributionCents:proposed-stock.cost!-shipping.amount-fee-SEASONAL_ALLOWANCE_CENTS,
      checkoutApproved:false});
  }
  rows.sort((a,b)=>a.proposedRetailCents-b.proposedRetailCents||a.variantId-b.variantId);
@@ -177,10 +179,11 @@ export async function GET(request:Request){
    readOnly:true,offset,processed:items.length,total:PRODUCT_EXPANSION_PREVIEWS.length,
    nextOffset:offset+items.length<PRODUCT_EXPANSION_PREVIEWS.length?
      offset+items.length:null,
-   results,marginTargetCents:500,
+   results,marginTargetCents:MIN_CONTRIBUTION_CENTS,
+   seasonalAllowanceCents:SEASONAL_ALLOWANCE_CENTS,
    priceIncludesBasicUSShipping:true,
-   pricingMethod:"Lowest .99 price with at least $5 modeled contribution after actual supplier cost, basic US shipping and illustrative payment fees.",
-   assumptions:"Excludes applicable taxes, refunds, optional faster delivery, surcharges and overhead. A US provider return address is not proof of factory origin.",
+   pricingMethod:"Lowest .99 price with at least $8 modeled contribution after exact supplier cost, included basic US shipping, processing fees and $1 seasonal allowance.",
+   assumptions:"Excludes applicable taxes, refunds, optional faster delivery and overhead beyond the $1 seasonal allowance. A US provider return address is not proof of factory origin.",
    missingBeforeSale:"Owner retail approval, actual US manufacturing confirmation, artwork/size previews, exact SKU checkout and manual fulfillment registration.",
    note:"Read-only supplier cost research: NO products created, changed, published or purchased, no Stripe sessions and no manufacturing."
  },{headers});

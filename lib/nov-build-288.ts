@@ -37,7 +37,9 @@ function eligibleName(title:string):boolean{
   return title.length>=5&&title.length<=120&&
     !/cigarette|vape|tobacco|cannabis|marijuana|thc|cbd|alcoholic beverage|liquor|beer bottle|wine bottle|firearm|gun|knife|weapon|pepper spray|adult toy|sex toy|lingerie|underwear|panties|thong|swimsuit|bikini|embroider|embroidery|gift card|digital download/i.test(title);
 }
-export function buildNovExpansion288(blueprints:PrintifyBlueprint[]){
+export function buildNovExpansionCandidates(blueprints:PrintifyBlueprint[],target:number=NOV_EXPANSION_TARGET){
+  if(!Number.isSafeInteger(target)||target<NOV_EXPANSION_TARGET||target>1500)
+    throw new Error("Invalid private NOVÉA candidate target.");
   const existingIDs=new Set<number>(NOV_EXISTING_BLUEPRINT_IDS);
   const usedIds=new Set<number>();
   const usedNames=new Set<string>(NOV_EXISTING_STYLE_TITLES.map(normalized));
@@ -79,7 +81,7 @@ export function buildNovExpansion288(blueprints:PrintifyBlueprint[]){
     "Clothing","Other Gifts"
   ];
   let progressed=true;
-  while(selected.length<NOV_EXPANSION_TARGET&&progressed){
+  while(selected.length<target&&progressed){
     progressed=false;
     for(const category of categoryOrder){
       const pool=groups.get(category)||[];
@@ -87,12 +89,27 @@ export function buildNovExpansion288(blueprints:PrintifyBlueprint[]){
         const next=pool.shift()!;
         if(add(next,"printify-current-catalog")){progressed=true;break;}
       }
-      if(selected.length>=NOV_EXPANSION_TARGET)break;
+      if(selected.length>=target)break;
     }
   }
-  return {target:NOV_EXPANSION_TARGET,totalPrintifyBlueprints:blueprints.length,
+  return {target,totalPrintifyBlueprints:blueprints.length,
     researchCandidates:selected.length,
-    missingCandidates:Math.max(0,NOV_EXPANSION_TARGET-selected.length),
+    missingCandidates:Math.max(0,target-selected.length),
     source:"Current Printify catalog; supplier and price not verified" as const,
     items:selected};
+}
+
+/** Original 288 are stable. Reserve candidates start AFTER those 288,
+ * so held items can be replaced without reusing the same blueprint or name.
+ * The reserves are NOT approved products or customer listings.
+ */
+export function buildNovExpansion288(blueprints:PrintifyBlueprint[]){
+  return buildNovExpansionCandidates(blueprints,NOV_EXPANSION_TARGET);
+}
+export function buildNovReplacementReserves(blueprints:PrintifyBlueprint[]){
+  const extended=buildNovExpansionCandidates(blueprints,1200);
+  return {items:extended.items.slice(NOV_EXPANSION_TARGET),
+    reserveCount:Math.max(0,extended.items.length-NOV_EXPANSION_TARGET),
+    originalCount:Math.min(extended.items.length,NOV_EXPANSION_TARGET),
+    catalogTotal:extended.totalPrintifyBlueprints};
 }

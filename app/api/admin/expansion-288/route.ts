@@ -2,7 +2,7 @@ import "server-only";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {getPrintifyConfig} from "../../../../lib/printify";
-import {buildNovExpansion288} from "../../../../lib/nov-build-288";
+import {buildNovExpansion288,buildNovReplacementReserves} from "../../../../lib/nov-build-288";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export const maxDuration=60;
@@ -45,6 +45,14 @@ export async function GET(request:Request){
     }>}>("/catalog/blueprints.json");
     const data=Array.isArray(found)?found:found.data;
     if(!Array.isArray(data))return json({error:"Printify catalog changed format."},502);
+    // A separate, owner-only reserve pool provides genuinely NEW candidate
+    // blueprints outside the original 288. No supplier approval is implied.
+    if(new URL(request.url).searchParams.get("reserves")==="1"){
+      const reserves=buildNovReplacementReserves(data);
+      return json({...reserves,readOnly:true,customerProductsPublished:0,
+        supplierAndCostStatus:"NOT_VERIFIED",
+        note:"Reserve candidates only. Audit each U.S. provider before replacing held candidates; no checkout or manufacturing."});
+    }
     const batch=buildNovExpansion288(data);
     return json({...batch,customerProductsPublished:0,
       supplierAndCostStatus:"NOT_VERIFIED",
