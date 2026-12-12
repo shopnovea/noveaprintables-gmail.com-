@@ -283,7 +283,7 @@ export async function GET(request:Request){
     const seek=Number(params.get("seek"));
     const cursor=params.has("seek")&&Number.isSafeInteger(seek)&&seek>=0&&
       seek<=idx.records.length?seek:params.get("restart")==="yes"?0:saved.cursor;
-    const limit=Math.min(50,Math.max(1,Number(new URL(request.url).searchParams.get("limit"))||30));
+    const limit=Math.min(100,Math.max(1,Number(new URL(request.url).searchParams.get("limit"))||100));
     const subset=idx.records.slice(cursor,cursor+limit);
     let offset=0,ready:Array<{item:PublicItem;review:Review}>=[];
     let notQualified=0,readErrors=0;
