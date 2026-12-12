@@ -7,7 +7,7 @@ export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export const maxDuration=60;
 const headers={"Cache-Control":"private, no-store"};
-const MIN_CONTRIBUTION_CENTS=800;
+const MIN_CONTRIBUTION_CENTS=500;
 const SEASONAL_ALLOWANCE_CENTS=100;
 
 type ShopVariant={id:number;cost?:number;is_enabled?:boolean;is_available?:boolean};
