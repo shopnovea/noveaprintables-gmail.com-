@@ -91,5 +91,10 @@ export const NOV_PUBLIC_PRICE_BENCHMARKS:ReadonlyArray<NoveaPublicBenchmark>=[
   {blueprintId:5336,title:"Leather Placemat",startingProductionCents:911,startingUSShippingCents:619,supplierPage:"https://printify.com/app/products/5336/generic-brand/leather-placemat"},
   {blueprintId:5392,title:"Access Cap",startingProductionCents:2295,startingUSShippingCents:469,supplierPage:"https://printify.com/app/products/5392/as-colour/access-cap"},
   {blueprintId:76,title:"Journal - Blank",startingProductionCents:1476,startingUSShippingCents:549,supplierPage:"https://printify.com/app/products/76/generic-brand/journal-blank"},
-  {blueprintId:1502,title:"Framed Poster, Multi-Color",startingProductionCents:2788,startingUSShippingCents:999,supplierPage:"https://printify.com/app/products/1502/generic-brand/framed-poster-multi-color/"}
+  {blueprintId:1502,title:"Framed Poster, Multi-Color",startingProductionCents:2788,startingUSShippingCents:999,supplierPage:"https://printify.com/app/products/1502/generic-brand/framed-poster-multi-color/"},
+  {blueprintId:10601,title:"Faux Leather Journal (Engraving)",startingProductionCents:2571,startingUSShippingCents:619,supplierPage:"https://printify.com/app/products/10601/generic-brand/faux-leather-journal-engraving"},
+  {blueprintId:10657,title:"AirTag Cover Keychain",startingProductionCents:1313,startingUSShippingCents:439,supplierPage:"https://printify.com/app/products/10657/generic-brand/airtag-cover-keychain"},
+  {blueprintId:957,title:"Car Floor Mats, 1pc",startingProductionCents:1315,startingUSShippingCents:1579,supplierPage:"https://printify.com/app/products/957/generic-brand/car-floor-mats-1pc"},
+  {blueprintId:11384,title:"Large Faux Leather Journal (Engraving) - synthetic, no animal-derived materials",startingProductionCents:3287,startingUSShippingCents:829,supplierPage:"https://printify.com/app/products/11384/generic-brand/large-faux-leather-journal-engraving-synthetic-no-animal-derived-materials"},
+  {blueprintId:12677,title:"8oz Flask",startingProductionCents:2787,startingUSShippingCents:799,supplierPage:"https://printify.com/app/products/12677/generic-brand/8oz-flask"}
 ];
