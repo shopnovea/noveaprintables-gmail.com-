@@ -22,7 +22,6 @@ import {parseBabyKidsSizeColor,compareBabyKidsSizes} from "../../../lib/baby-kid
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
 import {customerProductName} from "../../../lib/customer-product-name";
-import {displayPrices as savedVariantPrices} from "../../../lib/catalog-display-prices";
 import RealOrnamentPhoto,{hasRealOrnamentPhoto} from "./RealOrnamentPhoto";
 
 
@@ -1568,29 +1567,16 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  const [canOrder,setCanOrder]=useState(false);
  const [priceLoading,setPriceLoading]=useState(true);
  const [confirmedPrice,setConfirmedPrice]=useState<{id:number;price:number;checkoutVerified:boolean}|null>(null);
- const [approvedItemPrice,setApprovedItemPrice]=useState<{id:number;price:number}|null>(null);
- // A supplier-verified total includes U.S. shipping. For older approved
- // SKUs with a separate item price, show that amount explicitly as item-only
- // while the shipping-included final total is verified; never advertise it as
- // the final delivered price.
+ // Show ONLY an exact variant's complete U.S. shipping-included amount.
+ // Never flash an item-only price before a supplier quote is received.
  const displayedPrice=live?1499:
    confirmedPrice?.id===Number(selectedVariantId)?confirmedPrice.price:null;
- const savedRetailCents=isShirt&&selectedApprovedOption&&selectedVariantId?
-   savedVariantPrices[String(selectedVariantId)]:undefined;
- const displayedItemPrice=approvedItemPrice?.id===Number(selectedVariantId)?
-   approvedItemPrice.price:Number.isSafeInteger(savedRetailCents)&&
-   (savedRetailCents??0)>0?savedRetailCents!:null;
  useEffect(()=>{
    let active=true;
    setCanOrder(false);
    setConfirmedPrice(null);
-   setApprovedItemPrice(null);
    setPriceLoading(!live&&!!selectedVariantId);
    if(live||!selectedVariantId)return ()=>{active=false;};
-   const selectedId=Number(selectedVariantId);
-   void approvedItemPriceForVariant(selectedId).then(cents=>{
-     if(active&&cents!==null)setApprovedItemPrice({id:selectedId,price:cents});
-   });
    const previousPrice=verifiedCatalogPrices.get(Number(selectedVariantId));
    if(previousPrice){
      setCanOrder(true);
@@ -1599,8 +1585,9 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
      return()=>{active=false};
    }
    async function verifyDisplayedPrice(){
+     const id=Number(selectedVariantId);
      try {
-       const id=Number(selectedVariantId);
+       // A live checkout-qualified supplier quote takes priority.
        const availability=await checkLiveProductAvailability(id);
        if(!active)return;
        if(availability?.available===true&&availability.variantId===id&&
@@ -1611,35 +1598,37 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
          setConfirmedPrice({id,price:availability.itemPriceCents,checkoutVerified:true});
          return;
        }
-       // Preserve the size, shape or color the customer intentionally chose.
-       // Unverified variants remain browsable, but cannot start checkout.
-       if(largeApparelSize)return; // No unapproved retail quote for larger sizes.
-       // Display the owner's approved amount even if live checkout is held.
-       // This NEVER sets canOrder; payment remains independently gated.
-       const approvedRetail=await approvedRetailPriceForVariant(id);
+       // Larger sizes without an approved final price remain designable,
+       // but their base garment price must never be misrepresented as final.
+       if(largeApparelSize)return;
+       // This lookup contains ONLY owner-approved delivered prices.
+       const approvedTotal=await approvedRetailPriceForVariant(id);
        if(!active)return;
-       if(approvedRetail!==null)
-         setConfirmedPrice({id,price:approvedRetail,checkoutVerified:false});
-       // Checkout is not verified for this SKU. A fresh supplier shipping
-       // preview may still provide a truthful browsing amount.
-       const quoteResponse=await fetch(
-         "/api/keepsake-shipping-preview?variantId="+encodeURIComponent(selectedVariantId!)+
-         "&productName="+encodeURIComponent(p.title),{cache:"no-store"}
-       );
-       const quote=quoteResponse.ok?await quoteResponse.json():null;
+       // Some older styles require a fresh U.S. shipping quote to calculate
+       // the complete price. Do not display a partial amount in the meantime.
+       let quotedTotal:number|null=null;
+       try{
+         const quoteResponse=await fetch(
+           "/api/keepsake-shipping-preview?variantId="+encodeURIComponent(String(id))+
+           "&productName="+encodeURIComponent(p.title),{cache:"no-store"}
+         );
+         const quote=quoteResponse.ok?await quoteResponse.json():null;
+         if(quote?.estimateOnly===true&&quote.variantId===id&&
+            quote.productName===p.title&&quote.includedBasicUSShipping===true&&
+            quote.estimatedShippingCents===0&&
+            quote.estimatedTotalCents===quote.itemPriceCents&&
+            Number.isSafeInteger(quote.itemPriceCents)&&quote.itemPriceCents>0)
+           quotedTotal=quote.itemPriceCents;
+       }catch{/* The saved delivered total may still be available. */}
        if(!active)return;
-       if(quote?.estimateOnly===true&&quote.variantId===id&&
-          quote.productName===p.title&&quote.includedBasicUSShipping===true&&
-          quote.estimatedShippingCents===0&&
-          quote.estimatedTotalCents===quote.itemPriceCents&&
-          Number.isSafeInteger(quote.itemPriceCents)&&quote.itemPriceCents>0){
-         setConfirmedPrice({id,price:quote.itemPriceCents,checkoutVerified:false});
-       }
+       const finalTotal=quotedTotal??approvedTotal;
+       if(finalTotal!==null)
+         setConfirmedPrice({id,price:finalTotal,checkoutVerified:false});
      }catch{
-       // A network or Printify error cannot erase an owner-approved price.
-       const approvedRetail=await approvedRetailPriceForVariant(Number(selectedVariantId));
-       if(active&&approvedRetail!==null)
-         setConfirmedPrice({id:Number(selectedVariantId),price:approvedRetail,checkoutVerified:false});
+       // The fallback is an approved U.S. shipping-included total ONLY.
+       const savedTotal=await approvedRetailPriceForVariant(id);
+       if(active&&savedTotal!==null)
+         setConfirmedPrice({id,price:savedTotal,checkoutVerified:false});
      }finally{
        if(active)setPriceLoading(false);
      }
@@ -1740,16 +1729,11 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  <p aria-live="polite" role="status" style={{fontSize:20,fontWeight:700,margin:0}}>
    {!selectedApprovedOption?"Price pending verification":
      displayedPrice!==null?priceLabel(displayedPrice):
-     displayedItemPrice!==null?"From "+priceLabel(displayedItemPrice):
      priceLoading?"Checking current delivered price…":
        largeApparelSize?"Price verification pending":"Price temporarily unavailable"}
    {isWooden&&<span style={{fontSize:13,fontWeight:600,marginLeft:8}}>for ONE ornament</span>}
  </p>
  {displayedPrice!==null&&<p style={{fontSize:12,margin:"4px 0 0",fontWeight:650,color:"#652C46"}}>Finished personalized product · No design fee</p>}
- {displayedPrice===null&&displayedItemPrice!==null&&
-  <p style={{fontSize:12,margin:"4px 0 0",color:"#604F55"}}>
-    Final U.S. shipping-included price and availability are confirmed before payment.
-  </p>}
  {displayedPrice!==null&&<p className="novea-free-shipping-text" style={{fontSize:13,margin:"5px 0 0",fontWeight:700,lineHeight:1.45}}>
    FREE U.S. SHIPPING
  </p>}
@@ -2720,25 +2704,20 @@ export default function KeepsakeProducts() {
      <span><b>3</b><span>Review your design · Order only if you choose</span></span>
    </div>
    <label className="novea-shop-categories" htmlFor="novea-category-select">
-     <span className="novea-category-label">Shop by category {category==="Candles"&&<span className="novea-new-tag" aria-label="New category">NEW</span>}</span>
+     <span className="novea-category-label">Shop by category</span>
      <select id="novea-category-select" value={category}
        onChange={event=>navigate(event.target.value,1)}>
        <option value="All">All catalog styles ({totalCatalogStyles})</option>
        {organizedCategories.map(c=>{
          const orderable=catalogDisplayProducts.filter(p=>storefrontCategory(p)===c).length;
-         return <option value={c} key={c}>{c}{c==="Candles"?" · NEW":""} ({orderable})</option>;
+         return <option value={c} key={c}>{c} ({orderable})</option>;
        })}
      </select>
    </label>
-   {category!=="Candles"&&<button type="button" className="novea-candle-new-shortcut"
-     onClick={()=>navigate("Candles",1)} aria-label="Browse new candle category">
-     <span className="novea-new-tag" aria-hidden="true">NEW</span>
-     <span>Candles</span>
-   </button>}
    <section id="product-results" className="novea-category" aria-label={category==="All"?"All personalized products":category}>
      <div className="novea-section-title">
        <div>
-         <h2>{category==="All"?"Personalized products":category}{category==="Candles"&&<> <span className="novea-new-tag" aria-label="New category">NEW</span></>}</h2>
+         <h2>{category==="All"?"Personalized products":category}</h2>
          <p role="status" aria-live="polite">
            {priceResultsReady
              ?`Showing ${firstShown}–${lastShown} of ${filteredProducts.length} catalog products · Page ${currentPage} of ${totalPages}`
@@ -2869,11 +2848,6 @@ export default function KeepsakeProducts() {
       .novea-shop-categories{display:block;width:min(100%,390px);margin:0 auto 25px;font-size:15px;font-weight:700;color:#652c46}
       .novea-shop-categories select{display:block;width:100%;font-size:16px;min-height:48px;padding:11px 12px;margin-top:7px;background:white;color:#393531;border:1px solid #bda8b0;border-radius:10px}
       .novea-category-label{display:flex;align-items:center;gap:8px}
-      .novea-new-tag{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;border-radius:999px;background:#eadce5;border:1px solid #c8a0b5;color:#652c46;padding:3px 9px;letter-spacing:.075em;font-family:Arial,sans-serif;font-size:11px;font-weight:850;line-height:1.4;animation:novea-new-blink 1.8s ease-in-out infinite}
-      @keyframes novea-new-blink{0%,100%{opacity:1}48%{opacity:.22}52%{opacity:.22}}
-      @media(prefers-reduced-motion:reduce){.novea-new-tag{animation:none}}
-      .novea-candle-new-shortcut{display:flex;align-items:center;justify-content:center;gap:9px;margin:-15px auto 22px;padding:9px 14px;border:1px solid #d2b8c6;border-radius:999px;background:#fff8fb;color:#652c46;font-size:14px;font-weight:750;cursor:pointer}
-      .novea-candle-new-shortcut:hover,.novea-candle-new-shortcut:focus-visible{border-color:#9f6688;background:#f8edf4}
       .novea-budget{scroll-margin-top:18px;background:#fcf5eb;border:1px solid #e8dac6;border-radius:15px;padding:20px 22px;margin:0 0 38px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
       .novea-budget h2,.novea-section-title h2{font:normal clamp(24px,3vw,33px) Georgia,serif;color:#652c46;margin:0 0 8px}
       .novea-budget p:last-child{margin:0;font-size:14px;color:#604f55;line-height:1.55}
