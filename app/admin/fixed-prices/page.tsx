@@ -3,6 +3,7 @@ import {useEffect,useMemo,useState} from "react";
 import Link from "next/link";
 import {supabase} from "../../../lib/supabase";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
+import {NOV_FIVE_DOLLAR_PRICE_QUOTES} from "../../../lib/nov-archived-288-prices";
 
 type Sample={variantId:number;option:string;manufacturingCostCents:number;
   basicUSShippingCents:number;proposedRetailCents:number;
@@ -37,9 +38,10 @@ function fixedProposal(cost:number,shipping:number){
   return null;
 }
 type NewRow={blueprintId:number;title:string;category:string;
-  status:"Cost verified"|"Exact cost needed";variantCount:number;
+  status:"Cost-based proposal"|"Exact cost needed";variantCount:number;
   fixedFromCents:number|null;contributionCents:number|null;
   sampleCostCents:number|null;sampleShippingCents:number|null};
+const historicQuoteById=new Map(NOV_FIVE_DOLLAR_PRICE_QUOTES.map(q=>[q.blueprintId,q]));
 function privateRows():NewRow[]{
   let saved:Record<string,PrivatePrice>={};
   try{
@@ -51,6 +53,10 @@ function privateRows():NewRow[]{
   }catch{/* No local private price reports in this browser. */}
   return NOV_PUBLIC_288_STYLES.map(p=>{
     const report=saved[String(p.blueprintId)];
+    // Saved exact-cost quotes take precedence. If the browser lost its local
+    // records, the dated supplier-audit summary still supplies a conservative
+    // $5-target preliminary quote. It never authorizes customer checkout.
+    const historic=historicQuoteById.get(p.blueprintId);
     const quotes=(report?.samples??[]).flatMap(s=>{
       if(!validCents(s?.manufacturingCostCents,1)||
          !validCents(s?.basicUSShippingCents))return [];
@@ -61,9 +67,9 @@ function privateRows():NewRow[]{
     quotes.sort((a,b)=>a.retail-b.retail);
     return {
       blueprintId:p.blueprintId,title:p.title,category:p.category,
-      status:quotes.length?"Cost verified" as const:"Exact cost needed" as const,
-      variantCount:quotes.length,
-      fixedFromCents:quotes[0]?.retail??null,
+      status:quotes.length||historic?"Cost-based proposal" as const:"Exact cost needed" as const,
+      variantCount:quotes.length||historic?.quotedSkuCount||0,
+      fixedFromCents:quotes[0]?.retail??historic?.retailCents??null,
       contributionCents:quotes[0]?.contribution??null,
       sampleCostCents:quotes[0]?.cost??null,
       sampleShippingCents:quotes[0]?.shipping??null
@@ -180,7 +186,7 @@ export default function FixedPriceReviewPage(){
     </section>}
     {filteredNew.length>0&&<section>
       <h2>288 newer products — fixed-price proposals</h2>
-      <p>All styles remain visible in the shop. We will only assign a selling price once the exact matching supplier manufacturing cost and basic U.S. shipping are available.</p>
+      <p>All styles remain visible in the shop. Previous exact-cost supplier quotes have been lowered from the $8 target to the $5 contribution target. These are preliminary amounts for specific supplier options, not approval for all sizes or for checkout.</p>
       <div className="novea-fixed-table-wrap"><table><thead><tr><th>Product</th><th>Supplier category</th><th>Status</th><th>Fixed price from</th><th>Variants priced</th></tr></thead>
       <tbody>{filteredNew.map(p=><tr key={p.blueprintId}><td>{p.title}</td><td>{p.category}</td><td>{p.status}</td><td>{p.fixedFromCents===null?"—":dollars(p.fixedFromCents)}</td><td>{p.variantCount||"—"}</td></tr>)}</tbody>
       </table></div>
