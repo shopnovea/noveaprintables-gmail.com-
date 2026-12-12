@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import { supplierPhotoForOption } from "./supplierPhoto";
@@ -2534,7 +2534,6 @@ export default function KeepsakeProducts() {
  const [priceRetry,setPriceRetry]=useState(0);
  const [viewingProduct,setViewingProduct]=useState<Product|null>(null);
  const [fromStudio,setFromStudio]=useState(false);
- const [unavailableTitles,setUnavailableTitles]=useState<string[]>([]);
  const extraStyles=NOV_PUBLIC_288_STYLES;
  const [showBackToTop,setShowBackToTop]=useState(false);
  useEffect(()=>{
@@ -2551,14 +2550,6 @@ export default function KeepsakeProducts() {
    document.body.style.overflow="hidden";
    return ()=>{document.removeEventListener("keydown",closeOnEscape);document.body.style.overflow=previousOverflow;};
  },[viewingProduct]);
- const hideUnavailable=useCallback((title:string)=>{
-   setUnavailableTitles(old=>old.includes(title)?old:[...old,title]);
- },[]);
- const handleVerifiedPrice=useCallback((id:number,cents:number)=>{
-   verifiedCatalogPrices.set(id,cents);
-   setRetailPrices(previous=>previous[String(id)]===cents
-     ?previous:{...previous,[String(id)]:cents});
- },[]);
  const needRetailPrices=sortOrder==="price-low"||sortOrder==="price-high"||priceFilter!=="all";
  // Price sorting is not displayed until the full across-page price index
  // has loaded. Otherwise a $11.99 product can appear after $18.99.
