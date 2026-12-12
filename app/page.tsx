@@ -118,6 +118,7 @@ export default function Home() {
             {href:"/calendars",label:"CALENDAR",tone:"peach"},
             {href:"/coloring-pages",label:"COLORING PAGES",tone:"blue"},
             {href:"/creative-studio",label:"CREATIVE STUDIO",tone:"mauve"},
+            {href:"/creative-studio/products",label:"SHOP GIFTS",tone:"peach"},
             {href:"/pricing",label:"PRICING",tone:"linen"},
             {href:"#about",label:"ABOUT",tone:"sage"},
             {href:"/free-printables",label:"FREE PRINTABLES",tone:"blue"},
@@ -700,7 +701,7 @@ export default function Home() {
         .header .logo-subtitle { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 10px; font-size: clamp(.75rem, 2vw, 1rem); letter-spacing: .25em; }
         .header .logo-subtitle::before, .header .logo-subtitle::after { content: ''; height: 1px; width: clamp(20px, 7vw, 85px); background: #652C46; }
         .brand-tagline { font-family: Georgia, serif; font-style: italic; color: #652C46; text-align: center; margin: 0 0 8px; font-size: 1.1rem; }
-        .header nav { justify-content: center; gap: 10px; width: 100%; order: 3; }
+        .header nav { justify-content: center; gap: 8px; width: 100%; order: 3; }
         .header nav a { background: #EADBC8; color: #652C46; border-radius: 30px; padding: 10px 18px; text-align: center; min-height: 44px; font-size: .875rem; }
         .header nav a:hover { background: #DECBB3; }
         main#home:has(#about:target) .header nav a[href="#about"] { background: #652C46; color: #FFF7ED; }
@@ -954,7 +955,7 @@ export default function Home() {
           align-items: center;
           justify-content: center;
           min-height: 44px;
-          padding: 10px 16px;
+          padding: 10px 12px;
           border: 1px solid #C7ADB9;
           border-radius: 30px;
           background: #FFFDFB;
