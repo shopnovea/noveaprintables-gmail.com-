@@ -1,6 +1,8 @@
 import "server-only";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
+import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
+import {NOV_OWNER_AUDIT_STYLE_QUOTES} from "../../../lib/nov-owner-audit-price-summaries";
 
 /** Production storefront's public, cost-free projection of NOVÉA's
  * owner-quoted replacement styles. Never returns manufacturing cost,
@@ -11,17 +13,38 @@ export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const headers={"Cache-Control":"public, s-maxage=240, stale-while-revalidate=600"};
 const missingHeaders={"Cache-Control":"private, no-store"};
+const fallbackQuotes=new Map(NOV_OWNER_AUDIT_STYLE_QUOTES.map(q=>[q.blueprintId,q]));
+const fallbackItems:Row[]=NOV_PUBLIC_288_STYLES.map(p=>{
+  const q=fallbackQuotes.get(p.blueprintId);
+  return {
+    blueprintId:p.blueprintId,
+    title:p.title,category:p.category,brand:p.brand,image:p.image,
+    priceFromCents:q?.retailCents??null,
+    quotedOptions:q?.quotedSkuCount??0
+  };
+});
+function fallback(){
+  // The owner has already supplied product-level quoted prices for the
+  // catalog. Publish those even if the optional private per-SKU snapshot
+  // has not synced yet. Never claim those summaries authorize checkout.
+  return NextResponse.json({
+    available:true,source:"fixed-audit-summary",
+    exactSupplierSnapshotAvailable:false,
+    items:fallbackItems,checkoutApproved:false
+  },{headers:missingHeaders});
+}
+
 type Row={blueprintId:number;title:string;category:string;brand:string;
   image:string;priceFromCents:number|null;quotedOptions:number};
 export async function GET(){
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if(!url||!key)return NextResponse.json({available:false,items:[]},{headers:missingHeaders});
+  if(!url||!key)return fallback();
   try{
     const admin=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
     const {data,error}=await admin.storage.from("customer-artwork")
       .download("internal/owner-pricing/expansion-288.json");
-    if(error||!data)return NextResponse.json({available:false,items:[]},{headers:missingHeaders});
+    if(error||!data)return fallback();
     const src=JSON.parse(await data.text()) as {
       kind?:string;checkoutApproved?:boolean;
       items?:Array<{blueprintId:number;title:string;category:string;brand:string;image:string}>;
@@ -30,7 +53,7 @@ export async function GET(){
     if(src.kind!=="NOVEA_OWNER_PRICING_PRELIMINARY_ONLY"||
        src.checkoutApproved!==false||!Array.isArray(src.items)||
        src.items.length!==288||!src.priceReviews){
-      return NextResponse.json({available:false,items:[]},{headers:missingHeaders});
+      return fallback();
     }
     const seen=new Set<number>(),items:Row[]=[];
     for(const p of src.items){
@@ -54,8 +77,8 @@ export async function GET(){
         quotedOptions:options.length
       });
     }
-    return NextResponse.json({available:true,items,checkoutApproved:false},{headers});
+    return NextResponse.json({available:true,source:"exact-supplier",exactSupplierSnapshotAvailable:true,items,checkoutApproved:false},{headers});
   }catch{
-    return NextResponse.json({available:false,items:[]},{headers:missingHeaders});
+    return fallback();
   }
 }
