@@ -2489,6 +2489,88 @@ function candidateSaleOptions(product:Product):number[]{
   ).slice(0,5);
 }
 /** A browsable card never exposes a purchase link before approval. */
+
+type SupplierPublicDetails={
+  blueprintId:number;title:string;description:string|null;
+  brand?:string;model?:string|null;
+  features?:Array<{title:string;details:string}>;
+  care?:string[];images?:string[];
+};
+/** Product details are fetched on explicit View Product click only.
+ * Never hold up the 400-product shop while contacting Printify.
+ * Unapproved products have NO inferred prices or checkout routes.
+ */
+function BrowseOnlyProductDetails({product}:{product:Product}){
+  const [details,setDetails]=useState<SupplierPublicDetails|null>(null);
+  const [loading,setLoading]=useState(true);
+  const [selectedImage,setSelectedImage]=useState(0);
+  useEffect(()=>{
+    const id=product.blueprintId;
+    const controller=new AbortController();
+    setDetails(null);setSelectedImage(0);setLoading(true);
+    if(!id){setLoading(false);return()=>controller.abort();}
+    void fetch("/api/public-product-details?blueprintId="+id,{
+      cache:"default",signal:controller.signal
+    }).then(async r=>{
+      if(!r.ok)throw Error("Supplier details unavailable.");
+      const record=await r.json() as SupplierPublicDetails;
+      if(record.blueprintId!==id)throw Error("Wrong product details.");
+      if(!controller.signal.aborted)setDetails(record);
+    }).catch(()=>{/* Keep catalog photo; never fabricate specifications. */})
+      .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
+    return()=>controller.abort();
+  },[product.blueprintId]);
+  const gallery=[...new Set([
+    ...(details?.images??[]),...product.images
+  ].filter(src=>typeof src==="string"&&
+    src.startsWith("https://images.printify.com/")))];
+  const chosen=Math.min(selectedImage,Math.max(0,gallery.length-1));
+  return <div className="novea-browse-detail">
+    <div className="novea-browse-detail-gallery">
+      {gallery[chosen]
+        ?<img src={gallery[chosen]} alt={customerProductName(product.title)+" supplier product photo "+(chosen+1)}
+          loading="lazy"/>
+        :<p>Supplier photograph under review.</p>}
+      {gallery.length>1&&<div className="novea-browse-detail-thumbs"
+        aria-label="Additional supplier product photos">
+        {gallery.map((url,i)=><button key={url} type="button"
+          onClick={()=>setSelectedImage(i)} aria-pressed={i===chosen}
+          aria-label={"Show product photo "+(i+1)}>
+          <img src={url} alt="" loading="lazy"/>
+        </button>)}
+      </div>}
+    </div>
+    <div className="novea-browse-detail-copy">
+      <p className="novea-product-category">{storefrontCategory(product)}</p>
+      <h3>{customerProductName(product.title)}</h3>
+      {details?.brand&&details.brand!=="Generic brand"&&
+        <p><strong>Brand:</strong> {details.brand}</p>}
+      {details?.model&&<p><strong>Model:</strong> {details.model}</p>}
+      {loading&&<p role="status">Loading product specifications…</p>}
+      {details?.description&&<section>
+        <h4>Product details</h4>
+        <p style={{whiteSpace:"pre-line"}}>{details.description}</p>
+      </section>}
+      {!!details?.features?.length&&<section>
+        <h4>Features</h4>
+        <ul>{details.features.map((feature,i)=><li key={i}>
+          <strong>{feature.title}</strong>{feature.details?": "+feature.details:""}
+        </li>)}</ul>
+      </section>}
+      {!!details?.care?.length&&<section>
+        <h4>Care</h4>
+        <ul>{details.care.map((line,i)=><li key={i}>{line}</li>)}</ul>
+      </section>}
+      {!loading&&!details?.description&&!details?.features?.length&&
+        <p>Detailed supplier specifications are not available for this style.</p>}
+      <p className="novea-browse-pending">
+        The fixed shipping-included retail price is being finalized.
+        NOVÉA will enable customization and checkout only after the exact
+        U.S. supplier option, manufacturing cost and finished price are approved.
+      </p>
+    </div>
+  </div>;
+}
 function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void}){
  return <article className="novea-browse-card">
    <button className="novea-browse-photo" type="button" onClick={onView}
@@ -2825,12 +2907,7 @@ export default function KeepsakeProducts() {
              :<p>Check the selected option and price shown alongside the actual supplier photo. You can customize for free before deciding whether to order.</p>}
            </div>
            {viewingProduct.browseOnly
-             ?<div className="novea-browse-dialog-photo">
-                {viewingProduct.images[0]&&<img src={viewingProduct.images[0]}
-                   alt={customerProductName(viewingProduct.title)+" — supplier photo"}/>}
-                <p>This product remains available to browse. Ordering is disabled
-                until exact supplier, print options, shipping and retail are verified.</p>
-              </div>
+             ?<BrowseOnlyProductDetails product={viewingProduct}/>
              :viewingProduct.title==="Medium Cotton Canvas Tote"
                ?<ToteSizeGroupCard/>
                :viewingProduct.pendingReview?<NewArrivalProductCard product={viewingProduct}/>
@@ -2925,6 +3002,19 @@ export default function KeepsakeProducts() {
       .novea-product-dialog-description p:last-child{margin-bottom:0}
       .novea-product-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
       .novea-product-grid-item{min-width:0;display:flex;align-self:stretch}
+
+      .novea-browse-detail{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:19px;padding:4px;align-items:start}
+      .novea-browse-detail-gallery>img{display:block;width:100%;height:auto;max-height:540px;object-fit:contain;object-position:center;background:#faf8f7;border-radius:9px}
+      .novea-browse-detail-thumbs{display:flex;gap:7px;overflow-x:auto;padding:9px 0}
+      .novea-browse-detail-thumbs button{border:2px solid transparent;background:#f8f5f6;border-radius:8px;padding:4px;flex:0 0 66px;height:66px;cursor:pointer}
+      .novea-browse-detail-thumbs button[aria-pressed="true"]{border-color:#985f84}
+      .novea-browse-detail-thumbs img{width:100%;height:100%;object-fit:contain}
+      .novea-browse-detail-copy h3{font-family:Georgia,serif;font-size:22px;line-height:1.3;margin:5px 0 12px;color:#453142}
+      .novea-browse-detail-copy h4{font-size:15px;font-weight:700;margin:14px 0 7px;color:#513e4a}
+      .novea-browse-detail-copy p,.novea-browse-detail-copy li{font-size:14px;line-height:1.65;color:#493943}
+      .novea-browse-detail-copy ul{margin:7px 0 12px;padding-left:21px}
+      .novea-browse-pending{border-top:1px solid #dfd1dc;padding-top:13px;margin-top:19px;color:#6a5261!important}
+      @media(max-width:720px){.novea-browse-detail{grid-template-columns:1fr}.novea-browse-detail-gallery>img{max-height:330px}}
       .novea-browse-card{width:100%;display:flex;flex-direction:column;min-width:0;
         border:1px solid #e2d4dc;border-radius:12px;background:#fff;overflow:hidden}
       .novea-browse-photo{display:flex;align-items:center;justify-content:center;
