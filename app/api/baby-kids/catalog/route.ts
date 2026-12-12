@@ -40,7 +40,7 @@ export async function GET(request:Request){
   // supplier-issued and separately revalidated against exact shop cost,
   // print placement, US shipping and margin before it can take payment.
   const output=variants.flatMap(variant=>{
-   if(variant.is_available===false||!Number.isSafeInteger(variant.id))return [];
+   if(!Number.isSafeInteger(variant.id))return [];
    // Black/S is a separately owner-priced replacement and must not
    // appear as an option inside the original $30.99 Atomic Blue listing.
    if(variant.id===87633)return [];
@@ -54,6 +54,7 @@ export async function GET(request:Request){
    const {size,color,valid}=parseBabyKidsSizeColor(label);
    if(!valid)return [];
    return [{variantId:variant.id!,option:label,size,color,
+     inStock:variant.is_available!==false,
      position:area.position!,decorationMethod:area.decoration_method!,
      width:area.width!,height:area.height!}];
   });
@@ -70,7 +71,7 @@ export async function GET(request:Request){
     providerId:chosen.provider,sourceImage:item.sourceImage,
     sizes,colors,variants:output,
     checkoutApproved:false,
-    note:"All current U.S. supplier colors and sizes are shown. Each combination is individually checked against exact manufacturing cost and U.S. shipping before enabling payment."
+    note:"All supplier-listed sizes and colors are shown, including temporarily out-of-stock variants. Out-of-stock options cannot be ordered. Each in-stock combination still requires exact manufacturing cost and U.S. shipping verification before payment."
    },{headers:{"Cache-Control":"public, max-age=0, s-maxage=120"}});
  }catch{
   return NextResponse.json({error:"Supplier print specifications unavailable."},
