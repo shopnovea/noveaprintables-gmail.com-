@@ -123,7 +123,7 @@ function normalize(body:unknown){
  * U.S. shipping, customer art, seller listing and payment/webhook checks.
  */
 async function registerOwnerRelease(
-  admin:ReturnType<typeof createClient>,
+  admin:NonNullable<Awaited<ReturnType<typeof clients>>>,
   data:NonNullable<ReturnType<typeof normalize>>
 ){
   const {data:mouse,error:mouseError}=await admin.from("products")
