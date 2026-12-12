@@ -19,9 +19,11 @@ type ProductVariant={id:number;is_enabled?:boolean;is_available?:boolean;cost?:n
 type ShopProduct={id?:string;title?:string;visible?:boolean;blueprint_id?:number;
   print_provider_id?:number;variants?:ProductVariant[]};
 type ShopPage={data?:ShopProduct[];last_page?:number};
-type MethodResponse={data?:Array<{attributes?:{name?:string}}>}};
-type ShippingResponse={data?:Array<{attributes?:{shippingType?:string;variantId?:number;
-  country?:{code?:string};shippingCost?:{firstItem?:{currency?:string;amount?:number}}}>}>};
+type MethodResponse={data?:{attributes?:{name?:string}}[]};
+type ShippingResponse={data?:{attributes?:{
+  shippingType?:string;variantId?:number;country?:{code?:string};
+  shippingCost?:{firstItem?:{currency?:string;amount?:number}};
+}}[]};
 
 async function owner(request:Request):Promise<boolean>{
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
