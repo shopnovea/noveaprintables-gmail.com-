@@ -22,6 +22,7 @@ import {parseBabyKidsSizeColor,compareBabyKidsSizes} from "../../../lib/baby-kid
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
 import {customerProductName} from "../../../lib/customer-product-name";
+import {displayPrices} from "../../../lib/catalog-display-prices";
 import RealOrnamentPhoto,{hasRealOrnamentPhoto} from "./RealOrnamentPhoto";
 
 
@@ -1515,7 +1516,9 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  const isOvalCeramic=p.title==="Ceramic Ornament, 1-Pack";
   // Show only exactly approved SKU options; do not imply that unpriced
   // supplier-only sizes, colors or finishes can be purchased.
-  const availableOptions=compactOptions(p);
+  const availableOptions=compactOptions(p).filter(value=>
+    p.category!=="T-Shirts"||!variantIds[p.title]||
+    displayPrices[variantIds[p.title][p.options.indexOf(value)]]!==undefined);
   const displayOptions=isOvalCeramic
     ?availableOptions.filter(o=>o.startsWith("Oval / "))
     :availableOptions;
@@ -1527,7 +1530,9 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
      ?preferredOption:displayOptions[0]??initialProductOption(p));
  // Only reset the browsed photo when the customer changes the actual variant.
  const [browsedPhoto,setBrowsedPhoto]=useState<{option:string;index:number}|null>(null);
- const selectedApprovedOption=p.options.includes(option);
+ const selectedApprovedOption=p.options.includes(option)&&
+    (p.category!=="T-Shirts"||!variantIds[p.title]||
+      displayPrices[variantIds[p.title][p.options.indexOf(option)]]!==undefined);
  const matchedPhoto=selectedApprovedOption
    ?photoForSelectedProduct(p.title,option,images,p.options)
    :{url:images[0]??null,index:0,kind:"general" as const};
@@ -1535,7 +1540,8 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  const isShirt=p.category==="T-Shirts";
  // 2XL+ supplier variants are browsable/designable while supplier cost and
  // retail approval is outstanding; checkout must not be presented as ready.
- const largeApparelSize=isShirt&&/^(?:[2-9]XL|XXL|XXXL|XXXXL)$/i.test(option.split(" / ")[0]??"");
+ const largeApparelSize=isShirt&&/^(?:[2-9]XL|XXL|XXXL|XXXXL)$/i.test(option.split(" / ")[0]??"")&&
+    displayPrices[variantIds[p.title]?.[p.options.indexOf(option)]??""]===undefined;
  const isPuzzle=p.category==="Puzzles";
  const thumbnailGallery=images.length>1&&p.title!=="Wooden Ornaments";
  // Wooden ornaments are always pictured one at a time. The supplier's
@@ -1730,7 +1736,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
    {!selectedApprovedOption?"Price pending verification":
      displayedPrice!==null?priceLabel(displayedPrice):
      priceLoading?"Checking current delivered price…":
-       largeApparelSize?"Price verification pending":"Price temporarily unavailable"}
+       largeApparelSize?"Not available to order":"Price temporarily unavailable"}
    {isWooden&&<span style={{fontSize:13,fontWeight:600,marginLeft:8}}>for ONE ornament</span>}
  </p>
  {displayedPrice!==null&&<p style={{fontSize:12,margin:"4px 0 0",fontWeight:650,color:"#652C46"}}>Finished personalized product · No design fee</p>}
