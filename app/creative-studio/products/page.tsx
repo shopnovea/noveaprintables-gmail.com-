@@ -1637,7 +1637,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  },[live,selectedVariantId,p.title,option,largeApparelSize,isPuzzle]);
  return <article className="novea-equal-card" style={{background:"white",border:"1px solid #ded8d1",borderRadius:16,padding:16,minWidth:0,display:"flex",flexDirection:"column",gap:9,fontSize:15}}>
  <div style={{
-   height:225,width:"100%",maxWidth:p.title==="Porcelain Square Magnet"?225:undefined,
+   height:190,width:"100%",maxWidth:p.title==="Porcelain Square Magnet"?190:undefined,
    aspectRatio:p.title==="Porcelain Square Magnet"?"1 / 1":undefined,
    marginLeft:"auto",marginRight:"auto",position:"relative",isolation:"isolate",
    background:"#f5f2ee",borderRadius:10,overflow:"hidden",
@@ -2457,7 +2457,7 @@ function VerifiedCatalogCard({product,onUnavailable,onVerifiedPrice,children}:{
  },[product.title,onUnavailable,onVerifiedPrice,separateCheckout]);
  // Never make an existing priced product disappear when a supplier is slow or
  // unavailable. The individual card handles checkout eligibility separately.
- return <div data-checkout-status={status} style={{height:"100%",minWidth:0}}>{children}</div>;
+ return <div className="novea-product-grid-item" data-checkout-status={status}>{children}</div>;
 }
 export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
@@ -2762,7 +2762,7 @@ export default function KeepsakeProducts() {
        {category!=="All"&&priceFilter==="all"
          ?"No approved products are listed in this category. Explore another category."
          :"No currently listed products match these filters. Try another price range or clear filters."}
-     </p>
+     </p>}
      <div className="novea-product-grid">
        {pageProducts.map(p=><VerifiedCatalogCard key={p.title} product={p}
          onUnavailable={hideUnavailable} onVerifiedPrice={handleVerifiedPrice}>
@@ -2891,12 +2891,11 @@ export default function KeepsakeProducts() {
       .novea-product-dialog-description h3{margin:0 0 8px;color:#652c46}
       .novea-product-dialog-description p{margin:0 0 9px}
       .novea-product-dialog-description p:last-child{margin-bottom:0}
-      .novea-product-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px;align-items:stretch}
-      .novea-product-slot{grid-column:span 2;min-width:0;display:flex;flex-direction:column;gap:7px;align-self:stretch;position:relative}
-      .novea-product-slot>article{width:100%;height:auto!important;min-height:615px;max-height:none;flex:1 1 auto!important}
-      .novea-product-slot:last-child:nth-child(3n + 1){grid-column:3 / span 2}
-      .novea-product-slot:nth-last-child(2):nth-child(3n + 1){grid-column:2 / span 2}
-      .novea-product-slot:last-child:nth-child(3n + 2){grid-column:4 / span 2}
+      .novea-product-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
+      .novea-product-grid-item{min-width:0;display:flex;align-self:stretch}
+      .novea-product-slot{width:100%;min-width:0;display:flex;flex-direction:column;gap:8px;align-self:stretch;position:relative}
+      .novea-product-slot>article{width:100%;height:auto!important;min-height:0!important;max-height:none;flex:1 1 auto!important}
+      .novea-product-slot>.novea-view-product{margin-top:auto;flex-shrink:0}
       .novea-product-category{color:#80546b;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:0 3px}
       .novea-pagination{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:30px 0 12px}
       .novea-pagination button{border:1px solid #bda8b0;background:white;color:#652c46;border-radius:10px;min-width:44px;min-height:44px;padding:8px 13px;font-size:14px;font-weight:700;cursor:pointer}
@@ -2905,7 +2904,7 @@ export default function KeepsakeProducts() {
       #product-results{scroll-margin-top:18px}
 
       .novea-specialty-card{background:white;border:1px solid #ded8d1;border-radius:16px;padding:16px;width:100%;min-width:0;flex:1;display:flex;flex-direction:column;gap:9px}
-      .novea-specialty-image{height:225px;width:100%;min-height:225px;max-height:225px;flex:0 0 225px;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#f5f2ee;border-radius:10px;box-sizing:border-box}
+      .novea-specialty-image{height:190px;width:100%;min-height:190px;max-height:190px;flex:0 0 190px;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#f5f2ee;border-radius:10px;box-sizing:border-box}
       .novea-specialty-image>img{position:absolute;inset:12px;width:calc(100% - 24px);height:calc(100% - 24px);max-width:calc(100% - 24px);max-height:calc(100% - 24px);min-width:0;min-height:0;object-fit:contain;object-position:center;display:block}
       .novea-specialty-placeholder{font-size:64px}
       .novea-specialty-card h3{font-size:20px;line-height:1.3;color:#652c46;margin:0}
@@ -2962,8 +2961,8 @@ export default function KeepsakeProducts() {
       .novea-photo-thumbnails img{display:block;width:100%;height:100%;object-fit:contain}
       .novea-photo-thumbnails button:focus-visible{outline:3px solid #652c46;outline-offset:2px}
       @media(max-width:580px){.novea-photo-thumbnails button{flex-basis:52px;width:52px;height:52px}}
-      @media(max-width:950px){.novea-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.novea-product-slot{grid-column:auto!important}}
-      @media(max-width:580px){.novea-product-slot>article{height:auto!important;min-height:600px;max-height:none}.novea-product-grid{grid-template-columns:minmax(0,1fr)}.novea-product-slot{grid-column:auto!important}.novea-hero{padding:25px 14px}.novea-instructions{display:grid;grid-template-columns:minmax(0,1fr);justify-items:stretch;gap:5px;max-width:480px;margin-left:auto;margin-right:auto;text-align:center}.novea-instructions>span{width:100%;padding:9px 7px;font-size:14px;line-height:1.45;min-width:0}.novea-instructions b{justify-self:center}.novea-budget{padding:17px}}
+      @media(max-width:950px){.novea-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @media(max-width:580px){.novea-product-grid{grid-template-columns:minmax(0,1fr)}.novea-hero{padding:25px 14px}.novea-instructions{display:grid;grid-template-columns:minmax(0,1fr);justify-items:stretch;gap:5px;max-width:480px;margin-left:auto;margin-right:auto;text-align:center}.novea-instructions>span{width:100%;padding:9px 7px;font-size:14px;line-height:1.45;min-width:0}.novea-instructions b{justify-self:center}.novea-budget{padding:17px}}
    `}</style>
  </main>;
 }
