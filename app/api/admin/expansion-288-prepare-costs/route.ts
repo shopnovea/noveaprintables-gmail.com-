@@ -45,7 +45,7 @@ async function owner(request:Request){
     user.email?.trim().toLowerCase()===email;
 }
 async function read<T>(path:string):Promise<T>{
-  if(!/^\/v1\/(?:catalog\/print_providers\/[0-9]+\.json|catalog\/blueprints\/[0-9]+\/print_providers\/[0-9]+\/variants\.json|shops\/[0-9]+\/products\.json\?page=[0-9]+&limit=50|uploads\.json\?page=[0-9]+&limit=50)$/.test(path)&&
+  if(!/^\/v1\/(?:catalog\/print_providers\/[0-9]+\.json|catalog\/blueprints\/[0-9]+\/print_providers\/[0-9]+\/variants\.json|shops\/[0-9]+\/products\.json\?page=[0-9]+&limit=50|shops\/[0-9]+\/products\/[a-zA-Z0-9]{12,64}\.json|uploads\.json\?page=[0-9]+&limit=50)$/.test(path)&&
      !/^\/v2\/catalog\/blueprints\/[0-9]+\/print_providers\/[0-9]+\/shipping(?:\/(?:economy|standard))?\.json$/.test(path))
     throw Error("Unsupported Printify cost-review read request.");
   const {token}=getPrintifyConfig();
@@ -248,6 +248,19 @@ export async function POST(request:Request){
              selected.some(x=>!product?.variants?.some(v=>v.id===x.id&&v.is_enabled===true)))
             throw Error("Printify returned an unexpected hidden record. Stop and inspect before retry.");
           records.push(product);
+        }
+        // Printify sometimes omits read-only variant.cost on the creation
+        // response. Re-read this private shop record before declaring cost absent.
+        if(!product.variants?.some(v=>nonnegative(v.cost)&&v.cost>0)&&
+           typeof product.id==="string"&&/^[a-zA-Z0-9]{12,64}$/.test(product.id)){
+          try{
+            const fresh=await read<ShopProduct>(
+              "/v1/shops/"+shopId+"/products/"+product.id+".json");
+            if(fresh.id===product.id&&fresh.visible===false&&
+               fresh.blueprint_id===entry.blueprintId&&
+               fresh.print_provider_id===entry.providerId&&
+               Array.isArray(fresh.variants))product=fresh;
+          }catch{/* Keep initial private record and mark cost unavailable. */}
         }
         output.push(result(entry,product,selected,created,providerName));
       }catch(error){
