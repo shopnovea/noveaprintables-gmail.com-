@@ -2258,6 +2258,8 @@ function SpecialtyProductCard({product:p}:{product:Product}){
 // Short, customer-facing browse labels only. Original category remains on
 // every product for print layouts, supplier options, pricing and fulfillment.
 // Categorizing a product never removes it or changes its checkout status.
+// These eleven concise categories organize EVERY listing; changing category
+// placement never changes approved prices, Printify variants or checkout.
 const categorySequence:string[] = [
   "Accessories",
   "Art",
@@ -2265,48 +2267,77 @@ const categorySequence:string[] = [
   "Candles",
   "Clothing",
   "Games",
-  "Gifts",
   "Home",
   "Kids",
   "Pets",
   "Stationery",
   "Tech"
 ];
-const originalToShopCategory:Record<string,string> = {
-  "Accessories": "Accessories",
-  "Keychains": "Accessories",
-  "Stickers": "Accessories",
-  "Magnets": "Accessories",
-  "Baby & Kids": "Kids",
-  "Tote Bags": "Bags",
-  "Candles": "Candles",
-  "Clothing": "Clothing",
-  "T-Shirts": "Clothing",
-  "Drinkware": "Home",
-  "Coasters": "Home",
-  "Home Decor": "Home",
-  "Kitchen & Dining": "Home",
-  "Games & Gifts": "Games",
-  "Puzzles": "Games",
-  "Ornaments": "Gifts",
-  "Other Gifts": "Gifts",
-  "Pet Accessories": "Pets",
-  "Phone Cases & Accessories": "Tech",
-  "Mouse Pads": "Tech",
-  "Journals & Notebooks": "Stationery",
-  "Gift Wrap & Packaging": "Stationery",
-  "Wall Art & Posters": "Art",
-  "Accessories & Keychains": "Accessories",
-  "Bags & Totes": "Bags",
-  "Games & Puzzles": "Games",
-  "Home & Kitchen": "Home",
-  "Ornaments & Gifts": "Gifts",
-  "Phone & Tech": "Tech",
-  "Stationery & Gift Wrap": "Stationery",
-  "Stickers & Magnets": "Accessories"
+// Broad upstream supplier categories (especially "Other Gifts") are not
+// accurate shopper destinations. Route each of NOVÉA's existing 22 supplier
+// "Other Gifts" styles by the actual product, rather than adding a catch-all.
+const giftStyleCategoryByBlueprintId:Record<number,string>={
+  785:"Stationery",  // Greeting cards
+  2048:"Clothing",   // Unisex sweatshort
+  5616:"Accessories",// Cap
+  5121:"Bags",       // Collapsible cooler
+  5117:"Bags",       // Cube cooler
+  5603:"Accessories",// Trucker hat
+  12677:"Home",      // Flask / drinkware
+  5118:"Bags",       // 12-can cooler
+  4805:"Bags",       // 18-can cooler
+  482:"Home",        // Insulated bottle
+  5119:"Bags",       // 24-can cooler
+  5072:"Bags",       // Rucksack
+  3628:"Clothing",   // Fleece vest
+  928:"Art",         // Hanging acrylic print
+  961:"Art",         // Triptych acrylic print
+  1303:"Home",       // Tabletop sign
+  5360:"Home",       // Dome acrylic sign
+  5361:"Home",       // Rectangular table sign
+  5617:"Accessories",// Trucker hat
+  5285:"Accessories",// Visor
+  5063:"Bags",       // Sling bag
+  2957:"Accessories" // Bracelet
+};
+const originalToShopCategory:Record<string,string>={
+  "Accessories":"Accessories",
+  "Keychains":"Accessories",
+  "Stickers":"Accessories",
+  "Magnets":"Accessories",
+  "Baby & Kids":"Kids",
+  "Tote Bags":"Bags",
+  "Candles":"Candles",
+  "Clothing":"Clothing",
+  "T-Shirts":"Clothing",
+  "Drinkware":"Home",
+  "Coasters":"Home",
+  "Home Decor":"Home",
+  "Kitchen & Dining":"Home",
+  "Games & Gifts":"Games",
+  "Puzzles":"Games",
+  "Ornaments":"Home",
+  "Other Gifts":"Accessories",
+  "Gifts":"Home",
+  "Pet Accessories":"Pets",
+  "Phone Cases & Accessories":"Tech",
+  "Mouse Pads":"Tech",
+  "Journals & Notebooks":"Stationery",
+  "Gift Wrap & Packaging":"Stationery",
+  "Wall Art & Posters":"Art",
+  "Accessories & Keychains":"Accessories",
+  "Bags & Totes":"Bags",
+  "Games & Puzzles":"Games",
+  "Home & Kitchen":"Home",
+  "Ornaments & Gifts":"Home",
+  "Phone & Tech":"Tech",
+  "Stationery & Gift Wrap":"Stationery",
+  "Stickers & Magnets":"Accessories"
 };
 const storefrontCategory = (product:Product) =>
-  originalToShopCategory[product.category] ?? "Gifts";
+  product.title==="Plush Poncho"?"Clothing":
+  giftStyleCategoryByBlueprintId[product.blueprintId??0] ??
+  originalToShopCategory[product.category] ?? "Home";
 const pageSizeOptions=[12,24,48,60,72,"all"] as const;
 type PageSize=typeof pageSizeOptions[number];
 type CatalogSort="featured"|"price-low"|"price-high"|"name-asc"|"name-desc";
@@ -2458,6 +2489,88 @@ function candidateSaleOptions(product:Product):number[]{
   ).slice(0,5);
 }
 /** A browsable card never exposes a purchase link before approval. */
+
+type SupplierPublicDetails={
+  blueprintId:number;title:string;description:string|null;
+  brand?:string;model?:string|null;
+  features?:Array<{title:string;details:string}>;
+  care?:string[];images?:string[];
+};
+/** Product details are fetched on explicit View Product click only.
+ * Never hold up the 400-product shop while contacting Printify.
+ * Unapproved products have NO inferred prices or checkout routes.
+ */
+function BrowseOnlyProductDetails({product}:{product:Product}){
+  const [details,setDetails]=useState<SupplierPublicDetails|null>(null);
+  const [loading,setLoading]=useState(true);
+  const [selectedImage,setSelectedImage]=useState(0);
+  useEffect(()=>{
+    const id=product.blueprintId;
+    const controller=new AbortController();
+    setDetails(null);setSelectedImage(0);setLoading(true);
+    if(!id){setLoading(false);return()=>controller.abort();}
+    void fetch("/api/public-product-details?blueprintId="+id,{
+      cache:"default",signal:controller.signal
+    }).then(async r=>{
+      if(!r.ok)throw Error("Supplier details unavailable.");
+      const record=await r.json() as SupplierPublicDetails;
+      if(record.blueprintId!==id)throw Error("Wrong product details.");
+      if(!controller.signal.aborted)setDetails(record);
+    }).catch(()=>{/* Keep catalog photo; never fabricate specifications. */})
+      .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
+    return()=>controller.abort();
+  },[product.blueprintId]);
+  const gallery=[...new Set([
+    ...(details?.images??[]),...product.images
+  ].filter(src=>typeof src==="string"&&
+    src.startsWith("https://images.printify.com/")))];
+  const chosen=Math.min(selectedImage,Math.max(0,gallery.length-1));
+  return <div className="novea-browse-detail">
+    <div className="novea-browse-detail-gallery">
+      {gallery[chosen]
+        ?<img src={gallery[chosen]} alt={customerProductName(product.title)+" supplier product photo "+(chosen+1)}
+          loading="lazy"/>
+        :<p>Supplier photograph under review.</p>}
+      {gallery.length>1&&<div className="novea-browse-detail-thumbs"
+        aria-label="Additional supplier product photos">
+        {gallery.map((url,i)=><button key={url} type="button"
+          onClick={()=>setSelectedImage(i)} aria-pressed={i===chosen}
+          aria-label={"Show product photo "+(i+1)}>
+          <img src={url} alt="" loading="lazy"/>
+        </button>)}
+      </div>}
+    </div>
+    <div className="novea-browse-detail-copy">
+      <p className="novea-product-category">{storefrontCategory(product)}</p>
+      <h3>{customerProductName(product.title)}</h3>
+      {details?.brand&&details.brand!=="Generic brand"&&
+        <p><strong>Brand:</strong> {details.brand}</p>}
+      {details?.model&&<p><strong>Model:</strong> {details.model}</p>}
+      {loading&&<p role="status">Loading product specifications…</p>}
+      {details?.description&&<section>
+        <h4>Product details</h4>
+        <p style={{whiteSpace:"pre-line"}}>{details.description}</p>
+      </section>}
+      {!!details?.features?.length&&<section>
+        <h4>Features</h4>
+        <ul>{details.features.map((feature,i)=><li key={i}>
+          <strong>{feature.title}</strong>{feature.details?": "+feature.details:""}
+        </li>)}</ul>
+      </section>}
+      {!!details?.care?.length&&<section>
+        <h4>Care</h4>
+        <ul>{details.care.map((line,i)=><li key={i}>{line}</li>)}</ul>
+      </section>}
+      {!loading&&!details?.description&&!details?.features?.length&&
+        <p>Detailed supplier specifications are not available for this style.</p>}
+      <p className="novea-browse-pending">
+        The fixed shipping-included retail price is being finalized.
+        NOVÉA will enable customization and checkout only after the exact
+        U.S. supplier option, manufacturing cost and finished price are approved.
+      </p>
+    </div>
+  </div>;
+}
 function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void}){
  return <article className="novea-browse-card">
    <button className="novea-browse-photo" type="button" onClick={onView}
@@ -2778,33 +2891,30 @@ export default function KeepsakeProducts() {
        </VerifiedCatalogCard>)}
      </div>
      {viewingProduct&&<div className="novea-product-dialog-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setViewingProduct(null);}}>
-       <section className="novea-product-dialog" role="dialog" aria-modal="true"
+       <section className={"novea-product-dialog"+(viewingProduct.browseOnly?" novea-expanded-dialog":"")} role="dialog" aria-modal="true"
          aria-label={"View product: "+customerProductName(viewingProduct.title)}>
          <div className="novea-product-dialog-header">
            <div><strong>{customerProductName(viewingProduct.title)}</strong><p>View genuine supplier photos, read the details and select an option before customizing. No payment is taken here.</p></div>
            <button type="button" autoFocus onClick={()=>setViewingProduct(null)} aria-label="Close product view">✕ Close</button>
          </div>
-         <div className="novea-product-dialog-content">
-           <div className="novea-product-dialog-description">
-             <h3>About this product</h3>
-             <p>{shopperInfo(viewingProduct.title)?.summary??viewingProduct.description}</p>
-             {shopperInfo(viewingProduct.title)?.material&&<p><strong>Material:</strong> {shopperInfo(viewingProduct.title)?.material}</p>}
-             {viewingProduct.browseOnly
-             ?<p>Explore this product using the actual supplier photo. Customization and ordering are enabled only after printing, U.S. shipping and final pricing have been approved.</p>
-             :<p>Check the selected option and price shown alongside the actual supplier photo. You can customize for free before deciding whether to order.</p>}
-           </div>
+         <div className={"novea-product-dialog-content"+(viewingProduct.browseOnly?" novea-expanded-dialog-content":"")}>
            {viewingProduct.browseOnly
-             ?<div className="novea-browse-dialog-photo">
-                {viewingProduct.images[0]&&<img src={viewingProduct.images[0]}
-                   alt={customerProductName(viewingProduct.title)+" — supplier photo"}/>}
-                <p>This product remains available to browse. Ordering is disabled
-                until exact supplier, print options, shipping and retail are verified.</p>
-              </div>
-             :viewingProduct.title==="Medium Cotton Canvas Tote"
-               ?<ToteSizeGroupCard/>
-               :viewingProduct.pendingReview?<NewArrivalProductCard product={viewingProduct}/>
-               :viewingProduct.specialty?<SpecialtyProductCard product={viewingProduct}/>
-               :<ProductCard product={viewingProduct} stylePicker={null}/>}
+             ?<BrowseOnlyProductDetails product={viewingProduct}/>
+             :<>
+               <div className="novea-product-dialog-description">
+                 <h3>About this product</h3>
+                 <p>{shopperInfo(viewingProduct.title)?.summary??viewingProduct.description}</p>
+                 {shopperInfo(viewingProduct.title)?.material&&
+                   <p><strong>Material:</strong> {shopperInfo(viewingProduct.title)?.material}</p>}
+                 <p>Check the selected option and fixed shipping-included price.
+                   You can customize for free before deciding whether to order.</p>
+               </div>
+               {viewingProduct.title==="Medium Cotton Canvas Tote"
+                 ?<ToteSizeGroupCard/>
+                 :viewingProduct.pendingReview?<NewArrivalProductCard product={viewingProduct}/>
+                 :viewingProduct.specialty?<SpecialtyProductCard product={viewingProduct}/>
+                 :<ProductCard product={viewingProduct} stylePicker={null}/>}
+             </>}
          </div>
        </section>
      </div>}
@@ -2888,12 +2998,27 @@ export default function KeepsakeProducts() {
       .novea-product-dialog-header p{font-size:12px;line-height:1.5;margin:4px 0 0}
       .novea-product-dialog-header button{flex-shrink:0;border:1px solid #bda8b0;border-radius:9px;background:#fff;color:#652c46;font-weight:700;padding:10px;min-height:44px;cursor:pointer}
       .novea-product-dialog-content{max-width:550px;margin:auto;padding:16px}
+      .novea-expanded-dialog{width:min(1020px,100%)}
+      .novea-expanded-dialog-content{max-width:100%}
       .novea-product-dialog-description{background:#f9f5ef;padding:15px;border-radius:10px;margin-bottom:15px;line-height:1.55;font-size:14px}
       .novea-product-dialog-description h3{margin:0 0 8px;color:#652c46}
       .novea-product-dialog-description p{margin:0 0 9px}
       .novea-product-dialog-description p:last-child{margin-bottom:0}
       .novea-product-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
       .novea-product-grid-item{min-width:0;display:flex;align-self:stretch}
+
+      .novea-browse-detail{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:19px;padding:4px;align-items:start}
+      .novea-browse-detail-gallery>img{display:block;width:100%;height:auto;max-height:540px;object-fit:contain;object-position:center;background:#faf8f7;border-radius:9px}
+      .novea-browse-detail-thumbs{display:flex;gap:7px;overflow-x:auto;padding:9px 0}
+      .novea-browse-detail-thumbs button{border:2px solid transparent;background:#f8f5f6;border-radius:8px;padding:4px;flex:0 0 66px;height:66px;cursor:pointer}
+      .novea-browse-detail-thumbs button[aria-pressed="true"]{border-color:#985f84}
+      .novea-browse-detail-thumbs img{width:100%;height:100%;object-fit:contain}
+      .novea-browse-detail-copy h3{font-family:Georgia,serif;font-size:22px;line-height:1.3;margin:5px 0 12px;color:#453142}
+      .novea-browse-detail-copy h4{font-size:15px;font-weight:700;margin:14px 0 7px;color:#513e4a}
+      .novea-browse-detail-copy p,.novea-browse-detail-copy li{font-size:14px;line-height:1.65;color:#493943}
+      .novea-browse-detail-copy ul{margin:7px 0 12px;padding-left:21px}
+      .novea-browse-pending{border-top:1px solid #dfd1dc;padding-top:13px;margin-top:19px;color:#6a5261!important}
+      @media(max-width:720px){.novea-browse-detail{grid-template-columns:1fr}.novea-browse-detail-gallery>img{max-height:330px}}
       .novea-browse-card{width:100%;display:flex;flex-direction:column;min-width:0;
         border:1px solid #e2d4dc;border-radius:12px;background:#fff;overflow:hidden}
       .novea-browse-photo{display:flex;align-items:center;justify-content:center;
