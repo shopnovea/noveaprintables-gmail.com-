@@ -25,14 +25,43 @@ export default function OwnerPricingSync(){
       const rawDiscovery=window.localStorage.getItem(DISCOVERY);
       const rawPrices=window.localStorage.getItem(PRICES);
       if(!rawDiscovery||!rawPrices)return;
-      const id=checksum(rawDiscovery+"|"+rawPrices);
-      if(window.localStorage.getItem(SYNCED)===id)return;
       inFlight=true;
       try{
         const parsed=JSON.parse(rawDiscovery);
-        const rows=JSON.parse(rawPrices);
+        const rows=JSON.parse(rawPrices) as Record<string,{
+          samples?:Array<{
+            manufacturingCostCents:number;basicUSShippingCents:number;
+            proposedRetailCents:number;modeledContributionCents:number
+          }>
+        }>;
         if(!Array.isArray(parsed?.items)||parsed.items.length!==288||
            !parsed.audits||!rows||typeof rows!=="object"||Array.isArray(rows))return;
+        // Reapply the owner's fixed $5 contribution target before sync,
+        // even when an older browser snapshot was saved at $8. Preserve
+        // Printify IDs, U.S. shipping methods, and print geometry.
+        const normalized=Object.fromEntries(Object.entries(rows).map(([key,q])=>{
+          const samples=(q?.samples??[]).map(sample=>{
+            const cost=sample.manufacturingCostCents;
+            const ship=sample.basicUSShippingCents;
+            if(!Number.isSafeInteger(cost)||cost<=0||
+               !Number.isSafeInteger(ship)||ship<0)return sample;
+            for(let n=1;n<=500;n++){
+              const price=n*100-1,fee=Math.ceil(price*.029)+30;
+              const contribution=price-cost-ship-fee-100;
+              if(contribution>=500)return{
+                ...sample,proposedRetailCents:price,
+                modeledContributionCents:contribution
+              };
+            }
+            return sample;
+          });
+          return[key,{...q,samples}];
+        }));
+        const updatedPrices=JSON.stringify(normalized);
+        if(updatedPrices!==rawPrices)
+          window.localStorage.setItem(PRICES,updatedPrices);
+        const id=checksum(rawDiscovery+"|"+updatedPrices);
+        if(window.localStorage.getItem(SYNCED)===id)return;
         const {data:{session},error}=await supabase.auth.getSession();
         if(error||!session?.access_token)return;
         const result=await fetch("/api/admin/expansion-price-sync",{
@@ -40,7 +69,7 @@ export default function OwnerPricingSync(){
           headers:{Authorization:"Bearer "+session.access_token,
             "Content-Type":"application/json"},
           body:JSON.stringify({
-            items:parsed.items,audits:parsed.audits,priceReviews:rows
+            items:parsed.items,audits:parsed.audits,priceReviews:normalized
           })
         });
         if(!result.ok)return;
