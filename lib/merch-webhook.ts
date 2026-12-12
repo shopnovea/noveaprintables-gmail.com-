@@ -23,6 +23,7 @@ import {longSleeveReplacementSku,longSleeveReplacementSkus} from "./long-sleeve-
 import {youthCompetitorSku,youthCompetitorSkus} from "./youth-competitor-sale";
 import {budgetGarmentSku,budgetGarmentSkus} from "./budget-garment-sale";
 import {resolveKeepsakeProduct} from "./baby-kids-product";
+import {resolveExpansionSku,expansionStyleMinimumBase} from "./novea-expansion-sale";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function reply(data:object,status=200){return NextResponse.json(data,{status,headers:{"Cache-Control":"no-store"}});}
@@ -40,9 +41,11 @@ export async function recordPaidMerchandise(
  const meta=session.metadata??{};
  const matches=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus(),...longSleeveReplacementSkus(),...youthCompetitorSkus(),...budgetGarmentSkus()].filter(v=>v.variantId===variantId);
  const baby=await resolveBabyKidsVariant(variantId);
+ const releasedExpansion=matches.length===0&&!baby
+   ?await resolveExpansionSku(variantId).catch(()=>null):null;
  const sku=baby?await verifyBabyKidsSupplierSku(variantId).catch(()=>null):
    matches.length===1?(longSleeveReplacementSku(variantId)??youthCompetitorSku(variantId)??budgetGarmentSku(variantId)??phoneCaseSku(variantId)??finalSixSku(variantId)??nextScreen11Sku(variantId)??expansionSaleSku(variantId)??paperGoodsSaleSku(variantId)??candleSaleSku(variantId)??specialtySaleSku(variantId)??getApprovedMerchSku(matches[0].title,variantId)):
-   paidAdditionalSku(variantId,meta);
+   releasedExpansion??paidAdditionalSku(variantId,meta);
  if(!sku)return reply({error:"Merchandise product or paid supplier quote is not approved."},409);
  let config;
  try{config=await resolveKeepsakeProduct(productType);}
@@ -160,7 +163,8 @@ export async function recordPaidMerchandise(
   .filter(v=>v.title===sku.title).map(v=>v.itemPriceCents)
   .concat(BABY_KIDS_SALE_OPTIONS.filter(v=>v.title===sku.title)
     .map(v=>v.retailCents-v.shippingCents));
- const expectedBase=existingPrices.length?Math.min(...existingPrices):additionalMinimumPrice(sku.title);
+ const expectedBase=releasedExpansion?await expansionStyleMinimumBase(sku.title):
+   existingPrices.length?Math.min(...existingPrices):additionalMinimumPrice(sku.title);
  if(productError||products?.length!==1||products[0].id!==meta.product_id||
     products[0].status!=="active"||Math.round(Number(products[0].price)*100)!==expectedBase)
   return reply({error:"Merchandise product record requires review."},503);
