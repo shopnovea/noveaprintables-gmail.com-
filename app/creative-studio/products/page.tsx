@@ -2306,6 +2306,7 @@ const originalToShopCategory:Record<string,string> = {
   "Stickers & Magnets": "Accessories"
 };
 const storefrontCategory = (product:Product) =>
+  product.title === "Plush Poncho" ? "Clothing" :
   originalToShopCategory[product.category] ?? "Gifts";
 const pageSizeOptions=[12,24,48,60,72,"all"] as const;
 type PageSize=typeof pageSizeOptions[number];
