@@ -2067,24 +2067,6 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
         </section>
 
         <section className="controls">
-          <h2 className="novea-tools-heading">Your Tools</h2>
-          {(!!shirtPhoto||isVerifiedBabyFabric)&&
-            <div className="novea-shirt-art-preview">
-              <h3 style={{textAlign:"center",margin:"0 0 10px",color:"#652c46"}}>
-                Your Design on the Shirt
-              </h3>
-              <div style={{position:"relative",height:320,background:"#f7f5f1",
-                borderRadius:10,overflow:"hidden"}}>
-                <PrintifyShirtPreview key={product.id}
-                  name={product.name} option={product.option}
-                  variantId={product.id} fallbackPhoto={finalProductPhoto.url}
-                  exactColorPhoto={finalProductPhoto.kind==="exact"}
-                  babyKids={isVerifiedBabyFabric} artwork={hasArtwork?livePreview:null}/>
-              </div>
-              <p className="novea-preview-note">Move or resize your artwork on the left to preview its placement here.</p>
-            </div>}
-
-
           <section className="novea-product-options" aria-label="Choose product option">
             <h3 style={{margin:"0 0 10px",color:"#652c46"}}>Size, Color &amp; Style</h3>
             {finalOptions.length>1
@@ -2118,30 +2100,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
               <p className="novea-option-hold">This size or color isn't priced for sale.
                 Choose an approved option to order.</p>}
           </section>
-          <details open>
-            <summary>Choose from My Designs</summary>
-            <div className="tool-content">
-              {!accountReady ? <p>Checking account...</p> : !accountId ? (
-                <p><a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">Sign in / Create Account</a> to choose saved artwork.</p>
-              ) : designsLoading ? <p>Loading your designs...</p> : (
-                <>
-                  {savedDesigns.length === 0 && !designsError && <p>No saved designs yet. <a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">Open My Designs</a>.</p>}
-                  <div className="saved-grid">
-                    {savedDesigns.map(design => (
-                      <button key={design.id} className="saved-card" disabled={importing} onClick={() => importSavedDesign(design.id)}>
-                        {design.thumbnail && /^data:image\/(png|jpeg|webp);base64,/.test(design.thumbnail) ? <img src={design.thumbnail} alt="" /> : <span className="saved-placeholder">Saved artwork</span>}
-                        <strong>{design.title || "Untitled Design"}</strong>
-                        <span>{design.product_type === productType ? "Edit product design" : "Use this design"}</span>
-                      </button>
-                    ))}
-                  </div>
-                  {importing && <p role="status">Preparing your artwork...</p>}
-                </>
-              )}
-              {designsError && <p className="error" role="alert">{designsError}</p>}
-              <p className="note">Your original saved design stays unchanged.</p>
-            </div>
-          </details>
+          <h2 className="novea-tools-heading">Your Tools</h2>
           <details open>
             <summary>Upload Artwork or Photo</summary>
 
@@ -2205,7 +2164,31 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
           </details>
 
           <details open>
-            <summary>Personalize Your Product</summary>
+            <summary>Choose from My Designs</summary>
+            <div className="tool-content">
+              {!accountReady ? <p>Checking account...</p> : !accountId ? (
+                <p><a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">Sign in / Create Account</a> to choose saved artwork.</p>
+              ) : designsLoading ? <p>Loading your designs...</p> : (
+                <>
+                  {savedDesigns.length === 0 && !designsError && <p>No saved designs yet. <a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">Open My Designs</a>.</p>}
+                  <div className="saved-grid">
+                    {savedDesigns.map(design => (
+                      <button key={design.id} className="saved-card" disabled={importing} onClick={() => importSavedDesign(design.id)}>
+                        {design.thumbnail && /^data:image\/(png|jpeg|webp);base64,/.test(design.thumbnail) ? <img src={design.thumbnail} alt="" /> : <span className="saved-placeholder">Saved artwork</span>}
+                        <strong>{design.title || "Untitled Design"}</strong>
+                        <span>{design.product_type === productType ? "Edit product design" : "Use this design"}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {importing && <p role="status">Preparing your artwork...</p>}
+                </>
+              )}
+              {designsError && <p className="error" role="alert">{designsError}</p>}
+              <p className="note">Your original saved design stays unchanged.</p>
+            </div>
+          </details>
+          <details open>
+            <summary>Add Text</summary>
 
             <div className="tool-content">
               {objects
@@ -2451,8 +2434,25 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
             </div>
           </details>
 
+          {(!!shirtPhoto||isVerifiedBabyFabric)&&
+            <div className="novea-shirt-art-preview">
+              <h3 style={{textAlign:"center",margin:"0 0 10px",color:"#652c46"}}>
+                Your Design on the Shirt
+              </h3>
+              <div style={{position:"relative",height:320,background:"#f7f5f1",
+                borderRadius:10,overflow:"hidden"}}>
+                <PrintifyShirtPreview key={product.id}
+                  name={product.name} option={product.option}
+                  variantId={product.id} fallbackPhoto={finalProductPhoto.url}
+                  exactColorPhoto={finalProductPhoto.kind==="exact"}
+                  babyKids={isVerifiedBabyFabric} artwork={hasArtwork?livePreview:null}/>
+              </div>
+              <p className="novea-preview-note">Move or resize your artwork on the left to preview its placement here.</p>
+            </div>}
+
+
           <section className="approval-panel" id="novea-confirm-design" style={{scrollMarginTop:24}}>
-            <h2>Step 3: Confirm Your Design</h2>
+            <h2>Confirm Your Design</h2>
             {ribbonMagnified&&<p className="note" role="note">
               The ribbon print is a continuous 1.5-inch by 72-inch narrow strip.
               The editing workspace was magnified horizontally for easier
