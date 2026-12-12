@@ -203,8 +203,11 @@ async function register(admin:ReturnType<typeof createClient>,
   const {data:existing,error}=await admin.from("products")
     .select("id,title,price,status").eq("seller_id",sellerId);
   if(error||!existing)throw Error("Existing merchandise listings could not be read.");
-  const titles=new Map<string,typeof existing>();
-  for(const v of existing)titles.set(v.title,[...(titles.get(v.title)??[]),v]);
+  const existingRows=existing as unknown as Array<{
+    id:string;title:string;price:number;status:string
+  }>;
+  const titles=new Map<string,typeof existingRows>();
+  for(const v of existingRows)titles.set(v.title,[...(titles.get(v.title)??[]),v]);
   let registered=0,held=0;
   for(const {item,review} of rows){
     const base=Math.min(...review.samples.map(s=>
@@ -227,7 +230,8 @@ async function register(admin:ReturnType<typeof createClient>,
     }).select("id");
     if(inErr||data?.length!==1){held++;continue;}
     registered++;
-    titles.set(item.title,[{id:data[0].id,title:item.title,price:base/100,status:"active"}]);
+    titles.set(item.title,[{id:(data[0] as {id:string}).id,
+      title:item.title,price:base/100,status:"active"}]);
   }
   return {registered,held};
 }
