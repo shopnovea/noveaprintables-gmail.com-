@@ -6,6 +6,7 @@ import {verifyBabyKidsSupplierSku} from "./baby-kids-supplier-verification";
 import {longSleeveReplacementSku,verifyLongSleeveReplacementSupplier} from "./long-sleeve-replacement-sale";
 import {youthCompetitorSku,verifyYouthCompetitorSupplier} from "./youth-competitor-sale";
 import {budgetGarmentSku,verifyBudgetGarment} from "./budget-garment-sale";
+import {resolveExpansionSku} from "./novea-expansion-sale";
 /**
  * Existing merchandise stays on its stable approved allowlist.
  * Only the explicitly released Baby & Kids sample SKU needs a live
@@ -61,7 +62,29 @@ export async function resolveKeepsakeProduct(productType:string):Promise<Keepsak
   };
  }
  const option=id!==null?await resolveBabyKidsVariant(id):null;
- if(!option)return getKeepsakeProduct(productType);
+ if(!option){
+  const expansion=id!==null?await resolveExpansionSku(id):null;
+  if(expansion){
+   const allIn=expansion.itemPriceCents+expansion.estimatedShippingCents;
+   const fee=Math.ceil(allIn*.029)+30;
+   const maximum=allIn-fee-500;
+   if(maximum<expansion.productionCostCents+expansion.estimatedShippingCents+100)
+    throw new Error("Owner expansion shipping-included price does not meet the $5 contribution and allowance.");
+   return{
+    name:"NOVÉA Personalized "+expansion.title+" — "+expansion.option,
+    productId:"",blueprintId:expansion.blueprintId,providerId:expansion.providerId,
+    variantId:expansion.variantId,priceCents:expansion.itemPriceCents,
+    shippingCents:expansion.estimatedShippingCents,currency:"usd",
+    printWidth:expansion.printWidth,printHeight:expansion.printHeight,
+    quantity:1,approvalVersion:"1",maxFulfillmentCostCents:maximum,
+    shippingPreference:"cheapest",printPosition:expansion.printPosition,
+    printPositions:expansion.printPositions,
+    decorationMethod:expansion.decorationMethod,
+    basicShippingMethod:expansion.shippingMethod,enabled:true
+   };
+  }
+  return getKeepsakeProduct(productType);
+ }
  const sku=await verifyBabyKidsSupplierSku(id!);
  const maximum=sku.itemPriceCents+sku.estimatedShippingCents-
   (Math.ceil((sku.itemPriceCents+sku.estimatedShippingCents)*.029)+30)-500;
