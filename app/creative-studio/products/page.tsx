@@ -2345,6 +2345,14 @@ const giftStyleCategoryByBlueprintId:Record<number,string>={
   2957:"Accessories" // Bracelet
 };
 const originalToShopCategory:Record<string,string>={
+  "Art":"Art",
+  "Bags":"Bags",
+  "Kids":"Kids",
+  "Home":"Home",
+  "Pets":"Pets",
+  "Stationery":"Stationery",
+  "Tech":"Tech",
+  "Games":"Games",
   "Accessories":"Accessories",
   "Keychains":"Accessories",
   "Stickers":"Accessories",
@@ -2659,7 +2667,7 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
         </Link>}
       </div>}
       {optionsLoading&&<p style={{fontSize:13}}>Checking exact U.S. supplier options…</p>}
-      {!quote&&<p className="novea-browse-detail-quote">Price being researched · not yet orderable.</p>}
+      {!quote&&!chosenReady&&<p className="novea-browse-detail-quote">Price being researched · not yet orderable.</p>}
       {details?.brand&&details.brand!=="Generic brand"&&
         <p><strong>Brand:</strong> {details.brand}</p>}
       {details?.model&&<p><strong>Model:</strong> {details.model}</p>}
@@ -2707,7 +2715,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
           <>
             <strong>{"$"+(quote.cents/100).toFixed(2)}</strong>
             <span>{previewPriceLabel(quote)}</span>
-            <small>Basic U.S. shipping modeled · not yet orderable</small>
+            <small>U.S. shipping included in proposed price · View options</small>
           </>:
           <>
             <strong className="novea-quote-pending">Price being researched</strong>
