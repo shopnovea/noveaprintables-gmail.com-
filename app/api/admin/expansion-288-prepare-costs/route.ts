@@ -10,7 +10,7 @@ export const maxDuration=120;
 const HEADERS={"Cache-Control":"private, no-store"};
 const PREFIX="NOVÉA INTERNAL 288 COST DO NOT PRINT — ";
 const HIDDEN_PLACEHOLDER_RETAIL=19999;
-const MARGIN_CENTS=800;
+const MARGIN_CENTS=500;
 const SEASONAL_RESERVE_CENTS=100;
 const json=(data:object,status=200)=>NextResponse.json(data,{status,headers:HEADERS});
 
