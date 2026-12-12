@@ -1,18 +1,19 @@
-/** NOVÉA owner-provided supplier-cost audit summary, 2026-12-12.
+/** NOVÉA owner-supplied Printify supplier-cost audit summary, 2026-12-12.
  *
- * The copied Management PAGE TEXT documents 201 PRICE_PROPOSAL_READY styles
- * and 425 exact-cost options in aggregate. It contains ONLY each style's
- * lowest proposed shipping-included retail and number of quoted options.
- * This module matches 156 audit titles to the current 288-style catalog.
- * 45 report titles are unmatched and kept separately for owner review:
- * NEVER guess blueprint IDs for those rows or silently remove catalog items.
+ * Copied Management PAGE TEXT documents 282 PRICE_PROPOSAL_READY styles
+ * covering 588 quoted supplier options. It provides ONLY each product's
+ * lowest quoted shipping-included retail and number of quoted options.
+ * 219 exact product names match NOV_PUBLIC_288_STYLES; 63 unmatched
+ * titles are retained below but deliberately NOT applied to uncertain
+ * blueprint IDs. No title-based fuzzy matching, no deletion or repricing
+ * of previously approved existing products.
  *
- * IMPORTANT: The pasted text does NOT contain individual supplier option IDs,
- * exact manufacturing/US shipping cents, or variant-level prices.
- * All entries are preliminary fixed-price *proposals*, NOT owner-approved
- * checkout prices. Never feed them to Stripe, a SKU allowlist, or a Printify
- * order. These owner report amounts take precedence over PUBLIC starting-cost
- * estimates for product browsing only. Existing live items are unchanged.
+ * The page paste DOES NOT contain the individual variant IDs, provider IDs,
+ * each manufacturing/shipping cost, or full per-size/color price schedule.
+ * All entries are preliminary fixed-price PROPOSALS, NOT final approved
+ * checkout prices. Do not feed to Stripe, product-sale allowlists, or
+ * Printify production. This source overrides public starting-price
+ * estimates for product browsing only. Fixed checkout prices stay intact.
  */
 export type NoveaOwnerAuditStylePrice={
   blueprintId:number;title:string;retailCents:number;quotedSkuCount:number
@@ -944,16 +945,394 @@ export const NOV_OWNER_AUDIT_STYLE_QUOTES:ReadonlyArray<NoveaOwnerAuditStylePric
     "quotedSkuCount": 1
   },
   {
+    "blueprintId": 763,
+    "title": "Indoor and Outdoor Silk Posters",
+    "retailCents": 2099,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 478,
+    "title": "Ceramic Mug, (11oz, 15oz)",
+    "retailCents": 1999,
+    "quotedSkuCount": 1
+  },
+  {
     "blueprintId": 1529,
     "title": "Custom Shape Magnets",
     "retailCents": 1699,
     "quotedSkuCount": 6
   },
   {
+    "blueprintId": 2336,
+    "title": "Infant Long Legged Baby Rib Bodysuit",
+    "retailCents": 3399,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 10994,
+    "title": "Access Five Panel Cap",
+    "retailCents": 2999,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 5197,
+    "title": "Camouflage Cap",
+    "retailCents": 2899,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 6359,
+    "title": "Espresso Bib Apron",
+    "retailCents": 3699,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 5106,
+    "title": "Beach Wash Tote",
+    "retailCents": 2899,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 10740,
+    "title": "Pet Parka Jacket",
+    "retailCents": 8499,
+    "quotedSkuCount": 2
+  },
+  {
+    "blueprintId": 665,
+    "title": "Mouse Pad With Wrist Rest",
+    "retailCents": 3399,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 2733,
+    "title": "Softcover Photo Book",
+    "retailCents": 2099,
+    "quotedSkuCount": 2
+  },
+  {
+    "blueprintId": 1212,
+    "title": "Matte Banner",
+    "retailCents": 3999,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 31,
+    "title": "Infant Long Sleeve Bodysuit",
+    "retailCents": 3599,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 5360,
+    "title": "Acrylic Table sign, Dome Shape",
+    "retailCents": 3299,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 5207,
+    "title": "Camouflage Fleece Beanie",
+    "retailCents": 3399,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 7392,
+    "title": "Full-Length Apron with Pouch Pocket",
+    "retailCents": 3099,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 853,
+    "title": "Bean Bag Chair Cover",
+    "retailCents": 7799,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 10737,
+    "title": "Pet Raglan T-shirt",
+    "retailCents": 4399,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 5452,
+    "title": "Protective Laptop Sleeve",
+    "retailCents": 3999,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 486,
+    "title": "Spiral Bound Journal",
+    "retailCents": 2499,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 284,
+    "title": "Matte Horizontal Posters",
+    "retailCents": 2199,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 620,
+    "title": "Chill Wine Tumbler",
+    "retailCents": 3299,
+    "quotedSkuCount": 2
+  },
+  {
+    "blueprintId": 12931,
+    "title": "Custom Shape Wall Decal",
+    "retailCents": 2999,
+    "quotedSkuCount": 2
+  },
+  {
+    "blueprintId": 146,
+    "title": "Kids Fine Jersey Tee",
+    "retailCents": 1799,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 5284,
+    "title": "Action Snapback Cap",
+    "retailCents": 2799,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 5361,
+    "title": "Acrylic Table sign, Rectangular Shape",
+    "retailCents": 3099,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 5453,
+    "title": "Candle Set with Wick Trimmer",
+    "retailCents": 3699,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 938,
+    "title": "Glass Cutting Board",
+    "retailCents": 3499,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 566,
+    "title": "Pet Tag",
+    "retailCents": 2499,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 1532,
+    "title": "PU Leather Mouse Mat",
+    "retailCents": 2799,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 282,
+    "title": "Matte Vertical Posters",
+    "retailCents": 2199,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 1680,
+    "title": "Clear Glass Mug with Handle, 10oz",
+    "retailCents": 3399,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 1623,
+    "title": "Decorative Ceramic Ornaments, Double-Sided (1pc, 3pcs, 5pcs, 10pcs)",
+    "retailCents": 2099,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 157,
+    "title": "Kids Heavy Cotton™ Tee",
+    "retailCents": 1899,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 4323,
+    "title": "Active 1/2-Zip Soft Shell Jacket",
+    "retailCents": 6599,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 5617,
+    "title": "Acrylic-Wool Blend Flatbill Trucker",
+    "retailCents": 3599,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 10830,
+    "title": "Canvas Flag",
+    "retailCents": 3099,
+    "quotedSkuCount": 2
+  },
+  {
+    "blueprintId": 807,
+    "title": "Hardboard Back Coaster",
+    "retailCents": 1899,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 507,
+    "title": "Canvas Tote Bag, 5-Color Straps",
+    "retailCents": 3299,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 10674,
+    "title": "Pet Tag (Engraving)",
+    "retailCents": 2199,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 5369,
+    "title": "PU Leather Phone Cases (Engraving)",
+    "retailCents": 3299,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 5634,
+    "title": "Spiral Notebook - Dotted",
+    "retailCents": 3499,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 1511,
+    "title": "Coffee Mug Tumbler, 15oz",
+    "retailCents": 4299,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 4324,
+    "title": "Active Hooded Soft Shell Jacket",
+    "retailCents": 7799,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 5285,
+    "title": "Action Visor",
+    "retailCents": 2799,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 10813,
+    "title": "Canvas Pennant Flag",
+    "retailCents": 2999,
+    "quotedSkuCount": 2
+  },
+  {
+    "blueprintId": 6360,
+    "title": "Jeans Stitch Denim Bib Apron",
+    "retailCents": 4099,
+    "quotedSkuCount": 2
+  },
+  {
+    "blueprintId": 1678,
+    "title": "Pet Tags",
+    "retailCents": 1799,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 1156,
+    "title": "Color Morphing Mug, 11oz",
+    "retailCents": 2299,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 10988,
+    "title": "Active Pro Shorts 18\"",
+    "retailCents": 5799,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 5063,
+    "title": "Active Sling Pack",
+    "retailCents": 3899,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 10673,
+    "title": "Car Flag",
+    "retailCents": 3099,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 1996,
+    "title": "Large Serving Tray",
+    "retailCents": 7899,
+    "quotedSkuCount": 2
+  },
+  {
+    "blueprintId": 5071,
+    "title": "Circuit Backpack",
+    "retailCents": 3999,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 571,
+    "title": "Pet Tank Top",
+    "retailCents": 3699,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 4010,
+    "title": "Short Sleeve UV Capital Tech Shirt",
+    "retailCents": 6699,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 1183,
+    "title": "Wall Calendars (2027)",
+    "retailCents": 2599,
+    "quotedSkuCount": 1
+  },
+  {
     "blueprintId": 851,
     "title": "Die-Cut Magnets",
     "retailCents": 1699,
     "quotedSkuCount": 5
+  },
+  {
+    "blueprintId": 1260,
+    "title": "Kids Lounge Pants (AOP)",
+    "retailCents": 4199,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 10796,
+    "title": "Active Shorts 18\"",
+    "retailCents": 5799,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 2957,
+    "title": "Adjustable Flat Bar Bracelet (Engraving)",
+    "retailCents": 3199,
+    "quotedSkuCount": 3
+  },
+  {
+    "blueprintId": 957,
+    "title": "Car Floor Mats, 1pc",
+    "retailCents": 4699,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 5336,
+    "title": "Leather Placemat",
+    "retailCents": 2299,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 5073,
+    "title": "City Backpack",
+    "retailCents": 6899,
+    "quotedSkuCount": 1
+  },
+  {
+    "blueprintId": 4129,
+    "title": "PosiCharge Competitor 2-Button Henley",
+    "retailCents": 3099,
+    "quotedSkuCount": 3
   }
 ] as const;
 export const NOV_OWNER_AUDIT_UNMATCHED:ReadonlyArray<{
@@ -1184,9 +1563,99 @@ export const NOV_OWNER_AUDIT_UNMATCHED:ReadonlyArray<{
     "title": "Adjustable Cap",
     "retailCents": 3599,
     "quotedSkuCount": 3
+  },
+  {
+    "title": "Comfort Candle Gift Set (Candle, Blanket, Socks)",
+    "retailCents": 5499,
+    "quotedSkuCount": 1
+  },
+  {
+    "title": "Market Half Bistro Apron",
+    "retailCents": 3499,
+    "quotedSkuCount": 2
+  },
+  {
+    "title": "Clear Backpack",
+    "retailCents": 4199,
+    "quotedSkuCount": 1
+  },
+  {
+    "title": "Tall PosiCharge Competitor Tee",
+    "retailCents": 2899,
+    "quotedSkuCount": 3
+  },
+  {
+    "title": "Tech Fleece Hooded Sweatshirt",
+    "retailCents": 6999,
+    "quotedSkuCount": 3
+  },
+  {
+    "title": "Satin Posters (210gsm)",
+    "retailCents": 1999,
+    "quotedSkuCount": 1
+  },
+  {
+    "title": "Enamel Camping Mug",
+    "retailCents": 2499,
+    "quotedSkuCount": 1
+  },
+  {
+    "title": "Lightweight Youth Hooded Sweatshirt",
+    "retailCents": 4699,
+    "quotedSkuCount": 3
+  },
+  {
+    "title": "Adjustable Mesh Back Cap",
+    "retailCents": 2999,
+    "quotedSkuCount": 3
+  },
+  {
+    "title": "ANSI 107 Class 2 Dual-Color Safety Vest",
+    "retailCents": 5199,
+    "quotedSkuCount": 3
+  },
+  {
+    "title": "Cotton Pillow Sham",
+    "retailCents": 3399,
+    "quotedSkuCount": 1
+  },
+  {
+    "title": "Microfiber Kitchen Dish Mat",
+    "retailCents": 2699,
+    "quotedSkuCount": 1
+  },
+  {
+    "title": "Women's Competitor United Polo",
+    "retailCents": 3699,
+    "quotedSkuCount": 1
+  },
+  {
+    "title": "Tech Jacket",
+    "retailCents": 14399,
+    "quotedSkuCount": 2
+  },
+  {
+    "title": "Satin Posters (300gsm)",
+    "retailCents": 2999,
+    "quotedSkuCount": 1
+  },
+  {
+    "title": "Frosted Glass Beer Mug",
+    "retailCents": 4399,
+    "quotedSkuCount": 1
+  },
+  {
+    "title": "Magnetic Clear Impact-Resistant Cases",
+    "retailCents": 2599,
+    "quotedSkuCount": 1
+  },
+  {
+    "title": "Minky Baby Lovey Blanket",
+    "retailCents": 1999,
+    "quotedSkuCount": 1
   }
 ] as const;
 export const NOV_OWNER_AUDIT_REPORT_META={
-  auditDate:"2026-12-12",reportedPricedStyles:201,reportedOptionCount:425,
-  matchedStyles:156,unmatchedStyles:45,retailApproved:false
+  auditDate:"2026-12-12",reportedPricedStyles:282,reportedOptionCount:588,
+  matchedStyles:219,unmatchedStyles:63,retailApproved:false
 } as const;
