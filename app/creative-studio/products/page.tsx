@@ -2516,65 +2516,12 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    </div>
  </article>;
 }
-function VerifiedCatalogCard({product,onUnavailable,onVerifiedPrice,onView,children}:{
- product:Product;onUnavailable:(title:string)=>void;
- onVerifiedPrice:(id:number,price:number)=>void;onView:()=>void;
- children:React.ReactNode;
-}){
- const separateCheckout=product.title==="Personalized Mouse Pad";
- const [status,setStatus]=useState<"checking"|"available"|"unavailable">(
-   separateCheckout?"available":"checking");
- useEffect(()=>{
-   let active=true;
-   if(separateCheckout)return()=>{active=false};
-   const ids=candidateSaleOptions(product);
-   async function verify(){
-     let verified:{id:number;price:number}|null=null;
-     for(const id of ids){
-       if(!active)break;
-       const cached=verifiedCatalogPrices.get(id);
-       if(cached){
-         verified={id,price:cached};
-         break;
-       }
-       try{
-         const data=await checkLiveProductAvailability(id);
-         if(data?.available===true&&data.variantId===id&&
-           data.includedBasicUSShipping===true&&
-           Number.isSafeInteger(data.itemPriceCents)&&data.itemPriceCents>0){
-           verified={id,price:data.itemPriceCents};
-           break;
-         }
-       }catch{/* A failed supplier check never authorizes a purchase. */}
-     }
-     if(!active)return;
-     if(verified){
-       verifiedPreferredVariant.set(product.title,verified.id);
-       verifiedCatalogPrices.set(verified.id,verified.price);
-       onVerifiedPrice(verified.id,verified.price);
-       setStatus("available");
-     }else{
-       // An unverified supplier/retail disables checkout; the owner-listed
-       // product itself remains browsable, never automatically removed.
-       setStatus("unavailable");
-       onUnavailable(product.title);
-     }
-   }
-   void verify();
-   return()=>{active=false};
- },[product.title,onUnavailable,onVerifiedPrice,separateCheckout]);
- // Fail closed: only genuinely orderable, shipping-inclusive product cards
- // are public. Neutral placeholders are shown while verifying; failures
- // disappear from the current catalog and pagination counts.
- if(status==="unavailable")return <div className="novea-product-grid-item"
-    data-checkout-status="disabled"><BrowseOnlyProductCard product={product}
-    onView={onView}/></div>;
- if(status==="checking")return <div className="novea-product-grid-item"
-    aria-busy="true" data-checkout-status="checking">
-    <BrowseOnlyProductCard product={product} onView={onView}/>
-  </div>;
- return <div className="novea-product-grid-item"
-   data-checkout-status="available">{children}</div>;
+/** Customer product listings must never depend on a Printify response
+ * just to appear. Product components and checkout retain separate
+ * approved-SKU and financial validation before any purchase.
+ */
+function VerifiedCatalogCard({children}:{children:React.ReactNode}){
+  return <div className="novea-product-grid-item" data-listing-status="visible">{children}</div>;
 }
 export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
@@ -2634,37 +2581,8 @@ export default function KeepsakeProducts() {
          if(/^\d+$/.test(id)&&Number.isSafeInteger(value)&&
            typeof value==="number"&&value>0)prices[id]=value;
        }
-       // Additional supplier styles need a live price and US shipping
-       // check; base item prices never substitute for these figures.
-       const missingIds=Array.from(new Set(publishedProducts
-         .filter(product=>product.title!=="Large Cotton Canvas Tote")
-         .map(product=>firstSaleOption(product))
-         .filter((id):id is number=>id!==null&&
-           !prices[String(id)]&&!verifiedCatalogPrices.has(id))));
-       let cursor=0;
-       async function checkNext(){
-         while(cursor<missingIds.length&&!controller.signal.aborted){
-           const id=missingIds[cursor++];
-           try{
-             const found=await fetch("/api/merch-availability?variantId="+id,{
-               cache:"no-store",signal:controller.signal,
-             });
-             const item=found.ok?await found.json():null;
-             if(item?.available===true&&item.variantId===id&&
-                item.includedBasicUSShipping===true&&
-                Number.isSafeInteger(item.itemPriceCents)&&item.itemPriceCents>0){
-               prices[String(id)]=item.itemPriceCents;
-               verifiedCatalogPrices.set(id,item.itemPriceCents);
-             }
-           }catch{
-             if(controller.signal.aborted)return;
-             // Unavailable products cannot appear in a price-sorted result
-             // without a trustworthy shipping-included retail price.
-           }
-         }
-       }
-       await Promise.all(Array.from(
-         {length:Math.min(5,missingIds.length)},()=>checkNext()));
+       // Load fixed, approved NOVÉA prices without contacting Printify.
+       // A shopper sorting prices must not initiate hundreds of catalog checks.
        if(active){
          for(const [id,cents] of verifiedCatalogPrices)prices[String(id)]=cents;
          setRetailPrices(prices);
@@ -2719,7 +2637,7 @@ export default function KeepsakeProducts() {
      }
      return cat||byName;
    });
- const priceResultsReady=!needRetailPrices||priceStatus==="ready"||priceStatus==="error";
+ const priceResultsReady=true; // Listings remain visible while prices load.
  const effectivePageSize=perPage==="all"?Math.max(1,filteredProducts.length):perPage;
  const totalPages=Math.max(1,Math.ceil(filteredProducts.length/effectivePageSize));
  const currentPage=Math.min(Math.max(1,page),totalPages);
@@ -2875,9 +2793,9 @@ export default function KeepsakeProducts() {
          <button type="button" onClick={()=>setPriceRetry(n=>n+1)}
            style={{marginLeft:10,padding:9,borderRadius:8}}>Try again</button>
        </div>}
-     {needRetailPrices&&!priceResultsReady&&
+     {needRetailPrices&&priceStatus==="loading"&&
        <p className="novea-empty-results" role="status">
-         Checking U.S. shipping-included prices across all products so the lowest prices appear first.
+         Sorting NOVÉA fixed retail prices; all products stay visible.
        </p>}
      {priceResultsReady&&filteredProducts.length===0&&<p role="status" className="novea-empty-results">
        {category!=="All"&&priceFilter==="all"
@@ -2890,9 +2808,7 @@ export default function KeepsakeProducts() {
            data-checkout-status="disabled">
              <BrowseOnlyProductCard product={p} onView={()=>setViewingProduct(p)}/>
            </div>
-         :<VerifiedCatalogCard key={"sale-"+p.title} product={p}
-           onUnavailable={hideUnavailable} onVerifiedPrice={handleVerifiedPrice}
-           onView={()=>setViewingProduct(p)}>
+         :<VerifiedCatalogCard key={"sale-"+p.title}>
          <div className="novea-product-slot">
            {category==="All"&&<span className="novea-product-category">{storefrontCategory(p)}</span>}
            <button type="button" className="novea-view-product"
@@ -2919,11 +2835,11 @@ export default function KeepsakeProducts() {
              <h3>About this product</h3>
              <p>{shopperInfo(viewingProduct.title)?.summary??viewingProduct.description}</p>
              {shopperInfo(viewingProduct.title)?.material&&<p><strong>Material:</strong> {shopperInfo(viewingProduct.title)?.material}</p>}
-             {viewingProduct.browseOnly||unavailableTitles.includes(viewingProduct.title)
+             {viewingProduct.browseOnly
              ?<p>Explore this product using the actual supplier photo. Customization and ordering are enabled only after printing, U.S. shipping and final pricing have been approved.</p>
              :<p>Check the selected option and price shown alongside the actual supplier photo. You can customize for free before deciding whether to order.</p>}
            </div>
-           {viewingProduct.browseOnly||unavailableTitles.includes(viewingProduct.title)
+           {viewingProduct.browseOnly
              ?<div className="novea-browse-dialog-photo">
                 {viewingProduct.images[0]&&<img src={viewingProduct.images[0]}
                    alt={customerProductName(viewingProduct.title)+" — supplier photo"}/>}
