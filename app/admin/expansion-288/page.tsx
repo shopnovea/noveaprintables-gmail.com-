@@ -358,8 +358,11 @@ export default function BulkExpansion288(){
   async function preparePrivateCosts(){
     if(running||items.length!==288||items.some(p=>
       audits[String(p.blueprintId)]?.status!=="US_PROVIDER_IDENTIFIED"))return;
-    const pending=items.filter(p=>
-      priceReviews[String(p.blueprintId)]?.status==="HOLD_EXACT_SHOP_COST");
+    const pending=items.filter(p=>[
+      "HOLD_EXACT_SHOP_COST",
+      "HOLD_PRIVATE_COST_PREPARATION",
+      "HOLD_PRIVATE_RECORD_COST_UNAVAILABLE"
+    ].includes(priceReviews[String(p.blueprintId)]?.status??""));
     if(!pending.length)return;
     if(!window.confirm(
       "Create UNPUBLISHED Printify cost-only records for "+pending.length+
@@ -372,15 +375,15 @@ export default function BulkExpansion288(){
       const token=session.access_token;
       const priced={...priceReviews};
       let done=0;
-      for(let i=0;i<pending.length;i+=3){
+      for(let i=0;i<pending.length;i++){
         if(cancel.current){
           setMessage("Unpublished cost preparation paused. Completed results saved.");
           break;
         }
-        const batch=pending.slice(i,i+3);
+        const batch=pending.slice(i,i+1);
         setMessage("Preparing PRIVATE Printify shop cost records · "+
-          Math.min(i+1,pending.length)+"–"+Math.min(i+3,pending.length)+
-          " of "+pending.length+" missing-cost products…");
+          Math.min(i+1,pending.length)+" of "+pending.length+
+          " missing-cost products…");
         const res=await api("/api/admin/expansion-288-prepare-costs",token,{
           confirmed:"prepare_private_unpublished_shop_costs_only",
           items:batch.map(p=>({blueprintId:p.blueprintId,
@@ -401,7 +404,7 @@ export default function BulkExpansion288(){
         try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(priced));}
         catch{/* Still available in this browser session. */}
         // Limit catalog API requests and avoid burst load on Printify.
-        if(i+3<pending.length&&!cancel.current)await pause(10000);
+        if(i+1<pending.length&&!cancel.current)await pause(7000);
       }
       if(!cancel.current){
         const ready=items.filter(p=>
@@ -416,7 +419,9 @@ export default function BulkExpansion288(){
     }catch(e){
       setMessage("Private cost-record preparation stopped: "+
         (e instanceof Error?e.message:"Supplier unavailable")+
-        ". Completed records were saved; run the remaining review again.");
+        ". Completed results are saved. If a create request timed out, "+
+        "the supplier record may already exist. Do not blindly retry "+
+        "that same product until its private shop record is confirmed.");
     }finally{setRunning(false);}
   }
   async function copyHeld(){
@@ -528,11 +533,11 @@ export default function BulkExpansion288(){
               priceReviewed>0?"Resume Exact Cost & Shipping Review":
               "Review Actual Costs & U.S. Shipping for 288 Products"}
           </button>}
-        {missingShopCosts>0&&items.length===288&&usApproved.length===288&&
+        {(missingShopCosts>0||privateCostHolds>0)&&items.length===288&&usApproved.length===288&&
           <button type="button" disabled={running} style={{
             ...btn,background:"#E6DCE8",opacity:running?.6:1}}
             onClick={()=>void preparePrivateCosts()}>
-            Prepare Unpublished Printify Cost Records ({missingShopCosts})
+            Prepare Unpublished Printify Cost Records ({missingShopCosts+privateCostHolds})
           </button>}
         {held.length>0&&
           <button type="button" disabled={running} style={{
