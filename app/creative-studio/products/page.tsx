@@ -1607,77 +1607,30 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  // owner's already-registered approved option list.
  const selectedVariantId=selectedApprovedOption?
    variantIds[p.title]?.[p.options.indexOf(option)]??null:null;
- const [canOrder,setCanOrder]=useState(false);
- const [priceLoading,setPriceLoading]=useState(true);
+ // Only fixed owner-approved, shipping-included prices are shown
+ // while browsing. Never contact Printify merely to render a product card.
+ // Supplier availability, print options and final cost are verified by the
+ // separate server-side checkout endpoint before Stripe payment.
+ const canOrder=false; // Browsing never claims live supplier verification.
+ const [priceLoading,setPriceLoading]=useState(false);
  const [confirmedPrice,setConfirmedPrice]=useState<{id:number;price:number;checkoutVerified:boolean}|null>(null);
- // Show ONLY an exact variant's complete U.S. shipping-included amount.
- // Never flash an item-only price before a supplier quote is received.
- // A page-level live supplier confirmation must update the exact same SKU
- // in its product tile, even if this card's separate shipping quote failed.
- const verifiedPrice=selectedVariantId?
-   verifiedCatalogPrices.get(Number(selectedVariantId)):undefined;
+ const verifiedPrice:undefined=undefined;
  const displayedPrice=live?1499:
-   verifiedPrice??(confirmedPrice?.id===Number(selectedVariantId)?
-     confirmedPrice.price:null);
+   confirmedPrice?.id===Number(selectedVariantId)?
+     confirmedPrice.price:null;
  useEffect(()=>{
    let active=true;
-   let checkoutVerified=false;
-   setCanOrder(false);
    setConfirmedPrice(null);
    setPriceLoading(!live&&!!selectedVariantId);
-   if(live||!selectedVariantId)return ()=>{active=false;};
+   if(live||!selectedVariantId)return()=>{active=false};
    const id=Number(selectedVariantId);
-   const previousPrice=verifiedCatalogPrices.get(id);
-   if(previousPrice){
-     setCanOrder(true);
-     setConfirmedPrice({id,price:previousPrice,checkoutVerified:true});
-     setPriceLoading(false);
-     return()=>{active=false;};
-   }
-
-   // Display an approved shipping-inclusive quote independently of the slower
-   // exact-SKU live checkout verification. A quote never permits checkout.
-   async function loadDeliveredPrice(){
-     try{
-       const approvedTotal=await approvedRetailPriceForVariant(id);
-       if(active&&!checkoutVerified&&approvedTotal!==null)
-         setConfirmedPrice({id,price:approvedTotal,checkoutVerified:false});
-       if(largeApparelSize)return; // No invented price for unapproved sizes.
-       const response=await fetch(
-         "/api/keepsake-shipping-preview?variantId="+encodeURIComponent(String(id))+
-         "&productName="+encodeURIComponent(p.title),{cache:"no-store"});
-       const quote=response.ok?await response.json():null;
-       if(!active||checkoutVerified)return;
-       if(quote?.estimateOnly===true&&quote.variantId===id&&
-         quote.productName===p.title&&quote.includedBasicUSShipping===true&&
-         quote.estimatedShippingCents===0&&
-         quote.estimatedTotalCents===quote.itemPriceCents&&
-         Number.isSafeInteger(quote.itemPriceCents)&&quote.itemPriceCents>0)
-         setConfirmedPrice({id,price:quote.itemPriceCents,checkoutVerified:false});
-     }catch{
-       // Do not substitute an unverified product-only price.
-     }finally{if(active)setPriceLoading(false);}
-   }
-   async function verifyLiveCheckout(){
-     try{
-       const availability=await checkLiveProductAvailability(id);
-       if(!active||availability?.available!==true||
-         availability.variantId!==id||
-         availability.includedBasicUSShipping!==true||
-         !Number.isSafeInteger(availability.itemPriceCents)||
-         (availability.itemPriceCents??0)<=0)return;
-       checkoutVerified=true;
-       setCanOrder(true);
-       verifiedCatalogPrices.set(id,availability.itemPriceCents!);
-       setConfirmedPrice({id,price:availability.itemPriceCents!,checkoutVerified:true});
-     }catch{
-       // Keep checkout unavailable when supplier validation fails.
-     }finally{if(active&&checkoutVerified)setPriceLoading(false);}
-   }
-   void loadDeliveredPrice();
-   void verifyLiveCheckout();
-   return()=>{active=false;};
- },[live,selectedVariantId,p.title,option,largeApparelSize,isPuzzle]);
+   void approvedRetailPriceForVariant(id).then(retail=>{
+     if(active&&retail!==null)
+       setConfirmedPrice({id,price:retail,checkoutVerified:false});
+   }).catch(()=>{/* A missing approved total is never replaced by base retail. */})
+     .finally(()=>{if(active)setPriceLoading(false);});
+   return()=>{active=false};
+ },[live,selectedVariantId]);
  return <article className="novea-equal-card" style={{background:"white",border:"1px solid #ded8d1",borderRadius:16,padding:16,minWidth:0,display:"flex",flexDirection:"column",gap:9,fontSize:15}}>
  <div style={{
    height:190,width:"100%",maxWidth:p.title==="Porcelain Square Magnet"?190:undefined,
