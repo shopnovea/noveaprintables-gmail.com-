@@ -2342,12 +2342,12 @@ function SpecialtyProductCard({product:p}:{product:Product}){
 
 // Storefront-only organization: preserve the exact original category on each
 // product for supplier options, artwork dimensions, checkout and fulfillment.
-// Consolidate 21+ supplier-facing categories into 14 understandable groups
+// Consolidate 21+ supplier-facing categories into 12 understandable groups
 // without deleting, suppressing, reclassifying at the supplier, or repricing.
 // Short, customer-facing browse labels only. Original category remains on
 // every product for print layouts, supplier options, pricing and fulfillment.
 // Categorizing a product never removes it or changes its checkout status.
-const categorySequence = [
+const categorySequence:string[] = [
   "Accessories",
   "Art",
   "Bags",
@@ -2360,7 +2360,7 @@ const categorySequence = [
   "Pets",
   "Stationery",
   "Tech"
-] as const;
+];
 const originalToShopCategory:Record<string,string> = {
   "Accessories": "Accessories",
   "Keychains": "Accessories",
