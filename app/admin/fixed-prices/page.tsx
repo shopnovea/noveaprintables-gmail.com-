@@ -11,6 +11,9 @@ type Sample={variantId:number;option:string;manufacturingCostCents:number;
   basicUSShippingCents:number;proposedRetailCents:number;
   modeledContributionCents:number};
 type PrivatePrice={blueprintId:number;status:string;samples?:Sample[]};
+type SyncedSnapshot={items:Array<{blueprintId:number;title:string;category:string;image:string}>;
+  priceReviews:Record<string,PrivatePrice>;quotedStyles:number;quotedOptions:number;
+  savedAt:string;checkoutApproved:false};
 type ExistingRow={title:string;variantId:number;option:string;
   currentCents:number;proposedCents:number;costCents:number;
   shippingCents:number;reserveCents:number;contributionCents:number;
@@ -46,7 +49,7 @@ type NewRow={blueprintId:number;title:string;category:string;
 const historicQuoteById=new Map(NOV_FIVE_DOLLAR_PRICE_QUOTES.map(q=>[q.blueprintId,q]));
 const ownerAuditById=new Map(NOV_OWNER_AUDIT_STYLE_QUOTES.map(q=>[q.blueprintId,q]));
 const publicBenchmarksById=new Map(NOV_PUBLIC_PRICE_BENCHMARKS.map(q=>[q.blueprintId,q]));
-function privateRows():NewRow[]{
+function privateRows(shared?:Record<string,PrivatePrice>):NewRow[]{
   let saved:Record<string,PrivatePrice>={};
   try{
     const raw=window.localStorage.getItem(savedKey);
@@ -55,6 +58,7 @@ function privateRows():NewRow[]{
       if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))saved=parsed;
     }
   }catch{/* No local private price reports in this browser. */}
+  if(shared&&Object.keys(shared).length)saved=shared;
   return NOV_PUBLIC_288_STYLES.map(p=>{
     const report=saved[String(p.blueprintId)];
     // Saved exact-cost quotes take precedence. If the browser lost its local
@@ -90,6 +94,7 @@ function privateRows():NewRow[]{
 export default function FixedPriceReviewPage(){
   const [newRows,setNewRows]=useState<NewRow[]>([]);
   const [existing,setExisting]=useState<ExistingReview|null>(null);
+  const [synced,setSynced]=useState<SyncedSnapshot|null>(null);
   const [authMessage,setAuthMessage]=useState("Checking owner pricing records…");
   const [term,setTerm]=useState("");
   const [scope,setScope]=useState("all");
@@ -101,10 +106,19 @@ export default function FixedPriceReviewPage(){
       try{
         const {data,error}=await supabase.auth.getSession();
         if(error||!data.session?.access_token)throw Error("Sign in as NOVÉA owner in this browser to review existing approved supplier costs.");
-        const response=await fetch("/api/admin/fixed-price-review",{
-          headers:{Authorization:"Bearer "+data.session.access_token},
-          cache:"no-store"
-        });
+        const ownerHeaders={Authorization:"Bearer "+data.session.access_token};
+        const [response,syncedResponse]=await Promise.all([
+          fetch("/api/admin/fixed-price-review",{headers:ownerHeaders,cache:"no-store"}),
+          fetch("/api/admin/expansion-price-sync",{headers:ownerHeaders,cache:"no-store"})
+        ]);
+        if(syncedResponse.ok){
+          const snapshot=await syncedResponse.json();
+          if(snapshot.saved&&snapshot.quoteData&&active){
+            const rows=snapshot.quoteData as SyncedSnapshot;
+            setSynced(rows);
+            setNewRows(privateRows(rows.priceReviews));
+          }
+        }
         const dataJson=await response.json();
         if(!response.ok||dataJson.readOnly!==true)
           throw Error(dataJson.error??"Existing fixed-price comparisons could not be loaded.");
@@ -119,6 +133,9 @@ export default function FixedPriceReviewPage(){
   },[]);
   const existingVariants=useMemo(()=>existing?.styles.flatMap(x=>x.variants)??[],[existing]);
   const readyNew=newRows.filter(x=>x.status==="Cost-based proposal"||x.status==="Owner audit proposal");
+  const syncedItemsByTitle=new Map((synced?.items??[]).map(item=>[
+    item.title.normalize("NFKC").replace(/[’‘]/g,"\u0027").toLowerCase().trim(),item
+  ]));
   const replacementQuotes=NOV_OWNER_AUDIT_UNMATCHED.filter(q=>
     (scope==="all"||scope==="new")&&
     (status==="all"||status==="ready")&&
@@ -153,6 +170,7 @@ export default function FixedPriceReviewPage(){
     </div>
     <p style={{margin:"12px 0 18px"}}><Link href="/admin/expansion-288" style={{display:"inline-block",padding:"11px 16px",border:"1px solid #ba97ac",borderRadius:9,background:"#eadce5",color:"#492b3e",fontWeight:700,textDecoration:"none"}}>Get missing exact supplier prices</Link> <span style={{fontSize:13}}>NOVÉA owner sign-in required. No checkout or customer orders are created.</span></p>
     {authMessage&&<p role="status" className="novea-fixed-notice">{authMessage}</p>}
+    {synced&&<p role="status" style={{fontSize:14,color:"#355F4B"}}>Owner pricing saved to NOVÉA: {synced.quotedStyles} styles / {synced.quotedOptions} exact options. Checkout remains unchanged.</p>}
     <div className="novea-fixed-controls">
       <label>Find a product<input aria-label="Search price review" type="search" placeholder="Search product name" value={term} onChange={e=>setTerm(e.target.value)} /></label>
       <label>Collection<select value={scope} onChange={e=>setScope(e.target.value)}>
@@ -195,13 +213,30 @@ export default function FixedPriceReviewPage(){
     </section>}
     {replacementQuotes.length>0&&<section>
       <h2>63 replacement styles — audited price proposals</h2>
-      <p>The latest owner supplier batch replaced 63 of the original candidates. These are real, separately priced products, not alternate names for the original catalog. Their exact Printify blueprint IDs and supplier photos are needed before adding them to Shop Gifts. Original products remain listed, and none of these proposals authorizes checkout.</p>
+      <p>Replacement styles from the latest supplier audit. The stored owner report provides exact Printify IDs and individual variant prices once NOVÉA Management has saved them. Original listings stay visible; none of these proposals enables checkout.</p>
       <div className="novea-fixed-table-wrap"><table>
-        <thead><tr><th>Replacement product</th><th>Lowest shipping-included proposal</th><th>Audited options</th><th>Status</th></tr></thead>
-        <tbody>{replacementQuotes.map(q=><tr key={q.title}>
-          <td>{q.title}</td><td><strong>{dollars(q.retailCents)}</strong></td>
-          <td>{q.quotedSkuCount}</td><td>Matched to audit name only — needs exact blueprint ID</td>
-        </tr>)}</tbody>
+        <thead><tr><th>Replacement product</th><th>Lowest shipping-included proposal</th><th>Audited options</th><th>Supplier identity and exact prices</th></tr></thead>
+        <tbody>{replacementQuotes.map(q=>{
+          const match=syncedItemsByTitle.get(q.title.normalize("NFKC").replace(/[’‘]/g,"\u0027").toLowerCase().trim());
+          const exact=match? synced?.priceReviews[String(match.blueprintId)]:undefined;
+          const prices=exact?.status==="PRICE_PROPOSAL_READY"?exact.samples??[]:[];
+          return <tr key={q.title}>
+            <td>{q.title}</td>
+            <td><strong>{dollars(prices.length?Math.min(...prices.map(p=>p.proposedRetailCents)):q.retailCents)}</strong></td>
+            <td>{prices.length||q.quotedSkuCount}</td>
+            <td>{match&&prices.length?<details className="novea-price-details">
+              <summary>Printify #{match.blueprintId} · {prices.length} exact options</summary>
+              <div className="novea-variant-price-table-wrap"><table>
+                <thead><tr><th>Option</th><th>Fixed proposal</th><th>U.S. shipping</th><th>Modeled contribution</th></tr></thead>
+                <tbody>{prices.map(p=><tr key={p.variantId}>
+                  <td>{p.option}</td><td>{dollars(p.proposedRetailCents)}</td>
+                  <td>{dollars(p.basicUSShippingCents)}</td>
+                  <td>{dollars(p.modeledContributionCents)}</td>
+                </tr>)}</tbody>
+              </table></div>
+            </details>:"Awaiting owner browser sync"}</td>
+          </tr>;
+        })}</tbody>
       </table></div>
     </section>}
     {heldQuotes.length>0&&<section>
