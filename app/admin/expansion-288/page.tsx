@@ -66,6 +66,10 @@ export default function BulkExpansion288(){
   const [priceReviews,setPriceReviews]=useState<Record<string,PriceResult>>({});
   const [priceSyncMessage,setPriceSyncMessage]=useState("");
   const cancel=useRef(false);
+  // Save owner-verified supplier prices to the private server when NOVÉA
+  // Management is open, without requiring a download or manual copy.
+  const lastAutoSynced=useRef("");
+  const autoSyncInProgress=useRef(false);
   useEffect(()=>{
     try{
       const raw=window.localStorage.getItem(STORE_KEY);
@@ -545,11 +549,11 @@ export default function BulkExpansion288(){
   async function savePricingSnapshot(
     styles:Product[],supplierAudits:Record<string,Audit>,
     quotes:Record<string,PriceResult>,automatic=false
-  ){
+  ):Promise<boolean>{
     if(styles.length!==288||
        !Object.values(quotes).some(q=>q.status==="PRICE_PROPOSAL_READY")){
       if(!automatic)setPriceSyncMessage("No completed supplier prices are available to save yet.");
-      return;
+      return false;
     }
     try{
       if(!automatic)setPriceSyncMessage("Saving exact supplier prices privately…");
@@ -567,11 +571,32 @@ export default function BulkExpansion288(){
       setPriceSyncMessage("Saved "+result.quotedStyles+
         " product proposals / "+result.quotedOptions+
         " exact option prices to NOVÉA. No download needed.");
+      return true;
     }catch(error){
       setPriceSyncMessage("Private price sync not saved: "+
         (error instanceof Error?error.message:"Try again while signed in."));
+      return false;
     }
   }
+  useEffect(()=>{
+    // Only an authenticated owner with the exact 288-product batch can sync.
+    // A missing session makes no requests and leaves browser data intact.
+    if(running||items.length!==288||autoSyncInProgress.current)return;
+    if(!Object.values(priceReviews).some(q=>q.status==="PRICE_PROPOSAL_READY"))return;
+    const signature=JSON.stringify(priceReviews);
+    if(signature===lastAutoSynced.current)return;
+    let active=true;
+    void (async()=>{
+      const {data:{session},error}=await supabase.auth.getSession();
+      if(!active||error||!session?.access_token||autoSyncInProgress.current)return;
+      autoSyncInProgress.current=true;
+      try{
+        const saved=await savePricingSnapshot(items,audits,priceReviews,true);
+        if(saved)lastAutoSynced.current=signature;
+      }finally{autoSyncInProgress.current=false;}
+    })().catch(()=>{autoSyncInProgress.current=false;});
+    return()=>{active=false;};
+  },[items,audits,priceReviews,running]);
   async function copyHeld(){
     const heldItems=items.filter(p=>!!audits[String(p.blueprintId)]&&
       audits[String(p.blueprintId)].status!=="US_PROVIDER_IDENTIFIED");
