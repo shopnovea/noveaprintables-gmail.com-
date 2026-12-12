@@ -2258,6 +2258,8 @@ function SpecialtyProductCard({product:p}:{product:Product}){
 // Short, customer-facing browse labels only. Original category remains on
 // every product for print layouts, supplier options, pricing and fulfillment.
 // Categorizing a product never removes it or changes its checkout status.
+// These eleven concise categories organize EVERY listing; changing category
+// placement never changes approved prices, Printify variants or checkout.
 const categorySequence:string[] = [
   "Accessories",
   "Art",
@@ -2265,49 +2267,77 @@ const categorySequence:string[] = [
   "Candles",
   "Clothing",
   "Games",
-  "Gifts",
   "Home",
   "Kids",
   "Pets",
   "Stationery",
   "Tech"
 ];
-const originalToShopCategory:Record<string,string> = {
-  "Accessories": "Accessories",
-  "Keychains": "Accessories",
-  "Stickers": "Accessories",
-  "Magnets": "Accessories",
-  "Baby & Kids": "Kids",
-  "Tote Bags": "Bags",
-  "Candles": "Candles",
-  "Clothing": "Clothing",
-  "T-Shirts": "Clothing",
-  "Drinkware": "Home",
-  "Coasters": "Home",
-  "Home Decor": "Home",
-  "Kitchen & Dining": "Home",
-  "Games & Gifts": "Games",
-  "Puzzles": "Games",
-  "Ornaments": "Gifts",
-  "Other Gifts": "Gifts",
-  "Pet Accessories": "Pets",
-  "Phone Cases & Accessories": "Tech",
-  "Mouse Pads": "Tech",
-  "Journals & Notebooks": "Stationery",
-  "Gift Wrap & Packaging": "Stationery",
-  "Wall Art & Posters": "Art",
-  "Accessories & Keychains": "Accessories",
-  "Bags & Totes": "Bags",
-  "Games & Puzzles": "Games",
-  "Home & Kitchen": "Home",
-  "Ornaments & Gifts": "Gifts",
-  "Phone & Tech": "Tech",
-  "Stationery & Gift Wrap": "Stationery",
-  "Stickers & Magnets": "Accessories"
+// Broad upstream supplier categories (especially "Other Gifts") are not
+// accurate shopper destinations. Route each of NOVÉA's existing 22 supplier
+// "Other Gifts" styles by the actual product, rather than adding a catch-all.
+const giftStyleCategoryByBlueprintId:Record<number,string>={
+  785:"Stationery",  // Greeting cards
+  2048:"Clothing",   // Unisex sweatshort
+  5616:"Accessories",// Cap
+  5121:"Bags",       // Collapsible cooler
+  5117:"Bags",       // Cube cooler
+  5603:"Accessories",// Trucker hat
+  12677:"Home",      // Flask / drinkware
+  5118:"Bags",       // 12-can cooler
+  4805:"Bags",       // 18-can cooler
+  482:"Home",        // Insulated bottle
+  5119:"Bags",       // 24-can cooler
+  5072:"Bags",       // Rucksack
+  3628:"Clothing",   // Fleece vest
+  928:"Art",         // Hanging acrylic print
+  961:"Art",         // Triptych acrylic print
+  1303:"Home",       // Tabletop sign
+  5360:"Home",       // Dome acrylic sign
+  5361:"Home",       // Rectangular table sign
+  5617:"Accessories",// Trucker hat
+  5285:"Accessories",// Visor
+  5063:"Bags",       // Sling bag
+  2957:"Accessories" // Bracelet
+};
+const originalToShopCategory:Record<string,string>={
+  "Accessories":"Accessories",
+  "Keychains":"Accessories",
+  "Stickers":"Accessories",
+  "Magnets":"Accessories",
+  "Baby & Kids":"Kids",
+  "Tote Bags":"Bags",
+  "Candles":"Candles",
+  "Clothing":"Clothing",
+  "T-Shirts":"Clothing",
+  "Drinkware":"Home",
+  "Coasters":"Home",
+  "Home Decor":"Home",
+  "Kitchen & Dining":"Home",
+  "Games & Gifts":"Games",
+  "Puzzles":"Games",
+  "Ornaments":"Home",
+  "Other Gifts":"Accessories",
+  "Gifts":"Home",
+  "Pet Accessories":"Pets",
+  "Phone Cases & Accessories":"Tech",
+  "Mouse Pads":"Tech",
+  "Journals & Notebooks":"Stationery",
+  "Gift Wrap & Packaging":"Stationery",
+  "Wall Art & Posters":"Art",
+  "Accessories & Keychains":"Accessories",
+  "Bags & Totes":"Bags",
+  "Games & Puzzles":"Games",
+  "Home & Kitchen":"Home",
+  "Ornaments & Gifts":"Home",
+  "Phone & Tech":"Tech",
+  "Stationery & Gift Wrap":"Stationery",
+  "Stickers & Magnets":"Accessories"
 };
 const storefrontCategory = (product:Product) =>
-  product.title === "Plush Poncho" ? "Clothing" :
-  originalToShopCategory[product.category] ?? "Gifts";
+  product.title==="Plush Poncho"?"Clothing":
+  giftStyleCategoryByBlueprintId[product.blueprintId??0] ??
+  originalToShopCategory[product.category] ?? "Home";
 const pageSizeOptions=[12,24,48,60,72,"all"] as const;
 type PageSize=typeof pageSizeOptions[number];
 type CatalogSort="featured"|"price-low"|"price-high"|"name-asc"|"name-desc";
