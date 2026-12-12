@@ -697,6 +697,60 @@ function renderPriceWithGreenShipping(text:string){
     <span className="novea-free-shipping-text">{mark}</span>
     {text.slice(index+mark.length)}</>;
 }
+
+/** Visual only. Price, checkout, SKU approval and actual print files remain unchanged.
+ * Supplier photos are not calibrated mockups; artwork placement is illustrative. */
+function productPlacement(name:string,option:string){
+  const s=(name+" "+option).toLowerCase();
+  if(/crew neck|v-neck|t-shirt|tee|bodysuit|hoodie|sweatshirt|long sleeve|raglan|tank|polo/.test(s))
+    return ["35%","33%","30%","32%",false] as const;
+  if(/tote|gift bag|lunch bag/.test(s))return ["31%","34%","38%","36%",false] as const;
+  if(/apron/.test(s))return ["33%","34%","34%","38%",false] as const;
+  if(/cap|hat/.test(s))return ["36%","38%","28%","22%",false] as const;
+  if(/candle/.test(s))return ["36%","40%","28%","29%",false] as const;
+  if(/phone case|phone grip|wallet/.test(s))return ["39%","29%","22%","43%",false] as const;
+  if(/sock/.test(s))return ["35%","30%","30%","39%",false] as const;
+  if(/ornament|keychain|keyring|magnet|coaster|pin button|puzzle|sticker/.test(s))
+    return ["31%","30%","38%","39%",/round|circle/.test(s)] as const;
+  if(/journal|notebook|poster|card|paper|mouse pad/.test(s))
+    return ["25%","27%","50%","48%",false] as const;
+  return ["32%","32%","36%","35%",false] as const;
+}
+function LiveProductPreview({product,photo,artwork,hasArtwork,shirt,babyKids}:{
+  product:typeof catalog[number];photo:ReturnType<typeof photoForSelectedProduct>;
+  artwork:string|null;hasArtwork:boolean;shirt:boolean;babyKids:boolean;
+}){
+  const [left,top,width,height,rounded]=productPlacement(product.name,product.option);
+  const ornament=hasRealOrnamentPhoto(product.name);
+  const hasPhoto=!!photo.url||ornament;
+  return <div className="novea-live-preview" aria-label="Live product preview">
+    <div className="novea-live-heading">Live Product Preview</div>
+    <div className="novea-live-stage" aria-live="polite">
+      {ornament?<RealOrnamentPhoto title={product.name} option={product.option}/>
+        :shirt?<PrintifyShirtPreview key={product.id} name={product.name}
+            option={product.option} variantId={product.id}
+            fallbackPhoto={photo.url} exactColorPhoto={photo.kind==="exact"}
+            babyKids={babyKids}/>
+        :<SupplierPhotoDisplay photo={photo}
+            alt={"Supplier photo of "+product.name+" — "+product.option}/>}
+      {hasPhoto&&<div className="novea-live-placement"
+        style={{left,top,width,height,borderRadius:rounded?"50%":"4px"}}>
+        {hasArtwork&&artwork
+          ?<img src={artwork} alt="Your artwork shown on selected product"
+            draggable={false} style={{width:"100%",height:"100%",
+              objectFit:"fill",borderRadius:rounded?"50%":0}}/>
+          :<span className="novea-empty-placement">Your design here</span>}
+      </div>}
+    </div>
+    <div className="novea-live-caption">
+      <strong>{customerProductName(product.name)}</strong> · {product.option}
+      <span>Illustrative placement, not a supplier print proof.
+        Supplier photos may show a different color or variation.
+        The actual print area follows the selected supplier option.</span>
+    </div>
+  </div>;
+}
+
 function ProductEditor({product,availableProducts,onSelectProduct}:{product:typeof catalog[number];availableProducts:typeof catalog;onSelectProduct:(id:string)=>void}) {
   const PRINT_WIDTH=product.width, PRINT_HEIGHT=product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
   // The supplier's 1.5 x 72-inch ribbon area is exceptionally narrow.
@@ -1932,23 +1986,12 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
         This price is for your finished personalized product with your design added — not a charge for designing. Create and edit for free; you pay only if you place an order. <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span> is included with eligible personalized products. 
       </p>
       <ChristmasDeliveryNotice />
-       <section aria-labelledby="novea-create-steps" style={{maxWidth:1150,margin:"18px auto 26px",background:"#FFFFFF",border:"1px solid #EADBC8",borderRadius:16,padding:"20px 24px"}}>
-        <h2 id="novea-create-steps" style={{fontSize:24,color:"#652C46",margin:"0 0 14px",textAlign:"center"}}>How to make your {displayName}</h2>
-        <ol style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12,listStyle:"none",padding:0,margin:0}}>
-          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>1. Add your picture</strong>Click <strong>Upload Photo or Artwork</strong> below, choose a saved design, or use the artwork you brought from Creative Studio.</li>
-          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>2. Make it yours</strong>Drag the image on the editing workspace to move it. Drag the corner handles to resize. Add text in the customization panel if you like.</li>
-          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>3. Confirm your design</strong>Review your design above, then check the confirmation box. Your print artwork prepares automatically.</li>
-          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>4. Order, if available</strong>Sign in, review your order, then click <strong>Continue to Secure Checkout</strong>. If checkout is unavailable, you can still save your design.</li>
-        </ol>
-        <p role="status" style={{fontWeight:700,color:"#477D6A",margin:"16px 0 8px",textAlign:"center"}}>
-          {hasArtwork ? "✓ Your artwork is on this item. Move or resize it below, then review your design." : "Start here: click Upload Photo or Artwork below. Creating a design is free."}
-        </p>
-        {hasArtwork && <p style={{textAlign:"center",margin:0}}><a href="#novea-confirm-design" style={{color:"#652C46",fontWeight:700}}>Go to Review &amp; Order </a></p>}
-      </section>
+       <p className="novea-quick-help">Add your artwork, drag to move or resize,
+        and see its placement on the selected product alongside your workspace.</p>
 
       <div className="workspace">
         <section ref={stickyWorkspaceRef} className="preview-section" id="novea-edit-workspace" style={{scrollMarginTop:24,top:stickyWorkspaceTop}}>
-          <h2>Your Editing Workspace — Move &amp; Resize Here</h2>
+          <h2>Your Design Workspace</h2>
           {ribbonMagnified&&<p className="note" role="note"
             style={{textAlign:"center",fontWeight:600}}>
             Ribbon design workspace is magnified 8× horizontally for editing.
@@ -2206,6 +2249,36 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
         </section>
 
         <section className="controls">
+          <LiveProductPreview product={product} photo={finalProductPhoto}
+            artwork={livePreview} hasArtwork={hasArtwork}
+            shirt={!!shirtPhoto||isVerifiedBabyFabric} babyKids={isVerifiedBabyFabric}/>
+          <div className="novea-live-options">
+            <p className="novea-live-price">{renderPriceWithGreenShipping(displayPriceText)}</p>
+            <p className="novea-live-shipping">✓ Free U.S. Shipping Included</p>
+            {hasShirtOptions
+              ?<div className="novea-live-variants">
+                  <label>Size
+                    <select value={shirtSize} onChange={e=>{
+                      const next=finalOptions.find(item=>item.option===e.target.value+" / "+shirtColor)
+                        ||finalOptions.find(item=>item.option.startsWith(e.target.value+" / "));
+                      if(next)onSelectProduct(next.id);
+                    }}>{shirtSizes.map(v=><option key={v} value={v}>{v}</option>)}</select>
+                  </label>
+                  <label>Color
+                    <select value={shirtColor} onChange={e=>{
+                      const next=finalOptions.find(item=>item.option===shirtSize+" / "+e.target.value);
+                      if(next)onSelectProduct(next.id);
+                    }}>{shirtColors.map(v=><option key={v} value={v}>{v}</option>)}</select>
+                  </label>
+                </div>
+              :finalOptions.length>1
+                ?<label>Size, color or shape
+                    <select value={product.id} onChange={e=>onSelectProduct(e.target.value)}>
+                      {finalOptions.map(item=><option key={item.id} value={item.id}>{item.option}</option>)}
+                    </select>
+                  </label>
+                :null}
+          </div>
           <h2>Customize Your Product</h2>
 
           <details open>
@@ -2596,74 +2669,26 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
               </p>
               {product.name==="Puzzle"&&<PuzzlePrintLayout option={product.option}/>} 
             </div>
-            <h3>Product &amp; Artwork Preview</h3>
-            <p className="note" style={{margin:"8px 0"}}>
-              Changing this product's size, color or shape updates the
-              supplier photo below. Your printable artwork is shown separately
-              at its actual proportions, without an invented product outline
-              or misleading mockup placement.
-            </p>
-            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(215px,1fr))",
-              gap:16,alignItems:"start",margin:"16px 0 20px"}}>
-              <div style={{background:"#f8f5f1",border:"1px solid #eadbd0",
-                borderRadius:12,padding:12,minWidth:0}}>
-                <strong style={{display:"block",marginBottom:8,color:"#652c46"}}>
-                  Real supplier product photo
-                </strong>
-                <div style={{height:300,width:"100%",position:"relative",
-                  display:"flex",alignItems:"center",justifyContent:"center",
-                  overflow:"hidden",background:"#fff",borderRadius:9,minWidth:0,minHeight:0}}>
-                  {hasRealOrnamentPhoto(product.name)
-                    ?<RealOrnamentPhoto title={product.name} option={product.option}/>
-                    :(shirtPhoto||isVerifiedBabyFabric)
-                      ?<PrintifyShirtPreview name={product.name} option={product.option}
-                          variantId={product.id} fallbackPhoto={finalProductPhoto.url}
-                          exactColorPhoto={finalProductPhoto.kind==="exact"}
-                          babyKids={isVerifiedBabyFabric}/>
-                      :<SupplierPhotoDisplay photo={finalProductPhoto}
-                          alt={product.name+" — "+product.option+
-                            " — genuine Printify supplier photo"}/>}
-                </div>
-                <p className="note" style={{margin:"9px 0 0",fontSize:12}}>
-                  Selected: {product.option}.
-                  {finalProductPhoto.kind==="exact"||hasRealOrnamentPhoto(product.name)
-                    ?" Photograph from the supplier's product gallery."
-                    :" Supplier example photograph; the pictured color or variation may differ."}
-                </p>
+            <h3>Review Your Artwork</h3>
+            <p className="note">Your design appears on the product preview above.
+              Check the actual print artwork below before approving.</p>
+            <details className="novea-proof-details">
+              <summary>Inspect print artwork and edges</summary>
+              <div style={{height:300,width:"100%",background:"#fff",
+                display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",
+                borderRadius:9,padding:10,boxSizing:"border-box"}}>
+                {livePreview
+                  ?<img src={proofCurrent&&proof?proof.url:livePreview}
+                    alt={"Print artwork for "+product.name+" at "+PRINT_WIDTH+" by "+PRINT_HEIGHT+" pixels"}
+                    style={{width:"100%",height:"100%",objectFit:"contain"}}/>
+                  :<p className="note">Preparing your artwork...</p>}
               </div>
-              <div style={{background:"#f8f5f1",border:"1px solid #eadbd0",
-                borderRadius:12,padding:12,minWidth:0}}>
-                <strong style={{display:"block",marginBottom:8,color:"#652c46"}}>
-                  Your printable design
-                </strong>
-                <div style={{height:300,width:"100%",background:"white",
-                  display:"flex",alignItems:"center",justifyContent:"center",
-                  borderRadius:9,overflow:"hidden",padding:10,boxSizing:"border-box",
-                  minHeight:0,minWidth:0}}>
-                  {livePreview
-                    ?<img src={proofCurrent&&proof?proof.url:livePreview}
-                      alt={"Your actual artwork for "+product.name+" at "+PRINT_WIDTH+
-                        " by "+PRINT_HEIGHT+" print proportions"}
-                      style={{display:"block",width:"100%",height:"100%",
-                        maxWidth:"100%",maxHeight:"100%",minHeight:0,minWidth:0,
-                        objectFit:"contain",objectPosition:"center"}}/>
-                    :<p className="note">Preparing your artwork...</p>}
-                </div>
-                <p className="note" style={{margin:"9px 0 0",fontSize:12}}>
-                  Print file: {PRINT_WIDTH} × {PRINT_HEIGHT} pixels.
-                  Review all edges before you approve printing.
-                </p>
-              </div>
-            </div>
-            {liveError&&<p className="error" role="status">
-              Artwork preview could not update. Review before ordering.
-            </p>}
-            <p className="note">
-              The product photograph and artwork are separate, not a
-              manufacturer-generated print mockup. Your selected
-              variant, printable surface and approved design are confirmed
-              before checkout. Product shape and finish are never simulated.
-            </p>
+              <p className="note">Print file: {PRINT_WIDTH} × {PRINT_HEIGHT} pixels.</p>
+            </details>
+            {liveError&&<p className="error" role="status">Artwork preview could not update.</p>}
+            <p className="note">Product preview is an illustrative placement guide,
+              not a manufacturer-generated proof. The supplier's actual print area
+              and your full-resolution artwork are used for printing.</p>
             <p><strong>{displayName}</strong></p>
             <h3>What's Included</h3>
             <p>Selected option: {product.option}</p>
@@ -2782,6 +2807,36 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
           margin-bottom: 32px;
         }
 
+        .novea-quick-help { max-width:1100px;margin:10px auto 18px;padding:13px 18px;
+          border-radius:12px;background:#fcf5eb;color:#652c46;
+          text-align:center;font-size:14px;line-height:1.5; }
+        .novea-live-preview {border:1px solid #eadbd0;border-radius:14px;
+          padding:12px;background:#fffdfb;min-width:0;}
+        .novea-live-heading {display:table;margin:0 auto 12px;color:white;
+          background:#9d607a;border-radius:20px;font-size:16px;font-weight:750;padding:9px 18px;}
+        .novea-live-stage {position:relative;height:clamp(250px,32vw,380px);
+          border-radius:12px;overflow:hidden;background:#f7f5f1;isolation:isolate;}
+        .novea-live-placement {position:absolute;z-index:15;pointer-events:none;
+          border:1.5px dashed rgba(255,255,255,.95);
+          outline:1px solid rgba(91,44,65,.65);display:flex;
+          align-items:center;justify-content:center;overflow:hidden;}
+        .novea-empty-placement {font-size:12px;font-weight:700;color:#652c46;
+          background:rgba(255,255,255,.85);text-align:center;padding:6px;}
+        .novea-live-caption {font-size:12px;color:#604f55;padding:11px 3px 2px;
+          text-align:center;line-height:1.45;overflow-wrap:anywhere;}
+        .novea-live-caption span {display:block;margin-top:5px;}
+        .novea-live-options {border-bottom:1px solid #eadbd0;margin:10px 0 18px;
+          padding:6px 0 16px;}
+        .novea-live-price {font-size:21px;font-weight:750;color:#652c46;
+          text-align:center;margin:8px 0 2px;}
+        .novea-live-shipping {color:#287741;text-align:center;
+          font-weight:700;margin:0 0 12px;font-size:13px;}
+        .novea-live-variants {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+        .novea-live-options label {font-weight:650;display:grid;gap:5px;font-size:13px;margin:0;}
+        .novea-live-options select {width:100%;max-width:100%;background:#fff;
+          border:1px solid #d7c9cd;border-radius:8px;padding:10px;color:#492d35;}
+        .novea-proof-details {margin:14px 0;}
+        .novea-proof-details summary {background:#f7ede9;color:#652c46;}
         .workspace {
           max-width: 1150px;
           margin: auto;
