@@ -224,6 +224,17 @@ for(const option of catalog){
   const listed=basicEditorOptionCap.get(option.name)!;
   if(listed.size<4)listed.add(option.id);
 }
+// A customer arriving with an exact variant link from the public catalog
+// must not be bounced to the empty product picker just because the editor's
+// featured/curated variants omit that color, finish or size. This only grants
+// free design access and never overrides the independent payment safeguards.
+function safeLinkedEditorVariant(p:typeof catalog[number]):boolean{
+  return !hiddenUntilSupplierVerified.has(p.name)&&
+    /^[1-9][0-9]{1,8}$/.test(p.id)&&
+    Number.isSafeInteger(p.width)&&p.width>=100&&
+    Number.isSafeInteger(p.height)&&p.height>=100&&
+    typeof p.position==="string"&&/^[a-z_]+$/.test(p.position);
+}
 function offeredInEditor(p:typeof catalog[number]):boolean{
   // Safe free design only until owner approves exact private production cost,
   // retail and catalog registration. Stripe checkout remains denied.
@@ -475,7 +486,8 @@ export default function UniversalPage() {
         }finally{if(active)setReady(true);}
       }else{
         if(!active)return;
-        setVariant(id && catalog.some(p=>p.id===id && offeredInEditor(p))?id:null);
+        setVariant(id && catalog.some(p=>p.id===id &&
+          (offeredInEditor(p)||safeLinkedEditorVariant(p)))?id:null);
         setReady(true);
       }
     };
@@ -483,7 +495,11 @@ export default function UniversalPage() {
     window.addEventListener("popstate",sync);
     return ()=>{active=false;window.removeEventListener("popstate",sync);};
   },[]);
-  const availableProducts=[...catalog.filter(offeredInEditor),...babyEditorOptions];
+  const standardProducts=catalog.filter(offeredInEditor);
+  const directlySelected=variant?catalog.find(p=>p.id===variant&&safeLinkedEditorVariant(p)):null;
+  const availableProducts=[...standardProducts,...babyEditorOptions,
+    ...(directlySelected&&!standardProducts.some(p=>p.id===directlySelected.id)
+      ?[directlySelected]:[])];
   const product=availableProducts.find(p=>p.id===variant);
   const gallery=usePrintifyGallery(product?.name==="Puzzle"
     ?"Puzzle (110, 252, 520, 1014-piece)":product?.name??"",
