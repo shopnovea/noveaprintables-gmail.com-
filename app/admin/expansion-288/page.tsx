@@ -64,6 +64,8 @@ export default function BulkExpansion288(){
   const [deepCheckedIds,setDeepCheckedIds]=useState<number[]>([]);
   const [reserveCheckedIds,setReserveCheckedIds]=useState<number[]>([]);
   const [priceReviews,setPriceReviews]=useState<Record<string,PriceResult>>({});
+  const [hydrated,setHydrated]=useState(false);
+  const [priceSyncMessage,setPriceSyncMessage]=useState("");
   const cancel=useRef(false);
   useEffect(()=>{
     try{
@@ -89,7 +91,16 @@ export default function BulkExpansion288(){
         }
       }
     }catch{/* No prior private audit progress to recover. */}
+    finally{setHydrated(true);}
   },[]);
+  useEffect(()=>{
+    if(!hydrated||items.length!==288||
+      !Object.values(priceReviews).some(q=>q.status==="PRICE_PROPOSAL_READY"))return;
+    const handle=window.setTimeout(()=>{
+      void savePricingSnapshot(items,audits,priceReviews,true);
+    },1400);
+    return()=>window.clearTimeout(handle);
+  },[hydrated,items,audits,priceReviews]);
   function save(items:Product[],audits:Record<string,Audit>,
     deeper:number[]=deepCheckedIds,reserves:number[]=reserveCheckedIds){
     setItems(items);setAudits(audits);setDeepCheckedIds(deeper);
@@ -533,87 +544,39 @@ export default function BulkExpansion288(){
       }
     }finally{setRunning(false);}
   }
-  /** Save the authenticated owner's existing price snapshot as a file.
-   * Include catalog identity and official supplier images, so newer reserve
-   * blueprint IDs can be matched without guessing from a product name.
-   * No tokens, customer data, hidden Printify records or network writes.
+  /** One secure, owner-authenticated save. Keep all 288 exact supplier IDs
+   * and full per-variant costs in private NOVÉA Storage, not in downloads.
+   * It DOES NOT approve any checkout SKU, charge a card or place an order.
    */
-  function downloadExactPricing(){
-    if(running)return;
-    const records=items.flatMap(item=>{
-      const result=priceReviews[String(item.blueprintId)];
-      if(result?.status!=="PRICE_PROPOSAL_READY"||
-         !Number.isSafeInteger(result.providerId)||result.providerId<1)
-        return [];
-      return (result.samples??[]).flatMap(sample=>{
-        const values=[sample.variantId,sample.manufacturingCostCents,
-          sample.basicUSShippingCents,sample.proposedRetailCents,
-          sample.modeledContributionCents];
-        if(!values.every(Number.isSafeInteger)||
-           sample.variantId<1||sample.manufacturingCostCents<1||
-           sample.basicUSShippingCents<0||sample.proposedRetailCents<1||
-           sample.modeledContributionCents<500)return [];
-        return [{
-          blueprintId:item.blueprintId,title:item.title,
-          category:item.category,brand:item.brand,
-          image:item.image,source:item.source,
-          providerId:result.providerId,
-          providerName:result.providerName??null,
-          variantId:sample.variantId,option:sample.option,
-          manufacturingCostCents:sample.manufacturingCostCents,
-          basicUSShippingCents:sample.basicUSShippingCents,
-          proposedRetailCents:sample.proposedRetailCents,
-          modeledContributionCents:sample.modeledContributionCents
-        }];
-      });
-    });
-    if(!records.length){
-      setMessage("No exact supplier-cost price proposals are saved in this browser yet.");
+  async function savePricingSnapshot(
+    styles:Product[],supplierAudits:Record<string,Audit>,
+    quotes:Record<string,PriceResult>,automatic=false
+  ){
+    if(styles.length!==288||
+       !Object.values(quotes).some(q=>q.status==="PRICE_PROPOSAL_READY")){
+      if(!automatic)setPriceSyncMessage("No completed supplier prices are available to save yet.");
       return;
     }
-    const report=JSON.stringify({
-      report:"NOVEA_OWNER_EXACT_COST_QUOTES",
-      createdAt:new Date().toISOString(),
-      currency:"USD",pricingGoal:"$5 modeled contribution",
-      basicUSShippingIncluded:true,
-      source:"Owner's previously saved NOVÉA exact Printify shop-cost audit",
-      checkoutApproved:false,
-      count:records.length,
-      quotedStyles:new Set(records.map(row=>row.blueprintId)).size,
-      items:items.map(item=>({
-        blueprintId:item.blueprintId,title:item.title,
-        category:item.category,brand:item.brand,
-        image:item.image,source:item.source,
-        usProviderId:audits[String(item.blueprintId)]?.usProviderId??null,
-        usProviderName:audits[String(item.blueprintId)]?.usProviderName??null
-      })),
-      held:items.flatMap(item=>{
-        const record=priceReviews[String(item.blueprintId)];
-        if(!record||record.status==="PRICE_PROPOSAL_READY")return [];
-        return [{
-          blueprintId:item.blueprintId,title:item.title,
-          status:record.status,reason:record.reason,
-          providerId:record.providerId,
-          category:item.category,brand:item.brand,
-          image:item.image,source:item.source
-        }];
-      }),
-      entries:records
-    },null,2);
-    const blob=new Blob([report],{type:"application/json;charset=utf-8"});
-    const url=URL.createObjectURL(blob);
-    const link=document.createElement("a");
-    link.href=url;
-    link.download="novea-exact-supplier-prices.json";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(()=>URL.revokeObjectURL(url),1000);
-    setMessage("Downloaded novea-exact-supplier-prices.json with "+
-      records.length+" option prices and all "+items.length+
-      " product IDs. Attach that file in our ChatGPT conversation to "+
-      "finish matching the reserve products. No purchases or orders.");
-
+    try{
+      if(!automatic)setPriceSyncMessage("Saving exact supplier prices privately…");
+      const {data,error}=await supabase.auth.getSession();
+      const token=data.session?.access_token;
+      if(error||!token)throw Error("Sign in as the NOVÉA owner to save prices.");
+      const response=await fetch("/api/admin/expansion-price-sync",{
+        method:"POST",cache:"no-store",
+        headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+        body:JSON.stringify({items:styles,audits:supplierAudits,priceReviews:quotes})
+      });
+      const result=await response.json();
+      if(!response.ok||!result.saved)throw Error(
+        result.error??"Private price save failed.");
+      setPriceSyncMessage("Saved "+result.quotedStyles+
+        " product proposals / "+result.quotedOptions+
+        " exact option prices to NOVÉA. No download needed.");
+    }catch(error){
+      setPriceSyncMessage("Private price sync not saved: "+
+        (error instanceof Error?error.message:"Try again while signed in."));
+    }
   }
   async function copyHeld(){
     const heldItems=items.filter(p=>!!audits[String(p.blueprintId)]&&
@@ -736,8 +699,8 @@ export default function BulkExpansion288(){
         {priceProposed>0&&
           <button type="button" disabled={running} style={{
             ...btn,background:"#E4EDDF",opacity:running?.6:1}}
-            onClick={()=>downloadExactPricing()}>
-            Download {priceProposed} Exact Supplier Prices
+            onClick={()=>void savePricingSnapshot(items,audits,priceReviews)}>
+            Save {priceProposed} Exact Prices to NOVÉA
           </button>}
         {(missingShopCosts>0||privateCostHolds>0)&&items.length===288&&usApproved.length>0&&
           <button type="button" disabled={running} style={{
@@ -756,6 +719,9 @@ export default function BulkExpansion288(){
         suppliers; this is a paced foreground review, not a background job.</p>}
       {message&&<p role="status" style={{fontWeight:650,color:"#652C46"}}>
         {message}
+      </p>}
+      {priceSyncMessage&&<p role="status" style={{fontSize:13,color:"#365C46"}}>
+        {priceSyncMessage}
       </p>}
     </section>
     {items.length===288&&<section style={{background:"#F9FCFE",
