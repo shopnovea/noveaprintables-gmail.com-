@@ -13,7 +13,7 @@ export const dynamic="force-dynamic";
 export const maxDuration=300;
 const SOURCE="internal/owner-pricing/expansion-288.json";
 const DESTINATION="internal/owner-pricing/daily-fixed-price-report.json";
-const BUCKET="customer-artwork";
+const BUCKET="novea-private-pricing";
 const LIMIT_MS=235000;
 const reply=(v:object,status=200)=>NextResponse.json(v,{
   status,headers:{"Cache-Control":"private, no-store"}
