@@ -279,7 +279,10 @@ export async function GET(request:Request){
         updatedAt:new Date().toISOString(),registered:0,held:0};
     // Authenticated restart retries supplier reads without deleting any
     // recovered prices or pre-existing active catalog listings.
-    const cursor=new URL(request.url).searchParams.get("restart")==="yes"?0:saved.cursor;
+    const params=new URL(request.url).searchParams;
+    const seek=Number(params.get("seek"));
+    const cursor=params.has("seek")&&Number.isSafeInteger(seek)&&seek>=0&&
+      seek<=idx.records.length?seek:params.get("restart")==="yes"?0:saved.cursor;
     const limit=Math.min(50,Math.max(1,Number(new URL(request.url).searchParams.get("limit"))||30));
     const subset=idx.records.slice(cursor,cursor+limit);
     let offset=0,ready:Array<{item:PublicItem;review:Review}>=[];
@@ -309,7 +312,7 @@ export async function GET(request:Request){
       saved.priceReviews[String(item.blueprintId)]=review;
     }
     const released=await register(admin,ready);
-    saved.cursor=cursor+subset.length;
+    saved.cursor=params.has("seek")?Math.max(saved.cursor,cursor+subset.length):cursor+subset.length;
     saved.totalRecords=idx.records.length;
     saved.updatedAt=new Date().toISOString();
     saved.registered+=released.registered;
