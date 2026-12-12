@@ -36,7 +36,7 @@ async function owner(request:Request):Promise<boolean>{
   return !error&&!!user?.email_confirmed_at&&user.email?.toLowerCase().trim()===email;
 }
 async function get<T>(path:string):Promise<T>{
-  if(!/^\/v[12]\/(?:shops\/[0-9]+\/products\.json\?page=[0-9]+&limit=50|catalog\/print_providers\/[0-9]+\.json|catalog\/blueprints\/[0-9]+\/print_providers(?:\.json|\/[0-9]+\/(?:variants\.json|shipping(?:\/(?:economy|standard))?\.json))|catalog\/print_providers\/[0-9]+\.json)$/.test(path))
+  if(!/^\/v[12]\/(?:shops\/[0-9]+\/products\.json\?page=[0-9]+&limit=50|catalog\/print_providers\/[0-9]+\.json|catalog\/blueprints\/[0-9]+\/print_providers(?:\.json|\/[0-9]+\/(?:variants\.json|shipping(?:\/(?:economy|standard))?\.json)))$/.test(path))
     throw Error("Unsupported read-only supplier request.");
   const {token}=getPrintifyConfig();
   const response=await fetch("https://api.printify.com"+path,{
