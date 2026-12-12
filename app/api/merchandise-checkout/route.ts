@@ -31,6 +31,7 @@ import {verifyBabyKidsSupplierSku} from "../../../lib/baby-kids-supplier-verific
 import {longSleeveReplacementSku,longSleeveReplacementSkus,verifyLongSleeveReplacementSupplier} from "../../../lib/long-sleeve-replacement-sale";
 import {youthCompetitorSku,youthCompetitorSkus,verifyYouthCompetitorSupplier} from "../../../lib/youth-competitor-sale";
 import {budgetGarmentSku,budgetGarmentSkus,verifyBudgetGarment} from "../../../lib/budget-garment-sale";
+import {resolveExpansionSku,expansionStyleMinimumBase} from "../../../lib/novea-expansion-sale";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -99,6 +100,8 @@ export async function POST(request: Request) {
     const matches = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus(),...longSleeveReplacementSkus(),...youthCompetitorSkus(),...budgetGarmentSkus()].filter(v => v.variantId === variantId);
     const baby=await resolveBabyKidsVariant(variantId);
     const extra = matches.length === 0 && !baby ? additionalApprovedVariant(variantId) : null;
+    const releasedExpansion=matches.length===0&&!baby&&!extra
+      ?await resolveExpansionSku(variantId).catch(()=>null):null;
     let sku: ApprovedMerchSku | null = matches.length === 1
       ? longSleeveReplacementSku(variantId) ?? youthCompetitorSku(variantId) ?? budgetGarmentSku(variantId) ?? phoneCaseSku(variantId) ?? finalSixSku(variantId) ?? nextScreen11Sku(variantId) ?? expansionSaleSku(variantId) ?? paperGoodsSaleSku(variantId) ?? candleSaleSku(variantId) ?? specialtySaleSku(variantId) ?? getApprovedMerchSku(matches[0].title, variantId) : null;
     if (baby) {
@@ -114,6 +117,7 @@ export async function POST(request: Request) {
         return json({error:"This supplier price or shipping rate changed. Checkout is paused for this option."},409);
       }
     }
+    if(releasedExpansion)sku=releasedExpansion;
     if (!sku) return json({ error: "This merchandise variant is not approved for sale." }, 409);
     // Never take a payment for a supplier with a foreign or unknown location.
     try { await requireUSPrintifyProvider(sku.providerId); }
@@ -132,8 +136,11 @@ export async function POST(request: Request) {
     const { data: registered, error: productError } = await admin.from("products")
       .select("id,seller_id,title,price,status").eq("seller_id", mouse.seller_id)
       .eq("title", sku.title).limit(2);
-    const basePrice = baby ? baby.retailCents-baby.shippingCents : extra ? additionalMinimumPrice(sku.title)
-      : Math.min(...[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus(),...longSleeveReplacementSkus(),...youthCompetitorSkus(),...budgetGarmentSkus()]
+    const basePrice = releasedExpansion?
+       await expansionStyleMinimumBase(sku.title):
+       baby ? baby.retailCents-baby.shippingCents:
+       extra ? additionalMinimumPrice(sku.title):
+       Math.min(...[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus(),...longSleeveReplacementSkus(),...youthCompetitorSkus(),...budgetGarmentSkus()]
           .filter(v => v.title === sku.title).map(v => v.itemPriceCents));
     if (productError || registered?.length !== 1 || registered[0].status !== "active" ||
         Math.round(Number(registered[0].price) * 100) !== basePrice)
@@ -180,7 +187,7 @@ export async function POST(request: Request) {
     const fee = Math.ceil(total * 0.029) + 30;
     if (subtotal + roundingCents - sku.productionCostCents - fee < 500)
       return json({ error: "Supplier pricing requires review." }, 409);
-    if (!extra) {
+    if (!extra&&!releasedExpansion) {
       try {
         if(baby)await verifyBabyKidsSupplierSku(variantId);
         else if(longSleeveReplacementSku(variantId))await verifyLongSleeveReplacementSupplier(sku);
