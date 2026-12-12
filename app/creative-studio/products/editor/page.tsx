@@ -2207,6 +2207,27 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
 
         <section className="controls">
           <h2>Customize Your Product</h2>
+          {(!!shirtPhoto||isVerifiedBabyFabric)&&
+            <div className="novea-shirt-art-preview">
+              <h3 style={{textAlign:"center",margin:"0 0 10px",color:"#652c46"}}>
+                Your Design on the Shirt
+              </h3>
+              <div style={{position:"relative",height:320,background:"#f7f5f1",
+                borderRadius:10,overflow:"hidden"}}>
+                <PrintifyShirtPreview key={product.id}
+                  name={product.name} option={product.option}
+                  variantId={product.id} fallbackPhoto={finalProductPhoto.url}
+                  exactColorPhoto={finalProductPhoto.kind==="exact"}
+                  babyKids={isVerifiedBabyFabric} artwork={hasArtwork?livePreview:null}/>
+              </div>
+              <p style={{fontSize:12,color:"#604f55",lineHeight:1.45,
+                textAlign:"center",margin:"8px 0 0"}}>
+                Move or resize your artwork in the workspace. Its position
+                updates here using the supplier's actual front print area
+                when available. Preview only.
+              </p>
+            </div>}
+
 
           <details open>
             <summary>Choose from My Designs</summary>
@@ -2541,158 +2562,6 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
             </div>
           </details>
 
-          <section className="approval-panel">
-            <h2>Your Finished Product</h2>
-            <div style={{border:"1px solid #eadbd0",borderRadius:12,padding:"16px",margin:"14px 0 20px",background:"#fffdf9"}}>
-              <h3 style={{margin:"0 0 8px",color:"#652c46"}}>
-                Review {customerProductName(product.name)} Options
-              </h3>
-              <p className="note" style={{margin:"0 0 14px"}}>
-                Change the available size, color or shape of this product only.
-                Your artwork remains editable; review its placement and confirm
-                again before ordering.
-              </p>
-              <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(175px,1fr))",gap:12}}>
-                {finalOptions.length===1
-                  ?<p style={{margin:0,fontSize:14}}>
-                    <strong>Selected option:</strong> {product.option}
-                  </p>
-                  :null}
-                {finalOptions.length>1&&(product.name==="Puzzle"
-                  ?<div style={{gridColumn:"1 / -1"}}>
-                     <PuzzleVariantControls variants={finalOptions}
-                       selected={product} onChange={onSelectProduct}/>
-                   </div>
-                  :isVerifiedBabyFabric
-                   ?<BabyKidsVariantPickers variants={finalOptions}
-                      selected={product} onChange={onSelectProduct}/>
-                  :hasShirtOptions ? <>
-                  <label style={{display:"grid",gap:6,fontWeight:700}}>Shirt size
-                    <select value={shirtSize} onChange={e=>{
-                      const next=finalOptions.find(item=>item.option===e.target.value+" / "+shirtColor)
-                        || finalOptions.find(item=>item.option.startsWith(e.target.value+" / "));
-                      if(next)onSelectProduct(next.id);
-                    }} style={{width:"100%",padding:10,border:"1px solid #ccbcb0",borderRadius:8,background:"white"}}>
-                      {shirtSizes.map(size=><option key={size} value={size}>{size}</option>)}
-                    </select>
-                  </label>
-                  <label style={{display:"grid",gap:6,fontWeight:700}}>Shirt color
-                    <select value={shirtColor} onChange={e=>{
-                      const next=finalOptions.find(item=>item.option===shirtSize+" / "+e.target.value);
-                      if(next)onSelectProduct(next.id);
-                    }} style={{width:"100%",padding:10,border:"1px solid #ccbcb0",borderRadius:8,background:"white"}}>
-                      {shirtColors.map(color=><option key={color} value={color}>{color}</option>)}
-                    </select>
-                  </label>
-                </> : <label style={{display:"grid",gap:6,fontWeight:700}}>Size, color or shape
-                  <select value={product.id} onChange={e=>onSelectProduct(e.target.value)}
-                    style={{width:"100%",padding:10,border:"1px solid #ccbcb0",borderRadius:8,background:"white"}}>
-                    {finalOptions.map(item=><option key={item.id} value={item.id}>{item.option}</option>)}
-                  </select>
-                </label>)}
-              </div>
-              <p aria-live="polite" style={{fontSize:14,margin:"12px 0 0",color:"#652c46"}}>
-                Selected: {customerProductName(product.name)} — {product.option}
-              </p>
-              {product.name==="Puzzle"&&<PuzzlePrintLayout option={product.option}/>} 
-            </div>
-            <h3>Product &amp; Artwork Preview</h3>
-            <p className="note" style={{margin:"8px 0"}}>
-              Changing this product's size, color or shape updates the
-              supplier photo below. Your printable artwork is shown separately
-              at its actual proportions, without an invented product outline
-              or misleading mockup placement.
-            </p>
-            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(215px,1fr))",
-              gap:16,alignItems:"start",margin:"16px 0 20px"}}>
-              <div style={{background:"#f8f5f1",border:"1px solid #eadbd0",
-                borderRadius:12,padding:12,minWidth:0}}>
-                <strong style={{display:"block",marginBottom:8,color:"#652c46"}}>
-                  Real supplier product photo
-                </strong>
-                <div style={{height:300,width:"100%",position:"relative",
-                  display:"flex",alignItems:"center",justifyContent:"center",
-                  overflow:"hidden",background:"#fff",borderRadius:9,minWidth:0,minHeight:0}}>
-                  {hasRealOrnamentPhoto(product.name)
-                    ?<RealOrnamentPhoto title={product.name} option={product.option}/>
-                    :(shirtPhoto||isVerifiedBabyFabric)
-                      ?<PrintifyShirtPreview name={product.name} option={product.option}
-                          variantId={product.id} fallbackPhoto={finalProductPhoto.url}
-                          exactColorPhoto={finalProductPhoto.kind==="exact"}
-                          babyKids={isVerifiedBabyFabric}/>
-                      :<SupplierPhotoDisplay photo={finalProductPhoto}
-                          alt={product.name+" — "+product.option+
-                            " — genuine Printify supplier photo"}/>}
-                </div>
-                <p className="note" style={{margin:"9px 0 0",fontSize:12}}>
-                  Selected: {product.option}.
-                  {finalProductPhoto.kind==="exact"||hasRealOrnamentPhoto(product.name)
-                    ?" Photograph from the supplier's product gallery."
-                    :" Supplier example photograph; the pictured color or variation may differ."}
-                </p>
-              </div>
-              <div style={{background:"#f8f5f1",border:"1px solid #eadbd0",
-                borderRadius:12,padding:12,minWidth:0}}>
-                <strong style={{display:"block",marginBottom:8,color:"#652c46"}}>
-                  Your printable design
-                </strong>
-                <div style={{height:300,width:"100%",background:"white",
-                  display:"flex",alignItems:"center",justifyContent:"center",
-                  borderRadius:9,overflow:"hidden",padding:10,boxSizing:"border-box",
-                  minHeight:0,minWidth:0}}>
-                  {livePreview
-                    ?<img src={proofCurrent&&proof?proof.url:livePreview}
-                      alt={"Your actual artwork for "+product.name+" at "+PRINT_WIDTH+
-                        " by "+PRINT_HEIGHT+" print proportions"}
-                      style={{display:"block",width:"100%",height:"100%",
-                        maxWidth:"100%",maxHeight:"100%",minHeight:0,minWidth:0,
-                        objectFit:"contain",objectPosition:"center"}}/>
-                    :<p className="note">Preparing your artwork...</p>}
-                </div>
-                <p className="note" style={{margin:"9px 0 0",fontSize:12}}>
-                  Print file: {PRINT_WIDTH} × {PRINT_HEIGHT} pixels.
-                  Review all edges before you approve printing.
-                </p>
-              </div>
-            </div>
-            {liveError&&<p className="error" role="status">
-              Artwork preview could not update. Review before ordering.
-            </p>}
-            <p className="note">
-              The product photograph and artwork are separate, not a
-              manufacturer-generated print mockup. Your selected
-              variant, printable surface and approved design are confirmed
-              before checkout. Product shape and finish are never simulated.
-            </p>
-            <p><strong>{displayName}</strong></p>
-            <h3>What's Included</h3>
-            <p>Selected option: {product.option}</p>
-            {shirtPhoto && <p style={{display:"flex",alignItems:"center",gap:8}}>{fabricColor(product.option) && <span style={{display:"inline-block",width:24,height:24,border:"1px solid #888",borderRadius:4,background:fabricColor(product.option)}}/>} Fabric color: {product.option.split(" / ").pop()} {fabricColor(product.option) ? "(approximate swatch)" : "(swatch not verified)"}</p>}
-            {isTote && <p>Fabric color: <span style={{display:"inline-block",width:20,height:20,verticalAlign:"middle",border:"1px solid #888",background:toteColors(product.option).body}}/> {product.option} (approximate)</p>}
-            {!fabricProduct && <p>Printed background: {background === "transparent" ? "Transparent" : background}</p>}
-            <p>Quantity: {included}</p>
-            <p>Current design surface: {product.position}</p>
-            <p>Artwork: {PRINT_WIDTH} × {PRINT_HEIGHT} pixels</p>
-            {/sticker/i.test(product.name) && <p>Kiss-cut sticker: peels from a backing sheet. Cut lines and transparent areas can vary from the preview.</p>}
-            <p>{renderPriceWithGreenShipping(displayPriceText)}</p>
-            {printsBothSides&&
-              <p style={{fontWeight:700,color:"#652C46"}}>
-                This design will be applied identically to the front and back.
-                Confirm the same artwork on both sides before ordering.
-              </p>}
-            {printsAllFourSockPanels&&
-              <p style={{fontWeight:700,color:"#652C46"}}>
-                Your confirmed design is printed identically on all four sock panels:
-                front-left, front-right, back-left and back-right.
-              </p>}
-            {product.name==="Engraved Leatherette Ornament"&&
-              <p style={{fontWeight:700,color:"#652C46"}}>
-                Laser engraving creates a single-color engraved result, not full-color
-                photo printing. The preview illustrates placement only.
-              </p>}
-
-          </section>
-
           <section className="approval-panel" id="novea-confirm-design" style={{scrollMarginTop:24}}>
             <h2>Step 3: Confirm Your Design</h2>
             {ribbonMagnified&&<p className="note" role="note">
@@ -2701,7 +2570,14 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
               positioning, but your final printed artwork keeps the actual
               narrow ribbon proportions. Confirm the final proof before ordering.
             </p>}
-            <p>Your design is already visible in the editing workspace and product preview above. Check the box to approve it for printing.</p>
+            <p>Check your design in the workspace and on the product preview,
+              then approve the selected option and artwork for printing.</p>
+            {/sticker/i.test(product.name)&&
+              <p className="note">Sticker cut lines and transparent areas may vary
+                from the on-screen design.</p>}
+            {product.name==="Engraved Leatherette Ornament"&&
+              <p className="note">Laser engraving is single-color, not a full-color
+                photo print. Check engraving suitability before ordering.</p>}
             {printsBothSides&&
               <p className="note">The same confirmed design prints on BOTH sides. The preview shows one side.</p>}
             {printsAllFourSockPanels&&
@@ -3127,6 +3003,10 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
           font-weight: 600;
         }
 
+        .novea-shirt-art-preview {
+          border:1px solid #eadbd0;border-radius:12px;padding:12px;
+          background:#fffdfb;margin-bottom:22px;
+        }
         .approval-panel { border: 1px solid #d7d0c8; border-radius: 12px; padding: 16px; margin-top: 18px; background: #fcf5eb; }
         .approval-label { display: flex; align-items: flex-start; gap: 10px; line-height: 1.5; }
         .approval-label input { flex: 0 0 auto; margin-top: 4px; width: 18px; height: 18px; }
