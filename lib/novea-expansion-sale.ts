@@ -26,11 +26,11 @@ async function snapshot():Promise<Snapshot|null>{
   const service=process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!url||!service)return null;
   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
-  const {data,error}=await db.storage.from("customer-artwork").download(PRICE_PATH);
+  const {data,error}=await db.storage.from("novea-private-pricing").download(PRICE_PATH);
   if(error||!data){
     // The owner may have 280+ existing unpublished Printify cost records
     // before their private browser audit has been synchronized.
-    const recovered=await db.storage.from("customer-artwork")
+    const recovered=await db.storage.from("novea-private-pricing")
       .download("internal/owner-pricing/auto-recovered-288.json");
     if(recovered.error||!recovered.data){cached={until:Date.now()+12000,result:null};return null;}
     try{
