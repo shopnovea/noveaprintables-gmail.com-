@@ -138,7 +138,8 @@ export default function FixedPriceReviewPage(){
       <div><strong>{readyNew.length}</strong><span>New styles with verified-cost proposals</span></div>
       <div><strong>{publicNew.length}</strong><span>New public-price benchmarks; {288-readyNew.length-publicNew.length} awaiting cost research</span></div>
     </div>
-    {authMessage&&<p role="status" className="novea-fixed-notice">{authMessage}</p>}
+    <p style={{margin:"12px 0 18px"}}><Link href="/admin/expansion-288" style={{display:"inline-block",padding:"11px 16px",border:"1px solid #ba97ac",borderRadius:9,background:"#eadce5",color:"#492b3e",fontWeight:700,textDecoration:"none"}}>Get missing exact supplier prices</Link> <span style={{fontSize:13}}>NOVÉA owner sign-in required. No checkout or customer orders are created.</span></p>
+    {authMessage&&<p role="status" className="novea-fixed-notice">{authMessage}</p>
     <div className="novea-fixed-controls">
       <label>Find a product<input aria-label="Search price review" type="search" placeholder="Search product name" value={term} onChange={e=>setTerm(e.target.value)} /></label>
       <label>Collection<select value={scope} onChange={e=>setScope(e.target.value)}>
