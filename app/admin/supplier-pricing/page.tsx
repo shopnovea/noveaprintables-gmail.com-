@@ -4,6 +4,7 @@ import {useState} from "react";
 import Link from "next/link";
 import {supabase} from "../../../lib/supabase";
 import {PENDING_MERCH_PRICE_REVIEW,NEW_EIGHT_PRICE_REVIEW_TITLES} from "../../../lib/pending-merch-price-review";
+import {NOV_EXPANSION_BATCH} from "../../../lib/nov-expansion-batch";
 import PreparePrivateApparelCosts from "./PreparePrivateApparelCosts";
 import FullQuoteCheckoutReview from "./FullQuoteCheckoutReview";
 
@@ -29,6 +30,9 @@ const newEightTitles=new Set<string>(NEW_EIGHT_PRICE_REVIEW_TITLES);
 const newEightIndexes=PENDING_MERCH_PRICE_REVIEW.flatMap((p,i)=>newEightTitles.has(p.title)?[i]:[]);
 const selectedAprons=new Set(["Kitchen Apron","Full-Length Apron","Waist Apron with Pockets"]);
 const apronIndexes=PENDING_MERCH_PRICE_REVIEW.flatMap((p,i)=>selectedAprons.has(p.title)?[i]:[]);
+const bulkExpansionKeys=new Set(NOV_EXPANSION_BATCH.map(x=>x.title+":"+x.blueprintId));
+const bulkExpansionIndexes=PENDING_MERCH_PRICE_REVIEW.flatMap((p,i)=>
+  bulkExpansionKeys.has(p.title+":"+p.blueprintId)?[i]:[]);
 const price=(cents:number|null|undefined)=>
  cents===null||cents===undefined?"Not verified":
  "$"+(cents/100).toFixed(2);
@@ -242,6 +246,27 @@ export default function PendingMerchPricingReview(){
         {p.category} — {p.title}
        </option>)}
      </select>
+     <section aria-label="NOVÉA one-batch new product supplier review"
+       style={{background:"#FCF5EB",border:"1px solid #BDA6B1",borderRadius:10,
+         padding:16,display:"grid",gap:10}}>
+       <strong style={{color:"#652C46",fontSize:18}}>
+         Next Product Expansion · ${NOV_EXPANSION_BATCH.length} New Styles
+       </strong>
+       <p style={{margin:0,fontSize:14}}>
+         Review every unique selected bath, home, pet, kitchen, tech, book and bag
+         product with one action. Check fixed U.S. suppliers, exact Printify
+         production costs, included U.S. shipping and the $8 modeled contribution
+         target. No supplier placeholders, public product cards, payments or orders.
+       </p>
+       <button type="button" disabled={busy||
+         bulkExpansionIndexes.length!==NOV_EXPANSION_BATCH.length}
+         style={{...button,background:"#EADCE5",border:"2px solid #652C46",
+           fontSize:16,padding:"13px 15px"}}
+         onClick={()=>void review(bulkExpansionIndexes)}>
+         {busy?"Checking suppliers…":
+           "Review All "+NOV_EXPANSION_BATCH.length+" New Styles in One Batch"}
+       </button>
+     </section>
      <div style={{display:"flex",flexWrap:"wrap",gap:10}}>
       <button type="button" disabled={busy} style={button}
        onClick={()=>void review([Number(selected)])}>
