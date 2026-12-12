@@ -86,5 +86,8 @@ export const NOV_PUBLIC_PRICE_BENCHMARKS:ReadonlyArray<NoveaPublicBenchmark>=[
   {blueprintId:623,title:"Pet Feeding Mats",startingProductionCents:1685,startingUSShippingCents:559,supplierPage:"https://printify.com/app/products/623/generic-brand/pet-feeding-mats"},
   {blueprintId:10664,title:"Hardcover Journal Matte (Blank)",startingProductionCents:1058,startingUSShippingCents:619,supplierPage:"https://printify.com/app/products/10664/generic-brand/hardcover-journal-matte-blank"},
   {blueprintId:1632,title:"Ceramic Decoration Ornament, (1pc)",startingProductionCents:490,startingUSShippingCents:479,supplierPage:"https://printify.com/app/products/1632/generic-brand/ceramic-decoration-ornament-1pc"},
-  {blueprintId:5117,title:"6-Can Cube Cooler",startingProductionCents:1893,startingUSShippingCents:959,supplierPage:"https://printify.com/app/products/5117/port-authority/6-can-cube-cooler"}
+  {blueprintId:5117,title:"6-Can Cube Cooler",startingProductionCents:1893,startingUSShippingCents:959,supplierPage:"https://printify.com/app/products/5117/port-authority/6-can-cube-cooler"},
+  {blueprintId:1532,title:"PU Leather Mouse Mat",startingProductionCents:1426,startingUSShippingCents:499,supplierPage:"https://printify.com/app/products/1532/generic-brand/pu-leather-mouse-mat"},
+  {blueprintId:5336,title:"Leather Placemat",startingProductionCents:911,startingUSShippingCents:619,supplierPage:"https://printify.com/app/products/5336/generic-brand/leather-placemat"},
+  {blueprintId:5392,title:"Access Cap",startingProductionCents:2295,startingUSShippingCents:469,supplierPage:"https://printify.com/app/products/5392/as-colour/access-cap"}
 ];
