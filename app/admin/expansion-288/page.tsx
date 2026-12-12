@@ -477,7 +477,7 @@ export default function BulkExpansion288(){
         {priceRequestErrors>0&&<span> · Supplier request errors:
           <strong> {priceRequestErrors}</strong></span>}
         {missingShopCosts>0&&<span> · Missing exact shop costs:
-          <strong> {missingShopCosts}</strong></span>
+          <strong> {missingShopCosts}</strong></span>}
         {pendingExactChecks>0&&<span> · Needs final variant/shipping check:
           <strong> {pendingExactChecks}</strong></span>}
       </p>
