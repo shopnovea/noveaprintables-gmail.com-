@@ -68,8 +68,9 @@ export default function OwnerPricingSync(){
           const check=await fetch("/api/expansion-catalog?ownerSync="+Date.now(),{
             cache:"no-store"
           }).then(r=>r.ok?r.json():null).catch(()=>null);
-          if(check?.available===true&&Array.isArray(check.items)&&
-             check.items.length===288)return;
+          if(check?.source==="exact-supplier"&&
+             check.exactSupplierSnapshotAvailable===true&&
+             Array.isArray(check.items)&&check.items.length===288)return;
           window.localStorage.removeItem(SYNCED);
         }
         const {data:{session},error}=await supabase.auth.getSession();
