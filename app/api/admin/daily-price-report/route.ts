@@ -24,7 +24,7 @@ export async function GET(request:Request){
       user.email?.trim().toLowerCase()!==email)
     return reply({error:"NOVÉA owner sign-in required."},403);
   const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
-  const {data,error}=await admin.storage.from("customer-artwork")
+  const {data,error}=await admin.storage.from("novea-private-pricing")
     .download("internal/owner-pricing/daily-fixed-price-report.json");
   if(error||!data)return reply({hasReport:false,scheduled:true,
     message:"Daily supplier check has not completed its first run."});
