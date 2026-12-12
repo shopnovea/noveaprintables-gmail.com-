@@ -31,7 +31,7 @@ import {displayPrices} from "../../../lib/catalog-display-prices";
 import RealOrnamentPhoto,{hasRealOrnamentPhoto} from "./RealOrnamentPhoto";
 
 
-type Product={category:string;title:string;images:string[];description:string;options:string[];specialty?:boolean;blueprintId?:number;pendingReview?:boolean;brand?:string;browseOnly?:boolean};
+type Product={category:string;title:string;images:string[];description:string;options:string[];specialty?:boolean;blueprintId?:number;pendingReview?:boolean;brand?:string;browseOnly?:boolean;ownerQuotedPriceCents?:number;ownerQuotedOptions?:number};
 /** Browse-only estimates, NEVER exact SKU checkout or sale authorization. */
 type BrowsingPrice={cents:number;kind:"owner"|"private"|"public";options:number};
 const browseQuoteByBlueprint=new Map<number,BrowsingPrice>();
@@ -59,6 +59,9 @@ for(const q of NOV_OWNER_AUDIT_STYLE_QUOTES){
 }
 function browsingPrice(product:Product):BrowsingPrice|undefined{
   if(!product.browseOnly||!product.blueprintId)return undefined;
+  if(Number.isSafeInteger(product.ownerQuotedPriceCents)&&
+     (product.ownerQuotedPriceCents??0)>0)
+    return {cents:product.ownerQuotedPriceCents!,kind:"owner",options:product.ownerQuotedOptions??1};
   return browseQuoteByBlueprint.get(product.blueprintId);
 }
 function previewPriceLabel(quote:BrowsingPrice):string{
@@ -2669,7 +2672,26 @@ export default function KeepsakeProducts() {
  const [priceRetry,setPriceRetry]=useState(0);
  const [viewingProduct,setViewingProduct]=useState<Product|null>(null);
  const [fromStudio,setFromStudio]=useState(false);
+ // Only publicly sanitized style and retail proposal data; no private costs.
+ const [ownerCatalog,setOwnerCatalog]=useState<Array<{
+   blueprintId:number;title:string;category:string;brand:string;image:string;
+   priceFromCents:number|null;quotedOptions:number
+ }>>([]);
  const extraStyles=NOV_PUBLIC_288_STYLES;
+ useEffect(()=>{
+   const controller=new AbortController();
+   void fetch("/api/expansion-catalog",{
+     signal:controller.signal,cache:"default"
+   }).then(response=>response.ok?response.json():null).then(data=>{
+     if(controller.signal.aborted||!data?.available||!Array.isArray(data.items))return;
+     const items=data.items.filter((p:Record<string,unknown>)=>
+       Number.isSafeInteger(p.blueprintId)&&typeof p.title==="string"&&
+       typeof p.category==="string"&&typeof p.image==="string"&&
+       (p.priceFromCents===null||Number.isSafeInteger(p.priceFromCents)));
+     setOwnerCatalog(items);
+   }).catch(()=>{/* Keep all fixed catalog styles when records are unavailable. */});
+   return()=>controller.abort();
+ },[]);
  const [showBackToTop,setShowBackToTop]=useState(false);
  useEffect(()=>{
    const onScroll=()=>setShowBackToTop(window.scrollY>500);
@@ -2724,14 +2746,33 @@ export default function KeepsakeProducts() {
  // All 288 additional styles appear in the same categories and pagination
  // as existing products. Supplier checks never remove a product listing.
  // Keep the existing medium/large tote as the owner's one grouped tile.
- const browseAdditions:Product[]=extraStyles.map(p=>({
-   category:p.category,title:p.title,brand:p.brand,images:[p.image],
-   blueprintId:p.blueprintId,options:[],browseOnly:true,
-   description:"Genuine supplier product style. Personalization and ordering require confirmed print options, final shipping-included retail and checkout approval."
- }));
+ const ownerQuotedByBlueprint=new Map(ownerCatalog.map(p=>[p.blueprintId,p]));
+ const originalBlueprints=new Set(extraStyles.map(p=>p.blueprintId));
+ // Never auto-remove any original listing when supplier selection changes.
+ const browseAdditions:Product[]=extraStyles.map(p=>{
+   const quoted=ownerQuotedByBlueprint.get(p.blueprintId);
+   return {
+     category:p.category,title:p.title,brand:p.brand,images:[p.image],
+     blueprintId:p.blueprintId,options:[],browseOnly:true,
+     ownerQuotedPriceCents:quoted?.priceFromCents??undefined,
+     ownerQuotedOptions:quoted?.quotedOptions,
+     description:"Genuine supplier product style. Personalization and ordering require confirmed print options, final shipping-included retail and checkout approval."
+   };
+ });
+ // Include replacement supplier products in the same shop, no separate page.
+ const replacementAdditions:Product[]=ownerCatalog
+   .filter(p=>!originalBlueprints.has(p.blueprintId))
+   .map(p=>({
+     category:p.category,title:p.title,brand:p.brand,
+     images:p.image?[p.image]:[],blueprintId:p.blueprintId,
+     options:[],browseOnly:true,
+     ownerQuotedPriceCents:p.priceFromCents??undefined,
+     ownerQuotedOptions:p.quotedOptions,
+     description:"NOVÉA supplier product with a shipping-included price proposal. Checkout becomes available only after the exact printed option and fulfillment are approved."
+   }));
  const catalogDisplayProducts:Product[]=[
    ...publishedProducts.filter(p=>p.title!=="Large Cotton Canvas Tote"),
-   ...browseAdditions
+   ...browseAdditions,...replacementAdditions
  ];
  const organizedCategories=categorySequence.filter(c=>
    catalogDisplayProducts.some(p=>storefrontCategory(p)===c));
