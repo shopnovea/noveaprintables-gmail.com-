@@ -1,6 +1,6 @@
 import "server-only";
 import {NextResponse} from "next/server";
-import {createClient} from "@supabase/supabase-js";
+import {createClient,type SupabaseClient} from "@supabase/supabase-js";
 import {timingSafeEqual} from "node:crypto";
 import {getPrintifyConfig} from "../../../../lib/printify";
 import {requireUSPrintifyProvider} from "../../../../lib/us-supplier-only";
@@ -111,12 +111,12 @@ async function inventory(){
   return matched.filter(x=>grouped.get(x.blueprintId)?.length===1)
     .sort((a,b)=>a.blueprintId-b.blueprintId);
 }
-async function readStorage<T>(admin:ReturnType<typeof createClient>,file:string):Promise<T|null>{
+async function readStorage<T>(admin:SupabaseClient,file:string):Promise<T|null>{
   const {data,error}=await admin.storage.from(BUCKET).download(file);
   if(error||!data)return null;
   try{return JSON.parse(await data.text()) as T;}catch{return null;}
 }
-async function save(admin:ReturnType<typeof createClient>,file:string,data:unknown){
+async function save(admin:SupabaseClient,file:string,data:unknown){
   const {error}=await admin.storage.from(BUCKET).upload(file,
     new Blob([JSON.stringify(data)],{type:"application/json"}),
     {upsert:true,cacheControl:"0",contentType:"application/json"});
@@ -192,7 +192,7 @@ async function recoverOne(entry:Entry):Promise<{item:PublicItem;review:Review}|n
     hiddenCostRecordId:entry.id,status:"PRICE_PROPOSAL_READY",samples
   }};
 }
-async function register(admin:ReturnType<typeof createClient>,
+async function register(admin:SupabaseClient,
   rows:Array<{item:PublicItem;review:Review}>){
   if(!rows.length)return{registered:0,held:0};
   const {data:mouse,error:mouseErr}=await admin.from("products")
