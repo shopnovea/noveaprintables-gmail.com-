@@ -2424,7 +2424,7 @@ const verifiedPreferredVariant=new Map<string,number>();
 function catalogRetailPrice(p:Product,allInPrices:Record<string,number>):number|null {
  if(p.browseOnly){
    const quoted=p.blueprintId?NOV_SINGLE_SKU_PRICE_QUOTES[p.blueprintId]:undefined;
-   return Number.isSafeInteger(quoted)&&quoted>0?quoted:null;
+   return typeof quoted==="number"&&Number.isSafeInteger(quoted)&&quoted>0?quoted:null;
  }
  const id=p.title==="Personalized Mouse Pad"?71923:
     verifiedPreferredVariant.get(p.title)??firstSaleOption(p);
