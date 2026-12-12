@@ -118,12 +118,18 @@ function seasonalSurchargeCents(){
  const now=Date.now();
  return now>=Date.UTC(2026,9,15)&&now<Date.UTC(2027,0,18)?40:0;
 }
+/** Future product proposals: aim for $8 contribution after U.S. basic
+ * shipping, actual supplier manufacturing cost, estimated card processing
+ * and the seasonal reserve. Ads, refunds and operating expenses are extra.
+ * This private quote never adjusts existing approved customer prices.
+ */
+const FUTURE_PRODUCT_TARGET_CONTRIBUTION_CENTS=800;
 function minimumRetail(cost:number,shipping:number,surcharge:number){
  for(let dollars=1;dollars<=200;dollars++){
    const retail=dollars*100-1;
    const processingFee=Math.ceil(retail*.029)+30;
    const contribution=retail-cost-shipping-surcharge-processingFee;
-   if(contribution>=500)return {retailCents:retail,
+   if(contribution>=FUTURE_PRODUCT_TARGET_CONTRIBUTION_CENTS)return {retailCents:retail,
      estimatedCardFeeCents:processingFee,contributionCents:contribution};
  }
  return null;
