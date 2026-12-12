@@ -1634,9 +1634,20 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
 
   const [livePreview, setLivePreview] = useState<string | null>(null);
   const [liveError, setLiveError] = useState(false);
+  // Keep the last valid shirt image visible during drag/resize. Clearing it
+  // on every pointer movement made the preview flicker back to a blank
+  // supplier shirt and seem broken until the user stopped editing.
+  useEffect(() => {
+    setLivePreview(null);
+    setLiveError(false);
+  }, [product.id]);
   useEffect(() => {
     let cancelled = false;
-    setLivePreview(null);
+    if (!hasArtwork) {
+      setLivePreview(null);
+      setLiveError(false);
+      return;
+    }
     const timer = window.setTimeout(async () => {
       try {
         const blob = await generatePrintArtwork(true);
