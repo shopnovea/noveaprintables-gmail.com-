@@ -10,17 +10,18 @@ import {createClient} from "@supabase/supabase-js";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const headers={"Cache-Control":"public, s-maxage=240, stale-while-revalidate=600"};
+const missingHeaders={"Cache-Control":"private, no-store"};
 type Row={blueprintId:number;title:string;category:string;brand:string;
   image:string;priceFromCents:number|null;quotedOptions:number};
 export async function GET(){
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if(!url||!key)return NextResponse.json({available:false,items:[]},{headers});
+  if(!url||!key)return NextResponse.json({available:false,items:[]},{headers:missingHeaders});
   try{
     const admin=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
     const {data,error}=await admin.storage.from("customer-artwork")
       .download("internal/owner-pricing/expansion-288.json");
-    if(error||!data)return NextResponse.json({available:false,items:[]},{headers});
+    if(error||!data)return NextResponse.json({available:false,items:[]},{headers:missingHeaders});
     const src=JSON.parse(await data.text()) as {
       kind?:string;checkoutApproved?:boolean;
       items?:Array<{blueprintId:number;title:string;category:string;brand:string;image:string}>;
@@ -29,7 +30,7 @@ export async function GET(){
     if(src.kind!=="NOVEA_OWNER_PRICING_PRELIMINARY_ONLY"||
        src.checkoutApproved!==false||!Array.isArray(src.items)||
        src.items.length!==288||!src.priceReviews){
-      return NextResponse.json({available:false,items:[]},{headers});
+      return NextResponse.json({available:false,items:[]},{headers:missingHeaders});
     }
     const seen=new Set<number>(),items:Row[]=[];
     for(const p of src.items){
@@ -55,6 +56,6 @@ export async function GET(){
     }
     return NextResponse.json({available:true,items,checkoutApproved:false},{headers});
   }catch{
-    return NextResponse.json({available:false,items:[]},{headers});
+    return NextResponse.json({available:false,items:[]},{headers:missingHeaders});
   }
 }
