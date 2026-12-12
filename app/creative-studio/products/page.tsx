@@ -2875,7 +2875,7 @@ export default function KeepsakeProducts() {
          <button type="button" onClick={()=>setPriceRetry(n=>n+1)}
            style={{marginLeft:10,padding:9,borderRadius:8}}>Try again</button>
        </div>}
-     {needRetailPrices&&!priceResultsReady&&priceStatus!=="error"&&
+     {needRetailPrices&&!priceResultsReady&&
        <p className="novea-empty-results" role="status">
          Checking U.S. shipping-included prices across all products so the lowest prices appear first.
        </p>}
