@@ -1630,7 +1630,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
        setConfirmedPrice({id,price:availability.itemPriceCents!,checkoutVerified:true});
      }catch{
        // Keep checkout unavailable when supplier validation fails.
-     }finally{if(active)setPriceLoading(false);}
+     }finally{if(active&&checkoutVerified)setPriceLoading(false);}
    }
    void loadDeliveredPrice();
    void verifyLiveCheckout();
