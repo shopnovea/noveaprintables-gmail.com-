@@ -117,7 +117,7 @@ export default function PrintifyShirtPreview({
           display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",
         }}>
           <div style={{position:"relative",aspectRatio:placement.viewWidth/placement.viewHeight,
-            height:"100%",maxHeight:"100%",maxWidth:"100%",minWidth:0,
+            height:"100%",width:"auto",maxHeight:"100%",maxWidth:"100%",minWidth:0,
             flex:"0 1 auto"}}>
             <img src={printAreaUrl} alt={"Printify garment guide for "+name+" — "+option}
               style={{display:"block",height:"100%",width:"100%",objectFit:"fill"}}/>
