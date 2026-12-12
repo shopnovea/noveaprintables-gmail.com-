@@ -8,6 +8,7 @@ import { supplierPhotoForOption } from "../supplierPhoto";
 import SupplierPhotoDisplay from "../SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "../photoForSelectedProduct";
 import PrintifyShirtPreview from "../PrintifyShirtPreview";
+import ProductArtworkPreview from "../ProductArtworkPreview";
 import {usePrintifyGallery} from "../usePrintifyGallery";
 import PuzzlePrintLayout, {puzzleDetails} from "../PuzzlePrintLayout";
 
@@ -2447,21 +2448,33 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
             </div>
           </details>
 
-          {(!!shirtPhoto||isVerifiedBabyFabric)&&
-            <div className="novea-shirt-art-preview">
-              <h3 style={{textAlign:"center",margin:"0 0 10px",color:"#652c46"}}>
-                Your Design on the Shirt
-              </h3>
-              <div style={{position:"relative",height:320,background:"#f7f5f1",
-                borderRadius:10,overflow:"hidden"}}>
-                <PrintifyShirtPreview key={product.id}
-                  name={product.name} option={product.option}
-                  variantId={product.id} fallbackPhoto={finalProductPhoto.url}
-                  exactColorPhoto={finalProductPhoto.kind==="exact"}
-                  babyKids={isVerifiedBabyFabric} artwork={hasArtwork?livePreview:null}/>
-              </div>
-              <p className="novea-preview-note">Move or resize your artwork on the left to preview its placement here.</p>
-            </div>}
+          <div className="novea-shirt-art-preview">
+            <h3 style={{textAlign:"center",margin:"0 0 10px",color:"#652c46"}}>
+              {!!shirtPhoto||isVerifiedBabyFabric
+                ? "Your Design on the Shirt"
+                : "Your Design & Product Preview"}
+            </h3>
+            {!!shirtPhoto||isVerifiedBabyFabric
+              ?<>
+                <div style={{position:"relative",height:320,
+                  background:"#f7f5f1",borderRadius:10,overflow:"hidden"}}>
+                  <PrintifyShirtPreview key={product.id}
+                    name={product.name} option={product.option}
+                    variantId={product.id} fallbackPhoto={finalProductPhoto.url}
+                    exactColorPhoto={finalProductPhoto.kind==="exact"}
+                    babyKids={isVerifiedBabyFabric}
+                    artwork={hasArtwork?livePreview:null}/>
+                </div>
+                <p className="novea-preview-note">
+                  Move or resize your artwork on the left to preview its placement here.
+                </p>
+              </>
+              :<ProductArtworkPreview
+                name={product.name} option={product.option}
+                photo={finalProductPhoto.url}
+                artwork={hasArtwork?livePreview:null}
+                width={PRINT_WIDTH} height={PRINT_HEIGHT}/>}
+          </div>
 
 
           <section className="approval-panel" id="novea-confirm-design" style={{scrollMarginTop:24}}>
@@ -2506,6 +2519,19 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
             <p className="note" role="status" style={{fontWeight:700,color:"#652C46"}}>
               {!hasArtwork ? "To order: upload or add your artwork first." : !approved ? "Next: check the design confirmation box above." : !accountEmail ? "Next: sign in using My Designs." : !mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)) ? "US shipping-inclusive pricing is being verified." : "Your design is confirmed. You can continue to secure checkout."}
             </p>
+            {!mousePadCheckout&&<div className="novea-shipping-choice" role="note" style={{
+              margin:"12px 0",padding:"12px 14px",border:"1px solid #d9e0d4",
+              background:"#f8fbf6",borderRadius:10,color:"#31513b",fontSize:13,
+              lineHeight:1.5
+            }}>
+              <strong>Delivery options</strong>
+              <p style={{margin:"5px 0 0"}}>Basic U.S. shipping is included in
+                the product price. At secure checkout, you can select a
+                faster paid delivery option when the exact U.S. supplier
+                offers a verified Standard or Priority rate.
+                Any additional charge is shown before payment.
+                Some products have basic shipping only.</p>
+            </div>}
             <p className="note"><strong>Real payment checkout:</strong> Your card is charged only if you complete Stripe payment. Already ordered this product? Review <a href="/my-orders">My Orders</a> before paying again.</p>
             <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved || (!mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)))} onClick={() => startCheckout(false)}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
             <p className="note">Download or save your design before leaving. Payment is processed by Stripe. Orders are reviewed before manufacturing.</p>
