@@ -7,7 +7,7 @@ export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export const maxDuration=60;
 const headers={"Cache-Control":"private, no-store"};
-const MIN_CONTRIBUTION=800;
+const MIN_CONTRIBUTION=500;
 const SEASONAL_RESERVE=100;
 const quote=(payload:object,status=200)=>NextResponse.json(payload,{status,headers});
 

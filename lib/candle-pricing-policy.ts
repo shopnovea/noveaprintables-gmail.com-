@@ -5,14 +5,14 @@
  *
  * Price includes exact verified regular Printify production cost, verified
  * basic U.S. delivery, illustrative card processing, seasonal contingency,
- * and a target contribution of >= $8. This is quote generation, NOT a
+ * and a target contribution of >= $5. This is quote generation, NOT a
  * checkout approval or proof of actual net profit.
  */
 export const CANDLE_PRICING_POLICY={
   printifyPlan:"regular_no_premium",
   premiumDiscountApplied:false,
   includeBasicUSShipping:true,
-  contributionTargetCents:800,
+  contributionTargetCents:500,
   comparisonFloorCents:500,
   processingPercent:0.029,
   processingFixedCents:30,

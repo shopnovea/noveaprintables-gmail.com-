@@ -20,6 +20,36 @@ type PriceResult={
     basicUSShippingCents:number;proposedRetailCents:number;
     modeledContributionCents:number}>;
 };
+/** Recalculate already-verified Printify cost snapshots at the new $5
+ * contribution target WITHOUT contacting Printify or creating any records.
+ * Fixed U.S. shipping, the 2.9% + $0.30 illustrative card fee and $1 seasonal
+ * buffer remain in the price. Any missing/invalid cost remains unpriced.
+ */
+function repriceSavedResultsForFive(rows:Record<string,PriceResult>){
+  const converted:Record<string,PriceResult>={};
+  for(const [key,result] of Object.entries(rows)){
+    if(!result||typeof result!=="object"||!Array.isArray(result.samples)){
+      converted[key]=result;continue;
+    }
+    const repriced=result.samples.map(sample=>{
+      const cost=sample.manufacturingCostCents,ship=sample.basicUSShippingCents;
+      if(!Number.isSafeInteger(cost)||cost<=0||!Number.isSafeInteger(ship)||ship<0)
+        return sample;
+      let proposed:number|null=null;
+      for(let dollars=1;dollars<=500;dollars++){
+        const retail=dollars*100-1;
+        const fee=Math.ceil(retail*.029)+30;
+        if(retail-cost-ship-fee-100>=500){proposed=retail;break;}
+      }
+      if(proposed===null)return sample;
+      const fee=Math.ceil(proposed*.029)+30;
+      return {...sample,proposedRetailCents:proposed,
+        modeledContributionCents:proposed-cost-ship-fee-100};
+    });
+    converted[key]={...result,samples:repriced};
+  }
+  return converted;
+}
 const PRICE_KEY="novea_private_288_exact_cost_20261212";
 const STORE_KEY="novea_private_288_discovery_20261212";
 const btn={padding:"12px 16px",borderRadius:9,border:"1px solid #8C667A",
@@ -50,8 +80,12 @@ export default function BulkExpansion288(){
         const priced=window.localStorage.getItem(PRICE_KEY);
         if(priced){
           const parsed=JSON.parse(priced) as Record<string,PriceResult>;
-          if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))
-            setPriceReviews(parsed);
+          if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed)){
+            const reviewed=repriceSavedResultsForFive(parsed);
+            setPriceReviews(reviewed);
+            try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(reviewed));}
+            catch{/* Saved browser state remains available in memory. */}
+          }
         }
       }
     }catch{/* No prior private audit progress to recover. */}
@@ -287,8 +321,8 @@ export default function BulkExpansion288(){
       }
       if(!cancel.current)setMessage(unavailable()===0?
         "All 288 unique candidate blueprints now have U.S. providers identified. "+
-        "Exact costs, shipping, $8 margin and checkout approval are STILL required. "+
-        "No customer listing was published.":
+        "Exact costs, shipping, $5 margin and checkout approval are STILL required. "+
+        "Public browsing is unchanged; no checkout was activated.":
         "Found "+substituted+" new U.S.-provider replacements. "+unavailable()+
         " held slots remain. Supplier inventory is limited; no products were released.");
     }catch(e){
@@ -544,11 +578,18 @@ export default function BulkExpansion288(){
       Back to Supplier & Pricing Review
     </Link>
     <h1 style={{color:"#652C46",marginBottom:5}}>NOVÉA · 400 Distinct Products Goal</h1>
-    <p>112 catalog products currently displayed + 288 distinct new styles = 400 target. Build one deduplicated batch from the current Printify catalog,
-      including the 19 previously selected candidates. Sizes and colors are
-      not counted separately. Every product remains private until exact
-      U.S. manufacturing costs, print layout, basic shipping, an approved
-      shipping-included price and safe checkout are verified.</p>
+    <p>All 400 product styles are already browsable in NOVÉA's main shop.
+      This owner-only review checks manufacturing costs and U.S. shipping for
+      the 288 additions. Sizes and colors are not counted separately.
+      A listing stays visible even when its checkout price is not approved.</p>
+    <p style={{margin:"15px 0",fontSize:16}}>
+      <Link href="/admin/fixed-prices" style={{
+        display:"inline-block",padding:"12px 17px",background:"#EADCE5",
+        border:"1px solid #BC96AD",borderRadius:10,color:"#412D3B",
+        fontWeight:700,textDecoration:"none"}}>
+        Review fixed prices for all 400 products · $5 target
+      </Link>
+    </p>
     <section style={{background:"#FCF5EB",border:"1px solid #E4D5C7",
       padding:20,borderRadius:12,margin:"16px 0"}}>
       <div style={{display:"flex",flexWrap:"wrap",gap:25,marginBottom:12}}>
@@ -557,7 +598,7 @@ export default function BulkExpansion288(){
         <strong>Supplier checked: {reviewed.length}</strong>
         <strong>U.S. provider identified: {usApproved.length}</strong>
         <strong>Held for review: {held.length}</strong>
-        <strong>New customer listings: 0</strong>
+        <strong>New customer listings: 288 (browse-only)</strong>
       </div>
       <div style={{height:9,borderRadius:6,background:"#E3DAD6",overflow:"hidden"}}>
         <div style={{height:"100%",width:(items.length?
@@ -566,7 +607,7 @@ export default function BulkExpansion288(){
       <p style={{fontSize:13,color:"#6E5961"}}>
         U.S. provider identified does NOT mean a product is approved to sell.
         For every style, a real Printify shop cost and verified shipping are
-        required before proposing a retail price with at least $8 modeled
+        required before proposing a retail price with at least $5 modeled
         contribution after card fees and seasonal allowance.
       </p>
       <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
@@ -628,7 +669,7 @@ export default function BulkExpansion288(){
         Exact Printify Costs & Shipping</h2>
       <p style={{margin:"0 0 10px"}}>
         <strong>Reviewed: {priceReviewed}/288</strong> ·
-        Preliminary price proposals: <strong>{priceProposed}</strong> ·
+        $5-target preliminary price proposals: <strong>{priceProposed}</strong> ·
         Still blocked: <strong>{priceHeld}</strong>
         {priceRequestErrors>0&&<span> · Supplier request errors:
           <strong> {priceRequestErrors}</strong></span>}
@@ -645,7 +686,7 @@ export default function BulkExpansion288(){
       </p>
       <p style={{fontSize:13,color:"#625865",margin:"0 0 8px"}}>
         Price calculations require a real matching Printify shop manufacturing cost,
-        valid print area, published basic U.S. shipping and at least $8 modeled
+        valid print area, published basic U.S. shipping and at least $5 modeled
         contribution after card fees and the $1 seasonal allowance.
         Supplier-request errors from the earlier checker can be retried.
         Missing exact shop costs can be obtained through the separate
@@ -654,6 +695,10 @@ export default function BulkExpansion288(){
         not customer products. They do not place orders or collect payments.
         Nothing is released to customers before exact retail and checkout approval.
       </p>
+      {priceProposed>0&&<p role="status" style={{fontSize:13,color:"#35644F"}}>
+        Existing verified-cost proposals were recalculated for the lower $5 target
+        using saved data. No new supplier requests, payments, or price approvals.
+      </p>}
       {priceReviewed>0&&<div style={{maxHeight:360,overflowY:"auto"}}>
         {items.filter(p=>priceReviews[String(p.blueprintId)]).map(p=>{
           const record=priceReviews[String(p.blueprintId)];

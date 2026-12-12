@@ -60,7 +60,7 @@ export async function GET(request:Request){
         "fixed US print provider and exact variant",
         "original supplier photos and supported artwork print area",
         "actual production cost from the connected Printify shop",
-        "included basic US shipping and >=$8 modeled contribution",
+        "included basic US shipping and >=$5 modeled contribution",
         "owner retail approval, active product registration and checkout"
       ]});
   }catch(e){

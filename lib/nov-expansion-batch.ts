@@ -9,11 +9,11 @@
  * manufacturing cost. Each style requires:
  * - fixed U.S.-address provider with valid print area and real photos;
  * - matching exact Printify shop production cost and U.S. base shipping;
- * - at least $8 modelled contribution after processing + seasonal reserve;
+ * - at least $5 modelled contribution after processing + seasonal reserve;
  * - complete NOVÉA editor + approved owner retail + active seller listing;
  * - passing exact-variant checkout, fulfillment and supplier checks.
  *
- * This metadata stays OUT of the public shop and SKU sale allowlists until
+ * This metadata remains OUT of the purchasable SKU sale allowlists until
  * approved. Names are unique product blanks, NOT size/color variants.
  */
 export type BatchExpansionCandidate={
