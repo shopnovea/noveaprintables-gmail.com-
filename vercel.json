@@ -7,6 +7,10 @@
     {
       "path": "/api/cron/auto-fulfill",
       "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/cron/daily-price-check",
+      "schedule": "0 14 * * *"
     }
   ]
 }
