@@ -1,0 +1,217 @@
+"use client";
+import {useEffect,useMemo,useState} from "react";
+import Link from "next/link";
+import {supabase} from "../../../lib/supabase";
+import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
+
+type Sample={variantId:number;option:string;manufacturingCostCents:number;
+  basicUSShippingCents:number;proposedRetailCents:number;
+  modeledContributionCents:number};
+type PrivatePrice={blueprintId:number;status:string;samples?:Sample[]};
+type ExistingRow={title:string;variantId:number;option:string;
+  currentCents:number;proposedCents:number;costCents:number;
+  shippingCents:number;reserveCents:number;contributionCents:number;
+  deltaCents:number};
+type ExistingStyle={title:string;variantCount:number;currentFromCents:number;
+  proposedFromCents:number;maximumPossibleReductionCents:number;
+  status:string;variants:ExistingRow[]};
+type ExistingReview={readOnly:true;targetContributionCents:500;
+  existingShopCatalogStyles:number;newBrowseStyles:number;
+  expectedTotalCatalogStyles:number;existingStylesWithCostBasedProposals:number;
+  conflictedVariantIds:number[];styles:ExistingStyle[]};
+
+const target=500, seasonal=100;
+const savedKey="novea_private_288_exact_cost_20261212";
+function validCents(n:unknown,min=0):n is number{
+  return typeof n==="number"&&Number.isSafeInteger(n)&&n>=min;
+}
+function dollars(cents:number){return "$"+(cents/100).toFixed(2);}
+function fixedProposal(cost:number,shipping:number){
+  if(!validCents(cost,1)||!validCents(shipping))return null;
+  for(let i=1;i<=500;i++){
+    const retail=i*100-1;
+    const card=Math.ceil(retail*.029)+30;
+    const contribution=retail-cost-shipping-card-seasonal;
+    if(contribution>=target)return {retail,contribution,card};
+  }
+  return null;
+}
+type NewRow={blueprintId:number;title:string;category:string;
+  status:"Cost verified"|"Exact cost needed";variantCount:number;
+  fixedFromCents:number|null;contributionCents:number|null;
+  sampleCostCents:number|null;sampleShippingCents:number|null};
+function privateRows():NewRow[]{
+  let saved:Record<string,PrivatePrice>={};
+  try{
+    const raw=window.localStorage.getItem(savedKey);
+    if(raw){
+      const parsed=JSON.parse(raw);
+      if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))saved=parsed;
+    }
+  }catch{/* No local private price reports in this browser. */}
+  return NOV_PUBLIC_288_STYLES.map(p=>{
+    const report=saved[String(p.blueprintId)];
+    const quotes=(report?.samples??[]).flatMap(s=>{
+      if(!validCents(s?.manufacturingCostCents,1)||
+         !validCents(s?.basicUSShippingCents))return [];
+      const priced=fixedProposal(s.manufacturingCostCents,s.basicUSShippingCents);
+      return priced?[{...priced,cost:s.manufacturingCostCents,
+        shipping:s.basicUSShippingCents}]:[];
+    });
+    quotes.sort((a,b)=>a.retail-b.retail);
+    return {
+      blueprintId:p.blueprintId,title:p.title,category:p.category,
+      status:quotes.length?"Cost verified" as const:"Exact cost needed" as const,
+      variantCount:quotes.length,
+      fixedFromCents:quotes[0]?.retail??null,
+      contributionCents:quotes[0]?.contribution??null,
+      sampleCostCents:quotes[0]?.cost??null,
+      sampleShippingCents:quotes[0]?.shipping??null
+    };
+  });
+}
+function csvCell(v:unknown){
+  const s=String(v??"");
+  return '"'+s.replace(/"/g,'""')+'"';
+}
+export default function FixedPriceReviewPage(){
+  const [newRows,setNewRows]=useState<NewRow[]>([]);
+  const [existing,setExisting]=useState<ExistingReview|null>(null);
+  const [authMessage,setAuthMessage]=useState("Checking owner pricing records…");
+  const [term,setTerm]=useState("");
+  const [scope,setScope]=useState("all");
+  const [status,setStatus]=useState("all");
+  useEffect(()=>{
+    setNewRows(privateRows());
+    let active=true;
+    (async()=>{
+      try{
+        const {data,error}=await supabase.auth.getSession();
+        if(error||!data.session?.access_token)throw Error("Sign in as NOVÉA owner in this browser to review existing approved supplier costs.");
+        const response=await fetch("/api/admin/fixed-price-review",{
+          headers:{Authorization:"Bearer "+data.session.access_token},
+          cache:"no-store"
+        });
+        const dataJson=await response.json();
+        if(!response.ok||dataJson.readOnly!==true)
+          throw Error(dataJson.error??"Existing fixed-price comparisons could not be loaded.");
+        if(!active)return;
+        setExisting(dataJson as ExistingReview);
+        setAuthMessage("");
+      }catch(e){
+        if(active)setAuthMessage(e instanceof Error?e.message:"Owner price review unavailable.");
+      }
+    })();
+    return()=>{active=false;};
+  },[]);
+  const existingVariants=useMemo(()=>existing?.styles.flatMap(x=>x.variants)??[],[existing]);
+  const readyNew=newRows.filter(x=>x.fixedFromCents!==null);
+  const filteredNew=newRows.filter(x=>
+    (scope==="all"||scope==="new")&&
+    (status==="all"||status==="ready"&&x.fixedFromCents!==null||
+      status==="missing"&&x.fixedFromCents===null)&&
+    (x.title.toLowerCase().includes(term.toLowerCase().trim())||
+      x.category.toLowerCase().includes(term.toLowerCase().trim())));
+  const filteredExisting=(existing?.styles??[]).filter(x=>
+    (scope==="all"||scope==="existing")&&status!=="missing"&&
+    x.title.toLowerCase().includes(term.toLowerCase().trim()));
+  function exportCsv(){
+    const headers=["Catalog","Product","Blueprint ID","Variant ID","Option",
+      "Status","Current fixed retail USD","Proposed fixed retail USD",
+      "Manufacturing cost USD","Basic US shipping USD",
+      "Seasonal allowance USD","Modeled contribution USD"];
+    const lines=[headers.map(csvCell).join(",")];
+    for(const item of existingVariants)lines.push([
+      "Existing",item.title,"",item.variantId,item.option,"Comparison only",
+      dollars(item.currentCents),dollars(item.proposedCents),
+      dollars(item.costCents),dollars(item.shippingCents),
+      dollars(item.reserveCents),dollars(item.contributionCents)
+    ].map(csvCell).join(","));
+    for(const item of newRows)lines.push([
+      "New",item.title,item.blueprintId,"","",item.status,"",
+      item.fixedFromCents===null?"":dollars(item.fixedFromCents),
+      item.sampleCostCents===null?"":dollars(item.sampleCostCents),
+      item.sampleShippingCents===null?"":dollars(item.sampleShippingCents),
+      item.fixedFromCents===null?"":dollars(seasonal),
+      item.contributionCents===null?"":dollars(item.contributionCents)
+    ].map(csvCell).join(","));
+    const blob=new Blob([lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");
+    a.href=url;a.download="NOVEA_all_products_fixed_price_review_5_dollars.csv";
+    document.body.appendChild(a);a.click();a.remove();
+    URL.revokeObjectURL(url);
+  }
+  return <main className="novea-fixed-wrap">
+    <Link href="/admin/expansion-288" className="novea-fixed-back">← NOVÉA Management</Link>
+    <header className="novea-fixed-hero">
+      <p>OWNER PRICE REVIEW · PRIVATE · NO CHANGES TO CHECKOUT</p>
+      <h1>Fixed-price review for all 400 products</h1>
+      <p>Proposals end in .99 and include U.S. basic shipping, estimated card fees and the existing seasonal allowance. The new minimum modeled contribution target is <strong>$5 per item</strong>.</p>
+      <p>Existing live prices are unchanged. The new 288 products remain in the public catalog whether or not their prices are ready.</p>
+    </header>
+    <div className="novea-fixed-stats">
+      <div><strong>400</strong><span>Catalog styles</span></div>
+      <div><strong>{existing?.existingStylesWithCostBasedProposals??"—"}</strong><span>Existing styles with cost comparisons</span></div>
+      <div><strong>{readyNew.length}</strong><span>New styles with verified-cost proposals</span></div>
+      <div><strong>{288-readyNew.length}</strong><span>New styles awaiting exact costs</span></div>
+    </div>
+    {authMessage&&<p role="status" className="novea-fixed-notice">{authMessage}</p>}
+    <div className="novea-fixed-controls">
+      <label>Find a product<input aria-label="Search price review" type="search" placeholder="Search product name" value={term} onChange={e=>setTerm(e.target.value)} /></label>
+      <label>Collection<select value={scope} onChange={e=>setScope(e.target.value)}>
+        <option value="all">All products</option>
+        <option value="existing">Existing shop</option>
+        <option value="new">288 additions</option>
+      </select></label>
+      <label>Price status<select value={status} onChange={e=>setStatus(e.target.value)}>
+        <option value="all">All statuses</option>
+        <option value="ready">Cost-based proposal</option>
+        <option value="missing">Needs exact cost</option>
+      </select></label>
+      <button type="button" onClick={exportCsv}>Export pricing CSV</button>
+    </div>
+    {filteredExisting.length>0&&<section>
+      <h2>Existing products — lower-price comparisons</h2>
+      <p>Current fixed prices versus the lowest modeled .99 retail meeting the $5 target. The actual prices customers pay do not change until you approve a repricing.</p>
+      <div className="novea-fixed-table-wrap"><table><thead><tr><th>Product</th><th>Options</th><th>Current from</th><th>Proposed from</th><th>Max reduction per option</th></tr></thead>
+      <tbody>{filteredExisting.map(s=><tr key={s.title}><td>{s.title}</td><td>{s.variantCount}</td><td>{dollars(s.currentFromCents)}</td><td>{dollars(s.proposedFromCents)}</td><td>{s.maximumPossibleReductionCents>0?dollars(s.maximumPossibleReductionCents):"No reduction"}</td></tr>)}</tbody>
+      </table></div>
+    </section>}
+    {filteredNew.length>0&&<section>
+      <h2>288 newer products — fixed-price proposals</h2>
+      <p>All styles remain visible in the shop. We will only assign a selling price once the exact matching supplier manufacturing cost and basic U.S. shipping are available.</p>
+      <div className="novea-fixed-table-wrap"><table><thead><tr><th>Product</th><th>Supplier category</th><th>Status</th><th>Fixed price from</th><th>Variants priced</th></tr></thead>
+      <tbody>{filteredNew.map(p=><tr key={p.blueprintId}><td>{p.title}</td><td>{p.category}</td><td>{p.status}</td><td>{p.fixedFromCents===null?"—":dollars(p.fixedFromCents)}</td><td>{p.variantCount||"—"}</td></tr>)}</tbody>
+      </table></div>
+    </section>}
+    <footer className="novea-fixed-footer">Read-only proposal. No catalog listing is deleted, no retail price is updated, and no payment or Printify order is created.</footer>
+    <style>{`
+      .novea-fixed-wrap{max-width:1240px;margin:auto;padding:22px 16px 70px;color:#3c3036;font-family:Arial,sans-serif}
+      .novea-fixed-wrap *{box-sizing:border-box}
+      .novea-fixed-back{color:#653e57;font-size:14px}
+      .novea-fixed-hero{background:linear-gradient(120deg,#eadce5,#f8f4ef,#e4edf5);padding:30px 24px;border-radius:15px;margin-top:19px}
+      .novea-fixed-hero h1{font:600 clamp(27px,3vw,40px)/1.15 Georgia,serif;margin:12px 0;color:#463444}
+      .novea-fixed-hero p{line-height:1.55;max-width:960px}
+      .novea-fixed-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0}
+      .novea-fixed-stats>div{border:1px solid #e1d4dc;padding:17px;background:#fff;border-radius:11px;display:flex;flex-direction:column;gap:5px}
+      .novea-fixed-stats strong{font-size:30px;color:#603c55}
+      .novea-fixed-stats span{font-size:13px;color:#66545e}
+      .novea-fixed-controls{display:flex;flex-wrap:wrap;align-items:end;gap:12px;background:#f8f5f7;padding:16px;border-radius:12px;margin:20px 0}
+      .novea-fixed-controls label{display:flex;flex-direction:column;gap:6px;flex:1;min-width:170px;font-weight:700;font-size:13px}
+      .novea-fixed-controls input,.novea-fixed-controls select{height:43px;padding:8px;border:1px solid #cdb7c5;border-radius:8px;background:#fff;color:#3b3038}
+      .novea-fixed-controls button{padding:12px 18px;border:1px solid #b68fa8;border-radius:9px;background:#eadce5;color:#382b35;font-weight:700;cursor:pointer}
+      .novea-fixed-notice{color:#7b4040;background:#fff9f5;padding:12px 14px;border-radius:10px}
+      .novea-fixed-wrap section{margin:25px 0}
+      .novea-fixed-wrap section h2{font:600 24px Georgia,serif;margin:15px 0}
+      .novea-fixed-wrap section>p{font-size:14px;line-height:1.6;color:#65525c}
+      .novea-fixed-table-wrap{overflow-x:auto;border:1px solid #e5dde1;border-radius:11px;background:#fff;max-height:520px}
+      .novea-fixed-wrap table{border-collapse:collapse;width:100%;font-size:14px}
+      .novea-fixed-wrap th{text-align:left;position:sticky;top:0;background:#f3eaf0;z-index:1}
+      .novea-fixed-wrap th,.novea-fixed-wrap td{border-bottom:1px solid #eee6eb;padding:12px 11px;white-space:normal}
+      .novea-fixed-wrap tr:nth-child(even){background:#fcfafb}
+      .novea-fixed-footer{margin-top:30px;border-top:1px solid #e3d8de;padding-top:18px;font-size:13px;color:#685962}
+      @media(max-width:800px){.novea-fixed-stats{grid-template-columns:repeat(2,1fr)}.novea-fixed-hero{padding:22px 16px}}
+    `}</style>
+  </main>;
+}
