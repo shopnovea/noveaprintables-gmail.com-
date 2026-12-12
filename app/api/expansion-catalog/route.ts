@@ -1,6 +1,6 @@
 import "server-only";
 import {NextResponse} from "next/server";
-import {createClient} from "@supabase/supabase-js";
+import {createClient,type SupabaseClient} from "@supabase/supabase-js";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {NOV_OWNER_AUDIT_STYLE_QUOTES} from "../../../lib/nov-owner-audit-price-summaries";
 
@@ -39,7 +39,7 @@ type Row={blueprintId:number;title:string;category:string;brand:string;
 /** Allow recovered options to join the regular public storefront; this is
  * a read from private storage, never a live Printify call per shop page.
  */
-async function recovered(admin:ReturnType<typeof createClient>){
+async function recovered(admin:SupabaseClient){
   try{
     const {data,error}=await admin.storage.from("customer-artwork")
       .download("internal/owner-pricing/auto-recovered-288.json");
