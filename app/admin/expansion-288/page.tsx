@@ -533,11 +533,12 @@ export default function BulkExpansion288(){
       }
     }finally{setRunning(false);}
   }
-  /** Share only price data that the authenticated owner has already saved
-   * in this browser. Never copy tokens, artwork, hidden Printify product IDs,
-   * customer data or unsupported price guesses.
+  /** Save the authenticated owner's existing price snapshot as a file.
+   * Include catalog identity and official supplier images, so newer reserve
+   * blueprint IDs can be matched without guessing from a product name.
+   * No tokens, customer data, hidden Printify records or network writes.
    */
-  async function copyExactPricing(){
+  function downloadExactPricing(){
     if(running)return;
     const records=items.flatMap(item=>{
       const result=priceReviews[String(item.blueprintId)];
@@ -554,6 +555,8 @@ export default function BulkExpansion288(){
            sample.modeledContributionCents<500)return [];
         return [{
           blueprintId:item.blueprintId,title:item.title,
+          category:item.category,brand:item.brand,
+          image:item.image,source:item.source,
           providerId:result.providerId,
           providerName:result.providerName??null,
           variantId:sample.variantId,option:sample.option,
@@ -577,26 +580,40 @@ export default function BulkExpansion288(){
       checkoutApproved:false,
       count:records.length,
       quotedStyles:new Set(records.map(row=>row.blueprintId)).size,
+      items:items.map(item=>({
+        blueprintId:item.blueprintId,title:item.title,
+        category:item.category,brand:item.brand,
+        image:item.image,source:item.source,
+        usProviderId:audits[String(item.blueprintId)]?.usProviderId??null,
+        usProviderName:audits[String(item.blueprintId)]?.usProviderName??null
+      })),
+      held:items.flatMap(item=>{
+        const record=priceReviews[String(item.blueprintId)];
+        if(!record||record.status==="PRICE_PROPOSAL_READY")return [];
+        return [{
+          blueprintId:item.blueprintId,title:item.title,
+          status:record.status,reason:record.reason,
+          providerId:record.providerId,
+          category:item.category,brand:item.brand,
+          image:item.image,source:item.source
+        }];
+      }),
       entries:records
     },null,2);
-    try{
-      await navigator.clipboard.writeText(report);
-      setMessage("Copied "+records.length+" exact option prices from "+
-        new Set(records.map(row=>row.blueprintId)).size+
-        " product styles. Paste into our ChatGPT conversation to enter "+
-        "their fixed price proposals in Shop Gifts. No payments or orders.");
-    }catch{
-      // If clipboard permissions are denied, save a readable text file.
-      // No network transmission or site changes occur.
-      const blob=new Blob([report],{type:"text/plain;charset=utf-8"});
-      const url=URL.createObjectURL(blob);
-      const link=document.createElement("a");
-      link.href=url;link.download="novea-exact-supplier-prices.txt";
-      document.body.appendChild(link);link.click();link.remove();
-      URL.revokeObjectURL(url);
-      setMessage("Saved novea-exact-supplier-prices.txt. Upload that text file "+
-        "to our ChatGPT conversation so the exact quotes can be added.");
-    }
+    const blob=new Blob([report],{type:"application/json;charset=utf-8"});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+    link.href=url;
+    link.download="novea-exact-supplier-prices.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+    setMessage("Downloaded novea-exact-supplier-prices.json with "+
+      records.length+" option prices and all "+items.length+
+      " product IDs. Attach that file in our ChatGPT conversation to "+
+      "finish matching the reserve products. No purchases or orders.");
+
   }
   async function copyHeld(){
     const heldItems=items.filter(p=>!!audits[String(p.blueprintId)]&&
@@ -719,8 +736,8 @@ export default function BulkExpansion288(){
         {priceProposed>0&&
           <button type="button" disabled={running} style={{
             ...btn,background:"#E4EDDF",opacity:running?.6:1}}
-            onClick={()=>void copyExactPricing()}>
-            Copy {priceProposed} Exact Supplier Price Reports
+            onClick={()=>downloadExactPricing()}>
+            Download {priceProposed} Exact Supplier Prices
           </button>}
         {(missingShopCosts>0||privateCostHolds>0)&&items.length===288&&usApproved.length>0&&
           <button type="button" disabled={running} style={{
