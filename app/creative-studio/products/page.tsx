@@ -2340,13 +2340,53 @@ function SpecialtyProductCard({product:p}:{product:Product}){
   </article>;
 }
 
-// All wearable apparel belongs in a single shopper-facing Clothing category.
-// Preserve original product categories internally: Baby & Kids and T-Shirts
-// use different supplier variant selectors and print-area dimensions.
+// Storefront-only organization: preserve the exact original category on each
+// product for supplier options, artwork dimensions, checkout and fulfillment.
+// Consolidate 21+ supplier-facing categories into 14 understandable groups
+// without deleting, suppressing, reclassifying at the supplier, or repricing.
+const categorySequence = [
+  "Accessories & Keychains",
+  "Baby & Kids",
+  "Bags & Totes",
+  "Candles",
+  "Clothing",
+  "Drinkware",
+  "Games & Puzzles",
+  "Home & Kitchen",
+  "Ornaments & Gifts",
+  "Pet Accessories",
+  "Phone & Tech",
+  "Stationery & Gift Wrap",
+  "Stickers & Magnets",
+  "Wall Art & Posters",
+] as const;
+const originalToShopCategory:Record<string,string>={
+  "Accessories":"Accessories & Keychains",
+  "Keychains":"Accessories & Keychains",
+  "Baby & Kids":"Baby & Kids",
+  "Tote Bags":"Bags & Totes",
+  "Candles":"Candles",
+  "Clothing":"Clothing",
+  "T-Shirts":"Clothing",
+  "Drinkware":"Drinkware",
+  "Games & Gifts":"Games & Puzzles",
+  "Puzzles":"Games & Puzzles",
+  "Coasters":"Home & Kitchen",
+  "Home Decor":"Home & Kitchen",
+  "Kitchen & Dining":"Home & Kitchen",
+  "Ornaments":"Ornaments & Gifts",
+  "Other Gifts":"Ornaments & Gifts",
+  "Pet Accessories":"Pet Accessories",
+  "Phone Cases & Accessories":"Phone & Tech",
+  "Mouse Pads":"Phone & Tech",
+  "Journals & Notebooks":"Stationery & Gift Wrap",
+  "Gift Wrap & Packaging":"Stationery & Gift Wrap",
+  "Stickers":"Stickers & Magnets",
+  "Magnets":"Stickers & Magnets",
+  "Wall Art & Posters":"Wall Art & Posters",
+};
 const storefrontCategory = (product:Product) =>
-  product.category === "T-Shirts" || product.category === "Baby & Kids"
-    ? "Clothing" : product.category;
-const categorySequence = ["Accessories","Candles","Clothing","Coasters","Drinkware","Games & Gifts","Gift Wrap & Packaging","Home Decor","Journals & Notebooks","Keychains","Kitchen & Dining","Magnets","Mouse Pads","Ornaments","Other Gifts","Pet Accessories","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags","Wall Art & Posters"];
+  originalToShopCategory[product.category]??"Ornaments & Gifts";
 const pageSizeOptions=[12,24,48,60,72,"all"] as const;
 type PageSize=typeof pageSizeOptions[number];
 type CatalogSort="featured"|"price-low"|"price-high"|"name-asc"|"name-desc";
@@ -2654,7 +2694,10 @@ export default function KeepsakeProducts() {
      const requestedPrice=params.get("price") as PriceFilter;
      setPriceFilter(priceFilterOptions.includes(requestedPrice)?requestedPrice:"all");
      const selected=params.get("category");
-     setCategory(selected === "T-Shirts" || selected === "Baby & Kids" ? "Clothing" : selected && categorySequence.includes(selected) ? selected : "All");
+     // Legacy shared URLs use the old supplier category names; direct
+     // them into the new customer-facing group, not an empty category.
+     setCategory(selected&&categorySequence.some(c=>c===selected)?selected:
+       selected&&originalToShopCategory[selected]?originalToShopCategory[selected]:"All");
      const requested=Number(params.get("page"));
      setPage(Number.isSafeInteger(requested)&&requested>0?requested:1);
    }
