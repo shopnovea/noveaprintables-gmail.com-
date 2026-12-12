@@ -5,6 +5,7 @@ import {supabase} from "../../../lib/supabase";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {NOV_FIVE_DOLLAR_PRICE_QUOTES} from "../../../lib/nov-archived-288-prices";
 import {NOV_PUBLIC_PRICE_BENCHMARKS} from "../../../lib/nov-public-price-benchmarks";
+import {NOV_OWNER_AUDIT_STYLE_QUOTES} from "../../../lib/nov-owner-audit-price-summaries";
 
 type Sample={variantId:number;option:string;manufacturingCostCents:number;
   basicUSShippingCents:number;proposedRetailCents:number;
@@ -39,10 +40,11 @@ function fixedProposal(cost:number,shipping:number){
   return null;
 }
 type NewRow={blueprintId:number;title:string;category:string;
-  status:"Cost-based proposal"|"Public planning estimate"|"Exact cost needed";variantCount:number;
+  status:"Owner audit proposal"|"Cost-based proposal"|"Public planning estimate"|"Exact cost needed";variantCount:number;
   fixedFromCents:number|null;contributionCents:number|null;
   sampleCostCents:number|null;sampleShippingCents:number|null};
 const historicQuoteById=new Map(NOV_FIVE_DOLLAR_PRICE_QUOTES.map(q=>[q.blueprintId,q]));
+const ownerAuditById=new Map(NOV_OWNER_AUDIT_STYLE_QUOTES.map(q=>[q.blueprintId,q]));
 const publicBenchmarksById=new Map(NOV_PUBLIC_PRICE_BENCHMARKS.map(q=>[q.blueprintId,q]));
 function privateRows():NewRow[]{
   let saved:Record<string,PrivatePrice>={};
@@ -59,6 +61,7 @@ function privateRows():NewRow[]{
     // records, the dated supplier-audit summary still supplies a conservative
     // $5-target preliminary quote. It never authorizes customer checkout.
     const historic=historicQuoteById.get(p.blueprintId);
+    const ownerQuote=ownerAuditById.get(p.blueprintId);
     const benchmark=publicBenchmarksById.get(p.blueprintId);
     const benchmarkPrice=benchmark?fixedProposal(
       benchmark.startingProductionCents,benchmark.startingUSShippingCents):null;
@@ -72,13 +75,15 @@ function privateRows():NewRow[]{
     quotes.sort((a,b)=>a.retail-b.retail);
     return {
       blueprintId:p.blueprintId,title:p.title,category:p.category,
-      status:quotes.length||historic?"Cost-based proposal" as const:
+      status:quotes.length?"Cost-based proposal" as const:
+        ownerQuote?"Owner audit proposal" as const:
+        historic?"Cost-based proposal" as const:
         benchmarkPrice?"Public planning estimate" as const:"Exact cost needed" as const,
-      variantCount:quotes.length||historic?.quotedSkuCount||0,
-      fixedFromCents:quotes[0]?.retail??historic?.retailCents??benchmarkPrice?.retail??null,
-      contributionCents:quotes[0]?.contribution??benchmarkPrice?.contribution??null,
-      sampleCostCents:quotes[0]?.cost??benchmark?.startingProductionCents??null,
-      sampleShippingCents:quotes[0]?.shipping??benchmark?.startingUSShippingCents??null
+      variantCount:quotes.length||ownerQuote?.quotedSkuCount||historic?.quotedSkuCount||0,
+      fixedFromCents:quotes[0]?.retail??ownerQuote?.retailCents??historic?.retailCents??benchmarkPrice?.retail??null,
+      contributionCents:quotes[0]?.contribution??(ownerQuote||historic?null:benchmarkPrice?.contribution??null),
+      sampleCostCents:quotes[0]?.cost??(ownerQuote||historic?null:benchmark?.startingProductionCents??null),
+      sampleShippingCents:quotes[0]?.shipping??(ownerQuote||historic?null:benchmark?.startingUSShippingCents??null)
     };
   });
 }
@@ -113,7 +118,7 @@ export default function FixedPriceReviewPage(){
     return()=>{active=false;};
   },[]);
   const existingVariants=useMemo(()=>existing?.styles.flatMap(x=>x.variants)??[],[existing]);
-  const readyNew=newRows.filter(x=>x.status==="Cost-based proposal");
+  const readyNew=newRows.filter(x=>x.status==="Cost-based proposal"||x.status==="Owner audit proposal");
   const publicNew=newRows.filter(x=>x.status==="Public planning estimate");
   const filteredNew=newRows.filter(x=>
     (scope==="all"||scope==="new")&&
@@ -135,7 +140,7 @@ export default function FixedPriceReviewPage(){
     <div className="novea-fixed-stats">
       <div><strong>400</strong><span>Catalog styles</span></div>
       <div><strong>{existing?.existingStylesWithCostBasedProposals??"—"}</strong><span>Existing styles with cost comparisons</span></div>
-      <div><strong>{readyNew.length}</strong><span>New styles with verified-cost proposals</span></div>
+      <div><strong>{readyNew.length}</strong><span>New styles with supplier-cost proposals</span></div>
       <div><strong>{publicNew.length}</strong><span>New public-price benchmarks; {288-readyNew.length-publicNew.length} awaiting cost research</span></div>
     </div>
     <p style={{margin:"12px 0 18px"}}><Link href="/admin/expansion-288" style={{display:"inline-block",padding:"11px 16px",border:"1px solid #ba97ac",borderRadius:9,background:"#eadce5",color:"#492b3e",fontWeight:700,textDecoration:"none"}}>Get missing exact supplier prices</Link> <span style={{fontSize:13}}>NOVÉA owner sign-in required. No checkout or customer orders are created.</span></p>
@@ -175,9 +180,9 @@ export default function FixedPriceReviewPage(){
     </section>}
     {filteredNew.length>0&&<section>
       <h2>288 newer products — fixed-price proposals</h2>
-      <p>All styles remain visible in the shop. Previous exact-cost supplier quotes have been lowered from the $8 target to the $5 contribution target. Separate public planning estimates use Printify's regular-plan <em>starting</em> manufacturing and shipping figures; they are <strong>not</strong> exact U.S. shop-provider costs and cannot authorize checkout. None of these numbers approves all sizes or options.</p>
+      <p>All styles remain visible in the shop. The latest owner supplier-cost audit includes the lowest proposed price per matching product (not its complete size/color price list). Separate public planning estimates use Printify's regular-plan <em>starting</em> manufacturing and shipping figures; they are <strong>not</strong> exact U.S. shop-provider costs and cannot authorize checkout. None of these numbers approves all sizes or options.</p>
       <div className="novea-fixed-table-wrap"><table><thead><tr><th>Product</th><th>Supplier category</th><th>Status</th><th>Lowest quoted option</th><th>Supplier options quoted</th><th>Price source</th></tr></thead>
-      <tbody>{filteredNew.map(p=><tr key={p.blueprintId}><td>{p.title}</td><td>{p.category}</td><td>{p.status}</td><td>{p.fixedFromCents===null?"—":dollars(p.fixedFromCents)}</td><td>{p.variantCount||"—"}</td><td>{p.status==="Public planning estimate"&&publicBenchmarksById.has(p.blueprintId)?<a href={publicBenchmarksById.get(p.blueprintId)!.supplierPage} target="_blank" rel="noreferrer">Printify public starting quote</a>:p.status==="Cost-based proposal"?"Previously saved exact shop costs":"Awaiting shop costs"}</td></tr>)}</tbody>
+      <tbody>{filteredNew.map(p=><tr key={p.blueprintId}><td>{p.title}</td><td>{p.category}</td><td>{p.status}</td><td>{p.fixedFromCents===null?"—":dollars(p.fixedFromCents)}</td><td>{p.variantCount||"—"}</td><td>{p.status==="Public planning estimate"&&publicBenchmarksById.has(p.blueprintId)?<a href={publicBenchmarksById.get(p.blueprintId)!.supplierPage} target="_blank" rel="noreferrer">Printify public starting quote</a>:p.status==="Owner audit proposal"?"Owner supplier-cost audit summary":p.status==="Cost-based proposal"?"Previously saved exact shop costs":"Awaiting shop costs"}</td></tr>)}</tbody>
       </table></div>
     </section>}
     <footer className="novea-fixed-footer">Read-only proposal. No catalog listing is deleted, no retail price is updated, and no payment or Printify order is created.</footer>
