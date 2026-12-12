@@ -18,6 +18,7 @@ import { NEXT_SCREEN_11_CANDIDATES,NEXT_SCREEN_11_BASE_CANDIDATES } from "../../
 import { FINAL_SIX_OPTIONS } from "../../../lib/final-six-options";
 import { PHONE_CASE_OPTIONS } from "../../../lib/phone-case-options";
 import {BABY_KIDS_SALE_OPTIONS} from "../../../lib/baby-kids-sale-options";
+import {NEW_EIGHT_CANDIDATES} from "../../../lib/new-eight-candidates";
 import {parseBabyKidsSizeColor,compareBabyKidsSizes} from "../../../lib/baby-kids-option-label";
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
@@ -1340,6 +1341,9 @@ const pricedPreviewTitles=new Set<string>([
   ...FINAL_SIX_OPTIONS.map(v=>v.title),
   ...PHONE_CASE_OPTIONS.map(v=>v.title),
   ...BABY_KIDS_SALE_OPTIONS.map(v=>v.title),
+  // Ten owner-priced U.S.-supplier accessory/apron styles already pass
+  // exact-SKU availability, but were missing from this storefront filter.
+  ...NEW_EIGHT_CANDIDATES.filter(v=>v.title!=="Apron (AOP)").map(v=>v.title),
 ]);
 const approvedSpecialtyTitles=new Set<string>(SPECIALTY_SALE_OPTIONS.map(v=>v.title));
 // Only U.S.-address wrapping-paper suppliers belong in the storefront.
@@ -1927,7 +1931,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   const simpleApprovedChoices=SIMPLE_PROFIT_MAKERS.filter(v=>
     v.category==="Candles"||
     ["Hardcover Journal","Spiral Notebook","Gloss Poster"].includes(v.title));
-  const baseChoices=[...simpleApprovedChoices,...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS]
+  const baseChoices=[...simpleApprovedChoices,...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS,...NEW_EIGHT_CANDIDATES.filter(v=>v.title!=="Apron (AOP)")]
     .filter(v=>v.title===p.title);
   const choices=[...baseChoices,...babyOptions.filter(v=>
     !baseChoices.some(x=>x.variantId===v.variantId)).map(v=>({...v,title:p.title}))];
@@ -2431,6 +2435,7 @@ function firstSaleOption(product:Product):number|null{
    ...EXPANSION_SELLABLE_OPTIONS,
    ...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,
    ...BABY_KIDS_SALE_OPTIONS,
+   ...NEW_EIGHT_CANDIDATES.filter(v=>v.title!=="Apron (AOP)"),
   ]
    .find(v=>v.title===product.title)?.variantId??null;
  if(product.specialty)return compactSpecialtyOptions(product.title,
@@ -2448,6 +2453,7 @@ function candidateSaleOptions(product:Product):number[]{
        (["Hardcover Journal","Spiral Notebook","Gloss Poster"].includes(v.title)||v.category==="Candles")),
       ...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,
        ...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS,
+       ...NEW_EIGHT_CANDIDATES.filter(v=>v.title!=="Apron (AOP)"),
        ]
       .filter(v=>v.title===product.title).map(v=>v.variantId)
     :product.specialty
