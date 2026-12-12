@@ -45,7 +45,7 @@ export default function OwnerPricingSync(){
         });
         if(!result.ok)return;
         const response=await result.json();
-        if(response.saved&&active){
+        if(response.saved&&response.registered!==false&&active){
           window.localStorage.setItem(SYNCED,id);
           window.dispatchEvent(new CustomEvent("novea-owner-pricing-synced"));
         }
@@ -57,15 +57,19 @@ export default function OwnerPricingSync(){
     const {data:{subscription}}=supabase.auth.onAuthStateChange(event=>{
       if(event==="SIGNED_IN"||event==="TOKEN_REFRESHED"){
         // onAuthStateChange callbacks must not await Supabase auth requests.
-        window.queueMicrotask(()=>void synchronize());
+        window.setTimeout(()=>void synchronize(),0);
       }
     });
     const focus=()=>void synchronize();
     window.addEventListener("focus",focus);
+    window.addEventListener("novea-owner-prices-updated",focus);
+    window.addEventListener("storage",focus);
     return()=>{
       active=false;
       subscription.unsubscribe();
       window.removeEventListener("focus",focus);
+      window.removeEventListener("novea-owner-prices-updated",focus);
+      window.removeEventListener("storage",focus);
     };
   },[]);
   return null;
