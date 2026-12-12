@@ -4,19 +4,48 @@ import {colorSwatchColor,selectedColor,selectedSize} from "./productSelectionCol
 import {supplierVariantPhoto} from "./shirtSupplierPhotoClient";
 
 type MatchedPhoto={variantId:number;url:string};
+type Placement={viewWidth:number;viewHeight:number;x:number;y:number;width:number;height:number};
 
-/** Show genuine Printify product photography — not an SVG shirt drawing and
- * not a recolored studio background. When Printify provides a front-view
- * photographic mockup explicitly associated with the selected SKU, use it;
- * otherwise keep the first supplier photograph and show the chosen fabric
- * swatch without pretending it matches the photo.
+/** Use only the exact selected SKU's Printify-authored front print rectangle.
+ * Never guess artwork coordinates from unrelated supplier photos.
+ * This customer preview changes no print files, supplier costs or prices.
  */
+function readPrintifyPlacement(markup:string):Placement|null{
+  try{
+    const svg=new DOMParser().parseFromString(markup,"image/svg+xml");
+    if(svg.querySelector("parsererror"))return null;
+    const root=svg.documentElement;
+    const viewBox=(root.getAttribute("viewBox")||"").trim().split(/[\s,]+/).map(Number);
+    if(viewBox.length!==4||!viewBox.every(Number.isFinite)||viewBox[2]<=0||viewBox[3]<=0)
+      return null;
+    const place=svg.querySelector('[id="placeholder_front"]');
+    if(!place)return null;
+    const width=Number(place.getAttribute("width")),height=Number(place.getAttribute("height"));
+    if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)
+      return null;
+    let x=0,y=0,child=place.parentElement;
+    // The Printify blank guide nests its actual printable rectangle under
+    // a translated <g>. Reject unsupported transforms, never approximate.
+    while(child&&child!==root){
+      const transform=child.getAttribute("transform");
+      if(transform){
+        const m=transform.trim().match(/^translate\(\s*(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)\s*\)$/);
+        if(!m)return null;
+        x+=Number(m[1]);y+=Number(m[2]);
+      }
+      child=child.parentElement;
+    }
+    x-=viewBox[0];y-=viewBox[1];
+    if(x<0||y<0||x+width>viewBox[2]+2||y+height>viewBox[3]+2)return null;
+    return {viewWidth:viewBox[2],viewHeight:viewBox[3],x,y,width,height};
+  }catch{return null;}
+}
 export default function PrintifyShirtPreview({
-  name,option,variantId,fallbackPhoto,exactColorPhoto=false,preferCatalogPhoto=false,babyKids=false,artwork=null,
+  name,option,variantId,fallbackPhoto,exactColorPhoto=false,
+  preferCatalogPhoto=false,babyKids=false,artwork=null,
 }:{
   name:string;option:string;variantId:number|string|null;fallbackPhoto:string|null;
-  exactColorPhoto?:boolean;preferCatalogPhoto?:boolean;babyKids?:boolean;
-  artwork?:string|null;
+  exactColorPhoto?:boolean;preferCatalogPhoto?:boolean;babyKids?:boolean;artwork?:string|null;
 }){
   const color=selectedColor(name,option)||"Not specified";
   const size=selectedSize(name,option);
@@ -24,28 +53,20 @@ export default function PrintifyShirtPreview({
   const id=Number(variantId);
   const [matched,setMatched]=useState<MatchedPhoto|null>(null);
   const [photoFailed,setPhotoFailed]=useState<string|null>(null);
-  const [showPrintArea,setShowPrintArea]=useState(false);
   const [showPhotoInstead,setShowPhotoInstead]=useState(false);
-  const [nativeGuide,setNativeGuide]=useState<string|null>(null);
-  const [artworkGuide,setArtworkGuide]=useState<string|null>(null);
-  const [printAreaUnavailable,setPrintAreaUnavailable]=useState(false);
+  const [placement,setPlacement]=useState<Placement|null>(null);
+  const [loadingGuide,setLoadingGuide]=useState(false);
+  const [guideUnavailable,setGuideUnavailable]=useState(false);
   const canLookUp=Number.isSafeInteger(id)&&id>0;
-  // The guide is the printer's own blank garment view, not a drawn-on
-  // approximation or a proof with the customer's design already printed.
   const printAreaUrl=babyKids
-    ? "/api/baby-kids/variant-photo?variantId="+id+"&format=guide"
-    : "/api/shirt-variant-preview?variantId="+id+"&format=svg";
+    ?"/api/baby-kids/variant-photo?variantId="+id+"&format=guide"
+    :"/api/shirt-variant-preview?variantId="+id+"&format=svg";
+
   useEffect(()=>{
-    setShowPrintArea(false);
-    setShowPhotoInstead(false);
-    setNativeGuide(null);
-    setArtworkGuide(null);
-    setPrintAreaUnavailable(false);
-    // Do not retain a failed image or a previous supplier match when the
-    // shopper switches between sizes, colors, or garment styles.
-    setMatched(null);
-    setPhotoFailed(null);
+    setShowPhotoInstead(false);setMatched(null);setPhotoFailed(null);
+    setPlacement(null);setGuideUnavailable(false);
   },[id,name,option]);
+
   useEffect(()=>{
     if(exactColorPhoto||preferCatalogPhoto||!canLookUp)return;
     let active=true;
@@ -54,135 +75,100 @@ export default function PrintifyShirtPreview({
          typeof data.src!=="string")return;
       setMatched({variantId:id,url:data.src});
     });
-    return()=>{active=false};
+    return()=>{active=false;};
   },[id,canLookUp,exactColorPhoto,preferCatalogPhoto,babyKids]);
 
-  // Load the supplier's original SVG once per option. Never infer the placement
-  // from a catalog photo or invent a shirt outline or printing dimensions.
   useEffect(()=>{
-    if(!artwork||!canLookUp)return;
-    const controller=new AbortController();
+    if(!artwork||!canLookUp){
+      setPlacement(null);setGuideUnavailable(false);setLoadingGuide(false);
+      return;
+    }
     let active=true;
-    setNativeGuide(null);
+    const controller=new AbortController();
+    setLoadingGuide(true);setGuideUnavailable(false);setPlacement(null);
     void fetch(printAreaUrl,{cache:"force-cache",signal:controller.signal})
       .then(async response=>{
-        if(!response.ok)throw new Error("No verified supplier print guide");
-        const svg=await response.text();
-        if(!svg.startsWith("<svg")||svg.length>200000||
-          !svg.includes('id="placeholder_front"'))
-          throw new Error("Supplier print area unavailable");
-        if(active)setNativeGuide(svg);
+        if(!response.ok)throw new Error("No verified front print area");
+        const text=await response.text();
+        if(!text.trimStart().startsWith("<svg")||text.length>200000)
+          throw new Error("Unsupported supplier guide");
+        const next=readPrintifyPlacement(text);
+        if(!next)throw new Error("Cannot verify print area coordinates");
+        if(active)setPlacement(next);
       }).catch(()=>{
-        if(active){setNativeGuide(null);setPrintAreaUnavailable(true);}
-      });
+        if(active){setPlacement(null);setGuideUnavailable(true);}
+      }).finally(()=>{if(active)setLoadingGuide(false);});
     return()=>{active=false;controller.abort();};
-  },[artwork?true:false,id,babyKids,canLookUp,printAreaUrl]);
+  },[!!artwork,canLookUp,printAreaUrl]);
 
-  // Insert the actual current print preview inside Printify's own SVG
-  // placeholder_front, not into an arbitrary percentage of the photograph.
-  useEffect(()=>{
-    setArtworkGuide(null);
-    if(!nativeGuide||!artwork||printAreaUnavailable)return;
-    let url:string|null=null;
-    try{
-      const documentSvg=new DOMParser().parseFromString(nativeGuide,"image/svg+xml");
-      if(documentSvg.querySelector("parsererror"))throw new Error("Invalid supplier guide");
-      const placeholder=documentSvg.querySelector('[id="placeholder_front"]');
-      if(!placeholder)throw new Error("No verified print placement");
-      const w=Number(placeholder.getAttribute("width"));
-      const h=Number(placeholder.getAttribute("height"));
-      if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)
-        throw new Error("Print placement dimensions invalid");
-      const image=documentSvg.createElementNS("http://www.w3.org/2000/svg","image");
-      image.setAttribute("x","0");image.setAttribute("y","0");
-      image.setAttribute("width",String(w));image.setAttribute("height",String(h));
-      image.setAttribute("preserveAspectRatio","none");
-      image.setAttribute("href",artwork);
-      // Draw the art below the authentic supplier dashed print-area outline.
-      placeholder.insertBefore(image,placeholder.firstChild);
-      const serialized=new XMLSerializer().serializeToString(documentSvg.documentElement);
-      url=URL.createObjectURL(new Blob([serialized],{type:"image/svg+xml"}));
-      setArtworkGuide(url);
-    }catch{
-      setPrintAreaUnavailable(true);
-    }
-    return()=>{if(url)URL.revokeObjectURL(url);};
-  },[nativeGuide,artwork,printAreaUnavailable]);
-  const designVisible=!!artworkGuide&&!showPhotoInstead&&!printAreaUnavailable;
-
-  const selectedMatchedPhoto=!preferCatalogPhoto&&!exactColorPhoto&&matched?.variantId===id?matched.url:null;
-  const source=selectedMatchedPhoto||fallbackPhoto;
-  const isExact=!preferCatalogPhoto&&(exactColorPhoto||!!selectedMatchedPhoto);
+  const matchedPhoto=!preferCatalogPhoto&&!exactColorPhoto&&matched?.variantId===id?matched.url:null;
+  const source=matchedPhoto||fallbackPhoto;
+  const exact=!preferCatalogPhoto&&(exactColorPhoto||!!matchedPhoto);
+  const showDesign=!!artwork&&!!placement&&!showPhotoInstead;
   return <div style={{
     position:"absolute",inset:0,display:"flex",flexDirection:"column",
-    alignItems:"stretch",justifyContent:"center",background:"#f7f5f1",
-    boxSizing:"border-box",overflow:"hidden",minWidth:0,minHeight:0,
+    background:"#f7f5f1",overflow:"hidden",minWidth:0,minHeight:0,
   }}>
-    <div style={{
-      position:"relative",minHeight:0,flex:"1 1 auto",margin:"8px 8px 2px",
-      display:"flex",alignItems:"center",justifyContent:"center",
-      padding:5,overflow:"hidden",
-    }}>
-      {designVisible
-        ?<img src={artworkGuide||undefined} alt={"Your artwork on the selected "+name+" supplier print-area guide"}
-          onError={()=>setPrintAreaUnavailable(true)}
-          style={{display:"block",width:"100%",height:"100%",maxWidth:"100%",
-            maxHeight:"100%",objectFit:"contain",objectPosition:"center"}}/>
-        :showPrintArea&&!printAreaUnavailable
-        ?<img src={printAreaUrl} loading="lazy"
-          alt={"Official Printify garment print area for "+name+" — "+option}
-          onError={()=>setPrintAreaUnavailable(true)}
-          style={{display:"block",width:"100%",height:"100%",maxWidth:"100%",
-            maxHeight:"100%",objectFit:"contain",objectPosition:"center",
-            minWidth:0,minHeight:0}}/>
+    <div style={{flex:"1 1 auto",minHeight:0,padding:8,position:"relative",
+      display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden"}}>
+      {showDesign&&placement
+        ?<div style={{
+          position:"relative",height:"100%",width:"100%",maxWidth:"100%",maxHeight:"100%",
+          display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",
+        }}>
+          <div style={{position:"relative",aspectRatio:placement.viewWidth/placement.viewHeight,
+            height:"100%",maxHeight:"100%",maxWidth:"100%",minWidth:0,
+            flex:"0 1 auto"}}>
+            <img src={printAreaUrl} alt={"Printify garment guide for "+name+" — "+option}
+              style={{display:"block",height:"100%",width:"100%",objectFit:"fill"}}/>
+            <div style={{position:"absolute",
+              left:(placement.x/placement.viewWidth*100)+"%",
+              top:(placement.y/placement.viewHeight*100)+"%",
+              width:(placement.width/placement.viewWidth*100)+"%",
+              height:(placement.height/placement.viewHeight*100)+"%",
+              overflow:"hidden",pointerEvents:"none"}}>
+              <img src={artwork} alt="Your artwork within the supplier's front print area"
+                draggable={false} style={{display:"block",width:"100%",height:"100%",objectFit:"fill"}}/>
+            </div>
+          </div>
+        </div>
         :source&&photoFailed!==source
-        ?<img src={source} loading="lazy"
-          alt={isExact
-            ? "Real Printify supplier photo for "+name+" in "+color
-            : "Real Printify product photo of "+name+"; selected color is "+color}
-          onError={()=>setPhotoFailed(source)}
-          style={{display:"block",width:"100%",height:"100%",maxWidth:"100%",
-            maxHeight:"100%",objectFit:"contain",objectPosition:"center",
-            minWidth:0,minHeight:0}}/>
-        :<p role="status" style={{padding:16,textAlign:"center",fontSize:13}}>
-          Printify product photo temporarily unavailable
-        </p>}
+          ?<img src={source} alt={exact
+            ?"Printify supplier photograph matched to "+name+" in "+color
+            :"Printify product example for "+name+"; selected color: "+color}
+            onError={()=>setPhotoFailed(source)}
+            style={{width:"100%",height:"100%",maxWidth:"100%",maxHeight:"100%",
+              objectFit:"contain",objectPosition:"center"}}/>
+          :<p role="status" style={{fontSize:13,textAlign:"center",padding:12}}>
+              Supplier photograph unavailable for this option.
+            </p>}
     </div>
-    <div style={{flex:"0 0 auto",fontSize:12,padding:"8px 10px 10px",
-      color:"#492d35",display:"grid",gap:6,background:"#fffdfb",
-      borderTop:"1px solid #e6dcde"}}>
-      <span style={{display:"inline-flex",gap:8,alignItems:"center",fontWeight:750}}>
-        <span aria-hidden="true" style={{width:28,height:28,flex:"0 0 28px",
-          background:sample,border:"1px solid #8c8384",borderRadius:5}}/>
-        Selected: {color} · {size}
+    <div style={{flex:"0 0 auto",background:"#fffdfb",borderTop:"1px solid #e6dcde",
+      color:"#492d35",padding:"8px 10px",fontSize:12,display:"grid",gap:6}}>
+      <span style={{display:"inline-flex",alignItems:"center",gap:8,fontWeight:700}}>
+        <span aria-hidden="true" style={{width:24,height:24,background:sample,
+          border:"1px solid #8c8384",borderRadius:4}}/>
+        {color} · {size}
       </span>
-      {canLookUp&&<button type="button"
-        aria-pressed={designVisible||showPrintArea&&!printAreaUnavailable}
-        onClick={()=>{
-          if(artworkGuide&&!printAreaUnavailable)
-            setShowPhotoInstead(current=>!current);
-          else {setShowPrintArea(current=>!current);setPrintAreaUnavailable(false);}
-        }}
-        style={{justifySelf:"start",background:"#fff",color:"#652C46",
+      {placement&&artwork&&<button type="button"
+        aria-pressed={showDesign}
+        onClick={()=>setShowPhotoInstead(value=>!value)}
+        style={{justifySelf:"start",background:"#fff",color:"#652c46",
           border:"1px solid #b9a2af",borderRadius:7,padding:"7px 9px",
           cursor:"pointer",fontSize:12,fontWeight:700}}>
-        {artworkGuide&&!printAreaUnavailable
-          ?(showPhotoInstead?"Show design on shirt":"Show supplier product photo")
-          :showPrintArea&&!printAreaUnavailable
-            ?"Show supplier product photo":"Show where the design prints"}
+        {showPhotoInstead?"Show design placement":"Show supplier photo"}
       </button>}
-      <span style={{fontSize:11,lineHeight:1.4}}>
-        {designVisible
-          ?"Your design is shown inside Printify's exact front print area on the supplier garment guide. This is a placement preview, not a manufacturing proof."
-          :showPrintArea&&!printAreaUnavailable
-          ?"Official supplier garment guide for this option. The printable area is marked by Printify."
-          :showPrintArea&&printAreaUnavailable
-            ?"An exact print-area guide is unavailable for this variation. The supplier's product photo is shown instead."
-            :isExact
-          ?(babyKids?"Printify supplier view matched to the selected size and color."
-            :"Printify photo matched to this color.")
-          :"Actual supplier example. The selected color is shown in the swatch; photograph may differ."}
-      </span>
+      {showDesign
+        ?<span>Live design positioned inside the exact supplier print area.
+          Final printing may vary slightly.</span>
+        :artwork&&loadingGuide
+          ?<span role="status">Loading verified design placement…</span>
+          :artwork&&guideUnavailable
+            ?<span role="status">Design placement is not available for this option.
+              Your artwork remains editable; this photo is not a print proof.</span>
+            :<span>{exact
+              ?"Supplier photo matched to the selected color."
+              :"Supplier example photo; selected fabric color may differ."}</span>}
     </div>
   </div>;
 }
