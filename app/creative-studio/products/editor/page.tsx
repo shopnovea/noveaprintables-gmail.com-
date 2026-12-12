@@ -232,13 +232,14 @@ function offeredInEditor(p:typeof catalog[number]):boolean{
   if(PHONE_CASE_OPTIONS.some(v=>String(v.variantId)===p.id))return true;
   if(hiddenUntilSupplierVerified.has(p.name))return false;
   if(/crew neck|v-neck/i.test(p.name)){
+    // The storefront offers more colors than Black, White and Navy.
+    // Accept every genuine, dimensioned catalog SKU for free artwork editing;
+    // live checkout still verifies the exact supplier, cost and approved price.
     const [size,color]=p.option.split(" / ");
-    const isLargeSize=/^(?:[2-9]XL|XXL|XXXL|XXXXL)$/i.test(size??"");
-    // Larger sizes can be designed/saved, but the backend MUST still
-    // refuse checkout until that exact supplier SKU and price are approved.
-    return editorApparelSizes.includes(size)&&
-      ["Black","White","Navy"].includes(color)&&
-      (displayPrices[p.id]!==undefined||isLargeSize);
+    return editorApparelSizes.includes(size)&&Boolean(color?.trim())&&
+      Number.isSafeInteger(Number(p.id))&&Number(p.id)>0&&
+      Number.isSafeInteger(p.width)&&p.width>=100&&
+      Number.isSafeInteger(p.height)&&p.height>=100;
   }
   const chosen=featuredEditorVariantIds[p.name];
   if(chosen)return chosen.includes(p.id);
@@ -257,18 +258,12 @@ function offeredInEditor(p:typeof catalog[number]):boolean{
 function shopEditorOptions(rows:typeof catalog,activeId:string){
   if(!rows.length)return rows;
   const name=rows[0].name;
-  // Every supplier-listed garment size/color remains navigable; checkout
-  // of each exact variant still requires live supplier-cost verification.
+  // Preserve every real size/color variant from the supplier catalog.
+  // Filtering to three colors here made a paid storefront selection resolve to
+  // "Select a product" or disappear after the customer changed color.
+  // Design access does not grant payment or print fulfillment.
   if(BABY_KIDS_SALE_OPTIONS.some(v=>v.title===name))return rows;
-  if(/crew neck|v-neck/i.test(name)){
-    const sizes=new Set(editorApparelSizes);
-    const colors=new Set(["Black","White","Navy"]);
-    const options=rows.filter(item=>{
-      const [size,color]=item.option.split(" / ");
-      return (sizes.has(size)&&colors.has(color))||item.id===activeId;
-    });
-    return options.length?options:rows.slice(0,3);
-  }
+  if(/crew neck|v-neck/i.test(name))return rows;
   const showAll=new Set([
     "Ceramic Ornament, 4 Shapes","Two-Sided Ceramic Ornament",
     "Wooden Ornaments","Double-Sided Metal Ornaments",
