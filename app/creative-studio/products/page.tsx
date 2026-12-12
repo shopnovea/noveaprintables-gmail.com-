@@ -2324,11 +2324,13 @@ function SpecialtyProductCard({product:p}:{product:Product}){
   </article>;
 }
 
-// Display T-shirts with the rest of Clothing without changing the shirt editor's
-// internal category (which selects shirt-only size, color and print tools).
+// All wearable apparel belongs in a single shopper-facing Clothing category.
+// Preserve original product categories internally: Baby & Kids and T-Shirts
+// use different supplier variant selectors and print-area dimensions.
 const storefrontCategory = (product:Product) =>
-  product.category === "T-Shirts" ? "Clothing" : product.category;
-const categorySequence = ["Accessories","Baby & Kids","Candles","Clothing","Coasters","Drinkware","Gift Wrap & Packaging","Home Decor","Journals & Notebooks","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags","Wall Art & Posters"];
+  product.category === "T-Shirts" || product.category === "Baby & Kids"
+    ? "Clothing" : product.category;
+const categorySequence = ["Accessories","Candles","Clothing","Coasters","Drinkware","Gift Wrap & Packaging","Home Decor","Journals & Notebooks","Keychains","Magnets","Mouse Pads","Ornaments","Phone Cases & Accessories","Puzzles","Stickers","Tote Bags","Wall Art & Posters"];
 const pageSizeOptions=[12,24,48,60,72,"all"] as const;
 type PageSize=typeof pageSizeOptions[number];
 type CatalogSort="featured"|"price-low"|"price-high"|"name-asc"|"name-desc";
@@ -2686,7 +2688,7 @@ export default function KeepsakeProducts() {
      const requestedPrice=params.get("price") as PriceFilter;
      setPriceFilter(priceFilterOptions.includes(requestedPrice)?requestedPrice:"all");
      const selected=params.get("category");
-     setCategory(selected === "T-Shirts" ? "Clothing" : selected && categorySequence.includes(selected) ? selected : "All");
+     setCategory(selected === "T-Shirts" || selected === "Baby & Kids" ? "Clothing" : selected && categorySequence.includes(selected) ? selected : "All");
      const requested=Number(params.get("page"));
      setPage(Number.isSafeInteger(requested)&&requested>0?requested:1);
    }
