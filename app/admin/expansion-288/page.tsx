@@ -384,12 +384,36 @@ export default function BulkExpansion288(){
         setMessage("Preparing PRIVATE Printify shop cost records · "+
           Math.min(i+1,pending.length)+" of "+pending.length+
           " missing-cost products…");
-        const res=await api("/api/admin/expansion-288-prepare-costs",token,{
-          confirmed:"prepare_private_unpublished_shop_costs_only",
-          items:batch.map(p=>({blueprintId:p.blueprintId,
-            providerId:audits[String(p.blueprintId)]!.usProviderId,
-            title:p.title}))
-        });
+        let res:Record<string,unknown>;
+        try{
+          res=await api("/api/admin/expansion-288-prepare-costs",token,{
+            confirmed:"prepare_private_unpublished_shop_costs_only",
+            items:batch.map(p=>({blueprintId:p.blueprintId,
+              providerId:audits[String(p.blueprintId)]!.usProviderId,
+              title:p.title}))
+          }) as Record<string,unknown>;
+        }catch(err){
+          // Client/network timeouts may happen AFTER Printify accepted POST.
+          // Preserve a conservative status so an ambiguous write is never
+          // automatically resubmitted on the next click.
+          const p=batch[0],prior=priced[String(p.blueprintId)];
+          if(err instanceof TypeError||err instanceof DOMException||
+             /timeout|aborted|network/i.test(err instanceof Error?err.message:"")){
+            priced[String(p.blueprintId)]={
+              blueprintId:p.blueprintId,title:p.title,
+              providerId:audits[String(p.blueprintId)]!.usProviderId!,
+              status:"HOLD_AMBIGUOUS_CREATE",
+              reason:"Request timed out. An unpublished supplier record may exist. Check Printify inventory before any retry.",
+              pricedVariants:0,quotableVariants:0,samples:[]
+            };
+            setPriceReviews({...priced});
+            try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(priced));}
+            catch{/* Keep in session. */}
+          }else if(prior){
+            priced[String(p.blueprintId)]=prior;
+          }
+          throw err;
+        }
         if(res.privateCostRecordsOnly!==true||res.storefrontPublished!==false||
           res.ordersCreated!==0||res.paymentsCreated!==0||
           !Array.isArray(res.results)||res.results.length!==batch.length||
@@ -464,6 +488,8 @@ export default function BulkExpansion288(){
   const privateCostHolds=items.filter(p=>
     priceReviews[String(p.blueprintId)]?.status==="HOLD_PRIVATE_COST_PREPARATION"||
     priceReviews[String(p.blueprintId)]?.status==="HOLD_PRIVATE_RECORD_COST_UNAVAILABLE").length;
+  const ambiguousCreationChecks=items.filter(p=>
+    priceReviews[String(p.blueprintId)]?.status==="HOLD_AMBIGUOUS_CREATE").length;
   const byCategory=Object.entries(items.reduce((acc,product)=>{
     acc[product.category]=(acc[product.category]??0)+1;return acc;
   },{} as Record<string,number>)).sort((a,b)=>b[1]-a[1]);
@@ -570,6 +596,8 @@ export default function BulkExpansion288(){
           <strong> {privateCostRecords}</strong></span>}
         {privateCostHolds>0&&<span> · Private cost creation issues:
           <strong> {privateCostHolds}</strong></span>}
+        {ambiguousCreationChecks>0&&<span> · Check uncertain Printify requests before retry:
+          <strong> {ambiguousCreationChecks}</strong></span>}
       </p>
       <p style={{fontSize:13,color:"#625865",margin:"0 0 8px"}}>
         Price calculations require a real matching Printify shop manufacturing cost,
