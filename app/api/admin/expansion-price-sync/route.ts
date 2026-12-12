@@ -128,8 +128,9 @@ async function registerOwnerRelease(
 ){
   const {data:mouse,error:mouseError}=await admin.from("products")
     .select("seller_id").eq("id","7967c4b3-75ce-47a5-b21d-263c6298d794").single();
-  const sellerId=typeof mouse?.seller_id==="string"?mouse.seller_id:null;
-  if(mouseError||!sellerId)throw Error("NOVÉA seller record is missing.");
+  const sellerId=mouse?.seller_id;
+  if(mouseError||typeof sellerId!=="string"||!sellerId)
+    throw Error("NOVÉA seller record is missing.");
   const {data:existing,error:readError}=await admin.from("products")
     .select("id,title,price,status").eq("seller_id",sellerId);
   if(readError||!existing)throw Error("Existing active products could not be checked.");
