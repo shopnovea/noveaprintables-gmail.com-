@@ -11,6 +11,10 @@
     {
       "path": "/api/cron/daily-price-check",
       "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/cron/recover-owner-prices",
+      "schedule": "*/15 * * * *"
     }
   ]
 }
