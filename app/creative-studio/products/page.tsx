@@ -22,6 +22,7 @@ import {parseBabyKidsSizeColor,compareBabyKidsSizes} from "../../../lib/baby-kid
 import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
 import {customerProductName} from "../../../lib/customer-product-name";
+import {displayPrices as savedVariantPrices} from "../../../lib/catalog-display-prices";
 import RealOrnamentPhoto,{hasRealOrnamentPhoto} from "./RealOrnamentPhoto";
 
 
@@ -1574,8 +1575,11 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  // the final delivered price.
  const displayedPrice=live?1499:
    confirmedPrice?.id===Number(selectedVariantId)?confirmedPrice.price:null;
+ const savedRetailCents=isShirt&&selectedApprovedOption&&selectedVariantId?
+   savedVariantPrices[String(selectedVariantId)]:undefined;
  const displayedItemPrice=approvedItemPrice?.id===Number(selectedVariantId)?
-   approvedItemPrice.price:null;
+   approvedItemPrice.price:Number.isSafeInteger(savedRetailCents)&&
+   (savedRetailCents??0)>0?savedRetailCents!:null;
  useEffect(()=>{
    let active=true;
    setCanOrder(false);
@@ -1736,7 +1740,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  <p aria-live="polite" role="status" style={{fontSize:20,fontWeight:700,margin:0}}>
    {!selectedApprovedOption?"Price pending verification":
      displayedPrice!==null?priceLabel(displayedPrice):
-     displayedItemPrice!==null?"Approved item: "+priceLabel(displayedItemPrice):
+     displayedItemPrice!==null?"From "+priceLabel(displayedItemPrice):
      priceLoading?"Checking current delivered price…":
        largeApparelSize?"Price verification pending":"Price temporarily unavailable"}
    {isWooden&&<span style={{fontSize:13,fontWeight:600,marginLeft:8}}>for ONE ornament</span>}
@@ -1744,8 +1748,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  {displayedPrice!==null&&<p style={{fontSize:12,margin:"4px 0 0",fontWeight:650,color:"#652C46"}}>Finished personalized product · No design fee</p>}
  {displayedPrice===null&&displayedItemPrice!==null&&
   <p style={{fontSize:12,margin:"4px 0 0",color:"#604F55"}}>
-    Item-only approved amount, not the final delivered price. NOVÉA is
-    checking U.S. shipping before it can offer checkout.
+    Final U.S. shipping-included price and availability are confirmed before payment.
   </p>}
  {displayedPrice!==null&&<p className="novea-free-shipping-text" style={{fontSize:13,margin:"5px 0 0",fontWeight:700,lineHeight:1.45}}>
    FREE U.S. SHIPPING
@@ -2098,7 +2101,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
           checking?"Checking approved price…":"Price not currently available"}
       </p>
       {price!==null&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
-      {price!==null&&!liveOrderable&&<p className="novea-specialty-status">Approved price · Ordering requires current supplier verification.</p>}
+      {price!==null&&!liveOrderable&&<p className="novea-specialty-status">Availability is checked again before payment.</p>}
       {liveOrderable
         ?<p className="novea-specialty-status novea-free-shipping-text">FREE U.S. SHIPPING</p>
         :<p className="novea-specialty-status">
@@ -2269,7 +2272,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
           ?priceLabel(verifiedCatalogPrices.get(selected)??variant.retailCents):"Price not approved"}
       </p>
       {variant&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
-      {!available&&variant&&<p className="novea-specialty-status">Approved price · Ordering requires current supplier verification.</p>}
+      {!available&&variant&&<p className="novea-specialty-status">Availability is checked again before payment.</p>}
       {available?<p className="novea-specialty-status novea-free-shipping-text">
         FREE U.S. SHIPPING
       </p>:<p className="novea-specialty-status">
