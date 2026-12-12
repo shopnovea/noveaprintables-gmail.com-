@@ -62,12 +62,17 @@ export async function GET(request:Request){
 }
 export async function POST(request:Request){
   if(!(await owner(request)))return json({error:"NOVÉA owner sign-in required."},403);
-  const input=await request.json().catch(()=>null) as {ids?:unknown}|null;
+  const input=await request.json().catch(()=>null) as {ids?:unknown;deep?:unknown}|null;
   const ids=input?.ids;
   if(!Array.isArray(ids)||ids.length<1||ids.length>5||
      ids.some(x=>!Number.isSafeInteger(x)||x<1||x>1000000)||
      new Set(ids).size!==ids.length)
     return json({error:"Review between 1 and 5 exact catalog blueprint IDs."},400);
+  // A deeper pass may need eight extra provider lookups per blueprint.
+  // Limit it to two blueprints per request to preserve Printify catalog headroom.
+  const deep=input?.deep===true;
+  if(deep&&ids.length>2)
+    return json({error:"Deep supplier review accepts at most two blueprint IDs."},400);
   try{
     const global=await fromPrintify<Provider[]|{data?:Provider[]}>(
       "/catalog/print_providers.json");
@@ -97,13 +102,13 @@ export async function POST(request:Request){
           const country=info.location?.country??info.country??item.location?.country??item.country;
           if(country==="US"){fixed={...info,...item,id:item.id};break;}
         }
-        // Verify up to two otherwise-unknown provider locations directly.
+        // Original pass verifies up to two unknown provider locations; deep pass checks up to eight.
         // Do not infer that a supplier is US-based from its brand name.
         if(!fixed){
           const unknown=rows.filter(p=>{
             const d=fullById.get(p.id??-1)??p;
             return !(d.location?.country||d.country||p.location?.country||p.country);
-          }).slice(0,2);
+          }).slice(0,deep?8:2);
           for(const row of unknown){
             if(!row.id)continue;
             const checked=await fromPrintify<Provider>(
@@ -118,6 +123,7 @@ export async function POST(request:Request){
           usProviderId:fixed?.id??null,
           usProviderName:fixed?.title??null,
           reason:fixed?"U.S.-address provider identified. Exact print area, U.S. shipping and manufacturing cost still require approval.":
+          deep?"Deeper supplier search checked up to eight provider locations without finding a confirmed U.S. address; further options or a replacement are required.":
           "No U.S.-address provider verified in this pass; research other providers before rejecting the style."});
       }catch{
         reviewed.push({blueprintId:id,status:"HOLD_SUPPLIER_LOOKUP_FAILED",

@@ -10,7 +10,7 @@ type Audit={
   blueprintId:number;status:string;usProviderId:number|null;
   usProviderName:string|null;reason:string;
 };
-type Saved={items:Product[];audits:Record<string,Audit>};
+type Saved={items:Product[];audits:Record<string,Audit>;deepCheckedIds?:number[]};
 const STORE_KEY="novea_private_288_discovery_20261212";
 const btn={padding:"12px 16px",borderRadius:9,border:"1px solid #8C667A",
   color:"#3A2531",background:"#EADCE5",fontWeight:700,cursor:"pointer"};
@@ -21,6 +21,7 @@ export default function BulkExpansion288(){
   const [running,setRunning]=useState(false);
   const [message,setMessage]=useState("");
   const [showAll,setShowAll]=useState(false);
+  const [deepCheckedIds,setDeepCheckedIds]=useState<number[]>([]);
   const cancel=useRef(false);
   useEffect(()=>{
     try{
@@ -30,12 +31,16 @@ export default function BulkExpansion288(){
       if(Array.isArray(state.items)&&state.audits&&
          typeof state.audits==="object"){
         setItems(state.items);setAudits(state.audits);
+        if(Array.isArray(state.deepCheckedIds))
+          setDeepCheckedIds(state.deepCheckedIds.filter(Number.isSafeInteger));
       }
     }catch{/* No prior private audit progress to recover. */}
   },[]);
-  function save(items:Product[],audits:Record<string,Audit>){
-    setItems(items);setAudits(audits);
-    try{window.localStorage.setItem(STORE_KEY,JSON.stringify({items,audits}));}
+  function save(items:Product[],audits:Record<string,Audit>,
+    deeper:number[]=deepCheckedIds){
+    setItems(items);setAudits(audits);setDeepCheckedIds(deeper);
+    try{window.localStorage.setItem(STORE_KEY,JSON.stringify({
+      items,audits,deepCheckedIds:deeper}));}
     catch{/* Session still displays the running audit. */}
   }
   async function api(path:string,token:string,body?:object){
@@ -114,6 +119,84 @@ export default function BulkExpansion288(){
       setMessage(e instanceof Error?e.message:"Bulk discovery failed.");
     }finally{setRunning(false);}
   }
+  /** Revisit only held candidate blueprints, never all 288 again.
+   * Owner-authenticated read-only Printify catalog lookups. Nothing is sold.
+   * Preserve completed batches in this browser so interrupted work resumes.
+   */
+  async function recheckHeld(){
+    if(running||items.length===0)return;
+    cancel.current=false;setRunning(true);setMessage("");
+    try{
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session?.access_token)throw Error(
+        "Sign in to NOVÉA Management as the owner first.");
+      const heldItems=items.filter(p=>!!audits[String(p.blueprintId)]&&
+        audits[String(p.blueprintId)].status!=="US_PROVIDER_IDENTIFIED");
+      const todo=heldItems.filter(p=>!deepCheckedIds.includes(p.blueprintId));
+      if(!todo.length){
+        setMessage("These held candidates already received the deeper location check. "+
+          "Copy their details for alternative supplier and product research.");
+        return;
+      }
+      let next={...audits},done=[...deepCheckedIds];
+      for(let i=0;i<todo.length;i+=2){
+        if(cancel.current){
+          setMessage("Deeper U.S. supplier search paused; results are saved.");
+          break;
+        }
+        const chunk=todo.slice(i,i+2);
+        setMessage("Checking additional provider locations for held products · "+
+          Math.min(i+1,todo.length)+"–"+Math.min(i+2,todo.length)+
+          " of "+todo.length+" remaining…");
+        const response=await api("/api/admin/expansion-288",session.access_token,{
+          ids:chunk.map(x=>x.blueprintId),deep:true
+        });
+        if(!Array.isArray(response.reviewed)||
+          response.reviewed.length!==chunk.length||
+          response.reviewed.some((r:Audit)=>!chunk.some(
+            p=>p.blueprintId===r.blueprintId)))
+          throw Error("Deep supplier response was incomplete; progress is saved.");
+        for(const record of response.reviewed as Audit[]){
+          next[String(record.blueprintId)]=record;
+          if(!done.includes(record.blueprintId))done.push(record.blueprintId);
+        }
+        save(items,{...next},[...done]);
+        if(i+2<todo.length&&!cancel.current)await pause(15000);
+      }
+      if(!cancel.current){
+        const found=items.filter(p=>
+          next[String(p.blueprintId)]?.status==="US_PROVIDER_IDENTIFIED").length;
+        setMessage("Deeper supplier search finished. "+found+
+          " of 288 now have a U.S. provider identified. "+
+          "Others remain private pending alternative sourcing; exact costs and prices "+
+          "are still unverified.");
+      }
+    }catch(e){
+      setMessage("Deeper supplier search stopped: "+
+        (e instanceof Error?e.message:"Unknown supplier error")+
+        ". Existing results are saved; choose Search again to resume.");
+    }finally{setRunning(false);}
+  }
+  async function copyHeld(){
+    const heldItems=items.filter(p=>!!audits[String(p.blueprintId)]&&
+      audits[String(p.blueprintId)].status!=="US_PROVIDER_IDENTIFIED");
+    const report=[
+      "NOVÉA HELD PRODUCT SOURCING LIST — read-only audit, not for sale",
+      "Total held: "+heldItems.length,
+      ...heldItems.map(p=>{
+        const a=audits[String(p.blueprintId)];
+        return "Blueprint "+p.blueprintId+" | "+p.title+
+          " | "+p.category+" | "+a.status+" | "+a.reason;
+      })
+    ].join("\n");
+    try{
+      await navigator.clipboard.writeText(report);
+      setMessage("Copied "+heldItems.length+
+        " held product names, blueprint IDs and review reasons. Paste the list into our chat.");
+    }catch{
+      setMessage("Clipboard not available here. Open this page over HTTPS and try again.");
+    }
+  }
   const reviewed=items.filter(x=>audits[String(x.blueprintId)]);
   const usApproved=reviewed.filter(x=>
     audits[String(x.blueprintId)]?.status==="US_PROVIDER_IDENTIFIED");
@@ -167,6 +250,18 @@ export default function BulkExpansion288(){
             "Stopping after the current supplier request. Audit results are saved.");}}>
           Pause & Save Progress
         </button>}
+        {held.length>0&&reviewed.length===items.length&&
+          <button type="button" disabled={running} style={{
+            ...btn,background:"#DDEAE4",opacity:running?.6:1}}
+            onClick={()=>void recheckHeld()}>
+            Search U.S. Suppliers for {held.length} Held Products
+          </button>}
+        {held.length>0&&
+          <button type="button" disabled={running} style={{
+            ...btn,background:"#F6EFF3",opacity:running?.6:1}}
+            onClick={()=>void copyHeld()}>
+            Copy {held.length} Held Product Details
+          </button>}
       </div>
       {running&&<p style={{fontSize:13}}>Keep this page open while checking
         suppliers; this is a paced foreground review, not a background job.</p>}
