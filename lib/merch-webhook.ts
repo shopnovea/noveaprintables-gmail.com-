@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { getApprovedMerchSku,getApprovedMerchCatalog } from "./keepsake-approved-merch";
-import { paidAdditionalSku, additionalMinimumPrice } from "./additional-approved-merch";
+import { paidAdditionalSku, additionalMinimumPrice, additionalApprovedVariant } from "./additional-approved-merch";
 import { getKeepsakeProduct } from "./keepsake-config";
 import { notifyPartiesOfNewOrder } from "./owner-order-alert";
 import { roundMerchTotalTo99 } from "./merch-pricing";
@@ -41,7 +41,7 @@ export async function recordPaidMerchandise(
  const meta=session.metadata??{};
  const matches=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus(),...longSleeveReplacementSkus(),...youthCompetitorSkus(),...budgetGarmentSkus()].filter(v=>v.variantId===variantId);
  const baby=await resolveBabyKidsVariant(variantId);
- const releasedExpansion=matches.length===0&&!baby
+ const releasedExpansion=matches.length===0&&!baby&&!additionalApprovedVariant(variantId)
    ?await resolveExpansionSku(variantId).catch(()=>null):null;
  const sku=baby?await verifyBabyKidsSupplierSku(variantId).catch(()=>null):
    matches.length===1?(longSleeveReplacementSku(variantId)??youthCompetitorSku(variantId)??budgetGarmentSku(variantId)??phoneCaseSku(variantId)??finalSixSku(variantId)??nextScreen11Sku(variantId)??expansionSaleSku(variantId)??paperGoodsSaleSku(variantId)??candleSaleSku(variantId)??specialtySaleSku(variantId)??getApprovedMerchSku(matches[0].title,variantId)):
