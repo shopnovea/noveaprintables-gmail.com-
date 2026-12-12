@@ -4,7 +4,7 @@ import Link from "next/link";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {NOV_FIVE_DOLLAR_PRICE_QUOTES} from "../../../lib/nov-archived-288-prices";
 import {NOV_PUBLIC_PRICE_BENCHMARKS} from "../../../lib/nov-public-price-benchmarks";
-import {NOV_OWNER_AUDIT_STYLE_QUOTES} from "../../../lib/nov-owner-audit-price-summaries";
+import {NOV_OWNER_AUDIT_STYLE_QUOTES,NOV_OWNER_AUDIT_UNMATCHED} from "../../../lib/nov-owner-audit-price-summaries";
 import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
@@ -58,11 +58,11 @@ for(const q of NOV_OWNER_AUDIT_STYLE_QUOTES){
   });
 }
 function browsingPrice(product:Product):BrowsingPrice|undefined{
-  if(!product.browseOnly||!product.blueprintId)return undefined;
+  if(!product.browseOnly)return undefined;
   if(Number.isSafeInteger(product.ownerQuotedPriceCents)&&
      (product.ownerQuotedPriceCents??0)>0)
     return {cents:product.ownerQuotedPriceCents!,kind:"owner",options:product.ownerQuotedOptions??1};
-  return browseQuoteByBlueprint.get(product.blueprintId);
+  return product.blueprintId?browseQuoteByBlueprint.get(product.blueprintId):undefined;
 }
 function previewPriceLabel(quote:BrowsingPrice):string{
   if(quote.kind==="public")return "Planning estimate · public starting costs";
@@ -2759,20 +2759,47 @@ export default function KeepsakeProducts() {
      description:"Genuine supplier product style. Personalization and ordering require confirmed print options, final shipping-included retail and checkout approval."
    };
  });
- // Include replacement supplier products in the same shop, no separate page.
- const replacementAdditions:Product[]=ownerCatalog
+ function replacementShopCategory(title:string):string{
+  const name=title.toLowerCase();
+  if(/kids|youth|baby|lovey/.test(name))return "Kids";
+  if(/poster/.test(name))return "Art";
+  if(/calendar|stationery|journal|notebook|card(?! holder)/.test(name))return "Stationery";
+  if(/backpack|duffel|tote|cinch/.test(name))return "Bags";
+  if(/candle/.test(name))return "Candles";
+  if(/case|tech|airpod/.test(name))return "Tech";
+  if(/sticker|decal|bracelet|charm|cap(?!acity)|hat/.test(name))return "Accessories";
+  if(/short|hoodie|tee|t-shirt|polo|fleece|jacket|vest|jersey|rugby|pullover/.test(name))return "Clothing";
+  return "Home";
+}
+// Include replacement supplier products in the same shop, no separate page.
+ const syncedReplacementNames=new Set(ownerCatalog
+   .filter(p=>!originalBlueprints.has(p.blueprintId))
+   .map(p=>p.title.trim().toLocaleLowerCase("en-US")));
+ const confirmedReplacementAdditions:Product[]=ownerCatalog
    .filter(p=>!originalBlueprints.has(p.blueprintId))
    .map(p=>({
-     category:p.category,title:p.title,brand:p.brand,
+     category:replacementShopCategory(p.title),title:p.title,brand:p.brand,
      images:p.image?[p.image]:[],blueprintId:p.blueprintId,
      options:[],browseOnly:true,
      ownerQuotedPriceCents:p.priceFromCents??undefined,
      ownerQuotedOptions:p.quotedOptions,
-     description:"NOVÉA supplier product with a shipping-included price proposal. Checkout becomes available only after the exact printed option and fulfillment are approved."
+     description:"NOVÉA supplier product with a shipping-included fixed-price proposal. Checkout requires its exact printable option and fulfillment connection."
+   }));
+ // Publicly show all 63 *named* owner-quoted replacement prices immediately,
+ // even before the browser's exact Printify IDs are synchronized. Do not make
+ // up blueprint IDs or unrelated supplier photos. Replace these fallback cards
+ // once real catalog metadata reaches NOVÉA's production endpoint.
+ const awaitingMetadata:Product[]=NOV_OWNER_AUDIT_UNMATCHED
+   .filter(p=>!syncedReplacementNames.has(p.title.trim().toLocaleLowerCase("en-US")))
+   .map(p=>({
+     category:replacementShopCategory(p.title),title:p.title,
+     images:[],options:[],browseOnly:true,
+     ownerQuotedPriceCents:p.retailCents,ownerQuotedOptions:p.quotedSkuCount,
+     description:"Owner-audited, basic U.S.-shipping-included fixed-price proposal. Supplier photo and exact selectable options remain pending."
    }));
  const catalogDisplayProducts:Product[]=[
    ...publishedProducts.filter(p=>p.title!=="Large Cotton Canvas Tote"),
-   ...browseAdditions,...replacementAdditions
+   ...browseAdditions,...confirmedReplacementAdditions,...awaitingMetadata
  ];
  const organizedCategories=categorySequence.filter(c=>
    catalogDisplayProducts.some(p=>storefrontCategory(p)===c));
