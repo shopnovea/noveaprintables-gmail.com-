@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
+import {NOV_SINGLE_SKU_PRICE_QUOTES} from "../../../lib/nov-archived-288-prices";
 import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
@@ -2421,6 +2422,10 @@ const verifiedPreferredVariant=new Map<string,number>();
 /** Sort against exactly the shipping-included quoted/verified retail price,
  * NEVER the lower item-only base price previously used here. */
 function catalogRetailPrice(p:Product,allInPrices:Record<string,number>):number|null {
+ if(p.browseOnly){
+   const quoted=p.blueprintId?NOV_SINGLE_SKU_PRICE_QUOTES[p.blueprintId]:undefined;
+   return Number.isSafeInteger(quoted)&&quoted>0?quoted:null;
+ }
  const id=p.title==="Personalized Mouse Pad"?71923:
     verifiedPreferredVariant.get(p.title)??firstSaleOption(p);
  if(!id)return null;
@@ -2501,6 +2506,7 @@ type SupplierPublicDetails={
  * Unapproved products have NO inferred prices or checkout routes.
  */
 function BrowseOnlyProductDetails({product}:{product:Product}){
+  const quote=product.blueprintId?NOV_SINGLE_SKU_PRICE_QUOTES[product.blueprintId]:undefined;
   const [details,setDetails]=useState<SupplierPublicDetails|null>(null);
   const [loading,setLoading]=useState(true);
   const [selectedImage,setSelectedImage]=useState(0);
@@ -2543,6 +2549,10 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
     <div className="novea-browse-detail-copy">
       <p className="novea-product-category">{storefrontCategory(product)}</p>
       <h3>{customerProductName(product.title)}</h3>
+      {quote&&<p className="novea-browse-detail-quote">
+        <strong>{"$"+(quote/100).toFixed(2)}</strong>
+        <span> Supplier cost-based quote for one exact option. Basic U.S. shipping included. Not yet approved for checkout.</span>
+      </p>}
       {details?.brand&&details.brand!=="Generic brand"&&
         <p><strong>Brand:</strong> {details.brand}</p>}
       {details?.model&&<p><strong>Model:</strong> {details.model}</p>}
@@ -2572,6 +2582,7 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
   </div>;
 }
 function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void}){
+ const quote=product.blueprintId?NOV_SINGLE_SKU_PRICE_QUOTES[product.blueprintId]:undefined;
  return <article className="novea-browse-card">
    <button className="novea-browse-photo" type="button" onClick={onView}
      aria-label={"View "+customerProductName(product.title)+" details"}>
@@ -2583,6 +2594,11 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    <div className="novea-browse-body">
       <span className="novea-product-category">{storefrontCategory(product)}</span>
       <h3>{customerProductName(product.title)}</h3>
+      {quote&&<div className="novea-supplier-quote" role="note">
+        <strong>{"$"+(quote/100).toFixed(2)}</strong>
+        <span>Supplier-verified quote · one option</span>
+        <small>Basic U.S. shipping included · not yet orderable</small>
+      </div>}
       <button type="button" className="novea-browse-view" onClick={onView}>
         View Product · Photos &amp; Details
       </button>
@@ -3019,6 +3035,14 @@ export default function KeepsakeProducts() {
       .novea-browse-detail-copy ul{margin:7px 0 12px;padding-left:21px}
       .novea-browse-pending{border-top:1px solid #dfd1dc;padding-top:13px;margin-top:19px;color:#6a5261!important}
       @media(max-width:720px){.novea-browse-detail{grid-template-columns:1fr}.novea-browse-detail-gallery>img{max-height:330px}}
+
+      .novea-supplier-quote{display:flex;flex-direction:column;gap:4px;margin:0 0 3px;border-top:1px solid #f0e9ec;padding-top:10px}
+      .novea-supplier-quote strong{font-size:22px;color:#482d40;font-weight:750}
+      .novea-supplier-quote span{font-size:12px;color:#725b6a;font-weight:700}
+      .novea-supplier-quote small{font-size:11px;line-height:1.5;color:#5b7663}
+      .novea-browse-detail-quote{margin:10px 0 14px!important;padding:12px;background:#fcf7f9;border:1px solid #e6dbe2;border-radius:9px}
+      .novea-browse-detail-quote strong{font-size:22px;color:#563748;white-space:nowrap}
+      .novea-browse-detail-quote span{display:block;font-size:13px;line-height:1.5;color:#68545f}
       .novea-browse-card{width:100%;display:flex;flex-direction:column;min-width:0;
         border:1px solid #e2d4dc;border-radius:12px;background:#fff;overflow:hidden}
       .novea-browse-photo{display:flex;align-items:center;justify-content:center;
