@@ -41,7 +41,7 @@ type Row={blueprintId:number;title:string;category:string;brand:string;
  */
 async function recovered(admin:SupabaseClient){
   try{
-    const {data,error}=await admin.storage.from("customer-artwork")
+    const {data,error}=await admin.storage.from("novea-private-pricing")
       .download("internal/owner-pricing/auto-recovered-288.json");
     if(error||!data)return fallback();
     const src=JSON.parse(await data.text()) as {
@@ -82,7 +82,7 @@ export async function GET(){
   if(!url||!key)return fallback();
   try{
     const admin=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
-    const {data,error}=await admin.storage.from("customer-artwork")
+    const {data,error}=await admin.storage.from("novea-private-pricing")
       .download("internal/owner-pricing/expansion-288.json");
     if(error||!data)return recovered(admin);
     const src=JSON.parse(await data.text()) as {
