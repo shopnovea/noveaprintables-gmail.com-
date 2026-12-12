@@ -3,10 +3,10 @@
  * Copied Management PAGE TEXT documents 282 PRICE_PROPOSAL_READY styles
  * covering 588 quoted supplier options. It provides ONLY each product's
  * lowest quoted shipping-included retail and number of quoted options.
- * 219 exact product names match NOV_PUBLIC_288_STYLES; 63 unmatched
- * titles are retained below but deliberately NOT applied to uncertain
- * blueprint IDs. No title-based fuzzy matching, no deletion or repricing
- * of previously approved existing products.
+ * 219 exact product names match NOV_PUBLIC_288_STYLES; 63 are
+ * different replacement candidates from the owner's later supplier audit.
+ * They are retained below but NEVER assigned to the original styles'
+ * blueprint IDs. No deletion or repricing of approved products.
  *
  * The page paste DOES NOT contain the individual variant IDs, provider IDs,
  * each manufacturing/shipping cost, or full per-size/color price schedule.
@@ -1659,3 +1659,41 @@ export const NOV_OWNER_AUDIT_REPORT_META={
   auditDate:"2026-12-12",reportedPricedStyles:282,reportedOptionCount:588,
   matchedStyles:219,unmatchedStyles:63,retailApproved:false
 } as const;
+
+/** Six unresolved supplier limitations from the same owner report.
+ * No guessed retail is assigned and no listing is automatically removed.
+ */
+export const NOV_OWNER_AUDIT_HELD:ReadonlyArray<{
+  title:string;status:string;reason:string
+}>=[
+  {
+    "title": "2-Piece Candle Set",
+    "status": "HOLD_PRINT_AREA",
+    "reason": "No available variant with a valid print area."
+  },
+  {
+    "title": "AirPod Max Cases (AOP)",
+    "status": "HOLD_PRINT_AREA",
+    "reason": "No available variant with a valid print area."
+  },
+  {
+    "title": "AirPods Max Shell Case",
+    "status": "HOLD_PRINT_AREA",
+    "reason": "No available variant with a valid print area."
+  },
+  {
+    "title": "Dog Tag Keychain (Engraving)",
+    "status": "HOLD_PRINT_AREA",
+    "reason": "No available variant with a valid print area."
+  },
+  {
+    "title": "Dog Tag with Chain",
+    "status": "HOLD_PRINT_AREA",
+    "reason": "No available variant with a valid print area."
+  },
+  {
+    "title": "Custom Cut Keychain",
+    "status": "HOLD_PRIVATE_COST_PREPARATION",
+    "reason": "No currently available printable variant with basic U.S. shipping."
+  }
+] as const;
