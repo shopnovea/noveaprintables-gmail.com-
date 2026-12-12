@@ -692,10 +692,12 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
   // to the shop and starting a new product-specific editor session.
   const selectableProducts = availableProducts.some(item => item.id === product.id)
     ? availableProducts : [...availableProducts,product];
+  // A registered supplier size/color is valid for free design editing even
+  // before its final selling price is approved. Server-side checkout still
+  // blocks every unpriced exact SKU. Keep variant selection consistent with
+  // the public shop, including 2XL+ sizes.
   const finalOptions = shopEditorOptions(selectableProducts
-    .filter(item => item.name === product.name &&
-      (!/crew neck|v-neck/i.test(product.name) ||
-        displayPrices[item.id]!==undefined || item.id===product.id))
+    .filter(item => item.name === product.name)
     .sort(sortEditorVariants),product.id);
   const currentShirtParts = product.option.split(" / ");
   const hasShirtOptions = /crew neck|v-neck/i.test(product.name) && currentShirtParts.length === 2 &&
