@@ -411,15 +411,15 @@ export default function BulkExpansion288(){
       const token=session.access_token;
       const priced={...priceReviews};
       let done=0;
-      for(let i=0;i<pending.length;i++){
+      for(let i=0;i<pending.length;i+=2){
         if(cancel.current){
           setMessage("Unpublished cost preparation paused. Completed results saved.");
           break;
         }
-        const batch=pending.slice(i,i+1);
+        const batch=pending.slice(i,i+2);
         setMessage("Preparing PRIVATE Printify shop cost records · "+
-          Math.min(i+1,pending.length)+" of "+pending.length+
-          " missing-cost products…");
+          (i+1)+"–"+Math.min(i+2,pending.length)+" of "+
+          pending.length+" missing-cost products…");
         let res:Record<string,unknown>;
         try{
           res=await api("/api/admin/expansion-288-prepare-costs",token,{
@@ -429,24 +429,24 @@ export default function BulkExpansion288(){
               title:p.title}))
           }) as Record<string,unknown>;
         }catch(err){
-          // Client/network timeouts may happen AFTER Printify accepted POST.
-          // Preserve a conservative status so an ambiguous write is never
-          // automatically resubmitted on the next click.
-          const p=batch[0],prior=priced[String(p.blueprintId)];
-          if(err instanceof TypeError||err instanceof DOMException||
-             /timeout|aborted|network/i.test(err instanceof Error?err.message:"")){
-            priced[String(p.blueprintId)]={
-              blueprintId:p.blueprintId,title:p.title,
-              providerId:audits[String(p.blueprintId)]!.usProviderId!,
-              status:"HOLD_AMBIGUOUS_CREATE",
-              reason:"Request timed out. An unpublished supplier record may exist. Check Printify inventory before any retry.",
-              pricedVariants:0,quotableVariants:0,samples:[]
-            };
+          // Network timeouts may occur AFTER Printify accepted either
+          // product create. Never resubmit either uncertain write.
+          const ambiguous=err instanceof TypeError||
+            err instanceof DOMException||
+            /timeout|aborted|network/i.test(err instanceof Error?err.message:"");
+          if(ambiguous){
+            for(const p of batch){
+              priced[String(p.blueprintId)]={
+                blueprintId:p.blueprintId,title:p.title,
+                providerId:audits[String(p.blueprintId)]!.usProviderId!,
+                status:"HOLD_AMBIGUOUS_CREATE",
+                reason:"The two-style batch timed out. A private Printify product may already exist. Check supplier inventory before retrying.",
+                pricedVariants:0,quotableVariants:0,samples:[]
+              };
+            }
             setPriceReviews({...priced});
             try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(priced));}
             catch{/* Keep in session. */}
-          }else if(prior){
-            priced[String(p.blueprintId)]=prior;
           }
           throw err;
         }
@@ -463,9 +463,9 @@ export default function BulkExpansion288(){
         setPriceReviews({...priced});
         try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(priced));}
         catch{/* Still available in this browser session. */}
-        // Maintain a modest 4-second gap to stay within Printify catalog
-        // rate limits; one product and its result are saved per request.
-        if(i+1<pending.length&&!cancel.current)await pause(4000);
+        // Two distinct blueprints, one inventory scan, saved together.
+        // Moderate pacing keeps catalog reads below Printify limits.
+        if(i+2<pending.length&&!cancel.current)await pause(6000);
       }
       if(!cancel.current){
         const ready=items.filter(p=>
