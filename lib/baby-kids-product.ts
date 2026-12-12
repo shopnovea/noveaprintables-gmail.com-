@@ -63,6 +63,14 @@ export async function resolveKeepsakeProduct(productType:string):Promise<Keepsak
  }
  const option=id!==null?await resolveBabyKidsVariant(id):null;
  if(!option){
+  // Existing registered merchandise always takes precedence over the new
+  // expansion. Never let a matching numerical Printify variant ID silently
+  // remap an already-selling product's provider, print area or price.
+  try{return getKeepsakeProduct(productType);}
+  catch(error){
+   if(!(error instanceof Error&&error.message==="Unsupported keepsake product."))
+    throw error;
+  }
   const expansion=id!==null?await resolveExpansionSku(id):null;
   if(expansion){
    const allIn=expansion.itemPriceCents+expansion.estimatedShippingCents;
@@ -83,7 +91,7 @@ export async function resolveKeepsakeProduct(productType:string):Promise<Keepsak
     basicShippingMethod:expansion.shippingMethod,enabled:true
    };
   }
-  return getKeepsakeProduct(productType);
+  throw new Error("Unsupported keepsake product.");
  }
  const sku=await verifyBabyKidsSupplierSku(id!);
  const maximum=sku.itemPriceCents+sku.estimatedShippingCents-
