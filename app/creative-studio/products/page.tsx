@@ -1537,7 +1537,14 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  const isOvalCeramic=p.title==="Ceramic Ornament, 1-Pack";
   // Show only exactly approved SKU options; do not imply that unpriced
   // supplier-only sizes, colors or finishes can be purchased.
-  const availableOptions=compactOptions(p);
+  // Do not offer unpriced supplier-only garment sizes/colors in the shop.
+  // Once every size has an owner-approved delivered retail, it returns here.
+  const availableOptions=compactOptions(p).filter(option=>{
+    if(p.category!=="T-Shirts")return true;
+    const id=variantIds[p.title]?.[p.options.indexOf(option)];
+    return !!id&&(displayPrices[id]!==undefined||
+      verifiedCatalogPrices.has(Number(id)));
+  });
   const displayOptions=isOvalCeramic
     ?availableOptions.filter(o=>o.startsWith("Oval / "))
     :availableOptions;
@@ -1933,8 +1940,10 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
     ["Hardcover Journal","Spiral Notebook","Gloss Poster"].includes(v.title));
   const baseChoices=[...simpleApprovedChoices,...EXPANSION_SELLABLE_OPTIONS,...NEXT_SCREEN_11_CANDIDATES,...FINAL_SIX_OPTIONS,...PHONE_CASE_OPTIONS,...BABY_KIDS_SALE_OPTIONS,...NEW_EIGHT_CANDIDATES.filter(v=>v.title!=="Apron (AOP)")]
     .filter(v=>v.title===p.title);
-  const choices=[...baseChoices,...babyOptions.filter(v=>
-    !baseChoices.some(x=>x.variantId===v.variantId)).map(v=>({...v,title:p.title}))];
+  // Supplier catalog sizes can exceed NOVÉA's approved/price-verified options.
+  // Show only the explicitly registered options until each additional size
+  // has its own complete U.S.-shipping-inclusive retail approval.
+  const choices=baseChoices;
   const isGiftWrapPapers=p.title==="Gift Wrap Papers";
   const isTinPuzzle=p.title==="Jigsaw Puzzle with Tin";
   // Keep every registered, owner-approved variant available, but never
@@ -1953,14 +1962,16 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   // Customize button or approved SKU from the previously selected size.
   const selectedBaby=babyStyle;
   const currentBaby=parseBabyKidsSizeColor(selectedOption);
-  const babySizes=Array.from(new Set(babyOptions.map(v=>v.size)))
+  const approvedBabyOptions=babyOptions.filter(v=>
+    baseChoices.some(x=>x.variantId===v.variantId));
+  const babySizes=Array.from(new Set(approvedBabyOptions.map(v=>v.size)))
     .sort(compareBabyKidsSizes);
   // Only show colors offered in this exact size; do not silently change size.
-  const babyColors=Array.from(new Set(babyOptions
+  const babyColors=Array.from(new Set(approvedBabyOptions
     .filter(v=>v.size===currentBaby.size).map(v=>v.color)))
     .sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}));
   function chooseBabyOption(size:string,color:string,prefer:"size"|"color"){
-    const inStock= babyOptions.filter(v=>v.inStock);
+    const inStock= approvedBabyOptions.filter(v=>v.inStock);
     const exact=inStock.find(v=>v.size===size&&v.color===color);
     const alternative=prefer==="size"?
       inStock.find(v=>v.size===size):
@@ -1977,10 +1988,10 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   const [price,setPrice]=useState<number|null>(null);
   const [available,setAvailable]=useState(false);
   const [checking,setChecking]=useState(true);
-  const selectedBabyInStock=!babyStyle||babyOptions.some(v=>
-    v.variantId===selected&&v.inStock);
+  const selectedBabyInStock=!babyStyle||babyOptions.length===0||
+    approvedBabyOptions.some(v=>v.variantId===selected&&v.inStock);
   const selectedBabyOutOfStock=!!babyStyle&&babyOptions.length>0&&
-    !babyOptions.some(v=>v.variantId===selected&&v.inStock);
+    !approvedBabyOptions.some(v=>v.variantId===selected&&v.inStock);
   const liveOrderable=Boolean(approvedChoice&&selected>0&&available&&selectedBabyInStock);
   // Never imply an exact variant-photo match for an extra unpriced SKU.
   const realSupplierMatch=approvedChoice
@@ -2522,17 +2533,28 @@ function VerifiedCatalogCard({product,onUnavailable,onVerifiedPrice,children}:{
        onVerifiedPrice(verified.id,verified.price);
        setStatus("available");
      }else{
-       // Preserve the visible product and its approved price; this is not
-       // permission to checkout. The editor continues to gate the SKU.
+       // A failed current supplier/price check is NOT a customer product.
+       // Remove it from the current catalog instead of showing a dead
+       // Customize link or "Price temporarily unavailable" card.
        setStatus("unavailable");
+       onUnavailable(product.title);
      }
    }
    void verify();
    return()=>{active=false};
  },[product.title,onUnavailable,onVerifiedPrice,separateCheckout]);
- // Never make an existing priced product disappear when a supplier is slow or
- // unavailable. The individual card handles checkout eligibility separately.
- return <div className="novea-product-grid-item" data-checkout-status={status}>{children}</div>;
+ // Fail closed: only genuinely orderable, shipping-inclusive product cards
+ // are public. Neutral placeholders are shown while verifying; failures
+ // disappear from the current catalog and pagination counts.
+ if(status==="unavailable")return null;
+ if(status==="checking")return <div className="novea-product-grid-item"
+   aria-busy="true" role="status" style={{minHeight:300,padding:20,
+     background:"#fbf9f6",borderRadius:14,color:"#715e66",
+     display:"grid",placeItems:"center",textAlign:"center"}}>
+   Checking product and delivered price…
+ </div>;
+ return <div className="novea-product-grid-item"
+   data-checkout-status="available">{children}</div>;
 }
 export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
