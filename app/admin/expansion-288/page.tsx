@@ -533,6 +533,71 @@ export default function BulkExpansion288(){
       }
     }finally{setRunning(false);}
   }
+  /** Share only price data that the authenticated owner has already saved
+   * in this browser. Never copy tokens, artwork, hidden Printify product IDs,
+   * customer data or unsupported price guesses.
+   */
+  async function copyExactPricing(){
+    if(running)return;
+    const records=items.flatMap(item=>{
+      const result=priceReviews[String(item.blueprintId)];
+      if(result?.status!=="PRICE_PROPOSAL_READY"||
+         !Number.isSafeInteger(result.providerId)||result.providerId<1)
+        return [];
+      return (result.samples??[]).flatMap(sample=>{
+        const values=[sample.variantId,sample.manufacturingCostCents,
+          sample.basicUSShippingCents,sample.proposedRetailCents,
+          sample.modeledContributionCents];
+        if(!values.every(Number.isSafeInteger)||
+           sample.variantId<1||sample.manufacturingCostCents<1||
+           sample.basicUSShippingCents<0||sample.proposedRetailCents<1||
+           sample.modeledContributionCents<500)return [];
+        return [{
+          blueprintId:item.blueprintId,title:item.title,
+          providerId:result.providerId,
+          providerName:result.providerName??null,
+          variantId:sample.variantId,option:sample.option,
+          manufacturingCostCents:sample.manufacturingCostCents,
+          basicUSShippingCents:sample.basicUSShippingCents,
+          proposedRetailCents:sample.proposedRetailCents,
+          modeledContributionCents:sample.modeledContributionCents
+        }];
+      });
+    });
+    if(!records.length){
+      setMessage("No exact supplier-cost price proposals are saved in this browser yet.");
+      return;
+    }
+    const report=JSON.stringify({
+      report:"NOVEA_OWNER_EXACT_COST_QUOTES",
+      createdAt:new Date().toISOString(),
+      currency:"USD",pricingGoal:"$5 modeled contribution",
+      basicUSShippingIncluded:true,
+      source:"Owner's previously saved NOVÉA exact Printify shop-cost audit",
+      checkoutApproved:false,
+      count:records.length,
+      quotedStyles:new Set(records.map(row=>row.blueprintId)).size,
+      entries:records
+    },null,2);
+    try{
+      await navigator.clipboard.writeText(report);
+      setMessage("Copied "+records.length+" exact option prices from "+
+        new Set(records.map(row=>row.blueprintId)).size+
+        " product styles. Paste into our ChatGPT conversation to enter "+
+        "their fixed price proposals in Shop Gifts. No payments or orders.");
+    }catch{
+      // If clipboard permissions are denied, save a readable text file.
+      // No network transmission or site changes occur.
+      const blob=new Blob([report],{type:"text/plain;charset=utf-8"});
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement("a");
+      link.href=url;link.download="novea-exact-supplier-prices.txt";
+      document.body.appendChild(link);link.click();link.remove();
+      URL.revokeObjectURL(url);
+      setMessage("Saved novea-exact-supplier-prices.txt. Upload that text file "+
+        "to our ChatGPT conversation so the exact quotes can be added.");
+    }
+  }
   async function copyHeld(){
     const heldItems=items.filter(p=>!!audits[String(p.blueprintId)]&&
       audits[String(p.blueprintId)].status!=="US_PROVIDER_IDENTIFIED");
@@ -650,6 +715,12 @@ export default function BulkExpansion288(){
               priceReviewed===288?"Cost Reports Complete":
               priceReviewed>0?"Resume Exact Cost & Shipping Review":
               "Get Actual Prices for "+usApproved.length+" U.S.-Supplier Products"}
+          </button>}
+        {priceProposed>0&&
+          <button type="button" disabled={running} style={{
+            ...btn,background:"#E4EDDF",opacity:running?.6:1}}
+            onClick={()=>void copyExactPricing()}>
+            Copy {priceProposed} Exact Supplier Price Reports
           </button>}
         {(missingShopCosts>0||privateCostHolds>0)&&items.length===288&&usApproved.length>0&&
           <button type="button" disabled={running} style={{
