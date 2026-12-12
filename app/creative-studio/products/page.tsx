@@ -2891,28 +2891,30 @@ export default function KeepsakeProducts() {
        </VerifiedCatalogCard>)}
      </div>
      {viewingProduct&&<div className="novea-product-dialog-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setViewingProduct(null);}}>
-       <section className="novea-product-dialog" role="dialog" aria-modal="true"
+       <section className={"novea-product-dialog"+(viewingProduct.browseOnly?" novea-expanded-dialog":"")} role="dialog" aria-modal="true"
          aria-label={"View product: "+customerProductName(viewingProduct.title)}>
          <div className="novea-product-dialog-header">
            <div><strong>{customerProductName(viewingProduct.title)}</strong><p>View genuine supplier photos, read the details and select an option before customizing. No payment is taken here.</p></div>
            <button type="button" autoFocus onClick={()=>setViewingProduct(null)} aria-label="Close product view">✕ Close</button>
          </div>
-         <div className="novea-product-dialog-content">
-           <div className="novea-product-dialog-description">
-             <h3>About this product</h3>
-             <p>{shopperInfo(viewingProduct.title)?.summary??viewingProduct.description}</p>
-             {shopperInfo(viewingProduct.title)?.material&&<p><strong>Material:</strong> {shopperInfo(viewingProduct.title)?.material}</p>}
-             {viewingProduct.browseOnly
-             ?<p>Explore this product using the actual supplier photo. Customization and ordering are enabled only after printing, U.S. shipping and final pricing have been approved.</p>
-             :<p>Check the selected option and price shown alongside the actual supplier photo. You can customize for free before deciding whether to order.</p>}
-           </div>
+         <div className={"novea-product-dialog-content"+(viewingProduct.browseOnly?" novea-expanded-dialog-content":"")}>
            {viewingProduct.browseOnly
              ?<BrowseOnlyProductDetails product={viewingProduct}/>
-             :viewingProduct.title==="Medium Cotton Canvas Tote"
-               ?<ToteSizeGroupCard/>
-               :viewingProduct.pendingReview?<NewArrivalProductCard product={viewingProduct}/>
-               :viewingProduct.specialty?<SpecialtyProductCard product={viewingProduct}/>
-               :<ProductCard product={viewingProduct} stylePicker={null}/>}
+             :<>
+               <div className="novea-product-dialog-description">
+                 <h3>About this product</h3>
+                 <p>{shopperInfo(viewingProduct.title)?.summary??viewingProduct.description}</p>
+                 {shopperInfo(viewingProduct.title)?.material&&
+                   <p><strong>Material:</strong> {shopperInfo(viewingProduct.title)?.material}</p>}
+                 <p>Check the selected option and fixed shipping-included price.
+                   You can customize for free before deciding whether to order.</p>
+               </div>
+               {viewingProduct.title==="Medium Cotton Canvas Tote"
+                 ?<ToteSizeGroupCard/>
+                 :viewingProduct.pendingReview?<NewArrivalProductCard product={viewingProduct}/>
+                 :viewingProduct.specialty?<SpecialtyProductCard product={viewingProduct}/>
+                 :<ProductCard product={viewingProduct} stylePicker={null}/>}
+             </>}
          </div>
        </section>
      </div>}
@@ -2996,6 +2998,8 @@ export default function KeepsakeProducts() {
       .novea-product-dialog-header p{font-size:12px;line-height:1.5;margin:4px 0 0}
       .novea-product-dialog-header button{flex-shrink:0;border:1px solid #bda8b0;border-radius:9px;background:#fff;color:#652c46;font-weight:700;padding:10px;min-height:44px;cursor:pointer}
       .novea-product-dialog-content{max-width:550px;margin:auto;padding:16px}
+      .novea-expanded-dialog{width:min(1020px,100%)}
+      .novea-expanded-dialog-content{max-width:100%}
       .novea-product-dialog-description{background:#f9f5ef;padding:15px;border-radius:10px;margin-bottom:15px;line-height:1.55;font-size:14px}
       .novea-product-dialog-description h3{margin:0 0 8px;color:#652c46}
       .novea-product-dialog-description p{margin:0 0 9px}
