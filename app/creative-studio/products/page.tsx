@@ -2643,6 +2643,7 @@ export default function KeepsakeProducts() {
  ]);
  const sevenPendingPreviews=reviewProducts.filter(p=>
    sevenPendingStyles.has(p.title)&&
+   !pricedPreviewTitles.has(p.title)&&
    (!publishedProducts.some(x=>x.title===p.title)||
     unavailableTitles.includes(p.title))&&
    (category==="All"||storefrontCategory(p)===category));
@@ -2654,13 +2655,17 @@ export default function KeepsakeProducts() {
    "Unisex Three-Quarter Sleeve Raglan Shirt",
    "Women's Core Cotton Tank Top",
    "Women's Perfect Tri Long Sleeve Hoodie",
-  ...SIMPLE_PROFIT_MAKERS.map(item=>item.title)
+   // Journal, poster and candle styles with approved retail prices belong
+   // in the actual product cards, NEVER in the "preview only" section.
+   ...SIMPLE_PROFIT_MAKERS.filter(item=>!pricedPreviewTitles.has(item.title))
+     .map(item=>item.title)
  ]);
  // Other pending new styles (including all three replacement aprons)
  // remain visible separately, without counting a preview twice.
  const categoryBrowseStyles=reviewProducts.filter(p=>
    (ownerRequestedPendingTitles.has(p.title)||
     pendingAdultClothingTitles.has(p.title))&&
+   !pricedPreviewTitles.has(p.title)&&
    !sevenPendingStyles.has(p.title)&&
    (!publishedProducts.some(x=>x.title===p.title)||
     unavailableTitles.includes(p.title)||
