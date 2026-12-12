@@ -358,8 +358,11 @@ export default function BulkExpansion288(){
   async function preparePrivateCosts(){
     if(running||items.length!==288||items.some(p=>
       audits[String(p.blueprintId)]?.status!=="US_PROVIDER_IDENTIFIED"))return;
-    const pending=items.filter(p=>
-      priceReviews[String(p.blueprintId)]?.status==="HOLD_EXACT_SHOP_COST");
+    const pending=items.filter(p=>[
+      "HOLD_EXACT_SHOP_COST",
+      "HOLD_PRIVATE_COST_PREPARATION",
+      "HOLD_PRIVATE_RECORD_COST_UNAVAILABLE"
+    ].includes(priceReviews[String(p.blueprintId)]?.status??""));
     if(!pending.length)return;
     if(!window.confirm(
       "Create UNPUBLISHED Printify cost-only records for "+pending.length+
@@ -372,21 +375,45 @@ export default function BulkExpansion288(){
       const token=session.access_token;
       const priced={...priceReviews};
       let done=0;
-      for(let i=0;i<pending.length;i+=3){
+      for(let i=0;i<pending.length;i++){
         if(cancel.current){
           setMessage("Unpublished cost preparation paused. Completed results saved.");
           break;
         }
-        const batch=pending.slice(i,i+3);
+        const batch=pending.slice(i,i+1);
         setMessage("Preparing PRIVATE Printify shop cost records · "+
-          Math.min(i+1,pending.length)+"–"+Math.min(i+3,pending.length)+
-          " of "+pending.length+" missing-cost products…");
-        const res=await api("/api/admin/expansion-288-prepare-costs",token,{
-          confirmed:"prepare_private_unpublished_shop_costs_only",
-          items:batch.map(p=>({blueprintId:p.blueprintId,
-            providerId:audits[String(p.blueprintId)]!.usProviderId,
-            title:p.title}))
-        });
+          Math.min(i+1,pending.length)+" of "+pending.length+
+          " missing-cost products…");
+        let res:Record<string,unknown>;
+        try{
+          res=await api("/api/admin/expansion-288-prepare-costs",token,{
+            confirmed:"prepare_private_unpublished_shop_costs_only",
+            items:batch.map(p=>({blueprintId:p.blueprintId,
+              providerId:audits[String(p.blueprintId)]!.usProviderId,
+              title:p.title}))
+          }) as Record<string,unknown>;
+        }catch(err){
+          // Client/network timeouts may happen AFTER Printify accepted POST.
+          // Preserve a conservative status so an ambiguous write is never
+          // automatically resubmitted on the next click.
+          const p=batch[0],prior=priced[String(p.blueprintId)];
+          if(err instanceof TypeError||err instanceof DOMException||
+             /timeout|aborted|network/i.test(err instanceof Error?err.message:"")){
+            priced[String(p.blueprintId)]={
+              blueprintId:p.blueprintId,title:p.title,
+              providerId:audits[String(p.blueprintId)]!.usProviderId!,
+              status:"HOLD_AMBIGUOUS_CREATE",
+              reason:"Request timed out. An unpublished supplier record may exist. Check Printify inventory before any retry.",
+              pricedVariants:0,quotableVariants:0,samples:[]
+            };
+            setPriceReviews({...priced});
+            try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(priced));}
+            catch{/* Keep in session. */}
+          }else if(prior){
+            priced[String(p.blueprintId)]=prior;
+          }
+          throw err;
+        }
         if(res.privateCostRecordsOnly!==true||res.storefrontPublished!==false||
           res.ordersCreated!==0||res.paymentsCreated!==0||
           !Array.isArray(res.results)||res.results.length!==batch.length||
@@ -401,7 +428,7 @@ export default function BulkExpansion288(){
         try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(priced));}
         catch{/* Still available in this browser session. */}
         // Limit catalog API requests and avoid burst load on Printify.
-        if(i+3<pending.length&&!cancel.current)await pause(10000);
+        if(i+1<pending.length&&!cancel.current)await pause(7000);
       }
       if(!cancel.current){
         const ready=items.filter(p=>
@@ -416,7 +443,9 @@ export default function BulkExpansion288(){
     }catch(e){
       setMessage("Private cost-record preparation stopped: "+
         (e instanceof Error?e.message:"Supplier unavailable")+
-        ". Completed records were saved; run the remaining review again.");
+        ". Completed results are saved. If a create request timed out, "+
+        "the supplier record may already exist. Do not blindly retry "+
+        "that same product until its private shop record is confirmed.");
     }finally{setRunning(false);}
   }
   async function copyHeld(){
@@ -459,6 +488,8 @@ export default function BulkExpansion288(){
   const privateCostHolds=items.filter(p=>
     priceReviews[String(p.blueprintId)]?.status==="HOLD_PRIVATE_COST_PREPARATION"||
     priceReviews[String(p.blueprintId)]?.status==="HOLD_PRIVATE_RECORD_COST_UNAVAILABLE").length;
+  const ambiguousCreationChecks=items.filter(p=>
+    priceReviews[String(p.blueprintId)]?.status==="HOLD_AMBIGUOUS_CREATE").length;
   const byCategory=Object.entries(items.reduce((acc,product)=>{
     acc[product.category]=(acc[product.category]??0)+1;return acc;
   },{} as Record<string,number>)).sort((a,b)=>b[1]-a[1]);
@@ -528,11 +559,11 @@ export default function BulkExpansion288(){
               priceReviewed>0?"Resume Exact Cost & Shipping Review":
               "Review Actual Costs & U.S. Shipping for 288 Products"}
           </button>}
-        {missingShopCosts>0&&items.length===288&&usApproved.length===288&&
+        {(missingShopCosts>0||privateCostHolds>0)&&items.length===288&&usApproved.length===288&&
           <button type="button" disabled={running} style={{
             ...btn,background:"#E6DCE8",opacity:running?.6:1}}
             onClick={()=>void preparePrivateCosts()}>
-            Prepare Unpublished Printify Cost Records ({missingShopCosts})
+            Prepare Unpublished Printify Cost Records ({missingShopCosts+privateCostHolds})
           </button>}
         {held.length>0&&
           <button type="button" disabled={running} style={{
@@ -565,6 +596,8 @@ export default function BulkExpansion288(){
           <strong> {privateCostRecords}</strong></span>}
         {privateCostHolds>0&&<span> · Private cost creation issues:
           <strong> {privateCostHolds}</strong></span>}
+        {ambiguousCreationChecks>0&&<span> · Check uncertain Printify requests before retry:
+          <strong> {ambiguousCreationChecks}</strong></span>}
       </p>
       <p style={{fontSize:13,color:"#625865",margin:"0 0 8px"}}>
         Price calculations require a real matching Printify shop manufacturing cost,
