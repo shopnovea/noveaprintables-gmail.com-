@@ -11,7 +11,7 @@ export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const headers={"Cache-Control":"private, no-store"};
 const reply=(v:object,status=200)=>NextResponse.json(v,{status,headers});
-const BUCKET="customer-artwork";
+const BUCKET="novea-private-pricing";
 const FILE="internal/owner-pricing/expansion-288.json";
 const validId=(n:unknown)=>Number.isSafeInteger(n)&&typeof n==="number"&&n>0;
 const cents=(n:unknown,min=0)=>Number.isSafeInteger(n)&&typeof n==="number"&&n>=min&&n<=5000000;
@@ -202,6 +202,18 @@ export async function POST(request:Request){
   const data=normalize(input);
   if(!data)return reply({error:"Pricing data does not match the audited product IDs, U.S. supplier, or $5 pricing rules."},400);
   if(data.quotedStyles<1)return reply({error:"No verified price proposals were supplied."},400);
+  // Ensure the confidential pricing bucket accepts JSON. The artwork
+  // bucket deliberately permits only images and cannot hold these records.
+  const bucket=await admin.storage.getBucket(BUCKET);
+  if(bucket.error||!bucket.data){
+    const {error:created}=await admin.storage.createBucket(BUCKET,{
+      public:false,allowedMimeTypes:["application/json"],fileSizeLimit:5242880
+    });
+    if(created&&!/already exists|duplicate/i.test(created.message))
+      return reply({error:"Could not create confidential price storage."},503);
+  }else if(bucket.data.public){
+    return reply({error:"Confidential price storage is not private."},503);
+  }
   // Owner browser save only, never an update to sellable merchandise prices.
   const payload=JSON.stringify({...data,savedAt:new Date().toISOString()});
   const {error}=await admin.storage.from(BUCKET).upload(FILE,
