@@ -76,10 +76,6 @@ function privateRows():NewRow[]{
     };
   });
 }
-function csvCell(v:unknown){
-  const s=String(v??"");
-  return '"'+s.replace(/"/g,'""')+'"';
-}
 export default function FixedPriceReviewPage(){
   const [newRows,setNewRows]=useState<NewRow[]>([]);
   const [existing,setExisting]=useState<ExistingReview|null>(null);
@@ -121,40 +117,13 @@ export default function FixedPriceReviewPage(){
   const filteredExisting=(existing?.styles??[]).filter(x=>
     (scope==="all"||scope==="existing")&&status!=="missing"&&
     x.title.toLowerCase().includes(term.toLowerCase().trim()));
-  function exportCsv(){
-    const headers=["Catalog","Product","Blueprint ID","Variant ID","Option",
-      "Status","Current fixed retail USD","Proposed fixed retail USD",
-      "Manufacturing cost USD","Basic US shipping USD",
-      "Seasonal allowance USD","Modeled contribution USD"];
-    const lines=[headers.map(csvCell).join(",")];
-    for(const item of existingVariants)lines.push([
-      "Existing",item.title,"",item.variantId,item.option,"Comparison only",
-      dollars(item.currentCents),dollars(item.proposedCents),
-      dollars(item.costCents),dollars(item.shippingCents),
-      dollars(item.reserveCents),dollars(item.contributionCents)
-    ].map(csvCell).join(","));
-    for(const item of newRows)lines.push([
-      "New",item.title,item.blueprintId,"","",item.status,"",
-      item.fixedFromCents===null?"":dollars(item.fixedFromCents),
-      item.sampleCostCents===null?"":dollars(item.sampleCostCents),
-      item.sampleShippingCents===null?"":dollars(item.sampleShippingCents),
-      item.fixedFromCents===null?"":dollars(seasonal),
-      item.contributionCents===null?"":dollars(item.contributionCents)
-    ].map(csvCell).join(","));
-    const blob=new Blob([lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
-    const url=URL.createObjectURL(blob);
-    const a=document.createElement("a");
-    a.href=url;a.download="NOVEA_all_products_fixed_price_review_5_dollars.csv";
-    document.body.appendChild(a);a.click();a.remove();
-    URL.revokeObjectURL(url);
-  }
   return <main className="novea-fixed-wrap">
     <Link href="/admin/expansion-288" className="novea-fixed-back">← NOVÉA Management</Link>
     <header className="novea-fixed-hero">
       <p>OWNER PRICE REVIEW · PRIVATE · NO CHANGES TO CHECKOUT</p>
       <h1>Fixed-price review for all 400 products</h1>
       <p>Proposals end in .99 and include U.S. basic shipping, estimated card fees and the existing seasonal allowance. The new minimum modeled contribution target is <strong>$5 per item</strong>.</p>
-      <p>Existing live prices are unchanged. The new 288 products remain in the public catalog whether or not their prices are ready.</p>
+      <p>Existing live prices are unchanged. The new 288 products remain in the public catalog whether or not their prices are ready. All price comparisons are visible here—no spreadsheet is needed.</p>
     </header>
     <div className="novea-fixed-stats">
       <div><strong>400</strong><span>Catalog styles</span></div>
@@ -175,19 +144,31 @@ export default function FixedPriceReviewPage(){
         <option value="ready">Cost-based proposal</option>
         <option value="missing">Needs exact cost</option>
       </select></label>
-      <button type="button" onClick={exportCsv}>Export pricing CSV</button>
     </div>
     {filteredExisting.length>0&&<section>
       <h2>Existing products — lower-price comparisons</h2>
       <p>Current fixed prices versus the lowest modeled .99 retail meeting the $5 target. The actual prices customers pay do not change until you approve a repricing.</p>
-      <div className="novea-fixed-table-wrap"><table><thead><tr><th>Product</th><th>Options</th><th>Current from</th><th>Proposed from</th><th>Max reduction per option</th></tr></thead>
-      <tbody>{filteredExisting.map(s=><tr key={s.title}><td>{s.title}</td><td>{s.variantCount}</td><td>{dollars(s.currentFromCents)}</td><td>{dollars(s.proposedFromCents)}</td><td>{s.maximumPossibleReductionCents>0?dollars(s.maximumPossibleReductionCents):"No reduction"}</td></tr>)}</tbody>
+      <div className="novea-fixed-table-wrap"><table><thead><tr><th>Product</th><th>Options</th><th>Current lowest price</th><th>Proposed lowest price</th><th>Max reduction per option</th><th>Option details</th></tr></thead>
+      <tbody>{filteredExisting.map(s=><tr key={s.title}><td>{s.title}</td><td>{s.variantCount}</td><td>{dollars(s.currentFromCents)}</td><td>{dollars(s.proposedFromCents)}</td><td>{s.maximumPossibleReductionCents>0?dollars(s.maximumPossibleReductionCents):"No reduction"}</td><td>
+        <details className="novea-price-details">
+          <summary>View {s.variantCount} price{ s.variantCount===1?"":"s" }</summary>
+          <div className="novea-variant-price-table-wrap"><table>
+            <thead><tr><th>Size / option</th><th>Current price</th><th>Proposed price</th><th>Reduction</th><th>Modeled contribution</th></tr></thead>
+            <tbody>{s.variants.map(v=><tr key={v.variantId}>
+              <td>{v.option}</td><td>{dollars(v.currentCents)}</td>
+              <td><strong>{dollars(v.proposedCents)}</strong></td>
+              <td>{v.deltaCents>0?dollars(v.deltaCents):"—"}</td>
+              <td>{dollars(v.contributionCents)}</td>
+            </tr>)}</tbody>
+          </table></div>
+        </details>
+      </td></tr>)}</tbody>
       </table></div>
     </section>}
     {filteredNew.length>0&&<section>
       <h2>288 newer products — fixed-price proposals</h2>
       <p>All styles remain visible in the shop. Previous exact-cost supplier quotes have been lowered from the $8 target to the $5 contribution target. These are preliminary amounts for specific supplier options, not approval for all sizes or for checkout.</p>
-      <div className="novea-fixed-table-wrap"><table><thead><tr><th>Product</th><th>Supplier category</th><th>Status</th><th>Fixed price from</th><th>Variants priced</th></tr></thead>
+      <div className="novea-fixed-table-wrap"><table><thead><tr><th>Product</th><th>Supplier category</th><th>Status</th><th>Lowest quoted option</th><th>Supplier options quoted</th></tr></thead>
       <tbody>{filteredNew.map(p=><tr key={p.blueprintId}><td>{p.title}</td><td>{p.category}</td><td>{p.status}</td><td>{p.fixedFromCents===null?"—":dollars(p.fixedFromCents)}</td><td>{p.variantCount||"—"}</td></tr>)}</tbody>
       </table></div>
     </section>}
@@ -216,6 +197,10 @@ export default function FixedPriceReviewPage(){
       .novea-fixed-wrap th{text-align:left;position:sticky;top:0;background:#f3eaf0;z-index:1}
       .novea-fixed-wrap th,.novea-fixed-wrap td{border-bottom:1px solid #eee6eb;padding:12px 11px;white-space:normal}
       .novea-fixed-wrap tr:nth-child(even){background:#fcfafb}
+      .novea-price-details summary{cursor:pointer;color:#603c55;font-weight:700;min-width:128px}
+      .novea-variant-price-table-wrap{margin-top:8px;max-height:240px;overflow:auto;width:min(820px,78vw);border:1px solid #e1d4dc;border-radius:8px}
+      .novea-variant-price-table-wrap table{min-width:590px;font-size:12px}
+      .novea-variant-price-table-wrap th,.novea-variant-price-table-wrap td{padding:8px;white-space:normal}
       .novea-fixed-footer{margin-top:30px;border-top:1px solid #e3d8de;padding-top:18px;font-size:13px;color:#685962}
       @media(max-width:800px){.novea-fixed-stats{grid-template-columns:repeat(2,1fr)}.novea-fixed-hero{padding:22px 16px}}
     `}</style>
