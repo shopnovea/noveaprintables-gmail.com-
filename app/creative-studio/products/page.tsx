@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
@@ -28,23 +29,6 @@ import RealOrnamentPhoto,{hasRealOrnamentPhoto} from "./RealOrnamentPhoto";
 
 
 type Product={category:string;title:string;images:string[];description:string;options:string[];specialty?:boolean;blueprintId?:number;pendingReview?:boolean;brand?:string;browseOnly?:boolean};
-type BrowseStyle={blueprintId:number;title:string;category:string;brand:string;image:string};
-function validBrowseStyles(raw:unknown):BrowseStyle[]{
- if(!Array.isArray(raw)||raw.length!==288)return [];
- const ids=new Set<number>();const output:BrowseStyle[]=[];
- for(const item of raw){
-   if(!item||typeof item!=="object"||
-      !Number.isSafeInteger(item.blueprintId)||item.blueprintId<1||
-      ids.has(item.blueprintId)||typeof item.title!=="string"||
-      !item.title.trim()||typeof item.category!=="string"||
-      !item.category.trim()||typeof item.brand!=="string"||
-      typeof item.image!=="string"||
-      !item.image.startsWith("https://images.printify.com/"))return [];
-   ids.add(item.blueprintId);output.push(item as BrowseStyle);
- }
- return output;
-}
-
 // Real supplier catalog styles. These are visible for discovery, but MUST NOT
 // enter Stripe checkout without exact approved variant, shipping and fulfillment.
 const specialtyProducts: Product[] = [...SPECIALTY_CATALOG];
@@ -2586,11 +2570,9 @@ function VerifiedCatalogCard({product,onUnavailable,onVerifiedPrice,onView,child
     data-checkout-status="disabled"><BrowseOnlyProductCard product={product}
     onView={onView}/></div>;
  if(status==="checking")return <div className="novea-product-grid-item"
-   aria-busy="true" role="status" style={{minHeight:300,padding:20,
-     background:"#fbf9f6",borderRadius:14,color:"#715e66",
-     display:"grid",placeItems:"center",textAlign:"center"}}>
-   Checking product and delivered price…
- </div>;
+    aria-busy="true" data-checkout-status="checking">
+    <BrowseOnlyProductCard product={product} onView={onView}/>
+  </div>;
  return <div className="novea-product-grid-item"
    data-checkout-status="available">{children}</div>;
 }
@@ -2606,40 +2588,8 @@ export default function KeepsakeProducts() {
  const [viewingProduct,setViewingProduct]=useState<Product|null>(null);
  const [fromStudio,setFromStudio]=useState(false);
  const [unavailableTitles,setUnavailableTitles]=useState<string[]>([]);
- const [extraStyles,setExtraStyles]=useState<BrowseStyle[]>([]);
- const [extraStylesMessage,setExtraStylesMessage]=useState("");
+ const extraStyles=NOV_PUBLIC_288_STYLES;
  const [showBackToTop,setShowBackToTop]=useState(false);
- useEffect(()=>{
-   let active=true;
-   const controller=new AbortController();
-   const CACHE_KEY="novea_public_288_styles_20261212";
-   try{
-     const cached=window.localStorage.getItem(CACHE_KEY);
-     if(cached){
-       const previous=validBrowseStyles(JSON.parse(cached));
-       if(previous.length===288)setExtraStyles(previous);
-     }
-   }catch{/* No saved public supplier metadata on this device. */}
-   fetch("/api/public-product-styles",{
-     cache:"no-store",signal:controller.signal
-   }).then(async r=>{
-     if(!r.ok)throw Error("Supplier catalog unavailable.");
-     const raw=await r.json();
-     const parsed=validBrowseStyles(raw.items);
-     if(parsed.length!==288)throw Error("Incomplete supplier catalog.");
-     return parsed;
-   }).then(parsed=>{
-     if(!active)return;
-     setExtraStyles(parsed);setExtraStylesMessage("");
-     try{window.localStorage.setItem(CACHE_KEY,JSON.stringify(parsed));}
-     catch{/* Local cache optional; listings remain in state. */}
-   }).catch(()=>{
-     if(active)setExtraStylesMessage(
-       "Additional supplier styles could not be refreshed. Existing catalog products remain visible.");
-   });
-   return()=>{active=false;controller.abort();};
- },[]);
-
  useEffect(()=>{
    const onScroll=()=>setShowBackToTop(window.scrollY>500);
    onScroll();
@@ -2769,7 +2719,7 @@ export default function KeepsakeProducts() {
      }
      return cat||byName;
    });
- const priceResultsReady=!needRetailPrices||priceStatus==="ready";
+ const priceResultsReady=!needRetailPrices||priceStatus==="ready"||priceStatus==="error";
  const effectivePageSize=perPage==="all"?Math.max(1,filteredProducts.length):perPage;
  const totalPages=Math.max(1,Math.ceil(filteredProducts.length/effectivePageSize));
  const currentPage=Math.min(Math.max(1,page),totalPages);
@@ -2919,7 +2869,6 @@ export default function KeepsakeProducts() {
        {(sortOrder!=="featured"||priceFilter!=="all")&&
          <button type="button" onClick={()=>changeFilters("featured","all")}>Clear filters</button>}
      </div>
-     {extraStylesMessage&&<p role="status" style={{padding:"10px 12px",fontSize:13,color:"#715c68"}}>{extraStylesMessage}</p>}
      {needRetailPrices&&priceStatus==="error"&&
        <div className="novea-empty-results" role="alert">
          Accurate prices couldn't be checked. No incorrect price order is being shown.
@@ -2932,8 +2881,8 @@ export default function KeepsakeProducts() {
        </p>}
      {priceResultsReady&&filteredProducts.length===0&&<p role="status" className="novea-empty-results">
        {category!=="All"&&priceFilter==="all"
-         ?"No approved products are listed in this category. Explore another category."
-         :"No currently listed products match these filters. Try another price range or clear filters."}
+         ?"No products are listed in this category."
+         :"No products match these filters. Try another price range or clear filters."}
      </p>}
      <div className="novea-product-grid">
        {pageProducts.map(p=>p.browseOnly
@@ -2970,7 +2919,9 @@ export default function KeepsakeProducts() {
              <h3>About this product</h3>
              <p>{shopperInfo(viewingProduct.title)?.summary??viewingProduct.description}</p>
              {shopperInfo(viewingProduct.title)?.material&&<p><strong>Material:</strong> {shopperInfo(viewingProduct.title)?.material}</p>}
-             <p>Check the selected option and price shown alongside the actual supplier photo. You can customize for free before deciding whether to order.</p>
+             {viewingProduct.browseOnly||unavailableTitles.includes(viewingProduct.title)
+             ?<p>Explore this product using the actual supplier photo. Customization and ordering are enabled only after printing, U.S. shipping and final pricing have been approved.</p>
+             :<p>Check the selected option and price shown alongside the actual supplier photo. You can customize for free before deciding whether to order.</p>}
            </div>
            {viewingProduct.browseOnly||unavailableTitles.includes(viewingProduct.title)
              ?<div className="novea-browse-dialog-photo">
