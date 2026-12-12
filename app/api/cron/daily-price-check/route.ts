@@ -170,6 +170,17 @@ export async function GET(request:Request){
     await Promise.all(workers);
     notChecked=eligible.length-stylesChecked-stylesFailed;
   }
+  // A completed request is not a completed pricing audit. Preserve an explicit
+  // count of the styles without verified, matching exact-cost price options.
+  const pendingExactStyles=rows.filter(item=>{
+    const review=reviewed[String(item.blueprintId)];
+    return review?.status!=="PRICE_PROPOSAL_READY"||
+      !Array.isArray(review.samples)||review.samples.length===0;
+  }).map(item=>({
+    title:item.title,
+    status:reviewed[String(item.blueprintId)]?.status??"EXACT_PRICE_NOT_SAVED"
+  }));
+  const stylesMissingExactProposal=pendingExactStyles.length;
   const report={
     kind:"NOVEA_DAILY_FIXED_PRICE_CHECK",startedAt,finishedAt:new Date().toISOString(),
     pricingMode:"fixed",customerPricesChanged:0,productsRemoved:0,
@@ -178,12 +189,13 @@ export async function GET(request:Request){
     originalStylesWithoutOwnerPrice:69,
     hasExactSupplierSnapshot:rows.length===288,
     stylesWithExactRecords:eligible.length,exactOptionsInSavedRecords:allSamples,
+    stylesMissingExactProposal,pendingExactStyles,
     stylesChecked,stylesFailed,stylesNotChecked:notChecked,
     optionsChecked:outcome.checked,optionsOK:outcome.ok,
     optionsFlagged:outcome.issues.length,
     status:rows.length!==288?"AWAITING_EXACT_SUPPLIER_RECORDS":
       stylesFailed||notChecked?"INCOMPLETE":
-      outcome.issues.length?"NEEDS_PRICE_REVIEW":"OK",
+      stylesMissingExactProposal||outcome.issues.length?"NEEDS_PRICE_REVIEW":"OK",
     // Keep actionable supplier details PRIVATE to the owner's management page.
     issues:outcome.issues.slice(0,1000)
   };
