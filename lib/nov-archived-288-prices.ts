@@ -5,8 +5,11 @@
  *
  * These are owner review quotes, NOT checkout-approved retail prices.
  * Do not send these into the registered SKU allowlist or Stripe checkout.
- * Quotes were modeled with ≥ $8 contribution, 2.9%+30c card fees, and a
- * $1 seasonal reserve; this is conservative relative to the new $5 target.
+ * Original quotes were modeled with ≥ $8 contribution, 2.9%+30c card fees,
+ * and a $1 seasonal reserve. A $3 reduction preserves at least $5 in the
+ * same model (processing fees also become slightly lower).
+ * Historical quotes remain unchanged for audit; preliminary display prices
+ * use the lower $5 contribution goal. Checkout is still disabled.
  * No new supplier lookups or orders are performed by this read-only data.
  */
 export type ArchivedPublicQuote={
@@ -327,7 +330,9 @@ export const NOVEA_ARCHIVED_PRICE_QUOTES:ReadonlyArray<ArchivedPublicQuote>=
     "quotedSkuCount": 5
   }
 ];
+export const NOV_FIVE_DOLLAR_PRICE_QUOTES:ReadonlyArray<ArchivedPublicQuote>=
+ NOVEA_ARCHIVED_PRICE_QUOTES.map(q=>({...q,retailCents:q.retailCents-300}));
 export const NOV_SINGLE_SKU_PRICE_QUOTES:Readonly<Record<number,number>>=
- Object.fromEntries(NOVEA_ARCHIVED_PRICE_QUOTES
+ Object.fromEntries(NOV_FIVE_DOLLAR_PRICE_QUOTES
    .filter(q=>q.quotedSkuCount===1)
    .map(q=>[q.blueprintId,q.retailCents]));
