@@ -64,14 +64,50 @@ export default function BulkExpansion288(){
       items,audits,deepCheckedIds:deeper,reserveCheckedIds:reserves}));}
     catch{/* Session still displays the running audit. */}
   }
-  async function api(path:string,token:string,body?:object){
-    const response=await fetch(path,{method:body?"POST":"GET",
-      cache:"no-store",headers:{
+  /** Long owner batches can outlive an access token.
+   * Read the CURRENT Supabase session for every request instead of keeping
+   * the access token from when the owner clicked Start.
+   *
+   * Only a definitive owner-auth rejection is safe to resend; the endpoint
+   * checks authorization before any supplier record creation. Network/POST
+   * timeouts must never be automatically retried, since Printify may have
+   * accepted the create request.
+   */
+  async function api(path:string,_initialToken:string,body?:object){
+    const sessionToken=async(forceRefresh=false)=>{
+      const {data,error}=forceRefresh?
+        await supabase.auth.refreshSession():
+        await supabase.auth.getSession();
+      const active=data.session?.access_token;
+      if(error||!active)throw Error(
+        "NOVÉA owner session expired. Sign in again in this same browser, "+
+        "then return to Management and resume. Saved progress is preserved.");
+      return active;
+    };
+    const requestWithToken=async(token:string)=>fetch(path,{
+      method:body?"POST":"GET",cache:"no-store",
+      headers:{
         Authorization:"Bearer "+token,
         ...(body?{"Content-Type":"application/json"}:{})
-      },...(body?{body:JSON.stringify(body)}:{})});
-    const result=await response.json();
-    if(!response.ok)throw new Error(result.error??"NOVÉA supplier check failed.");
+      },
+      ...(body?{body:JSON.stringify(body)}:{})
+    });
+    let response=await requestWithToken(await sessionToken());
+    let result=await response.json();
+    if(path==="/api/admin/expansion-288-prepare-costs"&&
+       response.status===403&&
+       result?.error==="NOVÉA owner sign-in required."){
+      // Authorization failed BEFORE the endpoint attempted any write.
+      // This is the only POST failure that is unambiguously safe to retry.
+      response=await requestWithToken(await sessionToken(true));
+      result=await response.json();
+    }
+    if(!response.ok){
+      if(response.status===403)throw Error(
+        "NOVÉA owner sign-in is no longer accepted. Sign in again in "+
+        "the same browser and resume; completed cost records are saved.");
+      throw Error(result?.error??"NOVÉA supplier check failed.");
+    }
     return result;
   }
   async function start(){
@@ -442,11 +478,18 @@ export default function BulkExpansion288(){
           "supplier review. No customer listings, payments or orders created.");
       }
     }catch(e){
-      setMessage("Private cost-record preparation stopped: "+
-        (e instanceof Error?e.message:"Supplier unavailable")+
-        ". Completed results are saved. If a create request timed out, "+
-        "the supplier record may already exist. Do not blindly retry "+
-        "that same product until its private shop record is confirmed.");
+      const detail=e instanceof Error?e.message:"Supplier unavailable";
+      if(/owner session expired|owner sign-in|Sign in again/i.test(detail)){
+        setMessage("Private cost preparation paused for owner sign-in. "+
+          "Sign in again in this SAME browser, refresh NOVÉA Management, "+
+          "then resume the remaining products. Completed records are saved. "+
+          detail);
+      }else{
+        setMessage("Private cost-record preparation stopped: "+detail+
+          ". Completed results are saved. If a create request timed out, "+
+          "the supplier record may already exist. Do not blindly retry "+
+          "that same product until its private shop record is confirmed.");
+      }
     }finally{setRunning(false);}
   }
   async function copyHeld(){
