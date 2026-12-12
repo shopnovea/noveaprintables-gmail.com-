@@ -2781,6 +2781,12 @@ export default function KeepsakeProducts() {
      <p>Turn your favorite photo, drawing, or design into a personalized gift.</p>
      <p className="novea-finished-price-note">Add your favorite photo, artwork, or personal touch to create something special. Designing is always free, and you only pay when you're ready to order.<strong className="novea-free-shipping">FREE U.S. SHIPPING on all eligible personalized products!</strong></p>
      {fromStudio&&<p role="status" className="novea-studio-message">Your Creative Studio artwork is ready. Pick the product you'd like to personalize.</p>}
+     <div style={{marginTop:24,display:"flex",gap:12,justifyContent:"center",alignItems:"center",flexWrap:"wrap"}}>
+       <Link href="/creative-studio/products/more" style={{display:"inline-block",padding:"13px 19px",borderRadius:12,
+         border:"1px solid #a47c96",background:"#eadce5",color:"#392737",textDecoration:"none",fontWeight:700}}>
+         Explore 288 More Product Styles
+       </Link>
+     </div>
    </header>
    <div className="novea-instructions" aria-label="Shopping steps">
      <span><b>1</b><span>Choose a product</span></span>
