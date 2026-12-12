@@ -200,7 +200,7 @@ export async function POST(request:Request){
     let imgId:string|null=null;
     const output=[];
     for(const entry of items as Entry[]){
-      const prefix=PREFIX+entry.blueprintId+"-"+entry.providerId;
+      const prefix=PREFIX+entry.blueprintId+"-"+entry.providerId+" — ";
       const existing=records.filter(p=>p.title?.startsWith(prefix));
       if(existing.length>1){
         output.push({blueprintId:entry.blueprintId,title:entry.title,providerId:entry.providerId,
@@ -228,7 +228,7 @@ export async function POST(request:Request){
             images:[{id:imgId,x:0.5,y:0.5,scale:1,angle:0}]
           };
           const payload={
-            title:prefix+" — "+entry.title,visible:false,
+            title:prefix+entry.title,visible:false,
             description:"NOVÉA PRIVATE MANUFACTURING COST REVIEW ONLY. DO NOT PUBLISH OR PRINT. NEVER CUSTOMER ARTWORK. PLACEHOLDER RETAIL IS NOT A CUSTOMER PRICE.",
             blueprint_id:entry.blueprintId,print_provider_id:entry.providerId,
             variants:selected.map(v=>({id:v.id,price:HIDDEN_PLACEHOLDER_RETAIL,is_enabled:true})),
