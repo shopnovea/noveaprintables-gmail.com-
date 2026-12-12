@@ -289,6 +289,9 @@ export async function GET(request:Request){
       customerListingsRemoved:0});
   }catch(err){
     console.warn("NOVÉA recovery error",err instanceof Error?err.message:"Unknown");
-    return response({error:"Supplier recovery could not complete this batch."},503);
+    // This endpoint accepts only a private recovery credential or the
+    // Vercel cron signature, never a shopper request.
+    return response({error:"Supplier recovery could not complete this batch.",
+      detail:err instanceof Error?err.message.slice(0,180):"Unknown supplier failure"},503);
   }
 }
