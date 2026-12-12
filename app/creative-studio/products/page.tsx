@@ -1498,6 +1498,12 @@ function compactSpecialtyOptions<T extends {option:string;variantId:number}>(
 ):T[] {
   return [...rows].sort((a,b)=>optionCollator.compare(a.option,b.option));
 }
+function isPricedClothingOption(p:Product,value:string):boolean {
+  if(p.category!=="T-Shirts")return true;
+  const index=p.options.indexOf(value);
+  const id=index>=0?variantIds[p.title]?.[index]:undefined;
+  return !!id&&displayPrices[id]!==undefined;
+}
 function VariantSelectors({product:p,option,onChange}:{product:Product;option:string;onChange:(v:string)=>void}) {
  const fields=optionFields(p,option);
  const keys=Object.keys(fields);
@@ -1505,7 +1511,13 @@ function VariantSelectors({product:p,option,onChange}:{product:Product;option:st
  const candidates=p.options.filter(v=>keys.slice(0,index).every(k=>optionFields(p,v)[k]===fields[k]));
  const choices=Array.from(new Set(candidates.map(v=>optionFields(p,v)[key]))).filter(Boolean)
     .sort((a,b)=>compareOptionField(key,a,b));
- return choices.length>1?<label key={key} style={{fontSize:16,fontWeight:600}}>{key}<select value={fields[key]} onChange={e=>{const matches=candidates.filter(v=>optionFields(p,v)[key]===e.target.value);const best=matches.find(v=>keys.slice(index+1).every(k=>optionFields(p,v)[k]===fields[k]))||matches[0];if(best)onChange(best);}} style={{display:"block",width:"100%",marginTop:4,fontSize:16,padding:10,border:"1px solid #bbb",borderRadius:8,background:"white",color:"#333"}}>{choices.map(v=><option key={v} value={v}>{v}</option>)}</select></label>:<p key={key} style={{margin:0,fontSize:16}}><strong>{key}:</strong> {key==="Size"&&p.title==="Medium Cotton Canvas Tote"?"Medium":key==="Size"&&p.title==="Large Cotton Canvas Tote"?"Large":fields[key]}</p>;
+ return choices.length>1?<label key={key} style={{fontSize:16,fontWeight:600}}>{key}<select value={fields[key]} onChange={e=>{const matches=candidates.filter(v=>optionFields(p,v)[key]===e.target.value);const best=matches.find(v=>keys.slice(index+1).every(k=>optionFields(p,v)[k]===fields[k]))||matches[0];if(best)onChange(best);}} style={{display:"block",width:"100%",marginTop:4,fontSize:16,padding:10,border:"1px solid #bbb",borderRadius:8,background:"white",color:"#333"}}>{choices.map(v=>{
+    const matches=candidates.filter(row=>optionFields(p,row)[key]===v);
+    const priced=matches.some(row=>isPricedClothingOption(p,row));
+    return <option key={v} value={v} disabled={!priced}>
+      {v}{!priced?" — Price not approved":""}
+    </option>;
+  })}</select></label>:<p key={key} style={{margin:0,fontSize:16}}><strong>{key}:</strong> {key==="Size"&&p.title==="Medium Cotton Canvas Tote"?"Medium":key==="Size"&&p.title==="Large Cotton Canvas Tote"?"Large":fields[key]}</p>;
  })}</div>;
 }
 function priceLabel(cents:number) { return new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"}).format(cents/100); }
@@ -1516,9 +1528,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  const isOvalCeramic=p.title==="Ceramic Ornament, 1-Pack";
   // Show only exactly approved SKU options; do not imply that unpriced
   // supplier-only sizes, colors or finishes can be purchased.
-  const availableOptions=compactOptions(p).filter(value=>
-    p.category!=="T-Shirts"||!variantIds[p.title]||
-    displayPrices[variantIds[p.title][p.options.indexOf(value)]]!==undefined);
+  const availableOptions=compactOptions(p);
   const displayOptions=isOvalCeramic
     ?availableOptions.filter(o=>o.startsWith("Oval / "))
     :availableOptions;
@@ -1861,7 +1871,7 @@ const wrappingCatalogOptions:Record<string,string[]> = {
 function NewArrivalProductCard({product:p}:{product:Product}) {
   const babyStyle=BABY_KIDS_SALE_OPTIONS.find(v=>v.title===p.title);
   const [babyOptions,setBabyOptions]=useState<Array<{
-    variantId:number;option:string;size:string;color:string;
+    variantId:number;option:string;size:string;color:string;inStock:boolean;
   }>>([]);
   const [babyLoadError,setBabyLoadError]=useState("");
   useEffect(()=>{
@@ -1877,10 +1887,11 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
            !Array.isArray(data.variants))
           throw new Error("Supplier variant list changed.");
         const rows=data.variants.filter((v:{
-          variantId:number;option:string;size:string;color:string;
+          variantId:number;option:string;size:string;color:string;inStock:boolean;
         })=>Number.isSafeInteger(v.variantId)&&
            typeof v.option==="string"&&typeof v.size==="string"&&
-           !!v.size&&typeof v.color==="string"&&!!v.color);
+           !!v.size&&typeof v.color==="string"&&!!v.color&&
+           typeof v.inStock==="boolean");
         if(!rows.some((v:{variantId:number})=>v.variantId===babyStyle.variantId))
           throw new Error("The original verified size/color is unavailable.");
         setBabyOptions(rows);setBabyLoadError("");
@@ -1925,10 +1936,11 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
     .filter(v=>v.size===currentBaby.size).map(v=>v.color)))
     .sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}));
   function chooseBabyOption(size:string,color:string,prefer:"size"|"color"){
-    const exact=babyOptions.find(v=>v.size===size&&v.color===color);
+    const inStock= babyOptions.filter(v=>v.inStock);
+    const exact=inStock.find(v=>v.size===size&&v.color===color);
     const alternative=prefer==="size"?
-      babyOptions.find(v=>v.size===size):
-      babyOptions.find(v=>v.color===color);
+      inStock.find(v=>v.size===size):
+      inStock.find(v=>v.color===color);
     const next=exact??alternative;
     if(next){
       setSelectedOptionName(next.option);
@@ -1941,7 +1953,11 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   const [price,setPrice]=useState<number|null>(null);
   const [available,setAvailable]=useState(false);
   const [checking,setChecking]=useState(true);
-  const liveOrderable=Boolean(approvedChoice&&selected>0&&available);
+  const selectedBabyInStock=!babyStyle||babyOptions.some(v=>
+    v.variantId===selected&&v.inStock);
+  const selectedBabyOutOfStock=!!babyStyle&&babyOptions.length>0&&
+    !babyOptions.some(v=>v.variantId===selected&&v.inStock);
+  const liveOrderable=Boolean(approvedChoice&&selected>0&&available&&selectedBabyInStock);
   // Never imply an exact variant-photo match for an extra unpriced SKU.
   const realSupplierMatch=approvedChoice
     ?photoForSelectedProduct(p.title,selectedOption,images,supplierOptions)
@@ -2025,7 +2041,12 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
           onChange={e=>chooseBabyOption(e.target.value,currentBaby.color,"size")}
           style={{display:"block",width:"100%",padding:10,marginTop:5,
             border:"1px solid #cbbcc3",borderRadius:8,background:"#fff",color:"#333"}}>
-          {babySizes.map(size=><option key={size} value={size}>{size}</option>)}
+          {babySizes.map(size=>{
+            const inStock=babyOptions.some(v=>v.size===size&&v.inStock);
+            return <option key={size} value={size} disabled={!inStock}>
+              {size}{!inStock?" — Out of stock":""}
+            </option>;
+          })}
         </select>
       </label>
       <label style={{display:"block",fontSize:14,fontWeight:600}}>
@@ -2034,10 +2055,20 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
           onChange={e=>chooseBabyOption(currentBaby.size,e.target.value,"color")}
           style={{display:"block",width:"100%",padding:10,marginTop:5,
             border:"1px solid #cbbcc3",borderRadius:8,background:"#fff",color:"#333"}}>
-          {babyColors.map(color=><option key={color} value={color}>{color}</option>)}
+          {babyColors.map(color=>{
+            const inStock=babyOptions.some(v=>
+              v.size===currentBaby.size&&v.color===color&&v.inStock);
+            return <option key={color} value={color} disabled={!inStock}>
+              {color}{!inStock?" — Out of stock":""}
+            </option>;
+          })}
         </select>
       </label>
     </div>}
+    {selectedBabyOutOfStock&&<p role="status" style={{fontSize:13,
+      fontWeight:700,color:"#8d3f56"}}>
+      Out of stock — choose an available size or color.
+    </p>}
     {babyStyle&&babyLoadError&&<p role="status" style={{fontSize:12,
       color:"#775464"}}>{babyLoadError}</p>}
     {!babyStyle&&supplierOptions.length>1&&<label style={{display:"block",fontSize:14,fontWeight:600}}>
@@ -2089,13 +2120,16 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
       {liveOrderable
         ?<p className="novea-specialty-status novea-free-shipping-text">FREE U.S. SHIPPING</p>
         :<p className="novea-specialty-status">
-          {!approvedChoice
-            ?"Ordering unavailable until this size/finish has a verified price."
-            :"Verifying this option with the U.S. supplier…"}
+          {selectedBabyOutOfStock?"Out of stock":
+            !approvedChoice
+              ?"Ordering unavailable until this size/finish has a verified price."
+              :"Verifying this option with the U.S. supplier…"}
         </p>}
-      {!approvedChoice
+      {(!approvedChoice||selectedBabyOutOfStock||!!babyStyle&&!selectedBabyInStock)
         ?<p style={{fontSize:12,color:"#604f55",margin:"4px 0"}}>
-          {isTinPuzzle
+          {selectedBabyOutOfStock?"This option is out of stock. Choose another available size or color.":
+            !!babyStyle&&!selectedBabyInStock?"Checking current supplier inventory…":
+            isTinPuzzle
             ?"Select the approved 252-piece puzzle to customize."
             :isGiftWrapPapers
             ?"Choose one of the existing 30-inch gift-wrap options to customize."
