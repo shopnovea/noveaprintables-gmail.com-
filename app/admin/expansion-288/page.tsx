@@ -11,6 +11,15 @@ type Audit={
   usProviderName:string|null;reason:string;
 };
 type Saved={items:Product[];audits:Record<string,Audit>;deepCheckedIds?:number[];reserveCheckedIds?:number[]};
+type PriceResult={
+  blueprintId:number;title:string;providerId:number;providerName?:string;
+  status:string;reason:string;shippableVariants?:number;shopRecords?:number;
+  pricedVariants:number;quotableVariants:number;
+  samples:Array<{variantId:number;option:string;manufacturingCostCents:number;
+    basicUSShippingCents:number;proposedRetailCents:number;
+    modeledContributionCents:number}>;
+};
+const PRICE_KEY="novea_private_288_exact_cost_20261212";
 const STORE_KEY="novea_private_288_discovery_20261212";
 const btn={padding:"12px 16px",borderRadius:9,border:"1px solid #8C667A",
   color:"#3A2531",background:"#EADCE5",fontWeight:700,cursor:"pointer"};
@@ -23,6 +32,7 @@ export default function BulkExpansion288(){
   const [showAll,setShowAll]=useState(false);
   const [deepCheckedIds,setDeepCheckedIds]=useState<number[]>([]);
   const [reserveCheckedIds,setReserveCheckedIds]=useState<number[]>([]);
+  const [priceReviews,setPriceReviews]=useState<Record<string,PriceResult>>({});
   const cancel=useRef(false);
   useEffect(()=>{
     try{
@@ -36,6 +46,12 @@ export default function BulkExpansion288(){
           setDeepCheckedIds(state.deepCheckedIds.filter(Number.isSafeInteger));
         if(Array.isArray(state.reserveCheckedIds))
           setReserveCheckedIds(state.reserveCheckedIds.filter(Number.isSafeInteger));
+        const priced=window.localStorage.getItem(PRICE_KEY);
+        if(priced){
+          const parsed=JSON.parse(priced) as Record<string,PriceResult>;
+          if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))
+            setPriceReviews(parsed);
+        }
       }
     }catch{/* No prior private audit progress to recover. */}
   },[]);
@@ -244,6 +260,60 @@ export default function BulkExpansion288(){
         ". Completed results are saved; run the search again to resume.");
     }finally{setRunning(false);}
   }
+  /** Authenticated read-only review of exact Printify shop manufacturing
+   * costs and basic US shipping. No product, payment or order is created.
+   */
+  async function reviewCosts(){
+    if(running||items.length!==288||items.some(p=>
+      audits[String(p.blueprintId)]?.status!=="US_PROVIDER_IDENTIFIED"))return;
+    cancel.current=false;setRunning(true);setMessage("");
+    try{
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session?.access_token)throw Error("Sign in as the NOVÉA owner first.");
+      const token=session.access_token;
+      const todo=items.filter(p=>!priceReviews[String(p.blueprintId)]);
+      if(!todo.length){
+        setMessage("All 288 candidate styles have an exact-cost review result. "+
+          "Pricing proposals are not retail approvals or customer listings.");
+        return;
+      }
+      let examined={...priceReviews};
+      for(let i=0;i<todo.length;i+=2){
+        if(cancel.current){setMessage("Price review paused. Verified results are saved.");break;}
+        const batch=todo.slice(i,i+2);
+        setMessage("Reviewing exact Printify manufacturing costs and U.S. shipping · "+
+          (Object.keys(examined).length)+"/288 report(s) recorded…");
+        const res=await api("/api/admin/expansion-288-costs",token,{
+          items:batch.map(p=>({blueprintId:p.blueprintId,
+            providerId:audits[String(p.blueprintId)]!.usProviderId,
+            title:p.title}))
+        });
+        if(!res.readOnly||!Array.isArray(res.results)||
+          res.results.length!==batch.length||
+          res.results.some((r:PriceResult)=>!batch.some(p=>
+            p.blueprintId===r.blueprintId)))
+          throw Error("A supplier cost verification response was incomplete.");
+        for(const record of res.results as PriceResult[])
+          examined[String(record.blueprintId)]=record;
+        setPriceReviews({...examined});
+        try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(examined));}
+        catch{/* Results remain visible for this session. */}
+        if(i+2<todo.length&&!cancel.current)await pause(15000);
+      }
+      if(!cancel.current){
+        const matched=items.filter(p=>
+          examined[String(p.blueprintId)]?.status==="PRICE_PROPOSAL_READY").length;
+        setMessage("Exact-cost review finished. "+matched+
+          " styles have preliminary shipping-included price proposals; "+
+          (288-matched)+" require more cost or supplier verification. "+
+          "No price or customer listing was activated.");
+      }
+    }catch(e){
+      setMessage("Exact-cost review stopped: "+
+        (e instanceof Error?e.message:"Supplier API unavailable")+
+        ". Previous results are saved. Choose Resume Price Review to continue.");
+    }finally{setRunning(false);}
+  }
   async function copyHeld(){
     const heldItems=items.filter(p=>!!audits[String(p.blueprintId)]&&
       audits[String(p.blueprintId)].status!=="US_PROVIDER_IDENTIFIED");
@@ -269,6 +339,10 @@ export default function BulkExpansion288(){
     audits[String(x.blueprintId)]?.status==="US_PROVIDER_IDENTIFIED");
   const held=reviewed.filter(x=>
     audits[String(x.blueprintId)]?.status!=="US_PROVIDER_IDENTIFIED");
+  const priceReviewed=items.filter(p=>!!priceReviews[String(p.blueprintId)]).length;
+  const priceProposed=items.filter(p=>
+    priceReviews[String(p.blueprintId)]?.status==="PRICE_PROPOSAL_READY").length;
+  const priceHeld=priceReviewed-priceProposed;
   const byCategory=Object.entries(items.reduce((acc,product)=>{
     acc[product.category]=(acc[product.category]??0)+1;return acc;
   },{} as Record<string,number>)).sort((a,b)=>b[1]-a[1]);
@@ -329,6 +403,14 @@ export default function BulkExpansion288(){
             onClick={()=>void replaceHeld()}>
             Find New U.S. Products to Replace {held.length} Held Styles
           </button>}
+        {items.length===288&&usApproved.length===288&&
+          <button type="button" disabled={running} style={{
+            ...btn,background:"#DCE8F2",opacity:running?.6:1}}
+            onClick={()=>void reviewCosts()}>
+            {priceReviewed===288?"Exact Cost Review Complete":
+              priceReviewed>0?"Resume Exact Cost & Shipping Review":
+              "Review Actual Costs & U.S. Shipping for 288 Products"}
+          </button>}
         {held.length>0&&
           <button type="button" disabled={running} style={{
             ...btn,background:"#F6EFF3",opacity:running?.6:1}}
@@ -342,6 +424,35 @@ export default function BulkExpansion288(){
         {message}
       </p>}
     </section>
+    {items.length===288&&<section style={{background:"#F9FCFE",
+      border:"1px solid #CADDE8",borderRadius:12,padding:16,marginTop:16}}>
+      <h2 style={{margin:"0 0 8px",fontSize:20,color:"#36536C"}}>
+        Exact Printify Costs & Shipping</h2>
+      <p style={{margin:"0 0 10px"}}>
+        <strong>Reviewed: {priceReviewed}/288</strong> ·
+        Preliminary price proposals: <strong>{priceProposed}</strong> ·
+        Needs further cost review: <strong>{priceHeld}</strong>
+      </p>
+      <p style={{fontSize:13,color:"#625865",margin:"0 0 8px"}}>
+        Price calculations require a real matching Printify shop manufacturing cost,
+        valid print area, published basic U.S. shipping and at least $8 modeled
+        contribution after card fees and the $1 seasonal allowance.
+        These checks never create supplier products, payments or listings.
+      </p>
+      {priceReviewed>0&&<div style={{maxHeight:360,overflowY:"auto"}}>
+        {items.filter(p=>priceReviews[String(p.blueprintId)]).map(p=>{
+          const record=priceReviews[String(p.blueprintId)];
+          const sample=record.samples?.[0];
+          return <div key={p.blueprintId} style={{borderTop:"1px solid #DEE8EA",
+            padding:"8px 0",fontSize:13}}>
+            <strong>{p.title}</strong> · {record.status}
+            {sample&&<span> · Proposed from {"$"}{(sample.proposedRetailCents/100).toFixed(2)}
+              · {record.pricedVariants} exact-cost SKU(s)</span>}
+            <div style={{color:"#685C65"}}>{record.reason}</div>
+          </div>;
+        })}
+      </div>}
+    </section>}
     {byCategory.length>0&&<section style={{background:"white",padding:16,
       border:"1px solid #E5DADD",borderRadius:12}}>
       <h2 style={{margin:"0 0 10px",fontSize:20,color:"#652C46"}}>
