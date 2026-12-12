@@ -1,8 +1,8 @@
 "use client";
 import {useEffect,useState} from "react";
 
-// Cache one supplier gallery per product, including across catalog tiles and
-// product-detail dialogs. The API returns images in Printify's original order.
+// Fetch one supplier gallery only when the product has no usable built-in
+// supplier photos. Existing NOVÉA photos render without live supplier calls.
 const promises=new Map<string,Promise<string[]>>();
 const MAX_PARALLEL=3;
 let inFlight=0;
@@ -46,15 +46,24 @@ function loadGallery(title:string):Promise<string[]>{
 export function usePrintifyGallery(title:string,fallback:readonly string[]){
   const [resolved,setResolved]=useState<{title:string;images:string[]}|null>(null);
   useEffect(()=>{
+    // The public catalog already includes the genuine supplier photos
+    // approved for NOVÉA. Use them without making a Printify API request
+    // for every visible card. Only find an additional supplier photo when
+    // a listing has no usable fallback images at all.
+    if(fallback.some(src=>typeof src==="string"&&
+      src.startsWith("https://images.printify.com/"))){
+      setResolved({title,images:[]});
+      return;
+    }
     let mounted=true;
     void loadGallery(title).then(images=>{
       if(mounted)setResolved({title,images});
     });
     return()=>{mounted=false;};
-  },[title]);
+  },[title,fallback.length]);
   // Do not mix photographs between products while the selection changes.
-  // The server's original array order takes priority; fallback is used only
-  // when Printify has no current catalog gallery for that specific product.
+  // Already configured NOVÉA photos are used first. Only an empty photo
+  // collection triggers the supplier lookup.
   const official=resolved?.title===title?resolved.images:[];
   return official.length?official:
     Array.from(new Set(fallback.filter(Boolean)));

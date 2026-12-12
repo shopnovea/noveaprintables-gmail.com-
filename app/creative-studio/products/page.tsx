@@ -1940,46 +1940,29 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   const [photoIndex,setPhotoIndex]=useState<number|null>(null);
   const images=usePrintifyGallery(p.title,p.images);
   const [price,setPrice]=useState<number|null>(null);
-  const [available,setAvailable]=useState(false);
   const [checking,setChecking]=useState(true);
   const selectedBabyInStock=!babyStyle||babyOptions.length===0||
     approvedBabyOptions.some(v=>v.variantId===selected&&v.inStock);
   const selectedBabyOutOfStock=!!babyStyle&&babyOptions.length>0&&
     !approvedBabyOptions.some(v=>v.variantId===selected&&v.inStock);
-  const liveOrderable=Boolean(approvedChoice&&selected>0&&available&&selectedBabyInStock);
+  const fixedPriceReady=Boolean(approvedChoice&&selected>0&&price!==null&&selectedBabyInStock);
   // Never imply an exact variant-photo match for an extra unpriced SKU.
   const realSupplierMatch=approvedChoice
     ?photoForSelectedProduct(p.title,selectedOption,images,supplierOptions)
     :{url:images[0]??null,kind:"general" as const};
   const photo=photoIndex!==null&&images[photoIndex]?images[photoIndex]:
     realSupplierMatch.url||images[0];
+  // Product browse reads NOVÉA's approved, shipping-included retail once.
+  // The exact supplier/print/cost/stock check stays at purchase checkout,
+  // not on every catalog card or color change.
   useEffect(()=>{
     let active=true;
-    setAvailable(false);setPrice(null);setChecking(true);
-    if(!selected){setChecking(false);return()=>{active=false};}
-    const cachedPrice=verifiedCatalogPrices.get(selected);
-    if(cachedPrice){
-      setPrice(cachedPrice);setAvailable(true);setChecking(false);
-      return()=>{active=false};
-    }
-    checkLiveProductAvailability(selected)
-      .then(async v=>{
-        if(!active)return;
-        if(v?.available===true&&v.variantId===selected&&
-           v.includedBasicUSShipping===true&&
-           Number.isSafeInteger(v.itemPriceCents)&&v.itemPriceCents>0){
-          verifiedCatalogPrices.set(selected,v.itemPriceCents);
-          setPrice(v.itemPriceCents);setAvailable(true);
-        }else{
-          const approved=await approvedRetailPriceForVariant(selected);
-          if(active&&approved!==null)setPrice(approved);
-        }
-        // Unavailable variants remain visible with an approved price,
-        // but cannot enter checkout until a fresh supplier check passes.
-      }).catch(async()=>{
-        const approved=await approvedRetailPriceForVariant(selected);
-        if(active&&approved!==null)setPrice(approved);
-      }).finally(()=>{if(active)setChecking(false)});
+    setPrice(null);setChecking(Boolean(selected));
+    if(!selected)return()=>{active=false};
+    void approvedRetailPriceForVariant(selected).then(fixed=>{
+      if(active)setPrice(fixed);
+    }).catch(()=>{/* No inferred or item-only price. */})
+      .finally(()=>{if(active)setChecking(false);});
     return()=>{active=false};
   },[selected]);
   return <article className="novea-specialty-card novea-equal-card">
@@ -2105,14 +2088,14 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
           checking?"Checking approved price…":"Price not currently available"}
       </p>
       {price!==null&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
-      {price!==null&&!liveOrderable&&<p className="novea-specialty-status">Availability is checked again before payment.</p>}
-      {liveOrderable
+      {price!==null&&!fixedPriceReady&&<p className="novea-specialty-status">Availability is checked again before payment.</p>}
+      {fixedPriceReady
         ?<p className="novea-specialty-status novea-free-shipping-text">FREE U.S. SHIPPING</p>
         :<p className="novea-specialty-status">
           {selectedBabyOutOfStock?"Out of stock":
             !approvedChoice
               ?"Ordering unavailable until this size/finish has a verified price."
-              :"Verifying this option with the U.S. supplier…"}
+              :"This option has no approved shipping-included price."}
         </p>}
       {(!approvedChoice||selectedBabyOutOfStock||!!babyStyle&&!selectedBabyInStock)
         ?<p style={{fontSize:12,color:"#604f55",margin:"4px 0"}}>
@@ -2145,37 +2128,12 @@ function SpecialtyProductCard({product:p}:{product:Product}){
   const [selected,setSelected]=useState(()=>
     choices.find(v=>v.variantId===verifiedPreferredVariant.get(p.title))?.variantId
       ??choices[0]?.variantId??0);
-  const [available,setAvailable]=useState(false);
-  const [loading,setLoading]=useState(true);
   const variant=choices.find(x=>x.variantId===selected);
   const info=shopperInfo(p.title);
   useEffect(()=>{setGalleryIndex(null);setPhotoFailed(false)},[selected]);
-  useEffect(()=>{
-    let active=true;
-    setAvailable(false);setLoading(true);
-    const cachedPrice=verifiedCatalogPrices.get(selected);
-    if(cachedPrice){
-      setAvailable(true);setLoading(false);
-      return()=>{active=false};
-    }
-    checkLiveProductAvailability(selected)
-      .then(data=>{
-        if(!active)return;
-        const valid=data?.available===true&&data.variantId===selected&&
-          data.includedBasicUSShipping===true&&
-          Number.isSafeInteger(data.itemPriceCents)&&data.itemPriceCents>0;
-        setAvailable(valid);
-        if(valid)verifiedCatalogPrices.set(selected,data.itemPriceCents);
-        // Do not hide a supplier shape or finish when price verification
-        // fails. The selected SKU stays visible, but checkout stays off.
-      })
-      .catch(()=>{
-        if(!active)return;
-        setAvailable(false);
-      })
-      .finally(()=>{if(active)setLoading(false)});
-    return()=>{active=false};
-  },[selected,p.title]);
+  // Genuine owner-approved fixed retail is available immediately from the
+  // existing static SKU list. No supplier API call to view a product.
+  // Checkout independently confirms exact supplier cost and availability.
   return <article className="novea-specialty-card novea-equal-card">
     <div className="novea-specialty-image">
       {photoFailed
@@ -2279,11 +2237,11 @@ function SpecialtyProductCard({product:p}:{product:Product}){
           ?priceLabel(verifiedCatalogPrices.get(selected)??variant.retailCents):"Price not approved"}
       </p>
       {variant&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
-      {!available&&variant&&<p className="novea-specialty-status">Availability is checked again before payment.</p>}
-      {available?<p className="novea-specialty-status novea-free-shipping-text">
+      {variant&&<p className="novea-specialty-status novea-free-shipping-text">
         FREE U.S. SHIPPING
-      </p>:<p className="novea-specialty-status">
-        Confirming the selected option with the U.S. supplier…
+      </p>}
+      {variant&&<p className="novea-specialty-status">
+        Supplier availability is confirmed at checkout.
       </p>}
       <Link className="novea-specialty-contact"
         href={"/creative-studio/products/editor?variant="+selected}>
