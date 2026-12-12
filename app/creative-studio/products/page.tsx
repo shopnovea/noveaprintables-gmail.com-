@@ -1500,7 +1500,9 @@ function compactSpecialtyOptions<T extends {option:string;variantId:number}>(
 }
 function isPricedClothingOption(p:Product,value:string):boolean {
   if(p.category!=="T-Shirts")return true;
-  const index=p.options.indexOf(value);
+  // SKU IDs use the original supplier order, not the sorted display list.
+  const original=products.find(item=>item.title===p.title);
+  const index=(original??p).options.indexOf(value);
   const id=index>=0?variantIds[p.title]?.[index]:undefined;
   return !!id&&displayPrices[id]!==undefined;
 }
@@ -1538,6 +1540,16 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  const [option,setOption]=useState(()=>
    preferredOption&&displayOptions.includes(preferredOption)
      ?preferredOption:displayOptions[0]??initialProductOption(p));
+ const [shopperChangedOption,setShopperChangedOption]=useState(false);
+ // A verified supplier option may arrive after the card mounts. Select that
+ // exact variant only until the customer makes their own size/color choice.
+ useEffect(()=>{
+   if(shopperChangedOption||!preferredId)return;
+   const index=variantIds[p.title]?.indexOf(String(preferredId))??-1;
+   const verifiedOption=index>=0?p.options[index]:undefined;
+   if(verifiedOption&&displayOptions.includes(verifiedOption)&&
+      verifiedOption!==option)setOption(verifiedOption);
+ },[preferredId,shopperChangedOption,p.title,option,p.options,displayOptions]);
  // Only reset the browsed photo when the customer changes the actual variant.
  const [browsedPhoto,setBrowsedPhoto]=useState<{option:string;index:number}|null>(null);
  const selectedApprovedOption=p.options.includes(option)&&
@@ -1585,8 +1597,13 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  const [confirmedPrice,setConfirmedPrice]=useState<{id:number;price:number;checkoutVerified:boolean}|null>(null);
  // Show ONLY an exact variant's complete U.S. shipping-included amount.
  // Never flash an item-only price before a supplier quote is received.
+ // A page-level live supplier confirmation must update the exact same SKU
+ // in its product tile, even if this card's separate shipping quote failed.
+ const verifiedPrice=selectedVariantId?
+   verifiedCatalogPrices.get(Number(selectedVariantId)):undefined;
  const displayedPrice=live?1499:
-   confirmedPrice?.id===Number(selectedVariantId)?confirmedPrice.price:null;
+   verifiedPrice??(confirmedPrice?.id===Number(selectedVariantId)?
+     confirmedPrice.price:null);
  useEffect(()=>{
    let active=true;
    let checkoutVerified=false;
@@ -1723,7 +1740,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
    <div className="novea-card-options">
      {p.category==="Ornaments"
        ?<select aria-label={"Select "+p.title+" shape or quantity"}
-           value={option} onChange={e=>{setOption(e.target.value);setBrowsedPhoto(null);}}
+           value={option} onChange={e=>{setShopperChangedOption(true);setOption(e.target.value);setBrowsedPhoto(null);}}
            style={{display:"block",width:"100%",boxSizing:"border-box",borderRadius:8,
              border:"1px solid #b894a6",background:"#fff",color:"#393339",
              padding:"10px 12px",fontSize:14,minHeight:42}}>
@@ -1731,7 +1748,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
              .map(o=><option key={o} value={o}>{o}</option>)}
          </select>
        :<VariantSelectors product={{...p,options:displayOptions}}
-          option={option} onChange={v=>{setOption(v);setBrowsedPhoto(null);}} />}
+          option={option} onChange={v=>{setShopperChangedOption(true);setOption(v);setBrowsedPhoto(null);}} />}
    </div>
  </>}
  {toteSizePicker && <div className="novea-tote-size-picker" style={{background:"#f9f3ed",border:"1px solid #e4d5ca",borderRadius:12,padding:"12px 14px",marginTop:8}}>{toteSizePicker}</div>}
@@ -1747,7 +1764,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  {displayedPrice!==null&&<p className="novea-free-shipping-text" style={{fontSize:13,margin:"5px 0 0",fontWeight:700,lineHeight:1.45}}>
    FREE U.S. SHIPPING
  </p>}
-  {!live&&displayedPrice!==null&&!canOrder&&<p style={{fontSize:12,margin:"3px 0 0",color:"#604F55"}}>
+  {!live&&displayedPrice!==null&&!canOrder&&!verifiedPrice&&<p style={{fontSize:12,margin:"3px 0 0",color:"#604F55"}}>
    Price and availability are verified again before payment.
  </p>}
  {largeApparelSize&&!canOrder&&!priceLoading&&<p role="status" style={{
