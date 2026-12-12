@@ -64,7 +64,6 @@ export default function BulkExpansion288(){
   const [deepCheckedIds,setDeepCheckedIds]=useState<number[]>([]);
   const [reserveCheckedIds,setReserveCheckedIds]=useState<number[]>([]);
   const [priceReviews,setPriceReviews]=useState<Record<string,PriceResult>>({});
-  const [hydrated,setHydrated]=useState(false);
   const [priceSyncMessage,setPriceSyncMessage]=useState("");
   const cancel=useRef(false);
   useEffect(()=>{
@@ -85,22 +84,14 @@ export default function BulkExpansion288(){
           if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed)){
             const reviewed=repriceSavedResultsForFive(parsed);
             setPriceReviews(reviewed);
-            try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(reviewed));}
+            try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(reviewed));
+          window.dispatchEvent(new Event("novea-owner-prices-updated"));}
             catch{/* Saved browser state remains available in memory. */}
           }
         }
       }
     }catch{/* No prior private audit progress to recover. */}
-    finally{setHydrated(true);}
   },[]);
-  useEffect(()=>{
-    if(!hydrated||items.length!==288||
-      !Object.values(priceReviews).some(q=>q.status==="PRICE_PROPOSAL_READY"))return;
-    const handle=window.setTimeout(()=>{
-      void savePricingSnapshot(items,audits,priceReviews,true);
-    },1400);
-    return()=>window.clearTimeout(handle);
-  },[hydrated,items,audits,priceReviews]);
   function save(items:Product[],audits:Record<string,Audit>,
     deeper:number[]=deepCheckedIds,reserves:number[]=reserveCheckedIds){
     setItems(items);setAudits(audits);setDeepCheckedIds(deeper);
@@ -365,7 +356,8 @@ export default function BulkExpansion288(){
       let examined={...priceReviews};
       const savePriceReports=()=>{
         setPriceReviews({...examined});
-        try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(examined));}
+        try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(examined));
+          window.dispatchEvent(new Event("novea-owner-prices-updated"));}
         catch{/* Reports remain available for this browser session. */}
       };
       const needsCoverage=eligible.filter(p=>
@@ -497,7 +489,8 @@ export default function BulkExpansion288(){
               };
             }
             setPriceReviews({...priced});
-            try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(priced));}
+            try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(priced));
+          window.dispatchEvent(new Event("novea-owner-prices-updated"));}
             catch{/* Keep in session. */}
           }
           throw err;
@@ -513,7 +506,8 @@ export default function BulkExpansion288(){
           done++;
         }
         setPriceReviews({...priced});
-        try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(priced));}
+        try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(priced));
+          window.dispatchEvent(new Event("novea-owner-prices-updated"));}
         catch{/* Still available in this browser session. */}
         // Two distinct blueprints, one inventory scan, saved together.
         // Moderate pacing keeps catalog reads below Printify limits.
