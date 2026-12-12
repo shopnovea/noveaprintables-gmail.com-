@@ -1579,68 +1579,62 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
    confirmedPrice?.id===Number(selectedVariantId)?confirmedPrice.price:null;
  useEffect(()=>{
    let active=true;
+   let checkoutVerified=false;
    setCanOrder(false);
    setConfirmedPrice(null);
    setPriceLoading(!live&&!!selectedVariantId);
    if(live||!selectedVariantId)return ()=>{active=false;};
-   const previousPrice=verifiedCatalogPrices.get(Number(selectedVariantId));
+   const id=Number(selectedVariantId);
+   const previousPrice=verifiedCatalogPrices.get(id);
    if(previousPrice){
      setCanOrder(true);
-     setConfirmedPrice({id:Number(selectedVariantId),price:previousPrice,checkoutVerified:true});
+     setConfirmedPrice({id,price:previousPrice,checkoutVerified:true});
      setPriceLoading(false);
-     return()=>{active=false};
+     return()=>{active=false;};
    }
-   async function verifyDisplayedPrice(){
-     const id=Number(selectedVariantId);
-     try {
-       // A live checkout-qualified supplier quote takes priority.
-       const availability=await checkLiveProductAvailability(id);
-       if(!active)return;
-       if(availability?.available===true&&availability.variantId===id&&
-          availability.includedBasicUSShipping===true&&
-          Number.isSafeInteger(availability.itemPriceCents)&&availability.itemPriceCents>0){
-         setCanOrder(true);
-         verifiedCatalogPrices.set(id,availability.itemPriceCents);
-         setConfirmedPrice({id,price:availability.itemPriceCents,checkoutVerified:true});
-         return;
-       }
-       // Larger sizes without an approved final price remain designable,
-       // but their base garment price must never be misrepresented as final.
-       if(largeApparelSize)return;
-       // This lookup contains ONLY owner-approved delivered prices.
+
+   // Display an approved shipping-inclusive quote independently of the slower
+   // exact-SKU live checkout verification. A quote never permits checkout.
+   async function loadDeliveredPrice(){
+     try{
        const approvedTotal=await approvedRetailPriceForVariant(id);
-       if(!active)return;
-       // Some older styles require a fresh U.S. shipping quote to calculate
-       // the complete price. Do not display a partial amount in the meantime.
-       let quotedTotal:number|null=null;
-       try{
-         const quoteResponse=await fetch(
-           "/api/keepsake-shipping-preview?variantId="+encodeURIComponent(String(id))+
-           "&productName="+encodeURIComponent(p.title),{cache:"no-store"}
-         );
-         const quote=quoteResponse.ok?await quoteResponse.json():null;
-         if(quote?.estimateOnly===true&&quote.variantId===id&&
-            quote.productName===p.title&&quote.includedBasicUSShipping===true&&
-            quote.estimatedShippingCents===0&&
-            quote.estimatedTotalCents===quote.itemPriceCents&&
-            Number.isSafeInteger(quote.itemPriceCents)&&quote.itemPriceCents>0)
-           quotedTotal=quote.itemPriceCents;
-       }catch{/* The saved delivered total may still be available. */}
-       if(!active)return;
-       const finalTotal=quotedTotal??approvedTotal;
-       if(finalTotal!==null)
-         setConfirmedPrice({id,price:finalTotal,checkoutVerified:false});
+       if(active&&!checkoutVerified&&approvedTotal!==null)
+         setConfirmedPrice({id,price:approvedTotal,checkoutVerified:false});
+       if(largeApparelSize)return; // No invented price for unapproved sizes.
+       const response=await fetch(
+         "/api/keepsake-shipping-preview?variantId="+encodeURIComponent(String(id))+
+         "&productName="+encodeURIComponent(p.title),{cache:"no-store"});
+       const quote=response.ok?await response.json():null;
+       if(!active||checkoutVerified)return;
+       if(quote?.estimateOnly===true&&quote.variantId===id&&
+         quote.productName===p.title&&quote.includedBasicUSShipping===true&&
+         quote.estimatedShippingCents===0&&
+         quote.estimatedTotalCents===quote.itemPriceCents&&
+         Number.isSafeInteger(quote.itemPriceCents)&&quote.itemPriceCents>0)
+         setConfirmedPrice({id,price:quote.itemPriceCents,checkoutVerified:false});
      }catch{
-       // The fallback is an approved U.S. shipping-included total ONLY.
-       const savedTotal=await approvedRetailPriceForVariant(id);
-       if(active&&savedTotal!==null)
-         setConfirmedPrice({id,price:savedTotal,checkoutVerified:false});
-     }finally{
-       if(active)setPriceLoading(false);
-     }
+       // Do not substitute an unverified product-only price.
+     }finally{if(active)setPriceLoading(false);}
    }
-   void verifyDisplayedPrice();
-   return ()=>{active=false;};
+   async function verifyLiveCheckout(){
+     try{
+       const availability=await checkLiveProductAvailability(id);
+       if(!active||availability?.available!==true||
+         availability.variantId!==id||
+         availability.includedBasicUSShipping!==true||
+         !Number.isSafeInteger(availability.itemPriceCents)||
+         (availability.itemPriceCents??0)<=0)return;
+       checkoutVerified=true;
+       setCanOrder(true);
+       verifiedCatalogPrices.set(id,availability.itemPriceCents!);
+       setConfirmedPrice({id,price:availability.itemPriceCents!,checkoutVerified:true});
+     }catch{
+       // Keep checkout unavailable when supplier validation fails.
+     }finally{if(active)setPriceLoading(false);}
+   }
+   void loadDeliveredPrice();
+   void verifyLiveCheckout();
+   return()=>{active=false;};
  },[live,selectedVariantId,p.title,option,largeApparelSize,isPuzzle]);
  return <article className="novea-equal-card" style={{background:"white",border:"1px solid #ded8d1",borderRadius:16,padding:16,minWidth:0,display:"flex",flexDirection:"column",gap:9,fontSize:15}}>
  <div style={{
