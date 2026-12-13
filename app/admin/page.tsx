@@ -2567,6 +2567,7 @@ export default function AdminPage() {
         <a href="/">Home</a>
 
         <h1>NOVÉA Management</h1>
+        <SupplierRecoveryControl />
         <p>Private owner dashboard</p>
         <section style={{...panelStyle,background:"#EAF2F7",
           border:"2px solid #BFD3E3"}}>
@@ -3954,4 +3955,29 @@ export default function AdminPage() {
       </div>
     </main>
   );
+}
+
+function SupplierRecoveryControl(){
+  const [busy,setBusy]=useState(false);
+  const [report,setReport]=useState("");
+  async function run(){
+    setBusy(true);
+    try{
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session)throw Error("Sign in to your owner account.");
+      for(let i=0;i<30;i++){
+        const response=await fetch("/api/cron/recover-owner-prices?limit=12&retryUnqualified=yes&layoutRecheck=shared-multi-v2",{
+          method:"POST",headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});
+        const result=await response.json();
+        if(!response.ok)throw Error(result.detail||result.error||"Recovery failed.");
+        setReport(JSON.stringify(result,null,2));
+        if(result.complete||!result.processed||result.readErrors>0)break;
+      }
+    }catch(e){setReport(e instanceof Error?e.message:"Recovery failed.");}
+    finally{setBusy(false);}
+  }
+  return <section style={panelStyle}><h2>Product registration recovery</h2>
+    <button style={buttonStyle} disabled={busy} onClick={run}>{busy?"Registering products…":"Register eligible products"}</button>
+    {report&&<pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{report}</pre>}
+    </section>;
 }
