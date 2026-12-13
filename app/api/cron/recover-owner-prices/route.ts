@@ -394,7 +394,14 @@ export async function GET(request:Request){
       saved.items.push(item);
       saved.priceReviews[String(item.blueprintId)]=review;
     }
-    const released=await register(admin,ready);
+    // Reconcile previously recovered exact-price records as well as new batches.
+    const registrationRows=saved.items.flatMap(item=>{
+      const review=saved.priceReviews[String(item.blueprintId)];
+      return review?.status==="PRICE_PROPOSAL_READY"&&review.title===item.title&&
+        review.blueprintId===item.blueprintId&&Array.isArray(review.samples)&&review.samples.length
+        ?[{item,review}]:[];
+    });
+    const released=await register(admin,registrationRows);
     saved.cursor=retryMode?Math.max(saved.cursor,idx.records.length):
       params.has("seek")?Math.max(saved.cursor,cursor+subset.length):cursor+subset.length;
     saved.retryIds=[...retry];
