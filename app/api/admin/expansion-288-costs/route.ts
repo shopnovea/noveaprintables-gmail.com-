@@ -94,7 +94,7 @@ function costCoverage(item:Candidate,products:ShopProduct[]){
     {...info,status:"HOLD_EXACT_SHOP_COST",
       reason:"No active matching Printify shop variant has an exact manufacturing cost. This is a cost-record gap, not evidence the U.S. supplier or shipping is unavailable."};
 }
-async function inspect(item:Candidate,products:ShopProduct[]){
+async function inspect(item:Candidate,products:ShopProduct[],international=false){
   const coverage=costCoverage(item,products);
   if(coverage.status==="HOLD_EXACT_SHOP_COST")return coverage;
   const root="/catalog/blueprints/"+item.blueprintId+"/print_providers/"+item.providerId;
@@ -107,10 +107,10 @@ async function inspect(item:Candidate,products:ShopProduct[]){
   ]);
   const location=provider.location?.country??provider.country??null;
   const related=Array.isArray(associated)?associated:associated.data??[];
-  if(provider.id!==item.providerId||location!=="US"||
+  if(provider.id!==item.providerId||(!international&&location!=="US")||
     !related.some(p=>p.id===item.providerId))
     return {blueprintId:item.blueprintId,title:item.title,providerId:item.providerId,
-      status:"HOLD_US_PROVIDER",reason:"Current blueprint/provider U.S. location was not verified.",
+      status:"HOLD_US_PROVIDER",reason:"Current blueprint/provider identity or required location was not verified.",
       pricedVariants:0,quotableVariants:0,samples:[]};
   const variants=parseVariants(rawVariants).filter(v=>
     valid(v.id)&&v.id>0&&v.is_available!==false&&
@@ -187,7 +187,7 @@ async function inspect(item:Candidate,products:ShopProduct[]){
 export async function POST(request:Request){
   if(!(await owner(request)))return quote({error:"NOVÉA owner sign-in required."},403);
   const body=await request.json().catch(()=>null) as
-    {items?:unknown;mode?:unknown}|null;
+    {items?:unknown;mode?:unknown;international?:unknown}|null;
   const input=body?.items;
   const coverageOnly=body?.mode==="coverage";
   const maxItems=coverageOnly?288:2;
@@ -210,7 +210,7 @@ export async function POST(request:Request){
     }
     const results=[];
     for(const entry of input as Candidate[]){
-      try{results.push(await inspect(entry,inventory));}
+      try{results.push(await inspect(entry,inventory,body?.international===true));}
       catch(error){results.push({blueprintId:entry.blueprintId,title:entry.title,
         providerId:entry.providerId,status:"HOLD_SUPPLIER_READ",
         reason:error instanceof Error?error.message:"Read-only cost verification failed.",
