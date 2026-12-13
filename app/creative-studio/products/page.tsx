@@ -2732,23 +2732,22 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const gallery=[...new Set([...product.images,...(details?.images??[])])];
  const chosen=options.find(v=>v.variantId===selected);
  const cents=chosen?.priceCents??quote?.cents;
- return <article className="novea-browse-card" style={{padding:16,boxSizing:"border-box",borderColor:"#ded5cb"}}>
-   <button className="novea-browse-photo" style={{height:190,borderRadius:10}} type="button" onClick={()=>setOpen(true)}>
+ return <article className="novea-specialty-card novea-browse-card">
+   <button className="novea-specialty-image novea-browse-photo" type="button" onClick={()=>setOpen(true)}>
      {gallery[photo]&&<img src={gallery[photo]} loading="lazy" alt={customerProductName(product.title)}/>}
    </button>
    {gallery.length>1&&<div className="novea-browse-detail-thumbs">{gallery.map((url,k)=><button key={url} type="button" onClick={()=>setPhoto(k)} aria-pressed={photo===k}><img src={url} alt="" loading="lazy"/></button>)}</div>}
-   <h3 style={{fontFamily:"Georgia,serif",fontSize:19,color:"#652c46",margin:"12px 0"}}>{customerProductName(product.title)}</h3>
-   <div style={{flex:1}}/>
-   <p style={{fontSize:12}}>Real supplier photo; example may depict another option.</p>
-   <details open={open} onToggle={e=>setOpen(e.currentTarget.open)} style={{border:"1px solid #e1d3ca",borderRadius:8,padding:10,background:"#faf7f3"}}>
-     <summary style={{cursor:"pointer",fontWeight:700,color:"#652c46"}}>Product details</summary>
-     {loading?<p>Loading product details…</p>:<><p style={{fontSize:13}}>{details?.description??product.description}</p>{details?.features?.map((f,k)=><p key={k} style={{fontSize:13}}><strong>{f.title}</strong> {f.details}</p>)}</>}
+   <h3 className="novea-card-title">{customerProductName(product.title)}</h3>
+   
+   <details open={open} onToggle={e=>setOpen(e.currentTarget.open)} className="novea-product-details">
+     <summary>Product details</summary>
+     {loading?<p>Loading product details…</p>:<div style={{padding:12}}><p style={{fontSize:13}}>{details?.description??product.description}</p>{details?.features?.map((f,k)=><p key={k} style={{fontSize:13}}><strong>{f.title}</strong> {f.details}</p>)}</div>}
    </details>
    {options.length>0&&<select aria-label="Choose product option" value={selected??""} onChange={e=>setSelected(Number(e.target.value))} style={{marginTop:10,padding:8,width:"100%"}}>{options.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}</select>}
-   <p style={{fontWeight:700,fontSize:17,color:"#652c46",margin:"18px 0 8px"}}>{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
+   <div className="novea-card-purchase"><p className="novea-specialty-price">{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
    {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><p style={{fontSize:12,color:"#247A43",margin:"4px 0 8px"}}>FREE U.S. SHIPPING</p></>}
    {chosen?<Link className="novea-purchase-link" href={"/creative-studio/products/editor?variant="+chosen.variantId}>Customize for Free</Link>:<button type="button" className="novea-purchase-link" style={{border:0,fontFamily:"Georgia,serif",fontWeight:700,cursor:"pointer"}} onClick={onView}>Customize for Free</button>}
- </article>;
+ </div></article>;
 }
 /** Customer product listings must never depend on a Printify response
  * just to appear. Product components and checkout retain separate
@@ -3339,7 +3338,7 @@ export default function KeepsakeProducts() {
       .novea-card-purchase{margin-top:auto;display:flex;flex-direction:column;gap:7px;padding-top:10px;flex-shrink:0}
       .novea-card-action{padding-top:0}
       .novea-card-action a{font-size:14px;font-weight:700}
-      .novea-purchase-link{display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;background:#652C46;color:#fff!important;border-radius:8px;padding:12px 10px;min-height:44px;line-height:1.35}
+      .novea-purchase-link{font-family:inherit;font-weight:700;font-size:14px;display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;background:#652C46;color:#fff!important;border-radius:8px;padding:12px 10px;min-height:44px;line-height:1.35}
       .novea-purchase-link:hover{background:#864663;color:#fff!important}
       .novea-specialty-card select{font-size:14px!important}
       .novea-specialty-card .novea-single-option{font-size:13px;color:#652c46;font-weight:700;margin:3px 0}
