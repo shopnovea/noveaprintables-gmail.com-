@@ -3965,8 +3965,8 @@ function SupplierRecoveryControl(){
     try{
       const {data:{session}}=await supabase.auth.getSession();
       if(!session)throw Error("Sign in to your owner account.");
-      for(let i=0;i<30;i++){
-        const response=await fetch("/api/cron/recover-owner-prices?limit=12&retryUnqualified=yes&layoutRecheck=shared-multi-v2",{
+      for(let i=0;i<1;i++){
+        const response=await fetch("/api/cron/recover-owner-prices?registerSaved=yes",{
           method:"POST",headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});
         const result=await response.json();
         if(!response.ok)throw Error(result.detail||result.error||"Recovery failed.");
@@ -3977,7 +3977,7 @@ function SupplierRecoveryControl(){
     finally{setBusy(false);}
   }
   return <section style={panelStyle}><h2>Product registration recovery</h2>
-    <button style={buttonStyle} disabled={busy} onClick={run}>{busy?"Registering products…":"Register eligible products"}</button>
+    <button style={buttonStyle} disabled={busy} onClick={run}>{busy?"Registering products…":"Register saved products now"}</button>
     {report&&<pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{report}</pre>}
     </section>;
 }
