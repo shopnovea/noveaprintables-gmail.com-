@@ -43,7 +43,8 @@ const structuredData = {
       sameAs: [
         "https://www.facebook.com/profile.php?id=1438609042678116",
         "https://www.instagram.com/noveaodelis/",
-        "https://www.pinterest.com/noveaodelis/"
+        "https://www.pinterest.com/noveaodelis/",
+        "https://www.tiktok.com/@noveaodelis"
       ],
       email: "noveaprintables@gmail.com",
       slogan: "Beautifully Personal. Refreshingly Affordable.",
@@ -119,6 +120,14 @@ export default function RootLayout({
             style={{ color: "#652C46", textDecoration: "underline" }}
           >
             Pinterest
+          </a>
+          <a
+            href="https://www.tiktok.com/@noveaodelis"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ color: "#652C46", textDecoration: "underline" }}
+          >
+            TikTok
           </a>
           <OwnerManagementLink />
         </div>
