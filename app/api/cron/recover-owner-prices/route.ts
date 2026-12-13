@@ -350,7 +350,8 @@ export async function GET(request:Request){
     const retry=new Set<number>(Array.isArray(saved.retryIds)?saved.retryIds:
       idx.records.filter(e=>!saved.priceReviews[String(e.blueprintId)])
         .map(e=>e.blueprintId));
-    const retryUnqualified=params.get("retryUnqualified")==="yes";
+    const retryUnqualified=params.get("retryUnqualified")==="yes"&&
+      params.get("layoutRecheck")==="shared-multi-v2";
     const layoutRecheck=params.get("layoutRecheck")==="shared-multi-v2";
     if(retryUnqualified&&cursor>=idx.records.length&&
        (saved.heldRecheckStarted!==true||
