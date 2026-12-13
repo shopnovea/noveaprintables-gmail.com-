@@ -2738,12 +2738,12 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const cents=chosen?.priceCents??quote?.cents;
  const matched=chosen?photoForSelectedProduct(product.title,chosen.option,gallery):null;
  const exactPhoto=chosen?.variantPhoto||(matched?.kind==="exact"?matched.url:null);
- const shownPhoto=photo===0&&exactPhoto?exactPhoto:gallery[photo];
+ const shownPhoto=photo===0&&chosen?exactPhoto:gallery[photo];
  return <article ref={cardRef} className="novea-specialty-card novea-browse-card">
    <button className="novea-specialty-image novea-browse-photo" type="button" onClick={()=>setOpen(true)}>
-     {shownPhoto&&<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)}/>}
+     {shownPhoto?<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)}/>:<span style={{padding:16,textAlign:"center"}}>{chosen?.option}<br/>Exact supplier photo unavailable</span>}
    </button>
-   {chosen&&!exactPhoto&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Supplier example — selected option may differ.</p>}
+   {chosen&&!exactPhoto&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Gallery photos show other available product examples.</p>}
    {gallery.length>1&&<div className="novea-browse-detail-thumbs">{gallery.map((url,k)=><button key={url} type="button" onClick={()=>setPhoto(k)} aria-pressed={photo===k}><img src={url} alt="" loading="lazy"/></button>)}</div>}
    <h3 className="novea-card-title">{customerProductName(product.title)}</h3>
    
