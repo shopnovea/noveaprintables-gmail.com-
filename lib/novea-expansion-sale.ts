@@ -362,3 +362,13 @@ export async function expansionEditorOptions(blueprintId:number):Promise<Expansi
   });
 }
 
+
+/** Public-feed projection of saved owner-approved variant prices; no supplier secrets. */
+export async function pinterestExpansionRows(){
+ const snap=await snapshot();
+ return (snap?.items??[]).flatMap(item=>{
+  const q=snap?.priceReviews[String(item.blueprintId)];
+  if(!readyReview(q)||q.title!==item.title)return [];
+  return q.samples.filter(s=>Number.isSafeInteger(s.variantId)&&s.variantId>0&&Number.isSafeInteger(s.proposedRetailCents)&&s.proposedRetailCents>0).map(s=>({title:item.title,variantId:s.variantId,option:s.option,blueprintId:item.blueprintId,image:item.image,category:item.category,price:s.proposedRetailCents}));
+ });
+}
