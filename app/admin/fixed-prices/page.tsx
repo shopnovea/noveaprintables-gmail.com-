@@ -172,13 +172,13 @@ export default function FixedPriceReviewPage(){
       for(let n=0;n<todo.length;n++){
         const p=todo[n];
         setFindMessage("Checking "+(n+1)+"/"+todo.length+" — "+p.title);
-        const audit=await call("/api/admin/expansion-288",{ids:[p.blueprintId],deep:true});
+        const audit=await call("/api/admin/expansion-288",{ids:[p.blueprintId],deep:true,international:true});
         const a=audit.reviewed?.[0];
         if(a?.blueprintId!==p.blueprintId)throw Error("Unexpected supplier identity");
-        if(a.status!=="US_PROVIDER_IDENTIFIED"){
+        if(a.status!=="US_PROVIDER_IDENTIFIED"&&a.status!=="PROVIDER_IDENTIFIED"){
           reports[String(p.blueprintId)]={blueprintId:p.blueprintId,status:a.status,reason:a.reason};
         }else{
-          const result=await call("/api/admin/expansion-288-costs",{items:[{blueprintId:p.blueprintId,providerId:a.usProviderId,title:p.title}]});
+          const result=await call("/api/admin/expansion-288-costs",{items:[{blueprintId:p.blueprintId,providerId:a.usProviderId,title:p.title}],international:true});
           const row=result.results?.[0];
           if(row?.blueprintId!==p.blueprintId)throw Error("Unexpected price identity");
           reports[String(p.blueprintId)]=row;
