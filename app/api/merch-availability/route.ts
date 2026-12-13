@@ -24,7 +24,7 @@ import {verifyBabyKidsSupplierSku} from "../../../lib/baby-kids-supplier-verific
 import {longSleeveReplacementSkus,verifyLongSleeveReplacementSupplier} from "../../../lib/long-sleeve-replacement-sale";
 import {youthCompetitorSku,youthCompetitorSkus,verifyYouthCompetitorSupplier} from "../../../lib/youth-competitor-sale";
 import {budgetGarmentSku,budgetGarmentSkus,verifyBudgetGarment} from "../../../lib/budget-garment-sale";
-import {resolveExpansionSku,expansionStyleMinimumBase} from "../../../lib/novea-expansion-sale";
+import {resolveExpansionSku,expansionStyleRegisteredBases} from "../../../lib/novea-expansion-sale";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -108,19 +108,20 @@ export async function GET(request: Request) {
     const { data: listings, error } = await db.from("products")
       .select("title,status,price").eq("seller_id", mouse.seller_id)
       .eq("title", title).limit(2);
-    const basePrice = expansionSku ? await expansionStyleMinimumBase(title) :
-      baby ? baby.retailCents-baby.shippingCents :
-      extra ? additionalMinimumPrice(title) : Math.min(...approved
-      .filter(v => v.title === title)
-      .map(v => v.itemPriceCents));
+    const acceptedBases = expansionSku ? await expansionStyleRegisteredBases(title) :
+      [baby ? baby.retailCents-baby.shippingCents :
+       extra ? additionalMinimumPrice(title) : Math.min(...approved
+       .filter(v => v.title === title)
+       .map(v => v.itemPriceCents))];
     if (error || listings?.length !== 1 || listings[0].status !== "active" ||
         !Number.isFinite(Number(listings[0].price)) ||
-        Math.round(Number(listings[0].price) * 100) !== basePrice) {
+        !acceptedBases.includes(Math.round(Number(listings[0].price) * 100))) {
       if(diagnostic)console.warn("NOVÉA checkout readiness: product registration",{
         variantId,title,code:error?.code??null,
         matchingRecords:listings?.length??null,
         status:listings?.[0]?.status??null,
-        priceMatches:!!listings?.length&&Math.round(Number(listings[0].price)*100)===basePrice,
+        priceMatches:!!listings?.length&&
+          acceptedBases.includes(Math.round(Number(listings[0].price)*100)),
       });
       return unavailable();
     }
