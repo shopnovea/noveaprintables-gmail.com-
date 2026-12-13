@@ -2767,6 +2767,7 @@ function VerifiedCatalogCard({children}:{children:React.ReactNode}){
 }
 export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
+ const [searchQuery,setSearchQuery]=useState("");
  const [sortOrder,setSortOrder]=useState<CatalogSort>("featured");
  const [priceFilter,setPriceFilter]=useState<PriceFilter>("all");
  const [perPage,setPerPage]=useState<PageSize>(12);
@@ -2918,6 +2919,7 @@ export default function KeepsakeProducts() {
  const totalCatalogStyles=catalogDisplayProducts.length;
  const filteredProducts=catalogDisplayProducts
    .filter(p=>category==="All"||storefrontCategory(p)===category)
+   .filter(p=>searchQuery.trim().toLowerCase().split(/\s+/).every(term=>`${customerProductName(p.title)} ${p.title} ${storefrontCategory(p)} ${p.category} ${p.brand??""}`.toLowerCase().includes(term)))
    .filter(p=>{
      if(!needRetailPrices||priceFilter==="all")return true;
      const cents=catalogRetailPrice(p,retailPrices);
@@ -3063,6 +3065,7 @@ export default function KeepsakeProducts() {
        })}
      </select>
    </label>
+   <div style={{marginTop:12,display:"flex",gap:8,alignItems:"end"}}><label style={{flex:1,minWidth:0,display:"grid",gap:6,fontWeight:600}}>Search products<input type="search" value={searchQuery} placeholder="Search by product name or category…" onChange={e=>{setSearchQuery(e.target.value);setPage(1);}} style={{width:"100%",boxSizing:"border-box",padding:"13px 16px",fontSize:16,border:"1px solid #c6a8b5",borderRadius:12,background:"white",color:"#652c46"}}/></label>{searchQuery&&<button type="button" onClick={()=>{setSearchQuery("");setPage(1);}} style={{padding:12,border:"1px solid #c6a8b5",borderRadius:12,background:"white",color:"#652c46"}}>Clear</button>}</div>
    <div aria-label="Shop by budget" style={{display:"flex",flexWrap:"wrap",gap:10,marginTop:12}}>
      {(["under-20","under-40"] as const).map(budget=><button key={budget} type="button" aria-pressed={priceFilter===budget} onClick={()=>{navigate("All",1);changeFilters(sortOrder,priceFilter===budget?"all":budget);}} style={{border:"1px solid #652c46",borderRadius:24,padding:"10px 20px",fontWeight:600,background:priceFilter===budget?"#652c46":"#fff",color:priceFilter===budget?"#fff":"#652c46",cursor:"pointer"}}>{budget==="under-20"?"Under $20":"Under $40"}</button>)}
    </div>
@@ -3119,7 +3122,7 @@ export default function KeepsakeProducts() {
          Sorting NOVÉA fixed retail prices; all products stay visible.
        </p>}
      {priceResultsReady&&filteredProducts.length===0&&<p role="status" className="novea-empty-results">
-       {category!=="All"&&priceFilter==="all"
+       {category!=="All"&&priceFilter==="all"&&!searchQuery.trim()
          ?"No products are listed in this category."
          :"No products match these filters. Try another price range or clear filters."}
      </p>}
