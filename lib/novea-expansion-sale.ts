@@ -126,7 +126,8 @@ async function supplier<T>(path:string):Promise<T>{
 }
 type ShopProduct={id?:string;title?:string;visible?:boolean;
  blueprint_id?:number;print_provider_id?:number;
- variants?:Array<{id:number;cost?:number;is_enabled?:boolean;is_available?:boolean}>};
+ variants?:Array<{id:number;cost?:number;is_enabled?:boolean;is_available?:boolean}>;
+ print_areas?:Array<{variant_ids?:number[];placeholders?:Array<{position?:string}>}>};
 type CatalogVariant={id:number;title?:string;is_available?:boolean;
  placeholders?:Array<{position?:string;width?:number;height?:number;decoration_method?:string}>};
 type Rate={attributes?:{variantId?:number;country?:{code?:string};
@@ -176,16 +177,24 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
   const valid=placeholders.filter(a=>typeof a.position==="string"&&
     /^[a-z_]+$/.test(a.position)&&cents(a.width,100)&&cents(a.height,100));
   if(valid.length<1||valid.length>12)return null;
-  const preferred=sample.printPosition?
-    valid.filter(v=>v.position===sample.printPosition):valid;
-  if(sample.printPosition&&preferred.length!==1)return null;
+  const isGarment=/\b(?:tee|shirt|hoodie|polo|jersey|sweatshirt|tank|bodysuit|onesie|raglan|pullover)\b/i
+    .test(item.title);
+  // Verify the actual print surface on the unpublished supplier template.
+  // Optional back or neck placeholders must not force extra customer artwork.
+  const supported=new Set((record.print_areas??[])
+    .filter(a=>a.variant_ids?.includes(variantId))
+    .flatMap(a=>a.placeholders??[])
+    .map(a=>a.position).filter((p):p is string=>typeof p==="string"));
+  const verifiedFront=isGarment&&supported.has("front")&&
+    valid.some(a=>a.position==="front");
+  const selectedPosition=sample.printPosition??(verifiedFront?"front":null);
+  const preferred=selectedPosition?
+    valid.filter(v=>v.position===selectedPosition):valid;
+  if(selectedPosition&&preferred.length!==1)return null;
   const first=preferred[0];
   if(!first)return null;
   const allSame=valid.every(v=>v.width===first.width&&v.height===first.height);
-  // Keep existing multi-sided items unchanged. Optional back and neck print
-  // areas on verified FRONT-ONLY garments do not require a second image.
-  const frontOnly=/\b(?:tee|shirt|hoodie|polo|jersey|sweatshirt|tank|bodysuit|onesie|raglan|pullover)\b/i
-    .test(item.title)&&sample.printPosition==="front";
+  const frontOnly=verifiedFront&&first.position==="front";
   if(!allSame&&!frontOnly)return null;
   if(sample.printWidth&&sample.printWidth!==first.width)return null;
   if(sample.printHeight&&sample.printHeight!==first.height)return null;
@@ -241,20 +250,36 @@ export async function expansionEditorOptions(blueprintId:number):Promise<Expansi
   await requireUSPrintifyProvider(q.providerId);
   const catalog=await supplier<CatalogVariant[]|{variants?:CatalogVariant[]}>(`/v1/catalog/blueprints/${blueprintId}/print_providers/${q.providerId}/variants.json`);
   const variants=Array.isArray(catalog)?catalog:catalog.variants??[];
+  const isGarment=/\b(?:tee|shirt|hoodie|polo|jersey|sweatshirt|tank|bodysuit|onesie|raglan|pullover)\b/i
+    .test(item.title);
+  // Read the cost-only template only for garments needing front-only art.
+  // No Printify products, supplier orders or customer charges are created.
+  const {shopId}=getPrintifyConfig();
+  const record=isGarment?await supplier<ShopProduct>(
+    `/v1/shops/${shopId}/products/${q.hiddenCostRecordId}.json`):null;
+  if(record&&(record.id!==q.hiddenCostRecordId||record.visible!==false||
+    record.blueprint_id!==blueprintId||record.print_provider_id!==q.providerId))
+    return [];
   return q.samples.flatMap(s=>{
     const v=variants.filter(x=>x.id===s.variantId&&x.is_available!==false);
     if(v.length!==1||!cents(s.proposedRetailCents,1))return [];
     const positions=v[0].placeholders?.filter(x=>x.position&&
       /^[a-z_]+$/.test(x.position)&&cents(x.width,100)&&cents(x.height,100))??[];
-    const preferred=s.printPosition?
-      positions.filter(p=>p.position===s.printPosition):positions;
+    const positionsOnTemplate=new Set((record?.print_areas??[])
+      .filter(a=>a.variant_ids?.includes(s.variantId))
+      .flatMap(a=>a.placeholders??[])
+      .map(a=>a.position).filter((p):p is string=>typeof p==="string"));
+    const verifiedFront=isGarment&&positionsOnTemplate.has("front")&&
+      positions.some(p=>p.position==="front");
+    const selectedPosition=s.printPosition??(verifiedFront?"front":null);
+    const preferred=selectedPosition?
+      positions.filter(p=>p.position===selectedPosition):positions;
     const first=preferred[0];
     if(!first||positions.length>12||
-      (s.printPosition&&preferred.length!==1))return [];
+      (selectedPosition&&preferred.length!==1))return [];
     const allSame=positions.every(p=>
       p.width===first.width&&p.height===first.height);
-    const frontOnly=/\b(?:tee|shirt|hoodie|polo|jersey|sweatshirt|tank|bodysuit|onesie|raglan|pullover)\b/i
-      .test(item.title)&&s.printPosition==="front";
+    const frontOnly=verifiedFront&&first.position==="front";
     if(!allSame&&!frontOnly)return [];
     if(s.printWidth&&s.printWidth!==first.width)return [];
     if(s.printHeight&&s.printHeight!==first.height)return [];
