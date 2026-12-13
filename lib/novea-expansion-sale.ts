@@ -331,17 +331,3 @@ export async function expansionEditorOptions(blueprintId:number):Promise<Expansi
   });
 }
 
-/** Owner-only, cost-free diagnostic consumed by the authorized private cron. */
-export async function diagnoseExpansionSnapshot(blueprints:readonly number[]){
-  const source=await snapshot();
-  return {sourceKind:source?.kind??null,totalStyles:source?.items.length??0,
-    styles:blueprints.map(blueprintId=>{
-      const item=source?.items.find(i=>i.blueprintId===blueprintId);
-      const q=source?.priceReviews[String(blueprintId)];
-      return {blueprintId,hasItem:!!item,titleMatches:item?.title===q?.title,
-        reviewStatus:q?.status??null,readyReview:readyReview(q),
-        variantCount:q?.samples?.length??0,
-        variantIds:q?.samples?.slice(0,5).map(v=>v.variantId)??[],
-        printPositions:q?.samples?.slice(0,3).map(v=>v.printPosition)??[]};
-    })};
-}
