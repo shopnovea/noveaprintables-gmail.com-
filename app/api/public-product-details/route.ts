@@ -2,6 +2,7 @@ import "server-only";
 import {NextResponse} from "next/server";
 import {getPrintifyConfig} from "../../../lib/printify";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
+import {customerFacing} from "../../../lib/customer-facing-text";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -66,10 +67,10 @@ export async function GET(request:Request){
     if(!response.ok)throw Error("Supplier details unavailable.");
     const item=await response.json() as SupplierBlueprint;
     if(item.id!==blueprintId)throw Error("Unexpected supplier details.");
-    const details=safeText(item.description,4800);
+    const details=customerFacing(safeText(item.description,4800));
     const features=Array.isArray(item.features)
       ?(item.features as SupplierFeature[]).slice(0,12).map(x=>({
-        title:safeText(x?.name,120),details:safeText(x?.description,450)
+        title:safeText(x?.name,120),details:customerFacing(safeText(x?.description,450))
       })).filter(x=>x.title)
       :[];
     const care=Array.isArray(item.care_instructions)
