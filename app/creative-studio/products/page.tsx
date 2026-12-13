@@ -2714,7 +2714,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  useEffect(()=>{const node=cardRef.current;if(!node)return;const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){setOptionsRequested(true);observer.disconnect();}},{rootMargin:"200px"});observer.observe(node);return()=>observer.disconnect();},[]);
  const garment=["Clothing","Kids"].includes(storefrontCategory(product));
  const [details,setDetails]=useState<SupplierPublicDetails|null>(null);
- const [options,setOptions]=useState<Array<{variantId:number;option:string;priceCents:number}>>([]);
+ const [options,setOptions]=useState<Array<{variantId:number;option:string;priceCents:number;variantPhoto?:string}>>([]);
  const [selected,setSelected]=useState<number|null>(null);
  const [photo,setPhoto]=useState(0);
  const [loading,setLoading]=useState(false);
@@ -2736,10 +2736,14 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const gallery=[...new Set([...product.images,...(details?.images??[])])];
  const chosen=options.find(v=>v.variantId===selected);
  const cents=chosen?.priceCents??quote?.cents;
+ const matched=chosen?photoForSelectedProduct(product.title,chosen.option,gallery):null;
+ const exactPhoto=chosen?.variantPhoto||(matched?.kind==="exact"?matched.url:null);
+ const shownPhoto=photo===0&&exactPhoto?exactPhoto:gallery[photo];
  return <article ref={cardRef} className="novea-specialty-card novea-browse-card">
    <button className="novea-specialty-image novea-browse-photo" type="button" onClick={()=>setOpen(true)}>
-     {gallery[photo]&&<img src={gallery[photo]} loading="lazy" alt={customerProductName(product.title)}/>}
+     {shownPhoto&&<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)}/>}
    </button>
+   {chosen&&!exactPhoto&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Supplier example — selected option may differ.</p>}
    {gallery.length>1&&<div className="novea-browse-detail-thumbs">{gallery.map((url,k)=><button key={url} type="button" onClick={()=>setPhoto(k)} aria-pressed={photo===k}><img src={url} alt="" loading="lazy"/></button>)}</div>}
    <h3 className="novea-card-title">{customerProductName(product.title)}</h3>
    
@@ -2748,7 +2752,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      {loading?<p>Loading product details…</p>:<div style={{padding:12}}><p style={{fontSize:13}}>{details?.description??product.description}</p>{details?.features?.map((f,k)=><p key={k} style={{fontSize:13}}><strong>{f.title}</strong> {f.details}</p>)}</div>}
    </details>
    {loading&&options.length===0&&<p role="status" style={{fontSize:12}}>Loading options…</p>}
-   {options.length>0&&<select aria-label={garment?"Choose size and color":"Choose product option"} value={selected??""} onChange={e=>setSelected(Number(e.target.value))} style={{marginTop:10,padding:8,width:"100%"}}>{options.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}</select>}
+   {options.length>0&&<select aria-label={garment?"Choose size and color":"Choose product option"} value={selected??""} onChange={e=>{setSelected(Number(e.target.value));setPhoto(0);}} style={{marginTop:10,padding:8,width:"100%"}}>{options.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}</select>}
    <div className="novea-card-purchase"><p className="novea-specialty-price">{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
    {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><p style={{fontSize:12,color:"#247A43",margin:"4px 0 8px"}}>FREE U.S. SHIPPING</p></>}
    {chosen?<Link className="novea-purchase-link" href={"/creative-studio/products/editor?variant="+chosen.variantId}>Customize for Free</Link>:<button type="button" className="novea-purchase-link" onClick={()=>{setOptionsRequested(true);onView();}}>Customize for Free</button>}
