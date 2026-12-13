@@ -31,7 +31,7 @@ import {verifyBabyKidsSupplierSku} from "../../../lib/baby-kids-supplier-verific
 import {longSleeveReplacementSku,longSleeveReplacementSkus,verifyLongSleeveReplacementSupplier} from "../../../lib/long-sleeve-replacement-sale";
 import {youthCompetitorSku,youthCompetitorSkus,verifyYouthCompetitorSupplier} from "../../../lib/youth-competitor-sale";
 import {budgetGarmentSku,budgetGarmentSkus,verifyBudgetGarment} from "../../../lib/budget-garment-sale";
-import {resolveExpansionSku,expansionStyleMinimumBase} from "../../../lib/novea-expansion-sale";
+import {resolveExpansionSku,expansionStyleRegisteredBases} from "../../../lib/novea-expansion-sale";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -136,14 +136,14 @@ export async function POST(request: Request) {
     const { data: registered, error: productError } = await admin.from("products")
       .select("id,seller_id,title,price,status").eq("seller_id", mouse.seller_id)
       .eq("title", sku.title).limit(2);
-    const basePrice = releasedExpansion?
-       await expansionStyleMinimumBase(sku.title):
-       baby ? baby.retailCents-baby.shippingCents:
+    const acceptedBases = releasedExpansion?
+       await expansionStyleRegisteredBases(sku.title):
+       [baby ? baby.retailCents-baby.shippingCents:
        extra ? additionalMinimumPrice(sku.title):
        Math.min(...[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus(),...longSleeveReplacementSkus(),...youthCompetitorSkus(),...budgetGarmentSkus()]
-          .filter(v => v.title === sku.title).map(v => v.itemPriceCents));
+          .filter(v => v.title === sku.title).map(v => v.itemPriceCents))];
     if (productError || registered?.length !== 1 || registered[0].status !== "active" ||
-        Math.round(Number(registered[0].price) * 100) !== basePrice)
+        !acceptedBases.includes(Math.round(Number(registered[0].price) * 100)))
       return json({ error: "This product is not yet registered for checkout." }, 503);
     const artworkPath = `${testMode ? "test" : "live"}/${productType}/${user.id}/${body.artworkId}.png`;
     const { data: artworkFile, error: artworkError } = await admin.storage.from("customer-artwork").download(artworkPath);
