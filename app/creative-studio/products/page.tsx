@@ -2384,7 +2384,7 @@ const storefrontCategory = (product:Product):string => {
   if (/\b(?:dog|cat|pet)\b/i.test(name) && /\b(?:hat|cap|collar|bandana|leash|bowl|bed|harness)\b/i.test(name)) return "Pets";
   if (/\bornaments?\b/i.test(name)) return "Ornaments";
   if (/\b(?:caps?|hats?|beanies?|visors?|snapbacks?)\b/i.test(name) && !/\b(?:bottle|pen|lens|wheel|hub)\b/i.test(name)) return "Accessories";
-  if (/\b(?:tee|t-shirt|shirts?|hoodies?|sweatshirts?|bodysuits?|onesies?|leggings?|raglan|pullover|poncho|polo|jersey|jacket|vest|sweatshorts?)\b/i.test(name) && !/\b(?:bags?|cases?|ornaments?|keychains?|stickers?)\b/i.test(name)) {
+  if (/\b(?:tee|t-shirt|shirts?|hoodies?|sweatshirts?|bodysuits?|onesies?|leggings?|raglan|pullover|poncho|polo|jersey|jackets?|vests?|sweatshorts?|tech[- ]shell|soft[- ]shell|windbreakers?|parkas?|coats?|fleece)\b/i.test(name) && !/\b(?:bags?|cases?|ornaments?|keychains?|stickers?)\b/i.test(name)) {
     return /\b(?:baby|infant|toddler|kids?|youth|children|child)\b/i.test(name)||product.category==="Baby & Kids"||product.category==="Kids"?"Kids":"Clothing";
   }
   return giftStyleCategoryByBlueprintId[product.blueprintId??0] ?? originalToShopCategory[product.category] ?? "Home";
@@ -2750,7 +2750,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    {options.length>0&&<select aria-label={garment?"Choose size and color":"Choose product option"} value={selected??""} onChange={e=>setSelected(Number(e.target.value))} style={{marginTop:10,padding:8,width:"100%"}}>{options.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}</select>}
    <div className="novea-card-purchase"><p className="novea-specialty-price">{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
    {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><p style={{fontSize:12,color:"#247A43",margin:"4px 0 8px"}}>FREE U.S. SHIPPING</p></>}
-   {chosen?<Link className="novea-purchase-link" href={"/creative-studio/products/editor?variant="+chosen.variantId}>Customize for Free</Link>:<button type="button" className="novea-purchase-link" style={{border:0,fontFamily:"Georgia,serif",fontWeight:700,cursor:"pointer"}} onClick={onView}>Customize for Free</button>}
+   {chosen?<Link className="novea-purchase-link" href={"/creative-studio/products/editor?variant="+chosen.variantId}>Customize for Free</Link>:<button type="button" className="novea-purchase-link" onClick={()=>{setOptionsRequested(true);onView();}}>Customize for Free</button>}
  </div></article>;
 }
 /** Customer product listings must never depend on a Printify response
@@ -3342,8 +3342,8 @@ export default function KeepsakeProducts() {
       .novea-card-purchase{margin-top:auto;display:flex;flex-direction:column;gap:7px;padding-top:10px;flex-shrink:0}
       .novea-card-action{padding-top:0}
       .novea-card-action a{font-size:14px;font-weight:700}
-      .novea-purchase-link{font-family:inherit;font-weight:700;font-size:14px;display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;background:#652C46;color:#fff!important;border-radius:8px;padding:12px 10px;min-height:44px;line-height:1.35}
-      .novea-purchase-link:hover{background:#864663;color:#fff!important}
+      .novea-purchase-link{font-family:inherit;font-weight:700;font-size:14px;display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;background:#eadce5;color:#652c46!important;border:1px solid #b596a8;border-radius:8px;padding:12px 10px;min-height:44px;line-height:1.35;cursor:pointer}
+      .novea-purchase-link:hover{background:#dfcbd8;color:#652c46!important}
       .novea-specialty-card select{font-size:14px!important}
       .novea-specialty-card .novea-single-option{font-size:13px;color:#652c46;font-weight:700;margin:3px 0}
       .novea-specialty-card p.novea-specialty-status{font-size:12px}
