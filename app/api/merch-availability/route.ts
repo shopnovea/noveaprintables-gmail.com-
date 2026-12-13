@@ -113,15 +113,22 @@ export async function GET(request: Request) {
        extra ? additionalMinimumPrice(title) : Math.min(...approved
        .filter(v => v.title === title)
        .map(v => v.itemPriceCents))];
+    // Recovered styles already pass the current EXACT supplier, U.S. ship,
+    // artwork layout, owner-fixed retail and $5 contribution checks.
+    // The legacy products.price is the item-only accounting allocation, not
+    // the customer shipping-INCLUDED total, and may differ for a preexisting
+    // listing. Never reject that valid active title merely for the allocation.
+    const registeredCents=Math.round(Number(listings?.[0]?.price)*100);
+    const registrationMatches=expansionSku
+      ?Number.isSafeInteger(registeredCents)&&registeredCents>=100
+      :acceptedBases.includes(registeredCents);
     if (error || listings?.length !== 1 || listings[0].status !== "active" ||
-        !Number.isFinite(Number(listings[0].price)) ||
-        !acceptedBases.includes(Math.round(Number(listings[0].price) * 100))) {
+        !registrationMatches) {
       if(diagnostic)console.warn("NOVÉA checkout readiness: product registration",{
         variantId,title,code:error?.code??null,
         matchingRecords:listings?.length??null,
         status:listings?.[0]?.status??null,
-        priceMatches:!!listings?.length&&
-          acceptedBases.includes(Math.round(Number(listings[0].price)*100)),
+        priceMatches:registrationMatches,
       });
       return unavailable();
     }
