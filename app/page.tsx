@@ -12,7 +12,10 @@ const homeSections = [
     color: "#EADCE5",
     emoji: "🎨",
     links: [
-      {label: "Create a Design", href: "/creative-studio"},
+      {label: "Color a Design", href: "/creative-studio/gallery"},
+      {label: "Create Your Own", href: "/creative-studio/editor"},
+      {label: "Upload Your Artwork", href: "/creative-studio/editor?mode=upload"},
+      {label: "How To", href: "/creative-studio/how-to"},
       {label: "Shop Personalized Products", href: "/creative-studio/products"},
     ],
   },
