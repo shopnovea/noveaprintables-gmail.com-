@@ -2856,7 +2856,8 @@ export default function KeepsakeProducts() {
  const ownerQuotedByBlueprint=new Map(ownerCatalog.map(p=>[p.blueprintId,p]));
  const originalBlueprints=new Set(extraStyles.map(p=>p.blueprintId));
  // Never auto-remove any original listing when supplier selection changes.
- const browseAdditions:Product[]=extraStyles.map(p=>{
+ const retiredUnpricedBlueprints=new Set<number>([993,11385,1522,1618,785,830,1666,1619,5378,952,535,11388,894,1613,974,5657,1658,1045,1301,1011,1667,1481,1620,994,764,857,1434,1140,1117,771,2736,713,1130,1025,1628,1218,968,917,1676,1352,494,1361,1239,493,1125,442,986,441,12578,2021,1194,1303,618,2031,1683,1092,475,554,1685,67,1494,895,965,1191,1625,1185,1033,1017,1067]);
+ const browseAdditions:Product[]=extraStyles.filter(p=>!retiredUnpricedBlueprints.has(p.blueprintId)).map(p=>{
    const quoted=ownerQuotedByBlueprint.get(p.blueprintId);
    return {
      category:p.category,title:p.title,brand:p.brand,images:[p.image],
