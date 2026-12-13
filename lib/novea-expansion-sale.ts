@@ -173,9 +173,11 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
   if(sample.printHeight&&sample.printHeight!==first.height)return null;
   if(sample.printPosition&&
      !valid.some(v=>v.position===sample.printPosition))return null;
-  // Price must stay FIXED. A changed provider rate or higher shop cost
-  // never silently changes the amount shown to the buyer.
-  if(shipping!==sample.basicUSShippingCents)return null;
+  // Fixed customer retail is independent of changes to the supplier's
+  // U.S. delivery cost. Keep the exact approved total; allow a rate change
+  // only when the CURRENT manufacturing and US shipping still preserve
+  // the owner's $5 contribution AFTER fees and the $1 allowance.
+  // The daily checker reports price/cost drift but never hides listings.
   const fee=Math.ceil(sample.proposedRetailCents*.029)+30;
   const contribution=sample.proposedRetailCents-currentCost-shipping-fee-100;
   if(contribution<500)return null;
