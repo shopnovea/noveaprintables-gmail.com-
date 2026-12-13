@@ -59,7 +59,7 @@ export async function GET(request: Request) {
   // less than the existing $5 pre-overhead contribution allowance.
   // Extra and baby SKUs have separate live cost checks below.
   const fixed=matches.length===1&&!baby?matches[0]:expansionSku;
-  if(fixed){
+  if(fixed&&!expansionSku){
     const total=roundMerchTotalTo99(fixed.itemPriceCents,
       fixed.estimatedShippingCents);
     const cardFees=Math.ceil(total*0.029)+30;
