@@ -2713,6 +2713,15 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
 function VerifiedCatalogCard({children}:{children:React.ReactNode}){
   return <div className="novea-product-grid-item" data-listing-status="visible">{children}</div>;
 }
+function normalizeCatalogSearch(value:string){
+ return value.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+}
+function matchesCatalogSearch(p:Product,query:string){
+ const aliases=[[/\b(?:tee|shirt|t shirt|tshirt)\b/,"tee tees shirt shirts tshirt tshirts clothing"],[/\b(?:mug|cup|tumbler)\b/,"coffee cup cups mug mugs drinkware"],[/\b(?:tote|bag)\b/,"tote totes bag bags"],[/\b(?:phone|iphone|samsung|galaxy)\b/,"phone mobile cellphone"],[/\b(?:puzzle|jigsaw)\b/,"puzzle puzzles jigsaw games"],[/\b(?:hoodie|sweatshirt)\b/,"hoodie hoodies sweatshirt sweatshirts"],[/\b(?:ornament|bauble)\b/,"ornament ornaments christmas bauble"] ] as const;
+ let hay=normalizeCatalogSearch([customerProductName(p.title),p.title,storefrontCategory(p),p.category,p.brand??"",p.description,...p.options].join(" "));
+ for(const [pattern,words] of aliases)if(pattern.test(hay))hay+=" "+words;
+ return normalizeCatalogSearch(query).split(/\s+/).filter(Boolean).every(term=>hay.includes(term)|| (term.length>3&&term.endsWith("s")&&hay.includes(term.slice(0,-1))));
+}
 export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
  const [searchQuery,setSearchQuery]=useState("");
@@ -2867,7 +2876,7 @@ export default function KeepsakeProducts() {
  const totalCatalogStyles=catalogDisplayProducts.length;
  const filteredProducts=catalogDisplayProducts
    .filter(p=>category==="All"||storefrontCategory(p)===category)
-   .filter(p=>searchQuery.trim().toLowerCase().split(/\s+/).every(term=>`${customerProductName(p.title)} ${p.title} ${storefrontCategory(p)} ${p.category} ${p.brand??""}`.toLowerCase().includes(term)))
+   .filter(p=>matchesCatalogSearch(p,searchQuery))
    .filter(p=>{
      if(!needRetailPrices||priceFilter==="all")return true;
      const cents=catalogRetailPrice(p,retailPrices);
@@ -3015,7 +3024,7 @@ export default function KeepsakeProducts() {
        })}
      </select>
    </label>
-   <div style={{width:"min(100%,390px)",margin:"0 auto 16px",display:"flex",gap:8,alignItems:"end"}}><label style={{flex:1,minWidth:0,display:"grid",gap:6,fontWeight:600}}>Search products<input type="search" value={searchQuery} placeholder="Search products…" onChange={e=>{setSearchQuery(e.target.value);setPage(1);}} style={{width:"100%",boxSizing:"border-box",padding:"9px 12px",fontSize:15,border:"1px solid #c6a8b5",borderRadius:10,background:"white",color:"#652c46"}}/></label>{searchQuery&&<button type="button" onClick={()=>{setSearchQuery("");setPage(1);}} style={{padding:"9px 12px",border:"1px solid #c6a8b5",borderRadius:10,background:"white",color:"#652c46"}}>Clear</button>}</div>
+   <div style={{width:"min(100%,390px)",margin:"0 auto 16px",display:"flex",gap:8,alignItems:"end"}}><label style={{flex:1,minWidth:0,display:"grid",gap:6,fontWeight:600}}>Search products<input type="search" value={searchQuery} placeholder="Search products…" onChange={e=>{setSearchQuery(e.target.value);setCategory("All");setPriceFilter("all");setPage(1);}} style={{width:"100%",boxSizing:"border-box",padding:"9px 12px",fontSize:15,border:"1px solid #c6a8b5",borderRadius:10,background:"white",color:"#652c46"}}/></label>{searchQuery&&<button type="button" onClick={()=>{setSearchQuery("");setPage(1);}} style={{padding:"9px 12px",border:"1px solid #c6a8b5",borderRadius:10,background:"white",color:"#652c46"}}>Clear</button>}</div>
    <section id="product-results" className="novea-category" aria-label={category==="All"?"All personalized products":category}>
      <div className="novea-section-title">
        <div>
@@ -3071,7 +3080,7 @@ export default function KeepsakeProducts() {
      {priceResultsReady&&filteredProducts.length===0&&<p role="status" className="novea-empty-results">
        {category!=="All"&&priceFilter==="all"&&!searchQuery.trim()
          ?"No products are listed in this category."
-         :"No products match these filters. Try another price range or clear filters."}
+         :"No matching products. Try a shorter search or clear filters."}
      </p>}
      <div className="novea-product-grid">
        {pageProducts.map(p=>p.browseOnly
