@@ -105,6 +105,7 @@ async function snapshot():Promise<Snapshot|null>{
             .filter(v=>Number.isSafeInteger(v)&&v>=100);
           if(identicalRetail&&bases.length){
             reviews[id]={...approved,
+              samples:[...approved.samples,...q.samples.filter(v=>!approved.samples.some(a=>a.variantId===v.variantId))],
               registeredBasePriceCents:Math.min(...bases)};
           }
         }
