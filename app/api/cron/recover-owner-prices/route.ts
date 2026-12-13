@@ -336,6 +336,29 @@ async function recover(request:Request){
   const admin=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
   try{
     await ensurePrivatePricingBucket(admin);
+    if(new URL(request.url).searchParams.get("registerSaved")==="yes"){
+      const recovered=await readStorage<Recover>(admin,OUTPUT);
+      const owner=await readStorage<Recover>(admin,"internal/owner-pricing/expansion-288.json");
+      const rows=new Map<number,{item:PublicItem;review:Review}>();
+      for(const snapshot of [recovered,owner]){
+        if(!snapshot||!Array.isArray(snapshot.items)||!snapshot.priceReviews)continue;
+        for(const item of snapshot.items){
+          const review=snapshot.priceReviews[String(item.blueprintId)];
+          if(review?.status!=="PRICE_PROPOSAL_READY"||review.title!==item.title||
+            review.blueprintId!==item.blueprintId||!valid(review.providerId,1)||
+            !/^[a-zA-Z0-9]{12,64}$/.test(review.hiddenCostRecordId)||
+            !Array.isArray(review.samples)||!review.samples.length||
+            !review.samples.every(v=>valid(v.proposedRetailCents,599)&&v.proposedRetailCents%100===99&&
+              valid(v.manufacturingCostCents,1)&&valid(v.basicUSShippingCents)&&
+              valid(v.printWidth,100)&&valid(v.printHeight,100)&&
+              /^(economy|standard)$/.test(v.basicShippingMethod)))continue;
+          rows.set(item.blueprintId,{item,review});
+        }
+      }
+      const result=await register(admin,[...rows.values()]);
+      return response({success:true,savedStyles:rows.size,...result,complete:true,
+        ordersCreated:0,customerCharges:0,customerPricesChanged:0});
+    }
     let idx=await readStorage<{records:Entry[]}>(admin,INDEX);
     if(!idx||!Array.isArray(idx.records)){
       idx={records:await inventory()};
