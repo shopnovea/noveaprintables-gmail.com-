@@ -313,8 +313,23 @@ async function register(admin:SupabaseClient,
   }
   return {registered,held};
 }
+export async function POST(request:Request){
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anon=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const owner=process.env.KEEPSAKE_OWNER_EMAIL?.trim().toLowerCase();
+  const token=request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+  if(!url||!anon||!owner||!token)return response({error:"Not authorized"},401);
+  const auth=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:{user},error}=await auth.auth.getUser(token);
+  if(error||!user?.email_confirmed_at||user.email?.trim().toLowerCase()!==owner)
+    return response({error:"Not authorized"},401);
+  return recover(request);
+}
 export async function GET(request:Request){
   if(!authorized(request))return response({error:"Not authorized"},401);
+  return recover(request);
+}
+async function recover(request:Request){
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!url||!key)return response({error:"Private shop storage unavailable"},503);
