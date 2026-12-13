@@ -45,7 +45,7 @@ type PublicItem={blueprintId:number;title:string;category:string;brand:string;im
 type Recover={kind:"NOVEA_AUTO_RECOVERED_EXACT_COST";checkoutApproved:false;
   items:PublicItem[];priceReviews:Record<string,Review>;
   cursor:number;totalRecords:number;updatedAt:string;registered:number;held:number;
-  retryIds?:number[]};
+  retryIds?:number[];heldRecheckStarted?:boolean};
 type Quote={title:string;retailCents:number};
 const quotedByBlueprint=new Map<number,Quote>(
   NOV_OWNER_AUDIT_STYLE_QUOTES.map(q=>[q.blueprintId,{title:q.title,retailCents:q.retailCents}])
@@ -329,12 +329,14 @@ export async function GET(request:Request){
       idx.records.filter(e=>!saved.priceReviews[String(e.blueprintId)])
         .map(e=>e.blueprintId));
     const retryUnqualified=params.get("retryUnqualified")==="yes";
-    if(retryUnqualified&&cursor>=idx.records.length){
-      // Revisit only missing styles; never overwrite a verified 214-style
-      // owner price, refund, or remove an existing customer product.
+    if(retryUnqualified&&cursor>=idx.records.length&&
+       saved.heldRecheckStarted!==true){
+      // Revisit once only; do not repeatedly reset the retry queue after
+      // a supplier has been examined. Existing approved styles untouched.
       for(const entry of idx.records)
         if(!saved.priceReviews[String(entry.blueprintId)])
           retry.add(entry.blueprintId);
+      saved.heldRecheckStarted=true;
     }
     const retryMode=cursor>=idx.records.length&&retry.size>0;
     const subset=retryMode?idx.records.filter(e=>retry.has(e.blueprintId))
