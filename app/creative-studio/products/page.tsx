@@ -2745,8 +2745,8 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      <summary>Product details</summary>
      {loading?<p>Loading product details…</p>:<div style={{padding:12}}><p style={{fontSize:13}}>{details?.description??product.description}</p>{details?.features?.map((f,k)=><p key={k} style={{fontSize:13}}><strong>{f.title}</strong> {f.details}</p>)}</div>}
    </details>
-   {garment&&options.length===0&&<button type="button" className="novea-browse-view" disabled={loading} onClick={()=>setOptionsRequested(true)}>{loading?"Loading sizes and colors…":optionsRequested?"View available options in product details":"Choose Size & Color"}</button>}
-   {garment&&optionsRequested&&!loading&&options.length===0&&<p role="status">No verified size and color options returned. <button type="button" onClick={onView}>View product</button></p>}
+   {options.length===0&&<button type="button" className="novea-browse-view" disabled={loading} onClick={()=>optionsRequested?onView():setOptionsRequested(true)}>{loading?"Loading product options…":optionsRequested?"View available options in product details":garment?"Choose Size & Color":"Choose Product Options"}</button>}
+   {optionsRequested&&!loading&&options.length===0&&<p role="status">No verified product options returned. <button type="button" onClick={onView}>View product</button></p>}
    {options.length>0&&<select aria-label={garment?"Choose size and color":"Choose product option"} value={selected??""} onChange={e=>setSelected(Number(e.target.value))} style={{marginTop:10,padding:8,width:"100%"}}>{options.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}</select>}
    <div className="novea-card-purchase"><p className="novea-specialty-price">{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
    {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><p style={{fontSize:12,color:"#247A43",margin:"4px 0 8px"}}>FREE U.S. SHIPPING</p></>}
