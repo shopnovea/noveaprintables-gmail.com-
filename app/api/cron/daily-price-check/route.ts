@@ -1,7 +1,7 @@
 import "server-only";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
-import {timingSafeEqual} from "node:crypto";
+import {createHash,timingSafeEqual} from "node:crypto";
 import {getPrintifyConfig} from "../../../../lib/printify";
 import {NOV_PUBLIC_288_STYLES} from "../../../../lib/nov-public-288-styles";
 
@@ -16,7 +16,10 @@ const SOURCE="internal/owner-pricing/expansion-288.json";
 const RECOVERED="internal/owner-pricing/auto-recovered-288.json";
 const DESTINATION="internal/owner-pricing/daily-fixed-price-report.json";
 const BUCKET="novea-private-pricing";
-const LIMIT_MS=235000;
+const LIMIT_MS=210000;
+const PROGRESS="internal/owner-pricing/daily-fixed-price-progress.json";
+const pause=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
+class SupplierRateLimit extends Error {}
 const reply=(v:object,status=200)=>NextResponse.json(v,{
   status,headers:{"Cache-Control":"private, no-store"}
 });
@@ -54,6 +57,7 @@ async function supplier<T>(path:string):Promise<T>{
     headers:{Authorization:"Bearer "+token,Accept:"application/json"},
     cache:"no-store",signal:AbortSignal.timeout(13000)
   });
+  if(response.status===429)throw new SupplierRateLimit("Printify rate limit reached; resume later.");
   if(!response.ok)throw Error("Printify read HTTP "+response.status);
   return response.json() as Promise<T>;
 }
@@ -69,11 +73,12 @@ async function checkStyle(
       fixedRetailCents:sample.proposedRetailCents}))};
   const groups=[...new Set(review.samples.map(v=>v.basicShippingMethod)
     .filter((v):v is "economy"|"standard"=>v==="economy"||v==="standard"))];
-  const data=await Promise.all([
-    supplier<ShopProduct>(`/v1/shops/${getPrintifyConfig().shopId}/products/${productId}.json`),
-    ...groups.map(method=>supplier<Shipping>(
-      `/v2/catalog/blueprints/${item.blueprintId}/print_providers/${review.providerId}/shipping/${method}.json`))
-  ]);
+  const data:(ShopProduct|Shipping)[]=[];
+  data.push(await supplier<ShopProduct>(`/v1/shops/${getPrintifyConfig().shopId}/products/${productId}.json`));
+  for(const method of groups){
+    await pause(1100);
+    data.push(await supplier<Shipping>(`/v2/catalog/blueprints/${item.blueprintId}/print_providers/${review.providerId}/shipping/${method}.json`));
+  }
   const product=data[0] as ShopProduct;
   if(product.id!==productId||product.blueprint_id!==item.blueprintId||
      product.print_provider_id!==review.providerId)
@@ -197,37 +202,51 @@ async function runCheck(){
       [{item,review:q}]:[];
   });
   const allSamples=eligible.reduce((n,v)=>n+v.review.samples.length,0);
-  const outcome={checked:0,ok:0,issues:[] as Issue[]};
-  let stylesChecked=0,stylesFailed=0,notChecked=0;
-  if(sourceReady){
-    const begin=Date.now();
-    // Bounded parallel reads avoid one supplier request per storefront view.
-    let cursor=0;
-    const workers=Array.from({length:Math.min(3,eligible.length)},async()=>{
-      while(cursor<eligible.length){
-        if(Date.now()-begin>LIMIT_MS){return;}
-        const entry=eligible[cursor++];
-        try{
-          const result=await checkStyle(entry.item,entry.review);
-          outcome.checked+=result.checked;
-          outcome.ok+=result.ok;
-          outcome.issues.push(...result.issues);
-          stylesChecked++;
-        }catch(err){
-          stylesFailed++;
-          for(const sample of entry.review.samples)
-            outcome.issues.push({title:entry.item.title,
-              blueprintId:entry.item.blueprintId,variantId:sample.variantId,
-              option:sample.option,fixedRetailCents:sample.proposedRetailCents,
-              reason:"SUPPLIER_READ_FAILED"});
-          console.warn("NOVÉA daily supplier cost check needs review",
-            entry.item.blueprintId,err instanceof Error?err.message:"Supplier failed");
-        }
-      }
-    });
-    await Promise.all(workers);
-    notChecked=eligible.length-stylesChecked-stylesFailed;
+  const fingerprint=createHash("sha256").update(JSON.stringify(eligible)).digest("hex");
+  type Progress={fingerprint:string;startedAt:string;results:Record<string,{checked:number;ok:number;issues:Issue[]}>};
+  let progress:Progress={fingerprint,startedAt,results:{}};
+  const {data:prior}=await admin.storage.from(BUCKET).download(PROGRESS);
+  if(prior){
+    try{
+      const saved=JSON.parse(await prior.text()) as Progress;
+      if(saved.fingerprint===fingerprint&&saved.results&&
+         Date.now()-Date.parse(saved.startedAt)<86400000&&
+         Object.keys(saved.results).length<eligible.length)progress=saved;
+    }catch{}
   }
+  let stylesFailed=0;
+  const begin=Date.now();
+  const failedIssues:Issue[]=[];
+  if(sourceReady){
+    for(const entry of eligible){
+      const key=String(entry.item.blueprintId);
+      if(progress.results[key])continue;
+      if(Date.now()-begin>LIMIT_MS)break;
+      try{
+        await pause(1100);
+        const result=await checkStyle(entry.item,entry.review);
+        progress.results[key]=result;
+      }catch(err){
+        if(err instanceof SupplierRateLimit)break;
+        stylesFailed++;
+        for(const sample of entry.review.samples)failedIssues.push({
+          title:entry.item.title,blueprintId:entry.item.blueprintId,
+          variantId:sample.variantId,option:sample.option,
+          fixedRetailCents:sample.proposedRetailCents,reason:"SUPPLIER_READ_FAILED"});
+        console.warn("NOVÉA daily supplier cost check needs review",entry.item.blueprintId,
+          err instanceof Error?err.message:"Supplier failed");
+      }
+    }
+  }
+  const {error:progressError}=await admin.storage.from(BUCKET).upload(
+    PROGRESS,new Blob([JSON.stringify(progress)],{type:"application/json"}),
+    {upsert:true,cacheControl:"0",contentType:"application/json"});
+  if(progressError)return reply({error:"Audit progress could not be saved."},503);
+  const results=Object.values(progress.results);
+  const outcome={checked:results.reduce((n,r)=>n+r.checked,0),
+    ok:results.reduce((n,r)=>n+r.ok,0),issues:results.flatMap(r=>r.issues)};
+  const stylesChecked=results.length;
+  const notChecked=Math.max(0,eligible.length-stylesChecked-stylesFailed);
   // A completed request is not a completed pricing audit. Preserve an explicit
   // count of the styles without verified, matching exact-cost price options.
   const pendingBaseline=NOV_PUBLIC_288_STYLES;
@@ -241,7 +260,7 @@ async function runCheck(){
   }));
   const stylesMissingExactProposal=pendingExactStyles.length;
   const report={
-    kind:"NOVEA_DAILY_FIXED_PRICE_CHECK",startedAt,finishedAt:new Date().toISOString(),
+    kind:"NOVEA_DAILY_FIXED_PRICE_CHECK",startedAt:progress.startedAt,finishedAt:new Date().toISOString(),
     pricingMode:"fixed",customerPricesChanged:0,productsRemoved:0,
     printifyOrdersCreated:0,customerPaymentsCreated:0,
     quotedProductStyles:282,quotedProductOptionsFromSummary:588,
@@ -258,7 +277,7 @@ async function runCheck(){
       stylesFailed||notChecked?"INCOMPLETE":
       stylesMissingExactProposal||outcome.issues.length?"NEEDS_PRICE_REVIEW":"OK",
     // Keep actionable supplier details PRIVATE to the owner's management page.
-    issues:outcome.issues.slice(0,1000)
+    issues:outcome.issues.slice(0,1000),supplierReadFailures:failedIssues.slice(0,1000)
   };
   const {error:saveError}=await admin.storage.from(BUCKET).upload(
     DESTINATION,new Blob([JSON.stringify(report)],{type:"application/json"}),{
