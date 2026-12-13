@@ -2335,6 +2335,13 @@ const storefrontCategory = (product:Product):string => {
   const name=product.title;
   if (/\b(?:dog|cat|pet)\b/i.test(name) && /\b(?:hat|cap|collar|bandana|leash|bowl|bed|harness)\b/i.test(name)) return "Pets";
   if (/\bornaments?\b/i.test(name)) return "Ornaments";
+  if (/\b(?:wall decals?|wall art|posters?|canvas prints?|framed prints?|acrylic prints?|art prints?|metal prints?|wall tapestr(?:y|ies))\b/i.test(name)) return "Art";
+  if (/\b(?:puzzles?|jigsaw|playing cards|board games?)\b/i.test(name)) return "Games";
+  if (/\b(?:candles?)\b/i.test(name)) return "Candles";
+  if (/\b(?:phone cases?|mouse pads?|phone grips?|tablet cases?|tablet folios?|airpods? cases?)\b/i.test(name)) return "Tech";
+  if (/\b(?:journals?|notebooks?|greeting cards?|wrapping paper|gift wrap|calendars?)\b/i.test(name)) return "Stationery";
+  if (/\b(?:totes?|backpacks?|rucksacks?|duffel bags?|lunch bags?|cooler bags?)\b/i.test(name)) return "Bags";
+  if (/\b(?:mugs?|tumblers?|drinkware|coasters?|pillows?|blankets?|curtains?|aprons?|bath mats?|water bottles?)\b/i.test(name)) return "Home";
   if (/\b(?:caps?|hats?|beanies?|visors?|snapbacks?)\b/i.test(name) && !/\b(?:bottle|pen|lens|wheel|hub)\b/i.test(name)) return "Accessories";
   if (/\b(?:tee|t-shirt|shirts?|hoodies?|sweatshirts?|bodysuits?|onesies?|leggings?|raglan|pullover|poncho|polo|jersey|jackets?|vests?|sweatshorts?|tech[- ]shell|soft[- ]shell|windbreakers?|parkas?|coats?|fleece)\b/i.test(name) && !/\b(?:bags?|cases?|ornaments?|keychains?|stickers?)\b/i.test(name)) {
     return /\b(?:baby|infant|toddler|kids?|youth|children|child)\b/i.test(name)||product.category==="Baby & Kids"||product.category==="Kids"?"Kids":"Clothing";
@@ -2717,8 +2724,10 @@ function normalizeCatalogSearch(value:string){
  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 }
 function matchesCatalogSearch(p:Product,query:string){
+ const normalized=normalizeCatalogSearch(query);
+ if(normalized==="art")return storefrontCategory(p)==="Art";
  const aliases=[[/\b(?:tee|shirt|t shirt|tshirt)\b/,"tee tees shirt shirts tshirt tshirts clothing"],[/\b(?:mug|cup|tumbler)\b/,"coffee cup cups mug mugs drinkware"],[/\b(?:tote|bag)\b/,"tote totes bag bags"],[/\b(?:phone|iphone|samsung|galaxy)\b/,"phone mobile cellphone"],[/\b(?:puzzle|jigsaw)\b/,"puzzle puzzles jigsaw games"],[/\b(?:hoodie|sweatshirt)\b/,"hoodie hoodies sweatshirt sweatshirts"],[/\b(?:ornament|bauble)\b/,"ornament ornaments christmas bauble"] ] as const;
- let hay=normalizeCatalogSearch([customerProductName(p.title),p.title,storefrontCategory(p),p.category,p.brand??"",p.description,...p.options].join(" "));
+ let hay=normalizeCatalogSearch([customerProductName(p.title),p.title,storefrontCategory(p),p.category,p.brand??"",...p.options].join(" "));
  for(const [pattern,words] of aliases)if(pattern.test(hay))hay+=" "+words;
  return normalizeCatalogSearch(query).split(/\s+/).filter(Boolean).every(term=>hay.includes(term)|| (term.length>3&&term.endsWith("s")&&hay.includes(term.slice(0,-1))));
 }
