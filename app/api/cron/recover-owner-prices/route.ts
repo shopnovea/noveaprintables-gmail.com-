@@ -252,7 +252,6 @@ async function recoverOne(
       basicShippingMethod:method,printPosition:a.position!,
       printWidth:a.width!,printHeight:a.height!,
       decorationMethod:a.decoration_method??null});
-    if(samples.length===20)break;
   }
   if(!samples.length){
     hold(reasons.contribution?"BELOW_FIXED_PRICE_CONTRIBUTION":
@@ -430,6 +429,16 @@ async function recover(request:Request){
     for(const {item,review} of ready){
       saved.items=saved.items.filter(p=>p.blueprintId!==item.blueprintId);
       saved.items.push(item);
+      const prior=saved.priceReviews[String(item.blueprintId)];
+      if(prior&&prior.providerId===review.providerId&&prior.hiddenCostRecordId===review.hiddenCostRecordId){
+        const merged=new Map(prior.samples.map(v=>[v.variantId,v]));
+        for(const v of review.samples)if(!merged.has(v.variantId)){
+          const minimum=Math.ceil((v.manufacturingCostCents+v.basicUSShippingCents+630)/0.971);
+          const retail=Math.max(v.proposedRetailCents,Math.ceil((minimum+1)/100)*100-1);
+          merged.set(v.variantId,{...v,proposedRetailCents:retail,modeledContributionCents:retail-v.manufacturingCostCents-v.basicUSShippingCents-Math.ceil(retail*.029)-130});
+        }
+        review.samples=[...merged.values()];
+      }
       saved.priceReviews[String(item.blueprintId)]=review;
     }
     // Reconcile previously recovered exact-price records as well as new batches.
