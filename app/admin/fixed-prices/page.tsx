@@ -157,6 +157,29 @@ export default function FixedPriceReviewPage(){
   const [newCandidates,setNewCandidates]=useState<Array<{blueprintId:number;title:string;category:string;brand:string;image:string}>>([]);
   const [reviewingNew,setReviewingNew]=useState(false);
   const [newReviews,setNewReviews]=useState<Array<{title:string;status:string;reason?:string;samples?:Sample[]}>>([]);
+  async function register106(){
+    if(reviewingNew)return;
+    setReviewingNew(true);
+    try{
+      const quotes=JSON.parse(localStorage.getItem("novea_500_candidate_review_v1")||"[]").filter((q:any)=>q.status==="PRICE_PROPOSAL_READY");
+      if(quotes.length!==106)throw Error("Expected 106 saved quotes.");
+      const {data}=await supabase.auth.getSession();
+      if(!data.session)throw Error("Owner sign-in required.");
+      const headers={Authorization:"Bearer "+data.session.access_token,"Content-Type":"application/json"};
+      setNewSearchMessage("Registering saved prices — loading product metadata only…");
+      const response=await fetch("/api/admin/expansion-288?reserves=1",{headers,cache:"no-store"});
+      if(!response.ok)throw Error("Product metadata unavailable.");
+      const catalog=await response.json();
+      const items=quotes.map((q:any)=>{const p=catalog.items.find((p:any)=>p.blueprintId===q.blueprintId&&p.title===q.title);if(!p)throw Error("Missing metadata: "+q.title);return p;});
+      const audits=Object.fromEntries(quotes.map((q:any)=>[q.blueprintId,{blueprintId:q.blueprintId,status:"PROVIDER_IDENTIFIED",usProviderId:q.providerId,usProviderName:q.providerName}]));
+      const priceReviews=Object.fromEntries(quotes.map((q:any)=>[q.blueprintId,q]));
+      const result=await fetch("/api/admin/expansion-106-register",{method:"POST",headers,body:JSON.stringify({items,audits,priceReviews})});
+      const report=await result.json();
+      if(!result.ok)throw Error(report.error||"Registration failed.");
+      setNewSearchMessage(JSON.stringify(report));
+    }catch(e){setNewSearchMessage(e instanceof Error?e.message:"Registration failed.");}
+    finally{setReviewingNew(false);}
+  }
   async function reviewSelectedNew(){
     if(reviewingNew)return;
     setReviewingNew(true);
@@ -337,6 +360,7 @@ export default function FixedPriceReviewPage(){
       <button type="button" disabled={searchingNew||finding||checkingAll} onClick={findNewProducts} style={{padding:"12px 16px",background:"#652c46",color:"white",fontWeight:700,borderRadius:9}}>{searchingNew?"Finding new products…":"Find New Products — Target 500"}</button>
       {newCandidates.length>0&&<button type="button" disabled={reviewingNew||searchingNew} onClick={reviewSelectedNew} style={{padding:"12px 16px",background:"#652c46",color:"white",fontWeight:700,borderRadius:9}}>{reviewingNew?"Reviewing supplier costs…":"Verify Selected 106 Products"}</button>}
       <button type="button" onClick={()=>{try{const saved=JSON.parse(localStorage.getItem("novea_500_candidate_review_v1")||"[]");const items=Array.isArray(saved)?saved.filter(r=>r.status==="PRICE_PROPOSAL_READY"):[];if(items.length!==106){setNewSearchMessage("Saved successful quotes: "+items.length+" of 106. Use the original browser profile.");return;}const blob=new Blob([JSON.stringify({kind:"NOVEA_500_EXACT_COST_PROPOSALS",items},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="novea-106-exact-prices.json";a.click();URL.revokeObjectURL(url);}catch{setNewSearchMessage("Unable to read saved quotes in this browser.");}}} style={{padding:"12px 16px",background:"#652c46",color:"white",fontWeight:700,borderRadius:9}}>Export 106 Exact Prices</button>
+      <button type="button" disabled={reviewingNew} onClick={register106} style={{padding:"12px 16px",background:"#652c46",color:"white",fontWeight:700,borderRadius:9}}>Register 106 Saved Products</button>
       {newReviews.length>0&&<details><summary>{newReviews.length} supplier reviews</summary><ol>{newReviews.map(r=><li key={r.title}>{r.title} · {r.status} · {r.samples?.length??0} priced options · {r.reason}</li>)}</ol></details>}
       {newSearchMessage&&<p role="status">{newSearchMessage}</p>}
       {newCandidates.length>0&&<details><summary>View {newCandidates.length} reserve candidates</summary><ol>{newCandidates.map(p=><li key={p.blueprintId}>{p.title} · {p.category} · {p.brand}</li>)}</ol></details>}
