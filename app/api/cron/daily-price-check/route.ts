@@ -123,6 +123,18 @@ async function checkStyle(
 }
 export async function GET(request:Request){
   if(!authorized(request))return reply({error:"Unauthorized."},401);
+  return runCheck();
+}
+export async function POST(request:Request){
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,anon=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,email=process.env.KEEPSAKE_OWNER_EMAIL?.trim().toLowerCase();
+  const token=request.headers.get("authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1];
+  if(!url||!anon||!email||!token)return reply({error:"Owner sign-in required."},403);
+  const auth=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:{user},error}=await auth.auth.getUser(token);
+  if(error||!user?.email_confirmed_at||user.email?.trim().toLowerCase()!==email)return reply({error:"Owner sign-in required."},403);
+  return runCheck();
+}
+async function runCheck(){
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
   const service=process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!url||!service)return reply({error:"Supplier review storage is unavailable."},503);
