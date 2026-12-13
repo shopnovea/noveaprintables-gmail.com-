@@ -1,0 +1,13 @@
+import Link from "next/link";
+export const metadata={title:"How To | NOVÉA Creative Studio"};
+const lessons=[
+["Color a Design","/creative-studio/gallery",["Choose a coloring design from the gallery.","Choose a color and select an enclosed area to fill.","Save or download your finished artwork."]],
+["Create Your Own","/creative-studio/editor",["Open a blank canvas.","Add your own text, shapes or drawings.","Arrange your design and save your work."]],
+["Upload Your Artwork","/creative-studio/editor?mode=upload",["Choose an image from your device.","Position and resize your image on the canvas.","Save your design or choose a personalized product."]],
+["Personalize a Product","/creative-studio/products",["Choose a product and review its available options.","Select Customize for Free on an available option.","Add your artwork and review the preview."]],
+["Save & Edit Artwork","/my-designs",["Sign in to your NOVÉA account.","Save your editable design in the studio.","Open My Designs to return to saved artwork."]],
+["Order Your Creation","/creative-studio/products",["Choose an available product and personalize it.","Review the artwork, options and price.","Continue to checkout when you are satisfied."]],
+["Download Free Printables","/free-printables",["Choose a free printable.","Open its download link.","Print the downloaded file at home."]],
+["Use the Creative Tools","/creative-studio/editor",["Select an element to move or resize it.","Use the text, drawing or shape tools to add details.","Use undo to reverse an unwanted change."]]
+] as const;
+export default function HowTo(){return <main style={{maxWidth:1100,margin:"auto",padding:"32px 20px",color:"#49333b"}}><Link href="/creative-studio">← Back to Creative Studio</Link><h1 style={{fontFamily:"Georgia,serif",color:"#652c46",textAlign:"center"}}>How To</h1><p style={{textAlign:"center"}}>Learn to create, personalize and print with NOVÉA.</p><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:18}}>{lessons.map(([title,href,steps])=><section key={title} style={{background:"#faf7f3",border:"1px solid #ded5cb",borderRadius:16,padding:20,display:"flex",flexDirection:"column"}}><h2 style={{fontFamily:"Georgia,serif",color:"#652c46",fontSize:22}}>{title}</h2><ol style={{paddingLeft:22,lineHeight:1.7,flex:1}}>{steps.map(step=><li key={step}>{step}</li>)}</ol><Link href={href} style={{background:"#652c46",color:"white",padding:12,borderRadius:8,textAlign:"center",textDecoration:"none"}}>Try it yourself</Link></section>)}</div></main>}
