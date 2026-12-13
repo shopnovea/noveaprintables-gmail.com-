@@ -47,7 +47,7 @@ type PublicItem={blueprintId:number;title:string;category:string;brand:string;im
 type Recover={kind:"NOVEA_AUTO_RECOVERED_EXACT_COST";checkoutApproved:false;
   items:PublicItem[];priceReviews:Record<string,Review>;
   cursor:number;totalRecords:number;updatedAt:string;registered:number;held:number;
-  retryIds?:number[];heldRecheckStarted?:boolean;layoutRecheckVersion?:string};
+  retryIds?:number[];heldRecheckStarted?:boolean;layoutRecheckVersion?:string;fullVariantRecoveryVersion?:string};
 type Quote={title:string;retailCents:number};
 const quotedByBlueprint=new Map<number,Quote>(
   NOV_OWNER_AUDIT_STYLE_QUOTES.map(q=>[q.blueprintId,{title:q.title,retailCents:q.retailCents}])
@@ -371,6 +371,10 @@ async function recover(request:Request){
     // Authenticated restart retries supplier reads without deleting any
     // recovered prices or pre-existing active catalog listings.
     const params=new URL(request.url).searchParams;
+    if(saved.fullVariantRecoveryVersion!=="all-variants-v1"){
+      saved.cursor=0;
+      saved.fullVariantRecoveryVersion="all-variants-v1";
+    }
     const seek=Number(params.get("seek"));
     const cursor=params.has("seek")&&Number.isSafeInteger(seek)&&seek>=0&&
       seek<=idx.records.length?seek:params.get("restart")==="yes"?0:saved.cursor;
