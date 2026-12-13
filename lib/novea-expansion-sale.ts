@@ -209,17 +209,28 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
     .filter(a=>a.variant_ids?.includes(variantId))
     .flatMap(a=>a.placeholders??[])
     .map(a=>a.position).filter((p):p is string=>typeof p==="string"));
+  // The template, not every OPTIONAL catalog placeholder, controls what
+  // Printify must actually receive. Never send art to an unapproved surface.
+  const approvedAreas=valid.filter(v=>supported.has(v.position!));
+  if(approvedAreas.length<1||approvedAreas.length>8||
+     approvedAreas.length!==supported.size)return null;
   const verifiedFront=isGarment&&supported.has("front")&&
-    valid.some(a=>a.position==="front");
+    approvedAreas.some(a=>a.position==="front");
   const selectedPosition=sample.printPosition??(verifiedFront?"front":null);
   const preferred=selectedPosition?
-    valid.filter(v=>v.position===selectedPosition):valid;
+    approvedAreas.filter(v=>v.position===selectedPosition):approvedAreas;
   if(selectedPosition&&preferred.length!==1)return null;
   const first=preferred[0];
   if(!first)return null;
-  const allSame=valid.every(v=>v.width===first.width&&v.height===first.height);
-  const frontOnly=verifiedFront&&first.position==="front";
-  if(!allSame&&!frontOnly)return null;
+  const selectedAreas=verifiedFront&&first.position==="front"
+    ?[first]:approvedAreas;
+  // A single approved art can be repeated on multiple positions ONLY
+  // if every required position has exactly the same print dimensions.
+  // AOP multi-panel art with different sizes remains unavailable.
+  const allSame=selectedAreas.every(v=>
+    v.width===first.width&&v.height===first.height&&
+    v.decoration_method===first.decoration_method);
+  if(!allSame)return null;
   if(sample.printWidth&&sample.printWidth!==first.width)return null;
   if(sample.printHeight&&sample.printHeight!==first.height)return null;
   // Fixed customer retail is independent of changes to the supplier's
@@ -237,7 +248,7 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
     blueprintId:item.blueprintId,providerId:q.providerId,
     providerName:q.providerName||"Verified U.S. supplier",
     printPosition:first.position!,printWidth:first.width!,printHeight:first.height!,
-    ...(allSame&&valid.length>1?{printPositions:valid.map(v=>v.position!)}:{}),
+    ...(selectedAreas.length>1?{printPositions:selectedAreas.map(v=>v.position!)}:{}),
     ...(first.decoration_method?{decorationMethod:first.decoration_method}:{}),
     itemPriceCents:itemPrice,productionCostCents:currentCost,
     shippingMethod:method,estimatedShippingCents:shipping,
