@@ -152,6 +152,44 @@ export default function FixedPriceReviewPage(){
     })();
     return()=>{active=false;};
   },[]);
+  const [finding,setFinding]=useState(false);
+  const [findMessage,setFindMessage]=useState("");
+  const [foundReports,setFoundReports]=useState<Record<string,PrivatePrice & {reason?:string}>>({});
+  async function findMissing(){
+    if(finding)return;
+    setFinding(true);
+    const reports={...foundReports};
+    try{
+      const todo=newRows.filter(p=>p.fixedFromCents===null&&!reports[String(p.blueprintId)]?.samples?.length);
+      async function call(path:string,body:object){
+        const {data}=await supabase.auth.getSession();
+        if(!data.session?.access_token)throw Error("Sign in as owner first.");
+        const response=await fetch(path,{method:"POST",headers:{Authorization:"Bearer "+data.session.access_token,"Content-Type":"application/json"},body:JSON.stringify(body)});
+        const result=await response.json();
+        if(!response.ok)throw Error(result.error??"Supplier request failed");
+        return result;
+      }
+      for(let n=0;n<todo.length;n++){
+        const p=todo[n];
+        setFindMessage("Checking "+(n+1)+"/"+todo.length+" — "+p.title);
+        const audit=await call("/api/admin/expansion-288",{ids:[p.blueprintId],deep:true});
+        const a=audit.reviewed?.[0];
+        if(a?.blueprintId!==p.blueprintId)throw Error("Unexpected supplier identity");
+        if(a.status!=="US_PROVIDER_IDENTIFIED"){
+          reports[String(p.blueprintId)]={blueprintId:p.blueprintId,status:a.status,reason:a.reason};
+        }else{
+          const result=await call("/api/admin/expansion-288-costs",{items:[{blueprintId:p.blueprintId,providerId:a.usProviderId,title:p.title}]});
+          const row=result.results?.[0];
+          if(row?.blueprintId!==p.blueprintId)throw Error("Unexpected price identity");
+          reports[String(p.blueprintId)]=row;
+        }
+        setFoundReports({...reports});
+        if(n+1<todo.length)await new Promise(resolve=>setTimeout(resolve,12000));
+      }
+      setFindMessage("Review complete. "+Object.values(reports).filter(r=>r.samples?.length).length+" exact quotes found. Existing prices unchanged.");
+    }catch(e){setFindMessage(e instanceof Error?e.message:"Supplier review interrupted.");}
+    finally{setFinding(false);}
+  }
   const existingVariants=useMemo(()=>existing?.styles.flatMap(x=>x.variants)??[],[existing]);
   const readyNew=newRows.filter(x=>x.status==="Cost-based proposal"||x.status==="Owner audit proposal");
   const syncedItemsByTitle=new Map((synced?.items??[]).map(item=>[
@@ -179,17 +217,23 @@ export default function FixedPriceReviewPage(){
     <Link href="/admin/expansion-288" className="novea-fixed-back">← NOVÉA Management</Link>
     <header className="novea-fixed-hero">
       <p>OWNER PRICE REVIEW · PRIVATE · NO CHANGES TO CHECKOUT</p>
-      <h1>Fixed-price review for all 400 products</h1>
+      <h1>Fixed-price catalog review</h1>
       <p>Proposals end in .99 and include U.S. basic shipping, estimated card fees and the existing seasonal allowance. The new minimum modeled contribution target is <strong>$5 per item</strong>.</p>
       <p>Existing live prices are unchanged. The new 288 products remain in the public catalog whether or not their prices are ready. All price comparisons are visible here—no spreadsheet is needed.</p>
     </header>
     <div className="novea-fixed-stats">
-      <div><strong>400</strong><span>Catalog styles</span></div>
+      <div><strong>{newRows.filter(p=>p.fixedFromCents===null).length}</strong><span>Original styles missing prices</span></div>
       <div><strong>{existing?.existingStylesWithCostBasedProposals??"—"}</strong><span>Existing styles with cost comparisons</span></div>
       <div><strong>{readyNew.length}</strong><span>Original catalog styles with supplier-cost proposals</span></div>
       <div><strong>{NOV_OWNER_AUDIT_UNMATCHED.length}</strong><span>Replacement styles with owner-audited price proposals</span></div>
     </div>
     <p style={{margin:"12px 0 18px"}}><Link href="/admin/expansion-288" style={{display:"inline-block",padding:"11px 16px",border:"1px solid #ba97ac",borderRadius:9,background:"#eadce5",color:"#492b3e",fontWeight:700,textDecoration:"none"}}>Get missing exact supplier prices</Link> <span style={{fontSize:13}}>NOVÉA owner sign-in required. No checkout or customer orders are created.</span></p>
+    <section style={{padding:16,border:"1px solid #ba97ac",borderRadius:9}}>
+      <button type="button" disabled={finding||!newRows.length} onClick={findMissing} style={{padding:"12px 16px",background:"#eadce5",color:"#492b3e",fontWeight:700,borderRadius:9}}> {finding?"Finding prices…":"Find Missing Prices — Original Products Only"}</button>
+      <p>Read-only supplier search. No substitutions, purchases, new supplier records or retail changes. Keep this tab open.</p>
+      <p role="status">{findMessage}</p>
+      {Object.values(foundReports).map(r=><p key={r.blueprintId}>{newRows.find(p=>p.blueprintId===r.blueprintId)?.title}: {r.samples?.length?dollars(Math.min(...r.samples.map(s=>s.proposedRetailCents))):r.reason??r.status}</p>)}
+    </section>
     {authMessage&&<p role="status" className="novea-fixed-notice">{authMessage}</p>}
     {synced&&<p role="status" style={{fontSize:14,color:"#355F4B"}}>Owner pricing saved to NOVÉA: {synced.quotedStyles} styles / {synced.quotedOptions} exact options. Checkout remains unchanged.</p>}
     <section aria-label="Daily fixed-price check" style={{border:"1px solid #e1d4dc",borderRadius:12,padding:"16px 20px",background:"#fff"}}>
