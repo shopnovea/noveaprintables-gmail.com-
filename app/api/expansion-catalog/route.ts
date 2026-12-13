@@ -54,9 +54,9 @@ async function currentPrivatePricing(path:string):Promise<unknown|null>{
 /** Allow recovered options to join the regular public storefront; this is
  * a read from private storage, never a live Printify call per shop page.
  */
-async function recoveredRows():Promise<Row[]|null>{
+async function recoveredRows(path="internal/owner-pricing/auto-recovered-288.json",kind="NOVEA_AUTO_RECOVERED_EXACT_COST"):Promise<Row[]|null>{
   try{
-    const raw=await currentPrivatePricing("internal/owner-pricing/auto-recovered-288.json");
+    const raw=await currentPrivatePricing(path);
     if(!raw)return null;
     const src=raw as {
       kind?:string;checkoutApproved?:boolean;
@@ -64,7 +64,7 @@ async function recoveredRows():Promise<Row[]|null>{
         category:string;brand:string;image:string}>;
       priceReviews?:Record<string,{status:string;samples?:Array<{proposedRetailCents:number}>}>;
     };
-    if(src.kind!=="NOVEA_AUTO_RECOVERED_EXACT_COST"||
+    if(src.kind!==kind||
        src.checkoutApproved!==false||!Array.isArray(src.items)||
        !src.priceReviews)return null;
     const result:Row[]=[];
@@ -169,6 +169,12 @@ export async function GET(){
       }else if(!existingTitles.has(row.title.toLowerCase())){
         items.push(row);
         existingTitles.add(row.title.toLowerCase());
+      }
+    }
+    const extra=await recoveredRows("internal/owner-pricing/expansion-106.json","NOVEA_OWNER_PRICING_PRELIMINARY_ONLY");
+    for(const row of extra??[]){
+      if(!existing.has(row.blueprintId)&&!existingTitles.has(row.title.toLowerCase())){
+        items.push(row);existing.set(row.blueprintId,items.length-1);existingTitles.add(row.title.toLowerCase());
       }
     }
     return NextResponse.json({available:true,
