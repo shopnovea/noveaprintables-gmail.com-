@@ -2574,6 +2574,311 @@ export default function AdminPage() {
             Check All Product Prices &amp; Find Missing Prices
           </a>
         </section>
+        <section style={panelStyle} aria-labelledby="live-orders-queue">
+          <h2 id="live-orders-queue">Live Sales &amp; Production Queue</h2>
+          <p>Customers personalize and approve their designs, then pay through Stripe. Verified paid orders are saved securely. Eligible new orders can move to Printify automatically; any artwork, address, payment or supplier-cost problem stays on hold for owner review.</p>
+          <button type="button" style={buttonStyle}
+            disabled={ordersLoading}
+            onClick={() => {
+              setFilter("live");
+              void loadOrders();
+              document.getElementById("order-management")?.scrollIntoView({behavior:"smooth",block:"start"});
+            }}>
+            {ordersLoading ? "Loading paid orders..." : "Open Paid Orders & Fulfillment"}
+          </button>
+          {ordersLoaded && (
+            <p role="status" style={{fontWeight:700,color:"#652C46",marginBottom:0}}>
+              {orders.filter(order=>!order.is_test && order.status==="paid" &&
+                !["submitted","shipped","delivered"].includes(order.fulfillment_status)).length}
+              {" "}paid live order(s) awaiting or requiring a manual fulfillment step.
+            </p>
+          )}
+          <p style={{fontSize:13,lineHeight:1.7,color:"#604F55"}}>
+            For each genuine paid order: review its artwork and shipping address; approve it;
+            transfer the artwork; create the Printify order on hold; review actual costs; then
+            explicitly authorize production. The final authorization can charge your Printify
+            payment method. Verification/test orders are never sent to production.
+          </p>
+          <a href="/creative-studio/products" style={{color:"#652C46",fontWeight:700}}>
+            View customer-facing products 
+          </a>
+        </section>        <section style={{
+          ...panelStyle,
+          background: "#E0E6D9"
+        }}>
+          <h2 id="order-management">Order Management</h2>          <div style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 12,
+            alignItems: "center"
+          }}>
+            <button
+              onClick={loadOrders}
+              disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || ordersLoading || previewLoading !== null || approving !== null}
+              style={buttonStyle}
+            >
+              {ordersLoading ? "Loading..." : "Load Orders"}
+            </button>
+
+            <select
+              value={filter}
+              onChange={(e) => { setPreview(null); setPreviewError(null); setFilter(e.target.value); }}
+              disabled={syncing !== null || authorizing !== null || previewLoading !== null || approving !== null}
+              aria-label="Filter orders"
+              style={{
+                padding: 12,
+                borderRadius: 8,
+                border: "1px solid #B9B9B9"
+              }}
+            >
+              <option value="all">Active Orders</option>
+              <option value="live">Live Customer Orders</option>
+              <option value="test">Test Orders</option>
+              <option value="verification">Owner Verification History</option>
+            </select>
+          </div>
+
+          {ordersError && (
+            <p style={{ color: "#A33" }}>{ordersError}</p>
+          )}
+
+          {ordersLoaded && (
+            <>
+              <p>
+                Showing {visibleOrders.length} {filter === "verification" ? "owner verification" : "active"} orders
+                {verificationOrderCount > 0 && filter !== "verification" && (
+                  <> · {verificationOrderCount} historical verification purchase{verificationOrderCount === 1 ? "" : "s"} excluded from this queue</>
+                )}
+              </p>
+              {verificationOrderCount > 0 && filter !== "verification" && (
+                <p style={{fontSize:14,color:"#6B5E62"}}>
+                  The December 5 owner verification payment remains in the accounting history,
+                  but is excluded from production. To view it, choose <strong>Owner Verification History</strong>.
+                </p>
+              )}
+
+              {visibleOrders.length === 0 && (
+                <p>No orders found.</p>
+              )}
+
+              {visibleOrders.map((order) => {
+                const total =
+                  order.amount_paid_cents !== null
+                    ? order.amount_paid_cents / 100
+                    : Number(order.item_price) * order.quantity
+                      + Number(order.shipping_amount || 0);
+
+                const costs = [order.printify_production_cost_cents, order.printify_shipping_cost_cents, order.printify_tax_cents];
+                const verified = costs.every(v => typeof v === "number" && Number.isSafeInteger(v) && v >= 0) && typeof order.printify_total_cost_cents === "number" && costs.reduce<number>((sum, v) => sum + (v ?? 0), 0) === order.printify_total_cost_cents;
+                const fee = Math.round(total * 100 * 0.029) + 30;
+                const profit = verified && !order.is_test && order.currency === "usd" ? (Math.round(total * 100) - fee - order.printify_total_cost_cents!) / 100 : null;
+                const money = (v?: number | null) => typeof v === "number" && Number.isFinite(v) ? `$${(v / 100).toFixed(2)}` : "Pending";
+                const shippingName = ({1: "Standard", 2: "Priority", 3: "Express", 4: "Economy"} as Record<number, string>)[order.printify_shipping_method ?? 0] || "Pending";
+                return (
+                  <article key={order.id} id={"order-card-" + order.id} style={{
+                    background: focusedOrderId === order.id ? "#FFFCF0" : "#FFF",
+                    outline: focusedOrderId === order.id ? "2px solid #A58D79" : "none",
+                    borderRadius: 12,
+                    padding: 20,
+                    marginTop: 15,
+                    lineHeight: 1.8
+                  }}>
+                    <div style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      flexWrap: "wrap",
+                      gap: 10
+                    }}>
+                      <strong>
+                        {order.product_name || "Keepsake Order"}
+                      </strong>
+
+                      <span style={{
+                        background: order.excludedFromProduction || order.is_test
+                          ? "#EEE5D8"
+                          : "#E0E6D9",
+                        padding: "4px 12px",
+                        borderRadius: 20
+                      }}>
+                        {order.excludedFromProduction ? "OWNER VERIFICATION — NO PRODUCTION" : order.is_test ? "TEST ORDER" : "LIVE ORDER"}
+                      </span>
+                    </div>
+
+                    {order.excludedFromProduction && (
+                      <p role="note" style={{border:"1px solid #D7B9AC",background:"#FCF5EB",padding:12,borderRadius:9,fontWeight:700,color:"#652C46"}}>
+                        Historical live-payment verification purchase. The payment record is retained, but this order must never be fulfilled or submitted to Printify.
+                      </p>
+                    )}
+                    <p>
+                      {new Date(order.created_at).toLocaleString()}
+                    </p>
+
+                    <div>Order ID: {order.id}</div>
+                    <div>Quantity: {order.quantity}</div>
+                    <div>
+                      Amount paid: ${total.toFixed(2)}{" "}
+                      {(order.currency || "usd").toUpperCase()}
+                    </div>
+                    <div>Payment status: {order.status}</div>
+                    <div>
+                      Design approved: {order.design_approved_at ? "Yes" : "No"}
+                    </div>
+                    <div>
+                      Fulfillment: {order.fulfillment_status || "not_submitted"}
+                    </div>
+
+                    <hr />
+
+                    <strong>Approved Artwork</strong>
+                    <div style={{ margin: "12px 0" }}>
+                      <button style={buttonStyle}
+                        disabled={syncing !== null || authorizing !== null || !order.design_approved_at || previewLoading !== null || approving !== null}
+                        onClick={() => viewArtwork(order.id)}>
+                        {previewLoading === order.id ? "Loading artwork..." : "View Approved Artwork"}
+                      </button>
+                    </div>
+                    {previewError?.orderId === order.id && (
+                      <p role="alert" style={{ color: "#A33" }}>{previewError.message}</p>
+                    )}
+                    {preview?.orderId === order.id && (
+                      <div style={{ marginBottom: 16 }}>
+                        <p style={{ color: "#426747" }}>Artwork matches recorded customer approval.</p>
+                        <img src={preview.url} alt="Approved customer print artwork" style={{ display: "block", width: "100%", height: "auto", border: "1px solid #DDD5CC", borderRadius: 8 }} />
+                        <button style={{ ...buttonStyle, marginTop: 12 }} onClick={() => setPreview(null)}>Close Preview</button>
+                      </div>
+                    )}
+                    <hr />
+
+                    <strong>Shipping Information</strong>
+
+                    {order.shipping ? (
+                      <div>
+                        <div>{order.shipping.recipient_name}</div>
+                        <div>{order.shipping.address_line1}</div>
+                        {order.shipping.address_line2 && (
+                          <div>{order.shipping.address_line2}</div>
+                        )}
+                        <div>
+                          {order.shipping.city}, {order.shipping.state}{" "}
+                          {order.shipping.postal_code}
+                        </div>
+                        <div>{order.shipping.country}</div>
+                        <div>{order.shipping.email}</div>
+                        <div>{order.shipping.phone || "No phone recorded"}</div>
+                      </div>
+                    ) : (
+                      <p>No shipping record available.</p>
+                    )}
+
+                    <hr />
+
+                    <strong>Production Approval</strong>
+                    {order.excludedFromProduction ? (
+                      <p>Owner verification purchase — production permanently disabled.</p>
+                    ) : order.is_test ? (
+                      <p>Test order — production approval disabled.</p>
+                    ) : order.fulfillment_approved_at ? (
+                      <p style={{ color: "#426747" }}>Approved for production: {new Date(order.fulfillment_approved_at).toLocaleString()}</p>
+                    ) : (
+                      <div>
+                        <p><strong>Customer approval is already recorded.</strong> This is a separate owner decision to release the paid order for production. First click <strong>View Approved Artwork</strong> above and compare the exact stored print file with what the customer ordered. Do not approve if the artwork differs.</p>
+                        {preview?.orderId !== order.id && <p style={{color:"#8B3149",fontWeight:700}}>Production approval remains locked until you open and inspect this order's saved artwork.</p>}
+                        <button style={buttonStyle} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading || previewLoading !== null || preview?.orderId !== order.id || order.status !== "paid" || !order.shipping || !order.design_approved_at || order.fulfillment_status !== "not_submitted" || !!order.printify_order_id} onClick={() => approveOrder(order)}>
+                          {approving === order.id ? "Recording approval..." : "Approve for Production"}
+                        </button>
+                      </div>
+                    )}
+                    {approvalMessage?.orderId === order.id && <p role="status" style={{ color: approvalMessage.error ? "#A33" : "#426747" }}>{approvalMessage.message}</p>}
+                    <hr />
+                    <strong>Artwork Transfer</strong>
+                    <div>Status: {({ not_uploaded: "Not uploaded", uploading: "Uploading — review if interrupted", uploaded: "Uploaded", review_required: "Review required" } as Record<string, string>)[order.artwork_transfer_status] || order.artwork_transfer_status || "Not uploaded"}</div>
+                    {order.printify_artwork_id && <div>Printify artwork ID: {order.printify_artwork_id}</div>}
+                    {order.artwork_transferred_at && <div>Transferred: {new Date(order.artwork_transferred_at).toLocaleString()}</div>}
+                    {order.artwork_transfer_error && <p role="alert" style={{ color: "#A33" }}>{order.artwork_transfer_error}</p>}
+                    {order.excludedFromProduction ? <p>Owner verification purchase — artwork transfer permanently disabled.</p> : order.is_test ? <p>Test order — artwork transfer disabled.</p> : fulfillmentMode === "disabled" ? <p>Fulfillment is disabled.</p> : order.canTransferArtwork ? (
+                      <button style={buttonStyle} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading} onClick={() => transferArtwork(order)}>{transferring === order.id ? "Transferring..." : "Transfer Artwork to Printify"}</button>
+                    ) : <p>Artwork transfer is not currently available for this order.</p>}
+                    {transferMessage?.orderId === order.id && <p role="status" style={{ color: transferMessage.error ? "#A33" : "#426747" }}>{transferMessage.message}</p>}
+                    <hr />
+                    <strong>Printify Order Creation</strong>
+                    <div>Status: {order.fulfillment_status === "created" ? "Created — review in Printify" : order.fulfillment_status === "processing" ? "Creation in progress — review if interrupted" : order.fulfillment_status === "review_required" ? "Manual review required" : order.fulfillment_status || "not_submitted"}</div>
+                    {order.fulfillment_error && <p role="alert" style={{ color: "#A33" }}>{order.fulfillment_error}</p>}
+                    {order.excludedFromProduction ? <p>Owner verification purchase — Printify order creation permanently disabled.</p> : order.is_test ? <p>Test order — Printify order creation disabled.</p> : order.printify_order_id ? <p>Printify order already recorded. Review its status before production.</p> : fulfillmentMode === "disabled" ? <p>Fulfillment is disabled.</p> : order.canCreatePrintifyOrder ? (
+                      <button style={buttonStyle} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading} onClick={() => createOrder(order)}>{creating === order.id ? "Creating order..." : "Create Printify Order"}</button>
+                    ) : <p>Order creation is not currently available.</p>}
+                    {creationMessage?.orderId === order.id && <p role="status" style={{ color: creationMessage.error ? "#A33" : "#426747" }}>{creationMessage.message}</p>}
+                    <div>
+                      Printify order: {order.printify_order_id || "Not submitted"}
+                    </div>
+                    <div>
+                      Carrier: {order.shipping_carrier || "Pending"}
+                    </div>
+                    <div>
+                      Tracking: {order.tracking_number || "Pending"}
+                    </div>
+                    <hr />
+                    <strong>Shipping & Tracking</strong>
+                    <div>Printify status: {order.printify_status || "Pending"}</div>
+                    {order.tracking_synced_at && <div>Last updated: {new Date(order.tracking_synced_at).toLocaleString()}</div>}
+                    {order.printify_production_at && <div>Production requested: {new Date(order.printify_production_at).toLocaleString()}</div>}
+                    {order.printify_fulfilled_at && <div>Fulfilled: {new Date(order.printify_fulfilled_at).toLocaleString()}</div>}
+                    {order.tracking_sync_error && <p role="alert" style={{ color: "#A33" }}>{order.tracking_sync_error}</p>}
+                    {(order.printify_shipments || []).map((shipment, index) => (
+                      <div key={index} style={{ margin: "10px 0" }}>
+                        <strong>Package {index + 1}</strong>
+                        <div>Carrier: {shipment.carrier || "Pending"}</div>
+                        <div>Tracking: {shipment.tracking_number || "Pending"}</div>
+                        {shipment.tracking_url?.startsWith("https://") && <a href={shipment.tracking_url} target="_blank" rel="noopener noreferrer">Track package</a>}
+                        {shipment.delivered_at && <div>Delivered: {new Date(shipment.delivered_at).toLocaleString()}</div>}
+                      </div>
+                    ))}
+                    {order.is_test ? <p>Test order — tracking synchronization disabled.</p> : !order.printify_order_id ? <p>Tracking becomes available after a Printify order is recorded.</p> : (
+                      <button style={buttonStyle} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading || previewLoading !== null} onClick={() => syncTracking(order)}>{syncing === order.id ? "Updating tracking..." : "Refresh Shipping & Tracking"}</button>
+                    )}
+                    {syncMessage?.orderId === order.id && <p role="status" style={{ color: syncMessage.error ? "#A33" : "#426747" }}>{syncMessage.message}</p>}
+
+
+                    <hr />
+                    <strong>Fulfillment Costs & Estimated Profit</strong>
+                    <div>Personalized product: {order.product_creation_status || "Not created"}</div>
+                    {order.printify_product_id && <div>Printify product ID: {order.printify_product_id}</div>}
+                    {order.product_creation_error && <p role="alert" style={{ color: "#A33" }}>{order.product_creation_error}</p>}
+                    {order.is_test ? <p>Test order — no actual fulfillment costs or profit.</p> : (
+                      <div style={{ background: "#FCF5EB", padding: 16, borderRadius: 10, margin: "12px 0" }}>
+                        <div>Selected shipping: {shippingName}</div>
+                        <div>Manufacturing: {money(order.printify_production_cost_cents)}</div>
+                        <div>Shipping: {money(order.printify_shipping_cost_cents)}</div>
+                        <div>Supplier tax: {money(order.printify_tax_cents)}</div>
+                        <div><strong>Total fulfillment: {verified ? money(order.printify_total_cost_cents) : "Pending verification"}</strong></div>
+                        <div>Approved cost limit: {money(order.maxFulfillmentCostCents)}</div>
+                        {profit !== null && <><div>Estimated Stripe fee: {money(fee)}</div><div><strong>Estimated profit: ${profit.toFixed(2)}</strong></div><p style={{ fontSize: 13 }}>Assumes 2.9% + $0.30 card fee; excludes other taxes, refunds and overhead.</p></>}
+                        {!verified && <p>Final costs must be verified before manufacturing.</p>}
+                      </div>
+                    )}
+                    <hr />
+                    <strong>Final Manufacturing Authorization</strong>
+                    {order.production_authorization_started_at && <div>Authorization started: {new Date(order.production_authorization_started_at).toLocaleString()}</div>}
+                    {order.production_authorized_at && <div>Authorized: {new Date(order.production_authorized_at).toLocaleString()}</div>}
+                    {order.fulfillment_submitted_at && <div>Submitted: {new Date(order.fulfillment_submitted_at).toLocaleString()}</div>}
+                    {order.excludedFromProduction ? <p>Owner verification purchase — manufacturing authorization permanently disabled.</p> : order.is_test ? <p>Test order — manufacturing authorization disabled.</p> : order.fulfillment_status === "review_required" || order.fulfillment_status === "authorizing" ? (
+                      <p role="alert" style={{ color: "#A33" }}>Manual review required if interrupted. Check Stripe and Printify before taking further action. Do not submit again.</p>
+                    ) : order.production_authorized_at || order.fulfillment_submitted_at ? (
+                      <p style={{ color: "#426747" }}>Production authorization recorded. Check Printify for current manufacturing status.</p>
+                    ) : fulfillmentMode === "disabled" ? <p>Fulfillment is disabled.</p> : order.canAuthorizeProduction && verified && typeof order.maxFulfillmentCostCents === "number" && order.printify_total_cost_cents! <= order.maxFulfillmentCostCents ? (
+                      <div>
+                        <p>Review print-ready artwork, shipping details and actual manufacturing and shipping costs in Printify first. Authorization may charge your payment method.</p>
+                        <button style={{ ...buttonStyle, background: "#EEE5D8" }} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading || previewLoading !== null} onClick={() => authorizeProduction(order)}>{authorizing === order.id ? "Authorizing..." : "Authorize Production"}</button>
+                      </div>
+                    ) : <p>Manufacturing authorization is not currently available.</p>}
+                    {productionMessage?.orderId === order.id && <p role="status" style={{ color: productionMessage.error ? "#A33" : "#426747" }}>{productionMessage.message}</p>}
+                  </article>
+                );
+              })}
+            </>
+          )}
+        </section>
+
+        <details style={{...panelStyle,marginTop:24}}><summary style={{cursor:"pointer",fontWeight:700}}>Advanced supplier setup &amp; diagnostics</summary>
         <SupplierRecoveryControl />
         <p>Private owner dashboard</p>
         <section style={{...panelStyle,background:"#EAF2F7",
@@ -2922,35 +3227,7 @@ export default function AdminPage() {
             </span>}
           </>}
         </section>
-        <section style={panelStyle} aria-labelledby="live-orders-queue">
-          <h2 id="live-orders-queue">Live Sales &amp; Production Queue</h2>
-          <p>Customers personalize and approve their designs, then pay through Stripe. Verified paid orders are saved securely. Eligible new orders can move to Printify automatically; any artwork, address, payment or supplier-cost problem stays on hold for owner review.</p>
-          <button type="button" style={buttonStyle}
-            disabled={ordersLoading}
-            onClick={() => {
-              setFilter("live");
-              void loadOrders();
-              document.getElementById("order-management")?.scrollIntoView({behavior:"smooth",block:"start"});
-            }}>
-            {ordersLoading ? "Loading paid orders..." : "Open Paid Orders & Fulfillment"}
-          </button>
-          {ordersLoaded && (
-            <p role="status" style={{fontWeight:700,color:"#652C46",marginBottom:0}}>
-              {orders.filter(order=>!order.is_test && order.status==="paid" &&
-                !["submitted","shipped","delivered"].includes(order.fulfillment_status)).length}
-              {" "}paid live order(s) awaiting or requiring a manual fulfillment step.
-            </p>
-          )}
-          <p style={{fontSize:13,lineHeight:1.7,color:"#604F55"}}>
-            For each genuine paid order: review its artwork and shipping address; approve it;
-            transfer the artwork; create the Printify order on hold; review actual costs; then
-            explicitly authorize production. The final authorization can charge your Printify
-            payment method. Verification/test orders are never sent to production.
-          </p>
-          <a href="/creative-studio/products" style={{color:"#652C46",fontWeight:700}}>
-            View customer-facing products 
-          </a>
-        </section>
+
         <section style={panelStyle}>
           <h2>Verify Your $14.99 Mouse Pad Purchase</h2>
           <p>Compare recent live Stripe payments with NOVÉA's saved orders.
@@ -3616,11 +3893,7 @@ export default function AdminPage() {
           )}
         </section>
 
-        <section style={{
-          ...panelStyle,
-          background: "#E0E6D9"
-        }}>
-          <h2 id="order-management">Order Management</h2>
+
           <div style={{border:"1px solid #ccb5bf",borderRadius:12,padding:14,margin:"14px 0 24px",background:"#FFF9F6"}}>
             <h3 style={{margin:"0 0 8px",fontSize:18}}>Two-Sided Ceramic Ornaments — $21.99</h3>
             <p style={{fontSize:14}}>All four shapes passed cost review: Circle, Heart, Oval, Star. Each costs $21.99 with basic U.S. shipping. The identical approved design prints on BOTH sides. The former $31.99 one-sided oval is retired.</p>
@@ -3684,278 +3957,8 @@ export default function AdminPage() {
           </div>
           
 
-          <div style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: 12,
-            alignItems: "center"
-          }}>
-            <button
-              onClick={loadOrders}
-              disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || ordersLoading || previewLoading !== null || approving !== null}
-              style={buttonStyle}
-            >
-              {ordersLoading ? "Loading..." : "Load Orders"}
-            </button>
 
-            <select
-              value={filter}
-              onChange={(e) => { setPreview(null); setPreviewError(null); setFilter(e.target.value); }}
-              disabled={syncing !== null || authorizing !== null || previewLoading !== null || approving !== null}
-              aria-label="Filter orders"
-              style={{
-                padding: 12,
-                borderRadius: 8,
-                border: "1px solid #B9B9B9"
-              }}
-            >
-              <option value="all">Active Orders</option>
-              <option value="live">Live Customer Orders</option>
-              <option value="test">Test Orders</option>
-              <option value="verification">Owner Verification History</option>
-            </select>
-          </div>
-
-          {ordersError && (
-            <p style={{ color: "#A33" }}>{ordersError}</p>
-          )}
-
-          {ordersLoaded && (
-            <>
-              <p>
-                Showing {visibleOrders.length} {filter === "verification" ? "owner verification" : "active"} orders
-                {verificationOrderCount > 0 && filter !== "verification" && (
-                  <> · {verificationOrderCount} historical verification purchase{verificationOrderCount === 1 ? "" : "s"} excluded from this queue</>
-                )}
-              </p>
-              {verificationOrderCount > 0 && filter !== "verification" && (
-                <p style={{fontSize:14,color:"#6B5E62"}}>
-                  The December 5 owner verification payment remains in the accounting history,
-                  but is excluded from production. To view it, choose <strong>Owner Verification History</strong>.
-                </p>
-              )}
-
-              {visibleOrders.length === 0 && (
-                <p>No orders found.</p>
-              )}
-
-              {visibleOrders.map((order) => {
-                const total =
-                  order.amount_paid_cents !== null
-                    ? order.amount_paid_cents / 100
-                    : Number(order.item_price) * order.quantity
-                      + Number(order.shipping_amount || 0);
-
-                const costs = [order.printify_production_cost_cents, order.printify_shipping_cost_cents, order.printify_tax_cents];
-                const verified = costs.every(v => typeof v === "number" && Number.isSafeInteger(v) && v >= 0) && typeof order.printify_total_cost_cents === "number" && costs.reduce<number>((sum, v) => sum + (v ?? 0), 0) === order.printify_total_cost_cents;
-                const fee = Math.round(total * 100 * 0.029) + 30;
-                const profit = verified && !order.is_test && order.currency === "usd" ? (Math.round(total * 100) - fee - order.printify_total_cost_cents!) / 100 : null;
-                const money = (v?: number | null) => typeof v === "number" && Number.isFinite(v) ? `$${(v / 100).toFixed(2)}` : "Pending";
-                const shippingName = ({1: "Standard", 2: "Priority", 3: "Express", 4: "Economy"} as Record<number, string>)[order.printify_shipping_method ?? 0] || "Pending";
-                return (
-                  <article key={order.id} id={"order-card-" + order.id} style={{
-                    background: focusedOrderId === order.id ? "#FFFCF0" : "#FFF",
-                    outline: focusedOrderId === order.id ? "2px solid #A58D79" : "none",
-                    borderRadius: 12,
-                    padding: 20,
-                    marginTop: 15,
-                    lineHeight: 1.8
-                  }}>
-                    <div style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      flexWrap: "wrap",
-                      gap: 10
-                    }}>
-                      <strong>
-                        {order.product_name || "Keepsake Order"}
-                      </strong>
-
-                      <span style={{
-                        background: order.excludedFromProduction || order.is_test
-                          ? "#EEE5D8"
-                          : "#E0E6D9",
-                        padding: "4px 12px",
-                        borderRadius: 20
-                      }}>
-                        {order.excludedFromProduction ? "OWNER VERIFICATION — NO PRODUCTION" : order.is_test ? "TEST ORDER" : "LIVE ORDER"}
-                      </span>
-                    </div>
-
-                    {order.excludedFromProduction && (
-                      <p role="note" style={{border:"1px solid #D7B9AC",background:"#FCF5EB",padding:12,borderRadius:9,fontWeight:700,color:"#652C46"}}>
-                        Historical live-payment verification purchase. The payment record is retained, but this order must never be fulfilled or submitted to Printify.
-                      </p>
-                    )}
-                    <p>
-                      {new Date(order.created_at).toLocaleString()}
-                    </p>
-
-                    <div>Order ID: {order.id}</div>
-                    <div>Quantity: {order.quantity}</div>
-                    <div>
-                      Amount paid: ${total.toFixed(2)}{" "}
-                      {(order.currency || "usd").toUpperCase()}
-                    </div>
-                    <div>Payment status: {order.status}</div>
-                    <div>
-                      Design approved: {order.design_approved_at ? "Yes" : "No"}
-                    </div>
-                    <div>
-                      Fulfillment: {order.fulfillment_status || "not_submitted"}
-                    </div>
-
-                    <hr />
-
-                    <strong>Approved Artwork</strong>
-                    <div style={{ margin: "12px 0" }}>
-                      <button style={buttonStyle}
-                        disabled={syncing !== null || authorizing !== null || !order.design_approved_at || previewLoading !== null || approving !== null}
-                        onClick={() => viewArtwork(order.id)}>
-                        {previewLoading === order.id ? "Loading artwork..." : "View Approved Artwork"}
-                      </button>
-                    </div>
-                    {previewError?.orderId === order.id && (
-                      <p role="alert" style={{ color: "#A33" }}>{previewError.message}</p>
-                    )}
-                    {preview?.orderId === order.id && (
-                      <div style={{ marginBottom: 16 }}>
-                        <p style={{ color: "#426747" }}>Artwork matches recorded customer approval.</p>
-                        <img src={preview.url} alt="Approved customer print artwork" style={{ display: "block", width: "100%", height: "auto", border: "1px solid #DDD5CC", borderRadius: 8 }} />
-                        <button style={{ ...buttonStyle, marginTop: 12 }} onClick={() => setPreview(null)}>Close Preview</button>
-                      </div>
-                    )}
-                    <hr />
-
-                    <strong>Shipping Information</strong>
-
-                    {order.shipping ? (
-                      <div>
-                        <div>{order.shipping.recipient_name}</div>
-                        <div>{order.shipping.address_line1}</div>
-                        {order.shipping.address_line2 && (
-                          <div>{order.shipping.address_line2}</div>
-                        )}
-                        <div>
-                          {order.shipping.city}, {order.shipping.state}{" "}
-                          {order.shipping.postal_code}
-                        </div>
-                        <div>{order.shipping.country}</div>
-                        <div>{order.shipping.email}</div>
-                        <div>{order.shipping.phone || "No phone recorded"}</div>
-                      </div>
-                    ) : (
-                      <p>No shipping record available.</p>
-                    )}
-
-                    <hr />
-
-                    <strong>Production Approval</strong>
-                    {order.excludedFromProduction ? (
-                      <p>Owner verification purchase — production permanently disabled.</p>
-                    ) : order.is_test ? (
-                      <p>Test order — production approval disabled.</p>
-                    ) : order.fulfillment_approved_at ? (
-                      <p style={{ color: "#426747" }}>Approved for production: {new Date(order.fulfillment_approved_at).toLocaleString()}</p>
-                    ) : (
-                      <div>
-                        <p><strong>Customer approval is already recorded.</strong> This is a separate owner decision to release the paid order for production. First click <strong>View Approved Artwork</strong> above and compare the exact stored print file with what the customer ordered. Do not approve if the artwork differs.</p>
-                        {preview?.orderId !== order.id && <p style={{color:"#8B3149",fontWeight:700}}>Production approval remains locked until you open and inspect this order's saved artwork.</p>}
-                        <button style={buttonStyle} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading || previewLoading !== null || preview?.orderId !== order.id || order.status !== "paid" || !order.shipping || !order.design_approved_at || order.fulfillment_status !== "not_submitted" || !!order.printify_order_id} onClick={() => approveOrder(order)}>
-                          {approving === order.id ? "Recording approval..." : "Approve for Production"}
-                        </button>
-                      </div>
-                    )}
-                    {approvalMessage?.orderId === order.id && <p role="status" style={{ color: approvalMessage.error ? "#A33" : "#426747" }}>{approvalMessage.message}</p>}
-                    <hr />
-                    <strong>Artwork Transfer</strong>
-                    <div>Status: {({ not_uploaded: "Not uploaded", uploading: "Uploading — review if interrupted", uploaded: "Uploaded", review_required: "Review required" } as Record<string, string>)[order.artwork_transfer_status] || order.artwork_transfer_status || "Not uploaded"}</div>
-                    {order.printify_artwork_id && <div>Printify artwork ID: {order.printify_artwork_id}</div>}
-                    {order.artwork_transferred_at && <div>Transferred: {new Date(order.artwork_transferred_at).toLocaleString()}</div>}
-                    {order.artwork_transfer_error && <p role="alert" style={{ color: "#A33" }}>{order.artwork_transfer_error}</p>}
-                    {order.excludedFromProduction ? <p>Owner verification purchase — artwork transfer permanently disabled.</p> : order.is_test ? <p>Test order — artwork transfer disabled.</p> : fulfillmentMode === "disabled" ? <p>Fulfillment is disabled.</p> : order.canTransferArtwork ? (
-                      <button style={buttonStyle} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading} onClick={() => transferArtwork(order)}>{transferring === order.id ? "Transferring..." : "Transfer Artwork to Printify"}</button>
-                    ) : <p>Artwork transfer is not currently available for this order.</p>}
-                    {transferMessage?.orderId === order.id && <p role="status" style={{ color: transferMessage.error ? "#A33" : "#426747" }}>{transferMessage.message}</p>}
-                    <hr />
-                    <strong>Printify Order Creation</strong>
-                    <div>Status: {order.fulfillment_status === "created" ? "Created — review in Printify" : order.fulfillment_status === "processing" ? "Creation in progress — review if interrupted" : order.fulfillment_status === "review_required" ? "Manual review required" : order.fulfillment_status || "not_submitted"}</div>
-                    {order.fulfillment_error && <p role="alert" style={{ color: "#A33" }}>{order.fulfillment_error}</p>}
-                    {order.excludedFromProduction ? <p>Owner verification purchase — Printify order creation permanently disabled.</p> : order.is_test ? <p>Test order — Printify order creation disabled.</p> : order.printify_order_id ? <p>Printify order already recorded. Review its status before production.</p> : fulfillmentMode === "disabled" ? <p>Fulfillment is disabled.</p> : order.canCreatePrintifyOrder ? (
-                      <button style={buttonStyle} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading} onClick={() => createOrder(order)}>{creating === order.id ? "Creating order..." : "Create Printify Order"}</button>
-                    ) : <p>Order creation is not currently available.</p>}
-                    {creationMessage?.orderId === order.id && <p role="status" style={{ color: creationMessage.error ? "#A33" : "#426747" }}>{creationMessage.message}</p>}
-                    <div>
-                      Printify order: {order.printify_order_id || "Not submitted"}
-                    </div>
-                    <div>
-                      Carrier: {order.shipping_carrier || "Pending"}
-                    </div>
-                    <div>
-                      Tracking: {order.tracking_number || "Pending"}
-                    </div>
-                    <hr />
-                    <strong>Shipping & Tracking</strong>
-                    <div>Printify status: {order.printify_status || "Pending"}</div>
-                    {order.tracking_synced_at && <div>Last updated: {new Date(order.tracking_synced_at).toLocaleString()}</div>}
-                    {order.printify_production_at && <div>Production requested: {new Date(order.printify_production_at).toLocaleString()}</div>}
-                    {order.printify_fulfilled_at && <div>Fulfilled: {new Date(order.printify_fulfilled_at).toLocaleString()}</div>}
-                    {order.tracking_sync_error && <p role="alert" style={{ color: "#A33" }}>{order.tracking_sync_error}</p>}
-                    {(order.printify_shipments || []).map((shipment, index) => (
-                      <div key={index} style={{ margin: "10px 0" }}>
-                        <strong>Package {index + 1}</strong>
-                        <div>Carrier: {shipment.carrier || "Pending"}</div>
-                        <div>Tracking: {shipment.tracking_number || "Pending"}</div>
-                        {shipment.tracking_url?.startsWith("https://") && <a href={shipment.tracking_url} target="_blank" rel="noopener noreferrer">Track package</a>}
-                        {shipment.delivered_at && <div>Delivered: {new Date(shipment.delivered_at).toLocaleString()}</div>}
-                      </div>
-                    ))}
-                    {order.is_test ? <p>Test order — tracking synchronization disabled.</p> : !order.printify_order_id ? <p>Tracking becomes available after a Printify order is recorded.</p> : (
-                      <button style={buttonStyle} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading || previewLoading !== null} onClick={() => syncTracking(order)}>{syncing === order.id ? "Updating tracking..." : "Refresh Shipping & Tracking"}</button>
-                    )}
-                    {syncMessage?.orderId === order.id && <p role="status" style={{ color: syncMessage.error ? "#A33" : "#426747" }}>{syncMessage.message}</p>}
-
-
-                    <hr />
-                    <strong>Fulfillment Costs & Estimated Profit</strong>
-                    <div>Personalized product: {order.product_creation_status || "Not created"}</div>
-                    {order.printify_product_id && <div>Printify product ID: {order.printify_product_id}</div>}
-                    {order.product_creation_error && <p role="alert" style={{ color: "#A33" }}>{order.product_creation_error}</p>}
-                    {order.is_test ? <p>Test order — no actual fulfillment costs or profit.</p> : (
-                      <div style={{ background: "#FCF5EB", padding: 16, borderRadius: 10, margin: "12px 0" }}>
-                        <div>Selected shipping: {shippingName}</div>
-                        <div>Manufacturing: {money(order.printify_production_cost_cents)}</div>
-                        <div>Shipping: {money(order.printify_shipping_cost_cents)}</div>
-                        <div>Supplier tax: {money(order.printify_tax_cents)}</div>
-                        <div><strong>Total fulfillment: {verified ? money(order.printify_total_cost_cents) : "Pending verification"}</strong></div>
-                        <div>Approved cost limit: {money(order.maxFulfillmentCostCents)}</div>
-                        {profit !== null && <><div>Estimated Stripe fee: {money(fee)}</div><div><strong>Estimated profit: ${profit.toFixed(2)}</strong></div><p style={{ fontSize: 13 }}>Assumes 2.9% + $0.30 card fee; excludes other taxes, refunds and overhead.</p></>}
-                        {!verified && <p>Final costs must be verified before manufacturing.</p>}
-                      </div>
-                    )}
-                    <hr />
-                    <strong>Final Manufacturing Authorization</strong>
-                    {order.production_authorization_started_at && <div>Authorization started: {new Date(order.production_authorization_started_at).toLocaleString()}</div>}
-                    {order.production_authorized_at && <div>Authorized: {new Date(order.production_authorized_at).toLocaleString()}</div>}
-                    {order.fulfillment_submitted_at && <div>Submitted: {new Date(order.fulfillment_submitted_at).toLocaleString()}</div>}
-                    {order.excludedFromProduction ? <p>Owner verification purchase — manufacturing authorization permanently disabled.</p> : order.is_test ? <p>Test order — manufacturing authorization disabled.</p> : order.fulfillment_status === "review_required" || order.fulfillment_status === "authorizing" ? (
-                      <p role="alert" style={{ color: "#A33" }}>Manual review required if interrupted. Check Stripe and Printify before taking further action. Do not submit again.</p>
-                    ) : order.production_authorized_at || order.fulfillment_submitted_at ? (
-                      <p style={{ color: "#426747" }}>Production authorization recorded. Check Printify for current manufacturing status.</p>
-                    ) : fulfillmentMode === "disabled" ? <p>Fulfillment is disabled.</p> : order.canAuthorizeProduction && verified && typeof order.maxFulfillmentCostCents === "number" && order.printify_total_cost_cents! <= order.maxFulfillmentCostCents ? (
-                      <div>
-                        <p>Review print-ready artwork, shipping details and actual manufacturing and shipping costs in Printify first. Authorization may charge your payment method.</p>
-                        <button style={{ ...buttonStyle, background: "#EEE5D8" }} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading || previewLoading !== null} onClick={() => authorizeProduction(order)}>{authorizing === order.id ? "Authorizing..." : "Authorize Production"}</button>
-                      </div>
-                    ) : <p>Manufacturing authorization is not currently available.</p>}
-                    {productionMessage?.orderId === order.id && <p role="status" style={{ color: productionMessage.error ? "#A33" : "#426747" }}>{productionMessage.message}</p>}
-                  </article>
-                );
-              })}
-            </>
-          )}
-        </section>
-
+        </details>
         <p style={{ textAlign: "center", fontSize: 13 }}>
           NOVÉA ODELIS · Owner Management
         </p>
