@@ -1653,7 +1653,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  const verifiedPrice:undefined=undefined;
  const displayedPrice=live?1499:
    confirmedPrice?.id===Number(selectedVariantId)?
-     confirmedPrice.price:null;
+     confirmedPrice.price:(displayPrices[String(selectedVariantId)]??null);
  useEffect(()=>{
    let active=true;
    setConfirmedPrice(null);
@@ -1993,10 +1993,10 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   // not on every catalog card or color change.
   useEffect(()=>{
     let active=true;
-    setPrice(null);setChecking(Boolean(selected));
+    setPrice(displayPrices[String(selected)]??null);setChecking(Boolean(selected));
     if(!selected)return()=>{active=false};
     void approvedRetailPriceForVariant(selected).then(fixed=>{
-      if(active)setPrice(fixed);
+      if(active)setPrice(fixed??displayPrices[String(selected)]??null);
     }).catch(()=>{/* No inferred or item-only price. */})
       .finally(()=>{if(active)setChecking(false);});
     return()=>{active=false};
