@@ -20,40 +20,74 @@ type Snapshot={kind:string;checkoutApproved:false;
 const PRICE_PATH="internal/owner-pricing/expansion-288.json";
 const COST_PREFIX="NOVÉA INTERNAL 288 COST DO NOT PRINT — ";
 let cached:{until:number;result:Snapshot|null}|null=null;
+const RECOVERED_PATH="internal/owner-pricing/auto-recovered-288.json";
+function readyReview(q:Review|undefined):q is Review{
+  return !!q&&q.status==="PRICE_PROPOSAL_READY"&&
+    Number.isSafeInteger(q.providerId)&&q.providerId>0&&
+    typeof q.hiddenCostRecordId==="string"&&
+    /^\\w{12,64}$/.test(q.hiddenCostRecordId)&&
+    Array.isArray(q.samples)&&q.samples.length>0;
+}
+function validOwner(src:Snapshot|null):src is Snapshot{
+  return !!src&&src.kind==="NOVEA_OWNER_PRICING_PRELIMINARY_ONLY"&&
+    src.checkoutApproved===false&&Array.isArray(src.items)&&
+    src.items.length===288&&!!src.priceReviews;
+}
+function validRecovered(src:Snapshot|null):src is Snapshot{
+  return !!src&&src.kind==="NOVEA_AUTO_RECOVERED_EXACT_COST"&&
+    src.checkoutApproved===false&&Array.isArray(src.items)&&
+    src.items.length>0&&!!src.priceReviews;
+}
 async function snapshot():Promise<Snapshot|null>{
   if(cached&&Date.now()<cached.until)return cached.result;
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
   const service=process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!url||!service)return null;
   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
-  const {data,error}=await db.storage.from("novea-private-pricing").download(PRICE_PATH);
-  if(error||!data){
-    // The owner may have 280+ existing unpublished Printify cost records
-    // before their private browser audit has been synchronized.
-    const recovered=await db.storage.from("novea-private-pricing")
-      .download("internal/owner-pricing/auto-recovered-288.json");
-    if(recovered.error||!recovered.data){cached={until:Date.now()+12000,result:null};return null;}
-    try{
-      const value=JSON.parse(await recovered.data.text()) as Snapshot;
-      if(value.kind!=="NOVEA_AUTO_RECOVERED_EXACT_COST"||
-         value.checkoutApproved!==false||!Array.isArray(value.items)||
-         !value.items.length||!value.priceReviews)
-        throw Error("Invalid recovered supplier data");
-      cached={until:Date.now()+25000,result:value};
-      return value;
-    }catch{cached={until:Date.now()+12000,result:null};return null;}
+  async function read(path:string):Promise<Snapshot|null>{
+    const {data,error}=await db.storage.from("novea-private-pricing").download(path);
+    if(error||!data)return null;
+    try{return JSON.parse(await data.text()) as Snapshot;}catch{return null;}
   }
-  try{
-    const value=JSON.parse(await data.text()) as Snapshot;
-    if(value.kind!=="NOVEA_OWNER_PRICING_PRELIMINARY_ONLY"||
-      value.checkoutApproved!==false||!Array.isArray(value.items)||
-      value.items.length!==288||!value.priceReviews)
-      throw Error("Invalid owner supplier snapshot");
-    cached={until:Date.now()+25000,result:value};
-    return value;
-  }catch{
-    cached={until:Date.now()+12000,result:null};return null;
+  const [rawOwner,rawRecovered]=await Promise.all([read(PRICE_PATH),read(RECOVERED_PATH)]);
+  const owner=validOwner(rawOwner)?rawOwner:null;
+  const recovered=validRecovered(rawRecovered)?rawRecovered:null;
+  let result:Snapshot|null=owner??recovered;
+  if(owner&&recovered){
+    // Never lose 214 already verified supplier styles when a later owner
+    // browser sync uploads only the original 288, or vice versa. Never merge
+    // two conflicting print providers or overwrite any approved customer price.
+    const items=[...owner.items];
+    const byBlueprint=new Map(owner.items.map(item=>[item.blueprintId,item]));
+    const reviews={...owner.priceReviews};
+    const originalTitles=new Map<string,number[]>();
+    for(const item of items)originalTitles.set(item.title,
+      [...(originalTitles.get(item.title)??[]),item.blueprintId]);
+    for(const item of recovered.items){
+      const q=recovered.priceReviews[String(item.blueprintId)];
+      if(!readyReview(q)||q.blueprintId!==item.blueprintId||
+         q.title!==item.title)continue;
+      const original=byBlueprint.get(item.blueprintId);
+      if(original){
+        // The owner's exact quote wins when fully recorded. Recovery fills
+        // gaps only when identity, print area and supplier record are known.
+        if(original.title===item.title&&!readyReview(reviews[String(item.blueprintId)]))
+          reviews[String(item.blueprintId)]=q;
+        continue;
+      }
+      // Duplicate product titles are ambiguous in NOVÉA's one-product-per-
+      // style database registration. Keep those listings visible but do not
+      // introduce an ambiguous variant into the checkout resolver.
+      if(originalTitles.has(item.title))continue;
+      items.push(item);
+      reviews[String(item.blueprintId)]=q;
+      originalTitles.set(item.title,[item.blueprintId]);
+    }
+    result={kind:"NOVEA_OWNER_AND_RECOVERED_EXACT",checkoutApproved:false,
+      items,priceReviews:reviews};
   }
+  cached={until:Date.now()+(result?25000:12000),result};
+  return result;
 }
 function cents(v:unknown,min=0):v is number{
   return typeof v==="number"&&Number.isSafeInteger(v)&&v>=min&&v<=5000000;
