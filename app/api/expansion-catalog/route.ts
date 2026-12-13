@@ -80,7 +80,7 @@ async function recoveredRows(admin:SupabaseClient):Promise<Row[]|null>{
     return result;
   }catch{return null;}
 }
-async function recovered(admin:SupabaseClient){
+async function recoveredResponse(admin:SupabaseClient){
   const rows=await recoveredRows(admin);
   if(!rows)return fallback();
   const all=new Map(fallbackItems.map(p=>[p.blueprintId,p]));
@@ -104,7 +104,7 @@ export async function GET(){
     const admin=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
     const {data,error}=await admin.storage.from("novea-private-pricing")
       .download("internal/owner-pricing/expansion-288.json");
-    if(error||!data)return recovered(admin);
+    if(error||!data)return recoveredResponse(admin);
     const src=JSON.parse(await data.text()) as {
       kind?:string;checkoutApproved?:boolean;
       items?:Array<{blueprintId:number;title:string;category:string;brand:string;image:string}>;
@@ -113,7 +113,7 @@ export async function GET(){
     if(src.kind!=="NOVEA_OWNER_PRICING_PRELIMINARY_ONLY"||
        src.checkoutApproved!==false||!Array.isArray(src.items)||
        src.items.length!==288||!src.priceReviews){
-      return recovered(admin);
+      return recoveredResponse(admin);
     }
     const seen=new Set<number>(),items:Row[]=[];
     for(const p of src.items){
