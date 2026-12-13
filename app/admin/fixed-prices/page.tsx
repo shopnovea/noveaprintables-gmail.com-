@@ -155,6 +155,41 @@ export default function FixedPriceReviewPage(){
   const [searchingNew,setSearchingNew]=useState(false);
   const [newSearchMessage,setNewSearchMessage]=useState("");
   const [newCandidates,setNewCandidates]=useState<Array<{blueprintId:number;title:string;category:string;brand:string;image:string}>>([]);
+  const [reviewingNew,setReviewingNew]=useState(false);
+  const [newReviews,setNewReviews]=useState<Array<{title:string;status:string;reason?:string;samples?:Sample[]}>>([]);
+  async function reviewSelectedNew(){
+    if(reviewingNew)return;
+    setReviewingNew(true);
+    try{
+      const {data}=await supabase.auth.getSession();
+      if(!data.session?.access_token)throw Error("Owner sign-in required.");
+      const headers={Authorization:"Bearer "+data.session.access_token,"Content-Type":"application/json"};
+      const preferred=new Set(["Cotton Throw Pillow","Custom Shape Mat","Custom Shaped Pillows","Crushed Velvet Blanket","Faux Fur Blanket","Hooded Sherpa Fleece Blanket","Outdoor Rug","Outdoor Pillows","Picnic Blanket","Satin Pillowcase","Woven Wall Tapestry","Wall Clock","Comforter","Cotton Duvet Cover","Fitted Sheet (AOP)","Felt Storage Box","Laundry Bag","Christmas Tree Skirts","Tufted Floor Pillow, Round","Custom Shape Night Light (UV)","Clear Stadium Backpack","Clutch Bag","Commuter Backpack","Convertible Tote","Crossbody Backpack","Duffel Bag","Faux Leather Travel Bag","Handwoven Straw Bag","Holographic Makeup Bag","Leather Toiletry Bag","Luggage Cover","Luggage Tag","Multifunctional Diaper Backpack","Travel Belt Bag","Waterproof Travel Bag","Napkins, 4-set","Oven Mitts","PLA Bento Box with Band and Utensils","Quilted Placemat","Tablecloth","Waffle Weave Kitchen Hand Towel","Heart-Shaped Mug","Frosted Glass Coffee Mug, 11oz","Jumbo Mug, 20oz","Latte Mug","Plastic Tumbler with Straw","Thermos Food Jar, 25oz","Adult Santa Barbara Zip Hoodie","All-American Pocket Tee","Athletic Joggers (AOP)","Bomber Jacket","Champion Sweatshirt","Denim Jacket","Easy Care Sweater Vest","Easy Care V-Neck Sweater","Classic Organic Tee","Classic Oversized Tee","Cloud Tie-Dye Sweatpant","Champion Women's Heritage Cropped T-Shirt","Women's Concept Stretch Button-Front Cardigan","Women's Long Sleeve Button-Front Blouse","Women's Micro Rib Raglan Baby Tee","Athletic Long Shorts (AOP)","Men's Classic Sneakers","Flip Flops","Organic Rib Baby Tee","Soft Fleece Baby Blanket","Toddler Full-Zip Fleece Hoodie","Youth Hooded Towel","Youth Joggers (AOP)","Youth Leggings (AOP)","Youth Removable-Strap Sandals","Kid's EVA Foam Clogs (AOP)","Youth Sponge Fleece Crewneck Sweatshirt","Minky Sleeping Bag","Magnetic Powerbank","UV Phone Sanitizer and Wireless Charging Pad","Blackwater Outdoor Bluetooth Speaker","Kindle Case","Clear MacBook Cases","Compact Travel Mirror","Double Zipper Jewelry Box","Semi-Automatic Foldable Umbrella","Custom Cut Photo Pendant","Custom Shape Metal Pin","Porcelain Magnet, Square","Double-Sided Keychain Charm","Car Air Freshener","Car Seat Covers","Car Sun Shades","Car Steering Wheel Cover","License Plate","License Plate Frame","Golf Ball Marker","Coloring Book","Board Book","Wirobound Softcover Notebook, A5","Business Card Holder","Business Cards","Fine Art Postcards","Ceramic Photo Tile","Custom Metal Signs","Custom Cut Standee","Free-Standing Wooden Decor","Mahjong Mat","Gallery Board with Stand"]);
+      const selected=newCandidates.filter(p=>preferred.has(p.title));
+      const key="novea_500_candidate_review_v1";
+      let results:typeof newReviews=[];
+      try{results=JSON.parse(localStorage.getItem(key)||"[]");if(!Array.isArray(results))results=[];}catch{results=[];}
+      const completed=new Set(results.map(r=>r.title));
+      setNewReviews(results);
+      for(const p of selected.filter(p=>!completed.has(p.title))){
+        setNewSearchMessage("Checking "+p.title+" · "+results.length+" of "+selected.length);
+        const d=await fetch("/api/admin/expansion-288",{method:"POST",headers,body:JSON.stringify({ids:[p.blueprintId],international:true,deep:true})});
+        if(!d.ok)throw Error("Supplier lookup interrupted; resume using the same button.");
+        const audit=(await d.json()).reviewed?.[0];
+        let row={title:p.title,status:audit?.status??"HOLD",reason:audit?.reason??"No supplier result",samples:[] as Sample[]};
+        if(audit?.usProviderId){
+          const c=await fetch("/api/admin/expansion-288-prepare-costs",{method:"POST",headers,body:JSON.stringify({confirmed:"prepare_private_unpublished_shop_costs_only",international:true,items:[{blueprintId:p.blueprintId,providerId:audit.usProviderId,title:p.title}]})});
+          if(!c.ok)throw Error("Cost lookup interrupted; resume using the same button.");
+          const q=(await c.json()).results?.[0];
+          if(q)row={...q,title:p.title};
+        }
+        results=[...results,row];localStorage.setItem(key,JSON.stringify(results));setNewReviews(results);
+        await new Promise(resolve=>setTimeout(resolve,12000));
+      }
+      setNewSearchMessage(results.filter(r=>r.status==="PRICE_PROPOSAL_READY").length+" exact cost proposals; "+results.length+" reviewed. No products activated.");
+    }catch(e){setNewSearchMessage(e instanceof Error?e.message:"Review interrupted.");}
+    finally{setReviewingNew(false);}
+  }
   async function findNewProducts(){
     if(searchingNew)return;
     setSearchingNew(true);setNewSearchMessage("Searching connected Printify catalog…");
@@ -287,6 +322,8 @@ export default function FixedPriceReviewPage(){
     <p style={{margin:"12px 0 18px"}}><Link href="/admin/expansion-288" style={{display:"inline-block",padding:"11px 16px",border:"1px solid #ba97ac",borderRadius:9,background:"#eadce5",color:"#492b3e",fontWeight:700,textDecoration:"none"}}>Get missing exact supplier prices</Link> <span style={{fontSize:13}}>NOVÉA owner sign-in required. No checkout or customer orders are created.</span></p>
     <section style={{padding:16,border:"1px solid #ba97ac",borderRadius:9}}>
       <button type="button" disabled={searchingNew||finding||checkingAll} onClick={findNewProducts} style={{padding:"12px 16px",background:"#652c46",color:"white",fontWeight:700,borderRadius:9}}>{searchingNew?"Finding new products…":"Find New Products — Target 500"}</button>
+      {newCandidates.length>0&&<button type="button" disabled={reviewingNew||searchingNew} onClick={reviewSelectedNew} style={{padding:"12px 16px",background:"#652c46",color:"white",fontWeight:700,borderRadius:9}}>{reviewingNew?"Reviewing supplier costs…":"Verify Selected 106 Products"}</button>}
+      {newReviews.length>0&&<details><summary>{newReviews.length} supplier reviews</summary><ol>{newReviews.map(r=><li key={r.title}>{r.title} · {r.status} · {r.samples?.length??0} priced options · {r.reason}</li>)}</ol></details>}
       {newSearchMessage&&<p role="status">{newSearchMessage}</p>}
       {newCandidates.length>0&&<details><summary>View {newCandidates.length} reserve candidates</summary><ol>{newCandidates.map(p=><li key={p.blueprintId}>{p.title} · {p.category} · {p.brand}</li>)}</ol></details>}
       <button type="button" disabled={finding||checkingAll||!newRows.length} onClick={findMissing} style={{padding:"12px 16px",background:"#eadce5",color:"#492b3e",fontWeight:700,borderRadius:9}}> {finding?"Finding prices…":"Find Missing Prices — Original Products Only"}</button>
