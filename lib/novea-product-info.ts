@@ -1,5 +1,6 @@
 /** NOVÉA shopper-facing facts derived from original catalog descriptions. */
 export type ShopperInfo={summary:string;material:string|null;features:string[];note:string|null};
+import {EXTRA_INFO} from "./novea-product-info-extra";
 const INFO:Record<string,ShopperInfo>={
   "Soapstone Car Coaster": {
     "summary": "Absorbent customized coasters for car cup holders.",
@@ -424,7 +425,7 @@ const INFO:Record<string,ShopperInfo>={
     "note": "The SAME approved artwork prints on the front and the back. Clean by wiping with a soft, damp cloth."
   }
 };
-export function shopperInfo(title:string):ShopperInfo|null{return INFO[title]??null;}
+export function shopperInfo(title:string):ShopperInfo|null{return INFO[title]??EXTRA_INFO[title]??null;}
 export function includedProduct(title:string,option:string){
   if(title==="Corkwood Coaster Set"||title==="Hardboard Coasters with Cork Bottom (Set of 4)")return "4 coasters";
   if(title==="Ceramic Ornament, 4 Shapes")return "1 ornament in the chosen shape";
