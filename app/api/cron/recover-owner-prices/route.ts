@@ -196,7 +196,7 @@ async function recoverOne(
   const samples:Sample[]=[];
   const reasons={unavailable:0,printArea:0,shipping:0,contribution:0};
   for(const v of record.variants??[]){
-    if(v.is_enabled!==true||v.is_available===false||!valid(v.cost,1)){
+    if(v.is_available===false||!valid(v.cost,1)){
       reasons.unavailable++;continue;
     }
     const match=allVariants.filter(x=>x.id===v.id&&x.is_available!==false);
@@ -259,6 +259,22 @@ async function recoverOne(
       reasons.printArea?"PRINT_AREA_UNSUPPORTED":
       "SUPPLIER_VARIANTS_UNAVAILABLE");
     return null;
+  }
+  // Enable only variants with verified cost, shipping and existing print areas.
+  // This updates the private cost template only; never publishes or orders it.
+  const eligible=new Set(samples.map(s=>s.variantId));
+  const disabled=(record.variants??[]).filter(v=>eligible.has(v.id)&&v.is_enabled!==true);
+  if(disabled.length){
+    const {token}=getPrintifyConfig();
+    const updated=await fetch("https://api.printify.com/v1/shops/"+shopId+"/products/"+entry.id+".json",{
+      method:"PUT",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+      body:JSON.stringify({variants:(record.variants??[]).map(v=>({id:v.id,is_enabled:v.is_enabled===true||eligible.has(v.id)}))}),
+      signal:AbortSignal.timeout(16000)
+    });
+    if(!updated.ok)throw Error("Private template variant update HTTP "+updated.status);
+    const verified=await get<Product>("/v1/shops/"+shopId+"/products/"+entry.id+".json");
+    if(verified.visible!==false||disabled.some(v=>!verified.variants?.some(x=>x.id===v.id&&x.is_enabled===true)))
+      throw Error("Private template variant enablement not verified.");
   }
   const p=publicByBlueprint.get(entry.blueprintId);
   const item:PublicItem=p?{...p}:{blueprintId:entry.blueprintId,title:entry.title,
@@ -371,9 +387,9 @@ async function recover(request:Request){
     // Authenticated restart retries supplier reads without deleting any
     // recovered prices or pre-existing active catalog listings.
     const params=new URL(request.url).searchParams;
-    if(saved.fullVariantRecoveryVersion!=="all-variants-v1"){
+    if(saved.fullVariantRecoveryVersion!=="all-variants-v2"){
       saved.cursor=0;
-      saved.fullVariantRecoveryVersion="all-variants-v1";
+      saved.fullVariantRecoveryVersion="all-variants-v2";
     }
     const seek=Number(params.get("seek"));
     const cursor=params.has("seek")&&Number.isSafeInteger(seek)&&seek>=0&&
