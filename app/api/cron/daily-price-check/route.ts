@@ -127,7 +127,7 @@ export async function GET(request:Request){
 }
 export async function POST(request:Request){
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL,anon=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,email=process.env.KEEPSAKE_OWNER_EMAIL?.trim().toLowerCase();
-  const token=request.headers.get("authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token=request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if(!url||!anon||!email||!token)return reply({error:"Owner sign-in required."},403);
   const auth=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:{user},error}=await auth.auth.getUser(token);
