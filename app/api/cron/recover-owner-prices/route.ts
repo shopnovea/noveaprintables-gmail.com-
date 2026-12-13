@@ -5,7 +5,6 @@ import {timingSafeEqual} from "node:crypto";
 import {getPrintifyConfig} from "../../../../lib/printify";
 import {requireUSPrintifyProvider} from "../../../../lib/us-supplier-only";
 import {NOV_PUBLIC_288_STYLES} from "../../../../lib/nov-public-288-styles";
-import {diagnoseExpansionSnapshot} from "../../../../lib/novea-expansion-sale";
 import {NOV_OWNER_AUDIT_STYLE_QUOTES,NOV_OWNER_AUDIT_UNMATCHED}
   from "../../../../lib/nov-owner-audit-price-summaries";
 
@@ -60,21 +59,13 @@ const publicByBlueprint=new Map(NOV_PUBLIC_288_STYLES.map(x=>[x.blueprintId,x]))
 const valid=(n:unknown,min=0):n is number=>typeof n==="number"&&
   Number.isSafeInteger(n)&&n>=min&&n<=5000000;
 function authorized(request:Request){
-  const compare=(received:string,expected:string)=>{
-    if(expected.length<32)return false;
-    const a=Buffer.from(received),b=Buffer.from(expected);
-    return a.length===b.length&&timingSafeEqual(a,b);
-  };
-  const cron=process.env.CRON_SECRET??"";
-  const cronAuthorized=compare(request.headers.get("authorization")??"","Bearer "+cron);
-  const params=new URL(request.url).searchParams;
-  // Temporary, long-random, server-only owner recovery capability.
-  // Restricted to replaying supplier-HELD options. Not a payment, public
-  // pricing update, new Printify template, or customer catalog removal.
-  const temporary=process.env.NOVEA_RECOVERY_ONE_TIME??"";
-  const scopedAuthorized=params.get("retryUnqualified")==="yes"&&
-    compare(params.get("key")??"",temporary);
-  return cronAuthorized||scopedAuthorized;
+  // Finished owner recovery: temporary URL-key access is retired.
+  // Supplier repair remains restricted to NOVÉA's existing server cron secret.
+  const secret=process.env.CRON_SECRET??"";
+  if(secret.length<32)return false;
+  const supplied=Buffer.from(request.headers.get("authorization")??"");
+  const expected=Buffer.from("Bearer "+secret);
+  return supplied.length===expected.length&&timingSafeEqual(supplied,expected);
 }
 async function get<T>(path:string):Promise<T>{
   const {token}=getPrintifyConfig();
@@ -334,57 +325,6 @@ export async function GET(request:Request){
       previous:{kind:"NOVEA_AUTO_RECOVERED_EXACT_COST",checkoutApproved:false,
         items:[],priceReviews:{},cursor:0,totalRecords:idx.records.length,
         updatedAt:new Date().toISOString(),registered:0,held:0};
-    if(new URL(request.url).searchParams.get("inspect")==="price-status"){
-      const ids=[34,146,157,254];
-      const rows=ids.map(id=>({blueprintId:id,
-        recoveredTitle:saved.items.find(p=>p.blueprintId===id)?.title??null,
-        recoveredReviewStatus:saved.priceReviews[String(id)]?.status??null,
-        recoveredVariantIds:saved.priceReviews[String(id)]?.samples.map(p=>p.variantId).slice(0,4)??[]
-      }));
-      return response({readOnly:true,storedRecoveredCount:saved.items.length,
-        storedStyles:rows,effective:await diagnoseExpansionSnapshot(ids)});
-    }
-    // Owner-only read of print-area geometry for held styles. No supplier
-    // costs, checkout records, customer info, manufacturing, or writes.
-    // This distinguishes unsupported multi-surface geometry from malformed
-    // or absent print dimensions before designing a safe editor workflow.
-    if(new URL(request.url).searchParams.get("inspect")==="yes"){
-      const missing=idx.records.filter(entry=>
-        !saved.priceReviews[String(entry.blueprintId)]).slice(0,4);
-      const inspected=[];
-      for(const entry of missing){
-        try{
-          const [record,raw]=await Promise.all([
-            get<Product>("/v1/shops/"+getPrintifyConfig().shopId+
-              "/products/"+entry.id+".json"),
-            get<CatalogVariant[]|{variants?:CatalogVariant[]}>(
-              "/v1/catalog/blueprints/"+entry.blueprintId+
-              "/print_providers/"+entry.providerId+"/variants.json")
-          ]);
-          const list=Array.isArray(raw)?raw:raw.variants??[];
-          const enabledIds=new Set((record.variants??[])
-            .filter(v=>v.is_enabled===true).map(v=>v.id));
-          const variants=list.filter(v=>enabledIds.has(v.id)).slice(0,4);
-          inspected.push({title:entry.title,blueprintId:entry.blueprintId,
-            selectedVariantCount:enabledIds.size,
-            catalogVariantCount:list.length,
-            variants:variants.map(v=>({
-              id:v.id,title:v.title,isAvailable:v.is_available,
-              keys:Object.keys(v),
-              placeholders:Array.isArray(v.placeholders)?
-                v.placeholders.map(a=>({
-                  position:a.position,width:a.width,height:a.height,
-                  decoration:a.decoration_method,keys:Object.keys(a)
-                })):null
-            }))});
-        }catch(err){
-          inspected.push({title:entry.title,blueprintId:entry.blueprintId,
-            error:err instanceof Error?err.message.slice(0,100):
-              "Supplier detail unavailable"});
-        }
-      }
-      return response({readOnly:true,inspected,noOrdersOrPricesChanged:true});
-    }
     // Authenticated restart retries supplier reads without deleting any
     // recovered prices or pre-existing active catalog listings.
     const params=new URL(request.url).searchParams;
