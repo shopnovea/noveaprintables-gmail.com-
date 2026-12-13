@@ -3124,19 +3124,14 @@ export default function KeepsakeProducts() {
            data-checkout-status="disabled">
              <div className="novea-product-slot">
                {category==="All"&&<span className="novea-product-category">{storefrontCategory(p)}</span>}
-               <button type="button" className="novea-view-product" onClick={()=>setViewingProduct(p)}>
-                 View Product · Photos & Details
-               </button>
+               
                <BrowseOnlyProductCard product={p} onView={()=>setViewingProduct(p)}/>
              </div>
            </div>
          :<VerifiedCatalogCard key={"sale-"+p.title}>
          <div className="novea-product-slot">
            {category==="All"&&<span className="novea-product-category">{storefrontCategory(p)}</span>}
-           <button type="button" className="novea-view-product"
-             onClick={()=>setViewingProduct(p)} aria-label={"View "+customerProductName(p.title)+" details"}>
-             View Product · Photos & Details
-           </button>
+           
            {p.title==="Medium Cotton Canvas Tote"
              ?<ToteSizeGroupCard/>
              :p.pendingReview?<NewArrivalProductCard product={p}/>
