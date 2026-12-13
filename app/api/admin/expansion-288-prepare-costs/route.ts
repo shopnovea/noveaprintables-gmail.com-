@@ -124,7 +124,7 @@ async function artwork():Promise<string>{
   cachedInternalArtworkId=img.id;
   return img.id;
 }
-async function options(entry:Entry){
+async function options(entry:Entry,international=false){
   const id=entry.blueprintId,providerId=entry.providerId;
   const prefix="/catalog/blueprints/"+id+"/print_providers/"+providerId;
   const [provider,raw,methods]=await Promise.all([
@@ -133,7 +133,7 @@ async function options(entry:Entry){
     read<Methods>("/v2"+prefix+"/shipping.json")
   ]);
   if(provider.id!==providerId||
-     (provider.location?.country??provider.country)!=="US")
+     (!international&&(provider.location?.country??provider.country)!=="US"))
     throw Error("Fixed supplier's U.S. location was not reverified.");
   const all=Array.isArray(raw)?raw:Array.isArray(raw.variants)?raw.variants:[];
   const available=new Set((methods.data??[]).map(r=>r.attributes?.name));
@@ -207,7 +207,7 @@ function result(entry:Entry,record:ShopProduct,selected:Selection[],created:bool
 export async function POST(request:Request){
   if(!(await owner(request)))return json({error:"NOVÉA owner sign-in required."},403);
   const body=await request.json().catch(()=>null) as
-    {confirmed?:unknown;items?:unknown}|null;
+    {confirmed?:unknown;items?:unknown;international?:boolean}|null;
   const items=body?.items;
   if(body?.confirmed!=="prepare_private_unpublished_shop_costs_only"||
      !Array.isArray(items)||items.length<1||items.length>2||
@@ -242,7 +242,7 @@ export async function POST(request:Request){
           pricedVariants:0,quotableVariants:0,samples:[]};
       }
       try{
-        const {providerName,selected}=await options(entry);
+        const {providerName,selected}=await options(entry,body?.international===true);
         let product=existing[0],created=false;
         if(!product){
           const imgId=await getArtwork();
