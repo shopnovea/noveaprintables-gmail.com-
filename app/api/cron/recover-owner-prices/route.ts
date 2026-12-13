@@ -315,6 +315,47 @@ export async function GET(request:Request){
       previous:{kind:"NOVEA_AUTO_RECOVERED_EXACT_COST",checkoutApproved:false,
         items:[],priceReviews:{},cursor:0,totalRecords:idx.records.length,
         updatedAt:new Date().toISOString(),registered:0,held:0};
+    // Owner-only read of print-area geometry for held styles. No supplier
+    // costs, checkout records, customer info, manufacturing, or writes.
+    // This distinguishes unsupported multi-surface geometry from malformed
+    // or absent print dimensions before designing a safe editor workflow.
+    if(new URL(request.url).searchParams.get("inspect")==="yes"){
+      const missing=idx.records.filter(entry=>
+        !saved.priceReviews[String(entry.blueprintId)]).slice(0,4);
+      const inspected=[];
+      for(const entry of missing){
+        try{
+          const [record,raw]=await Promise.all([
+            get<Product>("/v1/shops/"+getPrintifyConfig().shopId+
+              "/products/"+entry.id+".json"),
+            get<CatalogVariant[]|{variants?:CatalogVariant[]}>(
+              "/v1/catalog/blueprints/"+entry.blueprintId+
+              "/print_providers/"+entry.providerId+"/variants.json")
+          ]);
+          const list=Array.isArray(raw)?raw:raw.variants??[];
+          const enabledIds=new Set((record.variants??[])
+            .filter(v=>v.is_enabled===true).map(v=>v.id));
+          const variants=list.filter(v=>enabledIds.has(v.id)).slice(0,4);
+          inspected.push({title:entry.title,blueprintId:entry.blueprintId,
+            selectedVariantCount:enabledIds.size,
+            catalogVariantCount:list.length,
+            variants:variants.map(v=>({
+              id:v.id,title:v.title,isAvailable:v.is_available,
+              keys:Object.keys(v),
+              placeholders:Array.isArray(v.placeholders)?
+                v.placeholders.map(a=>({
+                  position:a.position,width:a.width,height:a.height,
+                  decoration:a.decoration_method,keys:Object.keys(a)
+                })):null
+            }))});
+        }catch(err){
+          inspected.push({title:entry.title,blueprintId:entry.blueprintId,
+            error:err instanceof Error?err.message.slice(0,100):
+              "Supplier detail unavailable"});
+        }
+      }
+      return response({readOnly:true,inspected,noOrdersOrPricesChanged:true});
+    }
     // Authenticated restart retries supplier reads without deleting any
     // recovered prices or pre-existing active catalog listings.
     const params=new URL(request.url).searchParams;
