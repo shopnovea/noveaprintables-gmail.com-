@@ -220,6 +220,12 @@ async function recoverOne(
       .map(p=>p.position).filter((p):p is string=>typeof p==="string"));
     const isGarment=/\b(?:tee|shirt|hoodie|polo|jersey|sweatshirt|tank|bodysuit|onesie|raglan|pullover)\b/i
       .test(entry.title);
+    // AOP and multi-panel merchandise need an explicit all-panel editor;
+    // a single artwork surface can leave the manufactured item unfinished.
+    // Do not release those until their complete print areas are supported.
+    if(!isGarment&&validAreas.length>1&&templatePositions.size>1){
+      reasons.printArea++;continue;
+    }
     const printable=validAreas.filter(a=>
       templatePositions.has(a.position!)&&
       (isGarment?a.position==="front":!/^(?:neck|inside_label)$/.test(a.position!)));
