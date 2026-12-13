@@ -2305,6 +2305,7 @@ const categorySequence:string[] = [
   "Games",
   "Home",
   "Kids",
+  "Ornaments",
   "Pets",
   "Stationery",
   "Tech"
@@ -2360,7 +2361,7 @@ const originalToShopCategory:Record<string,string>={
   "Kitchen & Dining":"Home",
   "Games & Gifts":"Games",
   "Puzzles":"Games",
-  "Ornaments":"Home",
+  "Ornaments":"Ornaments",
   "Other Gifts":"Accessories",
   "Gifts":"Home",
   "Pet Accessories":"Pets",
@@ -2373,15 +2374,21 @@ const originalToShopCategory:Record<string,string>={
   "Bags & Totes":"Bags",
   "Games & Puzzles":"Games",
   "Home & Kitchen":"Home",
-  "Ornaments & Gifts":"Home",
+  "Ornaments & Gifts":"Ornaments",
   "Phone & Tech":"Tech",
   "Stationery & Gift Wrap":"Stationery",
   "Stickers & Magnets":"Accessories"
 };
-const storefrontCategory = (product:Product) =>
-  product.title==="Plush Poncho"?"Clothing":
-  giftStyleCategoryByBlueprintId[product.blueprintId??0] ??
-  originalToShopCategory[product.category] ?? "Home";
+const storefrontCategory = (product:Product):string => {
+  const name=product.title;
+  if (/\b(?:dog|cat|pet)\b/i.test(name) && /\b(?:hat|cap|collar|bandana|leash|bowl|bed|harness)\b/i.test(name)) return "Pets";
+  if (/\bornaments?\b/i.test(name)) return "Ornaments";
+  if (/\b(?:caps?|hats?|beanies?|visors?|snapbacks?)\b/i.test(name) && !/\b(?:bottle|pen|lens|wheel|hub)\b/i.test(name)) return "Accessories";
+  if (/\b(?:tee|t-shirt|shirts?|hoodies?|sweatshirts?|bodysuits?|onesies?|leggings?|raglan|pullover|poncho|polo|jersey|jacket|vest|sweatshorts?)\b/i.test(name) && !/\b(?:bags?|cases?|ornaments?|keychains?|stickers?)\b/i.test(name)) {
+    return /\b(?:baby|infant|toddler|kids?|youth|children|child)\b/i.test(name)||product.category==="Baby & Kids"||product.category==="Kids"?"Kids":"Clothing";
+  }
+  return giftStyleCategoryByBlueprintId[product.blueprintId??0] ?? originalToShopCategory[product.category] ?? "Home";
+};
 const pageSizeOptions=[12,24,48,60,72,"all"] as const;
 type PageSize=typeof pageSizeOptions[number];
 type CatalogSort="featured"|"price-low"|"price-high"|"name-asc"|"name-desc";
