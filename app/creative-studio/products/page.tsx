@@ -2529,10 +2529,10 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
     setReadyOptions([]);setSelectedOptionId(null);setSelectedLive(false);
     if(!id)return()=>controller.abort();
     setOptionsLoading(true);
-    void fetch("/api/expansion-editor-options?blueprintId="+id,{
+    void fetch("/api/expansion-catalog-options?blueprintId="+id,{
       signal:controller.signal,cache:"no-store"
     }).then(r=>r.ok?r.json():null).then(data=>{
-      if(controller.signal.aborted||!data?.available||!Array.isArray(data.options))return;
+      if(controller.signal.aborted||!Array.isArray(data?.options))return;
       const valid=(data.options as Array<{
         variantId:number;option:string;priceCents:number
       }>).filter(p=>Number.isSafeInteger(p.variantId)&&p.variantId>0&&
@@ -2612,7 +2612,7 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
       </p>:quote&&<p className="novea-browse-detail-quote">
         <strong>{"$"+(quote.cents/100).toFixed(2)}</strong>
         <span style={{color:"#247A43",fontWeight:700}}>Free U.S. Shipping</span>
-        <span>Price shown is an estimate until an orderable option is available.</span>
+        <span>Select an available priced option to customize.</span>
       </p>}
       {readyOptions.length>0&&<div style={{display:"grid",gap:9,margin:"14px 0"}}>
         {readyOptions.length>1&&<label style={{fontWeight:700}}>
@@ -2626,8 +2626,8 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
           </select>
         </label>}
         {selectedLiveLoading&&<p style={{fontSize:13}}>Confirming this supplier option…</p>}
-        {!selectedLive&&!selectedLiveLoading&&chosenReady&&<p role="status" style={{fontSize:13}}>This option is not currently available for checkout. Select another size or color.</p>}
-        {selectedLive&&chosenReady&&product.blueprintId&&<Link
+        {!selectedLive&&!selectedLiveLoading&&chosenReady&&<p role="status" style={{fontSize:13}}>You can customize now. Checkout availability is checked separately.</p>}
+        {chosenReady&&product.blueprintId&&<Link
           href={"/creative-studio/products/editor?variant="+chosenReady.variantId+
             "&blueprintId="+product.blueprintId}
           className="novea-purchase-link">
@@ -2710,7 +2710,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    {options.length>0&&<label style={{fontWeight:600}}>{garment?"Size / Color":"Size / Style"}<select aria-label={garment?"Choose size and color":"Choose product option"} value={selected??""} onChange={e=>{setSelected(Number(e.target.value));setPhoto(null);}} style={{marginTop:10,padding:8,width:"100%"}}>{options.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}</select></label>}
    <div className="novea-card-purchase"><p className="novea-specialty-price">{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
    {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><p style={{fontSize:12,color:"#247A43",margin:"4px 0 8px"}}>FREE U.S. SHIPPING</p></>}
-   {chosen?<Link className="novea-purchase-link" href={"/creative-studio/products/editor?variant="+chosen.variantId}>Customize for Free</Link>:<button type="button" className="novea-purchase-link" onClick={()=>{setOptionsRequested(true);onView();}}>Customize for Free</button>}
+   {chosen?<Link className="novea-purchase-link" href={"/creative-studio/products/editor?variant="+chosen.variantId+"&blueprintId="+product.blueprintId}>Customize for Free</Link>:<button type="button" className="novea-purchase-link" onClick={()=>{setOptionsRequested(true);onView();}}>Customize for Free</button>}
  </div></SharedCatalogCard>;
 }
 /** Customer product listings must never depend on a Printify response
