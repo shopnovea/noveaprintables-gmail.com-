@@ -171,20 +171,27 @@ export default function FixedPriceReviewPage(){
       try{results=JSON.parse(localStorage.getItem(key)||"[]");if(!Array.isArray(results))results=[];}catch{results=[];}
       const completed=new Set(results.map(r=>r.title));
       setNewReviews(results);
-      for(const p of selected.filter(p=>!completed.has(p.title))){
-        setNewSearchMessage("Checking "+p.title+" · "+results.length+" of "+selected.length);
-        const d=await fetch("/api/admin/expansion-288",{method:"POST",headers,body:JSON.stringify({ids:[p.blueprintId],international:true,deep:true})});
+      const pending=selected.filter(p=>!completed.has(p.title));
+      for(let i=0;i<pending.length;i+=2){
+        const batch=pending.slice(i,i+2);
+        setNewSearchMessage("Checking "+batch.map(p=>p.title).join(" / ")+" · "+results.length+" of "+selected.length);
+        const d=await fetch("/api/admin/expansion-288",{method:"POST",headers,body:JSON.stringify({ids:batch.map(p=>p.blueprintId),international:true,deep:true})});
         if(!d.ok)throw Error("Supplier lookup interrupted; resume using the same button.");
-        const audit=(await d.json()).reviewed?.[0];
-        let row={title:p.title,status:audit?.status??"HOLD",reason:audit?.reason??"No supplier result",samples:[] as Sample[]};
-        if(audit?.usProviderId){
-          const c=await fetch("/api/admin/expansion-288-prepare-costs",{method:"POST",headers,body:JSON.stringify({confirmed:"prepare_private_unpublished_shop_costs_only",international:true,items:[{blueprintId:p.blueprintId,providerId:audit.usProviderId,title:p.title}]})});
+        const audits=(await d.json()).reviewed??[];
+        const items=batch.flatMap(p=>{const a=audits.find((a:{blueprintId:number})=>a.blueprintId===p.blueprintId);return a?.usProviderId?[{blueprintId:p.blueprintId,providerId:a.usProviderId,title:p.title}]:[];});
+        let quotes:Array<{blueprintId:number;title:string;status:string;reason?:string;samples?:Sample[]}>=[];
+        if(items.length){
+          const c=await fetch("/api/admin/expansion-288-prepare-costs",{method:"POST",headers,body:JSON.stringify({confirmed:"prepare_private_unpublished_shop_costs_only",international:true,items})});
           if(!c.ok)throw Error("Cost lookup interrupted; resume using the same button.");
-          const q=(await c.json()).results?.[0];
-          if(q)row={...q,title:p.title};
+          quotes=(await c.json()).results??[];
         }
-        results=[...results,row];localStorage.setItem(key,JSON.stringify(results));setNewReviews(results);
-        await new Promise(resolve=>setTimeout(resolve,12000));
+        for(const p of batch){
+          const q=quotes.find(q=>q.blueprintId===p.blueprintId);
+          const a=audits.find((a:{blueprintId:number})=>a.blueprintId===p.blueprintId);
+          results.push(q?{...q,title:p.title}:{title:p.title,status:a?.status??"HOLD",reason:a?.reason??"No supplier result",samples:[]});
+        }
+        localStorage.setItem(key,JSON.stringify(results));setNewReviews([...results]);
+        if(i+2<pending.length)await new Promise(resolve=>setTimeout(resolve,3000));
       }
       setNewSearchMessage(results.filter(r=>r.status==="PRICE_PROPOSAL_READY").length+" exact cost proposals; "+results.length+" reviewed. No products activated.");
     }catch(e){setNewSearchMessage(e instanceof Error?e.message:"Review interrupted.");}
