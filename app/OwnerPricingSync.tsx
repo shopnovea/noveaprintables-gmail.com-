@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect} from "react";
+import {useEffect,useState} from "react";
 import {supabase} from "../lib/supabase";
 
 /** On NOVÉA's own website, quietly carry forward the supplier-cost review
@@ -113,4 +113,29 @@ export default function OwnerPricingSync(){
     };
   },[]);
   return null;
+}
+
+/** Show management navigation only after server-side owner verification. */
+export function OwnerManagementLink(){
+  const [allowed,setAllowed]=useState(false);
+  useEffect(()=>{
+    let active=true,version=0;
+    async function verify(){
+      const current=++version;
+      try{
+        const {data:{session}}=await supabase.auth.getSession();
+        const ok=!!session?.access_token&&await fetch("/api/admin/daily-price-report",{
+          headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"
+        }).then(r=>r.ok);
+        if(active&&current===version)setAllowed(ok);
+      }catch{if(active&&current===version)setAllowed(false);}
+    }
+    void verify();
+    const {data:{subscription}}=supabase.auth.onAuthStateChange(event=>{
+      if(event==="SIGNED_OUT"){version++;setAllowed(false);}
+      else window.setTimeout(()=>{if(active)void verify();},0);
+    });
+    return()=>{active=false;subscription.unsubscribe();};
+  },[]);
+  return allowed?<a href="/admin" style={{color:"#652C46",textDecoration:"underline",fontWeight:700}}>Management</a>:null;
 }
