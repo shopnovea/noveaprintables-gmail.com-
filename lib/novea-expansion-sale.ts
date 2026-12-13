@@ -1,5 +1,4 @@
 import "server-only";
-import {createClient} from "@supabase/supabase-js";
 import {getPrintifyConfig} from "./printify";
 import {requireUSPrintifyProvider} from "./us-supplier-only";
 import type {ApprovedMerchSku} from "./keepsake-approved-merch";
@@ -43,11 +42,23 @@ async function snapshot():Promise<Snapshot|null>{
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
   const service=process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!url||!service)return null;
-  const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
   async function read(path:string):Promise<Snapshot|null>{
-    const {data,error}=await db.storage.from("novea-private-pricing").download(path);
-    if(error||!data)return null;
-    try{return JSON.parse(await data.text()) as Snapshot;}catch{return null;}
+    // Private cost files are overwritten as held products become eligible.
+    // Supabase Storage download() may return its previous CDN object
+    // despite a new verified upload. A unique authenticated URL bypasses
+    // that cache; customer prices still never change automatically.
+    const objectKey=path.split("/").map(encodeURIComponent).join("/");
+    const endpoint=url.replace(/\/$/,"")+
+      "/storage/v1/object/authenticated/novea-private-pricing/"+
+      objectKey+"?fixed_price_revision="+Date.now()+"-"+Math.random().toString(36).slice(2);
+    try{
+      const response=await fetch(endpoint,{method:"GET",headers:{
+        apikey:service,Authorization:"Bearer "+service,
+        "Cache-Control":"no-cache",Pragma:"no-cache"
+      },cache:"no-store",signal:AbortSignal.timeout(14000)});
+      if(!response.ok)return null;
+      return await response.json() as Snapshot;
+    }catch{return null;}
   }
   const [rawOwner,rawRecovered]=await Promise.all([read(PRICE_PATH),read(RECOVERED_PATH)]);
   const owner=validOwner(rawOwner)?rawOwner:null;
