@@ -2724,12 +2724,10 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
           </>}
       </div>
       <button type="button" className="novea-purchase-link" onClick={onView}
-        style={{width:"100%",background:"#652C46",color:"#fff",border:0,borderRadius:8,padding:"12px",fontWeight:700,cursor:"pointer",marginBottom:8}}>
+        style={{width:"100%",fontFamily:"Georgia,serif",cursor:"pointer"}}>
         Customize for Free
       </button>
-      <button type="button" className="novea-browse-view" onClick={onView}>
-        View Product · Photos &amp; Details
-      </button>
+
    </div>
  </article>;
 }
@@ -3096,7 +3094,12 @@ export default function KeepsakeProducts() {
        {pageProducts.map(p=>p.browseOnly
          ?<div key={"browse-"+(p.blueprintId??"audited-"+p.title)} className="novea-product-grid-item"
            data-checkout-status="disabled">
-             <BrowseOnlyProductCard product={p} onView={()=>setViewingProduct(p)}/>
+             <div className="novea-product-slot">
+               <button type="button" className="novea-view-product" onClick={()=>setViewingProduct(p)}>
+                 View Product · Photos & Details
+               </button>
+               <BrowseOnlyProductCard product={p} onView={()=>setViewingProduct(p)}/>
+             </div>
            </div>
          :<VerifiedCatalogCard key={"sale-"+p.title}>
          <div className="novea-product-slot">
