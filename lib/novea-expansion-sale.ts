@@ -302,13 +302,14 @@ export async function expansionEditorOptions(blueprintId:number):Promise<Expansi
   const variants=Array.isArray(catalog)?catalog:catalog.variants??[];
   const isGarment=/\b(?:tee|shirt|hoodie|polo|jersey|sweatshirt|tank|bodysuit|onesie|raglan|pullover)\b/i
     .test(item.title);
-  // Read the cost-only template only for garments needing front-only art.
-  // No Printify products, supplier orders or customer charges are created.
+  // Exact unpublished supplier template distinguishes required surfaces
+  // from optional catalog placeholders. This is read-only.
   const {shopId}=getPrintifyConfig();
-  const record=isGarment?await supplier<ShopProduct>(
-    `/v1/shops/${shopId}/products/${q.hiddenCostRecordId}.json`):null;
-  if(record&&(record.id!==q.hiddenCostRecordId||record.visible!==false||
-    record.blueprint_id!==blueprintId||record.print_provider_id!==q.providerId))
+  const record=await supplier<ShopProduct>(
+    `/v1/shops/${shopId}/products/${q.hiddenCostRecordId}.json`);
+  if(record.id!==q.hiddenCostRecordId||record.visible!==false||
+    !record.title?.startsWith(COST_PREFIX+blueprintId+"-"+q.providerId+" — ")||
+    record.blueprint_id!==blueprintId||record.print_provider_id!==q.providerId)
     return [];
   return q.samples.flatMap(s=>{
     const v=variants.filter(x=>x.id===s.variantId&&x.is_available!==false);
@@ -319,18 +320,22 @@ export async function expansionEditorOptions(blueprintId:number):Promise<Expansi
       .filter(a=>a.variant_ids?.includes(s.variantId))
       .flatMap(a=>a.placeholders??[])
       .map(a=>a.position).filter((p):p is string=>typeof p==="string"));
+    const approvedAreas=positions.filter(p=>positionsOnTemplate.has(p.position!));
+    if(!approvedAreas.length||approvedAreas.length>8||
+      approvedAreas.length!==positionsOnTemplate.size)return [];
     const verifiedFront=isGarment&&positionsOnTemplate.has("front")&&
-      positions.some(p=>p.position==="front");
+      approvedAreas.some(p=>p.position==="front");
     const selectedPosition=s.printPosition??(verifiedFront?"front":null);
     const preferred=selectedPosition?
-      positions.filter(p=>p.position===selectedPosition):positions;
+      approvedAreas.filter(p=>p.position===selectedPosition):approvedAreas;
     const first=preferred[0];
     if(!first||positions.length>12||
       (selectedPosition&&preferred.length!==1))return [];
-    const allSame=positions.every(p=>
-      p.width===first.width&&p.height===first.height);
-    const frontOnly=verifiedFront&&first.position==="front";
-    if(!allSame&&!frontOnly)return [];
+    const needed=verifiedFront&&first.position==="front"
+      ?[first]:approvedAreas;
+    if(needed.some(p=>p.width!==first.width||
+      p.height!==first.height||
+      p.decoration_method!==first.decoration_method))return [];
     if(s.printWidth&&s.printWidth!==first.width)return [];
     if(s.printHeight&&s.printHeight!==first.height)return [];
     if(s.basicShippingMethod!=="standard"&&s.basicShippingMethod!=="economy")return [];
