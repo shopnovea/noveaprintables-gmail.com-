@@ -180,7 +180,7 @@ async function inspect(item:Candidate,products:ShopProduct[],international=false
       "No matching exact shop manufacturing cost; public catalog starting prices are not accepted.",
     shippableVariants:shippable.length,shopRecords:same.length,
     pricedVariants:priced.length,quotableVariants:priced.length,
-    samples:priced.slice(0,8)};
+    samples:priced};
 }
 /** Authenticated, read-only SKU quoting. This route never creates Printify
  * products, uploads artwork, starts payment, or touches customer checkout. */
