@@ -5,6 +5,7 @@ import {timingSafeEqual} from "node:crypto";
 import {getPrintifyConfig} from "../../../../lib/printify";
 import {requireUSPrintifyProvider} from "../../../../lib/us-supplier-only";
 import {NOV_PUBLIC_288_STYLES} from "../../../../lib/nov-public-288-styles";
+import {diagnoseExpansionSnapshot} from "../../../../lib/novea-expansion-sale";
 import {NOV_OWNER_AUDIT_STYLE_QUOTES,NOV_OWNER_AUDIT_UNMATCHED}
   from "../../../../lib/nov-owner-audit-price-summaries";
 
@@ -333,6 +334,16 @@ export async function GET(request:Request){
       previous:{kind:"NOVEA_AUTO_RECOVERED_EXACT_COST",checkoutApproved:false,
         items:[],priceReviews:{},cursor:0,totalRecords:idx.records.length,
         updatedAt:new Date().toISOString(),registered:0,held:0};
+    if(new URL(request.url).searchParams.get("inspect")==="price-status"){
+      const ids=[34,146,157,254];
+      const rows=ids.map(id=>({blueprintId:id,
+        recoveredTitle:saved.items.find(p=>p.blueprintId===id)?.title??null,
+        recoveredReviewStatus:saved.priceReviews[String(id)]?.status??null,
+        recoveredVariantIds:saved.priceReviews[String(id)]?.samples.map(p=>p.variantId).slice(0,4)??[]
+      }));
+      return response({readOnly:true,storedRecoveredCount:saved.items.length,
+        storedStyles:rows,effective:await diagnoseExpansionSnapshot(ids)});
+    }
     // Owner-only read of print-area geometry for held styles. No supplier
     // costs, checkout records, customer info, manufacturing, or writes.
     // This distinguishes unsupported multi-surface geometry from malformed
