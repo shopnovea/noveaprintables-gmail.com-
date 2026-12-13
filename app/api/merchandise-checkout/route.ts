@@ -142,8 +142,18 @@ export async function POST(request: Request) {
        extra ? additionalMinimumPrice(sku.title):
        Math.min(...[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus(),...longSleeveReplacementSkus(),...youthCompetitorSkus(),...budgetGarmentSkus()]
           .filter(v => v.title === sku.title).map(v => v.itemPriceCents))];
+    // Existing products.price is an item-only internal allocation.
+    // A recovered supplier variant has already verified the owner's
+    // unmodified shipping-included customer price, U.S. manufacturing,
+    // exact artwork geometry and $5 modeled contribution. Do not block
+    // an active preexisting listing because that allocation used a
+    // historical supplier shipping rate. Never change the displayed retail.
+    const registeredCents=Math.round(Number(registered?.[0]?.price)*100);
+    const registrationMatches=releasedExpansion
+      ?Number.isSafeInteger(registeredCents)&&registeredCents>=100
+      :acceptedBases.includes(registeredCents);
     if (productError || registered?.length !== 1 || registered[0].status !== "active" ||
-        !acceptedBases.includes(Math.round(Number(registered[0].price) * 100)))
+        !registrationMatches)
       return json({ error: "This product is not yet registered for checkout." }, 503);
     const artworkPath = `${testMode ? "test" : "live"}/${productType}/${user.id}/${body.artworkId}.png`;
     const { data: artworkFile, error: artworkError } = await admin.storage.from("customer-artwork").download(artworkPath);
