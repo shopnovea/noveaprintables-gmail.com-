@@ -1,6 +1,6 @@
 import "server-only";
 import {NextResponse} from "next/server";
-import {createClient,type SupabaseClient} from "@supabase/supabase-js";
+
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {NOV_OWNER_AUDIT_STYLE_QUOTES} from "../../../lib/nov-owner-audit-price-summaries";
 
@@ -11,7 +11,7 @@ import {NOV_OWNER_AUDIT_STYLE_QUOTES} from "../../../lib/nov-owner-audit-price-s
  */
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-const headers={"Cache-Control":"public, s-maxage=240, stale-while-revalidate=600"};
+const headers={"Cache-Control":"public, s-maxage=60, stale-while-revalidate=60"};
 const missingHeaders={"Cache-Control":"private, no-store"};
 const fallbackQuotes=new Map(NOV_OWNER_AUDIT_STYLE_QUOTES.map(q=>[q.blueprintId,q]));
 const fallbackItems:Row[]=NOV_PUBLIC_288_STYLES.map(p=>{
@@ -36,15 +36,29 @@ function fallback(){
 
 type Row={blueprintId:number;title:string;category:string;brand:string;
   image:string;priceFromCents:number|null;quotedOptions:number};
+async function currentPrivatePricing(path:string):Promise<unknown|null>{
+  const root=process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if(!root||!key)return null;
+  const safe=path.split("/").map(encodeURIComponent).join("/");
+  const url=root.replace(/\/$/,"")+
+    "/storage/v1/object/authenticated/novea-private-pricing/"+
+    safe+"?catalog_revision="+Date.now()+"-"+Math.random().toString(36).slice(2);
+  try{
+    const response=await fetch(url,{method:"GET",headers:{
+      apikey:key,Authorization:"Bearer "+key,"Cache-Control":"no-cache"
+    },cache:"no-store",signal:AbortSignal.timeout(13000)});
+    return response.ok?await response.json():null;
+  }catch{return null;}
+}
 /** Allow recovered options to join the regular public storefront; this is
  * a read from private storage, never a live Printify call per shop page.
  */
-async function recoveredRows(admin:SupabaseClient):Promise<Row[]|null>{
+async function recoveredRows():Promise<Row[]|null>{
   try{
-    const {data,error}=await admin.storage.from("novea-private-pricing")
-      .download("internal/owner-pricing/auto-recovered-288.json");
-    if(error||!data)return null;
-    const src=JSON.parse(await data.text()) as {
+    const raw=await currentPrivatePricing("internal/owner-pricing/auto-recovered-288.json");
+    if(!raw)return null;
+    const src=raw as {
       kind?:string;checkoutApproved?:boolean;
       items?:Array<{blueprintId:number;title:string;
         category:string;brand:string;image:string}>;
@@ -80,8 +94,8 @@ async function recoveredRows(admin:SupabaseClient):Promise<Row[]|null>{
     return result;
   }catch{return null;}
 }
-async function recoveredResponse(admin:SupabaseClient){
-  const rows=await recoveredRows(admin);
+async function recoveredResponse(){
+  const rows=await recoveredRows();
   if(!rows)return fallback();
   const all=new Map(fallbackItems.map(p=>[p.blueprintId,p]));
   for(const item of rows){
@@ -101,11 +115,9 @@ export async function GET(){
   const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!url||!key)return fallback();
   try{
-    const admin=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
-    const {data,error}=await admin.storage.from("novea-private-pricing")
-      .download("internal/owner-pricing/expansion-288.json");
-    if(error||!data)return recoveredResponse(admin);
-    const src=JSON.parse(await data.text()) as {
+    const raw=await currentPrivatePricing("internal/owner-pricing/expansion-288.json");
+    if(!raw)return recoveredResponse();
+    const src=raw as {
       kind?:string;checkoutApproved?:boolean;
       items?:Array<{blueprintId:number;title:string;category:string;brand:string;image:string}>;
       priceReviews?:Record<string,{status:string;samples?:Array<{proposedRetailCents:number}>}>;
@@ -113,7 +125,7 @@ export async function GET(){
     if(src.kind!=="NOVEA_OWNER_PRICING_PRELIMINARY_ONLY"||
        src.checkoutApproved!==false||!Array.isArray(src.items)||
        src.items.length!==288||!src.priceReviews){
-      return recoveredResponse(admin);
+      return recoveredResponse();
     }
     const seen=new Set<number>(),items:Row[]=[];
     for(const p of src.items){
@@ -141,7 +153,7 @@ export async function GET(){
     // of the same shop. Keep owner's existing fixed retail when it is present;
     // fill gaps or append truly new supplier identities only. Never fabricate
     // a price, drop a visible listing, or contact Printify on shop load.
-    const recovered=await recoveredRows(admin);
+    const recovered=await recoveredRows();
     const existing=new Map(items.map((item,index)=>[item.blueprintId,index]));
     const existingTitles=new Set(items.map(item=>item.title.toLowerCase()));
     for(const row of recovered??[]){
