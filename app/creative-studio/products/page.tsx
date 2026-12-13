@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState ,useRef} from "react";
 import Link from "next/link";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {NOV_FIVE_DOLLAR_PRICE_QUOTES} from "../../../lib/nov-archived-288-prices";
@@ -2710,6 +2710,8 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const quote=browsingPrice(product);
  const [open,setOpen]=useState(false);
  const [optionsRequested,setOptionsRequested]=useState(false);
+ const cardRef=useRef<HTMLElement|null>(null);
+ useEffect(()=>{const node=cardRef.current;if(!node)return;const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){setOptionsRequested(true);observer.disconnect();}},{rootMargin:"200px"});observer.observe(node);return()=>observer.disconnect();},[]);
  const garment=["Clothing","Kids"].includes(storefrontCategory(product));
  const [details,setDetails]=useState<SupplierPublicDetails|null>(null);
  const [options,setOptions]=useState<Array<{variantId:number;option:string;priceCents:number}>>([]);
@@ -2734,7 +2736,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const gallery=[...new Set([...product.images,...(details?.images??[])])];
  const chosen=options.find(v=>v.variantId===selected);
  const cents=chosen?.priceCents??quote?.cents;
- return <article className="novea-specialty-card novea-browse-card">
+ return <article ref={cardRef} className="novea-specialty-card novea-browse-card">
    <button className="novea-specialty-image novea-browse-photo" type="button" onClick={()=>setOpen(true)}>
      {gallery[photo]&&<img src={gallery[photo]} loading="lazy" alt={customerProductName(product.title)}/>}
    </button>
@@ -2745,8 +2747,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      <summary>Product details</summary>
      {loading?<p>Loading product details…</p>:<div style={{padding:12}}><p style={{fontSize:13}}>{details?.description??product.description}</p>{details?.features?.map((f,k)=><p key={k} style={{fontSize:13}}><strong>{f.title}</strong> {f.details}</p>)}</div>}
    </details>
-   {options.length===0&&<button type="button" className="novea-browse-view" disabled={loading} onClick={()=>optionsRequested?onView():setOptionsRequested(true)}>{loading?"Loading product options…":optionsRequested?"View available options in product details":garment?"Choose Size & Color":"Choose Product Options"}</button>}
-   {optionsRequested&&!loading&&options.length===0&&<p role="status">No verified product options returned. <button type="button" onClick={onView}>View product</button></p>}
+   {loading&&options.length===0&&<p role="status" style={{fontSize:12}}>Loading options…</p>}
    {options.length>0&&<select aria-label={garment?"Choose size and color":"Choose product option"} value={selected??""} onChange={e=>setSelected(Number(e.target.value))} style={{marginTop:10,padding:8,width:"100%"}}>{options.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}</select>}
    <div className="novea-card-purchase"><p className="novea-specialty-price">{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
    {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><p style={{fontSize:12,color:"#247A43",margin:"4px 0 8px"}}>FREE U.S. SHIPPING</p></>}
@@ -3238,8 +3239,8 @@ export default function KeepsakeProducts() {
       .novea-preview-option-note{font-size:12px;line-height:1.45;color:#66515a}
       @media(max-width:900px){.novea-preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
       @media(max-width:580px){.novea-preview-grid{grid-template-columns:minmax(0,1fr)}.novea-preview-photo{height:240px}}
-      .novea-view-product{border:1px solid #80546b;border-radius:9px;background:#f7edf1;color:#652c46;font-size:15px;font-weight:750;padding:12px;min-height:44px;cursor:pointer;order:2}
-      .novea-view-product:hover,.novea-view-product:focus-visible{background:#eadce5}
+      .novea-view-product{border:1px solid #80546b;border-radius:9px;background:#eadce5;color:#652c46;font-size:14px;font-weight:700;padding:12px;min-height:44px;cursor:pointer;order:2}
+      .novea-view-product:hover,.novea-view-product:focus-visible{background:#dfcbd8}
       .novea-product-dialog-backdrop{position:fixed;inset:0;background:rgba(32,22,29,.72);z-index:2000;display:flex;align-items:center;justify-content:center;padding:14px}
       .novea-product-dialog{background:#fffdfb;color:#393531;border-radius:16px;width:min(760px,100%);max-height:calc(100dvh - 28px);overflow:auto;box-shadow:0 24px 75px rgba(0,0,0,.3)}
       .novea-product-dialog-header{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 18px;background:#f7f0ed;border-bottom:1px solid #e1d4d8}
