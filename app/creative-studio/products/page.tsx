@@ -3059,19 +3059,18 @@ export default function KeepsakeProducts() {
    </div>
    <label className="novea-shop-categories" htmlFor="novea-category-select">
      <span className="novea-category-label">Shop by category</span>
-     <select id="novea-category-select" value={category}
-       onChange={event=>navigate(event.target.value,1)}>
+     <select id="novea-category-select" value={category==="All"&&(priceFilter==="under-20"||priceFilter==="under-40")?priceFilter:category}
+       onChange={event=>{const value=event.target.value;if(value==="under-20"||value==="under-40"){navigate("All",1);changeFilters(sortOrder,value);}else{navigate(value,1);changeFilters(sortOrder,"all");}}}>
        <option value="All">All catalog styles ({totalCatalogStyles})</option>
+       <option value="under-20">Under $20</option>
+       <option value="under-40">Under $40</option>
        {organizedCategories.map(c=>{
          const shown=catalogDisplayProducts.filter(p=>storefrontCategory(p)===c).length;
          return <option value={c} key={c}>{c} ({shown})</option>;
        })}
      </select>
    </label>
-   <div style={{marginTop:12,display:"flex",gap:8,alignItems:"end"}}><label style={{flex:1,minWidth:0,display:"grid",gap:6,fontWeight:600}}>Search products<input type="search" value={searchQuery} placeholder="Search by product name or category…" onChange={e=>{setSearchQuery(e.target.value);setPage(1);}} style={{width:"100%",boxSizing:"border-box",padding:"13px 16px",fontSize:16,border:"1px solid #c6a8b5",borderRadius:12,background:"white",color:"#652c46"}}/></label>{searchQuery&&<button type="button" onClick={()=>{setSearchQuery("");setPage(1);}} style={{padding:12,border:"1px solid #c6a8b5",borderRadius:12,background:"white",color:"#652c46"}}>Clear</button>}</div>
-   <div aria-label="Shop by budget" style={{display:"flex",flexWrap:"wrap",gap:10,marginTop:12}}>
-     {(["under-20","under-40"] as const).map(budget=><button key={budget} type="button" aria-pressed={priceFilter===budget} onClick={()=>{navigate("All",1);changeFilters(sortOrder,priceFilter===budget?"all":budget);}} style={{border:"1px solid #652c46",borderRadius:24,padding:"10px 20px",fontWeight:600,background:priceFilter===budget?"#652c46":"#fff",color:priceFilter===budget?"#fff":"#652c46",cursor:"pointer"}}>{budget==="under-20"?"Under $20":"Under $40"}</button>)}
-   </div>
+   <div style={{width:"min(100%,390px)",margin:"0 auto 16px",display:"flex",gap:8,alignItems:"end"}}><label style={{flex:1,minWidth:0,display:"grid",gap:6,fontWeight:600}}>Search products<input type="search" value={searchQuery} placeholder="Search products…" onChange={e=>{setSearchQuery(e.target.value);setPage(1);}} style={{width:"100%",boxSizing:"border-box",padding:"9px 12px",fontSize:15,border:"1px solid #c6a8b5",borderRadius:10,background:"white",color:"#652c46"}}/></label>{searchQuery&&<button type="button" onClick={()=>{setSearchQuery("");setPage(1);}} style={{padding:"9px 12px",border:"1px solid #c6a8b5",borderRadius:10,background:"white",color:"#652c46"}}>Clear</button>}</div>
    <section id="product-results" className="novea-category" aria-label={category==="All"?"All personalized products":category}>
      <div className="novea-section-title">
        <div>
