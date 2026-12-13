@@ -3239,8 +3239,8 @@ export default function KeepsakeProducts() {
       .novea-preview-option-note{font-size:12px;line-height:1.45;color:#66515a}
       @media(max-width:900px){.novea-preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
       @media(max-width:580px){.novea-preview-grid{grid-template-columns:minmax(0,1fr)}.novea-preview-photo{height:240px}}
-      .novea-view-product{border:1px solid #80546b;border-radius:9px;background:#eadce5;color:#652c46;font-size:14px;font-weight:700;padding:12px;min-height:44px;cursor:pointer;order:2}
-      .novea-view-product:hover,.novea-view-product:focus-visible{background:#dfcbd8}
+      .novea-view-product{border:1px solid #652c46;border-radius:9px;background:#652c46;color:#fff;font-size:14px;font-weight:700;padding:12px;min-height:44px;cursor:pointer;order:2}
+      .novea-view-product:hover,.novea-view-product:focus-visible{background:#864663}
       .novea-product-dialog-backdrop{position:fixed;inset:0;background:rgba(32,22,29,.72);z-index:2000;display:flex;align-items:center;justify-content:center;padding:14px}
       .novea-product-dialog{background:#fffdfb;color:#393531;border-radius:16px;width:min(760px,100%);max-height:calc(100dvh - 28px);overflow:auto;box-shadow:0 24px 75px rgba(0,0,0,.3)}
       .novea-product-dialog-header{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 18px;background:#f7f0ed;border-bottom:1px solid #e1d4d8}
@@ -3343,8 +3343,8 @@ export default function KeepsakeProducts() {
       .novea-card-purchase{margin-top:auto;display:flex;flex-direction:column;gap:7px;padding-top:10px;flex-shrink:0}
       .novea-card-action{padding-top:0}
       .novea-card-action a{font-size:14px;font-weight:700}
-      .novea-purchase-link{font-family:inherit;font-weight:700;font-size:14px;display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;background:#eadce5;color:#652c46!important;border:1px solid #b596a8;border-radius:8px;padding:12px 10px;min-height:44px;line-height:1.35;cursor:pointer}
-      .novea-purchase-link:hover{background:#dfcbd8;color:#652c46!important}
+      .novea-purchase-link{font-family:inherit;font-weight:700;font-size:14px;display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;background:#652c46;color:#fff!important;border:1px solid #652c46;border-radius:8px;padding:12px 10px;min-height:44px;line-height:1.35;cursor:pointer}
+      .novea-purchase-link:hover{background:#864663;color:#fff!important}
       .novea-specialty-card select{font-size:14px!important}
       .novea-specialty-card .novea-single-option{font-size:13px;color:#652c46;font-weight:700;margin:3px 0}
       .novea-specialty-card p.novea-specialty-status{font-size:12px}
