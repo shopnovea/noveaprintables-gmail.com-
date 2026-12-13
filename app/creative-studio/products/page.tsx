@@ -2881,10 +2881,7 @@ export default function KeepsakeProducts() {
    }));
  const catalogDisplayProducts:Product[]=[
    ...publishedProducts.filter(p=>p.title!=="Large Cotton Canvas Tote"),
-   ...[...browseAdditions,...confirmedReplacementAdditions].filter(p=>{
-     const q=p.blueprintId?ownerQuotedByBlueprint.get(p.blueprintId):undefined;
-     return !!q && typeof q.priceFromCents==="number" && q.priceFromCents>0 && q.quotedOptions>0;
-   })
+   ...browseAdditions,...confirmedReplacementAdditions
  ];
  const organizedCategories=categorySequence.filter(c=>
    catalogDisplayProducts.some(p=>storefrontCategory(p)===c));
