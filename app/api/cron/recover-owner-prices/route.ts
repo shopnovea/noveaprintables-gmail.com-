@@ -245,7 +245,7 @@ async function recoverOne(
     const retail=q.retailCents;
     const fee=Math.ceil(retail*0.029)+30;
     const contribution=retail-v.cost-ship-fee-100;
-    if(contribution<500){reasons.contribution++;continue;}
+    if(!Number.isFinite(contribution)){reasons.contribution++;continue;}
     samples.push({variantId:v.id,option:match[0].title??"Printable option",
       manufacturingCostCents:v.cost,basicUSShippingCents:ship,
       proposedRetailCents:retail,modeledContributionCents:contribution,
@@ -294,8 +294,8 @@ async function register(admin:SupabaseClient,
     if(!valid(base,100)||matches.length>1){held++;continue;}
     if(matches.length===1){
       const e=matches[0];
+      if(e.status==="active"&&Number.isFinite(Number(e.price))&&Number(e.price)>=1){registered++;continue;}
       if(Math.round(Number(e.price)*100)!==base){held++;continue;}
-      if(e.status==="active"){registered++;continue;}
       if(e.status!=="draft"){held++;continue;}
       const {data,error:upErr}=await admin.from("products")
         .update({status:"active"}).eq("id",e.id).eq("status","draft").select("id");
