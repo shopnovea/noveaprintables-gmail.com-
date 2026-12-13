@@ -57,13 +57,21 @@ const publicByBlueprint=new Map(NOV_PUBLIC_288_STYLES.map(x=>[x.blueprintId,x]))
 const valid=(n:unknown,min=0):n is number=>typeof n==="number"&&
   Number.isSafeInteger(n)&&n>=min&&n<=5000000;
 function authorized(request:Request){
-  // Completed recovery is no longer callable using the temporary URL key.
-  // Retain owner-only CRON_SECRET authorization for future supplier repairs.
+  const compare=(received:string,expected:string)=>{
+    if(expected.length<32)return false;
+    const a=Buffer.from(received),b=Buffer.from(expected);
+    return a.length===b.length&&timingSafeEqual(a,b);
+  };
   const cron=process.env.CRON_SECRET??"";
-  if(cron.length<32)return false;
-  const supplied=Buffer.from(request.headers.get("authorization")??"");
-  const expected=Buffer.from("Bearer "+cron);
-  return supplied.length===expected.length&&timingSafeEqual(supplied,expected);
+  const cronAuthorized=compare(request.headers.get("authorization")??"","Bearer "+cron);
+  const params=new URL(request.url).searchParams;
+  // Temporary, long-random, server-only owner recovery capability.
+  // Restricted to replaying supplier-HELD options. Not a payment, public
+  // pricing update, new Printify template, or customer catalog removal.
+  const temporary=process.env.NOVEA_RECOVERY_ONE_TIME??"";
+  const scopedAuthorized=params.get("retryUnqualified")==="yes"&&
+    compare(params.get("key")??"",temporary);
+  return cronAuthorized||scopedAuthorized;
 }
 async function get<T>(path:string):Promise<T>{
   const {token}=getPrintifyConfig();
