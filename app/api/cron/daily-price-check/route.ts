@@ -128,26 +128,56 @@ export async function GET(request:Request){
   if(!url||!service)return reply({error:"Supplier review storage is unavailable."},503);
   const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
   const startedAt=new Date().toISOString();
-  const {data:blob,error}=await admin.storage.from(BUCKET).download(SOURCE);
-  let source:Saved|null=null;
-  if(!error&&blob){try{source=JSON.parse(await blob.text()) as Saved;}catch{/* record missing */}}
-  // The owner's unpublished exact-cost records can have been recovered
-  // server-side even before their browser supplier-audit report is synced.
-  if(!source||source.kind!=="NOVEA_OWNER_PRICING_PRELIMINARY_ONLY"||
-     source.checkoutApproved!==false||source.items?.length!==288){
-    const recovered=await admin.storage.from(BUCKET).download(RECOVERED);
-    if(!recovered.error&&recovered.data){
-      try{
-        const candidate=JSON.parse(await recovered.data.text()) as Saved;
-        if(candidate.kind==="NOVEA_AUTO_RECOVERED_EXACT_COST"&&
-           candidate.checkoutApproved===false&&
-           Array.isArray(candidate.items)&&candidate.priceReviews)
-          source=candidate;
-      }catch{/* Keep existing unavailable source. */}
+  // Read both owner-synced and server-recovered exact supplier quotes.
+  // The owner audit and recovered 214-style collection are not mutually
+  // exclusive; choosing only one silently skipped sellable products.
+  async function read(path:string):Promise<Saved|null>{
+    const {data,error}=await admin.storage.from(BUCKET).download(path);
+    if(error||!data)return null;
+    try{return JSON.parse(await data.text()) as Saved;}catch{return null;}
+  }
+  const [rawOwner,rawRecovered]=await Promise.all([read(SOURCE),read(RECOVERED)]);
+  const owner=rawOwner?.kind==="NOVEA_OWNER_PRICING_PRELIMINARY_ONLY"&&
+    rawOwner.checkoutApproved===false&&rawOwner.items?.length===288&&
+    rawOwner.priceReviews?rawOwner:null;
+  const recovered=rawRecovered?.kind==="NOVEA_AUTO_RECOVERED_EXACT_COST"&&
+    rawRecovered.checkoutApproved===false&&
+    Array.isArray(rawRecovered.items)&&rawRecovered.items.length>0&&
+    rawRecovered.priceReviews?rawRecovered:null;
+  const reviewed:Record<string,Review>={...(owner?.priceReviews??{})};
+  const byId=new Map<number,{blueprintId:number;title:string}>();
+  const byTitle=new Map<string,number>();
+  for(const item of owner?.items??[]){
+    if(!Number.isSafeInteger(item.blueprintId)||item.blueprintId<1||
+       typeof item.title!=="string"||!item.title.trim())continue;
+    if(!byId.has(item.blueprintId)){
+      byId.set(item.blueprintId,item);
+      byTitle.set(item.title.toLowerCase(),item.blueprintId);
     }
   }
-  const rows=source?.items??[];
-  const reviewed=source?.priceReviews??{};
+  for(const item of recovered?.items??[]){
+    if(!Number.isSafeInteger(item.blueprintId)||item.blueprintId<1||
+       typeof item.title!=="string"||!item.title.trim())continue;
+    const review=recovered?.priceReviews?.[String(item.blueprintId)];
+    if(!review||review.status!=="PRICE_PROPOSAL_READY"||
+       review.blueprintId!==item.blueprintId||
+       !Array.isArray(review.samples)||!review.samples.length)continue;
+    const old=byId.get(item.blueprintId);
+    if(old&&old.title!==item.title)continue;
+    if(!old){
+      // Do not merge unrelated supplier blueprints with an existing
+      // checkout listing that happens to use the same product title.
+      if(byTitle.has(item.title.toLowerCase()))continue;
+      byId.set(item.blueprintId,item);
+      byTitle.set(item.title.toLowerCase(),item.blueprintId);
+    }
+    const original=reviewed[String(item.blueprintId)];
+    if(!original||original.status!=="PRICE_PROPOSAL_READY"||
+       !Array.isArray(original.samples)||!original.samples.length)
+      reviewed[String(item.blueprintId)]=review;
+  }
+  const rows=[...byId.values()];
+  const sourceReady=!!owner||!!recovered;
   const eligible=rows.flatMap(item=>{
     const q=reviewed[String(item.blueprintId)];
     return q?.status==="PRICE_PROPOSAL_READY"&&
@@ -157,14 +187,11 @@ export async function GET(request:Request){
   const allSamples=eligible.reduce((n,v)=>n+v.review.samples.length,0);
   const outcome={checked:0,ok:0,issues:[] as Issue[]};
   let stylesChecked=0,stylesFailed=0,notChecked=0;
-  const sourceReady=source?.checkoutApproved===false&&(
-    source.kind==="NOVEA_OWNER_PRICING_PRELIMINARY_ONLY"&&rows.length===288||
-    source.kind==="NOVEA_AUTO_RECOVERED_EXACT_COST"&&rows.length>0);
   if(sourceReady){
     const begin=Date.now();
     // Bounded parallel reads avoid one supplier request per storefront view.
     let cursor=0;
-    const workers=Array.from({length:Math.min(6,eligible.length)},async()=>{
+    const workers=Array.from({length:Math.min(3,eligible.length)},async()=>{
       while(cursor<eligible.length){
         if(Date.now()-begin>LIMIT_MS){return;}
         const entry=eligible[cursor++];
@@ -191,8 +218,7 @@ export async function GET(request:Request){
   }
   // A completed request is not a completed pricing audit. Preserve an explicit
   // count of the styles without verified, matching exact-cost price options.
-  const pendingBaseline=source?.kind==="NOVEA_AUTO_RECOVERED_EXACT_COST"?
-    NOV_PUBLIC_288_STYLES:rows;
+  const pendingBaseline=NOV_PUBLIC_288_STYLES;
   const pendingExactStyles=pendingBaseline.filter(item=>{
     const review=reviewed[String(item.blueprintId)];
     return review?.status!=="PRICE_PROPOSAL_READY"||
@@ -209,7 +235,8 @@ export async function GET(request:Request){
     quotedProductStyles:282,quotedProductOptionsFromSummary:588,
     originalStylesWithoutOwnerPrice:69,
     hasExactSupplierSnapshot:sourceReady,
-    recoveredSupplierPricing:source?.kind==="NOVEA_AUTO_RECOVERED_EXACT_COST",
+    recoveredSupplierPricing:!!recovered,
+    ownerSupplierPricing:!!owner,
     stylesWithExactRecords:eligible.length,exactOptionsInSavedRecords:allSamples,
     stylesMissingExactProposal,pendingExactStyles,
     stylesChecked,stylesFailed,stylesNotChecked:notChecked,
