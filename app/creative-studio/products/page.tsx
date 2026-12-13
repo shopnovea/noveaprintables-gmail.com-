@@ -2719,7 +2719,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const [details,setDetails]=useState<SupplierPublicDetails|null>(null);
  const [options,setOptions]=useState<Array<{variantId:number;option:string;priceCents:number;variantPhoto?:string}>>([]);
  const [selected,setSelected]=useState<number|null>(null);
- const [photo,setPhoto]=useState(0);
+ const [photo,setPhoto]=useState<number|null>(null);
  const [loading,setLoading]=useState(false);
  useEffect(()=>{
    if((!open&&!optionsRequested)||!product.blueprintId)return;
@@ -2732,7 +2732,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      if(c.signal.aborted)return;
      if(d?.blueprintId===id)setDetails(d);
      const rows=Array.isArray(o?.options)?o.options.filter((v:{variantId:number;option:string;priceCents:number})=>Number.isSafeInteger(v.variantId)&&typeof v.option==="string"&&Number.isSafeInteger(v.priceCents)&&v.priceCents>0):[];
-     setOptions(rows);setSelected(rows[0]?.variantId??null);
+     setOptions(rows);setSelected(previous=>rows.some(v=>v.variantId===previous)?previous:rows[0]?.variantId??null);
    }).finally(()=>{if(!c.signal.aborted)setLoading(false)});
    return()=>c.abort();
  },[open,optionsRequested,product.blueprintId]);
@@ -2741,10 +2741,10 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const cents=chosen?.priceCents??quote?.cents;
  const matched=chosen?photoForSelectedProduct(product.title,chosen.option,gallery):null;
  const exactPhoto=chosen?.variantPhoto||(matched?.kind==="exact"?matched.url:null);
- const shownPhoto=photo===0&&exactPhoto?exactPhoto:gallery[photo];
+ const shownPhoto=photo===null?(exactPhoto||gallery[0]):gallery[photo];
  return <SharedCatalogCard cardRef={cardRef}>
-   <button className="novea-specialty-image" style={{height:190,width:"100%",borderRadius:10,overflow:"hidden",padding:0,border:0,background:"#f5f2ee"}} type="button" onClick={()=>setOpen(true)}>
-     {shownPhoto&&<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)} style={{width:"100%",height:"100%",objectFit:"contain"}}/>}
+   <button className="novea-specialty-image" style={{position:"relative",height:190,width:"100%",borderRadius:10,overflow:"hidden",padding:0,border:0,background:"#f5f2ee"}} type="button" onClick={()=>setOpen(true)}>
+     {garment&&chosen&&photo===null?<PrintifyShirtPreview key={chosen.variantId} name={product.title} option={chosen.option} variantId={chosen.variantId} fallbackPhoto={shownPhoto??null} exactColorPhoto={!!exactPhoto}/>:shownPhoto&&<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)} style={{width:"100%",height:"100%",objectFit:"contain"}}/>}
    </button>
    {chosen&&!exactPhoto&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Gallery photos show other available product examples.</p>}
    {gallery.length>1&&<div className="novea-photo-thumbnails">{gallery.map((url,k)=><button key={url} type="button" onClick={()=>setPhoto(k)} aria-pressed={photo===k}><img src={url} alt="" loading="lazy"/></button>)}</div>}
@@ -2755,7 +2755,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      {loading?<p>Loading product details…</p>:<div style={{padding:12}}><p style={{fontSize:13}}>{details?.description||"Personalize this product with your own artwork. Select an available option below."}</p>{details?.features?.map((f,k)=><p key={k} style={{fontSize:13}}><strong>{f.title}</strong> {f.details}</p>)}</div>}
    </details>
    {loading&&options.length===0&&<p role="status" style={{fontSize:12}}>Loading options…</p>}
-   {options.length>0&&<select aria-label={garment?"Choose size and color":"Choose product option"} value={selected??""} onChange={e=>{setSelected(Number(e.target.value));setPhoto(0);}} style={{marginTop:10,padding:8,width:"100%"}}>{options.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}</select>}
+   {options.length>0&&<select aria-label={garment?"Choose size and color":"Choose product option"} value={selected??""} onChange={e=>{setSelected(Number(e.target.value));setPhoto(null);}} style={{marginTop:10,padding:8,width:"100%"}}>{options.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}</select>}
    <div className="novea-card-purchase"><p className="novea-specialty-price">{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
    {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><p style={{fontSize:12,color:"#247A43",margin:"4px 0 8px"}}>FREE U.S. SHIPPING</p></>}
    {chosen?<Link className="novea-purchase-link" href={"/creative-studio/products/editor?variant="+chosen.variantId}>Customize for Free</Link>:<button type="button" className="novea-purchase-link" onClick={()=>{setOptionsRequested(true);onView();}}>Customize for Free</button>}
