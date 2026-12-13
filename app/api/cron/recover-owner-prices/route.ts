@@ -47,7 +47,7 @@ type PublicItem={blueprintId:number;title:string;category:string;brand:string;im
 type Recover={kind:"NOVEA_AUTO_RECOVERED_EXACT_COST";checkoutApproved:false;
   items:PublicItem[];priceReviews:Record<string,Review>;
   cursor:number;totalRecords:number;updatedAt:string;registered:number;held:number;
-  retryIds?:number[];heldRecheckStarted?:boolean};
+  retryIds?:number[];heldRecheckStarted?:boolean;layoutRecheckVersion?:string};
 type Quote={title:string;retailCents:number};
 const quotedByBlueprint=new Map<number,Quote>(
   NOV_OWNER_AUDIT_STYLE_QUOTES.map(q=>[q.blueprintId,{title:q.title,retailCents:q.retailCents}])
@@ -382,14 +382,17 @@ export async function GET(request:Request){
       idx.records.filter(e=>!saved.priceReviews[String(e.blueprintId)])
         .map(e=>e.blueprintId));
     const retryUnqualified=params.get("retryUnqualified")==="yes";
+    const layoutRecheck=params.get("layoutRecheck")==="front-only-v1";
     if(retryUnqualified&&cursor>=idx.records.length&&
-       saved.heldRecheckStarted!==true){
-      // Revisit once only; do not repeatedly reset the retry queue after
-      // a supplier has been examined. Existing approved styles untouched.
+       (saved.heldRecheckStarted!==true||
+        layoutRecheck&&saved.layoutRecheckVersion!=="front-only-v1")){
+      // Revisit held options ONCE per corrected print-layout rule.
+      // Never overwrite completed 214-style owner prices or create orders.
       for(const entry of idx.records)
         if(!saved.priceReviews[String(entry.blueprintId)])
           retry.add(entry.blueprintId);
       saved.heldRecheckStarted=true;
+      if(layoutRecheck)saved.layoutRecheckVersion="front-only-v1";
     }
     const retryMode=cursor>=idx.records.length&&retry.size>0;
     const subset=retryMode?idx.records.filter(e=>retry.has(e.blueprintId))
