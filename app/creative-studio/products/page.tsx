@@ -64,14 +64,6 @@ function browsingPrice(product:Product):BrowsingPrice|undefined{
     return {cents:product.ownerQuotedPriceCents!,kind:"owner",options:product.ownerQuotedOptions??1};
   return product.blueprintId?browseQuoteByBlueprint.get(product.blueprintId):undefined;
 }
-function previewPriceLabel(quote:BrowsingPrice):string{
-  if(quote.kind==="public")return "Planning estimate · public starting costs";
-  if(quote.kind==="owner")return quote.options===1?
-    "Fixed listed price · supplier-cost quote":
-    "Fixed listed starting price · "+quote.options+" audited options";
-  return quote.options===1?"Proposed price · one quoted option":
-    "Proposed price · lowest of "+quote.options+" quoted options";
-}
 
 // Real supplier catalog styles. These are visible for discovery, but MUST NOT
 // enter Stripe checkout without exact approved variant, shipping and fulfillment.
@@ -2650,10 +2642,11 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
       <h3>{customerProductName(product.title)}</h3>
       {chosenReady?<p className="novea-browse-detail-quote">
         <strong>{"$"+(chosenReady.priceCents/100).toFixed(2)}</strong>
-        <span> Fixed price · FREE U.S. SHIPPING · personalizing is free.</span>
+        <span style={{color:"#247A43",fontWeight:700}}>Free Shipping</span>
       </p>:quote&&<p className="novea-browse-detail-quote">
         <strong>{"$"+(quote.cents/100).toFixed(2)}</strong>
-        <span> {previewPriceLabel(quote)}. Basic U.S. shipping modeled in this estimate. Not a final order price or checkout approval.</span>
+        <span style={{color:"#247A43",fontWeight:700}}>Free Shipping</span>
+        <span>Price shown is an estimate until an orderable option is available.</span>
       </p>}
       {readyOptions.length>0&&<div style={{display:"grid",gap:9,margin:"14px 0"}}>
         {readyOptions.length>1&&<label style={{fontWeight:700}}>
@@ -2723,8 +2716,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
         {quote?
           <>
             <strong>{"$"+(quote.cents/100).toFixed(2)}</strong>
-            <span>{previewPriceLabel(quote)}</span>
-            <small>U.S. shipping included in proposed price · View options</small>
+            <span style={{color:"#247A43",fontSize:13}}>Free Shipping</span>
           </>:
           <>
             <strong className="novea-quote-pending">Price being researched</strong>
