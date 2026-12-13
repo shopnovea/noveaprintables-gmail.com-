@@ -11,7 +11,6 @@ import { photoForSelectedProduct } from "./photoForSelectedProduct";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
 import {usePrintifyGallery} from "./usePrintifyGallery";
 import PuzzlePrintLayout from "./PuzzlePrintLayout";
-import AutoCloseProductDetails from "./AutoCloseProductDetails";
 import { SPECIALTY_CATALOG } from "../../../lib/specialty-catalog";
 import { VISIBLE_SELECTED_NEW_ARRIVALS } from "../../../lib/selected-new-arrivals";
 import {SIMPLE_PROFIT_MAKERS} from "../../../lib/simple-profit-makers";
@@ -1717,25 +1716,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
     exact match.
   </p>}
  {stylePicker ? <div>{stylePicker}</div> : null}<h3 className="novea-card-title" style={{fontSize:19,lineHeight:1.3,margin:0}}>{isWooden?"Wooden Ornament — 1 Piece":isOvalCeramic?"Ceramic Oval Ornament — 1 Piece":p.title==="Porcelain Square Magnet"?"Porcelain Square Magnet — 2″ × 2″":p.category==="Stickers"?"Personalized Stickers":p.title==="Medium Cotton Canvas Tote"?"Tote Bag":p.title==="Large Cotton Canvas Tote"?"Large Tote Bag":p.title}</h3>
- <AutoCloseProductDetails className="novea-product-details">
-   <summary>Product details <span aria-hidden="true">⌄</span></summary>
-   <div className="novea-product-details-panel">
-     <p className="novea-product-summary">{info?.summary??p.description}</p>
-     {info?.material&&<p><strong>Material:</strong> {info.material}</p>}
-     <p><strong>Selected size/style:</strong> {p.title==="Medium Cotton Canvas Tote"?option.replace(/^One size/,"Medium"):p.title==="Large Cotton Canvas Tote"?option.replace(/^One size/,"Large"):option}</p>
-     <p><strong>What's included:</strong> {includedProduct(p.title,option)}</p>
-     {info?.features&&<ul>{info.features.map(feature=><li key={feature}>{feature}</li>)}</ul>}
-     <p><strong>Personalize it:</strong> Add your own photo, artwork, or text in the design editor, then review your finished design.</p>
-     {info?.note&&<p><strong>Good to know:</strong> {info.note}</p>}
-     {p.category==="T-Shirts"&&<p>Photos may differ from the selected fabric color. The current editor customizes the front of the shirt.</p>}
-     {lessExpensive&&<p><strong>Want another option?</strong>{" "}
-       <Link href={"/creative-studio/products/editor?variant="+lessExpensive.id}>
-         {lessExpensive.label} · {lessExpensive.price} with <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span>
-       </Link>. Price and availability are verified before payment.</p>}
-     {p.title==="Porcelain Square Magnet"&&<p><Link href="/creative-studio/products/editor?variant=76774">See flexible die-cut magnets</Link> in other sizes.</p>}
-     <p><strong>Delivery:</strong> <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span> is included in the verified product price.</p>
-   </div>
- </AutoCloseProductDetails>
+ 
  {!selectedApprovedOption&&<p role="status" style={{
    color:"#652c46",fontSize:13,fontWeight:700,margin:"2px 0"}}>
    {option} — supplier-listed option only. Exact manufacturing cost,
@@ -2036,14 +2017,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
         ?" photograph matched to the chosen option."
         :" example may depict another color, finish or option."}
     </p>}
-    <AutoCloseProductDetails className="novea-product-details">
-      <summary>Product details <span aria-hidden="true">⌄</span></summary>
-      <div className="novea-product-details-panel">
-        <p>{p.description}</p>
-        <p>Supplier photos are examples; your artwork, color, and exact size
-          are confirmed in the design editor before checkout.</p>
-      </div>
-    </AutoCloseProductDetails>
+    
     {babyStyle&&babyOptions.length>0&&<div style={{display:"grid",
       gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10}}>
       <label style={{display:"block",fontSize:14,fontWeight:600}}>
@@ -2200,32 +2174,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
       </button>)}
     </div>}
     <h3>{customerProductName(p.title)}</h3>
-    <AutoCloseProductDetails className="novea-product-details">
-      <summary>Product details <span aria-hidden="true">⌄</span></summary>
-      <div className="novea-product-details-panel">
-        <p className="novea-product-summary">{info?.summary??p.description}</p>
-        {info?.material&&<p><strong>Material:</strong> {info.material}</p>}
-        <p><strong>Selected size/style:</strong> {variant?.option??"Choose an option"}</p>
-        {p.title==="Two-Sided Ceramic Ornament"&&
-          <p><strong>Approx. dimensions (inches):</strong>{" "}
-            {selected===111546?"2.87 long × 2.87 wide × 0.16 thick":
-             selected===111547?"3.07 long × 2.87 wide × 0.16 thick":
-             selected===111548?"3.27 long × 2.32 wide × 0.16 thick":
-             selected===111549?"3.15 long × 2.99 wide × 0.16 thick":"Choose a shape"}
-          </p>}
-        <p><strong>What's included:</strong> {includedProduct(p.title,variant?.option??"")}</p>
-        {p.title==="Double-Sided Metal Ornaments"&&
-          <p><strong>Gift packaging:</strong> {variant?.option.includes("White Gift Packaging")
-            ?"White gift packaging is included in this selection."
-            :"Not included; choose a gift-packaging option if desired."}
-          The ornament and ribbon are included either way.</p>}
-        {info?.features&&<ul>{info.features.map(feature=><li key={feature}>{feature}</li>)}</ul>}
-        <p><strong>Personalize it:</strong> Add your own photo, artwork, or text, then confirm the final design.</p>
-        {info?.note&&<p><strong>Good to know:</strong> {info.note}</p>}
-        <p><strong>Product photos:</strong> Genuine product-gallery photos. If an exact variation photo is unavailable, the pictured example is identified below the image.</p>
-        <p><strong>Delivery:</strong> <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span> is included in the verified product price.</p>
-      </div>
-    </AutoCloseProductDetails>
+    
     {choices.length>1?<>
       <label style={{fontSize:13,fontWeight:700,color:"#652C46"}} htmlFor={"specialty-"+p.blueprintId}>
         Choose size or style
@@ -2711,7 +2660,6 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
 }
 function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void}){
  const quote=browsingPrice(product);
- const [open,setOpen]=useState(false);
  const [optionsRequested,setOptionsRequested]=useState(false);
  const cardRef=useRef<HTMLElement|null>(null);
  useEffect(()=>{const node=cardRef.current;if(!node)return;const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){setOptionsRequested(true);observer.disconnect();}},{rootMargin:"200px"});observer.observe(node);return()=>observer.disconnect();},[]);
@@ -2722,7 +2670,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const [photo,setPhoto]=useState<number|null>(null);
  const [loading,setLoading]=useState(false);
  useEffect(()=>{
-   if((!open&&!optionsRequested)||!product.blueprintId)return;
+   if(!optionsRequested||!product.blueprintId)return;
    const c=new AbortController();setLoading(true);
    const id=product.blueprintId;
    void Promise.all([
@@ -2735,7 +2683,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      setOptions(rows);setSelected(previous=>rows.some(v=>v.variantId===previous)?previous:rows[0]?.variantId??null);
    }).finally(()=>{if(!c.signal.aborted)setLoading(false)});
    return()=>c.abort();
- },[open,optionsRequested,product.blueprintId]);
+ },[optionsRequested,product.blueprintId]);
  const gallery=[...new Set([...product.images,...(details?.images??[])])];
  const chosen=options.find(v=>v.variantId===selected);
  const cents=chosen?.priceCents??quote?.cents;
@@ -2743,17 +2691,14 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const exactPhoto=chosen?.variantPhoto||(matched?.kind==="exact"?matched.url:null);
  const shownPhoto=photo===null?(exactPhoto||gallery[0]):gallery[photo];
  return <SharedCatalogCard cardRef={cardRef}>
-   <button className="novea-specialty-image" style={{position:"relative",height:190,width:"100%",borderRadius:10,overflow:"hidden",padding:0,border:0,background:"#f5f2ee"}} type="button" onClick={()=>setOpen(true)}>
+   <button className="novea-specialty-image" style={{position:"relative",height:190,width:"100%",borderRadius:10,overflow:"hidden",padding:0,border:0,background:"#f5f2ee"}} type="button" onClick={()=>onView()}>
      {garment&&chosen&&photo===null?<PrintifyShirtPreview key={chosen.variantId} name={product.title} option={chosen.option} variantId={chosen.variantId} fallbackPhoto={shownPhoto??null} exactColorPhoto={!!exactPhoto}/>:shownPhoto&&<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)} style={{width:"100%",height:"100%",objectFit:"contain"}}/>}
    </button>
    {chosen&&!exactPhoto&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Gallery photos show other available product examples.</p>}
    {gallery.length>1&&<div className="novea-photo-thumbnails">{gallery.map((url,k)=><button key={url} type="button" onClick={()=>setPhoto(k)} aria-pressed={photo===k}><img src={url} alt="" loading="lazy"/></button>)}</div>}
    <h3 className="novea-card-title">{customerProductName(product.title)}</h3>
    
-   <details open={open} onToggle={e=>setOpen(e.currentTarget.open)} className="novea-product-details">
-     <summary>Product details</summary>
-     {loading?<p>Loading product details…</p>:<div style={{padding:12}}><p style={{fontSize:13}}>{details?.description||"Personalize this product with your own artwork. Select an available option below."}</p>{details?.features?.map((f,k)=><p key={k} style={{fontSize:13}}><strong>{f.title}</strong> {f.details}</p>)}</div>}
-   </details>
+   
    {loading&&options.length===0&&<p role="status" style={{fontSize:12}}>Loading options…</p>}
    {options.length>0&&<select aria-label={garment?"Choose size and color":"Choose product option"} value={selected??""} onChange={e=>{setSelected(Number(e.target.value));setPhoto(null);}} style={{marginTop:10,padding:8,width:"100%"}}>{options.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}</select>}
    <div className="novea-card-purchase"><p className="novea-specialty-price">{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
