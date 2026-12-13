@@ -25,7 +25,9 @@ const response=(v:object,status=200)=>NextResponse.json(v,{status,headers:{"Cach
 type Entry={id:string;blueprintId:number;providerId:number;title:string};
 type Variant={id:number;cost?:number;is_enabled?:boolean;is_available?:boolean};
 type Product={id?:string;title?:string;visible?:boolean;blueprint_id?:number;
-  print_provider_id?:number;variants?:Variant[]};
+  print_provider_id?:number;variants?:Variant[];
+  print_areas?:Array<{variant_ids?:number[];
+    placeholders?:Array<{position?:string}>}>};
 type Listing={data?:Product[];last_page?:number};
 type CatalogVariant={id:number;title?:string;is_available?:boolean;
   placeholders?:Array<{position?:string;width?:number;height?:number;
@@ -210,11 +212,21 @@ async function recoverOne(
     const validAreas=(match[0].placeholders??[]).filter(a=>
       typeof a.position==="string"&&/^[a-z_]{1,40}$/.test(a.position)&&
       valid(a.width,100)&&valid(a.height,100));
-    if(validAreas.length<1||validAreas.length>4){reasons.printArea++;continue;}
-    const a=validAreas[0];
-    if(validAreas.some(x=>x.width!==a.width||x.height!==a.height)){
-      reasons.printArea++;continue;
-    }
+    // Optional back/neck panels are NOT required. Release only a single
+    // verified print placement already used by the unpublished cost record.
+    const templatePositions=new Set((record.print_areas??[])
+      .filter(area=>area.variant_ids?.includes(v.id))
+      .flatMap(area=>area.placeholders??[])
+      .map(p=>p.position).filter((p):p is string=>typeof p==="string"));
+    const isGarment=/\b(?:tee|shirt|hoodie|polo|jersey|sweatshirt|tank|bodysuit|onesie|raglan|pullover)\b/i
+      .test(entry.title);
+    const printable=validAreas.filter(a=>
+      templatePositions.has(a.position!)&&
+      (isGarment?a.position==="front":!/^(?:neck|inside_label)$/.test(a.position!)));
+    printable.sort((a,b)=>(a.position==="front"?0:1)-
+      (b.position==="front"?0:1));
+    const a=printable[0];
+    if(!a){reasons.printArea++;continue;}
     const economy=shipping.get("economy:"+v.id);
     const standard=shipping.get("standard:"+v.id);
     // Use the least expensive *verified* basic U.S. shipping method.
