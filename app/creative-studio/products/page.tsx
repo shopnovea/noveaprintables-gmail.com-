@@ -2642,10 +2642,10 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
       <h3>{customerProductName(product.title)}</h3>
       {chosenReady?<p className="novea-browse-detail-quote">
         <strong>{"$"+(chosenReady.priceCents/100).toFixed(2)}</strong>
-        <span style={{color:"#247A43",fontWeight:700}}>Free Shipping</span>
+        <span style={{color:"#247A43",fontWeight:700}}>Free U.S. Shipping</span>
       </p>:quote&&<p className="novea-browse-detail-quote">
         <strong>{"$"+(quote.cents/100).toFixed(2)}</strong>
-        <span style={{color:"#247A43",fontWeight:700}}>Free Shipping</span>
+        <span style={{color:"#247A43",fontWeight:700}}>Free U.S. Shipping</span>
         <span>Price shown is an estimate until an orderable option is available.</span>
       </p>}
       {readyOptions.length>0&&<div style={{display:"grid",gap:9,margin:"14px 0"}}>
