@@ -59,13 +59,19 @@ const publicByBlueprint=new Map(NOV_PUBLIC_288_STYLES.map(x=>[x.blueprintId,x]))
 const valid=(n:unknown,min=0):n is number=>typeof n==="number"&&
   Number.isSafeInteger(n)&&n>=min&&n<=5000000;
 function authorized(request:Request){
-  // Finished owner recovery: temporary URL-key access is retired.
-  // Supplier repair remains restricted to NOVÉA's existing server cron secret.
-  const secret=process.env.CRON_SECRET??"";
-  if(secret.length<32)return false;
-  const supplied=Buffer.from(request.headers.get("authorization")??"");
-  const expected=Buffer.from("Bearer "+secret);
-  return supplied.length===expected.length&&timingSafeEqual(supplied,expected);
+  const compare=(supplied:string,expected:string)=>{
+    if(expected.length<32)return false;
+    const a=Buffer.from(supplied),b=Buffer.from(expected);
+    return a.length===b.length&&timingSafeEqual(a,b);
+  };
+  const cron=process.env.CRON_SECRET??"";
+  if(compare(request.headers.get("authorization")??"","Bearer "+cron))
+    return true;
+  const params=new URL(request.url).searchParams;
+  const temporary=process.env.NOVEA_LAYOUT_RECOVERY_TOKEN??"";
+  return params.get("retryUnqualified")==="yes"&&
+    params.get("layoutRecheck")==="shared-multi-v2"&&
+    compare(params.get("key")??"",temporary);
 }
 async function get<T>(path:string):Promise<T>{
   const {token}=getPrintifyConfig();
@@ -212,19 +218,25 @@ async function recoverOne(
       .map(p=>p.position).filter((p):p is string=>typeof p==="string"));
     const isGarment=/\b(?:tee|shirt|hoodie|polo|jersey|sweatshirt|tank|bodysuit|onesie|raglan|pullover)\b/i
       .test(entry.title);
-    // AOP and multi-panel merchandise need an explicit all-panel editor;
-    // a single artwork surface can leave the manufactured item unfinished.
-    // Do not release those until their complete print areas are supported.
-    if(!isGarment&&validAreas.length>1&&templatePositions.size>1){
-      reasons.printArea++;continue;
-    }
+    // Every required panel must be known and printable. For garments we
+    // print FRONT only when it exists in the exact approved template.
+    // For non-garment multi-panel products, the SAME artwork can be
+    // safely repeated only when all required panels have identical
+    // pixel dimensions and decoration method. Hold differently sized AOP
+    // layouts; never create incomplete or mis-sized manufacturing orders.
     const printable=validAreas.filter(a=>
       templatePositions.has(a.position!)&&
       (isGarment?a.position==="front":!/^(?:neck|inside_label)$/.test(a.position!)));
     printable.sort((a,b)=>(a.position==="front"?0:1)-
       (b.position==="front"?0:1));
     const a=printable[0];
-    if(!a){reasons.printArea++;continue;}
+    const requiredCount=isGarment?1:templatePositions.size;
+    if(!a||printable.length!==requiredCount||requiredCount>8||
+       printable.some(area=>area.width!==a.width||
+         area.height!==a.height||
+         area.decoration_method!==a.decoration_method)){
+      reasons.printArea++;continue;
+    }
     const economy=shipping.get("economy:"+v.id);
     const standard=shipping.get("standard:"+v.id);
     // Use the least expensive *verified* basic U.S. shipping method.
@@ -339,17 +351,17 @@ export async function GET(request:Request){
       idx.records.filter(e=>!saved.priceReviews[String(e.blueprintId)])
         .map(e=>e.blueprintId));
     const retryUnqualified=params.get("retryUnqualified")==="yes";
-    const layoutRecheck=params.get("layoutRecheck")==="front-only-v1";
+    const layoutRecheck=params.get("layoutRecheck")==="shared-multi-v2";
     if(retryUnqualified&&cursor>=idx.records.length&&
        (saved.heldRecheckStarted!==true||
-        layoutRecheck&&saved.layoutRecheckVersion!=="front-only-v1")){
-      // Revisit held options ONCE per corrected print-layout rule.
-      // Never overwrite completed 214-style owner prices or create orders.
+        layoutRecheck&&saved.layoutRecheckVersion!=="shared-multi-v2")){
+      // Revisit previously held supplier candidates ONCE after the layout
+      // correction, without touching existing fixed retail or purchases.
       for(const entry of idx.records)
         if(!saved.priceReviews[String(entry.blueprintId)])
           retry.add(entry.blueprintId);
       saved.heldRecheckStarted=true;
-      if(layoutRecheck)saved.layoutRecheckVersion="front-only-v1";
+      if(layoutRecheck)saved.layoutRecheckVersion="shared-multi-v2";
     }
     const retryMode=cursor>=idx.records.length&&retry.size>0;
     const subset=retryMode?idx.records.filter(e=>retry.has(e.blueprintId))
