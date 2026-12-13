@@ -2749,7 +2749,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    
    <details open={open} onToggle={e=>setOpen(e.currentTarget.open)} className="novea-product-details">
      <summary>Product details</summary>
-     {loading?<p>Loading product details…</p>:<div style={{padding:12}}><p style={{fontSize:13}}>{details?.description??product.description}</p>{details?.features?.map((f,k)=><p key={k} style={{fontSize:13}}><strong>{f.title}</strong> {f.details}</p>)}</div>}
+     {loading?<p>Loading product details…</p>:<div style={{padding:12}}><p style={{fontSize:13}}>{details?.description||"Personalize this product with your own artwork. Select an available option below."}</p>{details?.features?.map((f,k)=><p key={k} style={{fontSize:13}}><strong>{f.title}</strong> {f.details}</p>)}</div>}
    </details>
    {loading&&options.length===0&&<p role="status" style={{fontSize:12}}>Loading options…</p>}
    {options.length>0&&<select aria-label={garment?"Choose size and color":"Choose product option"} value={selected??""} onChange={e=>{setSelected(Number(e.target.value));setPhoto(0);}} style={{marginTop:10,padding:8,width:"100%"}}>{options.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}</select>}
@@ -2868,7 +2868,7 @@ export default function KeepsakeProducts() {
      blueprintId:p.blueprintId,options:[],browseOnly:true,
      ownerQuotedPriceCents:quoted?.priceFromCents??undefined,
      ownerQuotedOptions:quoted?.quotedOptions,
-     description:"Genuine supplier product style. Personalization and ordering require confirmed print options, final shipping-included retail and checkout approval."
+     description:"Personalize this product with your own artwork."
    };
  });
  function replacementShopCategory(title:string):string{
@@ -2895,7 +2895,7 @@ export default function KeepsakeProducts() {
      options:[],browseOnly:true,
      ownerQuotedPriceCents:p.priceFromCents??undefined,
      ownerQuotedOptions:p.quotedOptions,
-     description:"NOVÉA supplier product with a shipping-included fixed-price proposal. Checkout requires its exact printable option and fulfillment connection."
+     description:"Personalize this product with your own artwork."
    }));
  // Publicly show all 63 *named* owner-quoted replacement prices immediately,
  // even before the browser's exact Printify IDs are synchronized. Do not make
