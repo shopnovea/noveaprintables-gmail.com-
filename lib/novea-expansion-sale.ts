@@ -12,7 +12,8 @@ type Sample={
   decorationMethod?:string|null
 };
 type Review={blueprintId:number;title:string;providerId:number;providerName:string;
- status:string;hiddenCostRecordId?:string|null;samples:Sample[]};
+ status:string;hiddenCostRecordId?:string|null;samples:Sample[];
+ registeredBasePriceCents?:number};
 type Style={blueprintId:number;title:string;category:string;brand:string;image:string};
 type Snapshot={kind:string;checkoutApproved:false;
  items:Style[];priceReviews:Record<string,Review>};
@@ -80,10 +81,33 @@ async function snapshot():Promise<Snapshot|null>{
          q.title!==item.title)continue;
       const original=byBlueprint.get(item.blueprintId);
       if(original){
-        // The owner's exact quote wins when fully recorded. Recovery fills
-        // gaps only when identity, print area and supplier record are known.
-        if(original.title===item.title&&!readyReview(reviews[String(item.blueprintId)]))
-          reviews[String(item.blueprintId)]=q;
+        // Keep the owner-approved customer prices. A previously registered
+        // internal item-base can differ because the recovered supplier
+        // snapshot used a different included U.S. shipping allocation.
+        // Accept that original registration ONLY when the exact provider,
+        // hidden cost template, overlapping variant, and customer retail
+        // agree. This changes NO customer price or product record.
+        const id=String(item.blueprintId);
+        const approved=reviews[id];
+        if(original.title===item.title&&!readyReview(approved)){
+          reviews[id]=q;
+        }else if(original.title===item.title&&readyReview(approved)&&
+          approved.providerId===q.providerId&&
+          approved.hiddenCostRecordId===q.hiddenCostRecordId){
+          const shared=q.samples.filter(recoveredVariant=>
+            approved.samples.some(ownerVariant=>
+              ownerVariant.variantId===recoveredVariant.variantId));
+          const identicalRetail=shared.length>0&&shared.every(recoveredVariant=>
+            approved.samples.find(v=>v.variantId===recoveredVariant.variantId)
+              ?.proposedRetailCents===recoveredVariant.proposedRetailCents);
+          const bases=q.samples.map(v=>
+            v.proposedRetailCents-v.basicUSShippingCents)
+            .filter(v=>Number.isSafeInteger(v)&&v>=100);
+          if(identicalRetail&&bases.length){
+            reviews[id]={...approved,
+              registeredBasePriceCents:Math.min(...bases)};
+          }
+        }
         continue;
       }
       // Duplicate product titles are ambiguous in NOVÉA's one-product-per-
@@ -231,6 +255,21 @@ export async function expansionStyleMinimumBase(title:string):Promise<number|nul
     cents(x.basicUSShippingCents)).map(x=>x.proposedRetailCents-x.basicUSShippingCents);
   if(!values.length)return null;
   return Math.min(...values);
+}
+/** Valid internal registration markers for the SAME exact U.S. supplier
+ * cost record and unchanged approved customer price. These markers are not
+ * customer pricing and do not authorize a product with a different supplier.
+ */
+export async function expansionStyleRegisteredBases(title:string):Promise<number[]>{
+  const current=await expansionStyleMinimumBase(title);
+  const snap=await snapshot();
+  const items=snap?.items.filter(x=>x.title===title)??[];
+  if(items.length!==1)return current===null?[]:[current];
+  const q=snap?.priceReviews[String(items[0].blueprintId)];
+  const historic=q?.registeredBasePriceCents;
+  const values=[current,historic].filter(
+    (v):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=100);
+  return [...new Set(values)];
 }
 export type ExpansionEditorOption={
  variantId:number;option:string;priceCents:number;
