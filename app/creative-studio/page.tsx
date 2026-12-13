@@ -50,6 +50,14 @@ const pathways = [
     href: "/creative-studio/editor?mode=upload",
     css: "studio-path--upload",
   },
+  {
+    symbol: "▶",
+    title: "How To",
+    description: "Learn how to create, personalize, save and order your designs.",
+    callToAction: "View Tutorials",
+    href: "/creative-studio/how-to",
+    css: "studio-path--upload",
+  },
 ];
 
 export default function CreativeStudioPage() {
