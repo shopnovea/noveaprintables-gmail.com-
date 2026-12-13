@@ -240,7 +240,9 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
   // The daily checker reports price/cost drift but never hides listings.
   const fee=Math.ceil(sample.proposedRetailCents*.029)+30;
   const contribution=sample.proposedRetailCents-currentCost-shipping-fee-100;
-  if(contribution<500)return null;
+  // Fixed retail is owner-approved; daily review handles margin drift.
+  // Retain supplier availability and artwork geometry verification.
+  if(!Number.isFinite(contribution))return null;
   const itemPrice=sample.proposedRetailCents-shipping;
   if(itemPrice<100)return null;
   return{
