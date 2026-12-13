@@ -152,6 +152,36 @@ export default function FixedPriceReviewPage(){
     })();
     return()=>{active=false;};
   },[]);
+  const [searchingNew,setSearchingNew]=useState(false);
+  const [newSearchMessage,setNewSearchMessage]=useState("");
+  const [newCandidates,setNewCandidates]=useState<Array<{blueprintId:number;title:string;category:string;brand:string;image:string}>>([]);
+  async function findNewProducts(){
+    if(searchingNew)return;
+    setSearchingNew(true);setNewSearchMessage("Searching connected Printify catalog…");
+    try{
+      const {data}=await supabase.auth.getSession();
+      if(!data.session?.access_token)throw Error("Sign in as NOVÉA owner first.");
+      const [reserveResponse,catalogResponse]=await Promise.all([
+        fetch("/api/admin/expansion-288?reserves=1",{headers:{Authorization:"Bearer "+data.session.access_token},cache:"no-store"}),
+        fetch("/api/expansion-catalog",{cache:"no-store"})
+      ]);
+      if(!reserveResponse.ok||!catalogResponse.ok)throw Error("Catalog search unavailable; existing products unchanged.");
+      const reserve=await reserveResponse.json(),catalog=await catalogResponse.json();
+      if(!Array.isArray(reserve.items)||!Array.isArray(catalog.items)||!catalog.exactSupplierSnapshotAvailable)throw Error("Complete existing catalog records unavailable; cannot safely deduplicate.");
+      const normalize=(v:string)=>v.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+      const current=[...NOV_PUBLIC_288_STYLES,...catalog.items,...(synced?.items??[])];
+      const ids=new Set(current.map(p=>p.blueprintId));
+      const names=new Set([...current.map(p=>normalize(p.title)),...(existing?.styles??[]).map(p=>normalize(p.title))]);
+      const candidates:typeof newCandidates=[];
+      for(const p of reserve.items){
+        if(!Number.isSafeInteger(p.blueprintId)||typeof p.title!=="string"||ids.has(p.blueprintId)||names.has(normalize(p.title)))continue;
+        ids.add(p.blueprintId);names.add(normalize(p.title));candidates.push(p);
+      }
+      setNewCandidates(candidates);
+      setNewSearchMessage(candidates.length+" distinct reserve candidates found. Target: 106 new sellable styles. Supplier costs, options and checkout still require verification.");
+    }catch(e){setNewSearchMessage(e instanceof Error?e.message:"Search failed.");}
+    finally{setSearchingNew(false);}
+  }
   const [finding,setFinding]=useState(false);
   const [findMessage,setFindMessage]=useState("");
   const [foundReports,setFoundReports]=useState<Record<string,PrivatePrice & {reason?:string}>>({});
@@ -256,6 +286,9 @@ export default function FixedPriceReviewPage(){
     </div>
     <p style={{margin:"12px 0 18px"}}><Link href="/admin/expansion-288" style={{display:"inline-block",padding:"11px 16px",border:"1px solid #ba97ac",borderRadius:9,background:"#eadce5",color:"#492b3e",fontWeight:700,textDecoration:"none"}}>Get missing exact supplier prices</Link> <span style={{fontSize:13}}>NOVÉA owner sign-in required. No checkout or customer orders are created.</span></p>
     <section style={{padding:16,border:"1px solid #ba97ac",borderRadius:9}}>
+      <button type="button" disabled={searchingNew||finding||checkingAll} onClick={findNewProducts} style={{padding:"12px 16px",background:"#652c46",color:"white",fontWeight:700,borderRadius:9}}>{searchingNew?"Finding new products…":"Find New Products — Target 500"}</button>
+      {newSearchMessage&&<p role="status">{newSearchMessage}</p>}
+      {newCandidates.length>0&&<details><summary>View {newCandidates.length} reserve candidates</summary><ol>{newCandidates.map(p=><li key={p.blueprintId}>{p.title} · {p.category} · {p.brand}</li>)}</ol></details>}
       <button type="button" disabled={finding||checkingAll||!newRows.length} onClick={findMissing} style={{padding:"12px 16px",background:"#eadce5",color:"#492b3e",fontWeight:700,borderRadius:9}}> {finding?"Finding prices…":"Find Missing Prices — Original Products Only"}</button>
       <p>Read-only supplier search. No substitutions, purchases, new supplier records or retail changes. Keep this tab open.</p>
       <p role="status">{findMessage}</p>
