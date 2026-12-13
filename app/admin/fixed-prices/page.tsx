@@ -169,6 +169,7 @@ export default function FixedPriceReviewPage(){
       const key="novea_500_candidate_review_v1";
       let results:typeof newReviews=[];
       try{results=JSON.parse(localStorage.getItem(key)||"[]");if(!Array.isArray(results))results=[];}catch{results=[];}
+      results=results.filter(r=>r.status==="PRICE_PROPOSAL_READY");
       const completed=new Set(results.map(r=>r.title));
       setNewReviews(results);
       const pending=selected.filter(p=>!completed.has(p.title));
@@ -177,7 +178,8 @@ export default function FixedPriceReviewPage(){
         setNewSearchMessage("Checking "+batch.map(p=>p.title).join(" / ")+" · "+results.length+" of "+selected.length);
         const d=await fetch("/api/admin/expansion-288",{method:"POST",headers,body:JSON.stringify({ids:batch.map(p=>p.blueprintId),international:true,deep:true})});
         if(!d.ok)throw Error("Supplier lookup interrupted; resume using the same button.");
-        const audits=(await d.json()).reviewed??[];
+        const auditData=await d.json();
+        const audits=auditData.reviewed??[];
         const items=batch.flatMap(p=>{const a=audits.find((a:{blueprintId:number})=>a.blueprintId===p.blueprintId);return a?.usProviderId?[{blueprintId:p.blueprintId,providerId:a.usProviderId,title:p.title}]:[];});
         let quotes:Array<{blueprintId:number;title:string;status:string;reason?:string;samples?:Sample[]}>=[];
         if(items.length){
