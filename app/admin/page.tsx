@@ -3965,19 +3965,26 @@ function SupplierRecoveryControl(){
     try{
       const {data:{session}}=await supabase.auth.getSession();
       if(!session)throw Error("Sign in to your owner account.");
-      for(let i=0;i<1;i++){
-        const response=await fetch("/api/cron/recover-owner-prices?registerSaved=yes",{
+      // First reconcile saved records without supplier calls, then recover
+      // the remaining exact supplier quotes in bounded 12-style batches.
+      const savedResponse=await fetch("/api/cron/recover-owner-prices?registerSaved=yes",{
+        method:"POST",headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});
+      const savedResult=await savedResponse.json();
+      if(!savedResponse.ok)throw Error(savedResult.detail||savedResult.error||"Saved registration failed.");
+      setReport(JSON.stringify({phase:"saved-record-registration",...savedResult},null,2));
+      for(let i=0;i<8;i++){
+        const response=await fetch("/api/cron/recover-owner-prices?limit=12",{
           method:"POST",headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});
         const result=await response.json();
-        if(!response.ok)throw Error(result.detail||result.error||"Recovery failed.");
-        setReport(JSON.stringify(result,null,2));
+        if(!response.ok)throw Error(result.detail||result.error||"Supplier recovery failed.");
+        setReport(JSON.stringify({phase:"supplier-recovery",batch:i+1,...result},null,2));
         if(result.complete||!result.processed||result.readErrors>0)break;
       }
     }catch(e){setReport(e instanceof Error?e.message:"Recovery failed.");}
     finally{setBusy(false);}
   }
   return <section style={panelStyle}><h2>Product registration recovery</h2>
-    <button style={buttonStyle} disabled={busy} onClick={run}>{busy?"Registering products…":"Register saved products now"}</button>
+    <button style={buttonStyle} disabled={busy} onClick={run}>{busy?"Registering products…":"Finish remaining approved products"}</button>
     {report&&<pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{report}</pre>}
     </section>;
 }
