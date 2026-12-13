@@ -155,7 +155,6 @@ async function options(entry:Entry){
   }
   const selected:Selection[]=[];
   for(const v of all){
-    if(selected.length>=3)break;
     if(!nonnegative(v.id)||v.id<1||v.is_available===false)continue;
     const area=v.placeholders?.find(p=>typeof p.position==="string"&&
       /^[a-z_]+$/.test(p.position)&&nonnegative(p.width)&&p.width>=100&&
@@ -164,12 +163,6 @@ async function options(entry:Entry){
     if(!area||!ship)continue;
     const clean={position:area.position!,width:area.width!,height:area.height!,
       ...(area.decoration_method?{decoration_method:area.decoration_method}:{})};
-    // One shared placeholder only for variants with the same print geometry.
-    if(selected.length&&(
-      selected[0].area.position!==clean.position||
-      selected[0].area.width!==clean.width||
-      selected[0].area.height!==clean.height||
-      selected[0].area.decoration_method!==clean.decoration_method))continue;
     selected.push({id:v.id,title:v.title??"Printify option",area:clean,ship});
   }
   if(!selected.length)throw Error("No currently available printable variant with basic U.S. shipping.");
@@ -253,18 +246,23 @@ export async function POST(request:Request){
         let product=existing[0],created=false;
         if(!product){
           const imgId=await getArtwork();
-          const position=selected[0].area.position;
-          const decoration=selected[0].area.decoration_method;
-          const placeholder={
-            position,...(decoration?{decoration_method:decoration}:{}),
-            images:[{id:imgId,x:0.5,y:0.5,scale:1,angle:0}]
-          };
+          const groups=new Map<string,Selection[]>();
+          for(const v of selected){
+            const key=JSON.stringify(v.area);
+            groups.set(key,[...(groups.get(key)??[]),v]);
+          }
+          const printAreas=Array.from(groups.values()).map(group=>({
+            variant_ids:group.map(v=>v.id),
+            placeholders:[{position:group[0].area.position,
+              ...(group[0].area.decoration_method?{decoration_method:group[0].area.decoration_method}:{}),
+              images:[{id:imgId,x:0.5,y:0.5,scale:1,angle:0}]}]
+          }));
           const payload={
             title:prefix+entry.title,visible:false,
             description:"NOVÉA PRIVATE MANUFACTURING COST REVIEW ONLY. DO NOT PUBLISH OR PRINT. NEVER CUSTOMER ARTWORK. PLACEHOLDER RETAIL IS NOT A CUSTOMER PRICE.",
             blueprint_id:entry.blueprintId,print_provider_id:entry.providerId,
             variants:selected.map(v=>({id:v.id,price:HIDDEN_PLACEHOLDER_RETAIL,is_enabled:true})),
-            print_areas:[{variant_ids:selected.map(v=>v.id),placeholders:[placeholder]}]
+            print_areas:printAreas
           };
           // Once a POST is submitted, a timeout leaves its outcome unknown.
           // Never automatically retry that write: the product may exist even
