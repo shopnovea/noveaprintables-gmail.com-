@@ -77,7 +77,7 @@ function normalize(body:unknown){
     const audited=audits[key]?.usProviderId;
     if(priced&&(!providerId||!audited||audited!==providerId))return null;
     const samples:PriceResult["samples"]=[],unique=new Set<number>();
-    if(q.samples.length>20)return null;
+    if(q.samples.length>10000)return null;
     for(const candidate of q.samples){
       if(!candidate||typeof candidate!=="object"||Array.isArray(candidate))return null;
       const s=candidate as Record<string,unknown>;
@@ -196,7 +196,7 @@ export async function POST(request:Request){
   const admin=await clients(request);
   if(!admin)return reply({error:"NOVÉA owner sign-in required."},403);
   const raw=await request.text();
-  if(raw.length>1200000)return reply({error:"Pricing report is too large."},413);
+  if(new TextEncoder().encode(raw).length>4000000)return reply({error:"Pricing report is too large."},413);
   let input:unknown;
   try{input=JSON.parse(raw);}catch{return reply({error:"Invalid price report."},400);}
   const data=normalize(input);
