@@ -2709,13 +2709,15 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
 function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void}){
  const quote=browsingPrice(product);
  const [open,setOpen]=useState(false);
+ const [optionsRequested,setOptionsRequested]=useState(false);
+ const garment=["Clothing","Kids"].includes(storefrontCategory(product));
  const [details,setDetails]=useState<SupplierPublicDetails|null>(null);
  const [options,setOptions]=useState<Array<{variantId:number;option:string;priceCents:number}>>([]);
  const [selected,setSelected]=useState<number|null>(null);
  const [photo,setPhoto]=useState(0);
  const [loading,setLoading]=useState(false);
  useEffect(()=>{
-   if(!open||!product.blueprintId)return;
+   if((!open&&!optionsRequested)||!product.blueprintId)return;
    const c=new AbortController();setLoading(true);
    const id=product.blueprintId;
    void Promise.all([
@@ -2728,7 +2730,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      setOptions(rows);setSelected(rows[0]?.variantId??null);
    }).finally(()=>{if(!c.signal.aborted)setLoading(false)});
    return()=>c.abort();
- },[open,product.blueprintId]);
+ },[open,optionsRequested,product.blueprintId]);
  const gallery=[...new Set([...product.images,...(details?.images??[])])];
  const chosen=options.find(v=>v.variantId===selected);
  const cents=chosen?.priceCents??quote?.cents;
@@ -2743,7 +2745,9 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      <summary>Product details</summary>
      {loading?<p>Loading product details…</p>:<div style={{padding:12}}><p style={{fontSize:13}}>{details?.description??product.description}</p>{details?.features?.map((f,k)=><p key={k} style={{fontSize:13}}><strong>{f.title}</strong> {f.details}</p>)}</div>}
    </details>
-   {options.length>0&&<select aria-label="Choose product option" value={selected??""} onChange={e=>setSelected(Number(e.target.value))} style={{marginTop:10,padding:8,width:"100%"}}>{options.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}</select>}
+   {garment&&options.length===0&&<button type="button" className="novea-browse-view" disabled={loading} onClick={()=>setOptionsRequested(true)}>{loading?"Loading sizes and colors…":optionsRequested?"View available options in product details":"Choose Size & Color"}</button>}
+   {garment&&optionsRequested&&!loading&&options.length===0&&<p role="status">No verified size and color options returned. <button type="button" onClick={onView}>View product</button></p>}
+   {options.length>0&&<select aria-label={garment?"Choose size and color":"Choose product option"} value={selected??""} onChange={e=>setSelected(Number(e.target.value))} style={{marginTop:10,padding:8,width:"100%"}}>{options.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}</select>}
    <div className="novea-card-purchase"><p className="novea-specialty-price">{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
    {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><p style={{fontSize:12,color:"#247A43",margin:"4px 0 8px"}}>FREE U.S. SHIPPING</p></>}
    {chosen?<Link className="novea-purchase-link" href={"/creative-studio/products/editor?variant="+chosen.variantId}>Customize for Free</Link>:<button type="button" className="novea-purchase-link" style={{border:0,fontFamily:"Georgia,serif",fontWeight:700,cursor:"pointer"}} onClick={onView}>Customize for Free</button>}
