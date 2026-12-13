@@ -25,7 +25,7 @@ function readyReview(q:Review|undefined):q is Review{
   return !!q&&q.status==="PRICE_PROPOSAL_READY"&&
     Number.isSafeInteger(q.providerId)&&q.providerId>0&&
     typeof q.hiddenCostRecordId==="string"&&
-    /^\\w{12,64}$/.test(q.hiddenCostRecordId)&&
+    /^\w{12,64}$/.test(q.hiddenCostRecordId)&&
     Array.isArray(q.samples)&&q.samples.length>0;
 }
 function validOwner(src:Snapshot|null):src is Snapshot{
