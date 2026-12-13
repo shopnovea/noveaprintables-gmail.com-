@@ -175,15 +175,20 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
   const placeholders=candidates[0].placeholders??[];
   const valid=placeholders.filter(a=>typeof a.position==="string"&&
     /^[a-z_]+$/.test(a.position)&&cents(a.width,100)&&cents(a.height,100));
-  if(valid.length<1||valid.length>4)return null;
-  const first=valid[0];
-  // One customer artwork can fill all surfaces only if every printable area
-  // has the same pixel dimensions. Otherwise hold this complex style.
-  if(valid.some(v=>v.width!==first.width||v.height!==first.height))return null;
+  if(valid.length<1||valid.length>12)return null;
+  const preferred=sample.printPosition?
+    valid.filter(v=>v.position===sample.printPosition):valid;
+  if(sample.printPosition&&preferred.length!==1)return null;
+  const first=preferred[0];
+  if(!first)return null;
+  const allSame=valid.every(v=>v.width===first.width&&v.height===first.height);
+  // Keep existing multi-sided items unchanged. Optional back and neck print
+  // areas on verified FRONT-ONLY garments do not require a second image.
+  const frontOnly=/\b(?:tee|shirt|hoodie|polo|jersey|sweatshirt|tank|bodysuit|onesie|raglan|pullover)\b/i
+    .test(item.title)&&sample.printPosition==="front";
+  if(!allSame&&!frontOnly)return null;
   if(sample.printWidth&&sample.printWidth!==first.width)return null;
   if(sample.printHeight&&sample.printHeight!==first.height)return null;
-  if(sample.printPosition&&
-     !valid.some(v=>v.position===sample.printPosition))return null;
   // Fixed customer retail is independent of changes to the supplier's
   // U.S. delivery cost. Keep the exact approved total; allow a rate change
   // only when the CURRENT manufacturing and US shipping still preserve
@@ -199,7 +204,7 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
     blueprintId:item.blueprintId,providerId:q.providerId,
     providerName:q.providerName||"Verified U.S. supplier",
     printPosition:first.position!,printWidth:first.width!,printHeight:first.height!,
-    ...(valid.length>1?{printPositions:valid.map(v=>v.position!)}:{}),
+    ...(allSame&&valid.length>1?{printPositions:valid.map(v=>v.position!)}:{}),
     ...(first.decoration_method?{decorationMethod:first.decoration_method}:{}),
     itemPriceCents:itemPrice,productionCostCents:currentCost,
     shippingMethod:method,estimatedShippingCents:shipping,
@@ -241,9 +246,18 @@ export async function expansionEditorOptions(blueprintId:number):Promise<Expansi
     if(v.length!==1||!cents(s.proposedRetailCents,1))return [];
     const positions=v[0].placeholders?.filter(x=>x.position&&
       /^[a-z_]+$/.test(x.position)&&cents(x.width,100)&&cents(x.height,100))??[];
-    const first=positions[0];
-    if(!first||positions.length>4||positions.some(p=>
-      p.width!==first.width||p.height!==first.height))return [];
+    const preferred=s.printPosition?
+      positions.filter(p=>p.position===s.printPosition):positions;
+    const first=preferred[0];
+    if(!first||positions.length>12||
+      (s.printPosition&&preferred.length!==1))return [];
+    const allSame=positions.every(p=>
+      p.width===first.width&&p.height===first.height);
+    const frontOnly=/\b(?:tee|shirt|hoodie|polo|jersey|sweatshirt|tank|bodysuit|onesie|raglan|pullover)\b/i
+      .test(item.title)&&s.printPosition==="front";
+    if(!allSame&&!frontOnly)return [];
+    if(s.printWidth&&s.printWidth!==first.width)return [];
+    if(s.printHeight&&s.printHeight!==first.height)return [];
     if(s.basicShippingMethod!=="standard"&&s.basicShippingMethod!=="economy")return [];
     return[{variantId:s.variantId,option:s.option,
       priceCents:s.proposedRetailCents,width:first.width!,
