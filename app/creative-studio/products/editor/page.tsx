@@ -629,6 +629,11 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
     NEW_EIGHT_CANDIDATES.some(v=>v.variantId===Number(product.id)&&
       v.printPositions.length===2);
   const knownBaby=BABY_KIDS_SALE_OPTIONS.find(v=>v.title===product.name);
+  // Newly recovered supplier variants are not in the compiled static catalog.
+  // Their fixed retail and U.S. shipping must use the live merchandise
+  // readiness endpoint, never the old keepsake estimate-only endpoint.
+  const isMerchandiseVariant=newSpecialtyIds.has(product.id)||
+    !catalog.some(v=>v.id===product.id);
   // The public retail for each new size/color stays at the already
   // approved style price. This is DISPLAY ONLY until live availability
   // verifies that exact variant cost and shipping still leave $5.
@@ -655,7 +660,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
     setShippingPreviewError("");
     setShippingPreview(null);
     try {
-      const special=newSpecialtyIds.has(product.id);
+      const special=isMerchandiseVariant;
       const response=await fetch(special
         ?"/api/merch-availability?variantId="+encodeURIComponent(product.id)
         :"/api/keepsake-shipping-preview?variantId="+encodeURIComponent(product.id)+
@@ -724,7 +729,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
   const outline = shape === "star" ? "M50 2 L65 34 L99 39 L74 64 L80 98 L50 82 L20 98 L26 64 L1 39 L35 34 Z" : shape === "heart" ? "M50 96 C40 84 2 56 2 29 C2 2 34 -5 50 20 C66 -5 98 2 98 29 C98 56 60 84 50 96 Z" : shape === "tree" ? "M50 2 L75 33 L65 33 L87 61 L75 61 L98 85 L59 85 L59 99 L41 99 L41 85 L2 85 L25 61 L13 61 L35 33 L25 33 Z" : shape === "bell" ? "M50 3 C25 3 20 25 20 55 L5 83 L95 83 L80 55 C80 25 75 3 50 3 Z M42 86 Q50 105 58 86 Z" : shape === "stocking" ? "M40 2 H91 V61 Q91 98 45 98 H20 Q0 98 3 78 Q5 61 40 60 Z" : shape === "snowflake" ? Array.from({length:12},(_,i)=>{const a=i*Math.PI/6-Math.PI/2,r=i%2?23:49;return `${i?'L':'M'}${50+r*Math.cos(a)} ${50+r*Math.sin(a)}`}).join(' ')+" Z" : shape === "round" || shape === "oval" ? "M50 1 A49 49 0 1 1 49.99 1 Z" : "M1 1 H99 V99 H1 Z";
 
   const quantityMatch = product.option.match(/(\d+)\s*(?:pcs?|pieces?)/i);
-  const included = newSpecialtyIds.has(product.id) ? "One personalized product" : product.id === "71923" ? "One mouse pad" : /puzzle/i.test(product.name) ? `One puzzle (${product.option.split(" ")[0]} pieces)` : /set of 4|corkwood coaster set/i.test(product.name) ? "4 coasters" : quantityMatch ? `${quantityMatch[1]} item(s)` : "Quantity to be confirmed before purchase";
+  const included = isMerchandiseVariant ? "One personalized product" : product.id === "71923" ? "One mouse pad" : /puzzle/i.test(product.name) ? `One puzzle (${product.option.split(" ")[0]} pieces)` : /set of 4|corkwood coaster set/i.test(product.name) ? "4 coasters" : quantityMatch ? `${quantityMatch[1]} item(s)` : "Quantity to be confirmed before purchase";
   const displayName = product.name === "Kiss-Cut Stickers" ? "Personalized Stickers" : customerProductName(product.name);
   const defaultTitle="My "+customerProductName(product.name);
   // Only the currently selected product's own approved variants appear in
