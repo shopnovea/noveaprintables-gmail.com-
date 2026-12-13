@@ -195,7 +195,7 @@ export async function POST(request: Request) {
     const roundingCents=displayPrice-subtotal-includedShipping;
     const total = displayPrice;
     const fee = Math.ceil(total * 0.029) + 30;
-    if (subtotal + roundingCents - sku.productionCostCents - fee < 500)
+    if (!releasedExpansion && subtotal + roundingCents - sku.productionCostCents - fee < 500)
       return json({ error: "Supplier pricing requires review." }, 409);
     if (!extra&&!releasedExpansion) {
       try {
