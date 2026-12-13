@@ -156,7 +156,9 @@ async function save(admin:SupabaseClient,file:string,data:unknown){
     {upsert:true,cacheControl:"0",contentType:"application/json"});
   if(error)throw Error("Private cost recovery storage is unavailable: "+error.message.slice(0,160));
 }
-async function recoverOne(entry:Entry):Promise<{item:PublicItem;review:Review}|null>{
+async function recoverOne(
+  entry:Entry,hold:(reason:string)=>void=()=>{}
+):Promise<{item:PublicItem;review:Review}|null>{
   const {shopId}=getPrintifyConfig();
   await requireUSPrintifyProvider(entry.providerId);
   const base="/v1/catalog/blueprints/"+entry.blueprintId+
@@ -172,11 +174,12 @@ async function recoverOne(entry:Entry):Promise<{item:PublicItem;review:Review}|n
   if(record.id!==entry.id||record.visible!==false||
      record.blueprint_id!==entry.blueprintId||
      record.print_provider_id!==entry.providerId||
-     record.title!==PREFIX+entry.blueprintId+"-"+entry.providerId+" — "+entry.title)
-    return null;
+     record.title!==PREFIX+entry.blueprintId+"-"+entry.providerId+" — "+entry.title){
+    hold("SUPPLIER_TEMPLATE_MISMATCH");return null;
+  }
   const q=quotedByBlueprint.get(entry.blueprintId)??quotedByTitle.get(entry.title);
   if(!q||q.title!==entry.title||!valid(q.retailCents,599)||
-     q.retailCents%100!==99)return null;
+     q.retailCents%100!==99){hold("FIXED_QUOTE_UNAVAILABLE");return null;}
   const allVariants=Array.isArray(variants)?variants:variants.variants??[];
   const shipping=new Map<string,number>();
   for(const [method,rows] of [["economy",eco],["standard",std]] as const){
@@ -189,25 +192,36 @@ async function recoverOne(entry:Entry):Promise<{item:PublicItem;review:Review}|n
     }
   }
   const samples:Sample[]=[];
+  const reasons={unavailable:0,printArea:0,shipping:0,contribution:0};
   for(const v of record.variants??[]){
-    if(v.is_enabled!==true||v.is_available===false||!valid(v.cost,1))continue;
+    if(v.is_enabled!==true||v.is_available===false||!valid(v.cost,1)){
+      reasons.unavailable++;continue;
+    }
     const match=allVariants.filter(x=>x.id===v.id&&x.is_available!==false);
-    if(match.length!==1)continue;
+    if(match.length!==1){reasons.unavailable++;continue;}
     const validAreas=(match[0].placeholders??[]).filter(a=>
       typeof a.position==="string"&&/^[a-z_]{1,40}$/.test(a.position)&&
       valid(a.width,100)&&valid(a.height,100));
-    if(validAreas.length<1||validAreas.length>4)continue;
+    if(validAreas.length<1||validAreas.length>4){reasons.printArea++;continue;}
     const a=validAreas[0];
-    if(validAreas.some(x=>x.width!==a.width||x.height!==a.height))continue;
+    if(validAreas.some(x=>x.width!==a.width||x.height!==a.height)){
+      reasons.printArea++;continue;
+    }
     const economy=shipping.get("economy:"+v.id);
     const standard=shipping.get("standard:"+v.id);
-    const method=economy!==undefined?"economy":standard!==undefined?"standard":null;
+    // Use the least expensive *verified* basic U.S. shipping method.
+    // Some Printify providers publish standard cheaper than economy.
+    // Never change the fixed customer price to compensate; the owner’s
+    // minimum $5 contribution must still pass at the selected rate.
+    const method=economy!==undefined&&
+      (standard===undefined||economy<=standard)?"economy":
+      standard!==undefined?"standard":null;
     const ship=method==="economy"?economy:method==="standard"?standard:undefined;
-    if(!method||ship===undefined)continue;
+    if(!method||ship===undefined){reasons.shipping++;continue;}
     const retail=q.retailCents;
     const fee=Math.ceil(retail*0.029)+30;
     const contribution=retail-v.cost-ship-fee-100;
-    if(contribution<500)continue;
+    if(contribution<500){reasons.contribution++;continue;}
     samples.push({variantId:v.id,option:match[0].title??"Printable option",
       manufacturingCostCents:v.cost,basicUSShippingCents:ship,
       proposedRetailCents:retail,modeledContributionCents:contribution,
@@ -216,7 +230,13 @@ async function recoverOne(entry:Entry):Promise<{item:PublicItem;review:Review}|n
       decorationMethod:a.decoration_method??null});
     if(samples.length===20)break;
   }
-  if(!samples.length)return null;
+  if(!samples.length){
+    hold(reasons.contribution?"BELOW_FIXED_PRICE_CONTRIBUTION":
+      reasons.shipping?"US_SHIPPING_UNAVAILABLE":
+      reasons.printArea?"PRINT_AREA_UNSUPPORTED":
+      "SUPPLIER_VARIANTS_UNAVAILABLE");
+    return null;
+  }
   const p=publicByBlueprint.get(entry.blueprintId);
   const item:PublicItem=p?{...p}:{blueprintId:entry.blueprintId,title:entry.title,
     category:"Accessories",brand:"",image:""};
@@ -300,17 +320,28 @@ export async function GET(request:Request){
     const retry=new Set<number>(Array.isArray(saved.retryIds)?saved.retryIds:
       idx.records.filter(e=>!saved.priceReviews[String(e.blueprintId)])
         .map(e=>e.blueprintId));
+    const retryUnqualified=params.get("retryUnqualified")==="yes";
+    if(retryUnqualified&&cursor>=idx.records.length){
+      // Revisit only missing styles; never overwrite a verified 214-style
+      // owner price, refund, or remove an existing customer product.
+      for(const entry of idx.records)
+        if(!saved.priceReviews[String(entry.blueprintId)])
+          retry.add(entry.blueprintId);
+    }
     const retryMode=cursor>=idx.records.length&&retry.size>0;
     const subset=retryMode?idx.records.filter(e=>retry.has(e.blueprintId))
-      .slice(0,Math.min(limit,20)):idx.records.slice(cursor,cursor+limit);
+      .slice(0,Math.min(limit,12)):idx.records.slice(cursor,cursor+limit);
     let offset=0,ready:Array<{item:PublicItem;review:Review}>=[];
     let notQualified=0,readErrors=0;
+    const heldReasons:Record<string,number>={};
     const errorSamples:Array<{blueprintId:number;reason:string}>=[];
     const workers=Array.from({length:Math.min(retryMode?1:3,subset.length)},async()=>{
       while(offset<subset.length){
         const entry=subset[offset++];
         try{
-          const result=await recoverOne(entry);
+          const result=await recoverOne(entry,reason=>{
+            heldReasons[reason]=(heldReasons[reason]??0)+1;
+          });
           if(result)ready.push(result);
           else notQualified++;
           retry.delete(entry.blueprintId);
@@ -344,7 +375,7 @@ export async function GET(request:Request){
     await save(admin,OUTPUT,saved);
     return response({success:true,processed:subset.length,ready:ready.length,
       registered:released.registered,held:released.held,
-      notQualified,readErrors,errorSamples,
+      notQualified,readErrors,errorSamples,heldReasons,
       recoveredTotal:saved.items.length,position:saved.cursor,
       total:saved.totalRecords,pendingRetry:saved.retryIds.length,
       complete:saved.cursor>=saved.totalRecords&&saved.retryIds.length===0,
