@@ -59,19 +59,13 @@ const publicByBlueprint=new Map(NOV_PUBLIC_288_STYLES.map(x=>[x.blueprintId,x]))
 const valid=(n:unknown,min=0):n is number=>typeof n==="number"&&
   Number.isSafeInteger(n)&&n>=min&&n<=5000000;
 function authorized(request:Request){
-  const compare=(supplied:string,expected:string)=>{
-    if(expected.length<32)return false;
-    const a=Buffer.from(supplied),b=Buffer.from(expected);
-    return a.length===b.length&&timingSafeEqual(a,b);
-  };
-  const cron=process.env.CRON_SECRET??"";
-  if(compare(request.headers.get("authorization")??"","Bearer "+cron))
-    return true;
-  const params=new URL(request.url).searchParams;
-  const temporary=process.env.NOVEA_LAYOUT_RECOVERY_TOKEN??"";
-  return params.get("retryUnqualified")==="yes"&&
-    params.get("layoutRecheck")==="shared-multi-v2"&&
-    compare(params.get("key")??"",temporary);
+  // Supplier recovery remains server-only. There are no public query-key
+  // access paths and no customer checkout or manufacturing side effects.
+  const secret=process.env.CRON_SECRET??"";
+  if(secret.length<32)return false;
+  const received=Buffer.from(request.headers.get("authorization")??"");
+  const expected=Buffer.from("Bearer "+secret);
+  return received.length===expected.length&&timingSafeEqual(received,expected);
 }
 async function get<T>(path:string):Promise<T>{
   const {token}=getPrintifyConfig();
