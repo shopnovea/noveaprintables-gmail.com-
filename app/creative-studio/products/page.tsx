@@ -2392,9 +2392,9 @@ const storefrontCategory = (product:Product):string => {
 const pageSizeOptions=[12,24,48,60,72,"all"] as const;
 type PageSize=typeof pageSizeOptions[number];
 type CatalogSort="featured"|"price-low"|"price-high"|"name-asc"|"name-desc";
-type PriceFilter="all"|"under-20"|"20-to-35"|"35-plus";
+type PriceFilter="all"|"under-40"|"under-20"|"20-to-35"|"35-plus";
 const catalogSortOptions:CatalogSort[]=["featured","price-low","price-high","name-asc","name-desc"];
-const priceFilterOptions:PriceFilter[]=["all","under-20","20-to-35","35-plus"];
+const priceFilterOptions:PriceFilter[]=["all","under-40","under-20","20-to-35","35-plus"];
 const nameComparer=new Intl.Collator("en-US",{numeric:true,sensitivity:"base"});
 
 
@@ -2924,6 +2924,7 @@ export default function KeepsakeProducts() {
      if(cents===null)return false; // Only explicit price-range filtering.
 
      if(priceFilter==="under-20")return cents<2000;
+     if(priceFilter==="under-40")return cents<4000;
      if(priceFilter==="20-to-35")return cents>=2000&&cents<3500;
      return cents>=3500;
    })
@@ -3062,6 +3063,9 @@ export default function KeepsakeProducts() {
        })}
      </select>
    </label>
+   <div aria-label="Shop by budget" style={{display:"flex",flexWrap:"wrap",gap:10,marginTop:12}}>
+     {(["under-20","under-40"] as const).map(budget=><button key={budget} type="button" aria-pressed={priceFilter===budget} onClick={()=>{navigate("All",1);changeFilters(sortOrder,priceFilter===budget?"all":budget);}} style={{border:"1px solid #652c46",borderRadius:24,padding:"10px 20px",fontWeight:600,background:priceFilter===budget?"#652c46":"#fff",color:priceFilter===budget?"#fff":"#652c46",cursor:"pointer"}}>{budget==="under-20"?"Under $20":"Under $40"}</button>)}
+   </div>
    <section id="product-results" className="novea-category" aria-label={category==="All"?"All personalized products":category}>
      <div className="novea-section-title">
        <div>
@@ -3090,6 +3094,7 @@ export default function KeepsakeProducts() {
            onChange={event=>changeFilters(sortOrder,event.target.value as PriceFilter)}>
            <option value="all">All prices</option>
            <option value="under-20">Under $20</option>
+           <option value="under-40">Under $40</option>
            <option value="20-to-35">$20 to $34.99</option>
            <option value="35-plus">$35 and up</option>
          </select>
