@@ -2563,44 +2563,51 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
   }>>([]);
   const [selectedOptionId,setSelectedOptionId]=useState<number|null>(null);
   const [optionsLoading,setOptionsLoading]=useState(false);
+  const [selectedLive,setSelectedLive]=useState(false);
+  const [selectedLiveLoading,setSelectedLiveLoading]=useState(false);
   useEffect(()=>{
     const id=product.blueprintId;
     const controller=new AbortController();
-    setReadyOptions([]);setSelectedOptionId(null);
+    setReadyOptions([]);setSelectedOptionId(null);setSelectedLive(false);
     if(!id)return()=>controller.abort();
     setOptionsLoading(true);
     void fetch("/api/expansion-editor-options?blueprintId="+id,{
       signal:controller.signal,cache:"no-store"
-    }).then(r=>r.ok?r.json():null).then(async data=>{
+    }).then(r=>r.ok?r.json():null).then(data=>{
       if(controller.signal.aborted||!data?.available||!Array.isArray(data.options))return;
-      const valid=data.options.filter((p:{
-        variantId:number;priceCents:number
-      })=>Number.isSafeInteger(p.variantId)&&Number.isSafeInteger(p.priceCents));
-      // Release only SKUs that the independent checkout availability guard
-      // accepts. A quoted product without supplier support stays browsable.
-      const checked=await Promise.all(valid.map(async (p:{
+      const valid=(data.options as Array<{
         variantId:number;option:string;priceCents:number
-      })=>{
-        try{
-          const r=await fetch("/api/merch-availability?variantId="+p.variantId,{
-            cache:"no-store",signal:controller.signal
-          });
-          const response=r.ok?await r.json():null;
-          return response?.available===true&&response.variantId===p.variantId&&
-            response.includedBasicUSShipping===true&&
-            response.itemPriceCents===p.priceCents?p:null;
-        }catch{return null;}
-      }));
-      if(controller.signal.aborted)return;
-      const available=checked.filter((p):p is {
-        variantId:number;option:string;priceCents:number
-      }=>p!==null);
-      setReadyOptions(available);
-      setSelectedOptionId(available[0]?.variantId??null);
-    }).catch(()=>{/* No speculative Printify checkout promises. */})
+      }>).filter(p=>Number.isSafeInteger(p.variantId)&&p.variantId>0&&
+        Number.isSafeInteger(p.priceCents)&&p.priceCents>=599&&
+        p.priceCents%100===99&&typeof p.option==="string");
+      // Keep all supplier-quoted options visible. Verifying 20+ options
+      // simultaneously rate-limits Printify and hides otherwise eligible
+      // products. Confirm only the selected size/color before allowing edit.
+      if(!controller.signal.aborted){
+        setReadyOptions(valid);
+        setSelectedOptionId(valid[0]?.variantId??null);
+      }
+    }).catch(()=>{/* Never infer a purchasable supplier option. */})
       .finally(()=>{if(!controller.signal.aborted)setOptionsLoading(false);});
     return()=>controller.abort();
   },[product.blueprintId]);
+  useEffect(()=>{
+    const selected=readyOptions.find(p=>p.variantId===selectedOptionId);
+    const controller=new AbortController();
+    setSelectedLive(false);
+    if(!selected)return()=>controller.abort();
+    setSelectedLiveLoading(true);
+    void fetch("/api/merch-availability?variantId="+selected.variantId,{
+      signal:controller.signal,cache:"no-store"
+    }).then(r=>r.ok?r.json():null).then(data=>{
+      if(!controller.signal.aborted)setSelectedLive(
+        data?.available===true&&data.variantId===selected.variantId&&
+        data.includedBasicUSShipping===true&&
+        data.itemPriceCents===selected.priceCents);
+    }).catch(()=>{/* An unavailable supplier option cannot be purchased. */})
+      .finally(()=>{if(!controller.signal.aborted)setSelectedLiveLoading(false);});
+    return()=>controller.abort();
+  },[readyOptions,selectedOptionId]);
   useEffect(()=>{
     const id=product.blueprintId;
     const controller=new AbortController();
@@ -2659,7 +2666,9 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
             </option>)}
           </select>
         </label>}
-        {chosenReady&&product.blueprintId&&<Link
+        {selectedLiveLoading&&<p style={{fontSize:13}}>Confirming this supplier option…</p>}
+        {!selectedLive&&!selectedLiveLoading&&chosenReady&&<p role="status" style={{fontSize:13}}>This option is not currently available for checkout. Select another size or color.</p>}
+        {selectedLive&&chosenReady&&product.blueprintId&&<Link
           href={"/creative-studio/products/editor?variant="+chosenReady.variantId+
             "&blueprintId="+product.blueprintId}
           className="novea-purchase-link">
