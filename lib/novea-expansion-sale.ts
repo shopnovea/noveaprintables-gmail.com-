@@ -296,6 +296,15 @@ export async function expansionStyleRegisteredBases(title:string):Promise<number
     (v):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=100);
   return [...new Set(values)];
 }
+/** Saved retail options for catalog display; live eligibility remains enforced in the editor and checkout. */
+export async function expansionCatalogOptions(blueprintId:number){
+  const snap=await snapshot();
+  const items=snap?.items.filter(x=>x.blueprintId===blueprintId)??[];
+  if(items.length!==1||!snap)return [];
+  const q=snap.priceReviews[String(blueprintId)];
+  if(!readyReview(q)||q.title!==items[0].title)return [];
+  return q.samples.filter(s=>Number.isSafeInteger(s.variantId)&&s.variantId>0&&typeof s.option==="string"&&s.option.trim()&&cents(s.proposedRetailCents,1)).map(s=>({variantId:s.variantId,option:s.option,priceCents:s.proposedRetailCents}));
+}
 export type ExpansionEditorOption={
  variantId:number;option:string;priceCents:number;
  width:number;height:number;position:string;decorationMethod:string;
