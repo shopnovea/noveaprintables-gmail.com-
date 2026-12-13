@@ -57,16 +57,13 @@ const publicByBlueprint=new Map(NOV_PUBLIC_288_STYLES.map(x=>[x.blueprintId,x]))
 const valid=(n:unknown,min=0):n is number=>typeof n==="number"&&
   Number.isSafeInteger(n)&&n>=min&&n<=5000000;
 function authorized(request:Request){
-  const supplied=new URL(request.url).searchParams.get("key")??"";
-  const secret=process.env.NOVEA_PRICE_RECOVERY_RUN_TOKEN??"";
-  const header=request.headers.get("authorization")??"";
+  // Completed recovery is no longer callable using the temporary URL key.
+  // Retain owner-only CRON_SECRET authorization for future supplier repairs.
   const cron=process.env.CRON_SECRET??"";
-  const eq=(a:string,b:string)=>{
-    if(b.length<32)return false;
-    const x=Buffer.from(a),y=Buffer.from(b);
-    return x.length===y.length&&timingSafeEqual(x,y);
-  };
-  return eq(supplied,secret)||eq(header,"Bearer "+cron);
+  if(cron.length<32)return false;
+  const supplied=Buffer.from(request.headers.get("authorization")??"");
+  const expected=Buffer.from("Bearer "+cron);
+  return supplied.length===expected.length&&timingSafeEqual(supplied,expected);
 }
 async function get<T>(path:string):Promise<T>{
   const {token}=getPrintifyConfig();
@@ -362,5 +359,3 @@ export async function GET(request:Request){
   }
 }
 
-/** POST prevents an intermediary from replaying a previous GET recovery reply. */
-export async function POST(request:Request){return GET(request);}
