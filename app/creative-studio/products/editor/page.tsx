@@ -530,10 +530,14 @@ export default function UniversalPage() {
   },[]);
   const standardProducts=catalog.filter(offeredInEditor);
   const directlySelected=variant?catalog.find(p=>p.id===variant&&safeLinkedEditorVariant(p)):null;
-  const availableProducts=[...standardProducts,...babyEditorOptions,
-    ...ownerEditorOptions,
+  // A verified blueprint-specific supplier option must take precedence
+  // over any legacy variant ID with older print geometry. Never export art
+  // using a stale static print area for a newly recovered product.
+  const productChoices=[...ownerEditorOptions,...babyEditorOptions,...standardProducts,
     ...(directlySelected&&!standardProducts.some(p=>p.id===directlySelected.id)
       ?[directlySelected]:[])];
+  const availableProducts=productChoices.filter((p,index)=>
+    productChoices.findIndex(x=>x.id===p.id)===index);
   const product=availableProducts.find(p=>p.id===variant);
   const gallery=usePrintifyGallery(product?.name==="Puzzle"
     ?"Puzzle (110, 252, 520, 1014-piece)":product?.name??"",
@@ -586,7 +590,8 @@ export default function UniversalPage() {
 
 
   return <>
-    <ProductEditor product={product} availableProducts={availableProducts} onSelectProduct={chooseProduct}/>
+    <ProductEditor product={product} availableProducts={availableProducts}
+      ownerVariantIds={ownerEditorOptions.map(p=>p.id)} onSelectProduct={chooseProduct}/>
   </>;
 }
 // Supplier photographs are style references, not verified blank mockup templates.
@@ -612,7 +617,10 @@ function renderPriceWithGreenShipping(text:string){
     <span className="novea-free-shipping-text">{mark}</span>
     {text.slice(index+mark.length)}</>;
 }
-function ProductEditor({product,availableProducts,onSelectProduct}:{product:typeof catalog[number];availableProducts:typeof catalog;onSelectProduct:(id:string)=>void}) {
+function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduct}:{
+  product:typeof catalog[number];availableProducts:typeof catalog;
+  ownerVariantIds:readonly string[];onSelectProduct:(id:string)=>void
+}) {
   const PRINT_WIDTH=product.width, PRINT_HEIGHT=product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
   // The supplier's 1.5 x 72-inch ribbon area is exceptionally narrow.
   // Magnify only the editing view horizontally; the downloaded and
@@ -633,7 +641,7 @@ function ProductEditor({product,availableProducts,onSelectProduct}:{product:type
   // Their fixed retail and U.S. shipping must use the live merchandise
   // readiness endpoint, never the old keepsake estimate-only endpoint.
   const isMerchandiseVariant=newSpecialtyIds.has(product.id)||
-    !catalog.some(v=>v.id===product.id);
+    ownerVariantIds.includes(product.id)||!catalog.some(v=>v.id===product.id);
   // The public retail for each new size/color stays at the already
   // approved style price. This is DISPLAY ONLY until live availability
   // verifies that exact variant cost and shipping still leave $5.
