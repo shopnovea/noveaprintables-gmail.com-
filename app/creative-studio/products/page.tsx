@@ -2144,7 +2144,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
             :"Choose a priced option above to customize this product. "+
               "Unpriced options are not orderable yet."}
         </p>
-        :<Link className="novea-specialty-contact"
+        :<Link className="novea-purchase-link"
           href={"/creative-studio/products/editor?variant="+selected+
                (selectedBaby?"&babyStyle="+selectedBaby.style:"")}>
           Customize for Free
@@ -2279,7 +2279,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
       {variant&&<p className="novea-specialty-status">
         Supplier availability is confirmed at checkout.
       </p>}
-      <Link className="novea-specialty-contact"
+      <Link className="novea-purchase-link"
         href={"/creative-studio/products/editor?variant="+selected}>
         Customize for Free
       </Link>
