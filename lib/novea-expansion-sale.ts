@@ -160,6 +160,7 @@ async function supplier<T>(path:string):Promise<T>{
   return await response.json() as T;
 }
 type ShopProduct={id?:string;title?:string;visible?:boolean;
+ images?:Array<{src?:string;variant_ids?:number[];is_default?:boolean;position?:string}>;
  blueprint_id?:number;print_provider_id?:number;
  variants?:Array<{id:number;cost?:number;is_enabled?:boolean;is_available?:boolean}>;
  print_areas?:Array<{variant_ids?:number[];placeholders?:Array<{position?:string}>}>};
@@ -298,7 +299,7 @@ export async function expansionStyleRegisteredBases(title:string):Promise<number
 export type ExpansionEditorOption={
  variantId:number;option:string;priceCents:number;
  width:number;height:number;position:string;decorationMethod:string;
- title:string;image:string
+ title:string;image:string;variantPhoto?:string
 };
 /** Only current printable, fully priced, U.S.-based variants get editor links.
  * This is a public read projection, not the hidden manufacturing costs.
@@ -356,7 +357,8 @@ export async function expansionEditorOptions(blueprintId:number):Promise<Expansi
       priceCents:s.proposedRetailCents,width:first.width!,
       height:first.height!,position:first.position!,
       decorationMethod:first.decoration_method??"",title:item.title,
-      image:item.image.startsWith("https://images.printify.com/")?item.image:""}];
+      image:item.image.startsWith("https://images.printify.com/")?item.image:"",
+      variantPhoto:record.images?.filter(im=>im.variant_ids?.includes(s.variantId)&&typeof im.src==="string"&&/^https:\/\/(?:images|printify)\.printify\.com\//.test(im.src)).sort((a,b)=>Number(b.is_default===true)-Number(a.is_default===true))[0]?.src}];
   });
 }
 
