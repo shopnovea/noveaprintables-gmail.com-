@@ -2675,7 +2675,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    const id=product.blueprintId;
    void Promise.all([
      fetch("/api/public-product-details?blueprintId="+id,{signal:c.signal}).then(r=>r.ok?r.json():null).catch(()=>null),
-     fetch("/api/expansion-editor-options?blueprintId="+id,{signal:c.signal}).then(r=>r.ok?r.json():null).catch(()=>null)
+     fetch("/api/expansion-catalog-options?blueprintId="+id,{signal:c.signal}).then(r=>r.ok?r.json():null).catch(()=>null)
    ]).then(([d,o])=>{
      if(c.signal.aborted)return;
      if(d?.blueprintId===id)setDetails(d);
@@ -2700,7 +2700,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    
    
    {loading&&options.length===0&&<p role="status" style={{fontSize:12}}>Loading options…</p>}
-   {options.length>0&&<select aria-label={garment?"Choose size and color":"Choose product option"} value={selected??""} onChange={e=>{setSelected(Number(e.target.value));setPhoto(null);}} style={{marginTop:10,padding:8,width:"100%"}}>{options.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}</select>}
+   {options.length>0&&<label style={{fontWeight:600}}>{garment?"Size / Color":"Size / Style"}<select aria-label={garment?"Choose size and color":"Choose product option"} value={selected??""} onChange={e=>{setSelected(Number(e.target.value));setPhoto(null);}} style={{marginTop:10,padding:8,width:"100%"}}>{options.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}</select></label>}
    <div className="novea-card-purchase"><p className="novea-specialty-price">{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
    {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><p style={{fontSize:12,color:"#247A43",margin:"4px 0 8px"}}>FREE U.S. SHIPPING</p></>}
    {chosen?<Link className="novea-purchase-link" href={"/creative-studio/products/editor?variant="+chosen.variantId}>Customize for Free</Link>:<button type="button" className="novea-purchase-link" onClick={()=>{setOptionsRequested(true);onView();}}>Customize for Free</button>}
