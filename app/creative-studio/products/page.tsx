@@ -2723,6 +2723,10 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
             <small>Not yet orderable</small>
           </>}
       </div>
+      <button type="button" className="novea-purchase-link" onClick={onView}
+        style={{width:"100%",background:"#652C46",color:"#fff",border:0,borderRadius:8,padding:"12px",fontWeight:700,cursor:"pointer",marginBottom:8}}>
+        Customize for Free
+      </button>
       <button type="button" className="novea-browse-view" onClick={onView}>
         View Product · Photos &amp; Details
       </button>
