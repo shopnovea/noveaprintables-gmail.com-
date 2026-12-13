@@ -70,7 +70,7 @@ export async function GET(request:Request){
 }
 export async function POST(request:Request){
   if(!(await owner(request)))return json({error:"NOVÉA owner sign-in required."},403);
-  const input=await request.json().catch(()=>null) as {ids?:unknown;deep?:unknown}|null;
+  const input=await request.json().catch(()=>null) as {ids?:unknown;deep?:unknown;international?:unknown}|null;
   const ids=input?.ids;
   if(!Array.isArray(ids)||ids.length<1||ids.length>5||
      ids.some(x=>!Number.isSafeInteger(x)||x<1||x>1000000)||
@@ -79,6 +79,7 @@ export async function POST(request:Request){
   // A deeper pass may need eight extra provider lookups per blueprint.
   // Limit it to two blueprints per request to preserve Printify catalog headroom.
   const deep=input?.deep===true;
+  const international=input?.international===true;
   if(deep&&ids.length>2)
     return json({error:"Deep supplier review accepts at most two blueprint IDs."},400);
   try{
@@ -126,11 +127,15 @@ export async function POST(request:Request){
             }
           }
         }
+        if(!fixed&&international){
+          const candidate=rows.find(p=>Number.isSafeInteger(p.id)&&p.id!>0);
+          if(candidate)fixed={...(fullById.get(candidate.id!)??candidate),...candidate};
+        }
         reviewed.push({blueprintId:id,
-          status:fixed?"US_PROVIDER_IDENTIFIED":"HOLD_US_PROVIDER_UNVERIFIED",
+          status:fixed?(international?"PROVIDER_IDENTIFIED":"US_PROVIDER_IDENTIFIED"):"HOLD_US_PROVIDER_UNVERIFIED",
           usProviderId:fixed?.id??null,
           usProviderName:fixed?.title??null,
-          reason:fixed?"U.S.-address provider identified. Exact print area, U.S. shipping and manufacturing cost still require approval.":
+          reason:fixed?(international?"Supplier identified; exact USD costs and U.S. delivery must be verified.":"U.S.-address provider identified. Exact print area, U.S. shipping and manufacturing cost still require approval."):
           deep?"Deeper supplier search checked up to eight provider locations without finding a confirmed U.S. address; further options or a replacement are required.":
           "No U.S.-address provider verified in this pass; research other providers before rejecting the style."});
       }catch{
