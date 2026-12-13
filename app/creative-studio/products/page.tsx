@@ -2701,34 +2701,46 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
 }
 function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void}){
  const quote=browsingPrice(product);
- return <article className="novea-browse-card">
-   <button className="novea-browse-photo" type="button" onClick={onView}
-     aria-label={"View "+customerProductName(product.title)+" details"}>
-     {product.images[0]
-       ?<img src={product.images[0]} loading="lazy"
-          alt={customerProductName(product.title)+" — genuine supplier example"}/>
-       :<span>Supplier photo under review</span>}
+ const [open,setOpen]=useState(false);
+ const [details,setDetails]=useState<SupplierPublicDetails|null>(null);
+ const [options,setOptions]=useState<Array<{variantId:number;option:string;priceCents:number}>>([]);
+ const [selected,setSelected]=useState<number|null>(null);
+ const [photo,setPhoto]=useState(0);
+ const [loading,setLoading]=useState(false);
+ useEffect(()=>{
+   if(!open||!product.blueprintId)return;
+   const c=new AbortController();setLoading(true);
+   const id=product.blueprintId;
+   void Promise.all([
+     fetch("/api/public-product-details?blueprintId="+id,{signal:c.signal}).then(r=>r.ok?r.json():null).catch(()=>null),
+     fetch("/api/expansion-editor-options?blueprintId="+id,{signal:c.signal}).then(r=>r.ok?r.json():null).catch(()=>null)
+   ]).then(([d,o])=>{
+     if(c.signal.aborted)return;
+     if(d?.blueprintId===id)setDetails(d);
+     const rows=Array.isArray(o?.options)?o.options.filter((v:{variantId:number;option:string;priceCents:number})=>Number.isSafeInteger(v.variantId)&&typeof v.option==="string"&&Number.isSafeInteger(v.priceCents)&&v.priceCents>0):[];
+     setOptions(rows);setSelected(rows[0]?.variantId??null);
+   }).finally(()=>{if(!c.signal.aborted)setLoading(false)});
+   return()=>c.abort();
+ },[open,product.blueprintId]);
+ const gallery=[...new Set([...product.images,...(details?.images??[])])];
+ const chosen=options.find(v=>v.variantId===selected);
+ const cents=chosen?.priceCents??quote?.cents;
+ return <article className="novea-browse-card" style={{padding:16,boxSizing:"border-box",borderColor:"#ded5cb"}}>
+   <button className="novea-browse-photo" style={{height:190,borderRadius:10}} type="button" onClick={()=>setOpen(true)}>
+     {gallery[photo]&&<img src={gallery[photo]} loading="lazy" alt={customerProductName(product.title)}/>}
    </button>
-   <div className="novea-browse-body">
-      <span className="novea-product-category">{storefrontCategory(product)}</span>
-      <h3>{customerProductName(product.title)}</h3>
-      <div className="novea-supplier-quote" role="note">
-        {quote?
-          <>
-            <strong>{"$"+(quote.cents/100).toFixed(2)}</strong>
-            <span style={{color:"#247A43",fontSize:13}}>Free Shipping</span>
-          </>:
-          <>
-            <strong className="novea-quote-pending">Price being researched</strong>
-            <small>Not yet orderable</small>
-          </>}
-      </div>
-      <button type="button" className="novea-purchase-link" onClick={onView}
-        style={{width:"100%",fontFamily:"Georgia,serif",cursor:"pointer"}}>
-        Customize for Free
-      </button>
-
-   </div>
+   {gallery.length>1&&<div className="novea-browse-detail-thumbs">{gallery.map((url,k)=><button key={url} type="button" onClick={()=>setPhoto(k)} aria-pressed={photo===k}><img src={url} alt="" loading="lazy"/></button>)}</div>}
+   <h3 style={{fontFamily:"Georgia,serif",fontSize:19,color:"#652c46",margin:"12px 0"}}>{customerProductName(product.title)}</h3>
+   <div style={{flex:1}}/>
+   <p style={{fontSize:12}}>Real supplier photo; example may depict another option.</p>
+   <details open={open} onToggle={e=>setOpen(e.currentTarget.open)} style={{border:"1px solid #e1d3ca",borderRadius:8,padding:10,background:"#faf7f3"}}>
+     <summary style={{cursor:"pointer",fontWeight:700,color:"#652c46"}}>Product details</summary>
+     {loading?<p>Loading product details…</p>:<><p style={{fontSize:13}}>{details?.description??product.description}</p>{details?.features?.map((f,k)=><p key={k} style={{fontSize:13}}><strong>{f.title}</strong> {f.details}</p>)}</>}
+   </details>
+   {options.length>0&&<select aria-label="Choose product option" value={selected??""} onChange={e=>setSelected(Number(e.target.value))} style={{marginTop:10,padding:8,width:"100%"}}>{options.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}</select>}
+   <p style={{fontWeight:700,fontSize:17,color:"#652c46",margin:"18px 0 8px"}}>{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
+   {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><p style={{fontSize:12,color:"#247A43",margin:"4px 0 8px"}}>FREE U.S. SHIPPING</p></>}
+   {chosen?<Link className="novea-purchase-link" href={"/creative-studio/products/editor?variant="+chosen.variantId}>Customize for Free</Link>:<button type="button" className="novea-purchase-link" style={{border:0,fontFamily:"Georgia,serif",fontWeight:700,cursor:"pointer"}} onClick={onView}>Customize for Free</button>}
  </article>;
 }
 /** Customer product listings must never depend on a Printify response
@@ -3095,6 +3107,7 @@ export default function KeepsakeProducts() {
          ?<div key={"browse-"+(p.blueprintId??"audited-"+p.title)} className="novea-product-grid-item"
            data-checkout-status="disabled">
              <div className="novea-product-slot">
+               {category==="All"&&<span className="novea-product-category">{storefrontCategory(p)}</span>}
                <button type="button" className="novea-view-product" onClick={()=>setViewingProduct(p)}>
                  View Product · Photos & Details
                </button>
