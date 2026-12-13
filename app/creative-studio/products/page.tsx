@@ -1567,6 +1567,9 @@ function VariantSelectors({product:p,option,onChange}:{product:Product;option:st
  })}</div>;
 }
 function priceLabel(cents:number) { return new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"}).format(cents/100); }
+function SharedCatalogCard({children,cardRef}:{children:React.ReactNode;cardRef?:React.Ref<HTMLElement>}) {
+ return <article ref={cardRef} className="novea-specialty-card novea-equal-card" style={{background:"white",border:"1px solid #ded8d1",borderRadius:16,padding:16,minWidth:0,display:"flex",flexDirection:"column",gap:9,fontSize:15}}>{children}</article>;
+}
 function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;stylePicker:React.ReactNode;toteSizePicker?:React.ReactNode}) {
  const images=usePrintifyGallery(p.title,p.images);
  // Show the unique oval from the second ceramic supplier; its circle
@@ -1667,7 +1670,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
      .finally(()=>{if(active)setPriceLoading(false);});
    return()=>{active=false};
  },[live,selectedVariantId]);
- return <article className="novea-equal-card" style={{background:"white",border:"1px solid #ded8d1",borderRadius:16,padding:16,minWidth:0,display:"flex",flexDirection:"column",gap:9,fontSize:15}}>
+ return <SharedCatalogCard>
  <div style={{
    height:190,width:"100%",maxWidth:p.title==="Porcelain Square Magnet"?190:undefined,
    aspectRatio:p.title==="Porcelain Square Magnet"?"1 / 1":undefined,
@@ -1792,7 +1795,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
        </p>}
  </div>
  </div>
- </article>;
+ </SharedCatalogCard>;
 }
 function CategoryCard({category}:{category:string}) {
  const styles=publishedProducts.filter(p=>p.category===category);
@@ -2001,7 +2004,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
       .finally(()=>{if(active)setChecking(false);});
     return()=>{active=false};
   },[selected]);
-  return <article className="novea-specialty-card novea-equal-card">
+  return <SharedCatalogCard>
     <div className="novea-specialty-image" style={{position:"relative"}}>
       {babyStyle
         ?<PrintifyShirtPreview name={p.title} option={selectedOption}
@@ -2150,7 +2153,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
           Customize for Free
         </Link>}
     </div>
-  </article>;
+  </SharedCatalogCard>;
 }
 
 /** Non-orderable styles are displayed as simple previews, never as a
@@ -2170,7 +2173,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
   // Genuine owner-approved fixed retail is available immediately from the
   // existing static SKU list. No supplier API call to view a product.
   // Checkout independently confirms exact supplier cost and availability.
-  return <article className="novea-specialty-card novea-equal-card">
+  return <SharedCatalogCard>
     <div className="novea-specialty-image">
       {photoFailed
         ?<p role="status" style={{fontSize:13,padding:18,textAlign:"center",color:"#604f55"}}>
@@ -2284,7 +2287,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
         Customize for Free
       </Link>
     </div>
-  </article>;
+  </SharedCatalogCard>;
 }
 
 // Storefront-only organization: preserve the exact original category on each
@@ -2739,12 +2742,12 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const matched=chosen?photoForSelectedProduct(product.title,chosen.option,gallery):null;
  const exactPhoto=chosen?.variantPhoto||(matched?.kind==="exact"?matched.url:null);
  const shownPhoto=photo===0&&exactPhoto?exactPhoto:gallery[photo];
- return <article ref={cardRef} className="novea-specialty-card novea-browse-card">
-   <button className="novea-specialty-image novea-browse-photo" type="button" onClick={()=>setOpen(true)}>
-     {shownPhoto&&<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)}/>}
+ return <SharedCatalogCard cardRef={cardRef}>
+   <button className="novea-specialty-image" style={{height:190,width:"100%",borderRadius:10,overflow:"hidden",padding:0,border:0,background:"#f5f2ee"}} type="button" onClick={()=>setOpen(true)}>
+     {shownPhoto&&<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)} style={{width:"100%",height:"100%",objectFit:"contain"}}/>}
    </button>
    {chosen&&!exactPhoto&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Gallery photos show other available product examples.</p>}
-   {gallery.length>1&&<div className="novea-browse-detail-thumbs">{gallery.map((url,k)=><button key={url} type="button" onClick={()=>setPhoto(k)} aria-pressed={photo===k}><img src={url} alt="" loading="lazy"/></button>)}</div>}
+   {gallery.length>1&&<div className="novea-photo-thumbnails">{gallery.map((url,k)=><button key={url} type="button" onClick={()=>setPhoto(k)} aria-pressed={photo===k}><img src={url} alt="" loading="lazy"/></button>)}</div>}
    <h3 className="novea-card-title">{customerProductName(product.title)}</h3>
    
    <details open={open} onToggle={e=>setOpen(e.currentTarget.open)} className="novea-product-details">
@@ -2756,7 +2759,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    <div className="novea-card-purchase"><p className="novea-specialty-price">{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
    {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><p style={{fontSize:12,color:"#247A43",margin:"4px 0 8px"}}>FREE U.S. SHIPPING</p></>}
    {chosen?<Link className="novea-purchase-link" href={"/creative-studio/products/editor?variant="+chosen.variantId}>Customize for Free</Link>:<button type="button" className="novea-purchase-link" onClick={()=>{setOptionsRequested(true);onView();}}>Customize for Free</button>}
- </div></article>;
+ </div></SharedCatalogCard>;
 }
 /** Customer product listings must never depend on a Printify response
  * just to appear. Product components and checkout retain separate
