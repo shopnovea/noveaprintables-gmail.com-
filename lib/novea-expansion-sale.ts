@@ -61,7 +61,7 @@ async function snapshot():Promise<Snapshot|null>{
       return await response.json() as Snapshot;
     }catch{return null;}
   }
-  const [rawOwner,rawRecovered]=await Promise.all([read(PRICE_PATH),read(RECOVERED_PATH)]);
+  const [rawOwner,rawRecovered,extra]=await Promise.all([read(PRICE_PATH),read(RECOVERED_PATH),read("internal/owner-pricing/expansion-106.json")]);
   const owner=validOwner(rawOwner)?rawOwner:null;
   const recovered=validRecovered(rawRecovered)?rawRecovered:null;
   let result:Snapshot|null=owner??recovered;
@@ -120,6 +120,17 @@ async function snapshot():Promise<Snapshot|null>{
     }
     result={kind:"NOVEA_OWNER_AND_RECOVERED_EXACT",checkoutApproved:false,
       items,priceReviews:reviews};
+  }
+  if(result&&extra?.kind==="NOVEA_OWNER_PRICING_PRELIMINARY_ONLY"&&extra.checkoutApproved===false&&extra.items?.length===106&&extra.priceReviews){
+    const items=[...result.items],priceReviews={...result.priceReviews};
+    const ids=new Set(items.map(p=>p.blueprintId)),titles=new Set(items.map(p=>p.title.toLowerCase()));
+    const variants=new Set(Object.values(priceReviews).flatMap(q=>q.samples?.map(v=>v.variantId)??[]));
+    for(const p of extra.items){
+      const q=extra.priceReviews[String(p.blueprintId)];
+      if(ids.has(p.blueprintId)||titles.has(p.title.toLowerCase())||!readyReview(q)||q.title!==p.title||q.blueprintId!==p.blueprintId||q.samples.some(v=>variants.has(v.variantId)))continue;
+      items.push(p);priceReviews[String(p.blueprintId)]=q;ids.add(p.blueprintId);titles.add(p.title.toLowerCase());q.samples.forEach(v=>variants.add(v.variantId));
+    }
+    result={...result,items,priceReviews};
   }
   cached={until:Date.now()+(result?25000:12000),result};
   return result;
