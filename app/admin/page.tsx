@@ -2567,6 +2567,13 @@ export default function AdminPage() {
         <a href="/">Home</a>
 
         <h1>NOVÉA Management</h1>
+        <section style={{...panelStyle,background:"#F7EDF1"}}>
+          <h2 style={{marginTop:0}}>Fixed-Price Review</h2>
+          <p>Review all product prices and find missing supplier costs without changing customer prices.</p>
+          <a href="/admin/fixed-prices" style={{...buttonStyle,display:"inline-block",textDecoration:"none",color:"#342d36"}}>
+            Check All Product Prices &amp; Find Missing Prices
+          </a>
+        </section>
         <SupplierRecoveryControl />
         <p>Private owner dashboard</p>
         <section style={{...panelStyle,background:"#EAF2F7",
