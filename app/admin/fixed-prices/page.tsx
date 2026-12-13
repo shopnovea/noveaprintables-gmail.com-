@@ -190,6 +190,33 @@ export default function FixedPriceReviewPage(){
     }catch(e){setFindMessage(e instanceof Error?e.message:"Supplier review interrupted.");}
     finally{setFinding(false);}
   }
+  const [checkingAll,setCheckingAll]=useState(false);
+  const [checkAllMessage,setCheckAllMessage]=useState("");
+  async function checkAllPrices(){
+    if(checkingAll)return;
+    setCheckingAll(true);setCheckAllMessage("Running supplier audit and catalog price review…");
+    try{
+      const {data}=await supabase.auth.getSession();
+      if(!data.session?.access_token)throw Error("Sign in as owner first.");
+      const headers={Authorization:"Bearer "+data.session.access_token};
+      const [audit,comparison,catalog]=await Promise.all([
+        fetch("/api/cron/daily-price-check",{method:"POST",headers}),
+        fetch("/api/admin/fixed-price-review",{headers,cache:"no-store"}),
+        fetch("/api/expansion-catalog",{cache:"no-store"})
+      ]);
+      const result=await audit.json();
+      if(!audit.ok)throw Error(result.error??"Supplier audit failed");
+      const comparisonData=await comparison.json();
+      if(comparison.ok&&comparisonData.readOnly===true)setExisting(comparisonData);
+      const catalogData=await catalog.json();
+      const rows=Array.isArray(catalogData.items)?catalogData.items:[];
+      const reportResponse=await fetch("/api/admin/daily-price-report",{headers,cache:"no-store"});
+      const reportData=await reportResponse.json();
+      if(reportResponse.ok&&reportData.hasReport)setDailyReport(reportData.report);
+      setCheckAllMessage("Audit "+result.status+" — "+result.stylesChecked+" saved supplier styles checked; "+result.flagged+" options flagged. "+rows.length+" expansion records returned. Existing comparison "+(comparison.ok?"loaded":"unavailable")+". Coverage gaps are shown below; not every catalog product has an exact supplier record. No prices changed.");
+    }catch(e){setCheckAllMessage(e instanceof Error?e.message:"Audit interrupted.");}
+    finally{setCheckingAll(false);}
+  }
   const existingVariants=useMemo(()=>existing?.styles.flatMap(x=>x.variants)??[],[existing]);
   const readyNew=newRows.filter(x=>x.status==="Cost-based proposal"||x.status==="Owner audit proposal");
   const syncedItemsByTitle=new Map((synced?.items??[]).map(item=>[
@@ -229,7 +256,7 @@ export default function FixedPriceReviewPage(){
     </div>
     <p style={{margin:"12px 0 18px"}}><Link href="/admin/expansion-288" style={{display:"inline-block",padding:"11px 16px",border:"1px solid #ba97ac",borderRadius:9,background:"#eadce5",color:"#492b3e",fontWeight:700,textDecoration:"none"}}>Get missing exact supplier prices</Link> <span style={{fontSize:13}}>NOVÉA owner sign-in required. No checkout or customer orders are created.</span></p>
     <section style={{padding:16,border:"1px solid #ba97ac",borderRadius:9}}>
-      <button type="button" disabled={finding||!newRows.length} onClick={findMissing} style={{padding:"12px 16px",background:"#eadce5",color:"#492b3e",fontWeight:700,borderRadius:9}}> {finding?"Finding prices…":"Find Missing Prices — Original Products Only"}</button>
+      <button type="button" disabled={finding||checkingAll||!newRows.length} onClick={findMissing} style={{padding:"12px 16px",background:"#eadce5",color:"#492b3e",fontWeight:700,borderRadius:9}}> {finding?"Finding prices…":"Find Missing Prices — Original Products Only"}</button>
       <p>Read-only supplier search. No substitutions, purchases, new supplier records or retail changes. Keep this tab open.</p>
       <p role="status">{findMessage}</p>
       {Object.values(foundReports).map(r=><p key={r.blueprintId}>{newRows.find(p=>p.blueprintId===r.blueprintId)?.title}: {r.samples?.length?dollars(Math.min(...r.samples.map(s=>s.proposedRetailCents))):r.reason??r.status}</p>)}
@@ -238,6 +265,8 @@ export default function FixedPriceReviewPage(){
     {synced&&<p role="status" style={{fontSize:14,color:"#355F4B"}}>Owner pricing saved to NOVÉA: {synced.quotedStyles} styles / {synced.quotedOptions} exact options. Checkout remains unchanged.</p>}
     <section aria-label="Daily fixed-price check" style={{border:"1px solid #e1d4dc",borderRadius:12,padding:"16px 20px",background:"#fff"}}>
       <h2>Daily fixed-price supplier check</h2>
+      <button type="button" disabled={checkingAll||finding} onClick={checkAllPrices} style={{padding:"12px 16px",background:"#eadce5",color:"#492b3e",fontWeight:700,borderRadius:9}}>{checkingAll?"Checking product prices…":"Check All Product Prices"}</button>
+      <p role="status">{checkAllMessage}</p>
       <p>Scheduled every day. NOVÉA compares saved exact Printify manufacturing costs and U.S. shipping with the fixed customer prices and flags differences. Prices never automatically change; products are never automatically removed.</p>
       {dailyReport?<div>
         <p><strong>Last check:</strong> {new Date(dailyReport.finishedAt).toLocaleString("en-US",{timeZone:"America/New_York"})} ET
