@@ -6,7 +6,7 @@ import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 /** Owner tool: fix ONE product's sizes/colors and photos right now, and say
  * in plain words what happened. No orders, charges or price changes to
  * already-approved options. */
-type Report={templateVariants:number;enabledBefore:number;printAreaBefore:number;
+type Report={listedAdded?:number;templateVariants:number;enabledBefore:number;printAreaBefore:number;
   added:number;priced:number;held:string[];ok:boolean;error?:string};
 
 async function ownerPost(path:string){
@@ -45,6 +45,7 @@ export default function FixProduct(){
       }else{
         for(const rep of (r.reports as Report[]??[])){
           if(rep.error){out.push("Printify said: "+rep.error);continue;}
+          if(rep.listedAdded)out.push("Added "+rep.listedAdded+" sizes/colors to the Printify cost record.");
           out.push("Printify offers "+rep.templateVariants+" options for this product. "+
             "Before: "+rep.printAreaBefore+" were set up. "+
             (rep.added?"Added "+rep.added+" more sizes/colors.":"Nothing new to add.")+" "+

@@ -185,7 +185,7 @@ async function save(admin:SupabaseClient,file:string,data:unknown){
   if(error)throw Error("Private cost recovery storage is unavailable: "+error.message.slice(0,160));
 }
 type Diag={templateVariants:number;enabledBefore:number;printAreaBefore:number;
-  added:number;priced:number};
+  added:number;priced:number;listedAdded?:number};
 async function recoverOne(
   entry:Entry,hold:(reason:string)=>void=()=>{},diag?:Diag
 ):Promise<{item:PublicItem;review:Review}|null>{
@@ -195,7 +195,7 @@ async function recoverOne(
     "/print_providers/"+entry.providerId;
   const shippingBase="/v2/catalog/blueprints/"+entry.blueprintId+
     "/print_providers/"+entry.providerId+"/shipping/";
-  const [record,variants,eco,std]=await Promise.all([
+  let [record,variants,eco,std]=await Promise.all([
     get<Product>("/v1/shops/"+shopId+"/products/"+entry.id+".json"),
     get<CatalogVariant[]|{variants?:CatalogVariant[]}>(base+"/variants.json"),
     optionalShipping(shippingBase+"economy.json"),
@@ -219,6 +219,54 @@ async function recoverOne(
          p?.currency!=="USD"||!valid(a.variantId,1)||!valid(p.amount))continue;
       const key=method+":"+a.variantId;
       shipping.set(key,Math.max(shipping.get(key)??0,p.amount));
+    }
+  }
+  // Templates first made with a few sample options may not list the other
+  // sizes/colors at all. Ask Printify to add every available, U.S.-shippable
+  // option to this hidden DO NOT PRINT record (same placeholder art, within
+  // Printify's 100-enabled limit), then read it again so each one gets its
+  // real cost. Never published, ordered or charged.
+  {
+    const listed=new Set((record.variants??[]).map(v=>v.id));
+    const enabledNow=(record.variants??[]).filter(v=>v.is_enabled===true).length;
+    const groups:TemplateArea[]=(record.print_areas??[]).map(a=>({...a,
+      variant_ids:[...(a.variant_ids??[])]}));
+    const addIds:number[]=[];
+    for(const v of allVariants){
+      if(addIds.length>=MAX_ENABLED_VARIANTS-enabledNow)break;
+      if(listed.has(v.id)||v.is_available===false)continue;
+      if(!shipping.has("economy:"+v.id)&&!shipping.has("standard:"+v.id))continue;
+      const positions=new Set((v.placeholders??[]).filter(p=>
+        typeof p.position==="string"&&/^[a-z_]{1,40}$/.test(p.position)&&
+        valid(p.width,100)&&valid(p.height,100)).map(p=>p.position as string));
+      const index=groups.findIndex(a=>(a.placeholders??[]).length>0&&
+        (a.placeholders??[]).every(p=>typeof p.position==="string"&&positions.has(p.position)&&
+          Array.isArray(p.images)&&p.images.length>0&&
+          p.images.every(im=>typeof im.id==="string"&&im.id.length>0)));
+      if(index<0)continue;
+      groups[index].variant_ids!.push(v.id);addIds.push(v.id);
+    }
+    if(addIds.length){
+      const {token}=getPrintifyConfig();
+      const put=await fetch("https://api.printify.com/v1/shops/"+shopId+"/products/"+entry.id+".json",{
+        method:"PUT",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+        body:JSON.stringify({
+          variants:[...(record.variants??[]).map(v=>({id:v.id,
+            price:valid(v.price,1)?v.price:19999,is_enabled:v.is_enabled===true})),
+            ...addIds.map(id=>({id,price:19999,is_enabled:true}))],
+          print_areas:groups.map(area=>({variant_ids:area.variant_ids,
+            ...(typeof area.background==="string"?{background:area.background}:{}),
+            placeholders:(area.placeholders??[]).map(p=>({position:p.position,
+              ...(p.decoration_method?{decoration_method:p.decoration_method}:{}),
+              images:(p.images??[]).map(im=>({id:im.id,x:im.x,y:im.y,scale:im.scale,angle:im.angle}))}))}))
+        }),
+        signal:AbortSignal.timeout(25000)
+      });
+      if(!put.ok)throw Error("Adding sizes/colors to private record HTTP "+put.status+": "+
+        (await put.text().catch(()=>"")).replace(/\s+/g," ").slice(0,110));
+      record=await get<Product>("/v1/shops/"+shopId+"/products/"+entry.id+".json");
+      if(record.visible!==false)throw Error("Private record visibility changed; stopped.");
+      if(diag)diag.listedAdded=addIds.length;
     }
   }
   // Older private cost templates listed only the first options in their
@@ -477,9 +525,9 @@ async function recover(request:Request){
     const params=new URL(request.url).searchParams;
     // v3: re-read every private template once to attach every available
     // size/color to its print area and price each new option at $5+.
-    if(saved.fullVariantRecoveryVersion!=="all-variants-v3"){
+    if(saved.fullVariantRecoveryVersion!=="all-variants-v4"){
       saved.cursor=0;
-      saved.fullVariantRecoveryVersion="all-variants-v3";
+      saved.fullVariantRecoveryVersion="all-variants-v4";
     }
     const seek=Number(params.get("seek"));
     const cursor=params.has("seek")&&Number.isSafeInteger(seek)&&seek>=0&&
