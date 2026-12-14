@@ -30,6 +30,8 @@ export default function Home(){
   const [items,setItems]=useState<Item[]>([]);
   const [slide,setSlide]=useState(0);
   const [paused,setPaused]=useState(false);
+  // Prefer a real option photo (sample design) over a blank catalog photo.
+  const [covers,setCovers]=useState<Record<string,string>>({});
 
   useEffect(()=>{
     let active=true;
@@ -39,18 +41,27 @@ export default function Home(){
         typeof i.image==="string"&&/^https:\/\//.test(i.image)&&
         Number.isSafeInteger(i.priceFromCents)&&(i.priceFromCents as number)>0));
     }).catch(()=>{});
+    void fetch("/api/option-photo-covers").then(r=>r.ok?r.json():null).then(d=>{
+      if(!active||!d?.covers||typeof d.covers!=="object")return;
+      const safe:Record<string,string>={};
+      for(const [k,v] of Object.entries(d.covers as Record<string,unknown>))
+        if(/^\d+$/.test(k)&&typeof v==="string"&&/\/storage\/v1\/object\/public\/novea-option-photos\//.test(v))safe[k]=v;
+      setCovers(safe);
+    }).catch(()=>{});
     return()=>{active=false;};
   },[]);
+  const photo=(i:Item)=>covers[String(i.blueprintId)]??i.image;
 
   // Rotating banner: one popular product from several departments.
   const slides=useMemo(()=>{
     const out:Item[]=[];
     for(const cat of ["Drinkware","Clothing","Home Decor","Baby & Kids","Pet Accessories"]){
-      const found=items.find(i=>i.category===cat&&!out.includes(i));
+      const found=items.find(i=>i.category===cat&&!out.includes(i)&&covers[String(i.blueprintId)])??
+        items.find(i=>i.category===cat&&!out.includes(i));
       if(found)out.push(found);
     }
     return out;
-  },[items]);
+  },[items,covers]);
   useEffect(()=>{
     if(paused||slides.length<2)return;
     const t=window.setInterval(()=>setSlide(s=>(s+1)%slides.length),6000);
@@ -58,8 +69,15 @@ export default function Home(){
   },[paused,slides.length]);
   const current=slides.length?slides[slide%slides.length]:null;
 
-  const circles=CATEGORY_CIRCLES.map(c=>({...c,image:items.find(i=>c.from.includes(i.category))?.image}));
-  const rows=ROWS.map(r=>({title:r.title,list:items.filter(r.pick).slice(0,10)})).filter(r=>r.list.length);
+  const circles=CATEGORY_CIRCLES.map(c=>{
+    const pick=items.find(i=>c.from.includes(i.category)&&covers[String(i.blueprintId)])??
+      items.find(i=>c.from.includes(i.category));
+    return {...c,image:pick?photo(pick):undefined};
+  });
+  // Products that already have option photos come first in each row.
+  const rows=ROWS.map(r=>({title:r.title,list:items.filter(r.pick)
+    .sort((a,b)=>Number(!!covers[String(b.blueprintId)])-Number(!!covers[String(a.blueprintId)]))
+    .slice(0,10)})).filter(r=>r.list.length);
 
   return <main id="home" className="nh">
     <section className="nh-hero" aria-label="Featured products"
@@ -76,7 +94,7 @@ export default function Home(){
         </div>
         <div className="nh-slide">
           {current?<a href={productHref(current.title)} className="nh-slide-card">
-            <img src={current.image} alt={current.title}/>
+            <img src={photo(current)} alt={current.title}/>
             <span className="nh-slide-caption"><b>{current.title}</b>
               <span>From {money(current.priceFromCents as number)} · Free shipping</span></span>
           </a>:<div className="nh-slide-card nh-slide-empty" aria-hidden="true"/>}
@@ -110,7 +128,7 @@ export default function Home(){
       <div className="nh-row-head"><h2>{r.title}</h2><a href={SHOP}>See all</a></div>
       <div className="nh-row">
         {r.list.map(i=><a key={i.blueprintId} href={productHref(i.title)} className="nh-card">
-          <span className="nh-card-img"><img src={i.image} alt="" loading="lazy"/></span>
+          <span className="nh-card-img"><img src={photo(i)} alt="" loading="lazy"/></span>
           <span className="nh-card-title">{i.title}</span>
           <span className="nh-card-price">{"From "+money(i.priceFromCents as number)}</span>
           <span className="nh-card-ship">Free shipping</span>
