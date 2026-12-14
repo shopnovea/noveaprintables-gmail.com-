@@ -3023,6 +3023,15 @@ export default function KeepsakeProducts() {
    window.requestAnimationFrame(()=>
      document.getElementById("product-results")?.scrollIntoView({behavior:"smooth",block:"start"}));
  }
+ // Keep the address bar's ?q= in step with the search box, so an old search
+ // (e.g. from a homepage product link) never comes back after it's cleared.
+ useEffect(()=>{
+   const url=new URL(window.location.href);
+   const q=searchQuery.trim();
+   if((url.searchParams.get("q")??"")===q)return;
+   if(q)url.searchParams.set("q",q);else url.searchParams.delete("q");
+   window.history.replaceState(window.history.state,"",url.toString());
+ },[searchQuery]);
  function navigate(nextCategory:string,nextPage:number){
    const targetPage=nextCategory!==category?1:Math.max(1,nextPage);
    setCategory(nextCategory);
