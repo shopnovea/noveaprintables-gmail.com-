@@ -311,6 +311,22 @@ export async function expansionCatalogOptions(blueprintId:number){
   if(!readyReview(q)||q.title!==items[0].title)return [];
   return q.samples.filter(s=>Number.isSafeInteger(s.variantId)&&s.variantId>0&&typeof s.option==="string"&&s.option.trim()&&cents(s.proposedRetailCents,1)).map(s=>({variantId:s.variantId,option:s.option,priceCents:s.proposedRetailCents}));
 }
+/** Styles and exact priced options that need a customer photo per option.
+ * Read-only projection of the saved snapshot; no supplier calls. */
+export async function optionPhotoTargets():Promise<Array<{
+  blueprintId:number;providerId:number;title:string;variantIds:number[]
+}>>{
+  const snap=await snapshot();
+  if(!snap)return [];
+  return snap.items.flatMap(item=>{
+    const q=snap.priceReviews[String(item.blueprintId)];
+    if(!readyReview(q)||q.title!==item.title||q.blueprintId!==item.blueprintId)return [];
+    const ids=[...new Set(q.samples.map(s=>s.variantId)
+      .filter(id=>Number.isSafeInteger(id)&&id>0))];
+    return ids.length?[{blueprintId:item.blueprintId,providerId:q.providerId,
+      title:item.title,variantIds:ids}]:[];
+  });
+}
 export type ExpansionEditorOption={
  variantId:number;option:string;priceCents:number;
  width:number;height:number;position:string;decorationMethod:string;

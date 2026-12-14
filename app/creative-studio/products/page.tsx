@@ -2676,15 +2676,24 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const [selected,setSelected]=useState<number|null>(null);
  const [photo,setPhoto]=useState<number|null>(null);
  const [loading,setLoading]=useState(false);
+ // Printify photo of each exact option (sample design), when available.
+ const [optionPhotos,setOptionPhotos]=useState<Record<string,string>>({});
  useEffect(()=>{
    if(!optionsRequested||!product.blueprintId)return;
    const c=new AbortController();setLoading(true);
    const id=product.blueprintId;
    void Promise.all([
      fetch("/api/public-product-details?blueprintId="+id,{signal:c.signal}).then(r=>r.ok?r.json():null).catch(()=>null),
-     fetch("/api/expansion-catalog-options?blueprintId="+id,{signal:c.signal}).then(r=>r.ok?r.json():null).catch(()=>null)
-   ]).then(([d,o])=>{
+     fetch("/api/expansion-catalog-options?blueprintId="+id,{signal:c.signal}).then(r=>r.ok?r.json():null).catch(()=>null),
+     fetch("/api/option-photos?blueprintId="+id,{signal:c.signal}).then(r=>r.ok?r.json():null).catch(()=>null)
+   ]).then(([d,o,p])=>{
      if(c.signal.aborted)return;
+     if(p?.photos&&typeof p.photos==="object"){
+       const safe:Record<string,string>={};
+       for(const [k,v] of Object.entries(p.photos as Record<string,unknown>))
+         if(/^\d+$/.test(k)&&typeof v==="string"&&/^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\/novea-option-photos\//.test(v))safe[k]=v;
+       setOptionPhotos(safe);
+     }
      if(d?.blueprintId===id)setDetails(d);
      const rows=Array.isArray(o?.options)?o.options.filter((v:{variantId:number;option:string;priceCents:number})=>Number.isSafeInteger(v.variantId)&&typeof v.option==="string"&&Number.isSafeInteger(v.priceCents)&&v.priceCents>0):[];
      setOptions(rows);setSelected(previous=>rows.some(v=>v.variantId===previous)?previous:rows[0]?.variantId??null);
@@ -2695,12 +2704,14 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const chosen=options.find(v=>v.variantId===selected);
  const cents=chosen?.priceCents??quote?.cents;
  const matched=chosen?photoForSelectedProduct(product.title,chosen.option,gallery):null;
- const exactPhoto=chosen?.variantPhoto||(matched?.kind==="exact"?matched.url:null);
+ const optionPhoto=chosen?optionPhotos[String(chosen.variantId)]:undefined;
+ const exactPhoto=optionPhoto||chosen?.variantPhoto||(matched?.kind==="exact"?matched.url:null);
  const shownPhoto=photo===null?(exactPhoto||gallery[0]):gallery[photo];
  return <SharedCatalogCard cardRef={cardRef}>
    <button className="novea-specialty-image" style={{position:"relative",height:190,width:"100%",borderRadius:10,overflow:"hidden",padding:0,border:0,background:"#f5f2ee"}} type="button" onClick={()=>onView()}>
      {garment&&chosen&&photo===null?<PrintifyShirtPreview key={chosen.variantId} name={product.title} option={chosen.option} variantId={chosen.variantId} fallbackPhoto={shownPhoto??null} exactColorPhoto={!!exactPhoto}/>:shownPhoto&&<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)} style={{width:"100%",height:"100%",objectFit:"contain"}}/>}
    </button>
+   {chosen&&optionPhoto&&photo===null&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Photo of your selected option, shown with a sample design.</p>}
    {chosen&&!exactPhoto&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Gallery photos show other available product examples.</p>}
    {gallery.length>1&&<div className="novea-photo-thumbnails">{gallery.map((url,k)=><button key={url} type="button" onClick={()=>setPhoto(k)} aria-pressed={photo===k}><img src={url} alt="" loading="lazy"/></button>)}</div>}
    <h3 className="novea-card-title">{customerProductName(product.title)}</h3>

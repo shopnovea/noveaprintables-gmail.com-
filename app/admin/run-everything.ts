@@ -127,6 +127,27 @@ export async function recoverAllVariants(log:Log,shouldStop:()=>boolean=()=>fals
   return {batches,registered,held,ready};
 }
 
+/** Photograph every priced option (Printify mockups with NOVÉA's sample
+ * design) so product photos change with the chosen size/color/style. */
+export async function photographOptions(log:Log,shouldStop:()=>boolean=()=>false){
+  let photos=0;
+  for(let call=0;call<60&&!shouldStop();call++){
+    let result:Record<string,unknown>;
+    try{result=await post("/api/cron/option-photos?limit=2");}
+    catch(e){
+      log("   Option photos paused: "+(e instanceof Error?e.message:"unavailable")+
+        ". The automatic schedule continues every 10 minutes.");
+      break;
+    }
+    for(const r of Array.isArray(result.results)?result.results as Array<Record<string,unknown>>:[]){
+      if(typeof r.photos==="number"){photos+=r.photos;log("   📷 "+String(r.title)+": "+r.photos+" option photos");}
+      else if(r.error)log("   "+String(r.title)+": "+String(r.error));
+    }
+    if(result.complete===true||!Number(result.processed??0))break;
+  }
+  log("• Option photos added this run: "+photos+".");
+}
+
 /** Register every saved exact-cost price proposal as an active listing.
  * Existing listings with a different approved price are held, not changed. */
 export async function registerSavedProducts(log:Log){
