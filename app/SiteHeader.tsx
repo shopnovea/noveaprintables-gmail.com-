@@ -8,15 +8,11 @@ import {supabase} from "../lib/supabase";
 const CATEGORIES:Array<{label:string;href:string}>=[
   {label:"Shop all",href:"/creative-studio/products"},
   {label:"Clothing",href:"/creative-studio/products?category=Clothing"},
-  {label:"Kids",href:"/creative-studio/products?category=Kids"},
   {label:"Home",href:"/creative-studio/products?category=Home"},
+  {label:"Kids",href:"/creative-studio/products?category=Kids"},
   {label:"Ornaments",href:"/creative-studio/products?category=Ornaments"},
-  {label:"Bags",href:"/creative-studio/products?category=Bags"},
-  {label:"Phone & Tech",href:"/creative-studio/products?category=Tech"},
-  {label:"Wall Art",href:"/creative-studio/products?category=Art"},
   {label:"Pets",href:"/creative-studio/products?category=Pets"},
-  {label:"Printables & Calendars",href:"/free-printables"},
-  {label:"Coloring Pages",href:"/coloring-pages"},
+  {label:"Free Printables",href:"/free-printables"},
 ];
 const HIDDEN=[/^\/admin/,/^\/creative-studio\/editor/,/^\/creative-studio\/products\/editor/];
 
@@ -57,18 +53,21 @@ export default function SiteHeader(){
       </form>
       <nav aria-label="Account" style={{display:"flex",gap:14,alignItems:"center",
         fontSize:14,fontWeight:700}}>
-        <a href="/creative-studio" style={{background:"#652C46",color:"#FFFFFF",
-          textDecoration:"none",padding:"11px 16px",borderRadius:22}}>Creative Studio</a>
+        <a href="/creative-studio" style={{color:"#652C46",textDecoration:"none"}}>Creative Studio</a>
         <a href="/my-designs" style={{color:"#652C46",textDecoration:"none"}}>
           {signedIn?"My Designs":"Sign In"}</a>
         <a href="/my-orders" style={{color:"#652C46",textDecoration:"none"}}>My Orders</a>
       </nav>
     </div>
     <nav aria-label="Shop categories" style={{maxWidth:1240,margin:"0 auto",
-      padding:"0 16px 10px",display:"flex",gap:"6px 20px",overflowX:"auto",
-      whiteSpace:"nowrap",fontSize:14,fontWeight:700}}>
+      padding:"0 16px 10px",display:"flex",gap:"6px 26px",fontWeight:600,overflowX:"auto",
+      whiteSpace:"nowrap",fontSize:14}}>
       {CATEGORIES.map(c=><a key={c.href} href={c.href}
         style={{color:"#3B2A31",textDecoration:"none",padding:"6px 0"}}>{c.label}</a>)}
     </nav>
+    <style>{`.novea-site-header a,.novea-site-header nav a[aria-current]{text-decoration:none!important;
+      background:transparent!important;box-shadow:none!important;border:0!important}
+      .novea-site-header nav[aria-label="Shop categories"] a:hover{color:#652C46!important}
+      .novea-site-header nav[aria-label="Account"] a:hover{text-decoration:underline!important}`}</style>
   </header>;
 }
