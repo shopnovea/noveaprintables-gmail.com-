@@ -546,7 +546,7 @@ export default function ActivityCenter() {
     <main className="coloring-accessible"
       style={{
         minHeight: "100vh",
-        backgroundColor: "#FFF7ED",
+        backgroundColor: "#FFFFFF",
         padding: "16px 12px",
         textAlign: "center",
         fontFamily: "Arial, sans-serif",
@@ -568,7 +568,7 @@ export default function ActivityCenter() {
       <h2 style={{ fontFamily: "Georgia, serif", fontSize: "clamp(24px, 5vw, 36px)", fontWeight: "normal", margin: "12px 0" }}>Build Your Bundle</h2>
       <section className="bundle-picker" aria-label="Choose your bundle">
         {bundles.map(item => (
-          <button key={item.count} type="button" disabled={loading} aria-pressed={bundleSize === item.count} onClick={() => chooseBundle(item.count)} style={{ background: bundleSize === item.count ? "#652C46" : item.color, color: bundleSize === item.count ? "#FFF7ED" : "#492D35" }}>
+          <button key={item.count} type="button" disabled={loading} aria-pressed={bundleSize === item.count} onClick={() => chooseBundle(item.count)} style={{ background: bundleSize === item.count ? "#652C46" : item.color, color: bundleSize === item.count ? "#FFFFFF" : "#492D35" }}>
             <strong>{item.label.replace(" Bundle", "")}</strong>
             <span>{item.count} pages</span>
             <strong className="bundle-price">{money(item.price)}</strong>
@@ -704,7 +704,7 @@ export default function ActivityCenter() {
       <section id="basket"
         style={{
           scrollMarginTop: "155px",
-          backgroundColor: "#F5EDE3",
+          backgroundColor: "#F4F1EE",
           maxWidth: "600px",
           margin: "40px auto",
           padding: "30px 20px",
@@ -743,7 +743,7 @@ export default function ActivityCenter() {
           disabled={loading || selected.length !== bundleSize}
           style={{
             backgroundColor: "#652C46",
-            color: "#FFF7ED",
+            color: "#FFFFFF",
             padding: "15px 30px",
             border: "none",
             borderRadius: "25px",
@@ -782,7 +782,7 @@ export default function ActivityCenter() {
       <style jsx>{`
         .coloring-accessible { overflow-wrap: anywhere; }
         .shop-announcement { margin: -16px -12px 0; background: #EADBC8; color: #652C46; padding: 11px; font-size: .875rem; letter-spacing: 1px; }
-        .shop-header { margin: 0 -12px; padding: 28px 16px 20px; border-bottom: 1px solid #DCC9B3; }
+        .shop-header { margin: 0 -12px; padding: 28px 16px 20px; border-bottom: 1px solid #E6E1DD; }
         .coloring-accessible .shop-logo { display: inline-block; padding: 0; text-decoration: none; font-family: Georgia, serif; font-size: clamp(1.65rem, 5vw, 3.5rem); font-weight: bold; color: #652C46; letter-spacing: .045em; line-height: 1.2; }
         .shop-logo span { display: flex; align-items: center; justify-content: center; gap: 12px; font-family: Arial, sans-serif; font-size: .9rem; letter-spacing: .25em; margin-top: 10px; }
         .shop-logo span::before, .shop-logo span::after { content: ''; height: 1px; width: 45px; background: #652C46; }
@@ -790,7 +790,7 @@ export default function ActivityCenter() {
         .shop-header nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
         .coloring-accessible .shop-header nav a { background: #EADBC8; color: #652C46; border-radius: 30px; padding: 10px 18px; font-size: .875rem; font-weight: 600; text-decoration: none; }
         .coloring-accessible .shop-header nav a:hover { background: #DECBB3; }
-        .coloring-accessible .shop-header nav a[aria-current="page"] { background: #652C46; color: #FFF7ED; }
+        .coloring-accessible .shop-header nav a[aria-current="page"] { background: #652C46; color: #FFFFFF; }
         .back-to-shop-row { max-width: 1100px; margin: 12px auto 0; text-align: left; }
         .back-to-shop { background: #EADBC8; color: #652C46; border: 0; border-radius: 30px; padding: 10px 18px; font-size: .875rem; font-weight: 600; cursor: pointer; }
         .back-to-shop:hover:not(:disabled) { background: #DECBB3; }
@@ -803,16 +803,16 @@ export default function ActivityCenter() {
         .bundle-picker .per-page, .bundle-picker .value-label { font-size: .7rem; }
         .bundle-picker .value-label { font-weight: bold; }
         .bundle-picker span, .bundle-picker strong, .collection-grid span, .collection-grid strong { display: block; }
-        .shopping-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; padding: 6px; background: #652C46; color: #FFF7ED; border-radius: 10px; max-width: 720px; margin: 0 auto; font-size: .9rem; }
-        .shopping-bar button { background: #FFF7ED; color: #652C46; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; font-weight: 600; }
+        .shopping-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; padding: 6px; background: #652C46; color: #FFFFFF; border-radius: 10px; max-width: 720px; margin: 0 auto; font-size: .9rem; }
+        .shopping-bar button { background: #FFFFFF; color: #652C46; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; font-weight: 600; }
         .shopping-bar .quick-checkout { background: #F7DDA7; color: #492D35; font-weight: 800; padding: 10px 16px; box-shadow: 0 2px 6px #00000026; }
         .shopping-bar .quick-checkout:hover:not(:disabled) { background: #FFE9BC; }
         .shopping-bar button:focus-visible { outline: 3px solid #F7DDA7; outline-offset: 2px; }
-        .selection-panel { flex: 1 0 100%; box-sizing: border-box; min-width: 0; background: #FFF7ED; color: #492D35; border-radius: 8px; padding: 8px; text-align: left; }
+        .selection-panel { flex: 1 0 100%; box-sizing: border-box; min-width: 0; background: #FFFFFF; color: #492D35; border-radius: 8px; padding: 8px; text-align: left; }
         .selection-heading, .selection-modes, .selection-item { display: flex; align-items: center; gap: 8px; }
         .selection-heading { justify-content: space-between; color: #652C46; }
         .selection-modes button { flex: 1; background: #EADBC8; }
-        .selection-modes button[aria-pressed="true"] { background: #652C46; color: #FFF7ED; }
+        .selection-modes button[aria-pressed="true"] { background: #652C46; color: #FFFFFF; }
         .selection-list { max-height: 32vh; max-height: 32dvh; overflow-y: auto; overscroll-behavior: contain; }
         .selection-item { border-bottom: 1px solid #EADBC8; padding: 6px 0; }
         .selection-item img { width: 76px; height: 96px; object-fit: contain; background: white; flex-shrink: 0; }

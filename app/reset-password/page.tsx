@@ -263,7 +263,7 @@ export default function ResetPasswordPage() {
       <style>{`
         .reset-page {
           min-height: 85vh;
-          background: #FCF5EB;
+          background: #F4F2F0;
           color: #602840;
           padding: 28px 20px 60px;
           font-family: Arial, sans-serif;
@@ -305,7 +305,7 @@ export default function ResetPasswordPage() {
           margin: auto;
           padding: 30px;
           background: white;
-          border: 1px solid #E8DAC6;
+          border: 1px solid #E6E1DD;
           border-radius: 18px;
           box-sizing: border-box;
           line-height: 1.6;

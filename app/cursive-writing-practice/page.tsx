@@ -204,7 +204,7 @@ export default function CursiveWritingPracticePage() {
         .cursive-wrap{max-width:1170px;margin:0 auto}
         .cursive-breadcrumb{display:flex;flex-wrap:wrap;align-items:center;gap:9px;font-size:13px;margin:3px 0 24px}
         .cursive-breadcrumb a,.cursive-faqs a{color:#652C46;text-decoration:underline;text-underline-offset:4px}
-        .cursive-hero{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(280px,.7fr);gap:38px;align-items:center;padding:38px;border-radius:25px;background:linear-gradient(125deg,#EADCE5,#F9EEE6 68%,#EEE5D8)}
+        .cursive-hero{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(280px,.7fr);gap:38px;align-items:center;padding:38px;border-radius:25px;background:linear-gradient(125deg,#EADCE5,#F9EEE6 68%,#F4F1EE)}
         .cursive-kicker{color:#652C46;font-weight:800;font-size:12px;letter-spacing:.12em}
         .cursive-hero h1{font-family:Georgia,serif;font-weight:normal;line-height:1.14;font-size:clamp(31px,4vw,51px);margin:12px 0 22px;color:#602840}
         .cursive-hero p{margin:0 0 14px}
@@ -235,7 +235,7 @@ export default function CursiveWritingPracticePage() {
         .cursive-sample h3{font-size:16px;color:#652C46;margin:12px 0 2px;line-height:1.35}
         .cursive-sample p{font-size:13px;margin:0 0 5px}
         .cursive-centered{text-align:center;margin:26px 0 0}
-        .cursive-pricing{margin-top:45px;background:#EEE5D8;padding:35px;border-radius:22px}
+        .cursive-pricing{margin-top:45px;background:#F4F1EE;padding:35px;border-radius:22px}
         .cursive-bundles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
         .cursive-bundle{background:#FFF9F4;border:1px solid #DAC5C7;border-radius:16px;text-decoration:none;color:#492D35;display:flex;align-items:center;flex-direction:column;gap:5px;padding:20px 12px}
         .cursive-bundle:hover{border-color:#652C46;box-shadow:0 3px 12px #652C4622}

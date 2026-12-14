@@ -64,7 +64,7 @@ const fonts = [
 
 const colors = [
   "#ffffff",
-  "#FCF5EB",
+  "#F4F2F0",
   "#BFD3E3",
   "#EADCE5",
   "#DCE5D5",
@@ -1166,7 +1166,7 @@ export default function MousePadPage() {
   // payment as a confirmed order, and never equate customer design approval
   // with the owner's separate approval to manufacture.
   return verification && verification.kind !== "cancelled" ? (
-    <main style={{minHeight:"100vh",background:"#FCF5EB",padding:"clamp(28px,6vw,72px) 18px",fontFamily:"Arial,sans-serif",color:"#49333B"}}>
+    <main style={{minHeight:"100vh",background:"#F4F2F0",padding:"clamp(28px,6vw,72px) 18px",fontFamily:"Arial,sans-serif",color:"#49333B"}}>
       <section aria-label="Order confirmation" style={{maxWidth:820,margin:"0 auto",background:"#FFFFFF",border:"1px solid #E5DED5",borderRadius:22,padding:"clamp(26px,5vw,60px)",textAlign:"center",boxShadow:"0 12px 38px #0000000a"}}>
         <p style={{fontSize:14,letterSpacing:2,fontWeight:700,color:"#80546B",margin:"0 0 20px"}}>NOVÉA ODELIS</p>
         {verification.kind === "success" ? (
@@ -1260,10 +1260,10 @@ export default function MousePadPage() {
       <section aria-labelledby="novea-mouse-steps" style={{maxWidth:1150,margin:"18px auto 26px",background:"#FFFFFF",border:"1px solid #EADBC8",borderRadius:16,padding:"20px 24px"}}>
         <h2 id="novea-mouse-steps" style={{fontSize:24,color:"#652C46",margin:"0 0 14px",textAlign:"center"}}>How to make your mouse pad</h2>
         <ol style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12,listStyle:"none",padding:0,margin:0}}>
-          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>1. Add a picture</strong>In the customization tools below, open <strong>Upload Artwork or Photo</strong> or <strong>Choose from My Designs</strong>. Your colored Creative Studio artwork appears automatically if you brought it here.</li>
-          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>2. Adjust your design</strong>Drag the photo across the mouse pad preview to move it. Use the corners to resize, choose <strong>Fit Whole Photo</strong> to show everything, or <strong>Fill Product</strong> to cover the mouse pad (edges can crop).</li>
-          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>3. Confirm your artwork</strong>Prepare the exact print file, inspect its colors, centering and safe margins, then approve it before checkout.</li>
-          <li style={{background:"#FCF5EB",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>4. Order only if you choose</strong>Designing is free. When you're happy with your design, sign in, choose U.S. shipping, and use <strong>Continue to Secure Checkout</strong> to pay. Stripe handles payment.</li>
+          <li style={{background:"#F4F2F0",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>1. Add a picture</strong>In the customization tools below, open <strong>Upload Artwork or Photo</strong> or <strong>Choose from My Designs</strong>. Your colored Creative Studio artwork appears automatically if you brought it here.</li>
+          <li style={{background:"#F4F2F0",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>2. Adjust your design</strong>Drag the photo across the mouse pad preview to move it. Use the corners to resize, choose <strong>Fit Whole Photo</strong> to show everything, or <strong>Fill Product</strong> to cover the mouse pad (edges can crop).</li>
+          <li style={{background:"#F4F2F0",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>3. Confirm your artwork</strong>Prepare the exact print file, inspect its colors, centering and safe margins, then approve it before checkout.</li>
+          <li style={{background:"#F4F2F0",borderRadius:12,padding:14}}><strong style={{display:"block",color:"#652C46",marginBottom:6}}>4. Order only if you choose</strong>Designing is free. When you're happy with your design, sign in, choose U.S. shipping, and use <strong>Continue to Secure Checkout</strong> to pay. Stripe handles payment.</li>
         </ol>
         <p role="status" style={{fontWeight:700,color:"#477D6A",margin:"16px 0 8px",textAlign:"center"}}>
           {hasArtwork ? "✓ Your artwork is on the mouse pad. Adjust it below, then review the final preview." : "Start below: upload a photo, choose a saved design, or add artwork from Creative Studio."}
@@ -1945,7 +1945,7 @@ export default function MousePadPage() {
 
       <style jsx>{`
         .keepsake-page {
-          background: #fcf5eb;
+          background: #F4F2F0;
           min-height: 100vh;
           padding: 32px 24px 60px;
           color: #393531;
@@ -2336,7 +2336,7 @@ export default function MousePadPage() {
           font-weight: 600;
         }
 
-        .approval-panel { border: 1px solid #d7d0c8; border-radius: 12px; padding: 16px; margin-top: 18px; background: #fcf5eb; }
+        .approval-panel { border: 1px solid #d7d0c8; border-radius: 12px; padding: 16px; margin-top: 18px; background: #F4F2F0; }
         .approval-label { display: flex; align-items: flex-start; gap: 10px; line-height: 1.5; }
         .approval-label input { flex: 0 0 auto; margin-top: 4px; width: 18px; height: 18px; }
         .checkout {

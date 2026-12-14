@@ -108,7 +108,7 @@ const fonts = [
 
 const colors = [
   "#ffffff",
-  "#FCF5EB",
+  "#F4F2F0",
   "#BFD3E3",
   "#EADCE5",
   "#DCE5D5",
@@ -2607,7 +2607,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
 
       <style jsx>{`
         .keepsake-page {
-          background: #fcf5eb;
+          background: #F4F2F0;
           min-height: 100vh;
           padding: 32px 24px 60px;
           color: #393531;
@@ -2999,7 +2999,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           border:1px solid #eadbd0;border-radius:12px;padding:12px;
           background:#fffdfb;margin-bottom:22px;
         }
-        .approval-panel { border: 1px solid #d7d0c8; border-radius: 12px; padding: 16px; margin-top: 18px; background: #fcf5eb; }
+        .approval-panel { border: 1px solid #d7d0c8; border-radius: 12px; padding: 16px; margin-top: 18px; background: #F4F2F0; }
         .approval-label { display: flex; align-items: flex-start; gap: 10px; line-height: 1.5; }
         .approval-label input { flex: 0 0 auto; margin-top: 4px; width: 18px; height: 18px; }
         .checkout {

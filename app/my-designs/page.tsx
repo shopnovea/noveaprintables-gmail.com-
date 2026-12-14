@@ -794,14 +794,14 @@ export default function MyDesigns() {
         )}
 
       </div>
-      <footer style={{maxWidth:1100,margin:"42px auto 0",textAlign:"center",padding:"22px 15px",fontSize:14,color:"#602840",borderTop:"1px solid #E8DAC6"}}>
+      <footer style={{maxWidth:1100,margin:"42px auto 0",textAlign:"center",padding:"22px 15px",fontSize:14,color:"#602840",borderTop:"1px solid #E6E1DD"}}>
         Contact Us: <a href="mailto:noveaprintables@gmail.com" style={{color:"inherit",textDecoration:"underline"}}>noveaprintables@gmail.com</a>
       </footer>
 
       <style>{`
         .my-designs {
           min-height: 80vh;
-          background: #FCF5EB;
+          background: #F4F2F0;
           color: #602840;
           padding: 28px 20px 60px;
           font-family: Arial, sans-serif;
@@ -837,7 +837,7 @@ export default function MyDesigns() {
           background: white;
           padding: 30px;
           border-radius: 18px;
-          border: 1px solid #E8DAC6;
+          border: 1px solid #E6E1DD;
         }
 
         .my-designs .account-card h2,
@@ -1035,7 +1035,7 @@ export default function MyDesigns() {
           background: white;
           padding: 14px;
           border-radius: 14px;
-          border: 1px solid #E8DAC6;
+          border: 1px solid #E6E1DD;
           box-sizing: border-box;
         }
 

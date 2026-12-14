@@ -316,12 +316,12 @@ export default function FreePrintablesPage() {
 
         body {
           margin: 0;
-          background: #FFF7ED;
+          background: #FFFFFF;
         }
 
         .free-page {
           min-height: 100vh;
-          background: #FFF7ED;
+          background: #FFFFFF;
           color: #492D35;
           font-family: Arial, sans-serif;
           line-height: 1.6;
@@ -343,7 +343,7 @@ export default function FreePrintablesPage() {
 
         .free-header {
           padding: 28px 16px 20px;
-          border-bottom: 1px solid #DCC9B3;
+          border-bottom: 1px solid #E6E1DD;
         }
 
         .free-page .free-logo {
@@ -404,7 +404,7 @@ export default function FreePrintablesPage() {
 
         .free-header nav a[aria-current="page"] {
           background: #652C46;
-          color: #FFF7ED;
+          color: #FFFFFF;
         }
 
         .free-page h1,
@@ -499,7 +499,7 @@ export default function FreePrintablesPage() {
           align-items: center;
           justify-content: center;
           background: #652C46;
-          color: #FFF7ED;
+          color: #FFFFFF;
           border-radius: 25px;
           padding: 10px 16px;
           width: 100%;
@@ -560,7 +560,7 @@ export default function FreePrintablesPage() {
           padding: 16px;
           border: 1px solid #D9C7A4;
           border-radius: 14px;
-          background: #F5EDE3;
+          background: #F4F1EE;
           min-width: 0;
         }
 
@@ -629,7 +629,7 @@ export default function FreePrintablesPage() {
 
         .free-footer {
           padding: 30px 20px;
-          border-top: 1px solid #DCC9B3;
+          border-top: 1px solid #E6E1DD;
         }
 
         .free-footer .free-logo {

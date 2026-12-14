@@ -73,7 +73,7 @@ function CalendarSuccess() {
     <main
       style={{
         minHeight: "100vh",
-        background: "#FFF7ED",
+        background: "#FFFFFF",
         color: "#492D35",
         padding: "60px 20px",
         textAlign: "center",
@@ -144,7 +144,7 @@ function CalendarSuccess() {
                 <div
                   key={calendar.id}
                   style={{
-                    background: "#FFF7ED",
+                    background: "#FFFFFF",
                     border: "1px solid #EADBC8",
                     borderRadius: "16px",
                     padding: "24px",

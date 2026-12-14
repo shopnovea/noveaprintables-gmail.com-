@@ -17,13 +17,13 @@ const heading = {
 
 export default function RefundPolicyPage() {
   return (
-    <main style={{ minHeight: "100vh", backgroundColor: "#FFF7ED", color: "#492D35", padding: "40px 20px", fontFamily: "Arial, sans-serif", fontSize: "1.125rem", lineHeight: 1.7, overflowWrap: "anywhere" }}>
+    <main style={{ minHeight: "100vh", backgroundColor: "#FFFFFF", color: "#492D35", padding: "40px 20px", fontFamily: "Arial, sans-serif", fontSize: "1.125rem", lineHeight: 1.7, overflowWrap: "anywhere" }}>
       <div style={{ maxWidth: "800px", margin: "0 auto" }}>
         <a href="/" style={{ color: "#652C46", textDecoration: "underline", display: "inline-block", padding: "12px 0" }}>BACK TO SHOP</a>
         <h1 style={{ fontFamily: "Georgia, serif", fontWeight: "normal", color: "#652C46", fontSize: "clamp(2rem, 5vw, 2.75rem)", textAlign: "center" }}>Returns &amp; Refunds</h1>
         <p>Last updated: December 11, 2026</p>
 
-        <div style={{ backgroundColor: "#F5EDE3", border: "1px solid #DCC9B3", borderRadius: "16px", padding: "20px", textAlign: "center" }}>
+        <div style={{ backgroundColor: "#F4F1EE", border: "1px solid #E6E1DD", borderRadius: "16px", padding: "20px", textAlign: "center" }}>
           <strong style={{ color: "#652C46" }}>Novea Odelis</strong>
           <p style={{ margin: "8px 0 0" }}>Digital printables and made-to-order personalized merchandise have separate policies.</p>
         </div>
@@ -53,7 +53,7 @@ export default function RefundPolicyPage() {
         <p>Purchased and authorized free digital printables may be printed as often as you like for personal use. Digital files may not be shared, redistributed, resold or uploaded elsewhere. Commercial use is not included unless expressly authorized.</p>
         <p>Please review our <a href="/terms-of-use" style={{ color: "#652C46", textDecoration: "underline" }}>Terms of Use</a> for additional information.</p>
 
-        <section aria-labelledby="questions-heading" style={{ backgroundColor: "#F5EDE3", border: "1px solid #DCC9B3", borderRadius: "16px", padding: "20px", margin: "32px auto", textAlign: "center" }}>
+        <section aria-labelledby="questions-heading" style={{ backgroundColor: "#F4F1EE", border: "1px solid #E6E1DD", borderRadius: "16px", padding: "20px", margin: "32px auto", textAlign: "center" }}>
           <h2 id="questions-heading" style={{ ...heading, marginTop: 0 }}>Questions or Order Problems?</h2>
           <p>Email <a href="mailto:noveaprintables@gmail.com" style={{ color: "#652C46", textDecoration: "underline" }}>noveaprintables@gmail.com</a>.</p>
           <p style={{ marginBottom: 0 }}>Include your order number and a description of the issue. Do not send payment card information.</p>

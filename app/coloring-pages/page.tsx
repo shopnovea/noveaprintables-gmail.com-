@@ -505,7 +505,7 @@ export default function ColoringPages() {
     <main className="coloring-accessible"
       style={{
         minHeight: "100vh",
-        backgroundColor: "#FFF7ED",
+        backgroundColor: "#FFFFFF",
         padding: "16px 12px",
         textAlign: "center",
         fontFamily: "Arial, sans-serif",
@@ -517,15 +517,15 @@ export default function ColoringPages() {
       {/* Site-wide store header now comes from app/SiteHeader.tsx */}
       <div className="shop-back"><button type="button" disabled={loading} onClick={() => { window.location.assign("/#shop"); }}>Home</button></div>
       <h1 className="shop-title">Coloring Pages</h1>
-      <section aria-label="How coloring pages work" style={{maxWidth:730,margin:"12px auto 22px",padding:"18px 20px",background:"#F5EDE3",border:"1px solid #DCC9B3",borderRadius:14,textAlign:"center"}}>
+      <section aria-label="How coloring pages work" style={{maxWidth:730,margin:"12px auto 22px",padding:"18px 20px",background:"#F4F1EE",border:"1px solid #E6E1DD",borderRadius:14,textAlign:"center"}}>
         <p style={{margin:"0 0 12px"}}><strong>These coloring pages are for printing.</strong> Choose pictures below to buy and download printable PDFs. Selecting them does not open an online coloring tool.</p>
-        <a href="/creative-studio/gallery" style={{display:"inline-block",background:"#652C46",color:"#FFF7ED",padding:"12px 20px",borderRadius:25,fontWeight:700,textDecoration:"none"}}>🎨 Want to Color Online? Try Creative Studio </a>
+        <a href="/creative-studio/gallery" style={{display:"inline-block",background:"#652C46",color:"#FFFFFF",padding:"12px 20px",borderRadius:25,fontWeight:700,textDecoration:"none"}}>🎨 Want to Color Online? Try Creative Studio </a>
         <p style={{fontSize:14,margin:"10px 0 0"}}>Choose from 20 designs to color online in Creative Studio.</p>
       </section>
       <h2 style={{ fontFamily: "Georgia, serif", fontSize: "clamp(24px, 5vw, 36px)", fontWeight: "normal", margin: "12px 0" }}>Build Your Bundle</h2>
       <section className="bundle-picker" aria-label="Choose your bundle">
         {bundles.map(item => (
-          <button key={item.count} type="button" disabled={loading} aria-pressed={bundleSize === item.count} onClick={() => chooseBundle(item.count)} style={{ background: bundleSize === item.count ? "#652C46" : "#EEE5D8", color: bundleSize === item.count ? "#FFF7ED" : "#492D35" }}>
+          <button key={item.count} type="button" disabled={loading} aria-pressed={bundleSize === item.count} onClick={() => chooseBundle(item.count)} style={{ background: bundleSize === item.count ? "#652C46" : "#F4F1EE", color: bundleSize === item.count ? "#FFFFFF" : "#492D35" }}>
             <strong>{item.label.replace(" Bundle", "")}</strong>
             <span>{item.count} pages</span>
             <strong className="bundle-price">{money(item.price)}</strong>
@@ -590,7 +590,7 @@ export default function ColoringPages() {
       <h2 style={{ color: "#652C46", fontWeight: "normal", fontFamily: "Georgia, serif", fontSize: "1.5rem" }}>{collectionOptions.find(option => option.id === collection)?.title}</h2>
 
       {collection === "christmas" && (
-        <section aria-labelledby="christmas-free-bonus" style={{maxWidth:1050,margin:"20px auto 40px",background:"#F5EDE3",border:"1px solid #E4D4C2",borderRadius:16,padding:"24px 18px",textAlign:"center"}}>
+        <section aria-labelledby="christmas-free-bonus" style={{maxWidth:1050,margin:"20px auto 40px",background:"#F4F1EE",border:"1px solid #E4D4C2",borderRadius:16,padding:"24px 18px",textAlign:"center"}}>
           <p style={{fontSize:13,fontWeight:700,letterSpacing:"0.12em",color:"#91586D",margin:"0 0 6px"}}>NEW · FREE CHRISTMAS COLORING</p>
           <h3 id="christmas-free-bonus" style={{fontFamily:"Georgia, serif",color:"#652C46",fontSize:"clamp(22px,4vw,30px)",fontWeight:400,margin:"0 0 8px"}}>Six extra holiday pictures to print</h3>
           <p style={{margin:"0 auto 18px",maxWidth:700}}>A kitten in a stocking, a toy train, a snow globe village, and more. These new pages are free and separate from the paid bundle below.</p>
@@ -612,12 +612,12 @@ export default function ColoringPages() {
       {collection === "holiday" || collection === "animals" ? (
         <section aria-label={collection === "animals" ? "Choose an animal collection" : "Choose a holiday"} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: "22px", maxWidth: "850px", margin: "35px auto" }}>
           {(collection === "animals" ? [
-            { id: "farm", title: "Farm Friends", emoji: "🐮", count: farmPictures.length, color: "#F5EDE3" },
+            { id: "farm", title: "Farm Friends", emoji: "🐮", count: farmPictures.length, color: "#F4F1EE" },
             { id: "ocean", title: "Ocean Friends", emoji: "🐢", count: pictures.length, color: "#EADBC8" },
-            { id: "woodland", title: "Woodland Friends", emoji: "🦌", count: woodlandPictures.length, color: "#F5EDE3" },
+            { id: "woodland", title: "Woodland Friends", emoji: "🦌", count: woodlandPictures.length, color: "#F4F1EE" },
           ] : [
             { id: "christmas", title: "Christmas", emoji: "🎄", count: christmasPictures.length, color: "#EADBC8" },
-            { id: "thanksgiving", title: "Thanksgiving", emoji: "🍂", count: thanksgivingPictures.length, color: "#F5EDE3" },
+            { id: "thanksgiving", title: "Thanksgiving", emoji: "🍂", count: thanksgivingPictures.length, color: "#F4F1EE" },
           ]).map(holiday => (
             <a key={holiday.id} href={`/coloring-pages?collection=${holiday.id}`} onClick={event => { if (loading) event.preventDefault(); }} style={{ display: "block", backgroundColor: holiday.color, color: "#492D35", border: "1px solid #652C46", borderRadius: "16px", padding: "28px 20px", textDecoration: "none" }}>
               <span aria-hidden="true" style={{ display: "block", fontSize: "2.5rem" }}>{holiday.emoji}</span>
@@ -714,7 +714,7 @@ export default function ColoringPages() {
       <section id="basket"
         style={{
           scrollMarginTop: "155px",
-          backgroundColor: "#F5EDE3",
+          backgroundColor: "#F4F1EE",
           maxWidth: "600px",
           margin: "40px auto",
           padding: "30px 20px",
@@ -753,7 +753,7 @@ export default function ColoringPages() {
           disabled={loading || selected.length !== bundleSize}
           style={{
             backgroundColor: "#652C46",
-            color: "#FFF7ED",
+            color: "#FFFFFF",
             padding: "15px 30px",
             border: "none",
             borderRadius: "25px",
@@ -792,7 +792,7 @@ export default function ColoringPages() {
       <style jsx>{`
         .coloring-accessible { overflow-wrap: anywhere; }
         .shop-announcement { margin: -16px -12px 0; background: #EADBC8; color: #652C46; padding: 11px; font-size: .875rem; letter-spacing: 1px; }
-        .shop-header { margin: 0 -12px; padding: 28px 16px 20px; border-bottom: 1px solid #DCC9B3; }
+        .shop-header { margin: 0 -12px; padding: 28px 16px 20px; border-bottom: 1px solid #E6E1DD; }
         .coloring-accessible .shop-logo { display: inline-block; padding: 0; text-decoration: none; font-family: Georgia, serif; font-size: clamp(1.65rem, 5vw, 3.5rem); font-weight: bold; color: #652C46; letter-spacing: .045em; line-height: 1.2; }
         .shop-logo span { display: flex; align-items: center; justify-content: center; gap: 12px; font-family: Arial, sans-serif; font-size: .9rem; letter-spacing: .25em; margin-top: 10px; }
         .shop-logo span::before, .shop-logo span::after { content: ''; height: 1px; width: 45px; background: #652C46; }
@@ -800,7 +800,7 @@ export default function ColoringPages() {
         .shop-header nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
         .coloring-accessible .shop-header nav a { background: #EADBC8; color: #652C46; border-radius: 30px; padding: 10px 18px; font-size: .875rem; font-weight: 600; text-decoration: none; }
         .coloring-accessible .shop-header nav a:hover { background: #DECBB3; }
-        .coloring-accessible .shop-header nav a[aria-current="page"] { background: #652C46; color: #FFF7ED; }
+        .coloring-accessible .shop-header nav a[aria-current="page"] { background: #652C46; color: #FFFFFF; }
         .shop-back { max-width: 1100px; margin: 12px auto 0; text-align: left; }
         .shop-back button { background: #EADBC8; color: #652C46; border: 0; border-radius: 30px; padding: 10px 18px; font-size: .875rem; font-weight: 600; cursor: pointer; }
         .shop-back button:hover:not(:disabled) { background: #DECBB3; }
@@ -814,16 +814,16 @@ export default function ColoringPages() {
         .bundle-picker .per-page, .bundle-picker .value-label { font-size: .7rem; }
         .bundle-picker .value-label { font-weight: bold; }
         .bundle-picker span, .bundle-picker strong, .collection-grid span, .collection-grid strong { display: block; }
-        .shopping-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; padding: 6px; background: #652C46; color: #FFF7ED; border-radius: 10px; max-width: 720px; margin: 0 auto; font-size: .9rem; }
-        .shopping-bar button { background: #FFF7ED; color: #652C46; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; font-weight: 600; }
+        .shopping-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; padding: 6px; background: #652C46; color: #FFFFFF; border-radius: 10px; max-width: 720px; margin: 0 auto; font-size: .9rem; }
+        .shopping-bar button { background: #FFFFFF; color: #652C46; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; font-weight: 600; }
         .shopping-bar .quick-checkout { background: #F7DDA7; color: #492D35; font-weight: 800; padding: 10px 16px; box-shadow: 0 2px 6px #00000026; }
         .shopping-bar .quick-checkout:hover:not(:disabled) { background: #FFE9BC; }
         .shopping-bar button:focus-visible { outline: 3px solid #F7DDA7; outline-offset: 2px; }
-        .selection-panel { flex: 1 0 100%; box-sizing: border-box; min-width: 0; background: #FFF7ED; color: #492D35; border-radius: 8px; padding: 8px; text-align: left; }
+        .selection-panel { flex: 1 0 100%; box-sizing: border-box; min-width: 0; background: #FFFFFF; color: #492D35; border-radius: 8px; padding: 8px; text-align: left; }
         .selection-heading, .selection-modes, .selection-item { display: flex; align-items: center; gap: 8px; }
         .selection-heading { justify-content: space-between; color: #652C46; }
         .selection-modes button { flex: 1; background: #EADBC8; }
-        .selection-modes button[aria-pressed="true"] { background: #652C46; color: #FFF7ED; }
+        .selection-modes button[aria-pressed="true"] { background: #652C46; color: #FFFFFF; }
         .selection-list { max-height: 32vh; max-height: 32dvh; overflow-y: auto; overscroll-behavior: contain; }
         .selection-item { border-bottom: 1px solid #EADBC8; padding: 6px 0; }
         .selection-item img { width: 76px; height: 96px; object-fit: contain; background: white; flex-shrink: 0; }
@@ -843,7 +843,7 @@ export default function ColoringPages() {
         .collection-chooser h2 { font-family: Georgia, serif; color: #652C46; font-size: 1.5rem; font-weight: normal; }
         .collection-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
         .collection-grid button { background: #EADCE5; color: #492D35; border: 1px solid #D6BFCB; border-radius: 10px; padding: 10px 6px; font-size: .95rem; cursor: pointer; transition: background-color .18s, border-color .18s; }
-        .collection-grid button:nth-child(odd) { background: #EEE5D8; border-color: #DCCBC3; }
+        .collection-grid button:nth-child(odd) { background: #F4F1EE; border-color: #DCCBC3; }
         .collection-grid button:hover:not(:disabled) { background: #E0CAD6; border-color: #AC859A; }
         .collection-grid span { font-size: .85rem; }
 

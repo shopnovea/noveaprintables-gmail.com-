@@ -430,7 +430,7 @@ export default function MyOrders() {
 
         {checkoutSessionId && (
           <section role="status" aria-live="polite" style={{
-            background:"#F5EDE3",border:"1px solid #DCC9B3",
+            background:"#F4F1EE",border:"1px solid #E6E1DD",
             borderRadius:14,padding:"18px 22px",marginBottom:22,textAlign:"center"
           }}>
             <h2 style={{fontSize:23,color:"#652C46",margin:"0 0 8px"}}>
@@ -835,7 +835,7 @@ export default function MyOrders() {
 
         .my-orders {
           min-height: 85vh;
-          background: #FCF5EB;
+          background: #F4F2F0;
           color: #602840;
           padding: 28px 20px 60px;
           font-family: Arial, sans-serif;
@@ -948,7 +948,7 @@ export default function MyOrders() {
 
         .my-orders .empty-card {
           background: white;
-          border: 1px solid #E8DAC6;
+          border: 1px solid #E6E1DD;
           border-radius: 18px;
           padding: 40px 24px;
           text-align: center;
@@ -971,7 +971,7 @@ export default function MyOrders() {
 
         .my-orders .order-card {
           background: white;
-          border: 1px solid #E8DAC6;
+          border: 1px solid #E6E1DD;
           border-radius: 16px;
           padding: 22px;
           overflow: hidden;
@@ -984,7 +984,7 @@ export default function MyOrders() {
           flex-wrap: wrap;
           gap: 12px;
           padding-bottom: 18px;
-          border-bottom: 1px solid #E8DAC6;
+          border-bottom: 1px solid #E6E1DD;
           overflow-wrap: anywhere;
         }
 
@@ -1021,7 +1021,7 @@ export default function MyOrders() {
         }
 
         .my-orders .status-neutral {
-          background: #EEE5D8;
+          background: #F4F1EE;
         }
 
         .my-orders .product-row {
@@ -1078,7 +1078,7 @@ export default function MyOrders() {
 
         .my-orders .shipping-box {
           margin-top: 20px;
-          background: #FCF5EB;
+          background: #F4F2F0;
           border-radius: 10px;
           padding: 16px;
           overflow-wrap: anywhere;
@@ -1086,7 +1086,7 @@ export default function MyOrders() {
 
         .my-orders .shipment-card {
           background: white;
-          border: 1px solid #E8DAC6;
+          border: 1px solid #E6E1DD;
           border-radius: 10px;
           padding: 14px;
           margin-top: 12px;

@@ -1,6 +1,6 @@
 export default function TermsOfUse() {
   return (
-    <main style={{ minHeight: '100vh', backgroundColor: '#FFF7ED', color: '#492D35', fontFamily: 'Arial, sans-serif', fontSize: '1.125rem', lineHeight: 1.7, padding: '40px 20px', overflowWrap: 'anywhere' }}>
+    <main style={{ minHeight: '100vh', backgroundColor: '#FFFFFF', color: '#492D35', fontFamily: 'Arial, sans-serif', fontSize: '1.125rem', lineHeight: 1.7, padding: '40px 20px', overflowWrap: 'anywhere' }}>
       <article style={{ maxWidth: '800px', margin: '0 auto' }}>
         <a href="/" style={{ color: '#652C46', textDecoration: 'underline', display: 'inline-block', padding: '12px 0' }}>BACK TO SHOP</a>
         <h1 style={{ fontFamily: 'Georgia, serif', color: '#652C46', fontWeight: 'normal', fontSize: 'clamp(2rem, 5vw, 3rem)', textAlign: 'center' }}>Terms of Use</h1>
@@ -18,7 +18,7 @@ export default function TermsOfUse() {
         <p>Change-of-mind returns or exchanges are not accepted for made-to-order merchandise. Cancellation cannot be guaranteed once production begins. If an item arrives damaged, defective or incorrect, please contact us. Our <a href="/refund-policy" style={{ color: '#652C46', textDecoration: 'underline' }}>Returns &amp; Refunds Policy</a> explains the review and resolution process.</p>
 
         <h2 style={heading}>Personal Use of Printables</h2>
-        <div style={{ backgroundColor: '#F5EDE3', borderRadius: '16px', padding: '20px' }}>
+        <div style={{ backgroundColor: '#F4F1EE', borderRadius: '16px', padding: '20px' }}>
           <p style={{ marginTop: 0 }}>Your purchase or authorized free download grants you permission to download and print your digital printables as often as you like for personal use.</p>
           <p>Please do not share, redistribute, resell or upload the digital files elsewhere. You may not sell printed copies or use our designs in products offered for sale without express authorization.</p>
           <p style={{ marginBottom: 0 }}>Commercial use is not included unless expressly authorized. Purchasing or downloading a file does not transfer ownership of any intellectual property rights.</p>

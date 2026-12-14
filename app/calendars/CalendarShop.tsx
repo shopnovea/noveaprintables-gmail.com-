@@ -286,13 +286,13 @@ export default function Calendars() {
 
         body {
           margin: 0;
-          background: #FFF7ED;
+          background: #FFFFFF;
           color: #492D35;
           font-family: Arial, sans-serif;
         }
 
         .calendar-page {
-          background: #FFF7ED;
+          background: #FFFFFF;
           color: #492D35;
           min-height: 100vh;
           line-height: 1.6;
@@ -315,7 +315,7 @@ export default function Calendars() {
         .calendar-header {
           text-align: center;
           padding: 28px 16px 20px;
-          border-bottom: 1px solid #DCC9B3;
+          border-bottom: 1px solid #E6E1DD;
         }
 
         .calendar-page .calendar-logo {
@@ -376,7 +376,7 @@ export default function Calendars() {
 
         .calendar-header nav a[aria-current="page"] {
           background: #652C46;
-          color: #FFF7ED;
+          color: #FFFFFF;
         }
 
         .back-to-shop-row { max-width: 1100px; margin: 12px auto 0; padding: 0 12px; text-align: left; }
@@ -412,11 +412,11 @@ export default function Calendars() {
         .price-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
         .price-grid > div { border-radius: 14px; padding: 16px 6px; display: flex; flex-direction: column; align-items: center; }
         .tier-price { font-family: Georgia, serif; color: #652C46; font-size: clamp(1.4rem, 4vw, 2.3rem); }
-        .calendar-selection { background: #F5EDE3; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+        .calendar-selection { background: #F4F1EE; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
         .calendar-selection p { margin: 6px 0; font-size: .85rem; }
         .calendar-page button.calendar-button { border: 0; font-family: inherit; }
         .calendar-page button.calendar-button:disabled { opacity: .55; cursor: not-allowed; }
-        .calendar-page .select-calendar[aria-pressed="true"] { background: #492D35; outline: 2px solid #FFF7ED; }
+        .calendar-page .select-calendar[aria-pressed="true"] { background: #492D35; outline: 2px solid #FFFFFF; }
         .free-spacer { min-height: 56px; }
         .calendar-grid {
           display: grid;
@@ -443,7 +443,7 @@ export default function Calendars() {
           width: 100%;
           height: 280px;
           object-fit: contain;
-          background: #FFF7ED;
+          background: #FFFFFF;
           border-radius: 8px;
           padding: 10px;
         }
@@ -480,7 +480,7 @@ export default function Calendars() {
           align-items: center;
           justify-content: center;
           background: #652C46;
-          color: #FFF7ED;
+          color: #FFFFFF;
           border-radius: 25px;
           padding: 10px 16px;
           margin: 6px auto;
@@ -513,7 +513,7 @@ export default function Calendars() {
         }
 
         .month-grid a {
-          background: #FFF7ED;
+          background: #FFFFFF;
           border-radius: 6px;
           padding: 6px;
           font-size: .85rem;
@@ -540,7 +540,7 @@ export default function Calendars() {
         .calendar-footer {
           text-align: center;
           padding: 30px 20px;
-          border-top: 1px solid #DCC9B3;
+          border-top: 1px solid #E6E1DD;
         }
 
         .calendar-footer .calendar-logo {

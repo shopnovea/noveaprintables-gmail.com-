@@ -212,14 +212,14 @@ function SuccessContent() {
       <footer>Made with love, color &amp; a little creativity. ♡</footer>
       <style jsx>{`
         * { box-sizing: border-box; }
-        .success-page { min-height: 100vh; background-color: #FFF7ED; text-align: center; padding: 60px 20px; font-family: Arial, sans-serif; color: #492D35; font-size: 1.125rem; line-height: 1.7; overflow-wrap: anywhere; }
+        .success-page { min-height: 100vh; background-color: #FFFFFF; text-align: center; padding: 60px 20px; font-family: Arial, sans-serif; color: #492D35; font-size: 1.125rem; line-height: 1.7; overflow-wrap: anywhere; }
         h1 { color: #652C46; font-family: Georgia, serif; font-size: clamp(2.25rem, 5vw, 3rem); font-weight: normal; line-height: 1.3; margin: 0 0 20px; }
         h2 { font-family: Georgia, serif; color: #652C46; font-size: clamp(1.625rem, 4vw, 2rem); font-weight: normal; line-height: 1.4; margin: 30px 0 15px; }
         p { font-size: 1.125rem; line-height: 1.7; max-width: 650px; margin: 15px auto; }
         .verified { color: #29452C; background: #A9BE83; border-radius: 12px; padding: 12px 20px; font-weight: 600; margin-top: 25px; }
         .instruction-box { background: #A0BBD3; border-radius: 16px; padding: 12px 20px; max-width: 650px; margin: 24px auto; color: #492D35; }
         .downloads { display: flex; flex-direction: column; align-items: center; gap: 16px; margin-top: 30px; }
-        .download-button { display: flex; justify-content: center; align-items: center; width: 100%; max-width: 460px; min-height: 54px; padding: 16px 22px; background-color: #652C46; color: #FFF7ED; border-radius: 25px; text-decoration: none; font-size: 1.125rem; font-weight: 600; line-height: 1.5; transition: background-color 0.2s; }
+        .download-button { display: flex; justify-content: center; align-items: center; width: 100%; max-width: 460px; min-height: 54px; padding: 16px 22px; background-color: #652C46; color: #FFFFFF; border-radius: 25px; text-decoration: none; font-size: 1.125rem; font-weight: 600; line-height: 1.5; transition: background-color 0.2s; }
         .download-button:hover { background-color: #492D35; }
         a:focus-visible, button:focus-visible { outline: 3px solid #492D35; outline-offset: 5px; }
         .zip-section { margin: 30px auto; }
@@ -232,7 +232,7 @@ function SuccessContent() {
         .back-button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 12px 24px; border: 2px solid #652C46; border-radius: 25px; color: #652C46; background-color: #EADBC8; font-size: 1.125rem; font-weight: 600; text-decoration: none; }
         .back-button:hover { background-color: #D9C7A4; }
         .error { color: #b42318; margin: 25px auto; max-width: 600px; }
-        .retry-button { min-height: 48px; padding: 12px 24px; background-color: #652C46; color: #FFF7ED; border: none; border-radius: 25px; font-family: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; }
+        .retry-button { min-height: 48px; padding: 12px 24px; background-color: #652C46; color: #FFFFFF; border: none; border-radius: 25px; font-family: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; }
         footer { margin-top: 50px; padding: 20px 10px; color: #492D35; font-size: 1rem; line-height: 1.7; font-family: Georgia, serif; }
         @media (max-width: 600px) { .success-page { padding: 40px 16px; } .download-button { padding: 16px; } }
         @media (prefers-reduced-motion: reduce) { .download-button { transition: none; } }

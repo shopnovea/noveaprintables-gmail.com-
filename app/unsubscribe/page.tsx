@@ -26,7 +26,7 @@ export default async function UnsubscribePage({ searchParams }: Params) {
     <main style={{
       minHeight: "100vh",
       padding: "60px 20px",
-      background: "#FCF5EB",
+      background: "#F4F2F0",
       color: "#493B43",
       fontFamily: "Arial, sans-serif"
     }}>

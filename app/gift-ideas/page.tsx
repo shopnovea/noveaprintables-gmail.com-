@@ -86,7 +86,7 @@ const buttons = {
 
 export default function GiftIdeasPage() {
   return (
-    <main style={{background:"#FCF5EB",minHeight:"100vh",color:"#49333B",fontFamily:"Arial,sans-serif"}}>
+    <main style={{background:"#F4F2F0",minHeight:"100vh",color:"#49333B",fontFamily:"Arial,sans-serif"}}>
       <script type="application/ld+json"
         dangerouslySetInnerHTML={{__html:JSON.stringify(giftsStructuredData).replace(/</g,"\\u003c")}} />
       <div style={{maxWidth:1100,margin:"auto",padding:"24px 20px 70px"}}>
@@ -95,7 +95,7 @@ export default function GiftIdeasPage() {
           <Link href="/creative-studio" style={{color:"#652C46"}}>Creative Studio</Link>
           <Link href="/creative-studio/products" style={{color:"#652C46"}}>All Personalized Gifts</Link>
         </nav>
-        <header style={{background:"#F5EDE3",borderRadius:24,padding:"50px 24px",textAlign:"center"}}>
+        <header style={{background:"#F4F1EE",borderRadius:24,padding:"50px 24px",textAlign:"center"}}>
           <p style={{fontSize:13,letterSpacing:2,fontWeight:800,color:"#80546B",margin:"0 0 10px"}}>NOVÉA ODELIS · CREATE SOMETHING PERSONAL</p>
           <h1 style={{fontFamily:"Georgia,serif",fontSize:"clamp(34px,5vw,60px)",fontWeight:400,margin:"0 auto 18px",maxWidth:850,color:"#652C46",lineHeight:1.15}}>A little artwork. A gift they'll remember.</h1>
           <p style={{fontSize:19,maxWidth:700,margin:"0 auto 26px",lineHeight:1.6}}>Start with a picture, color a free design online, or upload your own artwork. Put your creation on a personalized keepsake. No need to buy anything to start creating.</p>
@@ -135,7 +135,7 @@ export default function GiftIdeasPage() {
               ["3. Make it yours","Move and resize your artwork, preview it, and confirm your design."],
               ["4. Order if available","Check the product price and shipping before completing secure checkout."],
             ].map(([title,text])=>(
-              <li key={title} style={{background:"#FCF5EB",borderRadius:12,padding:"17px"}}>
+              <li key={title} style={{background:"#F4F2F0",borderRadius:12,padding:"17px"}}>
                 <strong style={{display:"block",color:"#652C46",marginBottom:9}}>{title}</strong>
                 <span style={{lineHeight:1.6}}>{text}</span>
               </li>

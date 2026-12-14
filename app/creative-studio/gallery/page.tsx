@@ -252,7 +252,7 @@ export default function GalleryPage() {
           max-width:100%;object-fit:contain;background:#fff;
         }
 
-        .design-category { display: inline-block; padding: 5px 10px; margin-top: 12px; background: #F5EDE3; border-radius: 99px; font-size: 12px; color: #652C46; font-weight: 700; }
+        .design-category { display: inline-block; padding: 5px 10px; margin-top: 12px; background: #F4F1EE; border-radius: 99px; font-size: 12px; color: #652C46; font-weight: 700; }
 
         .design-card h2 {
           font-family: Georgia, serif;

@@ -178,11 +178,11 @@ export default function PricingPage() {
 
         body {
           margin: 0;
-          background: #FFF7ED;
+          background: #FFFFFF;
         }
 
         .pricing-page {
-          background: #FFF7ED;
+          background: #FFFFFF;
           color: #492D35;
           font-family: Arial, sans-serif;
           min-height: 100vh;
@@ -206,7 +206,7 @@ export default function PricingPage() {
         .pricing-header {
           text-align: center;
           padding: 30px 16px 20px;
-          border-bottom: 1px solid #DCC9B3;
+          border-bottom: 1px solid #E6E1DD;
         }
 
         .pricing-page .pricing-logo {
@@ -270,7 +270,7 @@ export default function PricingPage() {
 
         .pricing-header nav a[aria-current="page"] {
           background: #652C46;
-          color: #FFF7ED;
+          color: #FFFFFF;
         }
 
         .back-to-shop-row { max-width: 1100px; margin: 12px auto 0; padding: 0 12px; text-align: left; }
@@ -392,7 +392,7 @@ export default function PricingPage() {
         }
 
         .calendar-price-card {
-          background: #FFF7ED;
+          background: #FFFFFF;
           transition: transform .2s, box-shadow .2s;
         }
 
@@ -416,7 +416,7 @@ export default function PricingPage() {
           min-height: 44px;
           padding: 9px 18px;
           background: #652C46;
-          color: #FFF7ED;
+          color: #FFFFFF;
           border-radius: 25px;
           font-size: .9rem;
           font-weight: 600;
