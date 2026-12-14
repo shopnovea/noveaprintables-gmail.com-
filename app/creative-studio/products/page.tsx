@@ -2734,7 +2734,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      {garment&&chosen&&photo===null?<PrintifyShirtPreview key={chosen.variantId} name={product.title} option={chosen.option} variantId={chosen.variantId} fallbackPhoto={shownPhoto??null} exactColorPhoto={!!exactPhoto}/>:shownPhoto&&<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)} style={{width:"100%",height:"100%",objectFit:"contain"}}/>}
    </button>
    {chosen&&optionPhoto&&photo===null&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Color preview of your selected option.</p>}
-   {chosen&&!exactPhoto&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>{photosPending?"Making a photo of each option — it appears here in a minute or two.":"Gallery photos show other available product examples."}</p>}
+   {chosen&&userPicked&&!exactPhoto&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Photo shows one available color or style. You'll get the option you choose.</p>}
    {optionThumbs.length>1
      ?<div className="novea-photo-thumbnails" role="group" aria-label="Choose an option by photo">{optionThumbs.map(v=><button key={v.variantId} type="button"
        title={v.option} aria-label={v.option} aria-pressed={userPicked&&selectedPhotoUrl===optionPhotos[String(v.variantId)]}
