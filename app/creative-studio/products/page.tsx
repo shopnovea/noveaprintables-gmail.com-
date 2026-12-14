@@ -2679,6 +2679,9 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  // Printify photo of each exact option (sample design), when available.
  const [optionPhotos,setOptionPhotos]=useState<Record<string,string>>({});
  const [photosPending,setPhotosPending]=useState(false);
+ // Real product photo first; an option's (sometimes illustrated) preview
+ // only takes over once the shopper actually picks an option.
+ const [userPicked,setUserPicked]=useState(false);
  useEffect(()=>{
    if(!optionsRequested||!product.blueprintId)return;
    const c=new AbortController();setLoading(true);
@@ -2717,7 +2720,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const chosen=options.find(v=>v.variantId===selected);
  const cents=chosen?.priceCents??quote?.cents;
  const matched=chosen?photoForSelectedProduct(product.title,chosen.option,gallery):null;
- const optionPhoto=chosen?optionPhotos[String(chosen.variantId)]:undefined;
+ const optionPhoto=chosen&&userPicked?optionPhotos[String(chosen.variantId)]:undefined;
  const exactPhoto=optionPhoto||chosen?.variantPhoto||(matched?.kind==="exact"?matched.url:null);
  const shownPhoto=photo===null?(exactPhoto||gallery[0]):gallery[photo];
  // When options have their own photos, each thumbnail IS an option: tapping
@@ -2730,18 +2733,18 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    <button className="novea-specialty-image" style={{position:"relative",height:190,width:"100%",borderRadius:10,overflow:"hidden",padding:0,border:0,background:"#f5f2ee"}} type="button" onClick={()=>onView()}>
      {garment&&chosen&&photo===null?<PrintifyShirtPreview key={chosen.variantId} name={product.title} option={chosen.option} variantId={chosen.variantId} fallbackPhoto={shownPhoto??null} exactColorPhoto={!!exactPhoto}/>:shownPhoto&&<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)} style={{width:"100%",height:"100%",objectFit:"contain"}}/>}
    </button>
-   {chosen&&optionPhoto&&photo===null&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Photo of your selected option.</p>}
+   {chosen&&optionPhoto&&photo===null&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Color preview of your selected option.</p>}
    {chosen&&!exactPhoto&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>{photosPending?"Making a photo of each option — it appears here in a minute or two.":"Gallery photos show other available product examples."}</p>}
    {optionThumbs.length>1
      ?<div className="novea-photo-thumbnails" role="group" aria-label="Choose an option by photo">{optionThumbs.map(v=><button key={v.variantId} type="button"
-       title={v.option} aria-label={v.option} aria-pressed={selectedPhotoUrl===optionPhotos[String(v.variantId)]}
-       onClick={()=>{setSelected(v.variantId);setPhoto(null);}}><img src={optionPhotos[String(v.variantId)]} alt="" loading="lazy"/></button>)}</div>
+       title={v.option} aria-label={v.option} aria-pressed={userPicked&&selectedPhotoUrl===optionPhotos[String(v.variantId)]}
+       onClick={()=>{setSelected(v.variantId);setPhoto(null);setUserPicked(true);}}><img src={optionPhotos[String(v.variantId)]} alt="" loading="lazy"/></button>)}</div>
      :gallery.length>1&&<div className="novea-photo-thumbnails">{gallery.map((url,k)=><button key={url} type="button" onClick={()=>setPhoto(k)} aria-pressed={photo===k}><img src={url} alt="" loading="lazy"/></button>)}</div>}
    <h3 className="novea-card-title">{customerProductName(product.title)}</h3>
    
    
    {loading&&options.length===0&&<p role="status" style={{fontSize:12}}>Loading options…</p>}
-   {options.length>0&&<label style={{fontWeight:600}}>{garment?"Size / Color":"Size / Style"}<select aria-label={garment?"Choose size and color":"Choose product option"} value={selected??""} onChange={e=>{setSelected(Number(e.target.value));setPhoto(null);}} style={{marginTop:10,padding:8,width:"100%"}}>{options.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}</select></label>}
+   {options.length>0&&<label style={{fontWeight:600}}>{garment?"Size / Color":"Size / Style"}<select aria-label={garment?"Choose size and color":"Choose product option"} value={selected??""} onChange={e=>{setSelected(Number(e.target.value));setPhoto(null);setUserPicked(true);}} style={{marginTop:10,padding:8,width:"100%"}}>{options.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}</select></label>}
    <div className="novea-card-purchase"><p className="novea-specialty-price">{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
    {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><p style={{fontSize:12,color:"#247A43",margin:"4px 0 8px"}}>FREE U.S. SHIPPING</p></>}
    {chosen?<Link className="novea-purchase-link" href={"/creative-studio/products/editor?variant="+chosen.variantId+"&blueprintId="+product.blueprintId}>Customize for Free</Link>:<button type="button" className="novea-purchase-link" onClick={()=>{setOptionsRequested(true);onView();}}>Customize for Free</button>}
