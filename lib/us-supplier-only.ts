@@ -1,10 +1,11 @@
 import "server-only";
 import {getPrintifyConfig} from "./printify";
 
-/** NOVÉA policy: merchandise suppliers must have a verified U.S. provider
- * location at the moment of listing availability, checkout and fulfillment.
+/** NOVÉA policy (updated Dec 2026): any-country Printify suppliers are
+ * allowed; the supplier must exist and be verifiable at listing, checkout
+ * and fulfillment. U.S. delivery rates are checked per product elsewhere.
  * A provider's U.S. address does not independently certify U.S. manufacturing.
- * Fail closed if a location is missing, foreign, or Printify is unavailable.
+ * Fail closed if the supplier cannot be verified or Printify is unavailable.
  */
 export async function requireUSPrintifyProvider(providerId:number):Promise<void>{
   if(!Number.isSafeInteger(providerId)||providerId<=0)
@@ -18,6 +19,8 @@ export async function requireUSPrintifyProvider(providerId:number):Promise<void>
   );
   if(!response.ok)throw new Error("Printify supplier location is unavailable.");
   const provider=await response.json() as {id?:number;location?:{country?:string}};
-  if(provider.id!==providerId||provider.location?.country!=="US")
-    throw new Error("NOVÉA accepts U.S.-address suppliers only.");
+  // Owner policy changed (Dec 2026): suppliers from any country are allowed.
+  // Each product must still pass its own U.S. delivery-rate and $5 checks.
+  if(provider.id!==providerId)
+    throw new Error("Printify supplier could not be verified.");
 }

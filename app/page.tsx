@@ -67,7 +67,7 @@ export default function Home(){
       <div className="nh-wrap nh-hero-inner">
         <div className="nh-hero-text">
           <span className="nh-pill">HOLIDAY GIFTS</span>
-          <h1>Make it theirs. Personalized gifts, made in the USA.</h1>
+          <h1>Make it theirs. Personalized gifts, made your way.</h1>
           <p>Add a photo, a name or your own drawing to mugs, shirts, ornaments and more. Customizing is always free.</p>
           <div className="nh-buttons">
             <a className="nh-btn" href={SHOP}>Shop gifts</a>
@@ -148,7 +148,7 @@ export default function Home(){
       <div className="nh-wrap nh-trust-inner">
         <div><b>Free U.S. shipping</b><span>Included in every price</span></div>
         <div><b>Free customization</b><span>No design fees, ever</span></div>
-        <div><b>Made in the USA</b><span>By U.S. print partners</span></div>
+        <div><b>Made to order</b><span>Printed just for you</span></div>
       </div>
     </section>
 
@@ -193,15 +193,15 @@ export default function Home(){
       .nh-slide-controls button{border:0;background:transparent;cursor:pointer;font-size:26px;color:#652C46;min-width:44px;min-height:44px}
       .nh-slide-controls .nh-dot{min-width:0;min-height:0;width:10px;height:10px;border-radius:50%;background:#CDBFC5;padding:0}
       .nh-slide-controls .nh-dot-on{background:#652C46}
-      .nh-circles{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:16px;text-align:center;font-weight:700;font-size:14px}
+      .nh-circles{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:12px;text-align:center;font-weight:700;font-size:14px}
       .nh-circle{display:flex;flex-direction:column;align-items:center;gap:8px}
-      .nh-circle-img{width:96px;height:96px;border-radius:50%;background:#EDE9E5;overflow:hidden;display:flex;align-items:center;justify-content:center}
+      .nh-circle-img{width:88px;height:88px;border-radius:50%;background:#EDE9E5;overflow:hidden;display:flex;align-items:center;justify-content:center}
       .nh-circle-img img{width:100%;height:100%;object-fit:cover}
       .nh-circle-text{color:#2F6B3E;font-size:20px}
       .nh-circle-plum{background:#652C46;color:#FFFFFF;font-size:34px}
       .nh-row-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
       .nh-row-head a{color:#652C46!important;font-weight:700;text-decoration:underline!important}
-      .nh-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(170px,210px);gap:16px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x mandatory}
+      .nh-row{scrollbar-width:thin;scrollbar-color:#CDBFC5 transparent;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(170px,210px);gap:16px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x mandatory}
       .nh-card{display:flex;flex-direction:column;gap:6px;scroll-snap-align:start}
       .nh-card-img{aspect-ratio:1/1;background:#F4F2F0;border-radius:14px;overflow:hidden;display:block}
       .nh-card-img img{width:100%;height:100%;object-fit:cover;display:block}
