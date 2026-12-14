@@ -10,15 +10,20 @@ const SHOP="/creative-studio/products";
 const productHref=(title:string)=>SHOP+"?q="+encodeURIComponent(title);
 const money=(c:number)=>"$"+(c/100).toFixed(2);
 
-const CATEGORY_CIRCLES:Array<{label:string;href:string;from:string[]}>=[
-  {label:"Clothing",href:SHOP+"?category=Clothing",from:["Clothing"]},
-  {label:"Mugs & Drinkware",href:SHOP+"?category=Home",from:["Drinkware"]},
-  {label:"Home & Decor",href:SHOP+"?category=Home",from:["Home Decor","Kitchen & Dining"]},
-  {label:"Kids & Baby",href:SHOP+"?category=Kids",from:["Baby & Kids"]},
-  {label:"Phone & Tech",href:SHOP+"?category=Tech",from:["Phone Cases & Accessories"]},
-  {label:"Bags & Totes",href:SHOP+"?category=Bags",from:["Tote Bags"]},
-  {label:"Wall Art",href:SHOP+"?category=Art",from:["Wall Art & Posters"]},
-  {label:"Pets",href:SHOP+"?category=Pets",from:["Pet Accessories"]},
+// Same 12 categories as the shop page, in the same order as its buttons.
+const CATEGORY_CIRCLES:Array<{label:string;category:string;pick:(i:Item)=>boolean}>=[
+  {label:"Clothing",category:"Clothing",pick:i=>i.category==="Clothing"},
+  {label:"Home & Decor",category:"Home",pick:i=>["Home Decor","Kitchen & Dining","Drinkware"].includes(i.category)},
+  {label:"Kids & Baby",category:"Kids",pick:i=>i.category==="Baby & Kids"},
+  {label:"Ornaments",category:"Ornaments",pick:i=>/ornament/i.test(i.title)},
+  {label:"Accessories",category:"Accessories",pick:i=>i.category==="Accessories"},
+  {label:"Bags & Totes",category:"Bags",pick:i=>i.category==="Tote Bags"},
+  {label:"Phone & Tech",category:"Tech",pick:i=>i.category==="Phone Cases & Accessories"},
+  {label:"Wall Art",category:"Art",pick:i=>i.category==="Wall Art & Posters"},
+  {label:"Pets",category:"Pets",pick:i=>i.category==="Pet Accessories"},
+  {label:"Candles",category:"Candles",pick:i=>/candle/i.test(i.title)},
+  {label:"Journals & Paper",category:"Stationery",pick:i=>i.category==="Journals & Notebooks"},
+  {label:"Games & Puzzles",category:"Games",pick:i=>/puzzle|game|mahjong|cards/i.test(i.title)},
 ];
 const ROWS:Array<{title:string;pick:(i:Item)=>boolean}>=[
   {title:"Gifts under $25",pick:i=>(i.priceFromCents??99999)<=2500},
@@ -61,8 +66,8 @@ export default function Home(){
   const current=slides.length?slides[slide%slides.length]:null;
 
   const circles=CATEGORY_CIRCLES.map(c=>{
-    const pick=items.find(i=>c.from.includes(i.category));
-    return {...c,image:pick?photo(pick):undefined};
+    const pick=items.find(c.pick);
+    return {label:c.label,href:SHOP+"?category="+c.category,image:pick?photo(pick):undefined};
   });
   // Products that already have option photos come first in each row.
   const rows=ROWS.map(r=>({title:r.title,list:items.filter(r.pick).slice(0,10)})).filter(r=>r.list.length);
@@ -199,7 +204,8 @@ export default function Home(){
       .nh-slide-controls button{border:0;background:transparent;cursor:pointer;font-size:26px;color:#652C46;min-width:44px;min-height:44px}
       .nh-slide-controls .nh-dot{min-width:0;min-height:0;width:10px;height:10px;border-radius:50%;background:#CDBFC5;padding:0}
       .nh-slide-controls .nh-dot-on{background:#652C46}
-      .nh-circles{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:12px;text-align:center;font-weight:700;font-size:14px}
+      @media(min-width:900px){.nh .nh-circles{grid-template-columns:repeat(7,minmax(0,1fr))}}
+      .nh-circles{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:16px 12px;text-align:center;font-weight:700;font-size:14px}
       .nh-circle{display:flex;flex-direction:column;align-items:center;gap:8px}
       .nh-circle-img{width:88px;height:88px;border-radius:50%;background:#EDE9E5;overflow:hidden;display:flex;align-items:center;justify-content:center}
       .nh-circle-img img{width:100%;height:100%;object-fit:cover}
