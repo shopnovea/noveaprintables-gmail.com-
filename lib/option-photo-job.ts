@@ -1,6 +1,7 @@
 import "server-only";
 import {NextResponse} from "next/server";
 import {createHash} from "node:crypto";
+import sharp from "sharp";
 import {getPrintifyConfig} from "./printify";
 import {requireUSPrintifyProvider} from "./us-supplier-only";
 import {optionPhotoTargets} from "./novea-expansion-sale";
@@ -74,7 +75,7 @@ export async function removeTemp(shopId:string,id:string){
   catch(e){return /HTTP 404/.test(e instanceof Error?e.message:"");}
 }
 function signature(providerId:number,ids:number[]){
-  return "v3-blank:"+providerId+":"+createHash("sha1").update([...ids].sort((a,b)=>a-b).join(",")).digest("hex").slice(0,16);
+  return "v4-real:"+providerId+":"+createHash("sha1").update([...ids].sort((a,b)=>a-b).join(",")).digest("hex").slice(0,16);
 }
 
 async function photograph(target:{blueprintId:number;providerId:number;title:string;variantIds:number[]},
@@ -131,44 +132,67 @@ async function capture(created:ShopProduct&{id:string},ids:number[],bp:number,pi
     if((product.images??[]).length)break;
   }
   if(product.visible===true)throw Error("Temporary photo product became visible; stopped.");
-  const chosen=new Map<number,string>();
+  // Printify renders some products only as flat illustrations. The owner
+  // wants real photos only: test each candidate picture and skip drawings,
+  // trying the product's other camera views first.
+  const label=(im:{src?:string})=>{
+    try{return (new URL(im.src as string).searchParams.get("camera_label")??"").toLowerCase();}
+    catch{return "";}
+  };
+  const tested=new Map<string,{url:string}|null>();
+  async function realPhoto(src:string):Promise<{url:string}|null>{
+    if(tested.has(src))return tested.get(src)!;
+    let result:{url:string}|null=null;
+    try{
+      const r=await fetch(src,{signal:AbortSignal.timeout(30000),cache:"no-store"});
+      const type=(r.headers.get("content-type")??"").split(";")[0].trim();
+      if(r.ok&&/^image\/(jpeg|png|webp)$/.test(type)){
+        const body=await r.arrayBuffer();
+        if(body.byteLength>=2048&&body.byteLength<=6000000&&!(await isIllustration(body))){
+          const ext=type==="image/png"?"png":type==="image/webp"?"webp":"jpg";
+          const name=createHash("sha1").update(src).digest("hex").slice(0,20);
+          result={url:await storePhoto(admin,"photos/"+bp+"/"+name+"."+ext,body,type)};
+        }
+      }
+    }catch{/* treated as no photo */}
+    tested.set(src,result);
+    return result;
+  }
+  const photos:Record<string,string>={};
+  let count=0,drawingsOnly=0;
   for(const id of ids){
     const imgs=(product.images??[]).filter(im=>typeof im.src==="string"&&
       /^https:\/\/[a-z0-9.-]*printify\.com\//.test(im.src)&&im.variant_ids?.includes(id));
-    // Prefer real-looking lifestyle/model shots over flat technical drawings.
-    const label=(im:{src?:string})=>{
-      try{return (new URL(im.src as string).searchParams.get("camera_label")??"").toLowerCase();}
-      catch{return "";}
-    };
-    const lifestyle=imgs.find(im=>/person|model|lifestyle|context|folded|hanging|on-?model|room|scene/.test(label(im)));
-    const best=lifestyle??imgs.find(im=>im.is_default)??imgs.find(im=>im.position==="front")??imgs[0];
-    if(best?.src)chosen.set(id,best.src);
+    const ordered=[
+      ...imgs.filter(im=>/person|model|lifestyle|context|folded|hanging|on-?model|room|scene/.test(label(im))),
+      ...imgs.filter(im=>im.is_default),...imgs.filter(im=>im.position==="front"),...imgs
+    ].filter((im,k,a)=>a.findIndex(x=>x.src===im.src)===k).slice(0,4);
+    let found:{url:string}|null=null;
+    for(const im of ordered){found=await realPhoto(im.src as string);if(found)break;}
+    if(found){photos[String(id)]=found.url;count++;}else if(ordered.length)drawingsOnly++;
   }
-  const stored=new Map<string,string>();
-  const sources=[...new Set(chosen.values())];
-  for(let i=0;i<sources.length;i+=4){
-    await Promise.all(sources.slice(i,i+4).map(async src=>{
-      try{
-        const r=await fetch(src,{signal:AbortSignal.timeout(30000),cache:"no-store"});
-        const type=(r.headers.get("content-type")??"").split(";")[0].trim();
-        if(!r.ok||!/^image\/(jpeg|png|webp)$/.test(type))return;
-        const body=await r.arrayBuffer();
-        if(body.byteLength<2048||body.byteLength>6000000)return;
-        const ext=type==="image/png"?"png":type==="image/webp"?"webp":"jpg";
-        const name=createHash("sha1").update(src).digest("hex").slice(0,20);
-        stored.set(src,await storePhoto(admin,"photos/"+bp+"/"+name+"."+ext,body,type));
-      }catch{/* That option keeps its current photo. */}
-    }));
-  }
-  const previous=await readPhotoManifest(bp);
-  // Never mix in photos made with the old flower sample art.
-  const photos:Record<string,string>={...(previous?.providerId===pid&&previous.art==="blank"?previous.photos:{})};
-  let count=0;
-  for(const [id,src] of chosen){const url=stored.get(src);if(url){photos[String(id)]=url;count++;}}
-  if(!count)throw Error("Printify had no option photos ready yet; will retry.");
+  // Products Printify only illustrates get an empty set: shoppers then see
+  // the regular real product photo, never a drawing.
   await writePhotoManifest(admin,{blueprintId:bp,providerId:pid,
-    updatedAt:new Date().toISOString(),photos,art:"blank"});
-  return {photos:count};
+    updatedAt:new Date().toISOString(),photos,art:"real-v1"});
+  return {photos:count,...(drawingsOnly?{note:drawingsOnly+" options only had drawings"}:{})};
+}
+
+/** True for flat illustrations: most neighbouring product pixels are
+ * exactly equal. Real photos (studio or lifestyle) score far lower. */
+async function isIllustration(body:ArrayBuffer):Promise<boolean>{
+  const {data}=await sharp(Buffer.from(body)).resize(128,128,{fit:"fill",kernel:"nearest"})
+    .removeAlpha().raw().toBuffer({resolveWithObject:true});
+  const bg=[data[0],data[1],data[2]];
+  const isBg=(i:number)=>Math.abs(data[i]-bg[0])+Math.abs(data[i+1]-bg[1])+Math.abs(data[i+2]-bg[2])<12||
+    (data[i]>246&&data[i+1]>246&&data[i+2]>246);
+  let flat=0,n=0;
+  for(let i=3;i<data.length;i+=3){
+    if(isBg(i)||isBg(i-3))continue;
+    n++;
+    if(data[i]===data[i-3]&&data[i+1]===data[i-2]&&data[i+2]===data[i-1])flat++;
+  }
+  return n>500&&flat/n>0.65;
 }
 
 export async function runOptionPhotos(opts:{limit:number;blueprintId?:number;useLock?:boolean}){
