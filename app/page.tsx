@@ -16,7 +16,7 @@ const CATEGORY_CIRCLES:Array<{label:string;category:string;pick:(i:Item)=>boolea
   {label:"Home & Decor",category:"Home",pick:i=>["Home Decor","Kitchen & Dining","Drinkware"].includes(i.category)},
   {label:"Kids & Baby",category:"Kids",pick:i=>i.category==="Baby & Kids"},
   {label:"Ornaments",category:"Ornaments",pick:i=>/ornament/i.test(i.title)},
-  {label:"Accessories",category:"Accessories",pick:i=>i.category==="Accessories"},
+  {label:"Accessories",category:"Accessories",pick:i=>i.category==="Accessories"&&!/ornament/i.test(i.title)},
   {label:"Bags & Totes",category:"Bags",pick:i=>i.category==="Tote Bags"},
   {label:"Phone & Tech",category:"Tech",pick:i=>i.category==="Phone Cases & Accessories"},
   {label:"Wall Art",category:"Art",pick:i=>i.category==="Wall Art & Posters"},
@@ -65,8 +65,12 @@ export default function Home(){
   },[paused,slides.length]);
   const current=slides.length?slides[slide%slides.length]:null;
 
+  // Each circle gets a different product photo (an ornament can also be
+  // listed under Accessories, so never reuse a photo already shown).
+  const usedPhotos=new Set<string>();
   const circles=CATEGORY_CIRCLES.map(c=>{
-    const pick=items.find(c.pick);
+    const pick=items.find(i=>c.pick(i)&&!usedPhotos.has(photo(i)));
+    if(pick)usedPhotos.add(photo(pick));
     return {label:c.label,href:SHOP+"?category="+c.category,image:pick?photo(pick):undefined};
   });
   // Products that already have option photos come first in each row.
