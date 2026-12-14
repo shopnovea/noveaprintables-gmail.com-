@@ -2678,6 +2678,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const [loading,setLoading]=useState(false);
  // Printify photo of each exact option (sample design), when available.
  const [optionPhotos,setOptionPhotos]=useState<Record<string,string>>({});
+ const [photosPending,setPhotosPending]=useState(false);
  useEffect(()=>{
    if(!optionsRequested||!product.blueprintId)return;
    const c=new AbortController();setLoading(true);
@@ -2688,18 +2689,30 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      fetch("/api/option-photos?blueprintId="+id,{signal:c.signal}).then(r=>r.ok?r.json():null).catch(()=>null)
    ]).then(([d,o,p])=>{
      if(c.signal.aborted)return;
-     if(p?.photos&&typeof p.photos==="object"){
-       const safe:Record<string,string>={};
-       for(const [k,v] of Object.entries(p.photos as Record<string,unknown>))
-         if(/^\d+$/.test(k)&&typeof v==="string"&&/^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\/novea-option-photos\//.test(v))safe[k]=v;
-       setOptionPhotos(safe);
-     }
+     if(p?.photos&&typeof p.photos==="object")setOptionPhotos(safeOptionPhotos(p.photos));
+     setPhotosPending(p?.pending===true);
      if(d?.blueprintId===id)setDetails(d);
      const rows=Array.isArray(o?.options)?o.options.filter((v:{variantId:number;option:string;priceCents:number})=>Number.isSafeInteger(v.variantId)&&typeof v.option==="string"&&Number.isSafeInteger(v.priceCents)&&v.priceCents>0):[];
      setOptions(rows);setSelected(previous=>rows.some(v=>v.variantId===previous)?previous:rows[0]?.variantId??null);
    }).finally(()=>{if(!c.signal.aborted)setLoading(false)});
    return()=>c.abort();
  },[optionsRequested,product.blueprintId]);
+ // While NOVÉA makes this product's option photos, check back briefly so
+ // the picture starts following the selection without a page reload.
+ useEffect(()=>{
+   if(!photosPending||!product.blueprintId)return;
+   const id=product.blueprintId;let tries=0,active=true;
+   const timer=window.setInterval(()=>{
+     tries++;
+     void fetch("/api/option-photos?blueprintId="+id).then(r=>r.ok?r.json():null).then(p=>{
+       if(!active||!p)return;
+       if(p.photos&&typeof p.photos==="object")setOptionPhotos(safeOptionPhotos(p.photos));
+       if(p.pending!==true)setPhotosPending(false);
+     }).catch(()=>{});
+     if(tries>=10){window.clearInterval(timer);setPhotosPending(false);}
+   },25000);
+   return()=>{active=false;window.clearInterval(timer);};
+ },[photosPending,product.blueprintId]);
  const gallery=[...new Set([...product.images,...(details?.images??[])])];
  const chosen=options.find(v=>v.variantId===selected);
  const cents=chosen?.priceCents??quote?.cents;
@@ -2712,7 +2725,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      {garment&&chosen&&photo===null?<PrintifyShirtPreview key={chosen.variantId} name={product.title} option={chosen.option} variantId={chosen.variantId} fallbackPhoto={shownPhoto??null} exactColorPhoto={!!exactPhoto}/>:shownPhoto&&<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)} style={{width:"100%",height:"100%",objectFit:"contain"}}/>}
    </button>
    {chosen&&optionPhoto&&photo===null&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Photo of your selected option, shown with a sample design.</p>}
-   {chosen&&!exactPhoto&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Gallery photos show other available product examples.</p>}
+   {chosen&&!exactPhoto&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>{photosPending?"Making a photo of each option — it appears here in a minute or two.":"Gallery photos show other available product examples."}</p>}
    {gallery.length>1&&<div className="novea-photo-thumbnails">{gallery.map((url,k)=><button key={url} type="button" onClick={()=>setPhoto(k)} aria-pressed={photo===k}><img src={url} alt="" loading="lazy"/></button>)}</div>}
    <h3 className="novea-card-title">{customerProductName(product.title)}</h3>
    
@@ -2723,6 +2736,15 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><p style={{fontSize:12,color:"#247A43",margin:"4px 0 8px"}}>FREE U.S. SHIPPING</p></>}
    {chosen?<Link className="novea-purchase-link" href={"/creative-studio/products/editor?variant="+chosen.variantId+"&blueprintId="+product.blueprintId}>Customize for Free</Link>:<button type="button" className="novea-purchase-link" onClick={()=>{setOptionsRequested(true);onView();}}>Customize for Free</button>}
  </div></SharedCatalogCard>;
+}
+/** Only NOVÉA's own public option-photo storage URLs are shown. */
+function safeOptionPhotos(raw:unknown):Record<string,string>{
+ const safe:Record<string,string>={};
+ if(!raw||typeof raw!=="object")return safe;
+ for(const [k,v] of Object.entries(raw as Record<string,unknown>))
+   if(/^\d+$/.test(k)&&typeof v==="string"&&
+     /^https:\/\/[a-z0-9.-]+\/storage\/v1\/object\/public\/novea-option-photos\//.test(v))safe[k]=v;
+ return safe;
 }
 /** Customer product listings must never depend on a Printify response
  * just to appear. Product components and checkout retain separate

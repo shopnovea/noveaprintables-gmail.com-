@@ -21,6 +21,8 @@ export type PhotoState={
   completed:Record<string,string>;
   failures:Record<string,number>;
   sampleImageId?:string;
+  /** On-demand jobs run one at a time; expires automatically. */
+  lockUntil?:number;
 };
 
 export function serviceStorage():SupabaseClient|null{
@@ -81,7 +83,8 @@ export async function readPhotoState():Promise<PhotoState>{
     pendingDelete:Array.isArray(s?.pendingDelete)?s!.pendingDelete.filter(x=>typeof x==="string"):[],
     completed:s?.completed&&typeof s.completed==="object"?s.completed:{},
     failures:s?.failures&&typeof s.failures==="object"?s.failures:{},
-    ...(typeof s?.sampleImageId==="string"?{sampleImageId:s.sampleImageId}:{})};
+    ...(typeof s?.sampleImageId==="string"?{sampleImageId:s.sampleImageId}:{}),
+    ...(Number.isSafeInteger(s?.lockUntil)?{lockUntil:s!.lockUntil}:{})};
 }
 export async function writePhotoState(admin:SupabaseClient,s:PhotoState){
   await putJson(admin,PRIVATE_BUCKET,STATE_FILE,s);

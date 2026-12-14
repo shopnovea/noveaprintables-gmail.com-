@@ -1,14 +1,28 @@
 import "server-only";
-import {NextResponse} from "next/server";
+import {after,NextResponse} from "next/server";
 import {readPhotoManifest} from "../../../lib/option-photos";
+import {optionPhotoTargets} from "../../../lib/novea-expansion-sale";
+import {runOptionPhotos} from "../../../lib/option-photo-job";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
+export const maxDuration=300;
 /** Public: photo URL for each priced option of one product (sample design).
- * Read-only; contains only public image URLs. */
+ * If photos are missing, make them right after responding (one product at a
+ * time site-wide, only for NOVÉA's own priced products; no orders). */
 export async function GET(request:Request){
   const id=Number(new URL(request.url).searchParams.get("blueprintId"));
   if(!Number.isSafeInteger(id)||id<=0)return NextResponse.json({photos:{}},{status:400});
   const manifest=await readPhotoManifest(id).catch(()=>null);
-  return NextResponse.json({photos:manifest?.photos??{}},{headers:{
-    "Cache-Control":"public, s-maxage=600, stale-while-revalidate=3600"}});
+  const photos=manifest?.photos??{};
+  let pending=false;
+  try{
+    const target=(await optionPhotoTargets()).find(t=>t.blueprintId===id);
+    pending=!!target&&target.variantIds.some(v=>!photos[String(v)]);
+    if(pending)after(async()=>{
+      await runOptionPhotos({limit:1,blueprintId:id,useLock:true}).catch(()=>null);
+    });
+  }catch{/* Photos stay as they are. */}
+  return NextResponse.json({photos,pending},{headers:{
+    "Cache-Control":pending?"public, s-maxage=20, stale-while-revalidate=20":
+      "public, s-maxage=600, stale-while-revalidate=3600"}});
 }

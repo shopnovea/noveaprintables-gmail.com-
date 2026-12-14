@@ -139,6 +139,7 @@ export async function photographOptions(log:Log,shouldStop:()=>boolean=()=>false
         ". The automatic schedule continues every 10 minutes.");
       break;
     }
+    if(result.busy===true){await new Promise(r=>setTimeout(r,20000));continue;}
     for(const r of Array.isArray(result.results)?result.results as Array<Record<string,unknown>>:[]){
       if(typeof r.photos==="number"){photos+=r.photos;log("   📷 "+String(r.title)+": "+r.photos+" option photos");}
       else if(r.error)log("   "+String(r.title)+": "+String(r.error));
