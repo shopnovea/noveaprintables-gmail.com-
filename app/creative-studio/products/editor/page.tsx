@@ -779,6 +779,29 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   const [proofLoading, setProofLoading] = useState(false);
   useEffect(() => () => { if (proof) URL.revokeObjectURL(proof.url); }, [proof]);
   const hasArtwork = objects.some(obj => obj.type === "photo" ? !!obj.src : !!obj.text?.trim());
+  // "Change product": carry this design to any other product, the same way
+  // Creative Studio hands artwork to the shop.
+  const [switchingProduct,setSwitchingProduct]=useState(false);
+  const [switchError,setSwitchError]=useState("");
+  async function changeProductKeepingDesign(){
+    setSwitchError("");
+    if(!hasArtwork){window.location.assign("/creative-studio/products");return;}
+    setSwitchingProduct(true);
+    try{
+      const blob=await generatePrintArtwork(true);
+      const src=await new Promise<string>((resolve,reject)=>{
+        const r=new FileReader();r.onload=()=>resolve(String(r.result));
+        r.onerror=()=>reject(Error("read"));r.readAsDataURL(blob);});
+      if(!src.startsWith("data:image/png;base64,")||src.length>4_500_000)
+        throw Error("Your design is too large to move. Download a copy or simplify it.");
+      sessionStorage.setItem("novea-studio-product-handoff-v1",
+        JSON.stringify({src,width:PRINT_WIDTH,height:PRINT_HEIGHT,created:Date.now()}));
+      window.location.assign("/creative-studio/products?fromStudio=1");
+    }catch(e){
+      setSwitchError(e instanceof Error&&e.message!=="read"?e.message:"Couldn't move your design. Please try again.");
+      setSwitchingProduct(false);
+    }
+  }
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
   const [message, setMessage] = useState("");
@@ -2139,7 +2162,14 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
 
         <section className="controls">
           <section className="novea-product-options" aria-label="Choose product option">
-            <h3 style={{margin:"0 0 10px",color:"#652c46"}}>Size, Color &amp; Style</h3>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:10}}>
+              <h3 style={{margin:0,color:"#652c46"}}>Size, Color &amp; Style</h3>
+              <button type="button" onClick={()=>void changeProductKeepingDesign()} disabled={switchingProduct}
+                style={{background:"#fff",color:"#652c46",border:"2px solid #652c46",borderRadius:20,
+                  padding:"8px 14px",fontWeight:700,cursor:"pointer",minHeight:40}}>
+                {switchingProduct?"Saving your design…":"Change product"}</button>
+            </div>
+            {switchError&&<p role="alert" className="note">{switchError}</p>}
             {finalOptions.length>1
               ?product.name==="Puzzle"
                 ?<PuzzleVariantControls variants={finalOptions} selected={product} onChange={onSelectProduct}/>
