@@ -2719,9 +2719,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const matched=chosen?photoForSelectedProduct(product.title,chosen.option,gallery):null;
  const optionPhoto=chosen?optionPhotos[String(chosen.variantId)]:undefined;
  const exactPhoto=optionPhoto||chosen?.variantPhoto||(matched?.kind==="exact"?matched.url:null);
- // Before an option is picked, show a real option photo instead of a blank.
- const coverPhoto=Object.values(optionPhotos)[0];
- const shownPhoto=photo===null?(exactPhoto||coverPhoto||gallery[0]):gallery[photo];
+ const shownPhoto=photo===null?(exactPhoto||gallery[0]):gallery[photo];
  return <SharedCatalogCard cardRef={cardRef}>
    <button className="novea-specialty-image" style={{position:"relative",height:190,width:"100%",borderRadius:10,overflow:"hidden",padding:0,border:0,background:"#f5f2ee"}} type="button" onClick={()=>onView()}>
      {garment&&chosen&&photo===null?<PrintifyShirtPreview key={chosen.variantId} name={product.title} option={chosen.option} variantId={chosen.variantId} fallbackPhoto={shownPhoto??null} exactColorPhoto={!!exactPhoto}/>:shownPhoto&&<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)} style={{width:"100%",height:"100%",objectFit:"contain"}}/>}

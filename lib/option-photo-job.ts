@@ -72,7 +72,7 @@ async function removeTemp(shopId:string,id:string){
   catch(e){return /HTTP 404/.test(e instanceof Error?e.message:"");}
 }
 function signature(providerId:number,ids:number[]){
-  return providerId+":"+createHash("sha1").update([...ids].sort((a,b)=>a-b).join(",")).digest("hex").slice(0,16);
+  return "v2:"+providerId+":"+createHash("sha1").update([...ids].sort((a,b)=>a-b).join(",")).digest("hex").slice(0,16);
 }
 
 async function photograph(target:{blueprintId:number;providerId:number;title:string;variantIds:number[]},
@@ -133,7 +133,13 @@ async function capture(created:ShopProduct&{id:string},ids:number[],bp:number,pi
   for(const id of ids){
     const imgs=(product.images??[]).filter(im=>typeof im.src==="string"&&
       /^https:\/\/[a-z0-9.-]*printify\.com\//.test(im.src)&&im.variant_ids?.includes(id));
-    const best=imgs.find(im=>im.is_default)??imgs.find(im=>im.position==="front")??imgs[0];
+    // Prefer real-looking lifestyle/model shots over flat technical drawings.
+    const label=(im:{src?:string})=>{
+      try{return (new URL(im.src as string).searchParams.get("camera_label")??"").toLowerCase();}
+      catch{return "";}
+    };
+    const lifestyle=imgs.find(im=>/person|model|lifestyle|context|folded|hanging|on-?model|room|scene/.test(label(im)));
+    const best=lifestyle??imgs.find(im=>im.is_default)??imgs.find(im=>im.position==="front")??imgs[0];
     if(best?.src)chosen.set(id,best.src);
   }
   const stored=new Map<string,string>();
