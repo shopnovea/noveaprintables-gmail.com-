@@ -1,0 +1,118 @@
+"use client";
+import {supabase} from "../../lib/supabase";
+
+/** One-click owner run: re-uses the SAME owner-only endpoints and request
+ * bodies as the individual Management buttons. Every endpoint keeps its own
+ * server-side checks (exact U.S. supplier, current cost, print area, U.S.
+ * shipping, $5 floor). Nothing here creates a payment, a Printify order or
+ * production, and no approved price is changed: a conflicting existing price
+ * is reported by the server and left untouched.
+ *
+ * Deliberately NOT included: the older "separate shipping" merchandise
+ * publish actions, because NOVÉA now sells with free U.S. shipping.
+ */
+export type Log=(line:string)=>void;
+
+async function ownerToken(){
+  const {data,error}=await supabase.auth.getSession();
+  const token=data.session?.access_token;
+  if(error||!token)throw Error("Sign in to NOVÉA Management as the owner first.");
+  return token;
+}
+
+async function post(path:string,body?:object){
+  // Read the current session for every request: long runs outlive tokens.
+  const response=await fetch(path,{
+    method:"POST",cache:"no-store",
+    headers:{Authorization:"Bearer "+await ownerToken(),
+      ...(body?{"Content-Type":"application/json"}:{})},
+    ...(body?{body:JSON.stringify(body)}:{})
+  });
+  let result:Record<string,unknown>={};
+  try{result=await response.json();}catch{/* Reported below. */}
+  if(!response.ok)throw Error(String(result.detail??result.error??("HTTP "+response.status)));
+  return result;
+}
+
+type Batch={label:string;path:string;offsets:number[];body:(offset:number)=>object};
+const step=(count:number,size=2)=>Array.from({length:Math.ceil(count/size)},(_,i)=>i*size);
+
+const REVIEWED_GROUPS:Batch[]=[
+  {label:"Baby & Kids (11 verified sizes/colors)",path:"/api/admin/activate-baby-kids",
+    offsets:step(11),body:offset=>({confirmed:"activate_11_reviewed_baby_kids_us_supplier_skus",
+      expectedStyles:11,offset})},
+  {label:"Two-sided ceramic ornaments (4 shapes)",path:"/api/admin/activate-two-sided-ceramic",
+    offsets:[0],body:()=>({confirmed:true,priceCents:2199,
+      variants:[111546,111547,111548,111549],sameArtworkBothSides:true,noSupplierOrder:true})},
+  {label:"Ornaments & mouse pads (14 styles, 67 options)",path:"/api/admin/activate-specialty-merch",
+    offsets:[0],body:()=>({confirmed:true,expectedStyles:14,expectedVariants:67,
+      sameArtworkBothSides:true,engravingMonochromeAcknowledged:true})},
+  {label:"Final 6 (gift bag, ribbon, phone accessories)",path:"/api/admin/activate-final-six",
+    offsets:step(6),body:offset=>({confirmed:"activate_final_six_fixed_provider_styles",
+      expectedStyles:6,offset})},
+  {label:"11 screenshot products (totes, stickers, magnets, wrap)",path:"/api/admin/activate-next-screen-11",
+    offsets:step(11),body:offset=>({confirmed:"activate_next_verified_us_provider_styles",
+      expectedStyles:11,offset})},
+  {label:"Phone cases (12 styles)",path:"/api/admin/activate-phone-cases",
+    offsets:step(12),body:offset=>({offset,expectedStyles:12,
+      confirmed:"activate_verified_phone_case_styles"})},
+  {label:"Puzzles, stickers & totes (11 styles)",path:"/api/admin/activate-expansion-products",
+    offsets:step(11),body:offset=>({confirmed:"activate_exact_verified_us_styles",
+      expectedStyles:11,offset})},
+];
+
+type Row={title?:unknown;status?:unknown;reason?:unknown};
+function rowsOf(result:Record<string,unknown>):Row[]{
+  return Array.isArray(result.results)?result.results as Row[]:[];
+}
+const isActive=(status:unknown)=>typeof status==="string"&&
+  /^(activated|already_active|active|registered)$/i.test(status);
+
+/** Phase 1: activate every group whose costs were already reviewed. */
+export async function activateReviewedGroups(log:Log){
+  let active=0,held=0,failedGroups=0;
+  for(const group of REVIEWED_GROUPS){
+    log("• "+group.label+"…");
+    let groupActive=0,groupHeld=0;
+    try{
+      for(const offset of group.offsets){
+        const result=await post(group.path,group.body(offset));
+        const rows=rowsOf(result);
+        if(!rows.length&&result.success===true){
+          const count=Number(result.activatedVariants??result.eligibleVariants??1);
+          groupActive+=Number.isSafeInteger(count)&&count>0?count:1;
+          continue;
+        }
+        for(const row of rows){
+          if(isActive(row.status))groupActive++;
+          else{
+            groupHeld++;
+            log("   held: "+String(row.title??"item")+" — "+
+              String(row.reason??row.status??"needs review"));
+          }
+        }
+      }
+      log("   ✓ "+groupActive+" on sale"+(groupHeld?", "+groupHeld+" held":""));
+    }catch(e){
+      failedGroups++;
+      log("   ✗ stopped: "+(e instanceof Error?e.message:"unavailable")+
+        " (nothing was changed for the failing item)");
+    }
+    active+=groupActive;held+=groupHeld;
+  }
+  return {active,held,failedGroups};
+}
+
+/** Register every saved exact-cost price proposal as an active listing.
+ * Existing listings with a different approved price are held, not changed. */
+export async function registerSavedProducts(log:Log){
+  try{
+    const result=await post("/api/cron/recover-owner-prices?registerSaved=yes");
+    log("• Saved exact-cost products: "+String(result.registered??0)+" on sale, "+
+      String(result.held??0)+" held (price conflict or duplicate title).");
+    return result;
+  }catch(e){
+    log("• Saved-product registration stopped: "+(e instanceof Error?e.message:"unavailable"));
+    return null;
+  }
+}

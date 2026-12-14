@@ -2567,6 +2567,24 @@ export default function AdminPage() {
         <a href="/">Home</a>
 
         <h1>NOVÉA Management</h1>
+        <section style={{...panelStyle,background:"#EEF6EF",border:"2px solid #4F8A5E"}}>
+          <h2 style={{marginTop:0,color:"#2F5E3B"}}>Price &amp; Activate Everything</h2>
+          <p>One click: turns on every already-priced product, then checks U.S. suppliers,
+            reads real Printify costs for every size and color, sets $5-profit prices with
+            free U.S. shipping included, and turns on checkout for everything that passes.
+            No orders, charges or production. Approved prices are never changed.</p>
+          <button type="button" style={{...buttonStyle,background:"#4F8A5E",color:"white",
+            fontSize:17,padding:"13px 20px"}} onClick={()=>{
+              if(!window.confirm("Price & activate everything? Checkout turns on for every "+
+                "product that passes its U.S. supplier, exact cost, shipping and $5 profit "+
+                "checks. Hidden DO NOT PRINT Printify cost records are created where a cost "+
+                "is missing. No orders, charges or production. Approved prices are not changed. "+
+                "Keep the next page open until it says Finished."))return;
+              window.location.href="/admin/expansion-288?auto=everything";
+            }}>
+            Price &amp; Activate Everything
+          </button>
+        </section>
         <section style={{...panelStyle,background:"#F7EDF1"}}>
           <h2 style={{marginTop:0}}>Fixed-Price Review</h2>
           <p>Review all product prices and find missing supplier costs without changing customer prices.</p>

@@ -2,6 +2,8 @@
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {supabase} from "../../../lib/supabase";
+import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
+import {activateReviewedGroups,registerSavedProducts} from "../run-everything";
 type Product={
   blueprintId:number;title:string;brand:string;category:string;
   image:string;source:string;
@@ -66,6 +68,16 @@ export default function BulkExpansion288(){
   const [priceReviews,setPriceReviews]=useState<Record<string,PriceResult>>({});
   const [priceSyncMessage,setPriceSyncMessage]=useState("");
   const cancel=useRef(false);
+  // One-click "Price & Activate Everything" run (owner-started only).
+  const AUTO_STAGES=["activate","restore","audit","deep","costs","prepare",
+    "costs2","save","register","done"] as const;
+  type AutoStage=typeof AUTO_STAGES[number];
+  const [autoStage,setAutoStage]=useState<AutoStage|null>(null);
+  const [autoLog,setAutoLog]=useState<string[]>([]);
+  const autoRun=useRef(false);
+  const autoBusy=useRef(false);
+  const autoLastMessage=useRef("");
+  const logAuto=(line:string)=>setAutoLog(lines=>[...lines,line]);
   // Save owner-verified supplier prices to the private server when NOVÉA
   // Management is open, without requiring a download or manual copy.
   const lastAutoSynced=useRef("");
@@ -448,7 +460,7 @@ export default function BulkExpansion288(){
       "HOLD_PRIVATE_RECORD_COST_UNAVAILABLE"
     ].includes(priceReviews[String(p.blueprintId)]?.status??""));
     if(!pending.length)return;
-    if(!window.confirm(
+    if(!autoRun.current&&!window.confirm(
       "Create UNPUBLISHED Printify cost-only records for "+pending.length+
       " products? Each uses a clear DO NOT PRINT marker. This does not publish "+
       "NOVÉA listings, charge a card, submit an order, or start production."))return;
@@ -597,6 +609,135 @@ export default function BulkExpansion288(){
     })().catch(()=>{autoSyncInProgress.current=false;});
     return()=>{active=false;};
   },[items,audits,priceReviews,running]);
+  /** Restore the owner's saved 288-product audit and exact-cost work from
+   * private NOVÉA storage when this browser has none (or less) saved, so a
+   * one-click run never starts over or rediscovers a different product set. */
+  async function restoreForAuto(){
+    let nextItems=items,nextAudits={...audits},nextPrices={...priceReviews};
+    try{
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session?.access_token)throw Error("Sign in as the NOVÉA owner first.");
+      const res=await api("/api/admin/expansion-price-sync",session.access_token);
+      const saved=res?.saved===true?res.quoteData as {
+        items?:Product[];audits?:Record<string,Audit>;
+        priceReviews?:Record<string,PriceResult>}|null:null;
+      if(saved&&Array.isArray(saved.items)&&saved.items.length===288){
+        const sameSet=nextItems.length===288&&nextItems.every(p=>
+          saved.items!.some(s=>s.blueprintId===p.blueprintId));
+        if(nextItems.length!==288)nextItems=saved.items;
+        if(nextItems.length===288&&(sameSet||nextItems===saved.items)){
+          for(const [k,v] of Object.entries(saved.audits??{}))
+            if(!nextAudits[k])nextAudits[k]=v;
+          for(const [k,v] of Object.entries(saved.priceReviews??{}))
+            if(!nextPrices[k]||(nextPrices[k].status!=="PRICE_PROPOSAL_READY"&&
+              v.status==="PRICE_PROPOSAL_READY")){
+              nextPrices[k]=v;
+              // A saved price is only valid with the supplier it was audited for.
+              if(saved.audits?.[k])nextAudits[k]=saved.audits[k];
+            }
+        }
+        logAuto("• Restored saved supplier checks and prices for "+
+          Object.values(nextPrices).filter(q=>q.status==="PRICE_PROPOSAL_READY").length+
+          " products.");
+      }
+    }catch(e){
+      logAuto("• Saved pricing could not be loaded ("+
+        (e instanceof Error?e.message:"unavailable")+"); continuing.");
+    }
+    if(nextItems.length!==288){
+      // Same owner-approved 288 styles customers already browse.
+      nextItems=NOV_PUBLIC_288_STYLES.map(s=>({blueprintId:s.blueprintId,
+        title:s.title,brand:s.brand,category:s.category,image:s.image,
+        source:"NOV_PUBLIC_288_STYLES"}));
+      logAuto("• Using the 288 products already listed in your shop.");
+    }
+    save(nextItems,nextAudits);
+    setPriceReviews(nextPrices);
+    try{window.localStorage.setItem(PRICE_KEY,JSON.stringify(nextPrices));
+      window.dispatchEvent(new Event("novea-owner-prices-updated"));}
+    catch{/* Kept in memory for this run. */}
+  }
+  function startEverything(fromLink=false){
+    if(running||autoStage)return;
+    if(!fromLink&&!window.confirm(
+      "Price & activate everything? This turns on checkout for every product "+
+      "that passes its U.S. supplier, exact cost, shipping and $5 profit checks, "+
+      "and creates hidden DO NOT PRINT Printify cost records where a cost is "+
+      "missing. No orders, charges or production. Approved prices are not "+
+      "changed. Keep this tab open until it says Finished."))return;
+    autoRun.current=true;cancel.current=false;autoLastMessage.current="";
+    setAutoLog(["Started "+new Date().toLocaleTimeString()]);
+    setAutoStage("activate");
+  }
+  function stopEverything(){
+    cancel.current=true;autoRun.current=false;setAutoStage(null);
+    logAuto("Stopped by owner. Everything completed so far is saved.");
+  }
+  useEffect(()=>{
+    if(new URLSearchParams(window.location.search).get("auto")!=="everything")return;
+    window.history.replaceState(null,"",window.location.pathname);
+    startEverything(true);
+  },[]);
+  // Runs one stage at a time with current page state; each existing step
+  // keeps its own safety checks and saves its progress as it goes.
+  useEffect(()=>{
+    if(!autoStage||running||autoBusy.current)return;
+    if(message&&message!==autoLastMessage.current){
+      autoLastMessage.current=message;logAuto("   "+message);
+    }
+    const stage=autoStage;
+    const next=AUTO_STAGES[AUTO_STAGES.indexOf(stage)+1]??null;
+    autoBusy.current=true;
+    const run=async()=>{
+      switch(stage){
+        case "activate":
+          logAuto("Step 1 of 6 — Turning on products that are already priced…");
+          {const r=await activateReviewedGroups(logAuto);
+           logAuto("   "+r.active+" options on sale, "+r.held+" held"+
+             (r.failedGroups?", "+r.failedGroups+" group(s) need review":"")+".");}
+          break;
+        case "restore":
+          logAuto("Step 2 of 6 — Loading your 288 new products…");
+          await restoreForAuto();break;
+        case "audit":
+          logAuto("Step 3 of 6 — Checking U.S. suppliers (only ones not checked yet)…");
+          await start();break;
+        case "deep":await recheckHeld();break;
+        case "costs":
+          logAuto("Step 4 of 6 — Reading real Printify costs and U.S. shipping…");
+          await reviewCosts();break;
+        case "prepare":
+          logAuto("Step 5 of 6 — Getting missing costs (hidden DO NOT PRINT records)…");
+          await preparePrivateCosts();break;
+        case "costs2":await reviewCosts();break;
+        case "save":
+          logAuto("Step 6 of 6 — Saving $5-profit prices and turning products on…");
+          logAuto((await savePricingSnapshot(items,audits,priceReviews))?
+            "   Prices saved and eligible products registered for checkout.":
+            "   Prices could not be saved yet — see the message below.");
+          break;
+        case "register":await registerSavedProducts(logAuto);break;
+        case "done":{
+          const ready=items.filter(p=>
+            priceReviews[String(p.blueprintId)]?.status==="PRICE_PROPOSAL_READY").length;
+          const options=items.reduce((n,p)=>n+(priceReviews[String(p.blueprintId)]?.
+            status==="PRICE_PROPOSAL_READY"?priceReviews[String(p.blueprintId)].samples.length:0),0);
+          logAuto("Finished "+new Date().toLocaleTimeString()+". New products with verified "+
+            "$5-profit prices: "+ready+" of "+items.length+" ("+options+" size/color options). "+
+            (items.length-ready)+" still held — each reason is listed below. "+
+            "The automatic supplier check (twice an hour) keeps adding options as costs come in.");
+          autoRun.current=false;
+          break;
+        }
+      }
+    };
+    void run().catch(e=>logAuto("   Step stopped: "+
+      (e instanceof Error?e.message:"unavailable")+" — continuing."))
+      .finally(()=>{
+        autoBusy.current=false;
+        if(autoRun.current||stage==="done")setAutoStage(stage==="done"?null:next);
+      });
+  });
   async function copyHeld(){
     const heldItems=items.filter(p=>!!audits[String(p.blueprintId)]&&
       audits[String(p.blueprintId)].status!=="US_PROVIDER_IDENTIFIED");
@@ -649,6 +790,28 @@ export default function BulkExpansion288(){
       Back to Supplier & Pricing Review
     </Link>
     <h1 style={{color:"#652C46",marginBottom:5}}>NOVÉA · 400 Distinct Products Goal</h1>
+    <section style={{background:"#EEF6EF",border:"2px solid #4F8A5E",borderRadius:12,
+      padding:18,margin:"14px 0"}}>
+      <h2 style={{margin:"0 0 6px",fontSize:20,color:"#2F5E3B"}}>
+        Price & Activate Everything</h2>
+      <p style={{margin:"0 0 10px",fontSize:14}}>One click runs every step in order:
+        turns on already-priced products, checks U.S. suppliers, reads real
+        Printify costs, sets $5-profit prices with free U.S. shipping, and
+        turns on checkout for everything that passes. No orders, charges or
+        production. Approved prices are never changed.</p>
+      {!autoStage?
+        <button type="button" disabled={running} style={{...btn,
+          background:"#4F8A5E",color:"white",border:"none",fontSize:16,
+          opacity:running?.6:1}} onClick={()=>startEverything()}>
+          Price & Activate Everything</button>:
+        <button type="button" style={btn} onClick={stopEverything}>
+          Stop (progress is saved)</button>}
+      {autoStage&&<p style={{fontWeight:700,color:"#2F5E3B"}}>
+        Running… keep this tab open. This can take 30–60 minutes.</p>}
+      {autoLog.length>0&&<pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",
+        background:"white",border:"1px solid #CFE0D3",borderRadius:8,padding:10,
+        maxHeight:340,overflowY:"auto",fontSize:12.5}}>{autoLog.join("\n")}</pre>}
+    </section>
     <p>All 400 product styles are already browsable in NOVÉA's main shop.
       This owner-only review checks manufacturing costs and U.S. shipping for
       the 288 additions. Sizes and colors are not counted separately.
