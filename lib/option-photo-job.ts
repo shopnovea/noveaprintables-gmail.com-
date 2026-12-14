@@ -32,7 +32,7 @@ type ShopProduct={id?:string;title?:string;visible?:boolean;blueprint_id?:number
 type Upload={id?:string;file_name?:string};
 
 const pause=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
-async function printify<T>(path:string,init?:{method:"POST"|"DELETE";body?:object}):Promise<T>{
+export async function printify<T>(path:string,init?:{method:"POST"|"DELETE";body?:object}):Promise<T>{
   const {token}=getPrintifyConfig();
   let last="Printify request failed";
   for(let attempt=0;attempt<(init?1:3);attempt++){
@@ -69,7 +69,7 @@ async function sampleImageId(state:PhotoState):Promise<string>{
   if(!created.id)throw Error("Printify did not accept the sample design.");
   return created.id;
 }
-async function removeTemp(shopId:string,id:string){
+export async function removeTemp(shopId:string,id:string){
   try{await printify("/v1/shops/"+shopId+"/products/"+id+".json",{method:"DELETE"});return true;}
   catch(e){return /HTTP 404/.test(e instanceof Error?e.message:"");}
 }

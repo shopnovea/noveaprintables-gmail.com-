@@ -26,6 +26,8 @@ export type PhotoState={
   sampleImageFile?:string;
   /** On-demand jobs run one at a time; expires automatically. */
   lockUntil?:number;
+  /** Customer on-product previews run one at a time. */
+  previewLockUntil?:number;
 };
 
 export function serviceStorage():SupabaseClient|null{
@@ -88,7 +90,8 @@ export async function readPhotoState():Promise<PhotoState>{
     failures:s?.failures&&typeof s.failures==="object"?s.failures:{},
     ...(typeof s?.sampleImageId==="string"?{sampleImageId:s.sampleImageId}:{}),
     ...(typeof s?.sampleImageFile==="string"?{sampleImageFile:s.sampleImageFile}:{}),
-    ...(Number.isSafeInteger(s?.lockUntil)?{lockUntil:s!.lockUntil}:{})};
+    ...(Number.isSafeInteger(s?.lockUntil)?{lockUntil:s!.lockUntil}:{}),
+    ...(Number.isSafeInteger(s?.previewLockUntil)?{previewLockUntil:s!.previewLockUntil}:{})};
 }
 export async function writePhotoState(admin:SupabaseClient,s:PhotoState){
   await putJson(admin,PRIVATE_BUCKET,STATE_FILE,s);

@@ -1,0 +1,96 @@
+import "server-only";
+import {NextResponse} from "next/server";
+import {randomBytes} from "node:crypto";
+import {getPrintifyConfig} from "../../../lib/printify";
+import {optionPhotoTargets} from "../../../lib/novea-expansion-sale";
+import {printify,removeTemp} from "../../../lib/option-photo-job";
+import {ensurePhotoBucket,readPhotoState,serviceStorage,storePhoto,writePhotoState}
+  from "../../../lib/option-photos";
+
+/** Real on-product preview: the shopper's print-ready artwork on the exact
+ * option they picked, rendered by Printify. One temporary hidden product is
+ * made, photographed and removed. No order, publishing or charge. One
+ * preview at a time site-wide. */
+export const runtime="nodejs";
+export const dynamic="force-dynamic";
+export const maxDuration=120;
+const reply=(v:object,status=200)=>NextResponse.json(v,{status,headers:{"Cache-Control":"no-store"}});
+const pause=(ms:number)=>new Promise(r=>setTimeout(r,ms));
+type CatalogVariant={id:number;is_available?:boolean;
+  placeholders?:Array<{position?:string;width?:number;height?:number;decoration_method?:string}>};
+type Shop={id?:string;visible?:boolean;
+  images?:Array<{src?:string;variant_ids?:number[];position?:string;is_default?:boolean}>};
+
+export async function POST(request:Request){
+  const admin=serviceStorage();
+  if(!admin)return reply({error:"Preview unavailable"},503);
+  let body:{blueprintId?:unknown;variantId?:unknown;image?:unknown};
+  try{body=await request.json();}catch{return reply({error:"Invalid request"},400);}
+  const bp=Number(body.blueprintId),vid=Number(body.variantId);
+  const image=typeof body.image==="string"?body.image:"";
+  const m=image.match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/);
+  if(!Number.isSafeInteger(bp)||bp<=0||!Number.isSafeInteger(vid)||vid<=0||!m||
+     m[2].length>8_000_000)return reply({error:"Invalid request"},400);
+  const target=(await optionPhotoTargets()).find(t=>t.blueprintId===bp&&t.variantIds.includes(vid));
+  if(!target)return reply({error:"This option can't be previewed."},404);
+
+  const state=await readPhotoState();
+  if((state.previewLockUntil??0)>Date.now())
+    return reply({error:"Another preview is being made. Try again in a few seconds.",busy:true},429);
+  state.previewLockUntil=Date.now()+90000;await writePhotoState(admin,state);
+  const {shopId}=getPrintifyConfig();
+  let tempId="";
+  try{
+    await ensurePhotoBucket(admin);
+    const raw=await printify<CatalogVariant[]|{variants?:CatalogVariant[]}>(
+      "/v1/catalog/blueprints/"+bp+"/print_providers/"+target.providerId+"/variants.json");
+    const v=(Array.isArray(raw)?raw:raw.variants??[]).find(x=>x.id===vid&&x.is_available!==false);
+    const spots=(v?.placeholders??[]).filter(p=>typeof p.position==="string"&&
+      /^[a-z_]{1,40}$/.test(p.position)&&(p.width??0)>=100&&(p.height??0)>=100);
+    const spot=spots.find(p=>p.position==="front")??spots[0];
+    if(!spot)return reply({error:"This option has no printable area."},422);
+    const upload=await printify<{id?:string}>("/v1/uploads/images.json",{method:"POST",
+      body:{file_name:"novea-preview-"+randomBytes(6).toString("hex")+"."+(m[1]==="png"?"png":"jpg"),
+        contents:m[2]}});
+    if(!upload.id)throw Error("Printify did not accept the artwork.");
+    const created=await printify<Shop>("/v1/shops/"+shopId+"/products.json",{method:"POST",body:{
+      title:"NOVÉA PREVIEW TEMP — "+bp+"-"+vid,visible:false,
+      description:"Temporary NOVÉA customer preview. Never publish, order or print. Removed automatically.",
+      blueprint_id:bp,print_provider_id:target.providerId,
+      variants:[{id:vid,price:19999,is_enabled:true}],
+      print_areas:[{variant_ids:[vid],placeholders:[{position:spot.position,
+        ...(spot.decoration_method?{decoration_method:spot.decoration_method}:{}),
+        images:[{id:upload.id,x:0.5,y:0.5,scale:1,angle:0}]}]}]
+    }});
+    if(typeof created.id!=="string")throw Error("Printify did not create the preview.");
+    tempId=created.id;
+    state.pendingDelete.push(tempId);await writePhotoState(admin,state);
+    let product:Shop=created;
+    for(let i=0;i<4&&!(product.images??[]).length;i++){
+      await pause(4000);
+      product=await printify<Shop>("/v1/shops/"+shopId+"/products/"+tempId+".json");
+    }
+    const imgs=(product.images??[]).filter(im=>typeof im.src==="string"&&
+      /^https:\/\/[a-z0-9.-]*printify\.com\//.test(im.src)&&im.variant_ids?.includes(vid));
+    const best=imgs.find(im=>im.is_default)??imgs.find(im=>im.position===spot.position)??imgs[0];
+    if(!best?.src)throw Error("Printify hasn't made the preview photo yet. Try again.");
+    let stored="";
+    for(let i=0;i<3&&!stored;i++){
+      const r=await fetch(best.src,{cache:"no-store",signal:AbortSignal.timeout(25000)});
+      const type=(r.headers.get("content-type")??"").split(";")[0].trim();
+      const buf=r.ok&&/^image\/(jpeg|png|webp)$/.test(type)?await r.arrayBuffer():null;
+      if(buf&&buf.byteLength>2048)stored=await storePhoto(admin,
+        "previews/"+randomBytes(10).toString("hex")+(type==="image/png"?".png":".jpg"),buf,type);
+      else await pause(3000);
+    }
+    if(!stored)throw Error("Printify hasn't made the preview photo yet. Try again.");
+    return reply({url:stored,ordersCreated:0});
+  }catch(e){
+    return reply({error:(e instanceof Error?e.message:"Preview failed").slice(0,160)},502);
+  }finally{
+    if(tempId&&await removeTemp(shopId,tempId))
+      state.pendingDelete=state.pendingDelete.filter(x=>x!==tempId);
+    state.previewLockUntil=0;
+    await writePhotoState(admin,state).catch(()=>{});
+  }
+}

@@ -430,6 +430,8 @@ export default function UniversalPage() {
   const [ready,setReady]=useState(false);
   const [babyEditorOptions,setBabyEditorOptions]=useState<Array<(typeof catalog)[number]>>([]);
   const [ownerEditorOptions,setOwnerEditorOptions]=useState<Array<(typeof catalog)[number]>>([]);
+  // Catalog product id, kept for real on-product previews.
+  const [expansionBlueprintId,setExpansionBlueprintId]=useState<number|null>(null);
   useEffect(()=>{
     let active=true;
     const sync=async()=>{
@@ -514,6 +516,7 @@ export default function UniversalPage() {
               })=>({id:String(p.variantId),name:p.title,option:p.option,
                 width:p.width,height:p.height,position:p.position,
                 referenceImage:p.image??""})));
+              setExpansionBlueprintId(blueprintId);
               setVariant(id);setReady(true);return;
             }
           }catch{/* Keep legacy edit choices, no invented supplier SKU. */}
@@ -591,7 +594,8 @@ export default function UniversalPage() {
 
   return <>
     <ProductEditor product={product} availableProducts={availableProducts}
-      ownerVariantIds={ownerEditorOptions.map(p=>p.id)} onSelectProduct={chooseProduct}/>
+      ownerVariantIds={ownerEditorOptions.map(p=>p.id)} onSelectProduct={chooseProduct}
+      expansionBlueprintId={expansionBlueprintId}/>
   </>;
 }
 // Supplier photographs are style references, not verified blank mockup templates.
@@ -617,9 +621,10 @@ function renderPriceWithGreenShipping(text:string){
     <span className="novea-free-shipping-text">{mark}</span>
     {text.slice(index+mark.length)}</>;
 }
-function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduct}:{
+function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduct,expansionBlueprintId=null}:{
   product:typeof catalog[number];availableProducts:typeof catalog;
-  ownerVariantIds:readonly string[];onSelectProduct:(id:string)=>void
+  ownerVariantIds:readonly string[];onSelectProduct:(id:string)=>void;
+  expansionBlueprintId?:number|null
 }) {
   const PRINT_WIDTH=product.width, PRINT_HEIGHT=product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
   // The supplier's 1.5 x 72-inch ribbon area is exceptionally narrow.
@@ -2522,6 +2527,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 </p>
               </>
               :<ProductArtworkPreview
+                blueprintId={expansionBlueprintId} variantId={Number(product.id)}
                 name={product.name} option={product.option}
                 photo={finalProductPhoto.url}
                 artwork={hasArtwork?livePreview:null}
