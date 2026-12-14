@@ -3057,7 +3057,7 @@ export default function KeepsakeProducts() {
        const current=category==="All"&&(priceFilter==="under-20"||priceFilter==="under-40")?priceFilter:category;
        return <button type="button" key={chip.value} aria-pressed={current===chip.value}
          className={current===chip.value?"novea-chip novea-chip-on":"novea-chip"}
-         onClick={()=>{const value=chip.value;if(value==="under-20"||value==="under-40"){navigate("All",1);changeFilters(sortOrder,value);}else{navigate(value,1);changeFilters(sortOrder,"all");}}}>
+         onClick={()=>{setSearchQuery("");const value=chip.value;if(value==="under-20"||value==="under-40"){navigate("All",1);changeFilters(sortOrder,value);}else{navigate(value,1);changeFilters(sortOrder,"all");}}}>
          {chip.label}</button>;
      })}
    </nav>
@@ -3118,6 +3118,9 @@ export default function KeepsakeProducts() {
        {category!=="All"&&priceFilter==="all"&&!searchQuery.trim()
          ?"No products are listed in this category."
          :"No matching products. Try a shorter search or clear filters."}
+       {" "}<button type="button" className="novea-chip" style={{marginLeft:8}}
+         onClick={()=>{setSearchQuery("");navigate("All",1);changeFilters(sortOrder,"all");}}>
+         Show all products</button>
      </p>}
      <div className="novea-product-grid">
        {pageProducts.map(p=>p.browseOnly
