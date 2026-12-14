@@ -582,7 +582,10 @@ async function recover(request:Request){
         }catch(err){
           readErrors++;
           retry.delete(entry.blueprintId);
-          retry.add(entry.blueprintId);
+          // A deleted private cost record (HTTP 404) will never come back:
+          // stop retrying it instead of looping on it forever.
+          if(!(err instanceof Error&&/HTTP 404(?:\D|$)/.test(err.message)))
+            retry.add(entry.blueprintId);
           if(errorSamples.length<12)errorSamples.push({blueprintId:entry.blueprintId,
             reason:err instanceof Error?err.message.slice(0,130):"Supplier lookup failed"});
           console.warn("NOVÉA recovered supplier cost held",entry.blueprintId,

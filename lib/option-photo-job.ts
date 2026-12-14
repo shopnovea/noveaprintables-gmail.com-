@@ -98,7 +98,7 @@ async function photograph(target:{blueprintId:number;providerId:number;title:str
   const created=await printify<ShopProduct>("/v1/shops/"+shopId+"/products.json",{method:"POST",body:{
     title:TEMP_PREFIX+bp+"-"+pid+" — "+target.title,
     description:"Temporary NOVÉA photo-only product. Never publish, order or print. Removed automatically.",
-    blueprint_id:bp,print_provider_id:pid,
+    blueprint_id:bp,print_provider_id:pid,visible:false,
     variants:ids.map(id=>({id,price:19999,is_enabled:true})),
     print_areas:[...groups.entries()].map(([key,variantIds])=>{
       const [position,method]=key.split("|");
