@@ -2724,7 +2724,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    <button className="novea-specialty-image" style={{position:"relative",height:190,width:"100%",borderRadius:10,overflow:"hidden",padding:0,border:0,background:"#f5f2ee"}} type="button" onClick={()=>onView()}>
      {garment&&chosen&&photo===null?<PrintifyShirtPreview key={chosen.variantId} name={product.title} option={chosen.option} variantId={chosen.variantId} fallbackPhoto={shownPhoto??null} exactColorPhoto={!!exactPhoto}/>:shownPhoto&&<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)} style={{width:"100%",height:"100%",objectFit:"contain"}}/>}
    </button>
-   {chosen&&optionPhoto&&photo===null&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Photo of your selected option, shown with a sample design.</p>}
+   {chosen&&optionPhoto&&photo===null&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Photo of your selected option.</p>}
    {chosen&&!exactPhoto&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>{photosPending?"Making a photo of each option — it appears here in a minute or two.":"Gallery photos show other available product examples."}</p>}
    {gallery.length>1&&<div className="novea-photo-thumbnails">{gallery.map((url,k)=><button key={url} type="button" onClick={()=>setPhoto(k)} aria-pressed={photo===k}><img src={url} alt="" loading="lazy"/></button>)}</div>}
    <h3 className="novea-card-title">{customerProductName(product.title)}</h3>

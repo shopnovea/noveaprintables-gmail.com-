@@ -13,7 +13,8 @@ export async function GET(request:Request){
   const id=Number(new URL(request.url).searchParams.get("blueprintId"));
   if(!Number.isSafeInteger(id)||id<=0)return NextResponse.json({photos:{}},{status:400});
   const manifest=await readPhotoManifest(id).catch(()=>null);
-  const photos=manifest?.photos??{};
+  // Only plain-product photos (no sample art) are shown to shoppers.
+  const photos=manifest?.art==="blank"?manifest.photos:{};
   let pending=false;
   try{
     const target=(await optionPhotoTargets()).find(t=>t.blueprintId===id);

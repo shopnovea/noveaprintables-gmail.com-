@@ -18,7 +18,9 @@ import {ensurePhotoBucket,readPhotoManifest,readPhotoState,serviceStorage,
  * customer price, listing or existing Printify product is changed.
  */
 const TEMP_PREFIX="NOVÉA OPTION PHOTOS TEMP — ";
-const SAMPLE_FILE="novea-sample-design-v1.png";
+// Owner choice: show the plain product in the chosen color, no sample art.
+// Printify needs an image in the print area, so this is a transparent file.
+const SAMPLE_FILE="novea-blank-v1.png";
 const MAX_VARIANTS=100;
 const reply=(v:object,status=200)=>NextResponse.json(v,{status,headers:{"Cache-Control":"private, no-store"}});
 
@@ -53,7 +55,7 @@ async function printify<T>(path:string,init?:{method:"POST"|"DELETE";body?:objec
   throw Error(last);
 }
 async function sampleImageId(state:PhotoState):Promise<string>{
-  if(state.sampleImageId)return state.sampleImageId;
+  if(state.sampleImageId&&state.sampleImageFile===SAMPLE_FILE)return state.sampleImageId;
   for(let page=1;page<=10;page++){
     const list=await printify<{data?:Upload[];last_page?:number}>(
       "/v1/uploads.json?page="+page+"&limit=50");
@@ -63,7 +65,7 @@ async function sampleImageId(state:PhotoState):Promise<string>{
   }
   const created=await printify<Upload>("/v1/uploads/images.json",{method:"POST",
     // The live shop domain is always public (preview URLs may be protected).
-    body:{file_name:SAMPLE_FILE,url:"https://noveaodelis.com/novea-sample-design.png"}});
+    body:{file_name:SAMPLE_FILE,url:"https://noveaodelis.com/novea-blank.png"}});
   if(!created.id)throw Error("Printify did not accept the sample design.");
   return created.id;
 }
@@ -72,7 +74,7 @@ async function removeTemp(shopId:string,id:string){
   catch(e){return /HTTP 404/.test(e instanceof Error?e.message:"");}
 }
 function signature(providerId:number,ids:number[]){
-  return "v2:"+providerId+":"+createHash("sha1").update([...ids].sort((a,b)=>a-b).join(",")).digest("hex").slice(0,16);
+  return "v3-blank:"+providerId+":"+createHash("sha1").update([...ids].sort((a,b)=>a-b).join(",")).digest("hex").slice(0,16);
 }
 
 async function photograph(target:{blueprintId:number;providerId:number;title:string;variantIds:number[]},
@@ -159,12 +161,13 @@ async function capture(created:ShopProduct&{id:string},ids:number[],bp:number,pi
     }));
   }
   const previous=await readPhotoManifest(bp);
-  const photos:Record<string,string>={...(previous?.providerId===pid?previous.photos:{})};
+  // Never mix in photos made with the old flower sample art.
+  const photos:Record<string,string>={...(previous?.providerId===pid&&previous.art==="blank"?previous.photos:{})};
   let count=0;
   for(const [id,src] of chosen){const url=stored.get(src);if(url){photos[String(id)]=url;count++;}}
   if(!count)throw Error("Printify had no option photos ready yet; will retry.");
   await writePhotoManifest(admin,{blueprintId:bp,providerId:pid,
-    updatedAt:new Date().toISOString(),photos});
+    updatedAt:new Date().toISOString(),photos,art:"blank"});
   return {photos:count};
 }
 
@@ -207,6 +210,7 @@ export async function runOptionPhotos(opts:{limit:number;blueprintId?:number;use
     if(!todo.length)return reply({success:true,complete:true,processed:0,
       styles:targets.length,done:Object.keys(state.completed).length,ordersCreated:0});
     state.sampleImageId=await sampleImageId(state);
+    state.sampleImageFile=SAMPLE_FILE;
     await saveState();
     const results:Array<{title:string;photos?:number;error?:string}>=[];
     for(const t of todo){

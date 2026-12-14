@@ -12,6 +12,8 @@ export type PhotoManifest={
   blueprintId:number;providerId:number;updatedAt:string;
   /** variantId -> public photo URL */
   photos:Record<string,string>;
+  /** Which sample art the photos show; only "blank" is shown to shoppers. */
+  art?:string;
 };
 export type PhotoState={
   cursor:number;
@@ -21,6 +23,7 @@ export type PhotoState={
   completed:Record<string,string>;
   failures:Record<string,number>;
   sampleImageId?:string;
+  sampleImageFile?:string;
   /** On-demand jobs run one at a time; expires automatically. */
   lockUntil?:number;
 };
@@ -84,6 +87,7 @@ export async function readPhotoState():Promise<PhotoState>{
     completed:s?.completed&&typeof s.completed==="object"?s.completed:{},
     failures:s?.failures&&typeof s.failures==="object"?s.failures:{},
     ...(typeof s?.sampleImageId==="string"?{sampleImageId:s.sampleImageId}:{}),
+    ...(typeof s?.sampleImageFile==="string"?{sampleImageFile:s.sampleImageFile}:{}),
     ...(Number.isSafeInteger(s?.lockUntil)?{lockUntil:s!.lockUntil}:{})};
 }
 export async function writePhotoState(admin:SupabaseClient,s:PhotoState){
