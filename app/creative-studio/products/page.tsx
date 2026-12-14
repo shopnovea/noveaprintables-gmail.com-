@@ -3043,32 +3043,24 @@ export default function KeepsakeProducts() {
      <Link href="/creative-studio">Creative Studio</Link><span aria-hidden="true">/</span>
      <span aria-current="page">Products</span>
    </nav>
-   <header className="novea-hero">
-     <p className="novea-eyebrow">NOVÉA ODELIS · CUSTOMIZED GIFTS</p>
-     <h1>Make something your own</h1>
-     <p>Turn your favorite photo, drawing, or design into a personalized gift.</p>
-     <p className="novea-finished-price-note">Add your favorite photo, artwork, or personal touch to create something special. Designing is always free, and you only pay when you're ready to order.<strong className="novea-free-shipping">FREE U.S. SHIPPING on all eligible personalized products!</strong></p>
+   <header className="novea-shop-head">
+     <h1>Shop personalized gifts</h1>
+     <p>Free customization · Free U.S. shipping · Pay only when you order</p>
      {fromStudio&&<p role="status" className="novea-studio-message">Your Creative Studio artwork is ready. Pick the product you'd like to personalize.</p>}
-
    </header>
-   <div className="novea-instructions" aria-label="Shopping steps">
-     <span><b>1</b><span>Choose a product</span></span>
-     <span><b>2</b><span>Customize your design</span></span>
-     <span><b>3</b><span>Review your design · Order only if you choose</span></span>
-   </div>
-   <label className="novea-shop-categories" htmlFor="novea-category-select">
-     <span className="novea-category-label">Shop by category</span>
-     <select id="novea-category-select" value={category==="All"&&(priceFilter==="under-20"||priceFilter==="under-40")?priceFilter:category}
-       onChange={event=>{const value=event.target.value;if(value==="under-20"||value==="under-40"){navigate("All",1);changeFilters(sortOrder,value);}else{navigate(value,1);changeFilters(sortOrder,"all");}}}>
-       <option value="All">All catalog styles ({totalCatalogStyles})</option>
-       <option value="under-20">Under $20</option>
-       <option value="under-40">Under $40</option>
-       {organizedCategories.map(c=>{
-         const shown=catalogDisplayProducts.filter(p=>storefrontCategory(p)===c).length;
-         return <option value={c} key={c}>{c} ({shown})</option>;
-       })}
-     </select>
-   </label>
+   <nav className="novea-chips" aria-label="Shop by category">
+     {[{value:"All",label:"All ("+totalCatalogStyles+")"},
+       {value:"under-20",label:"Under $20"},{value:"under-40",label:"Under $40"},
+       ...organizedCategories.map(c=>({value:c,
+         label:c+" ("+catalogDisplayProducts.filter(p=>storefrontCategory(p)===c).length+")"}))
+     ].map(chip=>{
+       const current=category==="All"&&(priceFilter==="under-20"||priceFilter==="under-40")?priceFilter:category;
+       return <button type="button" key={chip.value} aria-pressed={current===chip.value}
+         className={current===chip.value?"novea-chip novea-chip-on":"novea-chip"}
+         onClick={()=>{const value=chip.value;if(value==="under-20"||value==="under-40"){navigate("All",1);changeFilters(sortOrder,value);}else{navigate(value,1);changeFilters(sortOrder,"all");}}}>
+         {chip.label}</button>;
+     })}
+   </nav>
    <div style={{width:"min(100%,390px)",margin:"0 auto 16px",display:"flex",gap:8,alignItems:"end"}}><label style={{flex:1,minWidth:0,display:"grid",gap:6,fontWeight:600}}>Search products<input type="search" value={searchQuery} placeholder="Search products…" onChange={e=>{setSearchQuery(e.target.value);setCategory("All");setPriceFilter("all");setPage(1);}} style={{width:"100%",boxSizing:"border-box",padding:"9px 12px",fontSize:15,border:"1px solid #c6a8b5",borderRadius:10,background:"white",color:"#652c46"}}/></label>{searchQuery&&<button type="button" onClick={()=>{setSearchQuery("");setPage(1);}} style={{padding:"9px 12px",border:"1px solid #c6a8b5",borderRadius:10,background:"white",color:"#652c46"}}>Clear</button>}</div>
    <section id="product-results" className="novea-category" aria-label={category==="All"?"All personalized products":category}>
      <div className="novea-section-title">
@@ -3197,6 +3189,14 @@ export default function KeepsakeProducts() {
      </button>}
    <style>{`
       .novea-shop{max-width:1200px;margin:auto;padding:25px 18px 60px;color:#393531}
+      .novea-shop{font-family:Arial,sans-serif}
+      .novea-shop-head{padding:18px 0 6px}
+      .novea-shop-head h1{margin:0;font:700 clamp(26px,3.4vw,36px) Georgia,serif;color:#652c46}
+      .novea-shop-head>p{margin:6px 0 0;color:#2F6B3E;font-weight:700;font-size:14px}
+      .novea-chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 14px;scrollbar-width:thin}
+      .novea-chip{flex:0 0 auto;border:1px solid #D9CCD2;background:#fff;color:#3B2A31;border-radius:20px;padding:9px 14px;font:700 14px Arial,sans-serif;cursor:pointer;min-height:40px}
+      .novea-chip:hover{border-color:#652c46}
+      .novea-chip-on{background:#652c46;border-color:#652c46;color:#fff}
       .novea-shop *{box-sizing:border-box}
       .novea-breadcrumb{display:flex;gap:9px;align-items:center;flex-wrap:wrap;color:#69565e;font-size:14px;font-weight:600;padding:3px 0;min-height:35px}
       .novea-breadcrumb a{color:#652c46;text-decoration:underline;text-underline-offset:3px}

@@ -55,7 +55,7 @@ export default function Home(){
   },[items]);
   useEffect(()=>{
     if(paused||slides.length<2)return;
-    const t=window.setInterval(()=>setSlide(s=>(s+1)%slides.length),4000);
+    const t=window.setInterval(()=>setSlide(s=>(s+1)%slides.length),3000);
     return()=>window.clearInterval(t);
   },[paused,slides.length]);
   const current=slides.length?slides[slide%slides.length]:null;
