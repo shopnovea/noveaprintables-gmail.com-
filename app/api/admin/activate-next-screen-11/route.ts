@@ -6,7 +6,7 @@ import {NEXT_SCREEN_11_CANDIDATES} from "../../../../lib/next-screen-11-candidat
 import { verifyNextScreen11Sku } from "../../../../lib/next-screen-11-verification";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-export const maxDuration=60;
+export const maxDuration=300;
 const headers={"Cache-Control":"private, no-store"};
 const reply=(o:object,status=200)=>NextResponse.json(o,{status,headers});
 /** Owner-only: register preapproved exact US-source styles as ACTIVE in

@@ -6,7 +6,7 @@ import {KEEPSAKE_PRODUCTS} from "../../../../lib/keepsake-config";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-export const maxDuration=60;
+export const maxDuration=300;
 const headers={"Cache-Control":"private, no-store"};
 const respond=(body:object,status=200)=>NextResponse.json(body,{status,headers});
 const TITLE="Two-Sided Ceramic Ornament";

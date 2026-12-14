@@ -6,7 +6,7 @@ import {verifyBabyKidsSupplierSku} from "../../../../lib/baby-kids-supplier-veri
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-export const maxDuration=60;
+export const maxDuration=300;
 const headers={"Cache-Control":"private, no-store"};
 const json=(v:object,status=200)=>NextResponse.json(v,{headers,status});
 

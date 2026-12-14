@@ -8,7 +8,7 @@ import {verifyCandleSupplierSku} from "../../../../lib/candle-supplier-verificat
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-export const maxDuration=60;
+export const maxDuration=300;
 const reply=(data:object,status=200)=>NextResponse.json(data,{status,
  headers:{"Cache-Control":"private, no-store"}});
 

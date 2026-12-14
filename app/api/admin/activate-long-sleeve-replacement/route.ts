@@ -6,7 +6,7 @@ import {verifyLongSleeveReplacementSupplier,LONG_SLEEVE_REPLACEMENT_FIXED} from 
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-export const maxDuration=60;
+export const maxDuration=300;
 const h={"Cache-Control":"private, no-store"};
 const reply=(x:object,status=200)=>NextResponse.json(x,{status,headers:h});
 

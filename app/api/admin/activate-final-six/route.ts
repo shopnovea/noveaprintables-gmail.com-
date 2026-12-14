@@ -6,7 +6,7 @@ import {FINAL_SIX_OPTIONS} from "../../../../lib/final-six-options";
 import { verifyFinalSixSku } from "../../../../lib/final-six-verification";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-export const maxDuration=60;
+export const maxDuration=300;
 const headers={"Cache-Control":"private, no-store"};
 const reply=(o:object,status=200)=>NextResponse.json(o,{status,headers});
 /** Owner-only: register preapproved exact US-source styles as ACTIVE in

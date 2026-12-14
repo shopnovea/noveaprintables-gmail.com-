@@ -7,7 +7,7 @@ import {BUDGET_GARMENT_ROWS,privateBudgetGarmentSku,
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-export const maxDuration=60;
+export const maxDuration=300;
 const headers={"Cache-Control":"private, no-store"};
 const reply=(value:object,status=200)=>NextResponse.json(value,{status,headers});
 /** Owner must expressly authorize each exact retail total. The route never
