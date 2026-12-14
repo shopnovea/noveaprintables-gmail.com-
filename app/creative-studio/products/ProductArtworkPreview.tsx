@@ -31,7 +31,7 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
  const [real,setReal]=useState<{url:string;for:string}|null>(null);
  const [making,setMaking]=useState(false);
  const [error,setError]=useState("");
- const canRender=!!blueprintId&&!!variantId&&Number.isSafeInteger(variantId);
+ const canRender=!!variantId&&Number.isSafeInteger(variantId)&&variantId>0;
  useEffect(()=>{
    setPlain(null);
    if(!blueprintId||!variantId)return;

@@ -4,6 +4,18 @@ import {randomBytes} from "node:crypto";
 import {getPrintifyConfig} from "../../../lib/printify";
 import {optionPhotoTargets} from "../../../lib/novea-expansion-sale";
 import {printify,removeTemp} from "../../../lib/option-photo-job";
+import {getApprovedMerchCatalog} from "../../../lib/keepsake-approved-merch";
+import {additionalApprovedVariant} from "../../../lib/additional-approved-merch";
+import {expansionSaleSkus} from "../../../lib/expansion-sale";
+import {nextScreen11Skus} from "../../../lib/next-screen-11-sale";
+import {finalSixSkus} from "../../../lib/final-six-sale";
+import {phoneCaseSkus} from "../../../lib/phone-case-sale";
+import {paperGoodsSaleSkus} from "../../../lib/paper-goods-sale";
+import {candleSaleSkus} from "../../../lib/candle-sale";
+import {specialtySaleSkus} from "../../../lib/specialty-sale";
+import {longSleeveReplacementSkus} from "../../../lib/long-sleeve-replacement-sale";
+import {youthCompetitorSkus} from "../../../lib/youth-competitor-sale";
+import {budgetGarmentSkus} from "../../../lib/budget-garment-sale";
 import {ensurePhotoBucket,readPhotoState,serviceStorage,storePhoto,writePhotoState}
   from "../../../lib/option-photos";
 
@@ -29,10 +41,25 @@ export async function POST(request:Request){
   const bp=Number(body.blueprintId),vid=Number(body.variantId);
   const image=typeof body.image==="string"?body.image:"";
   const m=image.match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/);
-  if(!Number.isSafeInteger(bp)||bp<=0||!Number.isSafeInteger(vid)||vid<=0||!m||
-     m[2].length>8_000_000)return reply({error:"Invalid request"},400);
-  const target=(await optionPhotoTargets()).find(t=>t.blueprintId===bp&&t.variantIds.includes(vid));
-  if(!target)return reply({error:"This option can't be previewed."},404);
+  if(!Number.isSafeInteger(vid)||vid<=0||!m||m[2].length>8_000_000)
+    return reply({error:"Invalid request"},400);
+  // Find the exact product the same way checkout does, for both the newer
+  // catalog and the older product lists.
+  let target:{blueprintId:number;providerId:number}|null=null;
+  if(Number.isSafeInteger(bp)&&bp>0){
+    const t=(await optionPhotoTargets()).find(t=>t.blueprintId===bp&&t.variantIds.includes(vid));
+    if(t)target={blueprintId:t.blueprintId,providerId:t.providerId};
+  }
+  if(!target){
+    const lists:Array<Array<{variantId:number;blueprintId:number;providerId:number}>>=[
+      getApprovedMerchCatalog(),specialtySaleSkus(),expansionSaleSkus(),nextScreen11Skus(),
+      finalSixSkus(),phoneCaseSkus(),paperGoodsSaleSkus(),candleSaleSkus(),
+      longSleeveReplacementSkus(),youthCompetitorSkus(),budgetGarmentSkus()];
+    const hit=lists.flat().find(s=>s.variantId===vid)??additionalApprovedVariant(vid);
+    if(hit&&Number.isSafeInteger(hit.blueprintId)&&Number.isSafeInteger(hit.providerId))
+      target={blueprintId:hit.blueprintId,providerId:hit.providerId};
+  }
+  if(!target)return reply({error:"This option can't be previewed yet."},404);
 
   const state=await readPhotoState();
   if((state.previewLockUntil??0)>Date.now())
@@ -43,7 +70,7 @@ export async function POST(request:Request){
   try{
     await ensurePhotoBucket(admin);
     const raw=await printify<CatalogVariant[]|{variants?:CatalogVariant[]}>(
-      "/v1/catalog/blueprints/"+bp+"/print_providers/"+target.providerId+"/variants.json");
+      "/v1/catalog/blueprints/"+target.blueprintId+"/print_providers/"+target.providerId+"/variants.json");
     const v=(Array.isArray(raw)?raw:raw.variants??[]).find(x=>x.id===vid&&x.is_available!==false);
     const spots=(v?.placeholders??[]).filter(p=>typeof p.position==="string"&&
       /^[a-z_]{1,40}$/.test(p.position)&&(p.width??0)>=100&&(p.height??0)>=100);
@@ -54,9 +81,9 @@ export async function POST(request:Request){
         contents:m[2]}});
     if(!upload.id)throw Error("Printify did not accept the artwork.");
     const created=await printify<Shop>("/v1/shops/"+shopId+"/products.json",{method:"POST",body:{
-      title:"NOVÉA PREVIEW TEMP — "+bp+"-"+vid,visible:false,
+      title:"NOVÉA PREVIEW TEMP — "+target.blueprintId+"-"+vid,visible:false,
       description:"Temporary NOVÉA customer preview. Never publish, order or print. Removed automatically.",
-      blueprint_id:bp,print_provider_id:target.providerId,
+      blueprint_id:target.blueprintId,print_provider_id:target.providerId,
       variants:[{id:vid,price:19999,is_enabled:true}],
       print_areas:[{variant_ids:[vid],placeholders:[{position:spot.position,
         ...(spot.decoration_method?{decoration_method:spot.decoration_method}:{}),
