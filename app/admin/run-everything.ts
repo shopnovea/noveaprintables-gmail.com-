@@ -121,7 +121,12 @@ export async function recoverAllVariants(log:Log,shouldStop:()=>boolean=()=>fals
     log("   Batch "+(batches+1)+": "+String(result.position??"?")+"/"+String(result.total??"?")+
       " cost records read, "+String(result.ready??0)+" products priced"+
       (Number(result.readErrors??0)>0?", "+String(result.readErrors)+" supplier read errors (retried later)":""));
+    const reasons=[...new Set((Array.isArray(result.errorSamples)?result.errorSamples:[])
+      .map(e=>String((e as {reason?:unknown}).reason??"")).filter(Boolean))].slice(0,3);
+    if(reasons.length)log("     why: "+reasons.join(" | "));
     if(result.complete===true||!Number(result.processed??0))break;
+    // Give Printify a breather after a throttled batch.
+    if(Number(result.readErrors??0)>=4)await new Promise(r=>setTimeout(r,45000));
   }
   log("• Every-size/color recovery: "+ready+" product price sets refreshed.");
   return {batches,registered,held,ready};

@@ -80,12 +80,27 @@ function authorized(request:Request){
 }
 async function get<T>(path:string):Promise<T>{
   const {token}=getPrintifyConfig();
-  const r=await fetch("https://api.printify.com"+path,{
-    headers:{Authorization:"Bearer "+token,Accept:"application/json"},
-    cache:"no-store",signal:AbortSignal.timeout(16000)
-  });
-  if(!r.ok)throw Error("Supplier response HTTP "+r.status);
-  return r.json() as Promise<T>;
+  // Printify throttles bursts (HTTP 429) and has brief outages. Wait and
+  // retry instead of failing the whole product on the first refusal.
+  let last="Supplier response failed";
+  for(let attempt=0;attempt<4;attempt++){
+    try{
+      const r=await fetch("https://api.printify.com"+path,{
+        headers:{Authorization:"Bearer "+token,Accept:"application/json"},
+        cache:"no-store",signal:AbortSignal.timeout(16000)
+      });
+      if(r.ok)return await r.json() as T;
+      last="Supplier response HTTP "+r.status;
+      if(![429,500,502,503,504].includes(r.status))break;
+      const wait=Number(r.headers.get("retry-after"));
+      await new Promise(resolve=>setTimeout(resolve,
+        Number.isFinite(wait)&&wait>0?Math.min(wait,20)*1000:2500*(attempt+1)));
+    }catch(e){
+      last=e instanceof Error?e.message:last;
+      await new Promise(resolve=>setTimeout(resolve,2000*(attempt+1)));
+    }
+  }
+  throw Error(last);
 }
 async function optionalShipping(path:string):Promise<Rates|null>{
   try{return await get<Rates>(path);}catch(error){
@@ -334,7 +349,8 @@ async function recoverOne(
       }),
       signal:AbortSignal.timeout(20000)
     });
-    if(!updated.ok)throw Error("Private template variant update HTTP "+updated.status);
+    if(!updated.ok)throw Error("Private template variant update HTTP "+updated.status+": "+
+      (await updated.text().catch(()=>"")).replace(/\s+/g," ").slice(0,110));
     const verified=await get<Product>("/v1/shops/"+shopId+"/products/"+entry.id+".json");
     const verifiedAreaIds=new Set((verified.print_areas??[]).flatMap(a=>a.variant_ids??[]));
     if(verified.visible!==false||
@@ -490,7 +506,7 @@ async function recover(request:Request){
     let notQualified=0,readErrors=0;
     const heldReasons:Record<string,number>={};
     const errorSamples:Array<{blueprintId:number;reason:string}>=[];
-    const workers=Array.from({length:Math.min(retryMode?1:3,subset.length)},async()=>{
+    const workers=Array.from({length:Math.min(retryMode?1:2,subset.length)},async()=>{
       while(offset<subset.length){
         const entry=subset[offset++];
         try{
