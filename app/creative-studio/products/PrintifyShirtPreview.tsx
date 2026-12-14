@@ -47,7 +47,10 @@ export default function PrintifyShirtPreview({
   name:string;option:string;variantId:number|string|null;fallbackPhoto:string|null;
   exactColorPhoto?:boolean;preferCatalogPhoto?:boolean;babyKids?:boolean;artwork?:string|null;
 }){
-  const color=selectedColor(name,option)||"Not specified";
+  // Printify option labels read "Size / Color"; show the real color for any
+  // garment, and never "Not specified" when the label simply has no color.
+  const labelParts=option.split(" / ").map(part=>part.trim()).filter(Boolean);
+  const color=selectedColor(name,option)||labelParts.slice(1).join(" / ");
   const size=selectedSize(name,option);
   const sample=colorSwatchColor(color);
   const id=Number(variantId);
@@ -148,7 +151,7 @@ export default function PrintifyShirtPreview({
       <span style={{display:"inline-flex",alignItems:"center",gap:8,fontWeight:700}}>
         <span aria-hidden="true" style={{width:24,height:24,background:sample,
           border:"1px solid #8c8384",borderRadius:4}}/>
-        {color} · {size}
+        {color?color+" · "+size:size}
       </span>
       {placement&&artwork&&<button type="button"
         aria-pressed={showDesign}

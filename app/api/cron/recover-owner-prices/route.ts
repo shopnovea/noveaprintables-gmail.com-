@@ -184,8 +184,10 @@ async function save(admin:SupabaseClient,file:string,data:unknown){
     {upsert:true,cacheControl:"0",contentType:"application/json"});
   if(error)throw Error("Private cost recovery storage is unavailable: "+error.message.slice(0,160));
 }
+type Diag={templateVariants:number;enabledBefore:number;printAreaBefore:number;
+  added:number;priced:number};
 async function recoverOne(
-  entry:Entry,hold:(reason:string)=>void=()=>{}
+  entry:Entry,hold:(reason:string)=>void=()=>{},diag?:Diag
 ):Promise<{item:PublicItem;review:Review}|null>{
   const {shopId}=getPrintifyConfig();
   await requireUSPrintifyProvider(entry.providerId);
@@ -228,6 +230,9 @@ async function recoverOne(
   const areas:TemplateArea[]=(record.print_areas??[]).map(a=>({...a,
     variant_ids:[...(a.variant_ids??[])]}));
   const covered=new Set(areas.flatMap(a=>a.variant_ids??[]));
+  if(diag){diag.templateVariants=(record.variants??[]).length;
+    diag.enabledBefore=(record.variants??[]).filter(v=>v.is_enabled===true).length;
+    diag.printAreaBefore=covered.size;}
   const added=new Map<number,number>();
   for(const v of record.variants??[]){
     if(covered.has(v.id)||v.is_available===false||!valid(v.cost,1))continue;
@@ -327,6 +332,7 @@ async function recoverOne(
   if(!samples.length){hold("SUPPLIER_VARIANT_LIMIT");return null;}
   const disabled=(record.variants??[]).filter(v=>eligible.has(v.id)&&v.is_enabled!==true);
   const newAreaIds=[...added.keys()].filter(id=>eligible.has(id));
+  if(diag){diag.added=newAreaIds.length;diag.priced=samples.length;}
   if(disabled.length||newAreaIds.length){
     const {token}=getPrintifyConfig();
     const keep=new Set(newAreaIds);
@@ -499,6 +505,63 @@ async function recover(request:Request){
       saved.heldRecheckStarted=true;
       if(layoutRecheck)saved.layoutRecheckVersion="shared-multi-v2";
     }
+    const mergeReady=(list:Array<{item:PublicItem;review:Review}>)=>{
+      for(const {item,review} of list){
+        saved.items=saved.items.filter(p=>p.blueprintId!==item.blueprintId);
+        saved.items.push(item);
+        const prior=saved.priceReviews[String(item.blueprintId)];
+        if(prior&&prior.providerId===review.providerId&&prior.hiddenCostRecordId===review.hiddenCostRecordId){
+          const merged=new Map(prior.samples.map(v=>[v.variantId,v]));
+          for(const v of review.samples)if(!merged.has(v.variantId)){
+            const minimum=Math.ceil((v.manufacturingCostCents+v.basicUSShippingCents+630)/0.971);
+            const retail=Math.max(v.proposedRetailCents,Math.ceil((minimum+1)/100)*100-1);
+            merged.set(v.variantId,{...v,proposedRetailCents:retail,modeledContributionCents:retail-v.manufacturingCostCents-v.basicUSShippingCents-Math.ceil(retail*.029)-130});
+          }
+          review.samples=[...merged.values()];
+        }
+        saved.priceReviews[String(item.blueprintId)]=review;
+      }
+    };
+    const registerAll=()=>register(admin,saved.items.flatMap(item=>{
+      const review=saved.priceReviews[String(item.blueprintId)];
+      return review?.status==="PRICE_PROPOSAL_READY"&&review.title===item.title&&
+        review.blueprintId===item.blueprintId&&Array.isArray(review.samples)&&review.samples.length
+        ?[{item,review}]:[];
+    }));
+    // Owner "Fix this product": re-read ONE product's private cost record(s)
+    // now, add every available size/color, and report exactly what happened.
+    if(params.has("blueprintId")){
+      const only=Number(params.get("blueprintId"));
+      if(!Number.isSafeInteger(only)||only<=0)return response({error:"Invalid product"},400);
+      let entries=idx.records.filter(e=>e.blueprintId===only);
+      if(!entries.length){
+        idx={records:await inventory()};await save(admin,INDEX,idx);
+        entries=idx.records.filter(e=>e.blueprintId===only);
+      }
+      if(!entries.length)return response({success:true,single:true,found:false,reports:[],
+        ordersCreated:0});
+      const reports:Array<Diag&{held:string[];ok:boolean;error?:string}>=[];
+      for(const entry of entries){
+        const diag:Diag={templateVariants:0,enabledBefore:0,printAreaBefore:0,added:0,priced:0};
+        const held:string[]=[];
+        try{
+          const result=await recoverOne(entry,reason=>held.push(reason),diag);
+          if(result){mergeReady([result]);retry.delete(entry.blueprintId);}
+          reports.push({...diag,held,ok:!!result});
+        }catch(err){
+          reports.push({...diag,held,ok:false,
+            error:err instanceof Error?err.message.slice(0,200):"Supplier check failed"});
+        }
+      }
+      const released=await registerAll();
+      const review=saved.priceReviews[String(only)];
+      saved.retryIds=[...retry];saved.updatedAt=new Date().toISOString();
+      await save(admin,OUTPUT,saved);
+      return response({success:true,single:true,found:true,reports,
+        optionsOnSale:review?.status==="PRICE_PROPOSAL_READY"?review.samples.length:0,
+        registered:released.registered,held:released.held,
+        ordersCreated:0,customerCharges:0,customerPricesChanged:0});
+    }
     const retryMode=cursor>=idx.records.length&&retry.size>0;
     const subset=retryMode?idx.records.filter(e=>retry.has(e.blueprintId))
       .slice(0,Math.min(limit,12)):idx.records.slice(cursor,cursor+limit);
@@ -530,21 +593,7 @@ async function recover(request:Request){
       }
     });
     await Promise.all(workers);
-    for(const {item,review} of ready){
-      saved.items=saved.items.filter(p=>p.blueprintId!==item.blueprintId);
-      saved.items.push(item);
-      const prior=saved.priceReviews[String(item.blueprintId)];
-      if(prior&&prior.providerId===review.providerId&&prior.hiddenCostRecordId===review.hiddenCostRecordId){
-        const merged=new Map(prior.samples.map(v=>[v.variantId,v]));
-        for(const v of review.samples)if(!merged.has(v.variantId)){
-          const minimum=Math.ceil((v.manufacturingCostCents+v.basicUSShippingCents+630)/0.971);
-          const retail=Math.max(v.proposedRetailCents,Math.ceil((minimum+1)/100)*100-1);
-          merged.set(v.variantId,{...v,proposedRetailCents:retail,modeledContributionCents:retail-v.manufacturingCostCents-v.basicUSShippingCents-Math.ceil(retail*.029)-130});
-        }
-        review.samples=[...merged.values()];
-      }
-      saved.priceReviews[String(item.blueprintId)]=review;
-    }
+    mergeReady(ready);
     // Reconcile previously recovered exact-price records as well as new batches.
     const registrationRows=saved.items.flatMap(item=>{
       const review=saved.priceReviews[String(item.blueprintId)];

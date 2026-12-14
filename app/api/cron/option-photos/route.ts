@@ -33,5 +33,7 @@ export async function GET(request:Request){
 }
 export async function POST(request:Request){
   if(!await ownerAuthorized(request))return reply({error:"Not authorized"},401);
-  return runOptionPhotos({limit:limitOf(request),useLock:true});
+  const only=Number(new URL(request.url).searchParams.get("blueprintId"));
+  return runOptionPhotos({limit:limitOf(request),useLock:true,
+    ...(Number.isSafeInteger(only)&&only>0?{blueprintId:only}:{})});
 }
