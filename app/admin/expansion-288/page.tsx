@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {supabase} from "../../../lib/supabase";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
-import {activateReviewedGroups,registerSavedProducts} from "../run-everything";
+import {activateReviewedGroups,recoverAllVariants,registerSavedProducts} from "../run-everything";
 type Product={
   blueprintId:number;title:string;brand:string;category:string;
   image:string;source:string;
@@ -70,7 +70,7 @@ export default function BulkExpansion288(){
   const cancel=useRef(false);
   // One-click "Price & Activate Everything" run (owner-started only).
   const AUTO_STAGES=["activate","restore","audit","deep","costs","prepare",
-    "costs2","save","register","done"] as const;
+    "costs2","save","variants","register","done"] as const;
   type AutoStage=typeof AUTO_STAGES[number];
   const [autoStage,setAutoStage]=useState<AutoStage|null>(null);
   const [autoLog,setAutoLog]=useState<string[]>([]);
@@ -716,6 +716,9 @@ export default function BulkExpansion288(){
             "   Prices saved and eligible products registered for checkout.":
             "   Prices could not be saved yet — see the message below.");
           break;
+        case "variants":
+          logAuto("Adding every available size and color (reading all cost records)…");
+          await recoverAllVariants(logAuto,()=>!autoRun.current);break;
         case "register":await registerSavedProducts(logAuto);break;
         case "done":{
           const ready=items.filter(p=>

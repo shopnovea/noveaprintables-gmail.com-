@@ -103,10 +103,15 @@ async function snapshot():Promise<Snapshot|null>{
           const bases=q.samples.map(v=>
             v.proposedRetailCents-v.basicUSShippingCents)
             .filter(v=>Number.isSafeInteger(v)&&v>=100);
-          if(identicalRetail&&bases.length){
+          // Same exact supplier and private cost template: keep every
+          // owner-approved variant price unchanged and ADD the recovered
+          // sizes/colors the owner snapshot never priced (each recovered
+          // option already passed cost, U.S. shipping, print area and $5).
+          // Checkout for released styles only needs an active listing.
+          if(bases.length){
             reviews[id]={...approved,
               samples:[...approved.samples,...q.samples.filter(v=>!approved.samples.some(a=>a.variantId===v.variantId))],
-              registeredBasePriceCents:Math.min(...bases)};
+              ...(identicalRetail?{registeredBasePriceCents:Math.min(...bases)}:{})};
           }
         }
         continue;

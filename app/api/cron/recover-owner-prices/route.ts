@@ -23,11 +23,22 @@ const OUTPUT="internal/owner-pricing/auto-recovered-288.json";
 const PREFIX="NOVÉA INTERNAL 288 COST DO NOT PRINT — ";
 const response=(v:object,status=200)=>NextResponse.json(v,{status,headers:{"Cache-Control":"private, no-store"}});
 type Entry={id:string;blueprintId:number;providerId:number;title:string};
-type Variant={id:number;cost?:number;is_enabled?:boolean;is_available?:boolean};
+type Variant={id:number;cost?:number;price?:number;is_enabled?:boolean;is_available?:boolean};
+type TemplateImage={id?:string;x?:number;y?:number;scale?:number;angle?:number};
+type TemplateArea={variant_ids?:number[];background?:string;
+  placeholders?:Array<{position?:string;decoration_method?:string;images?:TemplateImage[]}>};
 type Product={id?:string;title?:string;visible?:boolean;blueprint_id?:number;
-  print_provider_id?:number;variants?:Variant[];
-  print_areas?:Array<{variant_ids?:number[];
-    placeholders?:Array<{position?:string}>}>};
+  print_provider_id?:number;variants?:Variant[];print_areas?:TemplateArea[]};
+/** Printify allows at most 100 enabled variants on one product. */
+const MAX_ENABLED_VARIANTS=100;
+/** Lowest .99 retail at or above the fixed style quote that still leaves the
+ * owner's $5 contribution after cost, U.S. shipping, 2.9%+30c and $1 reserve. */
+function fiveDollarRetail(quote:number,cost:number,ship:number){
+  let retail=Math.max(quote,Math.ceil((cost+ship+630)/0.971/100)*100-1);
+  if(retail%100!==99)retail=Math.ceil((retail+1)/100)*100-1;
+  while(retail-cost-ship-(Math.ceil(retail*0.029)+30)-100<500)retail+=100;
+  return retail;
+}
 type Listing={data?:Product[];last_page?:number};
 type CatalogVariant={id:number;title?:string;is_available?:boolean;
   placeholders?:Array<{position?:string;width?:number;height?:number;
@@ -193,6 +204,32 @@ async function recoverOne(
       shipping.set(key,Math.max(shipping.get(key)??0,p.amount));
     }
   }
+  // Older private cost templates listed only the first options in their
+  // print areas, so every other size/color was rejected as "no print area"
+  // even though Printify reports its real cost. Attach each available,
+  // costed variant to an existing template print-area group whose every
+  // panel also exists on that variant's catalog placeholders. The same
+  // DO NOT PRINT placeholder art is reused; nothing is published or ordered.
+  const areas:TemplateArea[]=(record.print_areas??[]).map(a=>({...a,
+    variant_ids:[...(a.variant_ids??[])]}));
+  const covered=new Set(areas.flatMap(a=>a.variant_ids??[]));
+  const added=new Map<number,number>();
+  for(const v of record.variants??[]){
+    if(covered.has(v.id)||v.is_available===false||!valid(v.cost,1))continue;
+    const match=allVariants.filter(x=>x.id===v.id&&x.is_available!==false);
+    if(match.length!==1)continue;
+    const positions=new Set((match[0].placeholders??[]).filter(p=>
+      typeof p.position==="string"&&/^[a-z_]{1,40}$/.test(p.position)&&
+      valid(p.width,100)&&valid(p.height,100)).map(p=>p.position as string));
+    const index=areas.findIndex(a=>(a.placeholders??[]).length>0&&
+      (a.placeholders??[]).every(p=>typeof p.position==="string"&&positions.has(p.position)&&
+        Array.isArray(p.images)&&p.images.length>0&&
+        p.images.every(im=>typeof im.id==="string"&&im.id.length>0)));
+    if(index<0)continue;
+    areas[index].variant_ids!.push(v.id);
+    added.set(v.id,index);
+  }
+  const templateAreas=areas;
   const samples:Sample[]=[];
   const reasons={unavailable:0,printArea:0,shipping:0,contribution:0};
   for(const v of record.variants??[]){
@@ -206,7 +243,7 @@ async function recoverOne(
       valid(a.width,100)&&valid(a.height,100));
     // Optional back/neck panels are NOT required. Release only a single
     // verified print placement already used by the unpublished cost record.
-    const templatePositions=new Set((record.print_areas??[])
+    const templatePositions=new Set(templateAreas
       .filter(area=>area.variant_ids?.includes(v.id))
       .flatMap(area=>area.placeholders??[])
       .map(p=>p.position).filter((p):p is string=>typeof p==="string"));
@@ -242,10 +279,10 @@ async function recoverOne(
       standard!==undefined?"standard":null;
     const ship=method==="economy"?economy:method==="standard"?standard:undefined;
     if(!method||ship===undefined){reasons.shipping++;continue;}
-    const retail=q.retailCents;
+    const retail=fiveDollarRetail(q.retailCents,v.cost,ship);
     const fee=Math.ceil(retail*0.029)+30;
     const contribution=retail-v.cost-ship-fee-100;
-    if(!Number.isFinite(contribution)){reasons.contribution++;continue;}
+    if(!Number.isFinite(contribution)||contribution<500){reasons.contribution++;continue;}
     samples.push({variantId:v.id,option:match[0].title??"Printable option",
       manufacturingCostCents:v.cost,basicUSShippingCents:ship,
       proposedRetailCents:retail,modeledContributionCents:contribution,
@@ -260,20 +297,49 @@ async function recoverOne(
       "SUPPLIER_VARIANTS_UNAVAILABLE");
     return null;
   }
-  // Enable only variants with verified cost, shipping and existing print areas.
+  // Enable only variants with verified cost, shipping and print areas, within
+  // Printify's 100-enabled-variant limit (already-enabled variants first).
   // This updates the private cost template only; never publishes or orders it.
-  const eligible=new Set(samples.map(s=>s.variantId));
+  const alreadyEnabled=new Set((record.variants??[]).filter(v=>v.is_enabled===true).map(v=>v.id));
+  let room=MAX_ENABLED_VARIANTS-alreadyEnabled.size;
+  const eligible=new Set<number>();
+  for(const s of samples){
+    if(alreadyEnabled.has(s.variantId)){eligible.add(s.variantId);continue;}
+    if(room>0){eligible.add(s.variantId);room--;}
+  }
+  for(let i=samples.length-1;i>=0;i--)
+    if(!eligible.has(samples[i].variantId))samples.splice(i,1);
+  if(!samples.length){hold("SUPPLIER_VARIANT_LIMIT");return null;}
   const disabled=(record.variants??[]).filter(v=>eligible.has(v.id)&&v.is_enabled!==true);
-  if(disabled.length){
+  const newAreaIds=[...added.keys()].filter(id=>eligible.has(id));
+  if(disabled.length||newAreaIds.length){
     const {token}=getPrintifyConfig();
+    const keep=new Set(newAreaIds);
+    const printAreas=newAreaIds.length?(record.print_areas??[]).map((area,i)=>({
+      variant_ids:[...(area.variant_ids??[]),
+        ...[...added.entries()].filter(([id,idx])=>idx===i&&keep.has(id)).map(([id])=>id)],
+      ...(typeof area.background==="string"?{background:area.background}:{}),
+      placeholders:(area.placeholders??[]).map(p=>({position:p.position,
+        ...(p.decoration_method?{decoration_method:p.decoration_method}:{}),
+        images:(p.images??[]).map(im=>({id:im.id,x:im.x,y:im.y,scale:im.scale,angle:im.angle}))}))
+    })):undefined;
     const updated=await fetch("https://api.printify.com/v1/shops/"+shopId+"/products/"+entry.id+".json",{
       method:"PUT",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
-      body:JSON.stringify({variants:(record.variants??[]).map(v=>({id:v.id,is_enabled:v.is_enabled===true||eligible.has(v.id)}))}),
-      signal:AbortSignal.timeout(16000)
+      body:JSON.stringify({
+        // Keep each template's internal placeholder price (never a customer price).
+        variants:(record.variants??[]).map(v=>({id:v.id,
+          price:valid(v.price,1)?v.price:19999,
+          is_enabled:v.is_enabled===true||eligible.has(v.id)})),
+        ...(printAreas?{print_areas:printAreas}:{})
+      }),
+      signal:AbortSignal.timeout(20000)
     });
     if(!updated.ok)throw Error("Private template variant update HTTP "+updated.status);
     const verified=await get<Product>("/v1/shops/"+shopId+"/products/"+entry.id+".json");
-    if(verified.visible!==false||disabled.some(v=>!verified.variants?.some(x=>x.id===v.id&&x.is_enabled===true)))
+    const verifiedAreaIds=new Set((verified.print_areas??[]).flatMap(a=>a.variant_ids??[]));
+    if(verified.visible!==false||
+       disabled.some(v=>!verified.variants?.some(x=>x.id===v.id&&x.is_enabled===true))||
+       newAreaIds.some(id=>!verifiedAreaIds.has(id)))
       throw Error("Private template variant enablement not verified.");
   }
   const p=publicByBlueprint.get(entry.blueprintId);
@@ -387,9 +453,11 @@ async function recover(request:Request){
     // Authenticated restart retries supplier reads without deleting any
     // recovered prices or pre-existing active catalog listings.
     const params=new URL(request.url).searchParams;
-    if(saved.fullVariantRecoveryVersion!=="all-variants-v2"){
+    // v3: re-read every private template once to attach every available
+    // size/color to its print area and price each new option at $5+.
+    if(saved.fullVariantRecoveryVersion!=="all-variants-v3"){
       saved.cursor=0;
-      saved.fullVariantRecoveryVersion="all-variants-v2";
+      saved.fullVariantRecoveryVersion="all-variants-v3";
     }
     const seek=Number(params.get("seek"));
     const cursor=params.has("seek")&&Number.isSafeInteger(seek)&&seek>=0&&

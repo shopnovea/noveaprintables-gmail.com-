@@ -103,6 +103,30 @@ export async function activateReviewedGroups(log:Log){
   return {active,held,failedGroups};
 }
 
+/** Re-read every private Printify cost template now (instead of waiting for
+ * the twice-hourly schedule) so every available size/color gets its exact
+ * cost and a $5+ price. Bounded: stops when complete or after 45 batches. */
+export async function recoverAllVariants(log:Log,shouldStop:()=>boolean=()=>false){
+  let batches=0,registered=0,held=0,ready=0;
+  for(;batches<45&&!shouldStop();batches++){
+    let result:Record<string,unknown>;
+    try{result=await post("/api/cron/recover-owner-prices?limit=12");}
+    catch(e){
+      log("   Variant recovery paused: "+(e instanceof Error?e.message:"unavailable")+
+        ". The automatic schedule continues it twice an hour.");
+      break;
+    }
+    registered+=Number(result.registered??0);held+=Number(result.held??0);
+    ready+=Number(result.ready??0);
+    log("   Batch "+(batches+1)+": "+String(result.position??"?")+"/"+String(result.total??"?")+
+      " cost records read, "+String(result.ready??0)+" products priced"+
+      (Number(result.readErrors??0)>0?", "+String(result.readErrors)+" supplier read errors (retried later)":""));
+    if(result.complete===true||!Number(result.processed??0))break;
+  }
+  log("• Every-size/color recovery: "+ready+" product price sets refreshed.");
+  return {batches,registered,held,ready};
+}
+
 /** Register every saved exact-cost price proposal as an active listing.
  * Existing listings with a different approved price are held, not changed. */
 export async function registerSavedProducts(log:Log){
