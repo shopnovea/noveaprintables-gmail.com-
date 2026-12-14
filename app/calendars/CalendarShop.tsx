@@ -117,27 +117,8 @@ export default function Calendars() {
   );
   return (
     <main className="calendar-page">
-      <div className="calendar-announcement">
-        A LITTLE HAPPINESS GOES A LONG WAY ✨
-      </div>
 
-      <header className="calendar-header">
-        <a href="/" className="calendar-logo">
-          NOVÉA ODELIS
-          <span>PRINTABLES</span>
-        </a>
-
-        <p>Inspired by Life. Created with Love.</p>
-
-        <nav aria-label="Main navigation">
-          <a href="/">HOME</a>
-          <a href="/coloring-pages">COLORING PAGES</a>
-          <a href="/activity-center">ACTIVITY CENTER</a>
-          <a href="/calendars" aria-current="page">CALENDARS</a>
-          <a href="/free-printables">FREE PRINTABLES</a>
-          <a href="/pricing">PRICING</a>
-        </nav>
-      </header>
+      {/* Site-wide store header now comes from app/SiteHeader.tsx */}
 
       <div className="back-to-shop-row">
         <button className="back-to-shop" type="button" disabled={checkingOut} onClick={() => { window.location.assign("/#shop"); }}>Home</button>

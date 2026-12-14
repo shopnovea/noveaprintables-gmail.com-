@@ -25,30 +25,8 @@ const calendars = [
 export default function PricingPage() {
   return (
     <main className="pricing-page">
-      <div className="pricing-announcement">
-        A LITTLE HAPPINESS GOES A LONG WAY ✨
-      </div>
 
-      <header className="pricing-header">
-        <a href="/" className="pricing-logo">
-          NOVÉA ODELIS
-          <span>PRINTABLES</span>
-        </a>
-
-        <p className="pricing-tagline">
-          Inspired by Life. Created with Love.
-        </p>
-
-        <nav aria-label="Main navigation">
-          <a href="/">HOME</a>
-          <a href="/coloring-pages">COLORING PAGES</a>
-          <a href="/activity-center">ACTIVITY CENTER</a>
-          <a href="/calendars">CALENDARS</a>
-          <a href="/free-printables">FREE PRINTABLES</a>
-          <a href="/pricing" aria-current="page">PRICING</a>
-          <a href="/#about">ABOUT</a>
-        </nav>
-      </header>
+      {/* Site-wide store header now comes from app/SiteHeader.tsx */}
 
       <div className="back-to-shop-row">
         <a className="back-to-shop" href="/#shop">Home</a>

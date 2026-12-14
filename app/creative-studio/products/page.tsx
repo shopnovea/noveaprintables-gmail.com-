@@ -2966,6 +2966,9 @@ export default function KeepsakeProducts() {
    function syncFromUrl(){
      const params=new URLSearchParams(window.location.search);
      setFromStudio(params.get("fromStudio")==="1");
+     // Site-wide header search sends ?q=… here.
+     const q=params.get("q");
+     if(q!==null)setSearchQuery(q.slice(0,80));
      const rawSize=params.get("perPage");
      const requestedSize=rawSize==="all"?"all":Number(rawSize);
      // Older shared links with 10/20/40 stay valid and round up to full rows.

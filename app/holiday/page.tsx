@@ -22,10 +22,7 @@ export default function HolidayPage() {
 
   return (
     <main className="holiday-page">
-      <header className="header">
-        <a href="/" className="logo" aria-label="NOVÉA Printables Home">NOVĒA</a>
-        <a href="/"> BACK TO HOME</a>
-      </header>
+      {/* Site-wide store header now comes from app/SiteHeader.tsx */}
       <section className="intro">
         <span className="eyebrow">SEASONAL COLORING COLLECTIONS</span>
         <h1>Celebrate the <em>little moments.</em></h1>

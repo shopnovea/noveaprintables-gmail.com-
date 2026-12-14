@@ -514,19 +514,7 @@ export default function ColoringPages() {
         lineHeight: 1.6,
       }}
     >
-      <div className="shop-announcement">A LITTLE HAPPINESS GOES A LONG WAY ✨</div>
-      <header className="shop-header">
-        <a href="/" className="shop-logo">NOVÉA ODELIS<span>PRINTABLES</span></a>
-        <p>Inspired by Life. Created with Love.</p>
-        <nav aria-label="Main navigation">
-          <a href="/">HOME</a>
-          <a href="/coloring-pages" aria-current="page">COLORING PAGES</a>
-          <a href="/activity-center">ACTIVITY CENTER</a>
-          <a href="/calendars">CALENDARS</a>
-          <a href="/free-printables">FREE PRINTABLES</a>
-          <a href="/pricing">PRICING</a>
-        </nav>
-      </header>
+      {/* Site-wide store header now comes from app/SiteHeader.tsx */}
       <div className="shop-back"><button type="button" disabled={loading} onClick={() => { window.location.assign("/#shop"); }}>Home</button></div>
       <h1 className="shop-title">Coloring Pages</h1>
       <section aria-label="How coloring pages work" style={{maxWidth:730,margin:"12px auto 22px",padding:"18px 20px",background:"#F5EDE3",border:"1px solid #DCC9B3",borderRadius:14,textAlign:"center"}}>

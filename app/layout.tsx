@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import SafeAnalytics from "./Analytics";
 import BackToTop from "./BackToTop";
 import NavigationPolish from "./NavigationPolish";
+import SiteHeader from "./SiteHeader";
 import OwnerPricingSync, {OwnerManagementLink} from "./OwnerPricingSync";
 
 export const metadata: Metadata = {
@@ -77,6 +78,7 @@ export default function RootLayout({
             __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
           }}
         />
+        <SiteHeader />
         {children}
         <div
           role="navigation"

@@ -170,27 +170,8 @@ function FreePrintableCard({name,slug,preview,pdf}: {name:string;slug:string;pre
 export default function FreePrintablesPage() {
   return (
     <main className="free-page">
-      <div className="free-announcement">
-        A LITTLE HAPPINESS GOES A LONG WAY ✨
-      </div>
 
-      <header className="free-header">
-        <a href="/" className="free-logo">
-          NOVÉA ODELIS
-          <span>PRINTABLES</span>
-        </a>
-
-        <p>Inspired by Life. Created with Love.</p>
-
-        <nav aria-label="Main navigation">
-          <a href="/">HOME</a>
-          <a href="/coloring-pages">COLORING PAGES</a>
-          <a href="/activity-center">ACTIVITY CENTER</a>
-          <a href="/calendars">CALENDAR</a>
-          <a href="/free-printables" aria-current="page">FREE PRINTABLES</a>
-          <a href="/pricing">PRICING</a>
-        </nav>
-      </header>
+      {/* Site-wide store header now comes from app/SiteHeader.tsx */}
 
       <div className="back-to-shop-row">
         <a className="back-to-shop" href="/#shop">Home</a>

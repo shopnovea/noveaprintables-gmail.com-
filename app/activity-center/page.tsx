@@ -555,19 +555,7 @@ export default function ActivityCenter() {
         lineHeight: 1.6,
       }}
     >
-      <div className="shop-announcement">A LITTLE HAPPINESS GOES A LONG WAY ✨</div>
-      <header className="shop-header">
-        <a href="/" className="shop-logo">NOVÉA ODELIS<span>PRINTABLES</span></a>
-        <p>Inspired by Life. Created with Love.</p>
-        <nav aria-label="Main navigation">
-          <a href="/">HOME</a>
-          <a href="/coloring-pages">COLORING PAGES</a>
-          <a href="/activity-center" aria-current="page">ACTIVITY CENTER</a>
-          <a href="/calendars">CALENDARS</a>
-          <a href="/free-printables">FREE PRINTABLES</a>
-          <a href="/pricing">PRICING</a>
-        </nav>
-      </header>
+      {/* Site-wide store header now comes from app/SiteHeader.tsx */}
       <div className="back-to-shop-row">
         <button className="back-to-shop" type="button" disabled={loading} onClick={() => { window.location.assign("/#shop"); }}>Home</button>
       </div>
