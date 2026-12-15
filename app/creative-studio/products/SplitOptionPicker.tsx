@@ -73,7 +73,7 @@ export default function SplitOptionPicker({rows,value,onChange,fallbackLabel}:{
       return <label key={name} style={{display:"block",fontWeight:600,fontSize:15}}>{name.replace(/ \d+$/,"")}
         <select aria-label={"Choose "+name.toLowerCase()} value={current[col]}
           onChange={e=>pick(col,e.target.value)} style={selectStyle}>
-          {all.map(v=><option key={v} value={v}>{v}{fits.has(v)?"":" (other "+names.filter((_,i)=>i!==col).map(x=>x.toLowerCase()).join("/")+")"}</option>)}
+          {all.map(v=><option key={v} value={v}>{v}{fits.has(v)?"":" (not in "+current.filter((_,i)=>i!==col).join(" / ")+")"}</option>)}
         </select></label>;
     })}
   </div>;
