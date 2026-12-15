@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 
 // Fetch one supplier gallery only when the product has no usable built-in
 // supplier photos. Existing NOVÉA photos render without live supplier calls.
@@ -46,25 +46,25 @@ function loadGallery(title:string):Promise<string[]>{
 export function usePrintifyGallery(title:string,fallback:readonly string[]){
   const [resolved,setResolved]=useState<{title:string;images:string[]}|null>(null);
   useEffect(()=>{
-    // The public catalog already includes the genuine supplier photos
-    // approved for NOVÉA. Use them without making a Printify API request
-    // for every visible card. Only find an additional supplier photo when
-    // a listing has no usable fallback images at all.
-    if(fallback.some(src=>typeof src==="string"&&
-      src.startsWith("https://images.printify.com/"))){
-      setResolved({title,images:[]});
-      return;
-    }
+    // Always load the product's full Printify photo set (cached per title,
+    // max 3 requests at a time) so shoppers can arrow through every angle.
     let mounted=true;
     void loadGallery(title).then(images=>{
       if(mounted)setResolved({title,images});
     });
     return()=>{mounted=false;};
   },[title,fallback.length]);
-  // Do not mix photographs between products while the selection changes.
-  // Already configured NOVÉA photos are used first. Only an empty photo
-  // collection triggers the supplier lookup.
-  const official=resolved?.title===title?resolved.images:[];
-  return official.length?official:
-    Array.from(new Set(fallback.filter(Boolean)));
+  // Built-in NOVÉA photo first, then every other Printify photo, without
+  // repeats (the same photo can appear with a different ?size suffix).
+  const official=resolved?.title===title?resolved.images:null;
+  const fallbackKey=fallback.join("|");
+  return useMemo(()=>{
+    const seen=new Set<string>();
+    return [...fallback.filter(Boolean),...(official??[])].filter(src=>{
+      let key=src;
+      try{key=new URL(src).pathname;}catch{/* keep full string */}
+      if(seen.has(key))return false;seen.add(key);return true;
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[fallbackKey,official]);
 }
