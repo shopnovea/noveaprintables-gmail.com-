@@ -135,7 +135,7 @@ export default function Home(){
         {r.list.map(i=><a key={i.blueprintId} href={productHref(i.title)} className="nh-card">
           <span className="nh-card-img"><img src={photo(i)} alt="" loading="lazy"/></span>
           <span className="nh-card-title">{i.title}</span>
-          <span className="nh-card-price">{"From "+money(i.priceFromCents as number)}</span>
+          <span className="nh-card-price">{money(i.priceFromCents as number)}</span>
           <span className="nh-card-ship">Free shipping</span>
         </a>)}
       </div>
