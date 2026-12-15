@@ -79,7 +79,7 @@ export async function removeTemp(shopId:string,id:string){
   catch(e){return /HTTP 404/.test(e instanceof Error?e.message:"");}
 }
 function signature(providerId:number,ids:number[]){
-  return "v5-real:"+providerId+":"+createHash("sha1").update([...ids].sort((a,b)=>a-b).join(",")).digest("hex").slice(0,16);
+  return "v6-real:"+providerId+":"+createHash("sha1").update([...ids].sort((a,b)=>a-b).join(",")).digest("hex").slice(0,16);
 }
 
 async function photograph(target:{blueprintId:number;providerId:number;title:string;variantIds:number[]},
@@ -209,10 +209,11 @@ async function capture(created:ShopProduct&{id:string},ids:number[],bp:number,pi
         if(!want)continue;
         let best:{src:string;d:number}|null=null;
         for(const g of gallery){
+          if(!sameColorFamily(g.rgb,want))continue;
           const d=Math.hypot(g.rgb[0]-want[0],g.rgb[1]-want[1],g.rgb[2]-want[2]);
           if(!best||d<best.d)best={src:g.src,d};
         }
-        if(!best||best.d>70)continue;
+        if(!best||best.d>60)continue;
         let url=stored.get(best.src);
         if(!url){
           const r=await fetch(best.src,{signal:AbortSignal.timeout(20000),cache:"no-store"});
@@ -243,6 +244,23 @@ async function capture(created:ShopProduct&{id:string},ids:number[],bp:number,pi
 
 /** True for flat illustrations: most neighbouring product pixels are
  * exactly equal. Real photos (studio or lifestyle) score far lower. */
+/** Same color family: neutrals (black/white/grey) only match neutrals of a
+ * similar lightness; colors must have nearly the same hue (green ≠ navy). */
+function hsl(rgb:[number,number,number]){
+  const [r,g,b]=rgb.map(x=>x/255);const max=Math.max(r,g,b),min=Math.min(r,g,b);
+  const l=(max+min)/2,d=max-min;
+  const s=d===0?0:d/(1-Math.abs(2*l-1));
+  let h=0;
+  if(d){h=max===r?((g-b)/d)%6:max===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360;}
+  return {h,s,l};
+}
+function sameColorFamily(a:[number,number,number],b:[number,number,number]){
+  const x=hsl(a),y=hsl(b);
+  const neutral=(c:{s:number;l:number})=>c.s<0.18||c.l<0.12||c.l>0.92;
+  if(neutral(x)||neutral(y))return neutral(x)&&neutral(y)&&Math.abs(x.l-y.l)<0.18;
+  const dh=Math.min(Math.abs(x.h-y.h),360-Math.abs(x.h-y.h));
+  return dh<=22&&Math.abs(x.l-y.l)<0.25;
+}
 /** Main garment color of a product photo: ignores the background, near-white
  * and skin tones, then takes the most common remaining color. */
 async function garmentColor(body:ArrayBuffer):Promise<[number,number,number]|null>{
