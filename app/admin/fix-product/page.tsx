@@ -62,6 +62,33 @@ export default function FixProduct(){
   const [allNote,setAllNote]=useState("");
   const stopRef=useRef(false);
   useEffect(()=>{setAllRows(loadRows());},[]);
+  const [photoBusy,setPhotoBusy]=useState(false);
+  const [photoNote,setPhotoNote]=useState("");
+  const photoStop=useRef(false);
+  async function makeAllPhotos(){
+    photoStop.current=false;setPhotoBusy(true);let made=0,waits=0;
+    try{
+      for(;;){
+        if(photoStop.current){setPhotoNote("Paused. "+made+" photos made. Click again to continue.");break;}
+        const r=await ownerPost("/api/cron/option-photos?limit=2");
+        if(r.busy===true){
+          setPhotoNote("Waiting for the automatic photo job to finish its turn… ("+made+" made so far)");
+          if(++waits>40)break;
+          await new Promise(res=>setTimeout(res,20000));continue;
+        }
+        waits=0;
+        for(const x of Array.isArray(r.results)?r.results as Array<Record<string,unknown>>:[])
+          if(typeof x.photos==="number")made+=x.photos;
+        if(r.complete===true||!Number(r.processed??0)){
+          setPhotoNote("All done. "+made+" color/style photos made this run.");break;}
+        setPhotoNote("Making photos… "+made+" made"+
+          (Number.isFinite(Number(r.done))&&Number.isFinite(Number(r.styles))?
+            " · product "+String(r.done)+" of "+String(r.styles):"")+". Keep this tab open.");
+        await new Promise(res=>setTimeout(res,2000));
+      }
+    }catch(e){setPhotoNote("Stopped: "+(e instanceof Error?e.message:"unavailable")+". Click again to continue.");}
+    finally{setPhotoBusy(false);}
+  }
   async function fixAll(fresh:boolean,retryProblems=false){
     stopRef.current=false;setAllBusy(true);
     let rows=fresh?[]:loadRows();
@@ -181,6 +208,19 @@ export default function FixProduct(){
           <td>{r.title}</td><td>{r.onSale} on sale of {r.offered}</td><td>{r.added?"+"+r.added:""}</td></tr>)}</tbody></table>
       </details>
     </div>}
+    <h2 style={{color:"#652C46",marginTop:34}}>Make color photos for all products</h2>
+    <p>Makes a real photo for every color and style, so the shop picture matches what
+      the shopper picks. Run it after Fix all products finishes. Keep the tab open;
+      if it stops, click again and it continues.</p>
+    <div style={{display:"flex",gap:10}}>
+      <button type="button" disabled={photoBusy||allBusy} onClick={()=>void makeAllPhotos()}
+        style={{background:"#4F8A5E",color:"white",border:"none",borderRadius:10,
+        padding:"14px 22px",fontWeight:800,fontSize:17,cursor:"pointer",opacity:photoBusy?.6:1}}>
+        {photoBusy?"Making photos…":"Make all photos"}</button>
+      {photoBusy&&<button type="button" onClick={()=>{photoStop.current=true;}}
+        style={{border:"1px solid #b9a2af",background:"white",borderRadius:10,padding:"14px 18px"}}>Pause</button>}
+    </div>
+    {photoNote&&<p style={{fontWeight:700}}>{photoNote}</p>}
     <h2 style={{color:"#652C46",marginTop:34}}>Fix one product</h2>
     <p>Type a product name, then click <b>Fix</b>. It adds every size and color
       Printify offers (priced at $5+ profit), makes its option photos, and tells
