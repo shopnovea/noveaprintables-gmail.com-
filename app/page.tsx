@@ -51,10 +51,18 @@ export default function Home(){
 
   // Rotating banner: one popular product from several departments.
   const slides=useMemo(()=>{
-    const out:Item[]=[];
-    for(const cat of ["Drinkware","Clothing","Home Decor","Baby & Kids","Pet Accessories"]){
-      const found=items.find(i=>i.category===cat&&!out.includes(i));
-      if(found)out.push(found);
+    // A wide mix: a different product each time, never the same photo twice.
+    const slots:Array<[string,RegExp?]>=[
+      ["Drinkware"],["Clothing"],["Accessories",/ornament/i],["Home Decor"],
+      ["Baby & Kids"],["Pet Accessories",/\b(?:pet|dog)\b/i],["Kitchen & Dining"],
+      ["Wall Art & Posters"],["Tote Bags"],["Journals & Notebooks"],["Clothing"],
+      ["Accessories",/ornament/i],["Drinkware"],["Phone Cases & Accessories",/\bcases?\b/i],
+      ["Baby & Kids"],["Home Decor"]];
+    const out:Item[]=[];const seen=new Set<string>();
+    for(const [cat,re] of slots){
+      const found=items.find(i=>i.category===cat&&(!re||re.test(i.title))&&
+        !out.includes(i)&&!seen.has(i.image));
+      if(found){out.push(found);seen.add(found.image);}
     }
     return out;
   },[items]);
@@ -93,7 +101,7 @@ export default function Home(){
           {current?<a href={productHref(current.title)} className="nh-slide-card">
             <img src={photo(current)} alt={current.title}/>
             <span className="nh-slide-caption"><b>{current.title}</b>
-              <span>From {money(current.priceFromCents as number)} · Free shipping</span></span>
+              <span>Free customization · Free U.S. shipping</span></span>
           </a>:<div className="nh-slide-card nh-slide-empty" aria-hidden="true"/>}
           {slides.length>1&&<div className="nh-slide-controls">
             <button type="button" aria-label="Previous product"
