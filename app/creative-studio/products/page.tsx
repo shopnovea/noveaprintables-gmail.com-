@@ -2391,7 +2391,7 @@ function approvedItemPriceForVariant(variantId:number):Promise<number|null>{
  */
 type LiveProductAvailability={
  available?:boolean;variantId?:number;itemPriceCents?:number;
- includedBasicUSShipping?:boolean;
+ includedBasicUSShipping?:boolean;reason?:string;
 };
 const pendingLiveAvailability=new Map<number,Promise<LiveProductAvailability|null>>();
 function checkLiveProductAvailability(id:number):Promise<LiveProductAvailability|null>{
@@ -2711,6 +2711,29 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    return()=>{active=false;};
  },[chosen?.variantId]);
  const stockState=chosen&&stock?.id===chosen.variantId?stock.state:"checking";
+ // Open on an option that can actually be ordered: clothing prefers White in
+ // Small, then White, then Small; everything else keeps its natural order.
+ const [defaultPicked,setDefaultPicked]=useState(false);
+ useEffect(()=>{
+   if(defaultPicked||userPicked||options.length<2)return;
+   let active=true;
+   const parts=(o:string)=>o.split("/").map(x=>x.trim().toLowerCase());
+   const isWhite=(o:string)=>parts(o).some(x=>x==="white");
+   const isSmall=(o:string)=>parts(o).some(x=>x==="s"||x==="small");
+   const rank=(o:string)=>garment?(isWhite(o)&&isSmall(o)?0:isWhite(o)?1:isSmall(o)?2:3):0;
+   const order=[...options].map((v,i)=>({v,i})).sort((a,b)=>rank(a.v.option)-rank(b.v.option)||a.i-b.i)
+     .map(x=>x.v).slice(0,8);
+   void (async()=>{
+     for(const v of order){
+       const r=await checkLiveProductAvailability(v.variantId);
+       if(!active)return;
+       if(!r||r.available!==false){setSelected(v.variantId);break;}
+     }
+     if(active)setDefaultPicked(true);
+   })();
+   return()=>{active=false;};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[options,userPicked,defaultPicked]);
  const cents=chosen?.priceCents??quote?.cents;
  const matched=chosen?photoForSelectedProduct(product.title,chosen.option,gallery):null;
  // Option photos are real product photos (drawings are filtered out), so
