@@ -3242,8 +3242,8 @@ export default function KeepsakeProducts() {
       .novea-shop-head{padding:18px 0 6px}
       .novea-shop-head h1{margin:0;font:700 clamp(26px,3.4vw,36px) Georgia,serif;color:#652c46}
       .novea-shop-head>p{margin:6px 0 0;color:#2F6B3E;font-weight:700;font-size:14px}
-      .novea-chips{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0 14px}
-      @media (max-width:640px){.novea-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.novea-chips::-webkit-scrollbar{display:none}}
+      .novea-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:12px 0 14px}
+      @media (max-width:640px){.novea-chips{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.novea-chips::-webkit-scrollbar{display:none}}
       .novea-chip{flex:0 0 auto;border:1px solid #D9CCD2;background:#fff;color:#3B2A31;border-radius:20px;padding:9px 14px;font:700 14px Arial,sans-serif;cursor:pointer;min-height:40px}
       .novea-chip:hover{border-color:#652c46}
       .novea-chip-on{background:#652c46;border-color:#652c46;color:#fff}
