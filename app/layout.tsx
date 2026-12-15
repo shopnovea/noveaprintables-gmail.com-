@@ -155,9 +155,7 @@ nav[aria-label="Primary navigation"] a[aria-current="page"] {
   box-shadow: none !important;
 }
 nav[aria-label="Breadcrumb"] [aria-current="page"] {
-  text-decoration: underline !important;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 5px;
+  text-decoration: none !important;
 }
 .header nav a.account-nav-link {
   background: #FFFDFB !important;
@@ -173,12 +171,18 @@ nav[aria-label="Breadcrumb"] [aria-current="page"] {
           nav[aria-label="Breadcrumb"] a {
             background: transparent !important;
             color: #652C46 !important;
-            text-decoration: underline !important;
-            text-underline-offset: 5px !important;
+            text-decoration: none !important;
             box-shadow: none !important;
             border: 0 !important;
             border-radius: 0 !important;
             font-weight: 700 !important;
+          }
+          .shop-back button:hover,
+          .shop-back a:hover,
+          .novea-studio a.studio-back:hover,
+          nav[aria-label="Breadcrumb"] a:hover {
+            text-decoration: underline !important;
+            text-underline-offset: 4px !important;
           }
           .shop-back button,
           .shop-back a {
