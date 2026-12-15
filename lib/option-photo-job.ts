@@ -79,7 +79,7 @@ export async function removeTemp(shopId:string,id:string){
   catch(e){return /HTTP 404/.test(e instanceof Error?e.message:"");}
 }
 function signature(providerId:number,ids:number[]){
-  return "v7-real:"+providerId+":"+createHash("sha1").update([...ids].sort((a,b)=>a-b).join(",")).digest("hex").slice(0,16);
+  return "v8-real:"+providerId+":"+createHash("sha1").update([...ids].sort((a,b)=>a-b).join(",")).digest("hex").slice(0,16);
 }
 
 async function photograph(target:{blueprintId:number;providerId:number;title:string;variantIds:number[]},
@@ -192,7 +192,7 @@ async function capture(created:ShopProduct&{id:string},ids:number[],bp:number,pi
     try{
       const bpInfo=await printify<{images?:string[]}>("/v1/catalog/blueprints/"+bp+".json");
       const gallery:Array<{src:string;rgb:[number,number,number]}>=[];
-      for(const src of (bpInfo.images??[]).filter(u=>typeof u==="string"&&/^https:\/\//.test(u)).slice(0,24)){
+      for(const src of (bpInfo.images??[]).filter(u=>typeof u==="string"&&/^https:\/\//.test(u)).slice(0,80)){
         try{
           const r=await fetch(src,{signal:AbortSignal.timeout(20000),cache:"no-store"});
           if(!r.ok)continue;
