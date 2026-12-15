@@ -35,10 +35,11 @@ export default function SiteHeader(){
     <div style={{maxWidth:1240,margin:"0 auto",padding:"12px 16px",display:"flex",
       flexWrap:"wrap",alignItems:"center",gap:"10px 18px"}}>
       <a href="/" aria-label="NOVÉA ODELIS home" style={{textDecoration:"none",color:"#652C46",
-        display:"flex",flexDirection:"column",lineHeight:1}}>
+        display:"flex",flexDirection:"column",alignItems:"center",lineHeight:1}}>
+        {/* paddingLeft balances the trailing letter-spacing so both lines are truly centered */}
         <span style={{fontFamily:"Georgia, 'Times New Roman', serif",fontWeight:700,fontSize:24,
-          letterSpacing:1}}>NOVÉA ODELIS</span>
-        <span style={{fontSize:10,letterSpacing:3,marginTop:3,color:"#7E6470"}}>PERSONALIZED GIFTS</span>
+          letterSpacing:1,paddingLeft:1}}>NOVÉA ODELIS</span>
+        <span style={{fontSize:10,letterSpacing:3,paddingLeft:3,marginTop:3,color:"#7E6470"}}>PERSONALIZED GIFTS</span>
       </a>
       <form action="/creative-studio/products" method="get" role="search"
         style={{flex:"1 1 320px",minWidth:0,display:"flex"}}>
