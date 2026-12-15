@@ -2698,7 +2698,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const chosen=options.find(v=>v.variantId===selected);
  // Ask Printify (through the same check checkout uses) whether the chosen
  // size/color can be made BEFORE the shopper spends time designing it.
- const [stock,setStock]=useState<{id:number;state:"checking"|"ok"|"out"}|null>(null);
+ const [stock,setStock]=useState<{id:number;state:"checking"|"ok"|"out";reason?:string}|null>(null);
  useEffect(()=>{
    if(!chosen)return;
    let active=true;const id=chosen.variantId;
@@ -2706,7 +2706,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    void checkLiveProductAvailability(id).then(r=>{
      if(!active)return;
      // Only a definite "no" blocks; a network hiccup never does.
-     setStock({id,state:r&&r.available===false?"out":"ok"});
+     setStock({id,state:r&&r.available===false?"out":"ok",reason:r?.reason});
    });
    return()=>{active=false;};
  },[chosen?.variantId]);
@@ -2777,6 +2777,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><p style={{fontSize:12,color:"#247A43",margin:"4px 0 8px"}}>FREE U.S. SHIPPING</p></>}
    {chosen&&stockState==="out"?<>
        <p role="status" style={{fontSize:13,fontWeight:700,color:"#8d3f56",margin:"4px 0"}}>This size/color isn't available right now. Please choose another.</p>
+       {ownerBrowser()&&<p style={{fontSize:11,color:"#777",margin:"0 0 4px"}}>Owner note: {stock?.reason??"unknown"}</p>}
        <button type="button" className="novea-purchase-link" disabled style={{opacity:.5,cursor:"not-allowed"}}>Customize for Free</button></>
      :chosen&&stockState==="checking"?<button type="button" className="novea-purchase-link" disabled style={{opacity:.7,cursor:"wait"}}>Checking availability…</button>
      :chosen?<Link className="novea-purchase-link" href={"/creative-studio/products/editor?variant="+chosen.variantId+"&blueprintId="+product.blueprintId}>Customize for Free</Link>:<button type="button" className="novea-purchase-link" onClick={()=>{setOptionsRequested(true);onView();}}>Customize for Free</button>}
@@ -2785,6 +2786,8 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
 /** Only NOVÉA's own public option-photo storage URLs are shown. */
 /** One entry per photo: Printify serves the same photo at several addresses
  * (/api/catalog/ID?s=520, /ID…); its 24-character ID identifies it. */
+/** True on the owner's own browsers (marked when Management is opened). */
+function ownerBrowser(){try{return localStorage.getItem("novea-owner-browser")==="1";}catch{return false;}}
 function uniquePhotos(list:readonly string[]):string[]{
   const seen=new Set<string>();
   return list.filter(src=>{

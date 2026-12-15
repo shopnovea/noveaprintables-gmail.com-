@@ -30,8 +30,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store" };
-function unavailable() {
-  return NextResponse.json({ available: false }, { headers });
+/** `reason` is a short code (never costs or supplier secrets) so the owner
+ * can see WHY an option can't be ordered. */
+function unavailable(reason = "unknown") {
+  return NextResponse.json({ available: false, reason }, { headers });
 }
 
 /** Read-only, exact-variant public checkout availability. No payment actions. */
@@ -39,11 +41,11 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const diagnostic = params.get("diagnostic") === "readiness"; // Vercel logs only; response unchanged.
   const rawId = params.get("variantId");
-  if (!rawId || !/^[1-9][0-9]{1,8}$/.test(rawId)) return unavailable();
+  if (!rawId || !/^[1-9][0-9]{1,8}$/.test(rawId)) return unavailable("bad_id");
   const variantId = Number(rawId);
-  if ([38526,179114,261570,38037,87747,87633].includes(variantId)) return unavailable(); // Discontinued unverified garments.
-  if (variantId === 69369) return unavailable(); // One-sided oval retired; no new checkout.
-  if (variantId === 120770) return unavailable(); // Youth polo held: unverified single-chest supplier cost.
+  if ([38526,179114,261570,38037,87747,87633].includes(variantId)) return unavailable("retired"); // Discontinued unverified garments.
+  if (variantId === 69369) return unavailable("retired"); // One-sided oval retired; no new checkout.
+  if (variantId === 120770) return unavailable("held"); // Youth polo held: unverified single-chest supplier cost.
   const approved = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus(),...longSleeveReplacementSkus(),...youthCompetitorSkus(),...budgetGarmentSkus()];
   const matches = approved.filter(v => v.variantId === variantId);
   const baby=await resolveBabyKidsVariant(variantId);
@@ -52,7 +54,7 @@ export async function GET(request: Request) {
   // shop cost, present-day U.S. shipping and print layout agree.
   const expansionSku = matches.length===0&&!extra&&!baby
     ? await resolveExpansionSku(variantId).catch(()=>null):null;
-  if (matches.length !== 1 && !extra && !baby && !expansionSku) return unavailable();
+  if (matches.length !== 1 && !extra && !baby && !expansionSku) return unavailable("not_on_sale");
   // Mirror the existing Stripe checkout contribution floor BEFORE listing
   // a product as purchasable. Never expose an approved price if its
   // manufacturing, included U.S. delivery and estimated card fees leave
@@ -64,7 +66,7 @@ export async function GET(request: Request) {
       fixed.estimatedShippingCents);
     const cardFees=Math.ceil(total*0.029)+30;
     if(total-fixed.productionCostCents-fixed.estimatedShippingCents-
-        cardFees<500)return unavailable();
+        cardFees<500)return unavailable("under_5_profit");
   }
   const title = baby?.title ?? extra?.title ?? expansionSku?.title ?? matches[0].title;
 
@@ -83,14 +85,14 @@ export async function GET(request: Request) {
     if (diagnostic) console.warn("NOVÉA checkout readiness: configuration",{
       variantId, title, readiness
     });
-    return unavailable();
+    return unavailable("checkout_setup");
   }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !service) {
     if(diagnostic)console.warn("NOVÉA checkout readiness: database credentials not configured",{variantId,title});
-    return unavailable();
+    return unavailable("database_setup");
   }
   try {
     await requireUSPrintifyProvider(baby?.providerId ?? extra?.providerId ?? expansionSku?.providerId ?? matches[0].providerId);
@@ -103,7 +105,7 @@ export async function GET(request: Request) {
       if(diagnostic)console.warn("NOVÉA checkout readiness: owner listing lookup",{
         variantId,title,code:mouseError?.code??null,hasSeller:!!mouse?.seller_id
       });
-      return unavailable();
+      return unavailable("owner_listing");
     }
     const { data: listings, error } = await db.from("products")
       .select("title,status,price").eq("seller_id", mouse.seller_id)
@@ -130,7 +132,7 @@ export async function GET(request: Request) {
         status:listings?.[0]?.status??null,
         priceMatches:registrationMatches,
       });
-      return unavailable();
+      return unavailable("not_registered");
     }
 
     if(expansionSku){
@@ -201,6 +203,6 @@ export async function GET(request: Request) {
       title, variantId,
       reason: error instanceof Error ? error.message.slice(0, 160) : "Supplier check unavailable"
     });
-    return unavailable();
+    return unavailable("supplier_check_failed");
   }
 }
