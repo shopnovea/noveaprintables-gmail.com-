@@ -2564,10 +2564,10 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
       .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
     return()=>controller.abort();
   },[product.blueprintId]);
-  const gallery=[...new Set([
+  const gallery=uniquePhotos([
     ...(details?.images??[]),...product.images
   ].filter(src=>typeof src==="string"&&
-    src.startsWith("https://images.printify.com/")))];
+    src.startsWith("https://images.printify.com/")));
   const chosen=Math.min(selectedImage,Math.max(0,gallery.length-1));
   const chosenReady=readyOptions.find(p=>p.variantId===selectedOptionId);
   return <div className="novea-browse-detail">
@@ -2692,7 +2692,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    },25000);
    return()=>{active=false;window.clearInterval(timer);};
  },[photosPending,product.blueprintId]);
- const gallery=[...new Set([...product.images,...(details?.images??[])])];
+ const gallery=uniquePhotos([...product.images,...(details?.images??[])]);
  const chosen=options.find(v=>v.variantId===selected);
  const cents=chosen?.priceCents??quote?.cents;
  const matched=chosen?photoForSelectedProduct(product.title,chosen.option,gallery):null;
@@ -2762,6 +2762,16 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  </div></SharedCatalogCard>;
 }
 /** Only NOVÉA's own public option-photo storage URLs are shown. */
+/** One entry per photo: Printify serves the same photo at several addresses
+ * (/api/catalog/ID?s=520, /ID…); its 24-character ID identifies it. */
+function uniquePhotos(list:readonly string[]):string[]{
+  const seen=new Set<string>();
+  return list.filter(src=>{
+    if(!src)return false;
+    const key=src.match(/[0-9a-f]{24}/i)?.[0]?.toLowerCase()??src;
+    if(seen.has(key))return false;seen.add(key);return true;
+  });
+}
 function safeOptionPhotos(raw:unknown):Record<string,string>{
  const safe:Record<string,string>={};
  if(!raw||typeof raw!=="object")return safe;

@@ -61,8 +61,10 @@ export function usePrintifyGallery(title:string,fallback:readonly string[]){
   return useMemo(()=>{
     const seen=new Set<string>();
     return [...fallback.filter(Boolean),...(official??[])].filter(src=>{
-      let key=src;
-      try{key=new URL(src).pathname;}catch{/* keep full string */}
+      // Printify serves one photo at several addresses (/api/catalog/ID?s=520,
+      // /ID, …); its 24-character photo ID identifies it.
+      let key=src.match(/[0-9a-f]{24}/i)?.[0]?.toLowerCase()??src;
+      if(key===src){try{key=new URL(src).pathname;}catch{/* keep full string */}}
       if(seen.has(key))return false;seen.add(key);return true;
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
