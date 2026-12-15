@@ -2698,6 +2698,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const chosen=options.find(v=>v.variantId===selected);
  // Ask Printify (through the same check checkout uses) whether the chosen
  // size/color can be made BEFORE the shopper spends time designing it.
+ const [badIds,setBadIds]=useState<number[]>([]);
  const [stock,setStock]=useState<{id:number;state:"checking"|"ok"|"out";reason?:string}|null>(null);
  useEffect(()=>{
    if(!chosen)return;
@@ -2707,6 +2708,8 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      if(!active)return;
      // Only a definite "no" blocks; a network hiccup never does.
      setStock({id,state:r&&r.available===false?"out":"ok",reason:r?.reason});
+     // Truly unorderable options leave the dropdown (owner still sees why).
+     if(r&&r.available===false&&!ownerBrowser())setBadIds(b=>b.includes(id)?b:[...b,id]);
    });
    return()=>{active=false;};
  },[chosen?.variantId]);
@@ -2728,6 +2731,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
        const r=await checkLiveProductAvailability(v.variantId);
        if(!active)return;
        if(!r||r.available!==false){setSelected(v.variantId);break;}
+       setBadIds(b=>b.includes(v.variantId)?b:[...b,v.variantId]);
      }
      if(active)setDefaultPicked(true);
    })();
@@ -2793,7 +2797,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    
    
    {loading&&options.length===0&&<p role="status" style={{fontSize:12}}>Loading options…</p>}
-   {options.length>1&&<SplitOptionPicker rows={options.map(v=>({id:String(v.variantId),label:v.option}))}
+   {options.length>1&&<SplitOptionPicker rows={options.filter(v=>!badIds.includes(v.variantId)||v.variantId===selected).map(v=>({id:String(v.variantId),label:v.option}))}
      value={String(selected??"")} fallbackLabel={garment?"Size / Color":"Size / Style"}
      onChange={id=>{setSelected(Number(id));setPhoto(null);setUserPicked(true);}}/>}
    <div className="novea-card-purchase"><p className="novea-specialty-price">{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
