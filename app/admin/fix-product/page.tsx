@@ -171,7 +171,8 @@ export default function FixProduct(){
         const res=Array.isArray(p.results)?p.results as Array<Record<string,unknown>>:[];
         out.push(p.busy?"Photos are already being made for another product; they'll follow automatically.":
           res.length&&typeof res[0].photos==="number"?"Photos ready for "+res[0].photos+" options."+
-            (res[0].note?" ("+String(res[0].note)+")":""):
+            (res[0].note?" ("+String(res[0].note)+")":"")+
+            (res[0].rejectedSample?"\nExample of a skipped picture: "+String(res[0].rejectedSample):""):
           res.length&&res[0].error?"Photos: "+String(res[0].error):"Photos are up to date.");
       }catch(e){out.push("Photos: "+(e instanceof Error?e.message:"unavailable"));}
       out.push("Done. Refresh the shop page to see it.");

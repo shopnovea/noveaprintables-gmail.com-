@@ -143,6 +143,7 @@ async function capture(created:ShopProduct&{id:string},ids:number[],bp:number,pi
     catch{return "";}
   };
   const tested=new Map<string,{url:string}|null>();
+  let rejectedSample:string|null=null;
   async function realPhoto(src:string):Promise<{url:string}|null>{
     if(tested.has(src))return tested.get(src)!;
     let result:{url:string}|null=null;
@@ -151,7 +152,13 @@ async function capture(created:ShopProduct&{id:string},ids:number[],bp:number,pi
       const type=(r.headers.get("content-type")??"").split(";")[0].trim();
       if(r.ok&&/^image\/(jpeg|png|webp)$/.test(type)){
         const body=await r.arrayBuffer();
-        if(body.byteLength>=2048&&body.byteLength<=6000000&&!(await isIllustration(body))){
+        const drawing=body.byteLength>=2048&&body.byteLength<=6000000?await isIllustration(body):true;
+        if(drawing&&!rejectedSample&&body.byteLength>=2048&&body.byteLength<=6000000){
+          // Keep ONE rejected picture so the owner can see what was skipped.
+          const ext=type==="image/png"?"png":type==="image/webp"?"webp":"jpg";
+          rejectedSample=await storePhoto(admin,"rejected/"+bp+"."+ext,body,type).catch(()=>null);
+        }
+        if(body.byteLength>=2048&&body.byteLength<=6000000&&!drawing){
           const ext=type==="image/png"?"png":type==="image/webp"?"webp":"jpg";
           const name=createHash("sha1").update(src).digest("hex").slice(0,20);
           result={url:await storePhoto(admin,"photos/"+bp+"/"+name+"."+ext,body,type)};
@@ -182,7 +189,8 @@ async function capture(created:ShopProduct&{id:string},ids:number[],bp:number,pi
   const sorted=[...flatScores].sort((a,b)=>a-b);
   const range=sorted.length?" · flatness "+sorted[0]+"–"+sorted[sorted.length-1]+
     " (median "+sorted[Math.floor(sorted.length/2)]+", limit "+FLAT_LIMIT+")":"";
-  return {photos:count,...(drawingsOnly||range?{note:(drawingsOnly?drawingsOnly+" options only had drawings":"")+range}:{})};
+  return {photos:count,...(rejectedSample?{rejectedSample}:{}),
+    ...(drawingsOnly||range?{note:(drawingsOnly?drawingsOnly+" options only had drawings":"")+range}:{})};
 }
 
 /** True for flat illustrations: most neighbouring product pixels are
@@ -248,14 +256,15 @@ export async function runOptionPhotos(opts:{limit:number;blueprintId?:number;use
     state.sampleImageId=await sampleImageId(state);
     state.sampleImageFile=SAMPLE_FILE;
     await saveState();
-    const results:Array<{title:string;photos?:number;error?:string;note?:string}>=[];
+    const results:Array<{title:string;photos?:number;error?:string;note?:string;rejectedSample?:string}>=[];
     for(const t of todo){
       const key=String(t.blueprintId);
       try{
         const r=await photograph(t,shopId,state.sampleImageId,state,admin,saveState);
         state.completed[key]=signature(t.providerId,t.variantIds);
         delete state.failures[key];
-        results.push({title:t.title,photos:r.photos,...("note" in r&&r.note?{note:r.note}:{})});
+        results.push({title:t.title,photos:r.photos,...("note" in r&&r.note?{note:r.note}:{}),
+          ...("rejectedSample" in r&&r.rejectedSample?{rejectedSample:r.rejectedSample}:{})});
       }catch(e){
         state.failures[key]=(state.failures[key]??0)+1;
         results.push({title:t.title,error:(e instanceof Error?e.message:"failed").slice(0,140)});
