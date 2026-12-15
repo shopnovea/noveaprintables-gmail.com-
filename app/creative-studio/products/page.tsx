@@ -2321,7 +2321,7 @@ const storefrontCategory = (product:Product):string => {
   if (/\b(?:phone cases?|mouse pads?|phone grips?|tablet cases?|tablet folios?|airpods? cases?)\b/i.test(name)) return "Tech";
   if (/\b(?:journals?|notebooks?|greeting cards?|wrapping paper|gift wrap|calendars?)\b/i.test(name)) return "Stationery";
   if (/\b(?:totes?|backpacks?|rucksacks?|duffel bags?|lunch bags?|cooler bags?)\b/i.test(name)) return "Bags";
-  if (/\b(?:mugs?|tumblers?|drinkware|coasters?|pillows?|blankets?|curtains?|aprons?|bath mats?|water bottles?)\b/i.test(name)) return "Home";
+  if (/\b(?:mugs?|tumblers?|drinkware|coasters?|pillows?|pillowcases?|pillow cases?|blankets?|curtains?|aprons?|bath mats?|water bottles?)\b/i.test(name)) return "Home";
   if (/\b(?:caps?|hats?|beanies?|visors?|snapbacks?|truckers?|gramps|flatbill)\b/i.test(name) && !/\b(?:bottle|pen|lens|wheel|hub)\b/i.test(name)) return "Accessories";
   if (/\b(?:tee|t-shirt|shirts?|hoodies?|sweatshirts?|bodysuits?|onesies?|leggings?|raglan|pullover|poncho|polo|jersey|jackets?|vests?|sweatshorts?|shorts|crew|crewneck|henley|sweaters?|pants|joggers?|tank tops?|tech[- ]shell|soft[- ]shell|windbreakers?|parkas?|coats?|fleece)\b/i.test(name) && !/\b(?:bags?|cases?|ornaments?|keychains?|stickers?)\b/i.test(name)) {
     return /\b(?:baby|infant|toddler|kids?|youth|children|child)\b/i.test(name)||product.category==="Baby & Kids"||product.category==="Kids"?"Kids":"Clothing";
@@ -2912,9 +2912,10 @@ export default function KeepsakeProducts() {
   if(/calendar|stationery|journal|notebook|card(?! holder)/.test(name))return "Stationery";
   if(/backpack|duffel|tote|cinch/.test(name))return "Bags";
   if(/candle/.test(name))return "Candles";
-  if(/case|tech|airpod/.test(name))return "Tech";
-  if(/sticker|decal|bracelet|charm|cap(?!acity)|hat/.test(name))return "Accessories";
-  if(/short|hoodie|tee|t-shirt|polo|fleece|jacket|vest|jersey|rugby|pullover/.test(name))return "Clothing";
+  if(/pillow/.test(name))return "Home";
+  if(/\b(?:shorts?|hoodie|tee|t-shirt|shirt|polo|fleece|jacket|vest|jersey|rugby|pullover|henley|crew|sweater)\b/.test(name))return "Clothing";
+  if(/\b(?:phone|cases?|airpods?|laptop|mouse|tablet)\b/.test(name))return "Tech";
+  if(/sticker|decal|bracelet|charm|\bcaps?\b|\bhats?\b/.test(name))return "Accessories";
   return "Home";
 }
 // Include replacement supplier products in the same shop, no separate page.
