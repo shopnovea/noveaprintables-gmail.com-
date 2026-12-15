@@ -193,7 +193,7 @@ async function save(admin:SupabaseClient,file:string,data:unknown){
   if(error)throw Error("Private cost recovery storage is unavailable: "+error.message.slice(0,160));
 }
 type Diag={templateVariants:number;enabledBefore:number;printAreaBefore:number;
-  added:number;priced:number;listedAdded?:number};
+  added:number;priced:number;listedAdded?:number;printAreaDetail?:string};
 async function recoverOne(
   entry:Entry,hold:(reason:string)=>void=()=>{},diag?:Diag
 ):Promise<{item:PublicItem;review:Review}|null>{
@@ -348,6 +348,10 @@ async function recoverOne(
     }
     const a=printable[0];
     if(!a){
+      if(diag&&!diag.printAreaDetail)diag.printAreaDetail=
+        "record prints ["+[...templatePositions].join(",")+"]; catalog offers ["+
+        (match[0].placeholders??[]).map(p=>p.position+" "+p.width+"x"+p.height).join(", ")+"]"+
+        (multiPage?"; multi-page product":"");
       reasons.printArea++;continue;
     }
     const economy=shipping.get("economy:"+v.id);

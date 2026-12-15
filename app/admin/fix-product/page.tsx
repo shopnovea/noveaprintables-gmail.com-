@@ -8,7 +8,7 @@ import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
  * in plain words what happened. No orders, charges or price changes to
  * already-approved options. */
 type Report={listedAdded?:number;templateVariants:number;enabledBefore:number;printAreaBefore:number;
-  added:number;priced:number;held:string[];ok:boolean;error?:string};
+  added:number;priced:number;held:string[];ok:boolean;error?:string;printAreaDetail?:string};
 
 async function ownerPost(path:string,json?:unknown){
   const {data}=await supabase.auth.getSession();
@@ -116,6 +116,8 @@ export default function FixProduct(){
           row.onSale=Number(r.optionsOnSale??0);
           const errs=reps.filter(x=>x.error).map(x=>"Printify: "+x.error);
           const held=[...new Set(reps.flatMap(x=>x.held))].map(h=>HELD[h]??h);
+          const detail=reps.map(x=>x.printAreaDetail).find(Boolean);
+          if(detail)held.push("("+detail+")");
           row.problem=[...errs,...held].join(" · ");
           if(!row.problem&&row.onSale===0)row.problem="Nothing on sale (price check didn't pass)";
           break;
@@ -158,6 +160,7 @@ export default function FixProduct(){
             (rep.added?"Added "+rep.added+" more sizes/colors.":"Nothing new to add.")+" "+
             "Now priced: "+rep.priced+".");
           for(const h of new Set(rep.held))out.push("Note: "+(HELD[h]??h));
+          if(rep.printAreaDetail)out.push("Detail: "+rep.printAreaDetail);
         }
         out.push("On sale now: "+String(r.optionsOnSale??0)+" options (each at $5+ profit).");
       }
