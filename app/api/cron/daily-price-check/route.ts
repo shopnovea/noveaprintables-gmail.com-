@@ -4,6 +4,9 @@ import {createClient} from "@supabase/supabase-js";
 import {createHash,timingSafeEqual} from "node:crypto";
 import {getPrintifyConfig} from "../../../../lib/printify";
 import {NOV_PUBLIC_288_STYLES} from "../../../../lib/nov-public-288-styles";
+import {sendOwnerAlert} from "../../../../lib/owner-alerts";
+import {AUTO_HIDDEN_PATH,type AutoHidden} from "../../../../lib/auto-hidden";
+import {HIDDEN_PRODUCT_IDS} from "../../../../lib/hidden-products";
 
 /** Daily comparison of current Printify costs/shipping with NOVÉA's
  * fixed customer prices. NEVER changes retail, hides listings, sends
@@ -18,6 +21,21 @@ const DESTINATION="internal/owner-pricing/daily-fixed-price-report.json";
 const BUCKET="novea-private-pricing";
 const LIMIT_MS=210000;
 const PROGRESS="internal/owner-pricing/daily-fixed-price-progress.json";
+const ALERTS_SENT="internal/owner-pricing/owner-alerts-sent.json";
+/** True when Printify no longer offers this product (or none of our options)
+ * from this supplier: its catalog entry is gone or every option is unavailable. */
+async function discontinued(bp:number,pid:number,variantIds:number[]):Promise<boolean>{
+  try{
+    const raw=await supplier<Array<{id:number;is_available?:boolean}>|{variants?:Array<{id:number;is_available?:boolean}>}>(
+      `/v1/catalog/blueprints/${bp}/print_providers/${pid}/variants.json`);
+    const list=Array.isArray(raw)?raw:raw.variants??[];
+    if(!list.length)return true;
+    return !list.some(v=>variantIds.includes(v.id)&&v.is_available!==false);
+  }catch(e){
+    if(e instanceof SupplierRateLimit)throw e;
+    return /HTTP 404/.test(e instanceof Error?e.message:"");
+  }
+}
 const pause=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
 class SupplierRateLimit extends Error {}
 const reply=(v:object,status=200)=>NextResponse.json(v,{
@@ -216,6 +234,7 @@ async function runCheck(){
   }
   let stylesFailed=0;
   const begin=Date.now();
+  const gone:Array<{blueprintId:number;title:string;reason:string}>=[];
   const failedIssues:Issue[]=[];
   if(sourceReady){
     for(const entry of eligible){
@@ -226,8 +245,25 @@ async function runCheck(){
         await pause(1100);
         const result=await checkStyle(entry.item,entry.review);
         progress.results[key]=result;
+        if(result.checked>0&&result.ok===0&&result.issues.every(i=>i.reason==="OPTION_UNAVAILABLE")&&
+           !HIDDEN_PRODUCT_IDS.has(entry.item.blueprintId)&&
+           await discontinued(entry.item.blueprintId,entry.review.providerId,entry.review.samples.map(v=>v.variantId)))
+          gone.push({blueprintId:entry.item.blueprintId,title:entry.item.title,
+            reason:"Printify no longer has any of its sizes/colors available"});
       }catch(err){
         if(err instanceof SupplierRateLimit)break;
+        if(/HTTP 404/.test(err instanceof Error?err.message:"")&&
+           !HIDDEN_PRODUCT_IDS.has(entry.item.blueprintId)){
+          try{
+            if(await discontinued(entry.item.blueprintId,entry.review.providerId,
+                 entry.review.samples.map(v=>v.variantId))){
+              gone.push({blueprintId:entry.item.blueprintId,title:entry.item.title,
+                reason:"Printify's supplier no longer offers this product"});
+              progress.results[key]={checked:0,ok:0,issues:[]};
+              continue;
+            }
+          }catch{/* checked again next run */}
+        }
         stylesFailed++;
         for(const sample of entry.review.samples)failedIssues.push({
           title:entry.item.title,blueprintId:entry.item.blueprintId,
@@ -242,6 +278,58 @@ async function runCheck(){
     PROGRESS,new Blob([JSON.stringify(progress)],{type:"application/json"}),
     {upsert:true,cacheControl:"0",contentType:"application/json"});
   if(progressError)return reply({error:"Audit progress could not be saved."},503);
+  // Hide discontinued products and email the owner about anything new.
+  try{
+    const readJson=async<T,>(path:string,empty:T):Promise<T>=>{
+      const {data}=await admin.storage.from(BUCKET).download(path);
+      if(!data)return empty;
+      try{return JSON.parse(await data.text()) as T;}catch{return empty;}
+    };
+    const writeJson=(path:string,v:unknown)=>admin.storage.from(BUCKET).upload(path,
+      new Blob([JSON.stringify(v)],{type:"application/json"}),
+      {upsert:true,cacheControl:"0",contentType:"application/json"});
+    const sent=await readJson<{keys:Record<string,string>}>(ALERTS_SENT,{keys:{}});
+    const now=new Date().toISOString();
+    if(gone.length){
+      const auto=await readJson<AutoHidden>(AUTO_HIDDEN_PATH,{ids:{}});
+      const fresh=gone.filter(g=>!auto.ids[String(g.blueprintId)]);
+      for(const g of fresh)auto.ids[String(g.blueprintId)]={title:g.title,reason:g.reason,at:now};
+      if(fresh.length){
+        await writeJson(AUTO_HIDDEN_PATH,auto);
+        await sendOwnerAlert(
+          fresh.length===1?"NOVÉA: \""+fresh[0].title+"\" was hidden from your shop":
+            "NOVÉA: "+fresh.length+" products were hidden from your shop",
+          "Printify stopped offering the product(s) below, so they were hidden from your shop "+
+          "automatically. Customers can't see or order them. Nothing was deleted.\n\n"+
+          fresh.map(g=>"• "+g.title+": "+g.reason).join("\n")+
+          "\n\nIf Printify offers it again later, ask Claude to bring it back.",
+          "hidden-"+fresh.map(g=>g.blueprintId).join("-"));
+      }
+    }
+    const below=Object.values(progress.results).flatMap(r=>r.issues)
+      .filter(i=>i.reason==="BELOW_5_DOLLAR_TARGET")
+      .filter(i=>!sent.keys["cost-"+i.variantId+"-"+(i.currentCostCents??"")+"-"+(i.currentUSShippingCents??"")]);
+    if(below.length){
+      const money=(c?:number)=>typeof c==="number"?"$"+(c/100).toFixed(2):"?";
+      const byTitle=new Map<string,typeof below>();
+      for(const i of below)byTitle.set(i.title,[...(byTitle.get(i.title)??[]),i]);
+      const ok=await sendOwnerAlert(
+        "NOVÉA: Printify costs went up on "+byTitle.size+" product"+(byTitle.size===1?"":"s"),
+        "Printify raised its cost on the options below. At your current price, each now makes "+
+        "LESS than your $5 minimum profit. Your prices were NOT changed. Decide whether to raise "+
+        "the price or keep it.\n\n"+
+        [...byTitle].map(([t,list])=>"• "+t+"\n"+list.slice(0,8).map(i=>"   – "+i.option+
+          ": your price "+money(i.fixedRetailCents)+", Printify now "+money(i.currentCostCents)+
+          " + "+money(i.currentUSShippingCents)+" shipping").join("\n")+
+          (list.length>8?"\n   – and "+(list.length-8)+" more options":"")).join("\n\n")+
+        "\n\nTell Claude which prices to change, or say keep them.",
+        "cost-"+createHash("sha1").update(below.map(i=>i.variantId+":"+i.currentCostCents).join(",")).digest("hex").slice(0,16));
+      if(ok){
+        for(const i of below)sent.keys["cost-"+i.variantId+"-"+(i.currentCostCents??"")+"-"+(i.currentUSShippingCents??"")]=now;
+        await writeJson(ALERTS_SENT,sent);
+      }
+    }
+  }catch(e){console.warn("NOVÉA owner alerts skipped",e instanceof Error?e.message:e);}
   const results=Object.values(progress.results);
   const outcome={checked:results.reduce((n,r)=>n+r.checked,0),
     ok:results.reduce((n,r)=>n+r.ok,0),issues:results.flatMap(r=>r.issues)};

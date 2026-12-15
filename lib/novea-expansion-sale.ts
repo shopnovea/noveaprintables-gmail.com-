@@ -138,6 +138,11 @@ async function snapshot():Promise<Snapshot|null>{
     }
     result={...result,items,priceReviews};
   }
+  // Products Printify stopped offering are hidden automatically.
+  if(result){
+    const hidden=await hiddenProductIds().catch(()=>new Set<number>());
+    if(hidden.size)result={...result,items:result.items.filter(i=>!hidden.has(i.blueprintId))};
+  }
   cached={until:Date.now()+(result?25000:12000),result};
   return result;
 }
@@ -186,6 +191,7 @@ async function currentVendorPrice(
   return Math.max(...rates.map(r=>r.attributes!.shippingCost!.firstItem!.amount!));
 }
 import {isHiddenProduct} from "./hidden-products";
+import {hiddenProductIds} from "./auto-hidden";
 export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerchSku|null>{
   if(!Number.isSafeInteger(variantId)||variantId<=0)return null;
   const snap=await snapshot();if(!snap)return null;

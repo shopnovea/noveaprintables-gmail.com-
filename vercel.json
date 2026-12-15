@@ -10,7 +10,7 @@
     },
     {
       "path": "/api/cron/daily-price-check",
-      "schedule": "0 14 * * *"
+      "schedule": "0 */3 * * *"
     },
     {
       "path": "/api/cron/recover-owner-prices?limit=12",

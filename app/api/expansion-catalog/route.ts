@@ -3,7 +3,9 @@ import {NextResponse} from "next/server";
 
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {NOV_OWNER_AUDIT_STYLE_QUOTES} from "../../../lib/nov-owner-audit-price-summaries";
-import {isHiddenProduct} from "../../../lib/hidden-products";
+import {hiddenProductIds} from "../../../lib/auto-hidden";
+/** Owner-hidden + automatically hidden products, refreshed on every request. */
+let HIDDEN=new Set<number>();
 
 /** Production storefront's public, cost-free projection of NOVÉA's
  * owner-quoted replacement styles. Never returns manufacturing cost,
@@ -31,7 +33,7 @@ function fallback(){
   return NextResponse.json({
     available:true,source:"fixed-audit-summary",
     exactSupplierSnapshotAvailable:false,
-    items:fallbackItems.filter(x=>!isHiddenProduct(x.blueprintId)),checkoutApproved:false
+    items:fallbackItems.filter(x=>!HIDDEN.has(x.blueprintId)),hiddenIds:[...HIDDEN],checkoutApproved:false
   },{headers:missingHeaders});
 }
 
@@ -108,10 +110,11 @@ async function recoveredResponse(){
     });
   }
   return NextResponse.json({available:true,source:"recovered-supplier",
-    exactSupplierSnapshotAvailable:true,items:[...all.values()].filter(x=>!isHiddenProduct(x.blueprintId)),
+    exactSupplierSnapshotAvailable:true,items:[...all.values()].filter(x=>!HIDDEN.has(x.blueprintId)),hiddenIds:[...HIDDEN],
     checkoutApproved:false},{headers});
 }
 export async function GET(){
+  HIDDEN=await hiddenProductIds().catch(()=>HIDDEN);
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!url||!key)return fallback();
@@ -180,7 +183,7 @@ export async function GET(){
     }
     return NextResponse.json({available:true,
       source:recovered?"owner-and-recovered-supplier":"exact-supplier",
-      exactSupplierSnapshotAvailable:true,items:items.filter(x=>!isHiddenProduct(x.blueprintId)),
+      exactSupplierSnapshotAvailable:true,items:items.filter(x=>!HIDDEN.has(x.blueprintId)),hiddenIds:[...HIDDEN],
       checkoutApproved:false},{headers});
   }catch{
     return fallback();

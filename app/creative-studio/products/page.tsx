@@ -2836,7 +2836,8 @@ export default function KeepsakeProducts() {
    blueprintId:number;title:string;category:string;brand:string;image:string;
    priceFromCents:number|null;quotedOptions:number
  }>>([]);
- const extraStyles=NOV_PUBLIC_288_STYLES.filter(p=>!isHiddenProduct(p.blueprintId));
+ const [serverHidden,setServerHidden]=useState<number[]>([]);
+ const extraStyles=NOV_PUBLIC_288_STYLES.filter(p=>!isHiddenProduct(p.blueprintId)&&!serverHidden.includes(p.blueprintId));
  useEffect(()=>{
    const controller=new AbortController();
    const fetchPrices=()=>{
@@ -2844,6 +2845,7 @@ export default function KeepsakeProducts() {
        signal:controller.signal,cache:"no-store"
      }).then(response=>response.ok?response.json():null).then(data=>{
        if(controller.signal.aborted||!data?.available||!Array.isArray(data.items))return;
+       if(Array.isArray(data.hiddenIds))setServerHidden(data.hiddenIds.filter((x:unknown)=>Number.isSafeInteger(x)));
        const items=data.items.filter((p:Record<string,unknown>)=>
          Number.isSafeInteger(p.blueprintId)&&typeof p.title==="string"&&
          typeof p.category==="string"&&typeof p.image==="string"&&
