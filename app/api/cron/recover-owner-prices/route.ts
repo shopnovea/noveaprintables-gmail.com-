@@ -70,7 +70,7 @@ const publicByBlueprint=new Map(NOV_PUBLIC_288_STYLES.map(x=>[x.blueprintId,x]))
 /** Owner-audit quote when one exists; otherwise a catalog product is priced
  * purely from its real cost + shipping at the $5-profit floor. */
 function quoteFor(blueprintId:number,title:string):Quote|undefined{
-  const q=quoteFor(blueprintId,title);
+  const q=quotedByBlueprint.get(blueprintId)??quotedByTitle.get(title);
   if(q)return q;
   const p=publicByBlueprint.get(blueprintId);
   return p&&p.title===title?{title,retailCents:599}:undefined;

@@ -7,11 +7,12 @@ export default function OwnerOnly({children}:{children:React.ReactNode}){
   const [state,setState]=useState<"checking"|"owner"|"signed-out"|"not-owner">("checking");
   useEffect(()=>{
     let active=true;
-    const check=async()=>{
-      const {data:{session}}=await supabase.auth.getSession();
-      if(!session?.access_token){if(active)setState("signed-out");return;}
+    // Check ONCE per sign-in state. Never call getSession() from inside the
+    // auth listener: supabase re-fires it, which loops forever.
+    const check=async(token:string|undefined)=>{
+      if(!token){if(active)setState("signed-out");return;}
       const r=await fetch("/api/admin/am-i-owner",{cache:"no-store",
-        headers:{Authorization:"Bearer "+session.access_token}}).catch(()=>null);
+        headers:{Authorization:"Bearer "+token}}).catch(()=>null);
       const ok=r?.ok?((await r.json().catch(()=>null)) as {owner?:boolean}|null)?.owner===true:false;
       if(!active)return;
       if(ok){
@@ -20,8 +21,11 @@ export default function OwnerOnly({children}:{children:React.ReactNode}){
       }
       setState(ok?"owner":"not-owner");
     };
-    void check();
-    const {data:sub}=supabase.auth.onAuthStateChange(()=>{void check();});
+    void supabase.auth.getSession().then(({data:{session}})=>check(session?.access_token));
+    const {data:sub}=supabase.auth.onAuthStateChange((event,session)=>{
+      if(event==="SIGNED_IN"||event==="SIGNED_OUT")
+        setTimeout(()=>{void check(session?.access_token);},0);
+    });
     return()=>{active=false;sub.subscription.unsubscribe();};
   },[]);
   if(state==="owner")return <>{children}</>;
