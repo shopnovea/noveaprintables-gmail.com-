@@ -2,6 +2,7 @@
 import { useEffect, useState ,useRef} from "react";
 import Link from "next/link";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
+import {isHiddenProduct} from "../../../lib/hidden-products";
 import {NOV_FIVE_DOLLAR_PRICE_QUOTES} from "../../../lib/nov-archived-288-prices";
 import {NOV_PUBLIC_PRICE_BENCHMARKS} from "../../../lib/nov-public-price-benchmarks";
 import {NOV_OWNER_AUDIT_STYLE_QUOTES,NOV_OWNER_AUDIT_UNMATCHED} from "../../../lib/nov-owner-audit-price-summaries";
@@ -2804,7 +2805,7 @@ export default function KeepsakeProducts() {
    blueprintId:number;title:string;category:string;brand:string;image:string;
    priceFromCents:number|null;quotedOptions:number
  }>>([]);
- const extraStyles=NOV_PUBLIC_288_STYLES;
+ const extraStyles=NOV_PUBLIC_288_STYLES.filter(p=>!isHiddenProduct(p.blueprintId));
  useEffect(()=>{
    const controller=new AbortController();
    const fetchPrices=()=>{

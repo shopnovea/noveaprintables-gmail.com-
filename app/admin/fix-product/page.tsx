@@ -1,4 +1,5 @@
 "use client";
+import {isHiddenProduct} from "../../../lib/hidden-products";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {supabase} from "../../../lib/supabase";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
@@ -93,8 +94,9 @@ export default function FixProduct(){
     stopRef.current=false;setAllBusy(true);
     let rows=fresh?[]:loadRows();
     if(retryProblems)rows=rows.filter(r=>!r.problem);
+    rows=rows.filter(r=>!isHiddenProduct(r.id));
     const done=new Set(rows.map(r=>r.id));
-    const list=NOV_PUBLIC_288_STYLES.filter(s=>!done.has(s.blueprintId));
+    const list=NOV_PUBLIC_288_STYLES.filter(s=>!done.has(s.blueprintId)&&!isHiddenProduct(s.blueprintId));
     for(const [i,s] of list.entries()){
       if(stopRef.current)break;
       setAllNote("Fixing "+(rows.length+1)+" of "+NOV_PUBLIC_288_STYLES.length+": "+s.title+"…");

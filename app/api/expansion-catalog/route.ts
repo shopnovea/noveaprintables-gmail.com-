@@ -3,6 +3,7 @@ import {NextResponse} from "next/server";
 
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {NOV_OWNER_AUDIT_STYLE_QUOTES} from "../../../lib/nov-owner-audit-price-summaries";
+import {isHiddenProduct} from "../../../lib/hidden-products";
 
 /** Production storefront's public, cost-free projection of NOVÉA's
  * owner-quoted replacement styles. Never returns manufacturing cost,
@@ -30,7 +31,7 @@ function fallback(){
   return NextResponse.json({
     available:true,source:"fixed-audit-summary",
     exactSupplierSnapshotAvailable:false,
-    items:fallbackItems,checkoutApproved:false
+    items:fallbackItems.filter(x=>!isHiddenProduct(x.blueprintId)),checkoutApproved:false
   },{headers:missingHeaders});
 }
 
@@ -107,7 +108,7 @@ async function recoveredResponse(){
     });
   }
   return NextResponse.json({available:true,source:"recovered-supplier",
-    exactSupplierSnapshotAvailable:true,items:[...all.values()],
+    exactSupplierSnapshotAvailable:true,items:[...all.values()].filter(x=>!isHiddenProduct(x.blueprintId)),
     checkoutApproved:false},{headers});
 }
 export async function GET(){
@@ -179,7 +180,7 @@ export async function GET(){
     }
     return NextResponse.json({available:true,
       source:recovered?"owner-and-recovered-supplier":"exact-supplier",
-      exactSupplierSnapshotAvailable:true,items,
+      exactSupplierSnapshotAvailable:true,items:items.filter(x=>!isHiddenProduct(x.blueprintId)),
       checkoutApproved:false},{headers});
   }catch{
     return fallback();

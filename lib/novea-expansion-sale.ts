@@ -185,12 +185,14 @@ async function currentVendorPrice(
   if(!rates.length)throw Error("No exact U.S. shipping price for this variant.");
   return Math.max(...rates.map(r=>r.attributes!.shippingCost!.firstItem!.amount!));
 }
+import {isHiddenProduct} from "./hidden-products";
 export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerchSku|null>{
   if(!Number.isSafeInteger(variantId)||variantId<=0)return null;
   const snap=await snapshot();if(!snap)return null;
   const row=matching(snap,variantId);
   if(!row)return null;
   const {item,q,sample}=row;
+  if(isHiddenProduct(item.blueprintId))return null;
   if(!cents(sample.manufacturingCostCents,1)||
      !cents(sample.basicUSShippingCents)||
      !cents(sample.proposedRetailCents,1)||
@@ -304,6 +306,7 @@ export async function expansionStyleRegisteredBases(title:string):Promise<number
 }
 /** Saved retail options for catalog display; live eligibility remains enforced in the editor and checkout. */
 export async function expansionCatalogOptions(blueprintId:number){
+  if(isHiddenProduct(blueprintId))return [];
   const snap=await snapshot();
   const items=snap?.items.filter(x=>x.blueprintId===blueprintId)??[];
   if(items.length!==1||!snap)return [];
@@ -319,6 +322,7 @@ export async function optionPhotoTargets():Promise<Array<{
   const snap=await snapshot();
   if(!snap)return [];
   return snap.items.flatMap(item=>{
+    if(isHiddenProduct(item.blueprintId))return [];
     const q=snap.priceReviews[String(item.blueprintId)];
     if(!readyReview(q)||q.title!==item.title||q.blueprintId!==item.blueprintId)return [];
     const ids=[...new Set(q.samples.map(s=>s.variantId)
@@ -396,6 +400,7 @@ export async function expansionEditorOptions(blueprintId:number):Promise<Expansi
 export async function pinterestExpansionRows(){
  const snap=await snapshot();
  return (snap?.items??[]).flatMap(item=>{
+  if(isHiddenProduct(item.blueprintId))return [];
   const q=snap?.priceReviews[String(item.blueprintId)];
   if(!readyReview(q)||q.title!==item.title)return [];
   return q.samples.filter(s=>Number.isSafeInteger(s.variantId)&&s.variantId>0&&Number.isSafeInteger(s.proposedRetailCents)&&s.proposedRetailCents>0).map(s=>({title:item.title,variantId:s.variantId,option:s.option,blueprintId:item.blueprintId,image:item.image,category:item.category,price:s.proposedRetailCents}));
