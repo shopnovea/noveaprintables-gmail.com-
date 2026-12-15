@@ -8,6 +8,7 @@ import {NOV_OWNER_AUDIT_STYLE_QUOTES,NOV_OWNER_AUDIT_UNMATCHED} from "../../../l
 import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
+import SplitOptionPicker from "./SplitOptionPicker";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
 import {usePrintifyGallery} from "./usePrintifyGallery";
 import PuzzlePrintLayout from "./PuzzlePrintLayout";
@@ -2056,19 +2057,10 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
     </p>}
     {babyStyle&&babyLoadError&&<p role="status" style={{fontSize:12,
       color:"#775464"}}>{babyLoadError}</p>}
-    {!babyStyle&&supplierOptions.length>1&&<label style={{display:"block",fontSize:14,fontWeight:600}}>
-      {isTinPuzzle?"Choose puzzle size":"Choose size and finish"}
-      <select aria-label={isTinPuzzle?"Jigsaw Puzzle with Tin size":"Size and finish for "+p.title}
-        value={selectedOption} onChange={e=>{
-          setSelectedOptionName(e.target.value);setPhotoIndex(null);setPhotoFailed(false);
-        }}
-        style={{display:"block",width:"100%",padding:10,marginTop:5,
-          border:"1px solid #cbbcc3",borderRadius:8,background:"white",color:"#333"}}>
-        {supplierOptions.map(option=><option key={option} value={option}>
-          {option}
-        </option>)}
-      </select>
-    </label>}
+    {!babyStyle&&supplierOptions.length>1&&<SplitOptionPicker
+      rows={supplierOptions.map(option=>({id:option,label:option}))} value={selectedOption}
+      fallbackLabel={isTinPuzzle?"Choose puzzle size":"Choose size and finish"}
+      onChange={option=>{setSelectedOptionName(option);setPhotoIndex(null);setPhotoFailed(false);}}/>}
     {!babyStyle&&supplierOptions.length===1&&<p style={{fontSize:13,margin:"2px 0"}}>{supplierOptions[0]}</p>}
     {!approvedChoice&&!isTinPuzzle&&!isGiftWrapPapers&&<p role="status"
       style={{fontSize:13,color:"#652C46",fontWeight:700,margin:"4px 0"}}>
@@ -2617,16 +2609,10 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
         <span>Select an available priced option to customize.</span>
       </p>}
       {readyOptions.length>0&&<div style={{display:"grid",gap:9,margin:"14px 0"}}>
-        {readyOptions.length>1&&<label style={{fontWeight:700}}>
-          Choose size, color or option
-          <select value={selectedOptionId??""} onChange={e=>setSelectedOptionId(Number(e.target.value))}
-            style={{display:"block",width:"100%",padding:12,marginTop:8,borderRadius:8,
-              border:"1px solid #c7a4b7",background:"white",color:"#372734"}}>
-            {readyOptions.map(p=><option key={p.variantId} value={p.variantId}>
-              {p.option} — {"$"+(p.priceCents/100).toFixed(2)}
-            </option>)}
-          </select>
-        </label>}
+        {readyOptions.length>1&&<SplitOptionPicker
+          rows={readyOptions.map(p=>({id:String(p.variantId),label:p.option}))}
+          value={String(selectedOptionId??"")} fallbackLabel="Choose size, color or option"
+          onChange={id=>setSelectedOptionId(Number(id))}/>}
         {selectedLiveLoading&&<p style={{fontSize:13}}>Confirming this supplier option…</p>}
         {!selectedLive&&!selectedLiveLoading&&chosenReady&&<p role="status" style={{fontSize:13}}>You can customize now. Checkout availability is checked separately.</p>}
         {chosenReady&&product.blueprintId&&<Link
@@ -2746,7 +2732,9 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    
    
    {loading&&options.length===0&&<p role="status" style={{fontSize:12}}>Loading options…</p>}
-   {options.length>0&&<label style={{fontWeight:600}}>{garment?"Size / Color":"Size / Style"}<select aria-label={garment?"Choose size and color":"Choose product option"} value={selected??""} onChange={e=>{setSelected(Number(e.target.value));setPhoto(null);setUserPicked(true);}} style={{marginTop:10,padding:8,width:"100%"}}>{options.map(v=><option key={v.variantId} value={v.variantId}>{v.option}</option>)}</select></label>}
+   {options.length>1&&<SplitOptionPicker rows={options.map(v=>({id:String(v.variantId),label:v.option}))}
+     value={String(selected??"")} fallbackLabel={garment?"Size / Color":"Size / Style"}
+     onChange={id=>{setSelected(Number(id));setPhoto(null);setUserPicked(true);}}/>}
    <div className="novea-card-purchase"><p className="novea-specialty-price">{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
    {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><p style={{fontSize:12,color:"#247A43",margin:"4px 0 8px"}}>FREE U.S. SHIPPING</p></>}
    {chosen?<Link className="novea-purchase-link" href={"/creative-studio/products/editor?variant="+chosen.variantId+"&blueprintId="+product.blueprintId}>Customize for Free</Link>:<button type="button" className="novea-purchase-link" onClick={()=>{setOptionsRequested(true);onView();}}>Customize for Free</button>}
