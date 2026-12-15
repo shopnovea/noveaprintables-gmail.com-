@@ -2352,6 +2352,8 @@ const pageSizeOptions=[12,24,48,60,72,"all"] as const;
 type PageSize=typeof pageSizeOptions[number];
 type CatalogSort="featured"|"price-low"|"price-high"|"name-asc"|"name-desc";
 type PriceFilter="all"|"under-40"|"under-20"|"20-to-35"|"35-plus";
+// Shoppers see each category from lowest to highest price by default.
+const DEFAULT_SORT:CatalogSort="price-low";
 const catalogSortOptions:CatalogSort[]=["featured","price-low","price-high","name-asc","name-desc"];
 const priceFilterOptions:PriceFilter[]=["all","under-40","under-20","20-to-35","35-plus"];
 const nameComparer=new Intl.Collator("en-US",{numeric:true,sensitivity:"base"});
@@ -2780,7 +2782,7 @@ function matchesCatalogSearch(p:Product,query:string){
 export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
  const [searchQuery,setSearchQuery]=useState("");
- const [sortOrder,setSortOrder]=useState<CatalogSort>("featured");
+ const [sortOrder,setSortOrder]=useState<CatalogSort>(DEFAULT_SORT);
  const [priceFilter,setPriceFilter]=useState<PriceFilter>("all");
  const [perPage,setPerPage]=useState<PageSize>(12);
  const [page,setPage]=useState(1);
@@ -2949,6 +2951,8 @@ export default function KeepsakeProducts() {
      if(sortOrder==="name-asc")return byName;
      if(sortOrder==="name-desc")return -byName;
      if(sortOrder==="price-low"||sortOrder==="price-high"){
+       // "All" keeps categories together, each sorted by price.
+       if(category==="All"&&cat)return cat;
        const pa=catalogRetailPrice(a,retailPrices),pb=catalogRetailPrice(b,retailPrices);
        if(pa===null&&pb===null)return cat||byName;
        if(pa===null)return 1;
@@ -2990,7 +2994,7 @@ export default function KeepsakeProducts() {
      setPerPage(pageSizeOptions.includes(normalizedSize as PageSize)
        ?normalizedSize as PageSize:12);
      const requestedSort=params.get("sort") as CatalogSort;
-     setSortOrder(catalogSortOptions.includes(requestedSort)?requestedSort:"featured");
+     setSortOrder(catalogSortOptions.includes(requestedSort)?requestedSort:DEFAULT_SORT);
      const requestedPrice=params.get("price") as PriceFilter;
      setPriceFilter(priceFilterOptions.includes(requestedPrice)?requestedPrice:"all");
      const selected=params.get("category");
@@ -3027,7 +3031,7 @@ export default function KeepsakeProducts() {
  function changeFilters(nextSort:CatalogSort,nextPrice:PriceFilter){
    setSortOrder(nextSort);setPriceFilter(nextPrice);setPage(1);
    const url=new URL(window.location.href);
-   if(nextSort==="featured")url.searchParams.delete("sort");
+   if(nextSort===DEFAULT_SORT)url.searchParams.delete("sort");
    else url.searchParams.set("sort",nextSort);
    if(nextPrice==="all")url.searchParams.delete("price");
    else url.searchParams.set("price",nextPrice);
@@ -3123,8 +3127,8 @@ export default function KeepsakeProducts() {
            {pageSizeOptions.map(size=><option key={size} value={size}>{size==="all"?"All products":size+" products"}</option>)}
          </select>
        </label>
-       {(sortOrder!=="featured"||priceFilter!=="all")&&
-         <button type="button" onClick={()=>changeFilters("featured","all")}>Clear filters</button>}
+       {(sortOrder!==DEFAULT_SORT||priceFilter!=="all")&&
+         <button type="button" onClick={()=>changeFilters(DEFAULT_SORT,"all")}>Clear filters</button>}
      </div>
      {needRetailPrices&&priceStatus==="error"&&
        <div className="novea-empty-results" role="alert">
@@ -3132,10 +3136,7 @@ export default function KeepsakeProducts() {
          <button type="button" onClick={()=>setPriceRetry(n=>n+1)}
            style={{marginLeft:10,padding:9,borderRadius:8}}>Try again</button>
        </div>}
-     {needRetailPrices&&priceStatus==="loading"&&
-       <p className="novea-empty-results" role="status">
-         Sorting NOVÉA fixed retail prices; all products stay visible.
-       </p>}
+
      {priceResultsReady&&filteredProducts.length===0&&<p role="status" className="novea-empty-results">
        {category!=="All"&&priceFilter==="all"&&!searchQuery.trim()
          ?"No products are listed in this category."
