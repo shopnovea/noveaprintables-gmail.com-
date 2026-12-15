@@ -43,6 +43,7 @@ export async function GET(request: Request) {
   const rawId = params.get("variantId");
   if (!rawId || !/^[1-9][0-9]{1,8}$/.test(rawId)) return unavailable("bad_id");
   const variantId = Number(rawId);
+  let thrown="";
   if ([38526,179114,261570,38037,87747,87633].includes(variantId)) return unavailable("retired"); // Discontinued unverified garments.
   if (variantId === 69369) return unavailable("retired"); // One-sided oval retired; no new checkout.
   if (variantId === 120770) return unavailable("held"); // Youth polo held: unverified single-chest supplier cost.
@@ -53,8 +54,8 @@ export async function GET(request: Request) {
   // Release only exact owner-quoted variants whose original private Printify
   // shop cost, present-day U.S. shipping and print layout agree.
   const expansionSku = matches.length===0&&!extra&&!baby
-    ? await resolveExpansionSku(variantId).catch(()=>null):null;
-  if (matches.length !== 1 && !extra && !baby && !expansionSku) return unavailable("not_on_sale"+(expansionReason?":"+expansionReason:""));
+    ? await resolveExpansionSku(variantId).catch(e=>{thrown=(e instanceof Error?e.message:"error").replace(/[^\w .:-]/g,"").slice(0,60);return null;}):null;
+  if (matches.length !== 1 && !extra && !baby && !expansionSku) return unavailable("not_on_sale"+(thrown?":error "+thrown:expansionReason?":"+expansionReason:""));
   // Mirror the existing Stripe checkout contribution floor BEFORE listing
   // a product as purchasable. Never expose an approved price if its
   // manufacturing, included U.S. delivery and estimated card fees leave
