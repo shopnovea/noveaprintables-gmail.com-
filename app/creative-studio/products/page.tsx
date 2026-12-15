@@ -2555,7 +2555,7 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
     const controller=new AbortController();
     setDetails(null);setSelectedImage(0);setLoading(true);
     if(!id){setLoading(false);return()=>controller.abort();}
-    void fetch("/api/public-product-details?blueprintId="+id,{
+    void fetch("/api/public-product-details?v=3&blueprintId="+id,{
       cache:"default",signal:controller.signal
     }).then(async r=>{
       if(!r.ok)throw Error("Supplier details unavailable.");
@@ -2663,7 +2663,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    const c=new AbortController();setLoading(true);
    const id=product.blueprintId;
    void Promise.all([
-     fetch("/api/public-product-details?blueprintId="+id,{signal:c.signal}).then(r=>r.ok?r.json():null).catch(()=>null),
+     fetch("/api/public-product-details?v=3&blueprintId="+id,{signal:c.signal}).then(r=>r.ok?r.json():null).catch(()=>null),
      fetch("/api/expansion-catalog-options?blueprintId="+id,{signal:c.signal}).then(r=>r.ok?r.json():null).catch(()=>null),
      fetch("/api/option-photos?blueprintId="+id,{signal:c.signal}).then(r=>r.ok?r.json():null).catch(()=>null)
    ]).then(([d,o,p])=>{

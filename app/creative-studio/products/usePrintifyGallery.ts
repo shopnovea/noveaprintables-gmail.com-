@@ -19,7 +19,7 @@ function loadGallery(title:string):Promise<string[]>{
   if(previous)return previous;
   const loaded=new Promise<string[]>(resolve=>{
     pending.push(()=>{
-      fetch("/api/catalog-product-photos?title="+encodeURIComponent(title),{
+      fetch("/api/catalog-product-photos?v=3&title="+encodeURIComponent(title),{
         cache:"default",
       }).then(response=>response.ok?response.json():null)
         .then(data=>{
