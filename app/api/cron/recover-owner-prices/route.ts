@@ -315,25 +315,31 @@ async function recoverOne(
       .filter(area=>area.variant_ids?.includes(v.id))
       .flatMap(area=>area.placeholders??[])
       .map(p=>p.position).filter((p):p is string=>typeof p==="string"));
-    const isGarment=/\b(?:tee|shirt|hoodie|polo|jersey|sweatshirt|tank|bodysuit|onesie|raglan|pullover)\b/i
+    const isGarment=/\b(?:tee|t-shirt|shirt|hoodie|polo|jersey|sweatshirt|sweater|tank|bodysuit|onesie|raglan|pullover|jacket|coat|vest|shorts|pants|joggers?|leggings|sweatpants|crewneck|zip|fleece|dress|skirt|romper|pajamas?|windbreaker|poncho|cardigan|top|bib)\b/i
       .test(entry.title);
-    // Every required panel must be known and printable. For garments we
-    // print FRONT only when it exists in the exact approved template.
-    // For non-garment multi-panel products, the SAME artwork can be
-    // safely repeated only when all required panels have identical
-    // pixel dimensions and decoration method. Hold differently sized AOP
-    // layouts; never create incomplete or mis-sized manufacturing orders.
-    const printable=validAreas.filter(a=>
-      templatePositions.has(a.position!)&&
-      (isGarment?a.position==="front":!/^(?:neck|inside_label)$/.test(a.position!)));
-    printable.sort((a,b)=>(a.position==="front"?0:1)-
-      (b.position==="front"?0:1));
+    // Multi-page products (calendars, books) need different artwork per
+    // page; one customer design can't fill them, so they stay on hold.
+    const multiPage=/\b(?:calendar|book)\b/i.test(entry.title);
+    const usable=validAreas.filter(a=>templatePositions.has(a.position!)&&
+      !/^(?:neck|inside_label|neck_label|label)/.test(a.position!));
+    const areaOf=(x:{width?:number;height?:number})=>(x.width??0)*(x.height??0);
+    // Primary panel: "front" when it exists, otherwise the largest front-ish
+    // panel, otherwise the largest panel the cost record already prints.
+    const primary=usable.find(x=>x.position==="front")??
+      [...usable].filter(x=>/front/.test(x.position!)).sort((x,y)=>areaOf(y)-areaOf(x))[0]??
+      [...usable].sort((x,y)=>areaOf(y)-areaOf(x))[0];
+    let printable:typeof usable=[];
+    if(primary&&!multiPage){
+      // Same-size panels (e.g. both sides of an ornament or tote) repeat the
+      // same design; otherwise print the customer's design on the primary
+      // panel only. Fewer printed panels never cost more than the private
+      // cost record, so the $5 floor still holds.
+      const same=!isGarment&&usable.length<=8&&usable.every(x=>x.width===primary.width&&
+        x.height===primary.height&&x.decoration_method===primary.decoration_method);
+      printable=same?[primary,...usable.filter(x=>x!==primary)]:[primary];
+    }
     const a=printable[0];
-    const requiredCount=isGarment?1:templatePositions.size;
-    if(!a||printable.length!==requiredCount||requiredCount>8||
-       printable.some(area=>area.width!==a.width||
-         area.height!==a.height||
-         area.decoration_method!==a.decoration_method)){
+    if(!a){
       reasons.printArea++;continue;
     }
     const economy=shipping.get("economy:"+v.id);
@@ -525,9 +531,9 @@ async function recover(request:Request){
     const params=new URL(request.url).searchParams;
     // v3: re-read every private template once to attach every available
     // size/color to its print area and price each new option at $5+.
-    if(saved.fullVariantRecoveryVersion!=="all-variants-v4"){
+    if(saved.fullVariantRecoveryVersion!=="all-variants-v5-primary-panel"){
       saved.cursor=0;
-      saved.fullVariantRecoveryVersion="all-variants-v4";
+      saved.fullVariantRecoveryVersion="all-variants-v5-primary-panel";
     }
     const seek=Number(params.get("seek"));
     const cursor=params.has("seek")&&Number.isSafeInteger(seek)&&seek>=0&&

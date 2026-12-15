@@ -9,12 +9,14 @@ import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 type Report={listedAdded?:number;templateVariants:number;enabledBefore:number;printAreaBefore:number;
   added:number;priced:number;held:string[];ok:boolean;error?:string};
 
-async function ownerPost(path:string){
+async function ownerPost(path:string,json?:unknown){
   const {data}=await supabase.auth.getSession();
   const token=data.session?.access_token;
   if(!token)throw Error("Sign in to NOVÉA Management first.");
   const r=await fetch(path,{method:"POST",cache:"no-store",
-    headers:{Authorization:"Bearer "+token}});
+    headers:{Authorization:"Bearer "+token,
+      ...(json!==undefined?{"Content-Type":"application/json"}:{})},
+    ...(json!==undefined?{body:JSON.stringify(json)}:{})});
   let body:Record<string,unknown>={};
   try{body=await r.json();}catch{/* reported below */}
   if(!r.ok)throw Error(String(body.detail??body.error??("HTTP "+r.status)));
@@ -24,6 +26,22 @@ const HELD:Record<string,string>={
   SUPPLIER_VARIANT_LIMIT:"Printify allows 100 options per product; the rest can't be added.",
 };
 
+/** A product with no private cost record: find a supplier (U.S. first,
+ * otherwise any country) and create its hidden DO NOT PRINT cost record.
+ * Never published, ordered or charged. Safe to repeat: an existing record
+ * is reused, not duplicated. */
+async function createCostRecord(id:number,title:string):Promise<string>{
+  const audit=await ownerPost("/api/admin/expansion-288",{ids:[id],international:true});
+  const rev=(audit.reviewed as Array<{blueprintId:number;usProviderId:number|null;reason:string}>|undefined)
+    ?.find(x=>x.blueprintId===id);
+  if(!rev?.usProviderId)return "No supplier found: "+(rev?.reason??"lookup failed");
+  const prep=await ownerPost("/api/admin/expansion-288-prepare-costs",{
+    confirmed:"prepare_private_unpublished_shop_costs_only",international:true,
+    items:[{blueprintId:id,providerId:rev.usProviderId,title}]});
+  const res=(prep.results as Array<{status:string;reason:string}>|undefined)?.[0];
+  if(!res)return "Cost record could not be created";
+  return res.status==="PRICE_PROPOSAL_READY"?"":res.reason||res.status;
+}
 type Row={id:number;title:string;offered:number;onSale:number;added:number;problem:string};
 const SAVE="novea-fix-all-v1";
 function loadRows():Row[]{try{return JSON.parse(localStorage.getItem(SAVE)??"[]") as Row[];}catch{return [];}}
@@ -36,9 +54,10 @@ export default function FixProduct(){
   const [allNote,setAllNote]=useState("");
   const stopRef=useRef(false);
   useEffect(()=>{setAllRows(loadRows());},[]);
-  async function fixAll(fresh:boolean){
+  async function fixAll(fresh:boolean,retryProblems=false){
     stopRef.current=false;setAllBusy(true);
     let rows=fresh?[]:loadRows();
+    if(retryProblems)rows=rows.filter(r=>!r.problem);
     const done=new Set(rows.map(r=>r.id));
     const list=NOV_PUBLIC_288_STYLES.filter(s=>!done.has(s.blueprintId));
     for(const [i,s] of list.entries()){
@@ -47,8 +66,13 @@ export default function FixProduct(){
       const row:Row={id:s.blueprintId,title:s.title,offered:0,onSale:0,added:0,problem:""};
       for(let attempt=0;attempt<3;attempt++){
         try{
-          const r=await ownerPost("/api/cron/recover-owner-prices?blueprintId="+s.blueprintId);
-          if(r.found===false){row.problem="No private cost record yet";break;}
+          let r=await ownerPost("/api/cron/recover-owner-prices?blueprintId="+s.blueprintId);
+          if(r.found===false){
+            setAllNote("Creating a cost record for "+s.title+"…");
+            const why=await createCostRecord(s.blueprintId,s.title);
+            r=await ownerPost("/api/cron/recover-owner-prices?blueprintId="+s.blueprintId);
+            if(r.found===false){row.problem=why||"No private cost record yet";break;}
+          }
           const reps=(r.reports as Report[]??[]);
           row.offered=reps.reduce((a,x)=>a+(x.templateVariants||0),0);
           row.added=reps.reduce((a,x)=>a+(x.added||0)+(x.listedAdded||0),0);
@@ -129,6 +153,10 @@ export default function FixProduct(){
         {allBusy?"Fixing…":allRows.length&&allRows.length<NOV_PUBLIC_288_STYLES.length?"Continue":"Fix ALL products"}</button>
       {allBusy&&<button type="button" onClick={()=>{stopRef.current=true;}}
         style={{border:"1px solid #b9a2af",background:"white",borderRadius:10,padding:"14px 18px"}}>Pause</button>}
+      {!allBusy&&allRows.some(r=>r.problem)&&<button type="button" onClick={()=>fixAll(false,true)}
+        style={{background:"#652C46",color:"white",border:"none",borderRadius:10,
+        padding:"14px 22px",fontWeight:800,fontSize:17,cursor:"pointer"}}>
+        Retry the {allRows.filter(r=>r.problem).length} that need attention</button>}
       {!allBusy&&allRows.length>0&&<button type="button" onClick={()=>fixAll(true)}
         style={{border:"1px solid #b9a2af",background:"white",borderRadius:10,padding:"14px 18px"}}>Start over</button>}
     </div>

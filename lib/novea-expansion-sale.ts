@@ -240,15 +240,15 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
   if(selectedPosition&&preferred.length!==1)return null;
   const first=preferred[0];
   if(!first)return null;
-  const selectedAreas=verifiedFront&&first.position==="front"
-    ?[first]:approvedAreas;
-  // A single approved art can be repeated on multiple positions ONLY
-  // if every required position has exactly the same print dimensions.
-  // AOP multi-panel art with different sizes remains unavailable.
-  const allSame=selectedAreas.every(v=>
+  // A single approved art repeats on every position ONLY when all have the
+  // same print size. Otherwise it prints on the owner-saved primary panel
+  // only (other panels stay unprinted, never mis-sized).
+  const allSame=approvedAreas.every(v=>
     v.width===first.width&&v.height===first.height&&
     v.decoration_method===first.decoration_method);
-  if(!allSame)return null;
+  const selectedAreas=verifiedFront&&first.position==="front"
+    ?[first]:allSame?approvedAreas:sample.printPosition?[first]:null;
+  if(!selectedAreas)return null;
   if(sample.printWidth&&sample.printWidth!==first.width)return null;
   if(sample.printHeight&&sample.printHeight!==first.height)return null;
   // Fixed customer retail is independent of changes to the supplier's
@@ -376,11 +376,9 @@ export async function expansionEditorOptions(blueprintId:number):Promise<Expansi
     const first=preferred[0];
     if(!first||positions.length>12||
       (selectedPosition&&preferred.length!==1))return [];
-    const needed=verifiedFront&&first.position==="front"
-      ?[first]:approvedAreas;
-    if(needed.some(p=>p.width!==first.width||
-      p.height!==first.height||
-      p.decoration_method!==first.decoration_method))return [];
+    const allSame=approvedAreas.every(p=>p.width===first.width&&
+      p.height===first.height&&p.decoration_method===first.decoration_method);
+    if(!(verifiedFront&&first.position==="front")&&!allSame&&!s.printPosition)return [];
     if(s.printWidth&&s.printWidth!==first.width)return [];
     if(s.printHeight&&s.printHeight!==first.height)return [];
     if(s.basicShippingMethod!=="standard"&&s.basicShippingMethod!=="economy")return [];
