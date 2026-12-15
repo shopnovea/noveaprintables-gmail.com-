@@ -21,6 +21,8 @@ export const HIDDEN_PRODUCT_IDS:ReadonlySet<number>=new Set([
   494,  // Giclée Art Print
   1303, // Acrylic Sign with Wooden Stand
   1033, // Photopaper Posters
+  31,   // Infant Long Sleeve Bodysuit — supplier no longer offers it (owner, 12/15)
+  1183, // Wall Calendars (2027) — needs a picture per month (owner, 12/15)
   4118, // Competitor United Crew — two-tone colors; no real photo per color (owner, 12/15)
 ]);
 export const isHiddenProduct=(blueprintId:number|null|undefined)=>
