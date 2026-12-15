@@ -3095,11 +3095,14 @@ export default function KeepsakeProducts() {
      {fromStudio&&<p role="status" className="novea-studio-message">Your Creative Studio artwork is ready. Pick the product you'd like to personalize.</p>}
    </header>
    <nav className="novea-chips" aria-label="Shop by category">
-     {[{value:"All",label:"All ("+totalCatalogStyles+")"},
-       {value:"under-20",label:"Under $20"},{value:"under-40",label:"Under $40"},
-       ...organizedCategories.map(c=>({value:c,
-         label:c+" ("+catalogDisplayProducts.filter(p=>storefrontCategory(p)===c).length+")"}))
+     {/* Categories first; All / price buttons start their own line below. */}
+     {[...organizedCategories.map(c=>({value:c,
+         label:c+" ("+catalogDisplayProducts.filter(p=>storefrontCategory(p)===c).length+")"})),
+       {value:"__break",label:""},
+       {value:"All",label:"All ("+totalCatalogStyles+")"},
+       {value:"under-20",label:"Under $20"},{value:"under-40",label:"Under $40"}
      ].map(chip=>{
+       if(chip.value==="__break")return <span key="break" className="novea-chip-break" aria-hidden="true"/>;
        const current=category==="All"&&(priceFilter==="under-20"||priceFilter==="under-40")?priceFilter:category;
        return <button type="button" key={chip.value} aria-pressed={current===chip.value}
          className={current===chip.value?"novea-chip novea-chip-on":"novea-chip"}
@@ -3244,6 +3247,8 @@ export default function KeepsakeProducts() {
       .novea-chip{flex:0 0 auto;border:1px solid #D9CCD2;background:#fff;color:#3B2A31;border-radius:20px;padding:9px 14px;font:700 14px Arial,sans-serif;cursor:pointer;min-height:40px}
       .novea-chip:hover{border-color:#652c46}
       .novea-chip-on{background:#652c46;border-color:#652c46;color:#fff}
+      .novea-chip-break{flex-basis:100%;height:0}
+      @media (max-width:640px){.novea-chip-break{display:none}}
       .novea-shop *{box-sizing:border-box}
       .novea-breadcrumb{display:flex;gap:9px;align-items:center;flex-wrap:wrap;color:#69565e;font-size:14px;font-weight:600;padding:3px 0;min-height:35px}
       .novea-breadcrumb a{color:#652c46;text-decoration:underline;text-underline-offset:3px}
