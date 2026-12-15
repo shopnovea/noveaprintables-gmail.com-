@@ -90,7 +90,7 @@ export async function POST(request:Request){
     const fullById=new Map(providers.filter(p=>Number.isSafeInteger(p.id))
       .map(p=>[p.id!,p]));
     const reviewed=[] as Array<{
-      blueprintId:number;status:string;usProviderId:number|null;
+      blueprintId:number;status:string;usProviderId:number|null;candidates?:number[];
       usProviderName:string|null;reason:string
     }>;
     // Sequential blueprint review avoids a burst across the 100/minute
@@ -131,7 +131,11 @@ export async function POST(request:Request){
           const candidate=rows.find(p=>Number.isSafeInteger(p.id)&&p.id!>0);
           if(candidate)fixed={...(fullById.get(candidate.id!)??candidate),...candidate};
         }
-        reviewed.push({blueprintId:id,
+        // Every provider for this product, U.S. first, so the owner tool can
+        // try the next one when the first doesn't ship to the U.S.
+        const candidates=international?[...new Set([fixed?.id,...rows.map(p=>p.id)])]
+          .filter((x):x is number=>Number.isSafeInteger(x)&&(x as number)>0).slice(0,6):undefined;
+        reviewed.push({blueprintId:id,...(candidates?{candidates}:{}),
           status:fixed?(international?"PROVIDER_IDENTIFIED":"US_PROVIDER_IDENTIFIED"):"HOLD_US_PROVIDER_UNVERIFIED",
           usProviderId:fixed?.id??null,
           usProviderName:fixed?.title??null,

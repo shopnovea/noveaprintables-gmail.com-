@@ -32,15 +32,23 @@ const HELD:Record<string,string>={
  * is reused, not duplicated. */
 async function createCostRecord(id:number,title:string):Promise<string>{
   const audit=await ownerPost("/api/admin/expansion-288",{ids:[id],international:true});
-  const rev=(audit.reviewed as Array<{blueprintId:number;usProviderId:number|null;reason:string}>|undefined)
-    ?.find(x=>x.blueprintId===id);
-  if(!rev?.usProviderId)return "No supplier found: "+(rev?.reason??"lookup failed");
-  const prep=await ownerPost("/api/admin/expansion-288-prepare-costs",{
-    confirmed:"prepare_private_unpublished_shop_costs_only",international:true,
-    items:[{blueprintId:id,providerId:rev.usProviderId,title}]});
-  const res=(prep.results as Array<{status:string;reason:string}>|undefined)?.[0];
-  if(!res)return "Cost record could not be created";
-  return res.status==="PRICE_PROPOSAL_READY"?"":res.reason||res.status;
+  const rev=(audit.reviewed as Array<{blueprintId:number;usProviderId:number|null;
+    candidates?:number[];reason:string}>|undefined)?.find(x=>x.blueprintId===id);
+  const providers=[...new Set([rev?.usProviderId,...(rev?.candidates??[])])]
+    .filter((x):x is number=>typeof x==="number"&&x>0);
+  if(!providers.length)return "No supplier found: "+(rev?.reason??"lookup failed");
+  let last="Cost record could not be created";
+  // Try each supplier (U.S. first) until one ships this product to the U.S.
+  for(const providerId of providers){
+    const prep=await ownerPost("/api/admin/expansion-288-prepare-costs",{
+      confirmed:"prepare_private_unpublished_shop_costs_only",international:true,
+      items:[{blueprintId:id,providerId,title}]});
+    const res=(prep.results as Array<{status:string;reason:string}>|undefined)?.[0];
+    if(res?.status==="PRICE_PROPOSAL_READY")return "";
+    last=res?.reason||res?.status||last;
+    if(/multiple existing/i.test(last))return last;
+  }
+  return last;
 }
 type Row={id:number;title:string;offered:number;onSale:number;added:number;problem:string};
 const SAVE="novea-fix-all-v1";

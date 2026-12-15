@@ -67,6 +67,14 @@ const quotedByTitle=new Map<string,Quote>(
   NOV_OWNER_AUDIT_UNMATCHED.map(q=>[q.title,{title:q.title,retailCents:q.retailCents}])
 );
 const publicByBlueprint=new Map(NOV_PUBLIC_288_STYLES.map(x=>[x.blueprintId,x]));
+/** Owner-audit quote when one exists; otherwise a catalog product is priced
+ * purely from its real cost + shipping at the $5-profit floor. */
+function quoteFor(blueprintId:number,title:string):Quote|undefined{
+  const q=quoteFor(blueprintId,title);
+  if(q)return q;
+  const p=publicByBlueprint.get(blueprintId);
+  return p&&p.title===title?{title,retailCents:599}:undefined;
+}
 const valid=(n:unknown,min=0):n is number=>typeof n==="number"&&
   Number.isSafeInteger(n)&&n>=min&&n<=5000000;
 function authorized(request:Request){
@@ -136,7 +144,7 @@ async function inventory(){
     const blueprintId=Number(match[1]),providerId=Number(match[2]),title=match[3];
     if(!Number.isSafeInteger(blueprintId)||!Number.isSafeInteger(providerId)||
        p.blueprint_id!==blueprintId||p.print_provider_id!==providerId)return [];
-    const q=quotedByBlueprint.get(blueprintId)??quotedByTitle.get(title);
+    const q=quoteFor(blueprintId,title);
     if(!q||q.title!==title)return [];
     return [{id:p.id,blueprintId,providerId,title}];
   });
@@ -207,7 +215,7 @@ async function recoverOne(
      record.title!==PREFIX+entry.blueprintId+"-"+entry.providerId+" — "+entry.title){
     hold("SUPPLIER_TEMPLATE_MISMATCH");return null;
   }
-  const q=quotedByBlueprint.get(entry.blueprintId)??quotedByTitle.get(entry.title);
+  const q=quoteFor(entry.blueprintId,entry.title);
   if(!q||q.title!==entry.title||!valid(q.retailCents,599)||
      q.retailCents%100!==99){hold("FIXED_QUOTE_UNAVAILABLE");return null;}
   const allVariants=Array.isArray(variants)?variants:variants.variants??[];
