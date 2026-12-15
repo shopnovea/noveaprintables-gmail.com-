@@ -2692,7 +2692,9 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const chosen=options.find(v=>v.variantId===selected);
  const cents=chosen?.priceCents??quote?.cents;
  const matched=chosen?photoForSelectedProduct(product.title,chosen.option,gallery):null;
- const optionPhoto=chosen&&userPicked?optionPhotos[String(chosen.variantId)]:undefined;
+ // Option photos are real product photos (drawings are filtered out), so
+ // the picture always matches the selected style/color when one exists.
+ const optionPhoto=chosen?optionPhotos[String(chosen.variantId)]:undefined;
  const exactPhoto=optionPhoto||chosen?.variantPhoto||(matched?.kind==="exact"?matched.url:null);
  const shownPhoto=photo===null?(exactPhoto||gallery[0]):gallery[photo];
  // When options have their own photos, each thumbnail IS an option: tapping
@@ -2708,12 +2710,11 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    </button>
    {optionThumbs.length>1
      ?<PhotoArrows count={optionThumbs.length} label="color or style"
-       index={userPicked?optionThumbs.findIndex(v=>optionPhotos[String(v.variantId)]===selectedPhotoUrl):0}
+       index={optionThumbs.findIndex(v=>optionPhotos[String(v.variantId)]===selectedPhotoUrl)}
        onPick={i=>{setSelected(optionThumbs[i].variantId);setPhoto(null);setUserPicked(true);}}/>
      :<PhotoArrows count={gallery.length} index={photo??0} onPick={i=>setPhoto(i)}/>}
    </div>
-   {chosen&&optionPhoto&&photo===null&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Color preview of your selected option.</p>}
-   {chosen&&userPicked&&!exactPhoto&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Photo shows one available color or style. You'll get the option you choose.</p>}
+   {chosen&&!exactPhoto&&options.length>1&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Photo shows one available color or style. You'll get the option you choose.</p>}
 
    <h3 className="novea-card-title">{customerProductName(product.title)}</h3>
    
