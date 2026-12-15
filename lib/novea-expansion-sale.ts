@@ -192,19 +192,22 @@ async function currentVendorPrice(
 }
 import {isHiddenProduct} from "./hidden-products";
 import {hiddenProductIds} from "./auto-hidden";
+/** Why the last resolveExpansionSku call returned null (owner diagnostics). */
+export let expansionReason="";
 export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerchSku|null>{
-  if(!Number.isSafeInteger(variantId)||variantId<=0)return null;
-  const snap=await snapshot();if(!snap)return null;
+  expansionReason="";
+  if(!Number.isSafeInteger(variantId)||variantId<=0){expansionReason="bad_id";return null;}
+  const snap=await snapshot();if(!snap){expansionReason="no_snapshot";return null;}
   const row=matching(snap,variantId);
-  if(!row)return null;
+  if(!row){expansionReason="not_in_saved_prices";return null;}
   const {item,q,sample}=row;
-  if(isHiddenProduct(item.blueprintId))return null;
+  if(isHiddenProduct(item.blueprintId)){expansionReason="hidden";return null;}
   if(!cents(sample.manufacturingCostCents,1)||
      !cents(sample.basicUSShippingCents)||
      !cents(sample.proposedRetailCents,1)||
-     sample.proposedRetailCents%100!==99)return null;
+     sample.proposedRetailCents%100!==99){expansionReason="price_invalid";return null;}
   const method=sample.basicShippingMethod;
-  if(method!=="economy"&&method!=="standard")return null;
+  if(method!=="economy"&&method!=="standard"){expansionReason="shipping_method";return null;}
   await requireUSPrintifyProvider(q.providerId);
   const {shopId}=getPrintifyConfig();
   const [record,variantList,shipping]=await Promise.all([
@@ -215,18 +218,18 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
   if(record.id!==q.hiddenCostRecordId||record.visible!==false||
      !record.title?.startsWith(COST_PREFIX+item.blueprintId+"-"+q.providerId+" — ")||
      record.blueprint_id!==item.blueprintId||record.print_provider_id!==q.providerId)
-    return null;
+    {expansionReason="cost_record_mismatch";return null;}
   const fromShop=record.variants?.filter(v=>v.id===variantId&&
     v.is_enabled===true&&v.is_available!==false&&cents(v.cost,1))??[];
-  if(fromShop.length!==1)return null;
+  if(fromShop.length!==1){expansionReason="option_off_in_cost_record";return null;}
   const currentCost=fromShop[0].cost!;
   const list=Array.isArray(variantList)?variantList:variantList.variants??[];
   const candidates=list.filter(v=>v.id===variantId&&v.is_available!==false);
-  if(candidates.length!==1)return null;
+  if(candidates.length!==1){expansionReason="printify_unavailable";return null;}
   const placeholders=candidates[0].placeholders??[];
   const valid=placeholders.filter(a=>typeof a.position==="string"&&
     /^[a-z_]+$/.test(a.position)&&cents(a.width,100)&&cents(a.height,100));
-  if(valid.length<1||valid.length>12)return null;
+  if(valid.length<1||valid.length>12){expansionReason="no_print_area";return null;}
   const isGarment=/\b(?:tee|shirt|hoodie|polo|jersey|sweatshirt|tank|bodysuit|onesie|raglan|pullover)\b/i
     .test(item.title);
   // Verify the actual print surface on the unpublished supplier template.
@@ -239,15 +242,15 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
   // Printify must actually receive. Never send art to an unapproved surface.
   const approvedAreas=valid.filter(v=>supported.has(v.position!));
   if(approvedAreas.length<1||approvedAreas.length>8||
-     approvedAreas.length!==supported.size)return null;
+     approvedAreas.length!==supported.size){expansionReason="print_area_mismatch";return null;}
   const verifiedFront=isGarment&&supported.has("front")&&
     approvedAreas.some(a=>a.position==="front");
   const selectedPosition=sample.printPosition??(verifiedFront?"front":null);
   const preferred=selectedPosition?
     approvedAreas.filter(v=>v.position===selectedPosition):approvedAreas;
-  if(selectedPosition&&preferred.length!==1)return null;
+  if(selectedPosition&&preferred.length!==1){expansionReason="print_position";return null;}
   const first=preferred[0];
-  if(!first)return null;
+  if(!first){expansionReason="print_position";return null;}
   // A single approved art repeats on every position ONLY when all have the
   // same print size. Otherwise it prints on the owner-saved primary panel
   // only (other panels stay unprinted, never mis-sized).
@@ -256,9 +259,9 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
     v.decoration_method===first.decoration_method);
   const selectedAreas=verifiedFront&&first.position==="front"
     ?[first]:allSame?approvedAreas:sample.printPosition?[first]:null;
-  if(!selectedAreas)return null;
-  if(sample.printWidth&&sample.printWidth!==first.width)return null;
-  if(sample.printHeight&&sample.printHeight!==first.height)return null;
+  if(!selectedAreas){expansionReason="print_size";return null;}
+  if(sample.printWidth&&sample.printWidth!==first.width){expansionReason="print_size";return null;}
+  if(sample.printHeight&&sample.printHeight!==first.height){expansionReason="print_size";return null;}
   // Fixed customer retail is independent of changes to the supplier's
   // U.S. delivery cost. Keep the exact approved total; allow a rate change
   // only when the CURRENT manufacturing and US shipping still preserve
@@ -268,9 +271,9 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
   const contribution=sample.proposedRetailCents-currentCost-shipping-fee-100;
   // Fixed retail is owner-approved; daily review handles margin drift.
   // Retain supplier availability and artwork geometry verification.
-  if(!Number.isFinite(contribution))return null;
+  if(!Number.isFinite(contribution)){expansionReason="margin";return null;}
   const itemPrice=sample.proposedRetailCents-shipping;
-  if(itemPrice<100)return null;
+  if(itemPrice<100){expansionReason="price_low";return null;}
   return{
     title:item.title,variantId,option:sample.option,
     blueprintId:item.blueprintId,providerId:q.providerId,

@@ -24,7 +24,7 @@ import {verifyBabyKidsSupplierSku} from "../../../lib/baby-kids-supplier-verific
 import {longSleeveReplacementSkus,verifyLongSleeveReplacementSupplier} from "../../../lib/long-sleeve-replacement-sale";
 import {youthCompetitorSku,youthCompetitorSkus,verifyYouthCompetitorSupplier} from "../../../lib/youth-competitor-sale";
 import {budgetGarmentSku,budgetGarmentSkus,verifyBudgetGarment} from "../../../lib/budget-garment-sale";
-import {resolveExpansionSku,expansionStyleRegisteredBases} from "../../../lib/novea-expansion-sale";
+import {resolveExpansionSku,expansionStyleRegisteredBases,expansionReason} from "../../../lib/novea-expansion-sale";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -54,7 +54,7 @@ export async function GET(request: Request) {
   // shop cost, present-day U.S. shipping and print layout agree.
   const expansionSku = matches.length===0&&!extra&&!baby
     ? await resolveExpansionSku(variantId).catch(()=>null):null;
-  if (matches.length !== 1 && !extra && !baby && !expansionSku) return unavailable("not_on_sale");
+  if (matches.length !== 1 && !extra && !baby && !expansionSku) return unavailable("not_on_sale"+(expansionReason?":"+expansionReason:""));
   // Mirror the existing Stripe checkout contribution floor BEFORE listing
   // a product as purchasable. Never expose an approved price if its
   // manufacturing, included U.S. delivery and estimated card fees leave
