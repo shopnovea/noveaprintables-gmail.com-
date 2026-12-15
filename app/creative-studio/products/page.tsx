@@ -2504,6 +2504,7 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
   const [selectedOptionId,setSelectedOptionId]=useState<number|null>(null);
   const [optionsLoading,setOptionsLoading]=useState(false);
   const [selectedLive,setSelectedLive]=useState(false);
+  const [selectedOut,setSelectedOut]=useState(false);
   const [selectedLiveLoading,setSelectedLiveLoading]=useState(false);
   useEffect(()=>{
     const id=product.blueprintId;
@@ -2534,12 +2535,13 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
   useEffect(()=>{
     const selected=readyOptions.find(p=>p.variantId===selectedOptionId);
     const controller=new AbortController();
-    setSelectedLive(false);
+    setSelectedLive(false);setSelectedOut(false);
     if(!selected)return()=>controller.abort();
     setSelectedLiveLoading(true);
     void fetch("/api/merch-availability?variantId="+selected.variantId,{
       signal:controller.signal,cache:"no-store"
     }).then(r=>r.ok?r.json():null).then(data=>{
+      if(!controller.signal.aborted&&data?.available===false)setSelectedOut(true);
       if(!controller.signal.aborted)setSelectedLive(
         data?.available===true&&data.variantId===selected.variantId&&
         data.includedBasicUSShipping===true&&
@@ -2602,8 +2604,8 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
           value={String(selectedOptionId??"")} fallbackLabel="Choose size, color or option"
           onChange={id=>setSelectedOptionId(Number(id))}/>}
         {selectedLiveLoading&&<p style={{fontSize:13}}>Confirming this supplier option…</p>}
-        {!selectedLive&&!selectedLiveLoading&&chosenReady&&<p role="status" style={{fontSize:13}}>You can customize now. Checkout availability is checked separately.</p>}
-        {chosenReady&&product.blueprintId&&<Link
+        {selectedOut&&<p role="status" style={{fontSize:13,fontWeight:700,color:"#8d3f56"}}>This size/color isn't available right now. Please choose another.</p>}
+        {chosenReady&&product.blueprintId&&!selectedOut&&!selectedLiveLoading&&<Link
           href={"/creative-studio/products/editor?variant="+chosenReady.variantId+
             "&blueprintId="+product.blueprintId}
           className="novea-purchase-link">
@@ -2694,6 +2696,21 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  },[photosPending,product.blueprintId]);
  const gallery=uniquePhotos([...product.images,...(details?.images??[])]);
  const chosen=options.find(v=>v.variantId===selected);
+ // Ask Printify (through the same check checkout uses) whether the chosen
+ // size/color can be made BEFORE the shopper spends time designing it.
+ const [stock,setStock]=useState<{id:number;state:"checking"|"ok"|"out"}|null>(null);
+ useEffect(()=>{
+   if(!chosen)return;
+   let active=true;const id=chosen.variantId;
+   setStock({id,state:"checking"});
+   void checkLiveProductAvailability(id).then(r=>{
+     if(!active)return;
+     // Only a definite "no" blocks; a network hiccup never does.
+     setStock({id,state:r&&r.available===false?"out":"ok"});
+   });
+   return()=>{active=false;};
+ },[chosen?.variantId]);
+ const stockState=chosen&&stock?.id===chosen.variantId?stock.state:"checking";
  const cents=chosen?.priceCents??quote?.cents;
  const matched=chosen?photoForSelectedProduct(product.title,chosen.option,gallery):null;
  // Option photos are real product photos (drawings are filtered out), so
@@ -2758,7 +2775,11 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      onChange={id=>{setSelected(Number(id));setPhoto(null);setUserPicked(true);}}/>}
    <div className="novea-card-purchase"><p className="novea-specialty-price">{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
    {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><p style={{fontSize:12,color:"#247A43",margin:"4px 0 8px"}}>FREE U.S. SHIPPING</p></>}
-   {chosen?<Link className="novea-purchase-link" href={"/creative-studio/products/editor?variant="+chosen.variantId+"&blueprintId="+product.blueprintId}>Customize for Free</Link>:<button type="button" className="novea-purchase-link" onClick={()=>{setOptionsRequested(true);onView();}}>Customize for Free</button>}
+   {chosen&&stockState==="out"?<>
+       <p role="status" style={{fontSize:13,fontWeight:700,color:"#8d3f56",margin:"4px 0"}}>This size/color isn't available right now. Please choose another.</p>
+       <button type="button" className="novea-purchase-link" disabled style={{opacity:.5,cursor:"not-allowed"}}>Customize for Free</button></>
+     :chosen&&stockState==="checking"?<button type="button" className="novea-purchase-link" disabled style={{opacity:.7,cursor:"wait"}}>Checking availability…</button>
+     :chosen?<Link className="novea-purchase-link" href={"/creative-studio/products/editor?variant="+chosen.variantId+"&blueprintId="+product.blueprintId}>Customize for Free</Link>:<button type="button" className="novea-purchase-link" onClick={()=>{setOptionsRequested(true);onView();}}>Customize for Free</button>}
  </div></SharedCatalogCard>;
 }
 /** Only NOVÉA's own public option-photo storage URLs are shown. */
