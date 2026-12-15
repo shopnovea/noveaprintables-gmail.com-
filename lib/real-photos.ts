@@ -1,6 +1,6 @@
 import "server-only";
 import sharp from "sharp";
-/** Keep only real photos: flat drawings have most neighbouring product
+/** Real photos first: flat drawings have most neighbouring product
  * pixels exactly equal (drawings ≈0.8–0.95, camera photos ≤0.5). Checked on
  * small thumbnails; anything that can't be checked is kept. */
 async function isDrawing(url:string):Promise<boolean>{
@@ -19,7 +19,8 @@ async function isDrawing(url:string):Promise<boolean>{
       n++;
       if(data[i]===data[i-3]&&data[i+1]===data[i-2]&&data[i+2]===data[i-1])flat++;
     }
-    return n>500&&flat/n>0.65;
+    // Mostly-blank line drawings (thin outlines on white) count as drawings.
+    return n<=500||flat/n>0.65;
   }catch{return false;}
 }
 export async function realPhotosOnly(urls:string[]):Promise<string[]>{
@@ -28,6 +29,6 @@ export async function realPhotosOnly(urls:string[]):Promise<string[]>{
   await Promise.all(Array.from({length:4},async()=>{
     while(next<urls.length){const i=next++;out[i]=await isDrawing(urls[i]);}
   }));
-  const real=urls.filter((_,i)=>!out[i]);
-  return real.length?real:urls.slice(0,1);
+  // Real photos first; drawings are kept but only after them.
+  return [...urls.filter((_,i)=>!out[i]),...urls.filter((_,i)=>out[i])];
 }

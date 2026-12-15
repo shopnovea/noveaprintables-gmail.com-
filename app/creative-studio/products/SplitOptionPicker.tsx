@@ -53,6 +53,9 @@ export default function SplitOptionPicker({rows,value,onChange,fallbackLabel}:{
       </select></label>;
   }
   const {parts,names}=split;
+  // Always the same layout: Size (left), Color (right), then anything else.
+  const rankName=(n:string)=>n.startsWith("Size")?0:n.startsWith("Color")?1:2;
+  const columnOrder=names.map((_,i)=>i).sort((a,b)=>rankName(names[a])-rankName(names[b])||a-b);
   const cur=Math.max(0,rows.findIndex(r=>r.id===value));
   const current=parts[cur];
   const pick=(col:number,val:string)=>{
@@ -65,7 +68,7 @@ export default function SplitOptionPicker({rows,value,onChange,fallbackLabel}:{
     if(idx>=0)onChange(rows[idx].id);
   };
   return <div style={{display:"grid",gridTemplateColumns:names.filter((_,i)=>new Set(parts.map(p=>p[i])).size>1).length>1?"1fr 1fr":"1fr",gap:8}}>
-    {names.map((name,col)=>{
+    {columnOrder.map(col=>{const name=names[col];
       const all=sortValues(name,[...new Set(parts.map(p=>p[col]))]);
       if(all.length<2)return null;
       // Values that exist together with the shopper's other choices.
