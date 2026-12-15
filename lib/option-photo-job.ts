@@ -23,6 +23,9 @@ const TEMP_PREFIX="NOVÉA OPTION PHOTOS TEMP — ";
 // Printify needs an image in the print area, so this is a transparent file.
 const SAMPLE_FILE="novea-blank-v1.png";
 const MAX_VARIANTS=100;
+/** Above this share of exactly-equal neighbouring pixels a picture is treated
+ * as a flat drawing (measured: drawings 0.79–0.84, camera photos ≤0.51). */
+const FLAT_LIMIT=0.65;
 const reply=(v:object,status=200)=>NextResponse.json(v,{status,headers:{"Cache-Control":"private, no-store"}});
 
 type CatalogVariant={id:number;title?:string;is_available?:boolean;
@@ -160,6 +163,7 @@ async function capture(created:ShopProduct&{id:string},ids:number[],bp:number,pi
   }
   const photos:Record<string,string>={};
   let count=0,drawingsOnly=0;
+  flatScores.length=0;
   for(const id of ids){
     const imgs=(product.images??[]).filter(im=>typeof im.src==="string"&&
       /^https:\/\/[a-z0-9.-]*printify\.com\//.test(im.src)&&im.variant_ids?.includes(id));
@@ -175,11 +179,16 @@ async function capture(created:ShopProduct&{id:string},ids:number[],bp:number,pi
   // the regular real product photo, never a drawing.
   await writePhotoManifest(admin,{blueprintId:bp,providerId:pid,
     updatedAt:new Date().toISOString(),photos,art:"real-v1"});
-  return {photos:count,...(drawingsOnly?{note:drawingsOnly+" options only had drawings"}:{})};
+  const sorted=[...flatScores].sort((a,b)=>a-b);
+  const range=sorted.length?" · flatness "+sorted[0]+"–"+sorted[sorted.length-1]+
+    " (median "+sorted[Math.floor(sorted.length/2)]+", limit "+FLAT_LIMIT+")":"";
+  return {photos:count,...(drawingsOnly||range?{note:(drawingsOnly?drawingsOnly+" options only had drawings":"")+range}:{})};
 }
 
 /** True for flat illustrations: most neighbouring product pixels are
  * exactly equal. Real photos (studio or lifestyle) score far lower. */
+// Flatness score of the last pictures tested (for the owner's report).
+const flatScores:number[]=[];
 async function isIllustration(body:ArrayBuffer):Promise<boolean>{
   const {data}=await sharp(Buffer.from(body)).resize(128,128,{fit:"fill",kernel:"nearest"})
     .removeAlpha().raw().toBuffer({resolveWithObject:true});
@@ -192,7 +201,9 @@ async function isIllustration(body:ArrayBuffer):Promise<boolean>{
     n++;
     if(data[i]===data[i-3]&&data[i+1]===data[i-2]&&data[i+2]===data[i-1])flat++;
   }
-  return n>500&&flat/n>0.65;
+  const score=n>500?flat/n:0;
+  flatScores.push(Math.round(score*100)/100);
+  return n>500&&score>FLAT_LIMIT;
 }
 
 export async function runOptionPhotos(opts:{limit:number;blueprintId?:number;useLock?:boolean;redo?:boolean}){
