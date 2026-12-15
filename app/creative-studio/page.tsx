@@ -1,190 +1,115 @@
-
 import Link from "next/link";
-import "./studio.css";
+import {CATEGORY_NAMES} from "../../lib/category-names";
 
 export const metadata = {
   title: "Creative Studio | Create & Personalize Gifts | NOVÉA ODELIS",
-  description: "Color online, create your own artwork, or upload a photo. Explore personalized T-shirts, puzzles, ornaments, totes and other thoughtful gifts at NOVÉA ODELIS.",
+  description: "Color online, create your own artwork, or upload a photo. Then put it on personalized clothing, mugs, ornaments, totes and more at NOVÉA ODELIS.",
 };
 
-// Match the product shop's category navigation on desktop and mobile.
-const giftCategories = [
-  "Accessories",
-  "Baby & Kids",
-  "Candles",
-  "Clothing",
-  "Coasters",
-  "Gift Wrap & Packaging",
-  "Keychains",
-  "Magnets",
-  "Mouse Pads",
-  "Ornaments",
-  "Phone Cases & Accessories",
-  "Puzzles",
-  "Stickers",
-  "Tote Bags",
-];
+const SHOP = "/creative-studio/products";
+// Same 12 categories, same names and order as the homepage and shop.
+const CATEGORIES = ["Clothing","Home","Kids","Ornaments","Accessories","Bags","Tech","Art","Pets","Candles","Stationery","Games"];
 
-const pathways = [
-  {
-    symbol: "🎨",
-    title: "Color a Design",
-    description: "Choose a NOVÉA coloring page and add your own colors online.",
-    callToAction: "Start Coloring",
-    href: "/creative-studio/gallery",
-    css: "studio-path--color",
-  },
-  {
-    symbol: "🖍️",
-    title: "Create Your Own",
-    description: "Begin with a blank canvas and bring your ideas to life.",
-    callToAction: "Start Creating",
-    href: "/creative-studio/editor",
-    css: "studio-path--draw",
-  },
-  {
-    symbol: "📷",
-    title: "Upload Your Artwork",
-    description: "Personalize a favorite photo, a child's drawing, or artwork you made.",
-    callToAction: "Upload Artwork",
-    href: "/creative-studio/editor?mode=upload",
-    css: "studio-path--upload",
-  },
-  {
-    symbol: "▶",
-    title: "How To",
-    description: "Learn how to create, personalize, save and order your designs.",
-    callToAction: "View Tutorials",
-    href: "/creative-studio/how-to",
-    css: "studio-path--upload",
-  },
+const WAYS = [
+  {icon:"🎨",title:"Color a design",text:"Pick a NOVÉA coloring page and add your own colors.",cta:"Start coloring",href:"/creative-studio/gallery"},
+  {icon:"✏️",title:"Create your own",text:"Start with a blank canvas: words, names, drawings.",cta:"Start creating",href:"/creative-studio/editor"},
+  {icon:"📷",title:"Upload a photo",text:"Use a favorite photo, a child's drawing or your own art.",cta:"Upload",href:"/creative-studio/editor?mode=upload"},
+  {icon:"▶",title:"How it works",text:"Short guides to create, save and order your design.",cta:"View guides",href:"/creative-studio/how-to"},
 ];
 
 export default function CreativeStudioPage() {
   return (
-    <main className="novea-studio">
-      <div className="studio-wrap">
-        <div className="studio-topbar">
-          <nav aria-label="Breadcrumb" style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",color:"#69565e",fontSize:14,fontWeight:650}}>
-            <Link className="studio-back" href="/">Home</Link>
-            <span aria-hidden="true">/</span>
-            <span aria-current="page" style={{color:"#49333b",fontWeight:800}}>Creative Studio</span>
-          </nav>
-          <Link className="studio-saved" href="/my-designs">My Designs</Link>
-        </div>
+    <main className="cs">
+      <div className="cs-wrap">
+        <nav aria-label="Breadcrumb" className="cs-crumbs">
+          <Link href="/">Home</Link><span aria-hidden="true">/</span>
+          <span aria-current="page">Creative Studio</span>
+          <Link href="/my-designs" className="cs-saved">My Designs</Link>
+        </nav>
 
-        <section className="studio-hero" aria-labelledby="studio-hero-title">
+        <section className="cs-hero" aria-labelledby="cs-title">
           <div>
-            <span className="studio-kicker">Welcome to NOVÉA Creative Studio</span>
-            <h1 id="studio-hero-title">Imagine it. <em>Create it.</em> Make it yours.</h1>
-            <p className="studio-lede">
-              Color online, draw something new, or turn a favorite photo into your own creation.
-              Then explore personalized gifts that bring your artwork into everyday life.
-            </p>
-            <div className="studio-actions">
-              <Link className="studio-button studio-button-primary" href="/creative-studio/editor">
-                Create a Design
-              </Link>
-              <Link className="studio-button studio-button-secondary" href="/creative-studio/products">
-                Shop Personalized Products
-              </Link>
+            <h1 id="cs-title">Create it. Make it theirs.</h1>
+            <p>Color, draw or upload a photo, then put it on a gift. Designing is always free. You only pay if you order.</p>
+            <div className="cs-buttons">
+              <Link className="cs-btn" href="/creative-studio/editor">Create a design</Link>
+              <Link className="cs-btn cs-btn-outline" href={SHOP}>Shop gifts</Link>
             </div>
-            <p className="studio-smallprint">
-              Creating, coloring, and uploading are free. The prices shown in our product shop
-              are for finished personalized items, not design fees. You pay only if you order.
-              Sign in to save editable designs. <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span> is included with eligible personalized products.
-            </p>
-          </div>
-
-          <div className="studio-showcase" aria-label="Explore all personalized product categories">
-            <div className="studio-showcase-label">Shop Personalized Products</div>
-            <h2 style={{fontFamily:"Georgia, serif",fontSize:"clamp(1.7rem, 3vw, 2.45rem)",fontWeight:400,lineHeight:1.2,color:"#652C46",textAlign:"center",margin:"14px 0 12px"}}>
-              Your art belongs on so much more.
-            </h2>
-            <p style={{fontSize:16,lineHeight:1.6,textAlign:"center",color:"#604F55",margin:"0 auto 22px",maxWidth:460}}>
-              Choose from personalized candles, clothing, ornaments, tote bags and more. Every orderable product option is checked against its current U.S. supplier.
-            </p>
-            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10}}>
-              {giftCategories.map((category) => (
-                <Link key={category}
-                  href={"/creative-studio/products?category="+encodeURIComponent(category)}
-                  style={{display:"flex",alignItems:"center",justifyContent:"center",minHeight:48,background:"#fffdf9",border:"1px solid #e5d5d2",borderRadius:14,padding:"14px 10px",textAlign:"center",fontSize:15,fontWeight:700,color:"#652C46",textDecoration:"none"}}>
-                  {category}
-                </Link>
-              ))}
-            </div>
-            <Link className="studio-button studio-button-primary" href="/creative-studio/products" style={{display:"flex",width:"100%",marginTop:22}}>
-              Shop Personalized Products
-            </Link>
-            <p className="studio-showcase-note" style={{fontSize:13,lineHeight:1.5}}>
-              Supplier style previews are not available to order until U.S. shipping, options, and prices are confirmed.
-            </p>
+            <p className="cs-perks">Free customization · Free U.S. shipping</p>
           </div>
         </section>
-      </div>
 
-      <section className="studio-section" aria-labelledby="studio-choose-title">
-        <div className="studio-wrap">
-          <div className="studio-section-heading">
-            <h2 id="studio-choose-title">Create a Design</h2>
-            <p>No experience needed. Pick the way you enjoy creating most.</p>
-          </div>
-          <div className="studio-pathways">
-            {pathways.map((path) => (
-              <Link key={path.title} href={path.href} className={`studio-path ${path.css}`}>
-                <span className="studio-path-icon" aria-hidden="true">{path.symbol}</span>
-                <h3>{path.title}</h3>
-                <p>{path.description}</p>
-                <span className="studio-path-link">{path.callToAction} </span>
+        <section aria-labelledby="cs-ways" className="cs-section">
+          <h2 id="cs-ways">Start your design</h2>
+          <div className="cs-ways">
+            {WAYS.map(w => (
+              <Link key={w.title} href={w.href} className="cs-way">
+                <span className="cs-icon" aria-hidden="true">{w.icon}</span>
+                <b>{w.title}</b>
+                <span>{w.text}</span>
+                <span className="cs-link">{w.cta} →</span>
               </Link>
             ))}
           </div>
+        </section>
 
-          <section className="studio-gift" aria-labelledby="studio-gift-title">
-            <div>
-              <h3 id="studio-gift-title">Give your creativity a place in the world. 🎁</h3>
-              <p>
-                Turn a child's drawing, a family photo, or your own design into a thoughtful
-                gift. Explore ornaments, T-shirts, totes, puzzles, and more.
-              </p>
-            </div>
-            <Link className="studio-button studio-button-primary" href="/creative-studio/products">
-              Shop Personalized Products
-            </Link>
-          </section>
-        </div>
-      </section>
-
-      <section className="studio-steps-section" aria-labelledby="studio-how-title">
-        <div className="studio-wrap">
-          <div className="studio-section-heading">
-            <h2 id="studio-how-title">From idea to keepsake</h2>
-            <p>Three simple steps to make something uniquely yours.</p>
+        <section aria-labelledby="cs-cats" className="cs-section">
+          <h2 id="cs-cats">Put it on something</h2>
+          <div className="cs-cats">
+            {CATEGORIES.map(c => (
+              <Link key={c} href={SHOP + "?category=" + encodeURIComponent(c)}>{CATEGORY_NAMES[c] ?? c}</Link>
+            ))}
           </div>
-          <div className="studio-steps">
-            <div className="studio-step">
-              <span className="studio-step-number">1</span>
-              <h3>Create or upload</h3>
-              <p>Make a design, color a picture, or use artwork you already love.</p>
-            </div>
-            <div className="studio-step">
-              <span className="studio-step-number">2</span>
-              <h3>Choose a product</h3>
-              <p>Explore personalized gifts and preview how your artwork could look.</p>
-            </div>
-            <div className="studio-step">
-              <span className="studio-step-number">3</span>
-              <h3>Review and order</h3>
-              <p>Check the selected design, product options, and total before paying.</p>
-            </div>
-          </div>
-        </div>
-      </section>
+        </section>
 
-      <p className="studio-bottom">Your creativity. Your colors. Your imagination. ♡</p>
-      <p style={{textAlign:"center",fontSize:14,padding:"0 18px 28px",margin:0,color:"#652C46"}}>
-        Contact Us: <a href="mailto:noveaprintables@gmail.com" style={{textDecoration:"underline",color:"inherit"}}>noveaprintables@gmail.com</a>
-      </p>
+        <section aria-labelledby="cs-steps" className="cs-section">
+          <h2 id="cs-steps">How it works</h2>
+          <ol className="cs-steps">
+            <li><b>Create</b><span>Make a design, color a page or upload a photo.</span></li>
+            <li><b>Choose a product</b><span>Pick the item, size and color.</span></li>
+            <li><b>Order</b><span>Review it and check out. We make it and ship it to you.</span></li>
+          </ol>
+        </section>
+
+        <p className="cs-contact">Questions? <a href="mailto:noveaprintables@gmail.com">noveaprintables@gmail.com</a></p>
+      </div>
+
+      <style>{`
+        .cs{background:#FFFFFF;color:#2B1D23;font-family:Arial,sans-serif}
+        .cs a{text-decoration:none}
+        .cs-wrap{max-width:1120px;margin:0 auto;padding:12px 16px 40px}
+        .cs-crumbs{display:flex;align-items:center;gap:9px;font-size:14px;color:#69565e;padding:6px 0 4px}
+        .cs-crumbs a{color:#652C46;font-weight:700}
+        .cs-crumbs [aria-current]{font-weight:700;color:#3d3037}
+        .cs-saved{margin-left:auto}
+        .cs-crumbs a:hover{text-decoration:underline}
+        .cs-hero{background:#F4F2F0;border-radius:18px;padding:40px 32px;margin:10px 0 28px}
+        .cs-hero h1{margin:0 0 12px;font-family:Georgia,'Times New Roman',serif;color:#652C46;font-size:clamp(32px,4.4vw,48px);line-height:1.1}
+        .cs-hero p{margin:0;font-size:17px;line-height:1.55;max-width:640px;color:#4a3a41}
+        .cs-buttons{display:flex;gap:12px;flex-wrap:wrap;margin:22px 0 14px}
+        .cs-btn{background:#652C46;color:#FFFFFF!important;font-weight:700;padding:14px 26px;border-radius:26px;font-size:16px;display:inline-block}
+        .cs-btn-outline{background:#FFFFFF;color:#652C46!important;border:2px solid #652C46;padding:12px 24px}
+        .cs-perks{font-size:14px!important;font-weight:700;color:#247A43!important}
+        .cs-section{margin:0 0 32px}
+        .cs-section h2{font-family:Georgia,'Times New Roman',serif;color:#652C46;font-size:28px;margin:0 0 14px}
+        .cs-ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+        .cs-way{display:flex;flex-direction:column;gap:6px;border:1px solid #E6E1DD;border-radius:14px;padding:20px;color:#3b2a31;background:#FFFFFF}
+        .cs-way:hover{border-color:#652C46}
+        .cs-way b{font-size:18px;color:#652C46}
+        .cs-way span{font-size:15px;line-height:1.45}
+        .cs-icon{font-size:28px}
+        .cs-link{margin-top:auto;font-weight:700;color:#652C46}
+        .cs-cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+        .cs-cats a{display:flex;align-items:center;justify-content:center;min-height:52px;border:1px solid #E6E1DD;border-radius:12px;font-weight:700;color:#652C46;background:#FFFFFF;text-align:center;padding:8px}
+        .cs-cats a:hover{border-color:#652C46;background:#F4F2F0}
+        .cs-steps{list-style:none;counter-reset:s;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+        .cs-steps li{counter-increment:s;background:#F4F2F0;border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:6px}
+        .cs-steps li::before{content:counter(s);width:32px;height:32px;border-radius:50%;background:#652C46;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+        .cs-steps b{color:#652C46;font-size:17px}
+        .cs-contact{text-align:center;font-size:14px;color:#652C46}
+        .cs-contact a{color:#652C46;font-weight:700}
+        @media (max-width:640px){.cs-hero{padding:28px 20px}}
+      `}</style>
     </main>
   );
 }

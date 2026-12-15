@@ -10,6 +10,7 @@ import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
 import SplitOptionPicker,{splitOptionColumns} from "./SplitOptionPicker";
+import {categoryName} from "../../../lib/category-names";
 import PhotoArrows from "./PhotoArrows";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
 import {usePrintifyGallery} from "./usePrintifyGallery";
@@ -1780,7 +1781,7 @@ function CategoryCard({category}:{category:string}) {
  const styles=publishedProducts.filter(p=>p.category===category);
  const [selected,setSelected]=useState(0);
  const p=styles[selected];
- return <div style={{display:"flex",flexDirection:"column",minWidth:0,gap:8,height:"100%"}}><h2 style={{fontSize:26,margin:"0 0 4px"}}>{category}</h2><ProductCard key={category+":"+selected} product={p} stylePicker={styles.length>1?<label style={{fontSize:16,fontWeight:600}}>Choose a style<select value={selected} onChange={e=>setSelected(Number(e.target.value))} style={{display:"block",width:"100%",marginTop:6,fontSize:16,padding:10,border:"1px solid #bbb",borderRadius:8,background:"white",color:"#333"}}>{styles.map((item,i)=><option key={i} value={i}>{item.title}</option>)}</select></label>:null}/></div>;
+ return <div style={{display:"flex",flexDirection:"column",minWidth:0,gap:8,height:"100%"}}><h2 style={{fontSize:26,margin:"0 0 4px"}}>{categoryName(category)}</h2><ProductCard key={category+":"+selected} product={p} stylePicker={styles.length>1?<label style={{fontSize:16,fontWeight:600}}>Choose a style<select value={selected} onChange={e=>setSelected(Number(e.target.value))} style={{display:"block",width:"100%",marginTop:6,fontSize:16,padding:10,border:"1px solid #bbb",borderRadius:8,background:"white",color:"#333"}}>{styles.map((item,i)=><option key={i} value={i}>{item.title}</option>)}</select></label>:null}/></div>;
 }
 
 /** Medium and Large use different real supplier SKUs, prices and photos.
@@ -3160,7 +3161,7 @@ export default function KeepsakeProducts() {
    <nav className="novea-chips" aria-label="Shop by category">
      {/* Categories first; All / price buttons start their own line below. */}
      {[...organizedCategories.map(c=>({value:c,
-         label:c+" ("+catalogDisplayProducts.filter(p=>storefrontCategory(p)===c).length+")"})),
+         label:categoryName(c)+" ("+catalogDisplayProducts.filter(p=>storefrontCategory(p)===c).length+")"})),
        {value:"__break",label:""},
        {value:"All",label:"All ("+totalCatalogStyles+")"},
        {value:"under-20",label:"Under $20"},{value:"under-40",label:"Under $40"}
@@ -3177,7 +3178,7 @@ export default function KeepsakeProducts() {
    <section id="product-results" className="novea-category" aria-label={category==="All"?"All personalized products":category}>
      <div className="novea-section-title">
        <div>
-         <h2>{category==="All"?"Personalized products":category}</h2>
+         <h2>{category==="All"?"Personalized products":categoryName(category)}</h2>
          <p role="status" aria-live="polite">
            {priceResultsReady
              ?`Showing ${firstShown}–${lastShown} of ${filteredProducts.length} catalog products · Page ${currentPage} of ${totalPages}`
@@ -3236,14 +3237,14 @@ export default function KeepsakeProducts() {
          ?<div key={"browse-"+(p.blueprintId??"audited-"+p.title)} className="novea-product-grid-item"
            data-checkout-status="disabled">
              <div className="novea-product-slot">
-               {category==="All"&&<span className="novea-product-category">{storefrontCategory(p)}</span>}
+               {category==="All"&&<span className="novea-product-category">{categoryName(storefrontCategory(p))}</span>}
                
                <BrowseOnlyProductCard product={p} onView={()=>setViewingProduct(p)}/>
              </div>
            </div>
          :<VerifiedCatalogCard key={"sale-"+p.title}>
          <div className="novea-product-slot">
-           {category==="All"&&<span className="novea-product-category">{storefrontCategory(p)}</span>}
+           {category==="All"&&<span className="novea-product-category">{categoryName(storefrontCategory(p))}</span>}
            
            {p.title==="Medium Cotton Canvas Tote"
              ?<ToteSizeGroupCard/>

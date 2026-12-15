@@ -4,6 +4,7 @@ import {NextResponse} from "next/server";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {NOV_OWNER_AUDIT_STYLE_QUOTES} from "../../../lib/nov-owner-audit-price-summaries";
 import {hiddenProductIds} from "../../../lib/auto-hidden";
+import {isHiddenTitle} from "../../../lib/hidden-products";
 /** Owner-hidden + automatically hidden products, refreshed on every request. */
 let HIDDEN=new Set<number>();
 
@@ -33,7 +34,7 @@ function fallback(){
   return NextResponse.json({
     available:true,source:"fixed-audit-summary",
     exactSupplierSnapshotAvailable:false,
-    items:fallbackItems.filter(x=>!HIDDEN.has(x.blueprintId)),hiddenIds:[...HIDDEN],checkoutApproved:false
+    items:fallbackItems.filter(x=>!HIDDEN.has(x.blueprintId)&&!isHiddenTitle(x.title)),hiddenIds:[...HIDDEN],checkoutApproved:false
   },{headers:missingHeaders});
 }
 
@@ -110,7 +111,7 @@ async function recoveredResponse(){
     });
   }
   return NextResponse.json({available:true,source:"recovered-supplier",
-    exactSupplierSnapshotAvailable:true,items:[...all.values()].filter(x=>!HIDDEN.has(x.blueprintId)),hiddenIds:[...HIDDEN],
+    exactSupplierSnapshotAvailable:true,items:[...all.values()].filter(x=>!HIDDEN.has(x.blueprintId)&&!isHiddenTitle(x.title)),hiddenIds:[...HIDDEN],
     checkoutApproved:false},{headers});
 }
 export async function GET(){
@@ -183,7 +184,7 @@ export async function GET(){
     }
     return NextResponse.json({available:true,
       source:recovered?"owner-and-recovered-supplier":"exact-supplier",
-      exactSupplierSnapshotAvailable:true,items:items.filter(x=>!HIDDEN.has(x.blueprintId)),hiddenIds:[...HIDDEN],
+      exactSupplierSnapshotAvailable:true,items:items.filter(x=>!HIDDEN.has(x.blueprintId)&&!isHiddenTitle(x.title)),hiddenIds:[...HIDDEN],
       checkoutApproved:false},{headers});
   }catch{
     return fallback();

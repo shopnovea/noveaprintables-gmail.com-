@@ -27,3 +27,8 @@ export const HIDDEN_PRODUCT_IDS:ReadonlySet<number>=new Set([
 ]);
 export const isHiddenProduct=(blueprintId:number|null|undefined)=>
   typeof blueprintId==="number"&&HIDDEN_PRODUCT_IDS.has(blueprintId);
+
+/** Calendars need a different picture for every page; one design can't fill
+ * them, so every calendar (including newer ones) stays hidden. */
+export const isHiddenTitle=(title:string|null|undefined)=>
+  typeof title==="string"&&/\bcalendars?\b/i.test(title);

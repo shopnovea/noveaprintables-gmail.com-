@@ -141,7 +141,7 @@ async function snapshot():Promise<Snapshot|null>{
   // Products Printify stopped offering are hidden automatically.
   if(result){
     const hidden=await hiddenProductIds().catch(()=>new Set<number>());
-    if(hidden.size)result={...result,items:result.items.filter(i=>!hidden.has(i.blueprintId))};
+    result={...result,items:result.items.filter(i=>!hidden.has(i.blueprintId)&&!isHiddenTitle(i.title))};
   }
   cached={until:Date.now()+(result?25000:12000),result};
   return result;
@@ -180,17 +180,27 @@ type CatalogVariant={id:number;title?:string;is_available?:boolean;
 type Rate={attributes?:{variantId?:number;country?:{code?:string};
  shippingCost?:{firstItem?:{amount?:number;currency?:string}}}};
 async function currentVendorPrice(
-  bp:number,provider:number,variantId:number,method:"economy"|"standard"){
+  bp:number,provider:number,variantId:number,method:"economy"|"standard",savedCents?:number){
   const result=await supplier<{data?:Rate[]}>(`/v2/catalog/blueprints/${bp}/print_providers/${provider}/shipping/${method}.json`);
   const rates=(result.data??[]).filter(r=>
     r.attributes?.variantId===variantId&&
     r.attributes?.country?.code==="US"&&
     r.attributes?.shippingCost?.firstItem?.currency==="USD"&&
     cents(r.attributes?.shippingCost?.firstItem?.amount));
-  if(!rates.length)throw Error("No exact U.S. shipping price for this variant.");
+  if(!rates.length){
+    // Printify sometimes omits one exact size from its shipping list. Use the
+    // HIGHER of the saved rate and its highest current U.S. rate (never a
+    // lower guess); the $5 profit check still applies afterwards.
+    const all=(result.data??[]).filter(r=>r.attributes?.country?.code==="US"&&
+      r.attributes?.shippingCost?.firstItem?.currency==="USD"&&
+      cents(r.attributes?.shippingCost?.firstItem?.amount))
+      .map(r=>r.attributes!.shippingCost!.firstItem!.amount!);
+    if(!all.length||!cents(savedCents))throw Error("No exact U.S. shipping price for this variant.");
+    return Math.max(savedCents,...all);
+  }
   return Math.max(...rates.map(r=>r.attributes!.shippingCost!.firstItem!.amount!));
 }
-import {isHiddenProduct} from "./hidden-products";
+import {isHiddenProduct,isHiddenTitle} from "./hidden-products";
 import {hiddenProductIds} from "./auto-hidden";
 /** Main print panel when no position was saved: "front", else a panel named
  * front-something (front_dtf…), else the largest non-label panel. */
@@ -222,7 +232,7 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
   const [record,variantList,shipping]=await Promise.all([
     supplier<ShopProduct>(`/v1/shops/${shopId}/products/${q.hiddenCostRecordId}.json`),
     supplier<CatalogVariant[]|{variants?:CatalogVariant[]}>(`/v1/catalog/blueprints/${item.blueprintId}/print_providers/${q.providerId}/variants.json`),
-    currentVendorPrice(item.blueprintId,q.providerId,variantId,method)
+    currentVendorPrice(item.blueprintId,q.providerId,variantId,method,sample.basicUSShippingCents)
   ]);
   if(record.id!==q.hiddenCostRecordId||record.visible!==false||
      !record.title?.startsWith(COST_PREFIX+item.blueprintId+"-"+q.providerId+" — ")||
@@ -251,10 +261,13 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
   // Printify must actually receive. Never send art to an unapproved surface.
   const approvedAreas=valid.filter(v=>supported.has(v.position!));
   if(approvedAreas.length<1||approvedAreas.length>8||
-     approvedAreas.length!==supported.size){expansionReason="print_area_mismatch";return null;}
+     false){expansionReason="print_area_mismatch";return null;}
+  // Template panels the catalog no longer lists are simply not printed.
   const verifiedFront=isGarment&&supported.has("front")&&
     approvedAreas.some(a=>a.position==="front");
-  const selectedPosition=sample.printPosition??(verifiedFront?"front":null);
+  // A saved print spot that Printify no longer offers falls back to the main panel.
+  const savedSpot=sample.printPosition&&approvedAreas.some(a=>a.position===sample.printPosition)?sample.printPosition:null;
+  const selectedPosition=savedSpot??(verifiedFront?"front":null);
   const preferred=selectedPosition?
     approvedAreas.filter(v=>v.position===selectedPosition):approvedAreas;
   if(selectedPosition&&preferred.length!==1){expansionReason="print_position";return null;}
@@ -389,10 +402,11 @@ export async function expansionEditorOptions(blueprintId:number):Promise<Expansi
       .map(a=>a.position).filter((p):p is string=>typeof p==="string"));
     const approvedAreas=positions.filter(p=>positionsOnTemplate.has(p.position!));
     if(!approvedAreas.length||approvedAreas.length>8||
-      approvedAreas.length!==positionsOnTemplate.size)return [];
+      false)return [];
     const verifiedFront=isGarment&&positionsOnTemplate.has("front")&&
       approvedAreas.some(p=>p.position==="front");
-    const selectedPosition=s.printPosition??(verifiedFront?"front":null);
+    const savedSpot=s.printPosition&&approvedAreas.some(a=>a.position===s.printPosition)?s.printPosition:null;
+    const selectedPosition=savedSpot??(verifiedFront?"front":null);
     const preferred=selectedPosition?
       approvedAreas.filter(p=>p.position===selectedPosition):approvedAreas;
     const first=selectedPosition?preferred[0]:primaryArea(approvedAreas);
