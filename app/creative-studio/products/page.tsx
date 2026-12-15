@@ -2723,20 +2723,28 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    <button className="novea-specialty-image" style={{position:"relative",height:190,width:"100%",borderRadius:10,overflow:"hidden",padding:0,border:0,background:"#f5f2ee"}} type="button" onClick={()=>onView()}>
      {garment&&chosen&&photo===null?<PrintifyShirtPreview key={chosen.variantId} name={product.title} option={chosen.option} variantId={chosen.variantId} fallbackPhoto={shownPhoto??null} exactColorPhoto={!!exactPhoto}/>:shownPhoto&&<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)} style={{width:"100%",height:"100%",objectFit:"contain"}}/>}
    </button>
-   {optionThumbs.length>1
-     ?<PhotoArrows count={optionThumbs.length} label="color or style"
-       index={(()=>{const split=splitOptionColumns(options.map(v=>({id:String(v.variantId),label:v.option})));
-         const look=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>!split.names[c]?.startsWith("Size")).join(" / "):o;
-         return chosen?optionThumbs.findIndex(v=>look(v.option)===look(chosen.option)):0;})()}
-       onPick={i=>{
+   {(()=>{
+     // Arrow stops: each color/style photo, then the product's other photos
+     // (back, side, close-up…) so nothing on Printify is hidden.
+     const split=splitOptionColumns(options.map(v=>({id:String(v.variantId),label:v.option})));
+     const lookOf=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>!split.names[c]?.startsWith("Size")).join("/"):o;
+     const sizeOf=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>split.names[c]?.startsWith("Size")).join("/"):"";
+     const colorStops=optionThumbs.length;
+     const lead=colorStops===0&&exactPhoto&&!gallery.includes(exactPhoto)?1:0;
+     const count=colorStops+lead+gallery.length;
+     const index=photo!==null?colorStops+lead+photo:
+       colorStops?Math.max(0,chosen?optionThumbs.findIndex(v=>lookOf(v.option)===lookOf(chosen.option)):0):
+       lead?0:Math.max(0,gallery.indexOf(shownPhoto??""));
+     return <PhotoArrows count={count} index={index} onPick={i=>{
+       if(i<colorStops){
          // Keep the shopper's size when that color/style comes in it.
-         const split=splitOptionColumns(options.map(v=>({id:String(v.variantId),label:v.option})));
-         const sizeOf=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>split.names[c]?.startsWith("Size")).join("/"):"";
-         const lookOf=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>!split.names[c]?.startsWith("Size")).join("/"):o;
          const target=optionThumbs[i];
          const same=chosen?options.find(v=>lookOf(v.option)===lookOf(target.option)&&sizeOf(v.option)===sizeOf(chosen.option)):undefined;
-         setSelected((same??target).variantId);setPhoto(null);setUserPicked(true);}}/>
-     :<PhotoArrows count={gallery.length} index={photo??0} onPick={i=>setPhoto(i)}/>}
+         setSelected((same??target).variantId);setPhoto(null);setUserPicked(true);
+       }else if(i<colorStops+lead)setPhoto(null);
+       else setPhoto(i-colorStops-lead);
+     }}/>;
+   })()}
    </div>
    {chosen&&!exactPhoto&&options.length>1&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Photo shows one available color or style. You'll get the option you choose.</p>}
 
