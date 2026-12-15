@@ -21,8 +21,24 @@ export function selectedColor(name:string,option:string):string|null{
  }
  return null;
 }
+// Keyword fallback so supplier color names like "True Red" or "Deep Forest"
+// still get a close square instead of a beige placeholder.
+const COLOR_KEYWORDS:Array<[RegExp,string]>=[
+ [/black|jet|onyx/i,"#1f1f1f"],[/white|snow/i,"#ffffff"],[/navy|midnight/i,"#1f2a44"],
+ [/royal|cobalt|sapphire/i,"#2a4fa8"],[/sky|light blue|baby blue|carolina|powder/i,"#9cc3e6"],
+ [/teal|turquoise|aqua|cyan/i,"#1f8a8a"],[/blue|denim|indigo/i,"#3a5f9e"],
+ [/maroon|burgundy|wine|cardinal|cranberry/i,"#6e1f2c"],[/red|scarlet|cherry|crimson/i,"#c62828"],
+ [/pink|rose|blush|fuchsia|magenta|azalea/i,"#e48aa8"],[/coral|salmon|peach/i,"#f08a6c"],
+ [/orange|rust|burnt/i,"#e0712b"],[/gold|mustard/i,"#d4a017"],[/yellow|lemon|daisy/i,"#f2d64b"],
+ [/olive|military|army/i,"#6b6b3a"],[/forest|hunter|pine|bottle/i,"#245236"],
+ [/mint|sage|seafoam/i,"#a8d5ba"],[/kelly|irish|green|lime|emerald|jade/i,"#2e9e4f"],
+ [/lavender|lilac|orchid/i,"#b8a2d6"],[/purple|violet|plum|grape/i,"#6a3d8f"],
+ [/charcoal|graphite|dark grey|dark gray|smoke/i,"#4a4a4a"],[/ash|silver|light grey|light gray/i,"#c9c9c9"],
+ [/grey|gray|heather|steel|slate/i,"#8c8c8c"],[/brown|chocolate|espresso|coffee/i,"#5b3a29"],
+ [/tan|khaki|camel|caramel/i,"#c2a27a"],[/sand|beige|natural|cream|ivory|bone|oatmeal/i,"#e8dcc4"]];
 export function colorSwatchColor(color:string):string{
- return approximateFabricColors[color]||extraCanvasColors[color]||"#e8dfd2";
+ return approximateFabricColors[color]||extraCanvasColors[color]||
+   COLOR_KEYWORDS.find(([re])=>re.test(color))?.[1]||"#e8dfd2";
 }
 
 export function selectedSize(name:string,option:string):string{
