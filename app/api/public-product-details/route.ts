@@ -3,6 +3,7 @@ import {NextResponse} from "next/server";
 import {getPrintifyConfig} from "../../../lib/printify";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {customerFacing} from "../../../lib/customer-facing-text";
+import {realPhotosOnly} from "../../../lib/real-photos";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -76,8 +77,9 @@ export async function GET(request:Request){
     const care=Array.isArray(item.care_instructions)
       ?item.care_instructions.slice(0,10).map(x=>safeText(x,250)).filter(Boolean)
       :[];
+    // Real photos only (Printify's lists mix in flat drawings).
     const images=Array.isArray(item.images)
-      ?[...new Set(item.images.filter(officialPhoto))].slice(0,12)
+      ?(await realPhotosOnly([...new Set(item.images.filter(officialPhoto))].slice(0,30))).slice(0,16)
       :[];
     return NextResponse.json({
       blueprintId,title:selected.title,description:details||null,

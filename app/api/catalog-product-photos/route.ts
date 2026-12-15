@@ -11,6 +11,8 @@ import {UNPRICED_SUPPLIER_CANDIDATES} from "../../../lib/keepsake-unpriced-suppl
 import {additionalApprovedStyles} from "../../../lib/additional-approved-merch";
 import {SIMPLE_PROFIT_MAKERS} from "../../../lib/simple-profit-makers";
 import {getPrintifyConfig} from "../../../lib/printify";
+import {realPhotosOnly} from "../../../lib/real-photos";
+export const maxDuration=60;
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -42,7 +44,7 @@ for(const item of approvedSources){
 }
 for(const title of conflicts)blueprints.delete(title);
 
-const headers={"Cache-Control":"public, s-maxage=3600, stale-while-revalidate=86400"};
+const headers={"Cache-Control":"public, s-maxage=86400, stale-while-revalidate=604800"};
 type Blueprint={id?:number;images?:string[]};
 
 /** Source and order: Printify GET /v1/catalog/blueprints/{id}.json images[].
@@ -76,8 +78,9 @@ export async function GET(request:Request){
         seen.add(url);
         return true;
       }catch{return false;}
-    }).slice(0,24);
-    return NextResponse.json({images,source:"printify-catalog",blueprintId},{
+    }).slice(0,30);
+    const real=(await realPhotosOnly(images)).slice(0,24);
+    return NextResponse.json({images:real,source:"printify-catalog",blueprintId},{
       headers,
     });
   }catch{

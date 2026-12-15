@@ -60,7 +60,8 @@ export function usePrintifyGallery(title:string,fallback:readonly string[]){
   const fallbackKey=fallback.join("|");
   return useMemo(()=>{
     const seen=new Set<string>();
-    return [...fallback.filter(Boolean),...(official??[])].filter(src=>{
+    // Real-photo list (drawings removed) replaces the saved photo once loaded.
+    return (official?.length?official:fallback.filter(Boolean)).filter(src=>{
       // Printify serves one photo at several addresses (/api/catalog/ID?s=520,
       // /ID, …); its 24-character photo ID identifies it.
       let key=src.match(/[0-9a-f]{24}/i)?.[0]?.toLowerCase()??src;

@@ -2566,9 +2566,7 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
       .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
     return()=>controller.abort();
   },[product.blueprintId]);
-  const gallery=uniquePhotos([
-    ...(details?.images??[]),...product.images
-  ].filter(src=>typeof src==="string"&&
+  const gallery=uniquePhotos((details?.images?.length?details.images:product.images).filter(src=>typeof src==="string"&&
     src.startsWith("https://images.printify.com/")));
   const chosen=Math.min(selectedImage,Math.max(0,gallery.length-1));
   const chosenReady=readyOptions.find(p=>p.variantId===selectedOptionId);
@@ -2694,7 +2692,9 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    },25000);
    return()=>{active=false;window.clearInterval(timer);};
  },[photosPending,product.blueprintId]);
- const gallery=uniquePhotos([...product.images,...(details?.images??[])]);
+ // Once the real-photo list arrives it replaces the saved photo, which can
+ // be one of Printify's flat drawings.
+ const gallery=uniquePhotos(details?.images?.length?details.images:product.images);
  const chosen=options.find(v=>v.variantId===selected);
  // Ask Printify (through the same check checkout uses) whether the chosen
  // size/color can be made BEFORE the shopper spends time designing it.
