@@ -2309,7 +2309,10 @@ const originalToShopCategory:Record<string,string>={
 };
 const storefrontCategory = (product:Product):string => {
   const name=product.title;
-  if (/\b(?:dog|cat|pet)\b/i.test(name) && /\b(?:hat|cap|collar|bandana|leash|bowl|bed|harness)\b/i.test(name)) return "Pets";
+  // Anything made for pets (incl. pet hoodies/tees) goes to Pets; military-style
+  // "dog tag" jewelry is not a pet product.
+  if (/\bdog tags?\b/i.test(name)) return "Accessories";
+  if (/\b(?:dogs?|cats?|pets?|pupp(?:y|ies))\b/i.test(name) && !/\bdog tags?\b/i.test(name)) return "Pets";
   if (/\bornaments?\b/i.test(name)) return "Ornaments";
   if (/\b(?:wall decals?|wall art|posters?|canvas prints?|framed prints?|acrylic prints?|art prints?|metal prints?|wall tapestr(?:y|ies))\b/i.test(name)) return "Art";
   if (/\b(?:puzzles?|jigsaw|playing cards|board games?)\b/i.test(name)) return "Games";
@@ -2318,8 +2321,8 @@ const storefrontCategory = (product:Product):string => {
   if (/\b(?:journals?|notebooks?|greeting cards?|wrapping paper|gift wrap|calendars?)\b/i.test(name)) return "Stationery";
   if (/\b(?:totes?|backpacks?|rucksacks?|duffel bags?|lunch bags?|cooler bags?)\b/i.test(name)) return "Bags";
   if (/\b(?:mugs?|tumblers?|drinkware|coasters?|pillows?|blankets?|curtains?|aprons?|bath mats?|water bottles?)\b/i.test(name)) return "Home";
-  if (/\b(?:caps?|hats?|beanies?|visors?|snapbacks?)\b/i.test(name) && !/\b(?:bottle|pen|lens|wheel|hub)\b/i.test(name)) return "Accessories";
-  if (/\b(?:tee|t-shirt|shirts?|hoodies?|sweatshirts?|bodysuits?|onesies?|leggings?|raglan|pullover|poncho|polo|jersey|jackets?|vests?|sweatshorts?|tech[- ]shell|soft[- ]shell|windbreakers?|parkas?|coats?|fleece)\b/i.test(name) && !/\b(?:bags?|cases?|ornaments?|keychains?|stickers?)\b/i.test(name)) {
+  if (/\b(?:caps?|hats?|beanies?|visors?|snapbacks?|truckers?|gramps|flatbill)\b/i.test(name) && !/\b(?:bottle|pen|lens|wheel|hub)\b/i.test(name)) return "Accessories";
+  if (/\b(?:tee|t-shirt|shirts?|hoodies?|sweatshirts?|bodysuits?|onesies?|leggings?|raglan|pullover|poncho|polo|jersey|jackets?|vests?|sweatshorts?|shorts|crew|crewneck|henley|sweaters?|pants|joggers?|tank tops?|tech[- ]shell|soft[- ]shell|windbreakers?|parkas?|coats?|fleece)\b/i.test(name) && !/\b(?:bags?|cases?|ornaments?|keychains?|stickers?)\b/i.test(name)) {
     return /\b(?:baby|infant|toddler|kids?|youth|children|child)\b/i.test(name)||product.category==="Baby & Kids"||product.category==="Kids"?"Kids":"Clothing";
   }
   return giftStyleCategoryByBlueprintId[product.blueprintId??0] ?? originalToShopCategory[product.category] ?? "Home";
