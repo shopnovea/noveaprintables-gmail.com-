@@ -2743,7 +2743,8 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  // Option photos are real product photos (drawings are filtered out), so
  // the picture always matches the selected style/color when one exists.
  const optionPhoto=chosen?optionPhotos[String(chosen.variantId)]:undefined;
- const exactPhoto=optionPhoto||chosen?.variantPhoto||(matched?.kind==="exact"?matched.url:null);
+ // Only real photos: Printify's own option previews can be flat drawings.
+ const exactPhoto=optionPhoto||(matched?.kind==="exact"?matched.url:null);
  const shownPhoto=photo===null?(exactPhoto||gallery[0]):gallery[photo];
  // When options have their own photos, each thumbnail IS an option: tapping
  // it selects that size/shape/color, so the price and label change too.

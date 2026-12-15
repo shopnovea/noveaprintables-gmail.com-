@@ -192,6 +192,15 @@ async function currentVendorPrice(
 }
 import {isHiddenProduct} from "./hidden-products";
 import {hiddenProductIds} from "./auto-hidden";
+/** Main print panel when no position was saved: "front", else a panel named
+ * front-something (front_dtf…), else the largest non-label panel. */
+function primaryArea<T extends {position?:string;width?:number;height?:number}>(areas:T[]):T|undefined{
+  const usable=areas.filter(a=>!/^(?:neck|inside_label|neck_label|label)/.test(a.position??""));
+  const size=(a:T)=>(a.width??0)*(a.height??0);
+  return usable.find(a=>a.position==="front")??
+    [...usable].filter(a=>/front/.test(a.position??"")).sort((x,y)=>size(y)-size(x))[0]??
+    [...usable].sort((x,y)=>size(y)-size(x))[0];
+}
 /** Why the last resolveExpansionSku call returned null (owner diagnostics). */
 export let expansionReason="";
 export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerchSku|null>{
@@ -249,7 +258,7 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
   const preferred=selectedPosition?
     approvedAreas.filter(v=>v.position===selectedPosition):approvedAreas;
   if(selectedPosition&&preferred.length!==1){expansionReason="print_position";return null;}
-  const first=preferred[0];
+  const first=selectedPosition?preferred[0]:primaryArea(approvedAreas);
   if(!first){expansionReason="print_position";return null;}
   // A single approved art repeats on every position ONLY when all have the
   // same print size. Otherwise it prints on the owner-saved primary panel
@@ -260,8 +269,8 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
   // The print size always comes from Printify's CURRENT catalog (the editor
   // uses the same numbers), so an older saved size never blocks an option.
   const selectedAreas=verifiedFront&&first.position==="front"
-    ?[first]:allSame?approvedAreas:sample.printPosition?[first]:null;
-  if(!selectedAreas){expansionReason="print_size";return null;}
+    ?[first]:allSame?approvedAreas:[first];
+  if(!selectedAreas.length){expansionReason="print_size";return null;}
   // Fixed customer retail is independent of changes to the supplier's
   // U.S. delivery cost. Keep the exact approved total; allow a rate change
   // only when the CURRENT manufacturing and US shipping still preserve
@@ -386,12 +395,12 @@ export async function expansionEditorOptions(blueprintId:number):Promise<Expansi
     const selectedPosition=s.printPosition??(verifiedFront?"front":null);
     const preferred=selectedPosition?
       approvedAreas.filter(p=>p.position===selectedPosition):approvedAreas;
-    const first=preferred[0];
+    const first=selectedPosition?preferred[0]:primaryArea(approvedAreas);
     if(!first||positions.length>12||
       (selectedPosition&&preferred.length!==1))return [];
     const allSame=approvedAreas.every(p=>p.width===first.width&&
       p.height===first.height&&p.decoration_method===first.decoration_method);
-    if(!(verifiedFront&&first.position==="front")&&!allSame&&!s.printPosition)return [];
+    void allSame; // the main panel is always printable on its own
     if(s.basicShippingMethod!=="standard"&&s.basicShippingMethod!=="economy")return [];
     return[{variantId:s.variantId,option:s.option,
       priceCents:s.proposedRetailCents,width:first.width!,
