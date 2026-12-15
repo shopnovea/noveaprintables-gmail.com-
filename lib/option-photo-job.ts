@@ -195,7 +195,7 @@ async function isIllustration(body:ArrayBuffer):Promise<boolean>{
   return n>500&&flat/n>0.65;
 }
 
-export async function runOptionPhotos(opts:{limit:number;blueprintId?:number;useLock?:boolean}){
+export async function runOptionPhotos(opts:{limit:number;blueprintId?:number;useLock?:boolean;redo?:boolean}){
   const admin=serviceStorage();
   if(!admin)return reply({error:"Photo storage unavailable"},503);
   const limit=Math.min(4,Math.max(1,opts.limit||2));
@@ -222,7 +222,8 @@ export async function runOptionPhotos(opts:{limit:number;blueprintId?:number;use
     const todo:typeof targets=[];
     if(opts.blueprintId!==undefined){
       const t=targets.find(x=>x.blueprintId===opts.blueprintId);
-      if(t&&state.completed[String(t.blueprintId)]!==signature(t.providerId,t.variantIds)&&
+      if(t&&opts.redo){delete state.failures[String(t.blueprintId)];todo.push(t);}
+      else if(t&&state.completed[String(t.blueprintId)]!==signature(t.providerId,t.variantIds)&&
          (state.failures[String(t.blueprintId)]??0)<3)todo.push(t);
     }else for(let i=0;i<targets.length&&todo.length<limit;i++){
       const t=targets[(state.cursor+i)%targets.length];
@@ -236,14 +237,14 @@ export async function runOptionPhotos(opts:{limit:number;blueprintId?:number;use
     state.sampleImageId=await sampleImageId(state);
     state.sampleImageFile=SAMPLE_FILE;
     await saveState();
-    const results:Array<{title:string;photos?:number;error?:string}>=[];
+    const results:Array<{title:string;photos?:number;error?:string;note?:string}>=[];
     for(const t of todo){
       const key=String(t.blueprintId);
       try{
         const r=await photograph(t,shopId,state.sampleImageId,state,admin,saveState);
         state.completed[key]=signature(t.providerId,t.variantIds);
         delete state.failures[key];
-        results.push({title:t.title,photos:r.photos});
+        results.push({title:t.title,photos:r.photos,...("note" in r&&r.note?{note:r.note}:{})});
       }catch(e){
         state.failures[key]=(state.failures[key]??0)+1;
         results.push({title:t.title,error:(e instanceof Error?e.message:"failed").slice(0,140)});

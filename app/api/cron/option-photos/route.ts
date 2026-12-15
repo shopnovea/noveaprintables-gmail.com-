@@ -35,5 +35,6 @@ export async function POST(request:Request){
   if(!await ownerAuthorized(request))return reply({error:"Not authorized"},401);
   const only=Number(new URL(request.url).searchParams.get("blueprintId"));
   return runOptionPhotos({limit:limitOf(request),useLock:true,
-    ...(Number.isSafeInteger(only)&&only>0?{blueprintId:only}:{})});
+    ...(Number.isSafeInteger(only)&&only>0?{blueprintId:only,
+      redo:new URL(request.url).searchParams.get("redo")==="1"}:{})});
 }

@@ -167,10 +167,11 @@ export default function FixProduct(){
       setLines([...out]);
       out.push("Making photos of each option…");setLines([...out]);
       try{
-        const p=await ownerPost("/api/cron/option-photos?blueprintId="+id);
+        const p=await ownerPost("/api/cron/option-photos?redo=1&blueprintId="+id);
         const res=Array.isArray(p.results)?p.results as Array<Record<string,unknown>>:[];
         out.push(p.busy?"Photos are already being made for another product; they'll follow automatically.":
-          res.length&&typeof res[0].photos==="number"?"Photos ready for "+res[0].photos+" options.":
+          res.length&&typeof res[0].photos==="number"?"Photos ready for "+res[0].photos+" options."+
+            (res[0].note?" ("+String(res[0].note)+")":""):
           res.length&&res[0].error?"Photos: "+String(res[0].error):"Photos are up to date.");
       }catch(e){out.push("Photos: "+(e instanceof Error?e.message:"unavailable"));}
       out.push("Done. Refresh the shop page to see it.");
