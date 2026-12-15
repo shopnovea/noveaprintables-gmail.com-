@@ -5,6 +5,7 @@ import sharp from "sharp";
 import {getPrintifyConfig} from "./printify";
 import {requireUSPrintifyProvider} from "./us-supplier-only";
 import {optionPhotoTargets} from "./novea-expansion-sale";
+import {colorNameRgb} from "./color-names";
 import {ensurePhotoBucket,readPhotoManifest,readPhotoState,serviceStorage,
   storePhoto,writePhotoManifest,writePhotoState,type PhotoState}
   from "./option-photos";
@@ -78,7 +79,7 @@ export async function removeTemp(shopId:string,id:string){
   catch(e){return /HTTP 404/.test(e instanceof Error?e.message:"");}
 }
 function signature(providerId:number,ids:number[]){
-  return "v4-real:"+providerId+":"+createHash("sha1").update([...ids].sort((a,b)=>a-b).join(",")).digest("hex").slice(0,16);
+  return "v5-real:"+providerId+":"+createHash("sha1").update([...ids].sort((a,b)=>a-b).join(",")).digest("hex").slice(0,16);
 }
 
 async function photograph(target:{blueprintId:number;providerId:number;title:string;variantIds:number[]},
@@ -119,7 +120,7 @@ async function photograph(target:{blueprintId:number;providerId:number;title:str
   // Record the temporary product BEFORE anything else so it is always removed.
   state.pendingDelete.push(temp.id);await saveState();
   try{
-    return await capture(temp,ids,bp,pid,shopId,admin);
+    return await capture(temp,ids,bp,pid,shopId,admin,catalog);
   }finally{
     if(await removeTemp(shopId,temp.id)){
       state.pendingDelete=state.pendingDelete.filter(x=>x!==temp.id);await saveState();
@@ -127,7 +128,7 @@ async function photograph(target:{blueprintId:number;providerId:number;title:str
   }
 }
 async function capture(created:ShopProduct&{id:string},ids:number[],bp:number,pid:number,
-  shopId:string,admin:NonNullable<ReturnType<typeof serviceStorage>>){
+  shopId:string,admin:NonNullable<ReturnType<typeof serviceStorage>>,catalog:CatalogVariant[]=[]){
   let product:ShopProduct=created;
   for(let tries=0;tries<4;tries++){
     await pause(5000);
@@ -182,6 +183,50 @@ async function capture(created:ShopProduct&{id:string},ids:number[],bp:number,pi
     for(const im of ordered){found=await realPhoto(im.src as string);if(found)break;}
     if(found){photos[String(id)]=found.url;count++;}else if(ordered.length)drawingsOnly++;
   }
+  // Printify only drew some colors. Its catalog gallery has REAL photos of
+  // several colors (not labelled), so pair each still-missing color with the
+  // real catalog photo whose garment color is closest to that color's name.
+  const missing=ids.filter(id=>!photos[String(id)]);
+  let matched=0;
+  if(missing.length){
+    try{
+      const bpInfo=await printify<{images?:string[]}>("/v1/catalog/blueprints/"+bp+".json");
+      const gallery:Array<{src:string;rgb:[number,number,number]}>=[];
+      for(const src of (bpInfo.images??[]).filter(u=>typeof u==="string"&&/^https:\/\//.test(u)).slice(0,24)){
+        try{
+          const r=await fetch(src,{signal:AbortSignal.timeout(20000),cache:"no-store"});
+          if(!r.ok)continue;
+          const body=await r.arrayBuffer();
+          if(await isIllustration(body))continue;
+          const rgb=await garmentColor(body);
+          if(rgb)gallery.push({src,rgb});
+        }catch{/* skip this photo */}
+      }
+      const stored=new Map<string,string>();
+      for(const id of missing){
+        const title=catalog.find(v=>v.id===id)?.title??"";
+        const want=colorNameRgb(title.split("/").slice(1).join("/")||title)??colorNameRgb(title);
+        if(!want)continue;
+        let best:{src:string;d:number}|null=null;
+        for(const g of gallery){
+          const d=Math.hypot(g.rgb[0]-want[0],g.rgb[1]-want[1],g.rgb[2]-want[2]);
+          if(!best||d<best.d)best={src:g.src,d};
+        }
+        if(!best||best.d>70)continue;
+        let url=stored.get(best.src);
+        if(!url){
+          const r=await fetch(best.src,{signal:AbortSignal.timeout(20000),cache:"no-store"});
+          const type=(r.headers.get("content-type")??"image/jpeg").split(";")[0].trim();
+          if(!r.ok||!/^image\/(jpeg|png|webp)$/.test(type))continue;
+          const ext=type==="image/png"?"png":type==="image/webp"?"webp":"jpg";
+          const name=createHash("sha1").update(best.src).digest("hex").slice(0,20);
+          url=await storePhoto(admin,"photos/"+bp+"/c-"+name+"."+ext,await r.arrayBuffer(),type);
+          stored.set(best.src,url);
+        }
+        photos[String(id)]=url;count++;matched++;
+      }
+    }catch{/* catalog photos unavailable; keep what we have */}
+  }
   // Products Printify only illustrates get an empty set: shoppers then see
   // the regular real product photo, never a drawing.
   await writePhotoManifest(admin,{blueprintId:bp,providerId:pid,
@@ -189,12 +234,37 @@ async function capture(created:ShopProduct&{id:string},ids:number[],bp:number,pi
   const sorted=[...flatScores].sort((a,b)=>a-b);
   const range=sorted.length?" · flatness "+sorted[0]+"–"+sorted[sorted.length-1]+
     " (median "+sorted[Math.floor(sorted.length/2)]+", limit "+FLAT_LIMIT+")":"";
-  return {photos:count,...(rejectedSample?{rejectedSample}:{}),
-    ...(drawingsOnly||range?{note:(drawingsOnly?drawingsOnly+" options only had drawings":"")+range}:{})};
+  const stillMissing=ids.filter(id=>!photos[String(id)]).length;
+  const parts=[matched?matched+" matched to real catalog photos by color":"",
+    stillMissing&&drawingsOnly?stillMissing+" options have no real photo (main photo shown)":""].filter(Boolean);
+  return {photos:count,...(rejectedSample&&!matched?{rejectedSample}:{}),
+    ...(parts.length||range?{note:parts.join(" · ")+range}:{})};
 }
 
 /** True for flat illustrations: most neighbouring product pixels are
  * exactly equal. Real photos (studio or lifestyle) score far lower. */
+/** Main garment color of a product photo: ignores the background, near-white
+ * and skin tones, then takes the most common remaining color. */
+async function garmentColor(body:ArrayBuffer):Promise<[number,number,number]|null>{
+  const {data}=await sharp(Buffer.from(body)).resize(64,64,{fit:"fill"}).removeAlpha().raw()
+    .toBuffer({resolveWithObject:true});
+  const bg=[data[0],data[1],data[2]];
+  const buckets=new Map<string,{n:number;r:number;g:number;b:number}>();
+  for(let i=0;i<data.length;i+=3){
+    const r=data[i],g=data[i+1],b=data[i+2];
+    if(Math.abs(r-bg[0])+Math.abs(g-bg[1])+Math.abs(b-bg[2])<30)continue;
+    if(r>235&&g>235&&b>235)continue;
+    // skin: warm, r>g>b with moderate spread
+    if(r>95&&g>40&&b>20&&r>g&&g>b&&r-b>15&&r-b<120&&Math.abs(r-g)>10&&r-g<70&&r<250)continue;
+    const key=(r>>5)+","+(g>>5)+","+(b>>5);
+    const e=buckets.get(key)??{n:0,r:0,g:0,b:0};
+    e.n++;e.r+=r;e.g+=g;e.b+=b;buckets.set(key,e);
+  }
+  let top:{n:number;r:number;g:number;b:number}|null=null;
+  for(const e of buckets.values())if(!top||e.n>top.n)top=e;
+  if(!top||top.n<80)return null;
+  return [top.r/top.n,top.g/top.n,top.b/top.n];
+}
 // Flatness score of the last pictures tested (for the owner's report).
 const flatScores:number[]=[];
 async function isIllustration(body:ArrayBuffer):Promise<boolean>{
