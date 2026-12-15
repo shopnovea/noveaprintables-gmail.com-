@@ -229,6 +229,44 @@ async function recoverOne(
       shipping.set(key,Math.max(shipping.get(key)??0,p.amount));
     }
   }
+  // Some private cost records were created printing ONLY a neck label (or
+  // inside label). A shirt can't be sold that way, so switch those print
+  // groups to the FRONT (same DO NOT PRINT placeholder art), then re-read the
+  // record so every cost reflects front printing. Never published/ordered.
+  {
+    const label=(pos?:string)=>!!pos&&/^(?:neck|inside_label|neck_label|label)/.test(pos);
+    const offersFront=new Set(allVariants.filter(v=>(v.placeholders??[]).some(p=>
+      p.position==="front"&&valid(p.width,100)&&valid(p.height,100))).map(v=>v.id));
+    const groups=record.print_areas??[];
+    const fix=groups.map(g=>(g.placeholders??[]).length>0&&
+      (g.placeholders??[]).every(p=>label(p.position))&&
+      (g.variant_ids??[]).length>0&&(g.variant_ids??[]).every(id=>offersFront.has(id)));
+    if(fix.some(Boolean)){
+      const {token}=getPrintifyConfig();
+      const put=await fetch("https://api.printify.com/v1/shops/"+shopId+"/products/"+entry.id+".json",{
+        method:"PUT",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+        body:JSON.stringify({
+          variants:(record.variants??[]).map(v=>({id:v.id,
+            price:valid(v.price,1)?v.price:19999,is_enabled:v.is_enabled===true})),
+          print_areas:groups.map((g,i)=>{
+            const images=(g.placeholders??[]).flatMap(p=>p.images??[]).slice(0,1)
+              .map(im=>({id:im.id,x:0.5,y:0.5,scale:1,angle:0}));
+            return {variant_ids:g.variant_ids,
+              ...(typeof g.background==="string"?{background:g.background}:{}),
+              placeholders:fix[i]&&images.length?[{position:"front",images}]:
+                (g.placeholders??[]).map(p=>({position:p.position,
+                  ...(p.decoration_method?{decoration_method:p.decoration_method}:{}),
+                  images:(p.images??[]).map(im=>({id:im.id,x:im.x,y:im.y,scale:im.scale,angle:im.angle}))}))};
+          })
+        }),
+        signal:AbortSignal.timeout(25000)
+      });
+      if(!put.ok)throw Error("Switching private record to front print HTTP "+put.status+": "+
+        (await put.text().catch(()=>"")).replace(/\s+/g," ").slice(0,110));
+      record=await get<Product>("/v1/shops/"+shopId+"/products/"+entry.id+".json");
+      if(record.visible!==false)throw Error("Private record visibility changed; stopped.");
+    }
+  }
   // Templates first made with a few sample options may not list the other
   // sizes/colors at all. Ask Printify to add every available, U.S.-shippable
   // option to this hidden DO NOT PRINT record (same placeholder art, within
