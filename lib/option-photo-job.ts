@@ -79,7 +79,7 @@ export async function removeTemp(shopId:string,id:string){
   catch(e){return /HTTP 404/.test(e instanceof Error?e.message:"");}
 }
 function signature(providerId:number,ids:number[]){
-  return "v6-real:"+providerId+":"+createHash("sha1").update([...ids].sort((a,b)=>a-b).join(",")).digest("hex").slice(0,16);
+  return "v7-real:"+providerId+":"+createHash("sha1").update([...ids].sort((a,b)=>a-b).join(",")).digest("hex").slice(0,16);
 }
 
 async function photograph(target:{blueprintId:number;providerId:number;title:string;variantIds:number[]},
@@ -205,7 +205,9 @@ async function capture(created:ShopProduct&{id:string},ids:number[],bp:number,pi
       const stored=new Map<string,string>();
       for(const id of missing){
         const title=catalog.find(v=>v.id===id)?.title??"";
-        const want=colorNameRgb(title.split("/").slice(1).join("/")||title)??colorNameRgb(title);
+        // The FIRST color word is the shirt's main color ("Maroon/ White / S"
+        // → maroon); size words never match a color name.
+        const want=colorNameRgb(title);
         if(!want)continue;
         let best:{src:string;d:number}|null=null;
         for(const g of gallery){
