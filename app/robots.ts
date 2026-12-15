@@ -13,17 +13,17 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "Googlebot",
         allow: ["/", "/api/merch-availability", "/api/catalog-retail-prices"],
-        disallow: "/api/",
+        disallow: ["/api/", "/admin"],
       },
       {
         userAgent: "Googlebot-Image",
         allow: "/",
-        disallow: "/api/",
+        disallow: ["/api/", "/admin"],
       },
       {
         userAgent: "*",
         allow: "/",
-        disallow: "/api/",
+        disallow: ["/api/", "/admin"],
       },
     ],
     sitemap: "https://noveaodelis.com/sitemap.xml",
