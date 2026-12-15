@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     follow: true,
   },
   verification: {
-    google: "XPIDoySsHc_0cEPvAcEPwuRJ_hj8b2T7Po19KsrcJjs",
+    google: ["s2rtK8RM7QNuZFi-M7MASwNgR3f09oocTggZP1rfaNM","XPIDoySsHc_0cEPvAcEPwuRJ_hj8b2T7Po19KsrcJjs"],
     other: {
       "msvalidate.01": "73B25D3FB831B001AA1E9718A3AC049F",
       "p:domain_verify": "053cbc4e892aa60da2c44f62b2993c45",
