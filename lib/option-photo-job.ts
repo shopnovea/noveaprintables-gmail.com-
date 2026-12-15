@@ -187,7 +187,7 @@ async function capture(created:ShopProduct&{id:string},ids:number[],bp:number,pi
   // several colors (not labelled), so pair each still-missing color with the
   // real catalog photo whose garment color is closest to that color's name.
   const missing=ids.filter(id=>!photos[String(id)]);
-  let matched=0;
+  let matched=0;let galleryReport="";
   if(missing.length){
     try{
       const bpInfo=await printify<{images?:string[]}>("/v1/catalog/blueprints/"+bp+".json");
@@ -202,6 +202,11 @@ async function capture(created:ShopProduct&{id:string},ids:number[],bp:number,pi
           if(rgb)gallery.push({src,rgb});
         }catch{/* skip this photo */}
       }
+      const hex=(c:number[])=>"#"+c.map(x=>Math.round(x).toString(16).padStart(2,"0")).join("");
+      galleryReport=" · catalog photo colors: "+(gallery.map(g=>hex(g.rgb)).join(" ")||"none")+
+        " · unmatched e.g. "+missing.slice(0,4).map(id=>{
+          const t=catalog.find(v=>v.id===id)?.title??"?";const w=colorNameRgb(t);
+          return t+"→"+(w?hex(w):"no color");}).join(", ");
       const stored=new Map<string,string>();
       for(const id of missing){
         const title=catalog.find(v=>v.id===id)?.title??"";
@@ -241,7 +246,7 @@ async function capture(created:ShopProduct&{id:string},ids:number[],bp:number,pi
   const parts=[matched?matched+" matched to real catalog photos by color":"",
     stillMissing&&drawingsOnly?stillMissing+" options have no real photo (main photo shown)":""].filter(Boolean);
   return {photos:count,...(rejectedSample&&!matched?{rejectedSample}:{}),
-    ...(parts.length||range?{note:parts.join(" · ")+range}:{})};
+    ...(parts.length||range?{note:parts.join(" · ")+range+galleryReport}:{})};
 }
 
 /** True for flat illustrations: most neighbouring product pixels are
