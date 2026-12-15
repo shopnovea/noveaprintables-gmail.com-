@@ -10,15 +10,15 @@
     },
     {
       "path": "/api/cron/daily-price-check",
-      "schedule": "0 */3 * * *"
+      "schedule": "30 */6 * * *"
     },
     {
       "path": "/api/cron/recover-owner-prices?limit=12",
-      "schedule": "*/10 * * * *"
+      "schedule": "15 */4 * * *"
     },
     {
       "path": "/api/cron/option-photos?limit=3",
-      "schedule": "*/5 * * * *"
+      "schedule": "0 * * * *"
     }
   ]
 }

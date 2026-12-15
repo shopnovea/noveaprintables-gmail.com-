@@ -29,7 +29,9 @@ import {resolveExpansionSku,expansionStyleRegisteredBases,expansionReason} from 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-const headers = { "Cache-Control": "private, no-store" };
+// Same answer for every shopper: let Vercel's edge reuse it for 5 minutes
+// instead of re-asking Printify on every click (keeps hosting costs down).
+const headers = { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" };
 /** `reason` is a short code (never costs or supplier secrets) so the owner
  * can see WHY an option can't be ordered. */
 function unavailable(reason = "unknown") {
