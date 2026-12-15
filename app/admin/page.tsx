@@ -2586,7 +2586,7 @@ export default function AdminPage() {
           </button>
           <p style={{marginBottom:0}}>One product missing sizes, colors or photos?{" "}
             <a href="/admin/fix-product" style={{color:"#2F5E3B",fontWeight:700}}>
-              Fix a single product →</a></p>
+              Fix all products (or one) →</a></p>
         </section>
         <section style={{...panelStyle,background:"#F7EDF1"}}>
           <h2 style={{marginTop:0}}>Fixed-Price Review</h2>

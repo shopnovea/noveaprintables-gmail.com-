@@ -1,5 +1,5 @@
 "use client";
-import {useMemo,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import {supabase} from "../../../lib/supabase";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 
@@ -24,8 +24,54 @@ const HELD:Record<string,string>={
   SUPPLIER_VARIANT_LIMIT:"Printify allows 100 options per product; the rest can't be added.",
 };
 
+type Row={id:number;title:string;offered:number;onSale:number;added:number;problem:string};
+const SAVE="novea-fix-all-v1";
+function loadRows():Row[]{try{return JSON.parse(localStorage.getItem(SAVE)??"[]") as Row[];}catch{return [];}}
+function saveRows(r:Row[]){try{localStorage.setItem(SAVE,JSON.stringify(r));}catch{/* fine */}}
+
 export default function FixProduct(){
   const [query,setQuery]=useState("");
+  const [allRows,setAllRows]=useState<Row[]>([]);
+  const [allBusy,setAllBusy]=useState(false);
+  const [allNote,setAllNote]=useState("");
+  const stopRef=useRef(false);
+  useEffect(()=>{setAllRows(loadRows());},[]);
+  async function fixAll(fresh:boolean){
+    stopRef.current=false;setAllBusy(true);
+    let rows=fresh?[]:loadRows();
+    const done=new Set(rows.map(r=>r.id));
+    const list=NOV_PUBLIC_288_STYLES.filter(s=>!done.has(s.blueprintId));
+    for(const [i,s] of list.entries()){
+      if(stopRef.current)break;
+      setAllNote("Fixing "+(rows.length+1)+" of "+NOV_PUBLIC_288_STYLES.length+": "+s.title+"…");
+      const row:Row={id:s.blueprintId,title:s.title,offered:0,onSale:0,added:0,problem:""};
+      for(let attempt=0;attempt<3;attempt++){
+        try{
+          const r=await ownerPost("/api/cron/recover-owner-prices?blueprintId="+s.blueprintId);
+          if(r.found===false){row.problem="No private cost record yet";break;}
+          const reps=(r.reports as Report[]??[]);
+          row.offered=reps.reduce((a,x)=>a+(x.templateVariants||0),0);
+          row.added=reps.reduce((a,x)=>a+(x.added||0)+(x.listedAdded||0),0);
+          row.onSale=Number(r.optionsOnSale??0);
+          const errs=reps.filter(x=>x.error).map(x=>"Printify: "+x.error);
+          const held=[...new Set(reps.flatMap(x=>x.held))].map(h=>HELD[h]??h);
+          row.problem=[...errs,...held].join(" · ");
+          if(!row.problem&&row.onSale===0)row.problem="Nothing on sale (price check didn't pass)";
+          break;
+        }catch(e){
+          row.problem="Stopped: "+(e instanceof Error?e.message:"unavailable");
+          if(/sign in/i.test(row.problem)){stopRef.current=true;break;}
+          await new Promise(res=>setTimeout(res,15000));
+        }
+      }
+      if(stopRef.current&&/sign in/i.test(row.problem)){setAllNote(row.problem);break;}
+      rows=[...rows,row];saveRows(rows);setAllRows(rows);
+      if(i<list.length-1)await new Promise(res=>setTimeout(res,1500));
+    }
+    setAllNote(stopRef.current?"Paused. Click Continue to pick up where it stopped.":
+      "Finished all "+rows.length+" products.");
+    setAllBusy(false);
+  }
   const [busy,setBusy]=useState<number|null>(null);
   const [lines,setLines]=useState<string[]>([]);
   const matches=useMemo(()=>{
@@ -71,7 +117,35 @@ export default function FixProduct(){
   }
   return <main style={{maxWidth:760,margin:"30px auto",padding:"0 18px",
     fontFamily:"system-ui,sans-serif",color:"#3b2a31"}}>
-    <h1 style={{color:"#652C46"}}>Fix a product</h1>
+    <h1 style={{color:"#652C46"}}>Fix all products</h1>
+    <p>Fixes every product, one after another: adds all sizes and colors Printify
+      offers (each at $5+ profit) and puts them on sale. It takes about an hour.
+      Keep this tab open and the laptop awake. If it stops, click <b>Continue</b>;
+      it picks up where it left off. Photos follow automatically afterward.</p>
+    <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+      <button type="button" disabled={allBusy||busy!==null} onClick={()=>fixAll(allRows.length===0)}
+        style={{background:"#4F8A5E",color:"white",border:"none",borderRadius:10,
+        padding:"14px 22px",fontWeight:800,fontSize:17,cursor:"pointer",opacity:allBusy?.6:1}}>
+        {allBusy?"Fixing…":allRows.length&&allRows.length<NOV_PUBLIC_288_STYLES.length?"Continue":"Fix ALL products"}</button>
+      {allBusy&&<button type="button" onClick={()=>{stopRef.current=true;}}
+        style={{border:"1px solid #b9a2af",background:"white",borderRadius:10,padding:"14px 18px"}}>Pause</button>}
+      {!allBusy&&allRows.length>0&&<button type="button" onClick={()=>fixAll(true)}
+        style={{border:"1px solid #b9a2af",background:"white",borderRadius:10,padding:"14px 18px"}}>Start over</button>}
+    </div>
+    {allNote&&<p style={{fontWeight:700}}>{allNote}</p>}
+    {allRows.length>0&&<div style={{background:"#f7f3f5",border:"1px solid #e3d6dc",borderRadius:10,padding:14,fontSize:14}}>
+      <b>{allRows.length} done · {allRows.filter(r=>!r.problem).length} fine · {allRows.reduce((a,r)=>a+r.added,0)} sizes/colors added · {allRows.filter(r=>r.problem).length} need attention</b>
+      {allRows.some(r=>r.problem)&&<table style={{width:"100%",marginTop:10,borderCollapse:"collapse"}}>
+        <thead><tr style={{textAlign:"left"}}><th>Product</th><th>On sale / offered</th><th>Why</th></tr></thead>
+        <tbody>{allRows.filter(r=>r.problem).map(r=><tr key={r.id} style={{borderTop:"1px solid #e3d6dc"}}>
+          <td>{r.title}</td><td>{r.onSale} / {r.offered}</td><td>{r.problem}</td></tr>)}</tbody>
+      </table>}
+      <details style={{marginTop:10}}><summary>All products</summary>
+        <table style={{width:"100%",borderCollapse:"collapse"}}><tbody>{allRows.map(r=><tr key={r.id} style={{borderTop:"1px solid #eee"}}>
+          <td>{r.title}</td><td>{r.onSale} on sale of {r.offered}</td><td>{r.added?"+"+r.added:""}</td></tr>)}</tbody></table>
+      </details>
+    </div>}
+    <h2 style={{color:"#652C46",marginTop:34}}>Fix one product</h2>
     <p>Type a product name, then click <b>Fix</b>. It adds every size and color
       Printify offers (priced at $5+ profit), makes its option photos, and tells
       you what happened. No orders or charges; approved prices stay the same.</p>
