@@ -2161,6 +2161,34 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         </section>
 
         <section className="controls">
+          <div className="novea-shirt-art-preview">
+            <h3 style={{textAlign:"center",margin:"0 0 10px",color:"#652c46"}}>
+              {!!shirtPhoto||isVerifiedBabyFabric
+                ? "Your Design on the Shirt"
+                : "Your Design & Product Preview"}
+            </h3>
+            {!!shirtPhoto||isVerifiedBabyFabric
+              ?<>
+                <div style={{position:"relative",height:320,
+                  background:"#f7f5f1",borderRadius:10,overflow:"hidden"}}>
+                  <PrintifyShirtPreview key={product.id}
+                    name={product.name} option={product.option}
+                    variantId={product.id} fallbackPhoto={finalProductPhoto.url}
+                    exactColorPhoto={finalProductPhoto.kind==="exact"}
+                    babyKids={isVerifiedBabyFabric}
+                    artwork={hasArtwork?livePreview:null}/>
+                </div>
+                <p className="novea-preview-note">
+                  Move or resize your artwork on the left to preview its placement here.
+                </p>
+              </>
+              :<ProductArtworkPreview
+                blueprintId={expansionBlueprintId} variantId={Number(product.id)}
+                name={product.name} option={product.option}
+                photo={finalProductPhoto.url}
+                artwork={hasArtwork?livePreview:null}
+                width={PRINT_WIDTH} height={PRINT_HEIGHT}/>}
+          </div>
           <section className="novea-product-options" aria-label="Choose product option">
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:10}}>
               <h3 style={{margin:0,color:"#652c46"}}>Size, Color &amp; Style</h3>
@@ -2535,34 +2563,6 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             </div>
           </details>
 
-          <div className="novea-shirt-art-preview">
-            <h3 style={{textAlign:"center",margin:"0 0 10px",color:"#652c46"}}>
-              {!!shirtPhoto||isVerifiedBabyFabric
-                ? "Your Design on the Shirt"
-                : "Your Design & Product Preview"}
-            </h3>
-            {!!shirtPhoto||isVerifiedBabyFabric
-              ?<>
-                <div style={{position:"relative",height:320,
-                  background:"#f7f5f1",borderRadius:10,overflow:"hidden"}}>
-                  <PrintifyShirtPreview key={product.id}
-                    name={product.name} option={product.option}
-                    variantId={product.id} fallbackPhoto={finalProductPhoto.url}
-                    exactColorPhoto={finalProductPhoto.kind==="exact"}
-                    babyKids={isVerifiedBabyFabric}
-                    artwork={hasArtwork?livePreview:null}/>
-                </div>
-                <p className="novea-preview-note">
-                  Move or resize your artwork on the left to preview its placement here.
-                </p>
-              </>
-              :<ProductArtworkPreview
-                blueprintId={expansionBlueprintId} variantId={Number(product.id)}
-                name={product.name} option={product.option}
-                photo={finalProductPhoto.url}
-                artwork={hasArtwork?livePreview:null}
-                width={PRINT_WIDTH} height={PRINT_HEIGHT}/>}
-          </div>
 
 
           <section className="approval-panel" id="novea-confirm-design" style={{scrollMarginTop:24}}>

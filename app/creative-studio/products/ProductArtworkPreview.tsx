@@ -30,6 +30,9 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
  // Real Printify render of THIS design on THIS option.
  const [real,setReal]=useState<{url:string;for:string}|null>(null);
  const [making,setMaking]=useState(false);
+ // After the first tap, keep the print-partner picture in step with edits.
+ const [auto,setAuto]=useState(false);
+ const [failedFor,setFailedFor]=useState<string|null>(null);
  const [error,setError]=useState("");
  const canRender=!!variantId&&Number.isSafeInteger(variantId)&&variantId>0;
  useEffect(()=>{
@@ -43,10 +46,12 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
    return()=>{active=false;};
  },[blueprintId,variantId]);
  const key=String(variantId)+":"+(artwork?artwork.length+artwork.slice(-40):"");
- const realUrl=real&&real.for===key?real.url:null;
+ const realUrl=real&&(real.for===key||auto)?real.url:null;
+ const stale=!!real&&real.for!==key;
  async function render(){
    if(!artwork||!canRender)return;
-   setMaking(true);setError("");
+   const forKey=key;
+   setAuto(true);setMaking(true);setError("");
    try{
      // Keep uploads well under the server's request limit.
      const image=artwork.length<3_000_000?artwork:await shrink(artwork,1600);
@@ -54,10 +59,17 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
        body:JSON.stringify({blueprintId,variantId,image})});
      const d=await r.json().catch(()=>({}));
      if(!r.ok||typeof d.url!=="string")throw Error(d.error||"Preview unavailable right now.");
-     setReal({url:d.url,for:key});
-   }catch(e){setError(e instanceof Error?e.message:"Preview unavailable right now.");}
+     setReal({url:d.url,for:forKey});
+   }catch(e){setFailedFor(forKey);setError(e instanceof Error?e.message:"Preview unavailable right now.");}
    finally{setMaking(false);}
  }
+ // Wait until edits stop for a few seconds, then remake the picture once.
+ useEffect(()=>{
+   if(!auto||making||!artwork||!canRender||real?.for===key||failedFor===key)return;
+   const t=window.setTimeout(()=>{void render();},3000);
+   return()=>window.clearTimeout(t);
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[auto,making,key]);
  const p=placement(name);
  const base=plain??photo;
  const shown=realUrl??base;
@@ -74,7 +86,10 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
      {making?"Making your preview… about 20 seconds":"See my design on the product"}</button>
    {error&&<p role="alert" style={{fontSize:13,color:"#8a1f3d"}}>{error}</p>}
  </div>}
- <p style={{fontSize:12,textAlign:"center",color:"#604f55"}}>Selected: {option}. {realUrl
+ {realUrl&&error&&<p role="alert" style={{fontSize:13,color:"#8a1f3d",textAlign:"center"}}>{error}</p>}
+ <p style={{fontSize:12,textAlign:"center",color:"#604f55"}}>Selected: {option}. {realUrl&&(stale||making)
+   ?"Updating your preview with your latest changes… about 20 seconds."
+   :realUrl
    ?"Your design on this exact option, rendered by our print partner."
    :p?"Approximate on-product preview. Confirm final placement in the design workspace."
    :canRender?"Tap the button to see your design printed on this option.":"Product photo and your print-ready artwork."}</p>

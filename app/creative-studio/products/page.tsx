@@ -11,6 +11,7 @@ import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
 import SplitOptionPicker,{splitOptionColumns} from "./SplitOptionPicker";
 import {categoryName} from "../../../lib/category-names";
+import {LEGACY_BLUEPRINT_BY_TITLE} from "../../../lib/legacy-blueprints";
 import PhotoArrows from "./PhotoArrows";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
 import {usePrintifyGallery} from "./usePrintifyGallery";
@@ -2855,7 +2856,19 @@ function normalizeCatalogSearch(value:string){
 function matchesCatalogSearch(p:Product,query:string){
  const normalized=normalizeCatalogSearch(query);
  if(normalized==="art")return storefrontCategory(p)==="Art";
- const aliases=[[/\b(?:tee|shirt|t shirt|tshirt)\b/,"tee tees shirt shirts tshirt tshirts clothing"],[/\b(?:mug|cup|tumbler)\b/,"coffee cup cups mug mugs drinkware"],[/\b(?:tote|bag)\b/,"tote totes bag bags"],[/\b(?:phone|iphone|samsung|galaxy)\b/,"phone mobile cellphone"],[/\b(?:puzzle|jigsaw)\b/,"puzzle puzzles jigsaw games"],[/\b(?:hoodie|sweatshirt)\b/,"hoodie hoodies sweatshirt sweatshirts"],[/\b(?:ornament|bauble)\b/,"ornament ornaments christmas bauble"] ] as const;
+ const aliases=[[/\b(?:tee|shirt|t shirt|tshirt)\b/,"tee tees shirt shirts tshirt tshirts clothing"],[/\b(?:mug|cup|tumbler)\b/,"coffee cup cups mug mugs drinkware"],[/\b(?:tote|bag)\b/,"tote totes bag bags"],[/\b(?:phone|iphone|samsung|galaxy)\b/,"phone mobile cellphone"],[/\b(?:puzzle|jigsaw)\b/,"puzzle puzzles jigsaw games"],[/\b(?:hoodie|sweatshirt)\b/,"hoodie hoodies sweatshirt sweatshirts"],[/\b(?:ornament|bauble)\b/,"ornament ornaments christmas bauble"],
+   // Everyday words shoppers type → the products they mean.
+   [/\b(?:tote|bag|backpack|duffel|cinch)\b/,"groceries grocery shopping market beach carry school gym travel"],
+   [/\b(?:mug|cup|tumbler|bottle|flask|stein)\b/,"coffee tea drink drinks water beer wine hot cold"],
+   [/\b(?:pet|dog|cat|collar|leash|bandana)\b/,"dog dogs cat cats pet pets puppy kitten"],
+   [/\b(?:baby|infant|toddler|kids?|youth|onesie|bodysuit)\b/,"baby babies kid kids child children toddler newborn"],
+   [/\b(?:poster|canvas|print|tapestry|acrylic|frame)\b/,"wall art decor picture photo"],
+   [/\b(?:pillow|blanket|towel|rug|mat|curtain)\b/,"home decor cozy bedroom living room"],
+   [/\b(?:apron|cutting board|tray|placemat|napkin|towel)\b/,"kitchen cooking baking grill bbq"],
+   [/\b(?:journal|notebook|card|sticker)\b/,"school office writing notes paper"],
+   [/\b(?:cap|hat|beanie|visor|trucker)\b/,"hat hats cap caps head"],
+   [/\b(?:case|mouse|laptop|airpod|phone)\b/,"tech phone computer desk"],
+   [/\b(?:candle)\b/,"candle candles scent scented relax"] ] as const;
  let hay=normalizeCatalogSearch([customerProductName(p.title),p.title,storefrontCategory(p),p.category,p.brand??"",...p.options].join(" "));
  for(const [pattern,words] of aliases)if(pattern.test(hay))hay+=" "+words;
  return normalizeCatalogSearch(query).split(/\s+/).filter(Boolean).every(term=>hay.includes(term)|| (term.length>3&&term.endsWith("s")&&hay.includes(term.slice(0,-1))));
@@ -3008,8 +3021,15 @@ export default function KeepsakeProducts() {
      ownerQuotedPriceCents:p.retailCents,ownerQuotedOptions:p.quotedSkuCount,
      description:"Owner-audited, basic U.S.-shipping-included fixed-price proposal. Supplier photo and exact selectable options remain pending."
    }));
+ // When an older one-option card and a newer full-color card are the SAME
+ // Printify item, show only the newer card (all sizes/colors, same layout).
+ const newerSellable=new Set(ownerCatalog.map(p=>p.blueprintId));
+ const hasNewerTwin=(p:Product)=>{
+   const id=p.blueprintId??LEGACY_BLUEPRINT_BY_TITLE[p.title];
+   return typeof id==="number"&&newerSellable.has(id);
+ };
  const catalogDisplayProducts:Product[]=[
-   ...publishedProducts.filter(p=>p.title!=="Large Cotton Canvas Tote"),
+   ...publishedProducts.filter(p=>p.title!=="Large Cotton Canvas Tote"&&!hasNewerTwin(p)),
    ...browseAdditions,...confirmedReplacementAdditions
  ];
  const organizedCategories=categorySequence.filter(c=>
