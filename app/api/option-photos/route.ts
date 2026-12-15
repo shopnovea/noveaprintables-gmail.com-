@@ -28,5 +28,5 @@ export async function GET(request:Request){
   }catch{/* Photos stay as they are. */}
   return NextResponse.json({photos,pending},{headers:{
     "Cache-Control":pending?"public, s-maxage=20, stale-while-revalidate=20":
-      "public, s-maxage=600, stale-while-revalidate=3600"}});
+      "public, s-maxage=60, stale-while-revalidate=60"}});
 }

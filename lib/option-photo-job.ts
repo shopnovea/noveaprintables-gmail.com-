@@ -203,10 +203,7 @@ async function capture(created:ShopProduct&{id:string},ids:number[],bp:number,pi
         }catch{/* skip this photo */}
       }
       const hex=(c:number[])=>"#"+c.map(x=>Math.round(x).toString(16).padStart(2,"0")).join("");
-      galleryReport=" · catalog photo colors: "+(gallery.map(g=>hex(g.rgb)).join(" ")||"none")+
-        " · unmatched e.g. "+missing.slice(0,4).map(id=>{
-          const t=catalog.find(v=>v.id===id)?.title??"?";const w=colorNameRgb(t);
-          return t+"→"+(w?hex(w):"no color");}).join(", ");
+      galleryReport=gallery.length?" · "+gallery.length+" real catalog photos checked":"";
       const stored=new Map<string,string>();
       for(const id of missing){
         const title=catalog.find(v=>v.id===id)?.title??"";
