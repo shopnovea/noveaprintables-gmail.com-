@@ -24,6 +24,11 @@ function sortValues(kind:string,values:string[]){
       if(ia>=0&&ib>=0)return ia-ib;
       if(ia>=0)return -1;if(ib>=0)return 1;
     }
+    if(kind==="Color"){
+      // White first (the usual choice for printing), then A–Z.
+      const w=(x:string)=>/^white$/i.test(x.trim())?0:/^white\b/i.test(x.trim())?1:2;
+      if(w(a)!==w(b))return w(a)-w(b);
+    }
     return collator.compare(a,b);
   });
 }

@@ -2717,6 +2717,11 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  // Open on an option that can actually be ordered: clothing prefers White in
  // Small, then White, then Small; everything else keeps its natural order.
  const [defaultPicked,setDefaultPicked]=useState(false);
+ const [nothingOrderable,setNothingOrderable]=useState(false);
+ // Set the moment the shopper touches anything, so the automatic pick never
+ // overrides their choice (a ref is read live inside the async loop).
+ const touched=useRef(false);
+ if(userPicked)touched.current=true;
  useEffect(()=>{
    if(defaultPicked||userPicked||options.length<2)return;
    let active=true;
@@ -2727,12 +2732,14 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    const order=[...options].map((v,i)=>({v,i})).sort((a,b)=>rank(a.v.option)-rank(b.v.option)||a.i-b.i)
      .map(x=>x.v).slice(0,8);
    void (async()=>{
+     let found=false;
      for(const v of order){
        const r=await checkLiveProductAvailability(v.variantId);
-       if(!active)return;
-       if(!r||r.available!==false){setSelected(v.variantId);break;}
+       if(!active||touched.current)return;
+       if(!r||r.available!==false){setSelected(v.variantId);found=true;break;}
        setBadIds(b=>b.includes(v.variantId)?b:[...b,v.variantId]);
      }
+     if(active&&!found&&order.length)setNothingOrderable(true);
      if(active)setDefaultPicked(true);
    })();
    return()=>{active=false;};
@@ -2764,6 +2771,8 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    return keep.length>1?keep:[];
  })();
  const selectedPhotoUrl=chosen?optionPhotos[String(chosen.variantId)]:undefined;
+ // Nothing can be ordered: shoppers don't see the card (owner still does).
+ if(nothingOrderable&&!ownerBrowser())return null;
  return <SharedCatalogCard cardRef={cardRef}>
    <div style={{position:"relative"}}>
    <button className="novea-specialty-image" style={{position:"relative",height:190,width:"100%",borderRadius:10,overflow:"hidden",padding:0,border:0,background:"#f5f2ee"}} type="button" onClick={()=>onView()}>
