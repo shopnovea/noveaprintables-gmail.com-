@@ -5,8 +5,7 @@ import sharp from "sharp";
  * small thumbnails; anything that can't be checked is kept. */
 async function isDrawing(url:string):Promise<boolean>{
   try{
-    const u=new URL(url);u.searchParams.set("s","200");
-    const r=await fetch(u.toString(),{signal:AbortSignal.timeout(8000),cache:"force-cache"});
+    const r=await fetch(url,{signal:AbortSignal.timeout(10000),cache:"force-cache"});
     if(!r.ok)return false;
     const {data}=await sharp(Buffer.from(await r.arrayBuffer())).resize(128,128,{fit:"fill",kernel:"nearest"})
       .removeAlpha().raw().toBuffer({resolveWithObject:true});

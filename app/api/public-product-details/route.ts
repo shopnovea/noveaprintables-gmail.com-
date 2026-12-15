@@ -4,6 +4,7 @@ import {getPrintifyConfig} from "../../../lib/printify";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {customerFacing} from "../../../lib/customer-facing-text";
 import {realPhotosOnly} from "../../../lib/real-photos";
+import {expansionCatalogOptions} from "../../../lib/novea-expansion-sale";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -56,7 +57,12 @@ export async function GET(request:Request){
   if(!raw||!/^[1-9]\d{0,5}$/.test(raw))
     return NextResponse.json({error:"Invalid product."},{status:400});
   const blueprintId=Number(raw);
-  const selected=listed.get(blueprintId);
+  // Original 288 styles, plus any newer product that has options for sale.
+  let selected:{title:string;brand:string}|undefined=listed.get(blueprintId);
+  if(!selected){
+    const opts=await expansionCatalogOptions(blueprintId).catch(()=>[]);
+    if(opts.length)selected={title:"",brand:""};
+  }
   if(!selected)return NextResponse.json({error:"Product not listed."},{status:404});
   try{
     const {token}=getPrintifyConfig();
@@ -82,7 +88,7 @@ export async function GET(request:Request){
       ?(await realPhotosOnly([...new Set(item.images.filter(officialPhoto))].slice(0,30))).slice(0,16)
       :[];
     return NextResponse.json({
-      blueprintId,title:selected.title,description:details||null,
+      blueprintId,title:selected.title||safeText(item.title,120),description:details||null,
       brand:safeText(item.brand,100)||selected.brand,
       model:safeText(item.model,100)||null,
       features,care,images,
