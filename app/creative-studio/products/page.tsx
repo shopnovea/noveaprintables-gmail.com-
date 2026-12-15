@@ -9,6 +9,7 @@ import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
 import SplitOptionPicker from "./SplitOptionPicker";
+import PhotoArrows from "./PhotoArrows";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
 import {usePrintifyGallery} from "./usePrintifyGallery";
 import PuzzlePrintLayout from "./PuzzlePrintLayout";
@@ -1689,14 +1690,9 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
            imageZoom={1}/>
 
        </>}
+   {thumbnailGallery&&<PhotoArrows count={images.length} index={photo}
+     onPick={i=>setBrowsedPhoto({option,index:i})}/>}
  </div>
- {thumbnailGallery&&images.length>1&&<div className="novea-photo-thumbnails" aria-label={"More supplier photos of "+p.title}>
-   {images.map((src,i)=><button key={src} type="button"
-     aria-pressed={photo===i} aria-label={"Show product photo "+(i+1)}
-     onClick={()=>setBrowsedPhoto({option,index:i})}>
-     <img src={src} alt={p.title+" supplier photo "+(i+1)} loading="lazy"/>
-   </button>)}
- </div>}
  {images.length>1 && !thumbnailGallery && !isWooden && !isShirt && !(p.category==="Ornaments" && (matchedPhoto.kind==="exact"||matchedPhoto.kind==="cropped")) &&
    p.title!=="Porcelain Square Magnet" && <div style={{display:"flex",justifyContent:"center",gap:12,alignItems:"center",minHeight:32}}>
    <button type="button" aria-label="Previous product photo" onClick={()=>setBrowsedPhoto({option,index:(photo+images.length-1)%images.length})}>Previous photo</button>
@@ -2001,15 +1997,9 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
         :<p style={{fontSize:13,color:"#604f55",padding:18,textAlign:"center"}}>
           Supplier photograph temporarily unavailable
         </p>}
+      <PhotoArrows count={images.length} index={photoIndex??0}
+        onPick={i=>{setPhotoIndex(i);setPhotoFailed(false)}}/>
     </div>
-    {images.length>1&&<div className="novea-photo-thumbnails"
-      aria-label={"Supplier photos of "+p.title}>
-      {images.map((src,i)=><button key={src} type="button"
-        aria-pressed={photoIndex===i} aria-label={"Show supplier photo "+(i+1)}
-        onClick={()=>{setPhotoIndex(i);setPhotoFailed(false)}}>
-        <img src={src} alt={p.title+" supplier photo "+(i+1)} loading="lazy"/>
-      </button>)}
-    </div>}
     <h3>{p.title}</h3>
     <p style={{fontSize:13,color:"#795b68",fontWeight:600}}>{p.brand}</p>
     {selectedOption&&<p style={{fontSize:12,color:"#604f55"}}>
@@ -2140,7 +2130,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
   // existing static SKU list. No supplier API call to view a product.
   // Checkout independently confirms exact supplier cost and availability.
   return <SharedCatalogCard>
-    <div className="novea-specialty-image">
+    <div className="novea-specialty-image" style={{position:"relative"}}>
       {photoFailed
         ?<p role="status" style={{fontSize:13,padding:18,textAlign:"center",color:"#604f55"}}>
           Supplier photograph temporarily unavailable
@@ -2155,16 +2145,10 @@ function SpecialtyProductCard({product:p}:{product:Product}){
               ?<img src={images[0]} alt={p.title+" supplier product photo"}
                 loading="lazy" onError={()=>setPhotoFailed(true)}/>
               :<p>Supplier photograph unavailable</p>}
+      <PhotoArrows count={images.length} index={galleryIndex??0}
+        onPick={i=>{setGalleryIndex(i);setPhotoFailed(false)}}/>
     </div>
-    {images.length>1&&<div className="novea-photo-thumbnails"
-      aria-label={"Printify supplier photos in original order for "+p.title}>
-      {images.map((src,i)=><button key={src} type="button"
-        aria-pressed={galleryIndex===i}
-        aria-label={"View supplier photo "+(i+1)}
-        onClick={()=>{setGalleryIndex(i);setPhotoFailed(false)}}>
-        <img src={src} alt={p.title+" supplier photo "+(i+1)} loading="lazy"/>
-      </button>)}
-    </div>}
+
     <h3>{customerProductName(p.title)}</h3>
     
     {choices.length>1?<>
@@ -2718,16 +2702,19 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    if(!url||seen.has(url))return false;seen.add(url);return true;});})();
  const selectedPhotoUrl=chosen?optionPhotos[String(chosen.variantId)]:undefined;
  return <SharedCatalogCard cardRef={cardRef}>
+   <div style={{position:"relative"}}>
    <button className="novea-specialty-image" style={{position:"relative",height:190,width:"100%",borderRadius:10,overflow:"hidden",padding:0,border:0,background:"#f5f2ee"}} type="button" onClick={()=>onView()}>
      {garment&&chosen&&photo===null?<PrintifyShirtPreview key={chosen.variantId} name={product.title} option={chosen.option} variantId={chosen.variantId} fallbackPhoto={shownPhoto??null} exactColorPhoto={!!exactPhoto}/>:shownPhoto&&<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)} style={{width:"100%",height:"100%",objectFit:"contain"}}/>}
    </button>
+   {optionThumbs.length>1
+     ?<PhotoArrows count={optionThumbs.length} label="color or style"
+       index={userPicked?optionThumbs.findIndex(v=>optionPhotos[String(v.variantId)]===selectedPhotoUrl):0}
+       onPick={i=>{setSelected(optionThumbs[i].variantId);setPhoto(null);setUserPicked(true);}}/>
+     :<PhotoArrows count={gallery.length} index={photo??0} onPick={i=>setPhoto(i)}/>}
+   </div>
    {chosen&&optionPhoto&&photo===null&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Color preview of your selected option.</p>}
    {chosen&&userPicked&&!exactPhoto&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Photo shows one available color or style. You'll get the option you choose.</p>}
-   {optionThumbs.length>1
-     ?<div className="novea-photo-thumbnails" role="group" aria-label="Choose an option by photo">{optionThumbs.map(v=><button key={v.variantId} type="button"
-       title={v.option} aria-label={v.option} aria-pressed={userPicked&&selectedPhotoUrl===optionPhotos[String(v.variantId)]}
-       onClick={()=>{setSelected(v.variantId);setPhoto(null);setUserPicked(true);}}><img src={optionPhotos[String(v.variantId)]} alt="" loading="lazy"/></button>)}</div>
-     :gallery.length>1&&<div className="novea-photo-thumbnails">{gallery.map((url,k)=><button key={url} type="button" onClick={()=>setPhoto(k)} aria-pressed={photo===k}><img src={url} alt="" loading="lazy"/></button>)}</div>}
+
    <h3 className="novea-card-title">{customerProductName(product.title)}</h3>
    
    
@@ -3383,6 +3370,11 @@ export default function KeepsakeProducts() {
       .novea-back-to-top:hover,.novea-back-to-top:focus-visible{background:#854260;outline-offset:3px}
       @media(max-width:580px){.novea-back-to-top{bottom:calc(14px + env(safe-area-inset-bottom,0px));right:12px;min-height:44px;padding:9px 14px;font-size:13px}}
       .novea-footer a{color:#652c46}
+      .novea-photo-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:34px;height:34px;border-radius:50%;border:1px solid #d9cfd4;background:rgba(255,255,255,.92);color:#3d2a33;font-size:24px;line-height:28px;padding:0;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+      .novea-photo-arrow-left{left:6px}.novea-photo-arrow-right{right:6px}
+      .novea-photo-arrow:hover{background:#fff;border-color:#652c46}
+      .novea-photo-arrow:focus-visible{outline:3px solid #652c46;outline-offset:2px}
+      .novea-photo-count{position:absolute;bottom:6px;right:8px;z-index:3;background:rgba(255,255,255,.88);color:#3d2a33;font-size:11px;font-weight:700;padding:2px 7px;border-radius:10px;pointer-events:none}
       .novea-photo-thumbnails{display:flex;align-items:center;gap:8px;max-width:100%;overflow-x:auto;scrollbar-width:thin;padding:6px 2px 10px}
       .novea-photo-thumbnails button{flex:0 0 57px;width:57px;height:57px;border:2px solid #dfd0d8;background:#fff;border-radius:8px;padding:4px;cursor:pointer}
       .novea-photo-thumbnails button[aria-pressed="true"]{border-color:#652c46;box-shadow:0 0 0 1px #652c46}

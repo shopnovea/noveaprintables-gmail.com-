@@ -146,7 +146,9 @@ export default function PrintifyShirtPreview({
               Supplier photograph unavailable for this option.
             </p>}
     </div>
-    <div style={{flex:"0 0 auto",background:"#fffdfb",borderTop:"1px solid #e6dcde",
+    {/* Shop cards: the Size/Color dropdowns already say this, so the info
+        bar only appears in the design editor (when artwork is shown). */}
+    {artwork&&<div style={{flex:"0 0 auto",background:"#fffdfb",borderTop:"1px solid #e6dcde",
       color:"#492d35",padding:"8px 10px",fontSize:12,display:"grid",gap:6}}>
       <span style={{display:"inline-flex",alignItems:"center",gap:8,fontWeight:700}}>
         <span aria-hidden="true" style={{width:24,height:24,background:sample,
@@ -172,6 +174,6 @@ export default function PrintifyShirtPreview({
             :<span>{exact
               ?"Supplier photo matched to the selected color."
               :"Supplier example photo; selected fabric color may differ."}</span>}
-    </div>
+    </div>}
   </div>;
 }
