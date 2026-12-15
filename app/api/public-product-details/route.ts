@@ -3,7 +3,7 @@ import {NextResponse} from "next/server";
 import {getPrintifyConfig} from "../../../lib/printify";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {customerFacing} from "../../../lib/customer-facing-text";
-import {realPhotosOnly} from "../../../lib/real-photos";
+import {realPhotosOnly,photoStats} from "../../../lib/real-photos";
 import {expansionCatalogOptions} from "../../../lib/novea-expansion-sale";
 
 export const runtime="nodejs";
@@ -84,6 +84,7 @@ export async function GET(request:Request){
       ?item.care_instructions.slice(0,10).map(x=>safeText(x,250)).filter(Boolean)
       :[];
     // Real photos only (Printify's lists mix in flat drawings).
+    photoStats.checked=0;photoStats.failed=0;photoStats.drawings=0;
     const images=Array.isArray(item.images)
       ?(await realPhotosOnly([...new Set(item.images.filter(officialPhoto))].slice(0,30))).slice(0,16)
       :[];
@@ -92,6 +93,7 @@ export async function GET(request:Request){
       brand:safeText(item.brand,100)||selected.brand,
       model:safeText(item.model,100)||null,
       features,care,images,
+      photoCheck:{...photoStats},
       priceCents:null,
       note:"Details are from the blank-product supplier catalog. Exact size/color, printing area and selling price depend on the finished option approved by NOVÉA."
     },{headers:{"Cache-Control":"public, s-maxage=86400, stale-while-revalidate=604800"}});
