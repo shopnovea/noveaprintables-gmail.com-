@@ -8,7 +8,7 @@ import {NOV_OWNER_AUDIT_STYLE_QUOTES,NOV_OWNER_AUDIT_UNMATCHED} from "../../../l
 import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
-import SplitOptionPicker from "./SplitOptionPicker";
+import SplitOptionPicker,{splitOptionColumns} from "./SplitOptionPicker";
 import PhotoArrows from "./PhotoArrows";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
 import {usePrintifyGallery} from "./usePrintifyGallery";
@@ -2699,9 +2699,21 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const shownPhoto=photo===null?(exactPhoto||gallery[0]):gallery[photo];
  // When options have their own photos, each thumbnail IS an option: tapping
  // it selects that size/shape/color, so the price and label change too.
- const optionThumbs=(()=>{const seen=new Set<string>();return options.filter(v=>{
-   const url=optionPhotos[String(v.variantId)];
-   if(!url||seen.has(url))return false;seen.add(url);return true;});})();
+ // One arrow stop per COLOR/STYLE: different sizes look identical, so
+ // repeated sizes are skipped (a 24-size pet hoodie isn't 24 photos).
+ const optionThumbs=(()=>{
+   const split=splitOptionColumns(options.map(v=>({id:String(v.variantId),label:v.option})));
+   const look=(i:number)=>split?split.parts[i].filter((_,c)=>!split.names[c].startsWith("Size")).join(" / "):options[i].option;
+   const seenUrl=new Set<string>(),seenLook=new Set<string>();
+   const keep=options.filter((v,i)=>{
+     const url=optionPhotos[String(v.variantId)];
+     if(!url||seenUrl.has(url))return false;
+     const k=look(i);
+     if(seenLook.has(k))return false;
+     seenUrl.add(url);seenLook.add(k);return true;});
+   // When only sizes differ, browse the regular product photos instead.
+   return keep.length>1?keep:[];
+ })();
  const selectedPhotoUrl=chosen?optionPhotos[String(chosen.variantId)]:undefined;
  return <SharedCatalogCard cardRef={cardRef}>
    <div style={{position:"relative"}}>
@@ -2710,8 +2722,17 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    </button>
    {optionThumbs.length>1
      ?<PhotoArrows count={optionThumbs.length} label="color or style"
-       index={optionThumbs.findIndex(v=>optionPhotos[String(v.variantId)]===selectedPhotoUrl)}
-       onPick={i=>{setSelected(optionThumbs[i].variantId);setPhoto(null);setUserPicked(true);}}/>
+       index={(()=>{const split=splitOptionColumns(options.map(v=>({id:String(v.variantId),label:v.option})));
+         const look=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>!split.names[c]?.startsWith("Size")).join(" / "):o;
+         return chosen?optionThumbs.findIndex(v=>look(v.option)===look(chosen.option)):0;})()}
+       onPick={i=>{
+         // Keep the shopper's size when that color/style comes in it.
+         const split=splitOptionColumns(options.map(v=>({id:String(v.variantId),label:v.option})));
+         const sizeOf=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>split.names[c]?.startsWith("Size")).join("/"):"";
+         const lookOf=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>!split.names[c]?.startsWith("Size")).join("/"):o;
+         const target=optionThumbs[i];
+         const same=chosen?options.find(v=>lookOf(v.option)===lookOf(target.option)&&sizeOf(v.option)===sizeOf(chosen.option)):undefined;
+         setSelected((same??target).variantId);setPhoto(null);setUserPicked(true);}}/>
      :<PhotoArrows count={gallery.length} index={photo??0} onPick={i=>setPhoto(i)}/>}
    </div>
    {chosen&&!exactPhoto&&options.length>1&&<p style={{fontSize:11,margin:"4px 0",color:"#604F55"}}>Photo shows one available color or style. You'll get the option you choose.</p>}
