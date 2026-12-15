@@ -257,11 +257,11 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
   const allSame=approvedAreas.every(v=>
     v.width===first.width&&v.height===first.height&&
     v.decoration_method===first.decoration_method);
+  // The print size always comes from Printify's CURRENT catalog (the editor
+  // uses the same numbers), so an older saved size never blocks an option.
   const selectedAreas=verifiedFront&&first.position==="front"
     ?[first]:allSame?approvedAreas:sample.printPosition?[first]:null;
   if(!selectedAreas){expansionReason="print_size";return null;}
-  if(sample.printWidth&&sample.printWidth!==first.width){expansionReason="print_size";return null;}
-  if(sample.printHeight&&sample.printHeight!==first.height){expansionReason="print_size";return null;}
   // Fixed customer retail is independent of changes to the supplier's
   // U.S. delivery cost. Keep the exact approved total; allow a rate change
   // only when the CURRENT manufacturing and US shipping still preserve
@@ -392,8 +392,6 @@ export async function expansionEditorOptions(blueprintId:number):Promise<Expansi
     const allSame=approvedAreas.every(p=>p.width===first.width&&
       p.height===first.height&&p.decoration_method===first.decoration_method);
     if(!(verifiedFront&&first.position==="front")&&!allSame&&!s.printPosition)return [];
-    if(s.printWidth&&s.printWidth!==first.width)return [];
-    if(s.printHeight&&s.printHeight!==first.height)return [];
     if(s.basicShippingMethod!=="standard"&&s.basicShippingMethod!=="economy")return [];
     return[{variantId:s.variantId,option:s.option,
       priceCents:s.proposedRetailCents,width:first.width!,
