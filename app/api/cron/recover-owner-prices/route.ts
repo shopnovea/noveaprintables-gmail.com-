@@ -637,11 +637,10 @@ async function recover(request:Request){
     if(params.has("blueprintId")){
       const only=Number(params.get("blueprintId"));
       if(!Number.isSafeInteger(only)||only<=0)return response({error:"Invalid product"},400);
-      let entries=idx.records.filter(e=>e.blueprintId===only);
-      if(!entries.length){
-        idx={records:await inventory()};await save(admin,INDEX,idx);
-        entries=idx.records.filter(e=>e.blueprintId===only);
-      }
+      // Always re-read the shop for a single fix, so a deleted record is
+      // dropped (and rebuilt by the owner tool) and a new one is found.
+      idx={records:await inventory()};await save(admin,INDEX,idx);
+      const entries=idx.records.filter(e=>e.blueprintId===only);
       if(!entries.length)return response({success:true,single:true,found:false,reports:[],
         ordersCreated:0});
       const reports:Array<Diag&{held:string[];ok:boolean;error?:string}>=[];
