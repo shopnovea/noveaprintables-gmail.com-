@@ -124,6 +124,7 @@ export default function MyOrders() {
   const [showDigital,setShowDigital]=useState(false);
   const [showMerch,setShowMerch]=useState(true);
   const [openOrders,setOpenOrders]=useState<Set<string>>(()=>new Set());
+  const [thumbs,setThumbs]=useState<Record<string,string>>({});
   const [digitalError, setDigitalError] = useState("");
   const [digitalIncomplete, setDigitalIncomplete] = useState(false);
   const [zipSession, setZipSession] = useState("");
@@ -315,6 +316,31 @@ export default function MyOrders() {
   const checkoutOrderRecorded = checkoutSessionId.length > 0 &&
     orders.some(order => order.stripe_session_id === checkoutSessionId);
   // Open the order the shopper just paid for; others stay folded.
+  // Small picture of each order's saved design, so orders are easy to tell apart.
+  useEffect(() => {
+    if (!orders.length) return;
+    let active = true;
+    const made: string[] = [];
+    (async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) return;
+      const list = orders.slice(0, 30);
+      for (let i = 0; i < list.length && active; i += 4) {
+        await Promise.all(list.slice(i, i + 4).map(async order => {
+          try {
+            const r = await fetch("/api/order-thumbnail?orderId=" + encodeURIComponent(order.id),
+              { headers: { Authorization: "Bearer " + session.access_token } });
+            if (!r.ok) return;
+            const blob = await r.blob();
+            if (!active || blob.type !== "image/png") return;
+            const u = URL.createObjectURL(blob); made.push(u);
+            setThumbs(t => ({ ...t, [order.id]: u }));
+          } catch { /* the gift icon stays */ }
+        }));
+      }
+    })();
+    return () => { active = false; made.forEach(u => URL.revokeObjectURL(u)); };
+  }, [orders]);
   const autoOpened = useRef(false);
   function toggleOrder(id: string) {
     setOpenOrders(prev => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
@@ -695,6 +721,9 @@ export default function MyOrders() {
                         aria-expanded={openOrders.has(order.id)}
                         onClick={() => toggleOrder(order.id)}>
                         <span aria-hidden="true" className="order-summary-arrow">{openOrders.has(order.id) ? "▴" : "▾"}</span>
+                        <span className="order-thumb">{thumbs[order.id]
+                          ? <img src={thumbs[order.id]} alt="Your design" />
+                          : <span aria-hidden="true">🎁</span>}</span>
                         <span className="order-summary-name">
                           {order.product_name?.replace(" · Basic US shipping included","") || "NOVÉA Product"}
                           <small>
@@ -1015,6 +1044,8 @@ export default function MyOrders() {
         .order-summary-name small { display:block; font-weight:400; color:#6f5f66; font-size:13px; margin-top:3px; }
         .order-summary-arrow { color:#fff; background:#652C46; border-radius:50%; width:28px; height:28px; flex:0 0 28px; display:inline-flex; align-items:center; justify-content:center; font-size:14px; }
         .order-summary-name { overflow-wrap:anywhere; }
+        .order-thumb { flex:0 0 52px; width:52px; height:52px; border-radius:8px; background:#f4efe9; border:1px solid #e6ddd5; display:inline-flex; align-items:center; justify-content:center; overflow:hidden; font-size:22px; }
+        .order-thumb img { width:100%; height:100%; object-fit:contain; }
         .order-close { display:block; margin:14px auto 0; background:#fff; color:#652C46; border:1px solid #652C46; border-radius:18px; padding:8px 16px; font-weight:700; cursor:pointer; }
         .order-header {
           display: flex;
