@@ -176,10 +176,10 @@ export async function POST(request: Request) {
       } catch {
         return json({error:"We could not check your previous orders. No payment was started. Please try again."},503);
       }
-      if(prior.recent && body.confirmRepeatPurchase!==true)
+      if(prior.sameDesign && body.confirmRepeatPurchase!==true)
         return json({
           code:"REPEAT_PURCHASE_CONFIRMATION_REQUIRED",
-          error:"You have already purchased this product option in the last seven days. Check My Orders before paying again.",
+          error:"You already bought this exact design on this product in the last 7 days.",
           sameDesign:prior.sameDesign
         },409);
     }

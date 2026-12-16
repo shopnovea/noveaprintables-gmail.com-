@@ -1814,13 +1814,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       if(!testCheckout&&response.status===409&&
          data?.code==="REPEAT_PURCHASE_CONFIRMATION_REQUIRED"){
         const proceed=window.confirm(
-          (data.sameDesign
-            ?"You already purchased this exact personalized design."
-            :"You already purchased this product option in the past seven days.")+
-          "\n\nCheck My Orders before paying again."+
-          "\n\nIf you intentionally want an additional product, your card will be "+
-          "charged again only if you complete the new Stripe checkout."+
-          "\n\nDo you want to buy ANOTHER one?"
+          "You bought this exact design on this product in the last 7 days."+
+          "\n\nWant another one? You're only charged if you finish checkout."
         );
         if(!proceed){
           setCheckoutError("No new payment started. Review My Orders before trying again.");

@@ -1090,14 +1090,8 @@ export default function MousePadPage() {
       let data=await response.json();
       if(response.status===409&&data?.code==="REPEAT_PURCHASE_CONFIRMATION_REQUIRED"){
         const proceed=window.confirm(
-          (data.sameDesign
-            ?"You already purchased this exact mouse-pad design."
-            :"You already purchased a mouse pad in the last seven days.")+
-          "\n\nPlease check My Orders before making another payment."+
-          "\n\nIf you intentionally want another mouse pad, your card will be charged "+
-          (shippingMethod==="standard"?"$16.19":"$14.99")+
-          " plus applicable tax only if you complete the new Stripe checkout."+
-          "\n\nDo you want to buy ANOTHER mouse pad?"
+          "You bought this exact mouse pad design in the last 7 days."+
+          "\n\nWant another one? You're only charged if you finish checkout."
         );
         if(!proceed){
           setCheckoutError("No new payment started. Review My Orders before trying again.");
