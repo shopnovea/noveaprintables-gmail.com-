@@ -8,10 +8,17 @@ import {supabase} from "../lib/supabase";
 const CATEGORIES:Array<{label:string;href:string}>=[
   {label:"Shop all",href:"/creative-studio/products"},
   {label:"Clothing",href:"/creative-studio/products?category=Clothing"},
-  {label:"Home",href:"/creative-studio/products?category=Home"},
-  {label:"Kids",href:"/creative-studio/products?category=Kids"},
-  {label:"Ornaments",href:"/creative-studio/products?category=Ornaments"},
+  {label:"Home & Decor",href:"/creative-studio/products?category=Home"},
+  {label:"Kids & Baby",href:"/creative-studio/products?category=Kids"},
+  {label:"Bags & Totes",href:"/creative-studio/products?category=Bags"},
+  {label:"Phone & Tech",href:"/creative-studio/products?category=Tech"},
+  {label:"Wall Art",href:"/creative-studio/products?category=Art"},
   {label:"Pets",href:"/creative-studio/products?category=Pets"},
+  {label:"Ornaments",href:"/creative-studio/products?category=Ornaments"},
+  {label:"Accessories",href:"/creative-studio/products?category=Accessories"},
+  {label:"Games & Puzzles",href:"/creative-studio/products?category=Games"},
+  {label:"Journals & Paper",href:"/creative-studio/products?category=Stationery"},
+  {label:"Candles",href:"/creative-studio/products?category=Candles"},
   {label:"Free Printables",href:"/free-printables"},
 ];
 const HIDDEN=[/^\/admin/,/^\/creative-studio\/editor/,/^\/creative-studio\/products\/editor/];
@@ -61,14 +68,16 @@ export default function SiteHeader(){
       </nav>
     </div>
     <nav aria-label="Shop categories" style={{maxWidth:1240,margin:"0 auto",
-      padding:"0 16px 10px",display:"flex",gap:"6px 26px",fontWeight:600,overflowX:"auto",
-      whiteSpace:"nowrap",fontSize:14}}>
+      padding:"0 16px 10px",display:"flex",gap:"2px 20px",fontWeight:600,overflowX:"auto",
+      whiteSpace:"nowrap",fontSize:14}} className="novea-cat-nav">
       {CATEGORIES.map(c=><a key={c.href} href={c.href}
         style={{color:"#3B2A31",textDecoration:"none",padding:"6px 0"}}>{c.label}</a>)}
     </nav>
     <style>{`.novea-site-header a,.novea-site-header nav a[aria-current]{text-decoration:none!important;
       background:transparent!important;box-shadow:none!important;border:0!important}
       .novea-site-header nav[aria-label="Shop categories"] a:hover{color:#652C46!important}
+      .novea-cat-nav{scrollbar-width:none}.novea-cat-nav::-webkit-scrollbar{display:none}
+      @media (min-width:900px){.novea-cat-nav{flex-wrap:wrap;overflow:visible}}
       .novea-site-header nav[aria-label="Account"] a:hover{text-decoration:underline!important}`}</style>
   </header>;
 }

@@ -65,6 +65,8 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
    }catch(e){setFailedFor(forKey);setError(e instanceof Error?e.message:"Preview unavailable right now.");}
    finally{setMaking(false);}
  }
+ // Artwork removed: never keep showing the old design on the product.
+ useEffect(()=>{if(!artwork){setReal(null);setFailedFor(null);}},[artwork]);
  // Wait until edits stop for a few seconds, then remake the picture once.
  useEffect(()=>{
    if(!auto||making||!artwork||!canRender||real?.for===key||failedFor===key)return;
@@ -78,7 +80,8 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
  return <div className="novea-universal-review">
  {shown&&failed!==shown?<div style={{display:"flex",justifyContent:"center",background:"#f7f5f1",borderRadius:8,padding:9}}>
  <div style={{position:"relative",display:"inline-block",maxWidth:"100%",lineHeight:0}}>
- <img src={shown} alt={realUrl?"Your design on the "+name:name+" product photo"} onError={()=>setFailed(shown)} style={{display:"block",maxWidth:"100%",maxHeight:340,width:"auto",height:"auto"}}/>
+ <img src={shown} alt={realUrl?"Your design on the "+name:name+" product photo"} onError={()=>setFailed(shown)} style={{display:"block",maxWidth:"100%",maxHeight:340,width:"auto",height:"auto",opacity:realUrl&&(stale||making)?.45:1,transition:"opacity .2s"}}/>
+ {artwork&&canRender&&(making||stale||!realUrl)&&failedFor!==key&&<span role="status" style={{position:"absolute",left:"50%",top:"50%",transform:"translate(-50%,-50%)",background:"#652c46",color:"#fff",padding:"8px 14px",borderRadius:20,fontSize:13,fontWeight:700,lineHeight:1.3,whiteSpace:"nowrap",boxShadow:"0 2px 8px #0003"}}>{making?"Updating preview…":"Preview updates in a moment…"}</span>}
  {!realUrl&&p&&artwork&&<div style={{position:"absolute",left:p.x+"%",top:p.y+"%",width:p.w+"%",height:p.h+"%",transform:"translate(-50%,-50%) rotate("+(p.angle??0)+"deg)",clipPath:p.clip,overflow:"hidden",mixBlendMode:"multiply",pointerEvents:"none"}}><img src={artwork} alt="Approximate design placement" style={{width:"100%",height:"100%",objectFit:"contain"}}/></div>}
  </div></div>:<p>Product photo unavailable.</p>}
  {!realUrl&&!p&&artwork&&<div style={{textAlign:"center",marginTop:8}}><img src={artwork} alt="Your print-ready artwork" style={{maxWidth:"100%",maxHeight:140,aspectRatio:width/height,objectFit:"contain"}}/></div>}

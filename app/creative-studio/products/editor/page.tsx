@@ -1925,9 +1925,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 Show Full Photo
               </button>
             </div>
-            <p className="note" style={{textAlign:"center",margin:"6px 0 18px"}}>
-              Fill enlarges the photo to cover the whole printable area (edges may crop). Show Full Photo keeps every edge visible.
-            </p>
+            <div style={{height:12}}/>
 
 
 
@@ -2109,21 +2107,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           </div>
 
           <p className="note">
-            Click an object to select it. Drag to move,
-            use corners to resize and ↻ to rotate.
-          </p>
-
-          <p className="note">
-            Press Delete on your keyboard to remove a
-            selected object.
-          </p>
-
-          <p className="note">
-            {product.option} · Printable area
-          </p>
-
-          <p className="note">
-            {fabricProduct && background === "transparent" ? "Workspace fabric tint is for display only and is not printed. Unmapped colors use white." : "Rectangular print-area preview, not a product mockup."} Final printed appearance may vary.
+            Drag to move · corners to resize · ↻ to rotate. Print colors may vary slightly.
           </p>
 
           <button
@@ -2144,7 +2128,6 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 <button className="primary" disabled={saving || importing || !hasArtwork} onClick={() => saveProductDesign(false)}>{saving ? "Saving..." : "Save Design"}</button>
                 <button disabled={saving || importing || !hasArtwork} onClick={() => saveProductDesign(true)}>Save as New Design</button>
               </div>
-              <p className="note">{savedId ? "Save Design updates this product design. Save as New Design creates a separate copy." : "Your product design will be saved separately from the original artwork."}</p>
             </> : <p className="note"><Link href="/my-designs?from=design" target="_blank">Sign in</Link> to save an editable design.</p>}
           </div>
           {message && (
@@ -2234,7 +2217,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             <summary>Upload Artwork or Photo</summary>
 
             <div className="tool-content">
-              <p className="note">Or copy an image, click outside any text box, and press Ctrl+V (Mac: ⌘V). The image becomes a movable, resizable artwork layer.</p>
+              <p className="note">Or paste an image (Ctrl+V / ⌘V).</p>
               <input
                 ref={fileRef}
                 type="file"
@@ -2313,7 +2296,6 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 </>
               )}
               {designsError && <p className="error" role="alert">{designsError}</p>}
-              <p className="note">Your original saved design stays unchanged.</p>
             </div>
           </details>
           <details>
@@ -2504,7 +2486,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             <summary>Printed Artwork Background</summary>
 
             <div className="tool-content">
-              <p className="note">This changes the printed artwork, not the fabric color. Uploaded images retain their own backgrounds.</p>
+              <p className="note">Prints behind your artwork, not the product color. Choose Transparent to print only your artwork.</p>
               <button type="button" aria-pressed={background === "transparent"} onClick={()=>setBackground("transparent")}>Transparent {background === "transparent" ? "✓" : ""}</button>
               <div className="colors">
                 {colors.map((color) => (
@@ -2573,8 +2555,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
               positioning, but your final printed artwork keeps the actual
               narrow ribbon proportions. Confirm the final proof before ordering.
             </p>}
-            <p>Check your design in the workspace and on the product preview,
-              then approve the selected option and artwork for printing.</p>
+            <p>Check your design, then confirm it below.</p>
             {/sticker/i.test(product.name)&&
               <p className="note">Sticker cut lines and transparent areas may vary
                 from the on-screen design.</p>}
@@ -2613,16 +2594,13 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
               lineHeight:1.5
             }}>
               <strong>Delivery options</strong>
-              <p style={{margin:"5px 0 0"}}>Basic U.S. shipping is included in
-                the product price. At secure checkout, you can select a
-                faster paid delivery option when the exact U.S. supplier
-                offers a verified Standard or Priority rate.
-                Any additional charge is shown before payment.
-                Some products have basic shipping only.</p>
+              <p style={{margin:"5px 0 0"}}>Basic U.S. shipping is included. If faster
+                shipping is offered, you can choose it at checkout; any extra
+                charge is shown before you pay.</p>
             </div>}
-            <p className="note"><strong>Real payment checkout:</strong> Your card is charged only if you complete Stripe payment. Already ordered this product? Review <a href="/my-orders">My Orders</a> before paying again.</p>
+            <p className="note">You're only charged if you complete payment.</p>
             <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved || (!mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)))} onClick={() => startCheckout(false)}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
-            <p className="note">Download or save your design before leaving. Payment is processed by Stripe. Orders are reviewed before manufacturing.</p>
+            <p className="note">Secure payment by Stripe.</p>
           </> : <p className="note">Design preview only. Purchasing is not enabled for this product.</p>}
           {merchTestCheckoutEnabled && !mousePadCheckout && (
             <div style={{marginTop:14,padding:12,border:"1px solid #c1b5a9",borderRadius:10}}>
