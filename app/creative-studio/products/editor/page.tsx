@@ -965,7 +965,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       const raw = sessionStorage.getItem(draftKey);
       if (raw && !new URLSearchParams(window.location.search).has("saved")) {
         const d = JSON.parse(raw);
-        if (Array.isArray(d.objects) && d.width > 0 && d.height > 0) {
+        // Only bring back a design that was being made on THIS product.
+        if (d.productId === product.id && Array.isArray(d.objects) && d.width > 0 && d.height > 0) {
           const factor = Math.min(PRINT_WIDTH / d.width, PRINT_HEIGHT / d.height);
           const layers: DesignObject[] = d.objects.map((o: DesignObject) => ({...o,
             x: 50 + (o.x - 50) * d.width * factor / PRINT_WIDTH,
@@ -984,7 +985,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   useEffect(() => {
     if (!draftReady) return;
     try {
-      sessionStorage.setItem(draftKey, JSON.stringify({objects, background: storedBackground, width: PRINT_WIDTH, height: PRINT_HEIGHT}));
+      sessionStorage.setItem(draftKey, JSON.stringify({productId: product.id, objects, background: storedBackground, width: PRINT_WIDTH, height: PRINT_HEIGHT}));
       setDraftWarning("");
     } catch { try { sessionStorage.removeItem(draftKey); } catch {} setDraftWarning("Your working design is too large or browser storage is unavailable. Save your design before switching products or refreshing."); }
   }, [draftReady, objects, storedBackground, PRINT_WIDTH, PRINT_HEIGHT]);
@@ -1000,9 +1001,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         // the user signed in elsewhere, fall back to persistent local storage.
         if(objects.length===0){
           const d=await readLocalDesign<{
-            objects:DesignObject[];background:string;width:number;height:number
+            productId?:string;objects:DesignObject[];background:string;width:number;height:number
           }>(draftKey);
-          if(active&&d&&Array.isArray(d.objects)&&d.objects.length>0&&
+          if(active&&d&&d.productId===product.id&&Array.isArray(d.objects)&&d.objects.length>0&&
              d.width>0&&d.height>0){
             const factor=Math.min(PRINT_WIDTH/d.width,PRINT_HEIGHT/d.height);
             const layers=d.objects.map(o=>({...o,
@@ -1026,7 +1027,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   },[draftReady]);
   useEffect(()=>{
     if(!localBackupChecked||new URLSearchParams(window.location.search).has("saved"))return;
-    const state={objects,background:storedBackground,width:PRINT_WIDTH,height:PRINT_HEIGHT};
+    const state={productId:product.id,objects,background:storedBackground,width:PRINT_WIDTH,height:PRINT_HEIGHT};
     const timer=window.setTimeout(()=>{
       void writeLocalDesign(draftKey,state).then(()=>setDraftWarning("")).catch(()=>{
         setDraftWarning("Browser backup is unavailable. Download your design before leaving.");

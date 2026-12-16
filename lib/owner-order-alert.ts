@@ -74,11 +74,14 @@ export function notifyPartiesOfNewOrder(order: PaidOrder): void {
       }
     }
 
+    // Short order number (start of the order reference shown in My Orders),
+    // so every order email gets its own line in the inbox.
+    const shortRef = "#" + String(order.orderId).slice(0, 8).toUpperCase();
     const pending: Promise<void>[] = [];
 
     if (ownerEmail && EMAIL.test(ownerEmail)) {
       pending.push(send(ownerEmail, "owner",
-        "NOVÉA: New paid order — " + name,
+        "NOVÉA: New paid order " + shortRef + " — " + name,
         [
           "NOVÉA — New paid order",
           "",
@@ -103,7 +106,7 @@ export function notifyPartiesOfNewOrder(order: PaidOrder): void {
       await customerAllowsOrderEmail(order.buyerId, customerEmail);
     if (customerOptedIn && customerEmail && links) {
       pending.push(send(customerEmail, "customer",
-        "NOVÉA ODELIS — Your order is confirmed",
+        "NOVÉA ODELIS — Order " + shortRef + " is confirmed",
         [
           "Thank you for your order from NOVÉA ODELIS!",
           "",

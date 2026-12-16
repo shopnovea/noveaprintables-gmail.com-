@@ -28,3 +28,12 @@ export async function writeLocalDesign<T>(key:string,data:T):Promise<void>{
   t.onabort=()=>reject(t.error??new Error("Draft save interrupted"));
  });}finally{db.close();}
 }
+export async function clearLocalDesign(key:string):Promise<void>{
+ const db=await openDb();
+ try{await new Promise<void>((resolve,reject)=>{
+  const t=db.transaction(STORE,"readwrite");
+  t.objectStore(STORE).delete(key);
+  t.oncomplete=()=>resolve();
+  t.onerror=()=>reject(t.error??new Error("Unable to clear draft"));
+ });}finally{db.close();}
+}

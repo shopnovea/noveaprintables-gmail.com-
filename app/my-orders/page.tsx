@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { supabase } from "../../lib/supabase";
+import { clearLocalDesign } from "../../lib/local-design-backup";
 import type { User } from "@supabase/supabase-js";
 
 // Same uncompressed, CRC-checked ZIP format as the printable checkout success page.
@@ -140,7 +141,12 @@ export default function MyOrders() {
     const params = new URLSearchParams(window.location.search);
     if (params.get("checkout") === "success") {
       const sessionId = params.get("session_id") || "";
-      if (/^cs_(?:live|test)_[A-Za-z0-9]{8,240}$/.test(sessionId)) setCheckoutSessionId(sessionId);
+      if (/^cs_(?:live|test)_[A-Za-z0-9]{8,240}$/.test(sessionId)) {
+        setCheckoutSessionId(sessionId);
+        // Paid: the next product starts with a blank workspace.
+        try { sessionStorage.removeItem("novea-keepsake-working-draft-v1"); } catch {}
+        void clearLocalDesign("novea-keepsake-working-draft-v1").catch(() => {});
+      }
     }
   }, []);
 
@@ -778,7 +784,9 @@ export default function MyOrders() {
                       <div className="product-row">
 
                         <div className="product-icon">
-                          🎁
+                          {thumbs[order.id]
+                            ? <img src={thumbs[order.id]} alt="Your design" style={{width:"100%",height:"100%",objectFit:"contain"}} />
+                            : "🎁"}
                         </div>
 
                         <div className="product-details">
