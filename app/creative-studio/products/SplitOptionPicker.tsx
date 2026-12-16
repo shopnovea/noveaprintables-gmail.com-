@@ -1,4 +1,5 @@
 "use client";
+import {colorNameRgb} from "../../../lib/color-names";
 /**
  * Shows a product's options as separate, simple choices (Size, Color, Style…)
  * instead of one long "S / Black, S / White, M / Black…" list. Each choice
@@ -44,6 +45,14 @@ export function splitOptionColumns(rows:Row[]){
   });
   return {parts,names};
 }
+// A small dot in the chosen color, so shoppers see the real color even when
+// no photo of that exact color exists.
+function Swatch({color}:{color:string}){
+  const rgb=colorNameRgb(color);
+  if(!rgb)return null;
+  return <span title={color} aria-hidden="true" style={{display:"inline-block",width:14,height:14,borderRadius:"50%",
+    marginLeft:8,verticalAlign:"-2px",background:"rgb("+rgb.join(",")+")",border:"1px solid #00000033"}}/>;
+}
 const selectStyle:React.CSSProperties={display:"block",width:"100%",marginTop:4,padding:9,
   fontSize:15,border:"1px solid #c9bfc4",borderRadius:8,background:"white",color:"#333"};
 export default function SplitOptionPicker({rows,value,onChange,fallbackLabel}:{
@@ -79,6 +88,7 @@ export default function SplitOptionPicker({rows,value,onChange,fallbackLabel}:{
       // Values that exist together with the shopper's other choices.
       const fits=new Set(parts.filter(p=>p.every((v,i)=>i===col||v===current[i])).map(p=>p[col]));
       return <label key={name} style={{display:"block",fontWeight:600,fontSize:15}}>{name.replace(/ \d+$/,"")}
+        {name.startsWith("Color")&&<Swatch color={current[col]}/>}
         <select aria-label={"Choose "+name.toLowerCase()} value={current[col]}
           onChange={e=>pick(col,e.target.value)} style={selectStyle}>
           {all.map(v=><option key={v} value={v}>{v}{fits.has(v)?"":" (not in "+current.filter((_,i)=>i!==col).join(" / ")+")"}</option>)}
