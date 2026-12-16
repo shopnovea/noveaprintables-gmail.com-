@@ -14,6 +14,7 @@ import {
 import {
   createPrintifyOrder,
   verifyPrintifyOrderCost,
+  PrintifyCostsPending,
 } from "../../../../lib/printify-orders";
 
 export const runtime = "nodejs";
@@ -472,8 +473,22 @@ export async function POST(request: Request) {
       // 4. VERIFY FINAL COST INCLUDING TAX
       // =====================================
 
-      const costs =
-        await verifyPrintifyOrderCost(recorded);
+      let costs;
+      try {
+        costs = await verifyPrintifyOrderCost(recorded);
+      } catch (error) {
+        if (!(error instanceof PrintifyCostsPending)) throw error;
+        // The Printify order exists; tax is still being calculated. Record it
+        // as created; the scheduled check finishes it a few minutes later.
+        const { data: waiting } = await admin.from("orders").update({
+          fulfillment_status: "created", fulfillment_error: null,
+          updated_at: new Date().toISOString(),
+        }).eq("id", orderId).eq("fulfillment_status", "processing")
+          .eq("printify_order_id", printifyOrderId).select("id").maybeSingle();
+        if (!waiting) throw new Error("Unable to record Printify order.");
+        return reply({ success: true, orderId, printifyOrderId,
+          message: "Printify order created. Printify is still calculating tax; this order finishes automatically in a few minutes." });
+      }
 
       const {
         data: completed,
@@ -545,7 +560,7 @@ export async function POST(request: Request) {
         productionRequested: false,
       });
 
-    } catch {
+    } catch (failure) {
       const { error: reviewError } =
         await admin
           .from("orders")
@@ -563,7 +578,8 @@ export async function POST(request: Request) {
               "review_required",
 
             fulfillment_error:
-              "Order or fulfillment costs require manual review. Do not retry before checking Printify.",
+              "Order or fulfillment costs require manual review. Do not retry before checking Printify." +
+              (failure instanceof Error && failure.message ? " Reason: " + failure.message.slice(0, 200) : ""),
 
             updated_at: new Date().toISOString(),
           })

@@ -220,6 +220,12 @@ export async function createPrintifyOrder(
   };
 }
 
+/** Printify is still working out the order's final cost (usually sales
+ * tax) right after creation. Not a problem: check again a few minutes later. */
+export class PrintifyCostsPending extends Error {
+  constructor() { super("Printify is still calculating this order's final cost (tax). It will be checked again automatically."); }
+}
+
 export async function verifyPrintifyOrderCost(
   order: ApprovedOrder
 ) {
@@ -253,9 +259,12 @@ export async function verifyPrintifyOrderCost(
     );
   }
 
+  if (existing.status === "pending" || existing.status === "cost-calculation") {
+    throw new PrintifyCostsPending();
+  }
   if (existing.status !== "on-hold") {
     throw new Error(
-      "Printify order is not ready for approval."
+      "Printify order is not ready for approval (status: " + String(existing.status).slice(0, 40) + ")."
     );
   }
 
@@ -297,6 +306,12 @@ export async function verifyPrintifyOrderCost(
     existing.total_shipping;
 
   const taxCents = existing.total_tax;
+  // Tax not filled in yet: Printify is still calculating.
+  if (taxCents === null || taxCents === undefined ||
+      shippingCostCents === null || shippingCostCents === undefined ||
+      item.cost === null || item.cost === undefined) {
+    throw new PrintifyCostsPending();
+  }
 
   let totalCostCents: number;
   if (order.product_type === "mouse-pad") {
@@ -305,14 +320,19 @@ export async function verifyPrintifyOrderCost(
     if (![productionCostCents,shippingCostCents,taxCents].every(Number.isSafeInteger) ||
        productionCostCents<=0||shippingCostCents<0||taxCents<0||
        !Number.isSafeInteger(order.amount_paid_cents)||
-       !Number.isSafeInteger(order.printify_shipping_method)||
-       order.item_price!==(await resolveKeepsakeProduct(order.product_type)).priceCents/100||
-       Math.round((Number(order.item_price)+Number(order.shipping_amount))*100)!==order.amount_paid_cents)
-      throw new Error("Merchandise costs or order price require review.");
+       !Number.isSafeInteger(order.printify_shipping_method))
+      throw new Error("Printify returned unexpected cost values.");
+    if (order.item_price!==(await resolveKeepsakeProduct(order.product_type)).priceCents/100)
+      throw new Error("The product's current price no longer matches the price this order was paid at.");
+    if (Math.round((Number(order.item_price)+Number(order.shipping_amount))*100)!==order.amount_paid_cents)
+      throw new Error("The amount paid does not match the order's item price and shipping.");
     totalCostCents=productionCostCents+shippingCostCents+taxCents;
-    if (order.amount_paid_cents! - totalCostCents -
-         (Math.ceil(order.amount_paid_cents!*0.029)+30) < 500)
-      throw new Error("Merchandise tax or shipping reduced margin below the approved reserve.");
+    // Owner decision (12/16): send as long as the order does not lose money
+    // after Printify's cost, shipping, tax and the card fee.
+    const keep = order.amount_paid_cents! - totalCostCents -
+         (Math.ceil(order.amount_paid_cents!*0.029)+30);
+    if (keep < 0)
+      throw new Error("This order would lose money: Printify's total (with tax) is more than you keep after the card fee.");
   }
 
   return {

@@ -8,7 +8,8 @@ import { LARGE_ARTWORK_LIMIT } from "./artwork-limits";
 import { getFulfillmentMode, getKeepsakeProduct, verifyFulfillmentCost } from "./keepsake-config";
 import { uploadApprovedArtwork } from "./printify-artwork";
 import { createPersonalizedProduct } from "./printify-products";
-import { createPrintifyOrder, verifyPrintifyOrderCost, authorizePrintifyProduction } from "./printify-orders";
+import { sendOwnerAlert } from "./owner-alerts";
+import { createPrintifyOrder, verifyPrintifyOrderCost, authorizePrintifyProduction, PrintifyCostsPending } from "./printify-orders";
 
 // The owner-only December 5 live-payment verification purchase is NEVER an
 // automatic order. Do not delete the associated Stripe/accounting history.
@@ -154,6 +155,14 @@ async function hold(db: DB, order: Order, reason: string): Promise<Progress> {
     fulfillment_error: reason.slice(0, 250),
     updated_at: new Date().toISOString(),
   }).eq("id", order.id).in("fulfillment_status", ["not_submitted", "created"]);
+  // Tell the owner right away; one email per order and reason.
+  try {
+    const ref = "#" + String(order.id).slice(0, 8).toUpperCase();
+    await sendOwnerAlert("NOVÉA: order " + ref + " is on hold for you",
+      "Automatic fulfillment paused order " + ref + " (" + String(order.product_name ?? "merchandise") + ").\n\n" +
+      "Reason: " + reason + "\n\nOpen your admin page (Orders) to review it. Nothing was sent to production.",
+      "order-hold-" + order.id + "-" + reason.length);
+  } catch { /* the hold itself is what matters */ }
   return { orderId: order.id, result: "review_required" };
 }
 
@@ -170,9 +179,10 @@ function supplierCostAllowed(order: Order, costs: {
     verifyFulfillmentCost(order.product_type,
       costs.productionCostCents, costs.shippingCostCents, costs.taxCents);
   } else {
+    // Owner decision (12/16): never at a loss; tax may reduce the $5 target.
     const fee = Math.ceil(order.amount_paid_cents * 0.029) + 30;
-    if (order.amount_paid_cents - costs.totalCostCents - fee < 500) {
-      throw new Error("Supplier total would reduce the approved $5 merchandise reserve.");
+    if (order.amount_paid_cents - costs.totalCostCents - fee < 0) {
+      throw new Error("Supplier total would make this order lose money.");
     }
   }
 }
@@ -326,7 +336,22 @@ export async function processAutomaticOrder(db: DB, orderId: string): Promise<Pr
           .select("*").maybeSingle();
         if (saved.error || !saved.data) throw new Error("Supplier order reconciliation failed.");
 
-        const verified = await verifyPrintifyOrderCost(saved.data);
+        let verified;
+        try {
+          verified = await verifyPrintifyOrderCost(saved.data);
+        } catch (error) {
+          if (!(error instanceof PrintifyCostsPending)) throw error;
+          // The supplier order exists; Printify is still adding tax. Record it
+          // and finish on a later run instead of holding it for the owner.
+          const waiting = await db.from("orders").update({
+            fulfillment_status: "created", fulfillment_error: null,
+            updated_at: new Date().toISOString(),
+          }).eq("id", orderId).eq("fulfillment_status", "processing")
+            .eq("printify_order_id", printifyOrderId)
+            .select("id").maybeSingle();
+          if (waiting.error || !waiting.data) throw new Error("Supplier order could not be recorded.");
+          return { orderId, result: "waiting_for_printify_costs" };
+        }
         supplierCostAllowed(saved.data, verified);
         const completed = await db.from("orders").update({
           fulfillment_status: "created", fulfillment_error: null,
@@ -340,12 +365,13 @@ export async function processAutomaticOrder(db: DB, orderId: string): Promise<Pr
           .eq("printify_order_id", printifyOrderId)
           .select("id").maybeSingle();
         if (completed.error || !completed.data) throw new Error("Supplier costs could not be recorded.");
-      } catch {
+      } catch (failure) {
         await db.from("orders").update({
           ...(printifyOrderId ? { printify_order_id: printifyOrderId } : {}),
           ...(quote || {}),
           fulfillment_status: "review_required",
-          fulfillment_error: "Printify order or final supplier cost requires review. Never recreate without reconciliation.",
+          fulfillment_error: "Printify order or final supplier cost requires review. Never recreate without reconciliation." +
+            (failure instanceof Error && failure.message ? " Reason: " + failure.message.slice(0, 200) : ""),
           updated_at: new Date().toISOString(),
         }).eq("id", orderId).eq("fulfillment_status", "processing");
         return { orderId, result: "supplier_review_required" };
@@ -370,8 +396,28 @@ export async function processAutomaticOrder(db: DB, orderId: string): Promise<Pr
           !order.fulfillment_approved_at) {
         throw new Error("Supplier order cannot be approved.");
       }
-      const costs = await verifyPrintifyOrderCost(order);
+      let costs;
+      try {
+        costs = await verifyPrintifyOrderCost(order);
+      } catch (error) {
+        if (error instanceof PrintifyCostsPending) return { orderId, result: "waiting_for_printify_costs" };
+        throw error;
+      }
       supplierCostAllowed(order, costs);
+      if (order.printify_total_cost_cents === null || order.printify_total_cost_cents === undefined) {
+        // First time Printify's final cost (with tax) is known: record it.
+        const recorded = await db.from("orders").update({
+          printify_shipping_method: costs.shippingMethod,
+          printify_production_cost_cents: costs.productionCostCents,
+          printify_shipping_cost_cents: costs.shippingCostCents,
+          printify_tax_cents: costs.taxCents,
+          printify_total_cost_cents: costs.totalCostCents,
+          updated_at: new Date().toISOString(),
+        }).eq("id", orderId).eq("fulfillment_status", "created")
+          .is("printify_total_cost_cents", null).select("*").maybeSingle();
+        if (recorded.error || !recorded.data) throw new Error("Supplier costs could not be recorded.");
+        order = recorded.data;
+      }
       if (order.printify_total_cost_cents !== costs.totalCostCents ||
           order.printify_production_cost_cents !== costs.productionCostCents ||
           order.printify_shipping_cost_cents !== costs.shippingCostCents ||
@@ -379,8 +425,9 @@ export async function processAutomaticOrder(db: DB, orderId: string): Promise<Pr
           order.printify_shipping_method !== costs.shippingMethod) {
         throw new Error("Printify costs changed after verification.");
       }
-    } catch {
-      return hold(db, order, "Final Stripe, artwork, supplier, or cost verification requires owner review.");
+    } catch (failure) {
+      return hold(db, order, "Final Stripe, artwork, supplier, or cost verification requires owner review." +
+        (failure instanceof Error && failure.message ? " Reason: " + failure.message.slice(0, 200) : ""));
     }
 
     if (!await claim(db, "claim_production_authorization", orderId)) {
