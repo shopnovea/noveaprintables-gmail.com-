@@ -196,7 +196,7 @@ export async function recordPaidMerchandise(
  if(artError||!art)return reply({error:"Merchandise artwork retrieval failed."},503);
  const bytes=Buffer.from(await art.arrayBuffer());
  if(bytes.length<33||bytes.length>LARGE_ARTWORK_LIMIT||
-    !bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10]))||
+    !bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||
     bytes.toString("ascii",12,16)!=="IHDR"||
     bytes.readUInt32BE(16)!==config.printWidth||
     bytes.readUInt32BE(20)!==config.printHeight||

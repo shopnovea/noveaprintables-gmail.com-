@@ -121,6 +121,8 @@ export default function MyOrders() {
 
   const [digitalOrders, setDigitalOrders] = useState<DigitalOrder[]>([]);
   const [digitalLoading, setDigitalLoading] = useState(true);
+  const [showDigital,setShowDigital]=useState(false);
+  const [showMerch,setShowMerch]=useState(true);
   const [digitalError, setDigitalError] = useState("");
   const [digitalIncomplete, setDigitalIncomplete] = useState(false);
   const [zipSession, setZipSession] = useState("");
@@ -516,7 +518,8 @@ export default function MyOrders() {
               background:"#FFF9F3",border:"1px solid #DFCFC8",borderRadius:16,
               padding:"22px",margin:"22px 0 30px"
             }}>
-              <h2 id="digital-downloads-heading" style={{margin:"0 0 8px",color:"#652C46"}}>Digital Downloads</h2>
+              <h2 id="digital-downloads-heading" style={{margin:"0 0 8px",color:"#652C46",display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>Digital Downloads <button type="button" onClick={()=>setShowDigital(v=>!v)} aria-expanded={showDigital} style={{background:"#fff",color:"#652C46",border:"1px solid #652C46",borderRadius:18,padding:"6px 14px",fontWeight:700,cursor:"pointer",fontSize:14}}>{showDigital?"Hide ▴":"Show ▾"}</button></h2>
+              {showDigital&&(<>
               <p style={{margin:"0 0 18px",lineHeight:1.6}}>Purchased coloring pages, activities and cursive worksheets. Download them again any time without paying again.</p>
               {!digitalLoading && !digitalError && digitalOrders.length > 0 && (
                 <div style={{margin:"12px 0 24px"}}>
@@ -569,13 +572,14 @@ export default function MyOrders() {
               {!digitalLoading&&!digitalError&&digitalIncomplete&&(
                 <p style={{fontSize:14,marginTop:18}}>Some older digital orders may not be listed yet. Your original confirmation-page link still works for re-downloading your files.</p>
               )}
+              </>)}
             </section>
 
             <div className="section-heading">
 
               <div>
 
-                <h2>Your Merchandise Orders</h2>
+                <h2 style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>Your Merchandise Orders <button type="button" onClick={()=>setShowMerch(v=>!v)} aria-expanded={showMerch} style={{background:"#fff",color:"#652C46",border:"1px solid #652C46",borderRadius:18,padding:"6px 14px",fontWeight:700,cursor:"pointer",fontSize:14}}>{showMerch?"Hide ▴":"Show ▾"}</button></h2>
 
                 {!ordersLoading && !error && (
                   <p>
@@ -597,6 +601,7 @@ export default function MyOrders() {
 
             </div>
 
+            {showMerch&&(<>
             {ordersLoading ? (
 
               <p className="center">
@@ -820,6 +825,7 @@ export default function MyOrders() {
               </div>
 
             )}
+            </>)}
 
           </>
 
