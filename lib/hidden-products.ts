@@ -28,7 +28,9 @@ export const HIDDEN_PRODUCT_IDS:ReadonlySet<number>=new Set([
 export const isHiddenProduct=(blueprintId:number|null|undefined)=>
   typeof blueprintId==="number"&&HIDDEN_PRODUCT_IDS.has(blueprintId);
 
-/** Calendars need a different picture for every page; one design can't fill
- * them, so every calendar (including newer ones) stays hidden. */
+/** Calendars, photo books, coloring books and board books need a different
+ * picture on every page; our editor designs one print area, so a customer
+ * would get blank pages. Every one of them (including newer supplier
+ * records) stays hidden until a page-by-page editor exists (owner, 12/16). */
 export const isHiddenTitle=(title:string|null|undefined)=>
-  typeof title==="string"&&/\bcalendars?\b/i.test(title);
+  typeof title==="string"&&/\b(?:calendars?|photo ?books?|coloring ?books?|board ?books?)\b/i.test(title);

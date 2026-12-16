@@ -2,7 +2,7 @@
 import { useEffect, useState ,useRef} from "react";
 import Link from "next/link";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
-import {isHiddenProduct} from "../../../lib/hidden-products";
+import {isHiddenProduct,isHiddenTitle} from "../../../lib/hidden-products";
 import {NOV_FIVE_DOLLAR_PRICE_QUOTES} from "../../../lib/nov-archived-288-prices";
 import {NOV_PUBLIC_PRICE_BENCHMARKS} from "../../../lib/nov-public-price-benchmarks";
 import {NOV_OWNER_AUDIT_STYLE_QUOTES,NOV_OWNER_AUDIT_UNMATCHED} from "../../../lib/nov-owner-audit-price-summaries";
@@ -2317,6 +2317,12 @@ const storefrontCategory = (product:Product):string => {
   if (/\bdog tags?\b/i.test(name)) return "Accessories";
   if (/\b(?:dogs?|cats?|pets?|pupp(?:y|ies))\b/i.test(name) && !/\bdog tags?\b/i.test(name)) return "Pets";
   if (/\bornaments?\b/i.test(name)) return "Ornaments";
+  // Anything made for babies or kids (blankets, loveys, bodysuits...)
+  // belongs in Kids before the general Home/Bags rules can claim it.
+  if (/\b(?:baby|babies|infants?|toddlers?|kids?|youth|child|children|lovey|newborns?)\b/i.test(name)) return "Kids";
+  // Keychains, magnets and stickers are always Accessories, whichever
+  // supplier record (older or newer) the card comes from.
+  if (/\b(?:key ?chains?|key ?rings?|magnets?|stickers?)\b/i.test(name)) return "Accessories";
   if (/\b(?:wall decals?|wall art|posters?|canvas prints?|framed prints?|acrylic prints?|art prints?|metal prints?|wall tapestr(?:y|ies))\b/i.test(name)) return "Art";
   if (/\b(?:puzzles?|jigsaw|playing cards|board games?)\b/i.test(name)) return "Games";
   if (/\b(?:candles?)\b/i.test(name)) return "Candles";
@@ -2891,7 +2897,7 @@ export default function KeepsakeProducts() {
    priceFromCents:number|null;quotedOptions:number
  }>>([]);
  const [serverHidden,setServerHidden]=useState<number[]>([]);
- const extraStyles=NOV_PUBLIC_288_STYLES.filter(p=>!isHiddenProduct(p.blueprintId)&&!serverHidden.includes(p.blueprintId));
+ const extraStyles=NOV_PUBLIC_288_STYLES.filter(p=>!isHiddenProduct(p.blueprintId)&&!isHiddenTitle(p.title)&&!serverHidden.includes(p.blueprintId));
  useEffect(()=>{
    const controller=new AbortController();
    const fetchPrices=()=>{
