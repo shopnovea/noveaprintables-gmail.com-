@@ -1,3 +1,4 @@
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getPrintifyConfig } from "../../../../lib/printify";
@@ -54,7 +55,7 @@ async function get<T>(path:string):Promise<T>{
 }
 async function existing(shopId:string):Promise<Product[]>{
  const output:Product[]=[];
- for(let page=1;page<=15;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
    const r=await get<ShopPage>("/v1/shops/"+shopId+
      "/products.json?page="+page+"&limit=50");
    if(!Array.isArray(r.data)||!Number.isSafeInteger(r.last_page)||
@@ -66,7 +67,7 @@ async function existing(shopId:string):Promise<Product[]>{
  throw new Error("Supplier inventory exceeds the safe scan limit.");
 }
 async function placeholder():Promise<string>{
- for(let page=1;page<=10;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
    const r=await get<UploadPage>("/v1/uploads.json?page="+page+"&limit=50");
    if(!Array.isArray(r.data)||!Number.isSafeInteger(r.last_page))
      throw new Error("Cannot verify the existing placeholder image.");

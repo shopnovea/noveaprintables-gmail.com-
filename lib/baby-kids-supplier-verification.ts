@@ -1,4 +1,5 @@
 import "server-only";
+import {MAX_PRINTIFY_PAGES} from "./printify-page-limit";
 import type {ApprovedMerchSku} from "./keepsake-approved-merch";
 import {getPrintifyConfig} from "./printify";
 import {requireUSPrintifyProvider} from "./us-supplier-only";
@@ -131,7 +132,7 @@ export async function verifyBabyKidsSupplierSku(variantId:number):Promise<Approv
  const title="NOVÉA INTERNAL BABY KIDS DO NOT PRINT — "+option.title+
    " — "+option.blueprintId+"-"+option.providerId+" — PART ";
  const found:HiddenProduct[]=[];
- for(let page=1;page<=20;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
    const data=await get<ProductPage>("https://api.printify.com/v1/shops/"+
       shopId+"/products.json?page="+page+"&limit=50",token);
    if(!Array.isArray(data.data)||!Number.isSafeInteger(data.last_page)||
@@ -140,7 +141,7 @@ export async function verifyBabyKidsSupplierSku(variantId:number):Promise<Approv
    found.push(...data.data.filter(p=>p.title?.startsWith(title) &&
       p.variants?.some(v=>v.id===variantId&&v.is_enabled===true)));
    if(page>=data.last_page!)break;
-   if(page===20)throw new Error("Private supplier template inventory exceeds safe limit.");
+   if(page===MAX_PRINTIFY_PAGES)throw new Error("Private supplier template inventory exceeds safe limit.");
  }
  if(found.length!==1||!found[0].id||
    !/^[A-Za-z0-9_-]+$/.test(found[0].id))

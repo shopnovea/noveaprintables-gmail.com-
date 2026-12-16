@@ -1,4 +1,5 @@
 import "server-only";
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {getPrintifyConfig} from "../../../../lib/printify";
@@ -85,7 +86,7 @@ async function supplier<T>(url:string,token:string){
  return await r.json() as T;
 }
 async function templateId(token:string){
- for(let page=1;page<=10;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
    const r=await fetch("https://api.printify.com/v1/uploads.json?page="+
      page+"&limit=50",{headers:{Authorization:"Bearer "+token,
        Accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(12000)});
@@ -117,7 +118,7 @@ async function templateId(token:string){
 }
 async function inventory(token:string,shopId:string){
  const products:Product[]=[];
- for(let page=1;page<=20;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
    const rows=await supplier<ProductList>("https://api.printify.com/v1/shops/"+
      shopId+"/products.json?page="+page+"&limit=50",token);
    if(!Array.isArray(rows.data)||!Number.isSafeInteger(rows.last_page)||

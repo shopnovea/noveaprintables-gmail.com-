@@ -1,4 +1,5 @@
 import "server-only";
+import {MAX_PRINTIFY_PAGES} from "./printify-page-limit";
 import {getPrintifyConfig} from "./printify";
 import {requireUSPrintifyProvider} from "./us-supplier-only";
 import type {ApprovedMerchSku} from "./keepsake-approved-merch";
@@ -160,7 +161,7 @@ export async function verifyBudgetGarment(
  const title=PREFIX+row.title+" — "+row.blueprintId+"-"+
    row.providerId+"-"+row.variantId;
  const matches:HiddenProduct[]=[];
- for(let page=1;page<=20;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
   const list=await read<Products>("https://api.printify.com/v1/shops/"+
     shopId+"/products.json?page="+page+"&limit=50",token);
   if(!Array.isArray(list.data)||!Number.isSafeInteger(list.last_page)||
@@ -168,7 +169,7 @@ export async function verifyBudgetGarment(
    throw Error("Unpublished supplier cost inventory incomplete.");
   matches.push(...list.data.filter(x=>x.title===title));
   if(page>=list.last_page!)break;
-  if(page===20)throw Error("Hidden supplier inventory exceeded review limit.");
+  if(page===MAX_PRINTIFY_PAGES)throw Error("Hidden supplier inventory exceeded review limit.");
  }
  if(matches.length!==1||!matches[0].id||
     !/^[A-Za-z0-9_-]+$/.test(matches[0].id))

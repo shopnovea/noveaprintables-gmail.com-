@@ -1,4 +1,5 @@
 import "server-only";
+import {MAX_PRINTIFY_PAGES} from "./printify-page-limit";
 import type {ApprovedMerchSku} from "./keepsake-approved-merch";
 import {getPrintifyConfig} from "./printify";
 import {requireUSPrintifyProvider} from "./us-supplier-only";
@@ -122,7 +123,7 @@ export async function verifyLongSleeveReplacementSupplier(
  if(!usShipping.length||Math.max(...usShipping)>c.usShippingCents)
   throw Error("Live U.S. supplier shipping exceeds the approved included rate.");
  const matching:Product[]=[];
- for(let page=1;page<=20;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
   const list=await read<Shop>("https://api.printify.com/v1/shops/"+
    shopId+"/products.json?page="+page+"&limit=50",token);
   if(!Array.isArray(list.data)||!Number.isSafeInteger(list.last_page)||
@@ -130,7 +131,7 @@ export async function verifyLongSleeveReplacementSupplier(
    throw Error("Unpublished supplier cost inventory incomplete.");
   matching.push(...list.data.filter(x=>x.title===PRIVATE_TITLE));
   if(page>=list.last_page!)break;
-  if(page===20)throw Error("Private cost inventory has exceeded review cap.");
+  if(page===MAX_PRINTIFY_PAGES)throw Error("Private cost inventory has exceeded review cap.");
  }
  if(matching.length!==1||!matching[0].id)
   throw Error("Exactly one original private front-only cost record required.");

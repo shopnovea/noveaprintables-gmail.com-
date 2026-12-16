@@ -1,4 +1,5 @@
 import "server-only";
+import {MAX_PRINTIFY_PAGES} from "../../../lib/printify-page-limit";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {getPrintifyConfig} from "../../../lib/printify";
@@ -132,7 +133,7 @@ export async function GET(request:Request){
   // Only the owner's EXISTING records are read; no supplier templates are
   // created or published and no new SKU gets authorized for checkout.
   const matches:Product[]=[];
-  for(let page=1;page<=20;page++){
+  for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
    const batch=await read<List>("/v1/shops/"+shopId+
      "/products.json?page="+page+"&limit=50",token);
    if(!Array.isArray(batch.data)||!Number.isSafeInteger(batch.last_page)||
@@ -144,7 +145,7 @@ export async function GET(request:Request){
      matches.push(p);
    }
    if(page>=batch.last_page!)break;
-   if(page===20)return respond({title:item.title,sku:item.sku,
+   if(page===MAX_PRINTIFY_PAGES)return respond({title:item.title,sku:item.sku,
      status:"HOLD_SHOP_INVENTORY_INCOMPLETE",priceProposalCents:null,checkoutEnabled:false});
   }
   if(!matches.length)return respond({title:item.title,sku:item.sku,

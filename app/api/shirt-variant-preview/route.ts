@@ -1,3 +1,4 @@
+import {MAX_PRINTIFY_PAGES} from "../../../lib/printify-page-limit";
 import { NextResponse } from "next/server";
 import { additionalApprovedVariant } from "../../../lib/additional-approved-merch";
 import { getPrintifyConfig } from "../../../lib/printify";
@@ -55,7 +56,7 @@ export async function GET(request:Request) {
     // 50-item pages can exceed Next.js's 2 MB data-cache limit. Smaller
     // 25-item pages retain the same 500-product maximum lookup coverage,
     // but are cacheable across repeated color/photo requests.
-    for(let page=1;page<=20;page++){
+    for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
       const endpoint="https://api.printify.com/v1/shops/"+shopId+
         "/products.json?page="+page+"&limit=25";
       const res=await fetch(endpoint,{

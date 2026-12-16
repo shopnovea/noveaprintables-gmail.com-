@@ -1,4 +1,5 @@
 import "server-only";
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {getPrintifyConfig} from "../../../../lib/printify";
@@ -75,7 +76,7 @@ async function inventory(shopId:string):Promise<ShopProduct[]>{
   const root="/v1/shops/"+shopId+"/products.json?page=";
   const first=await read<ShopPage>(root+"1&limit=50");
   if(!Array.isArray(first.data)||!nonnegative(first.last_page)||
-     first.last_page<1||first.last_page>20)
+     first.last_page<1||first.last_page>MAX_PRINTIFY_PAGES)
     throw Error("Shop inventory cannot be safely scanned; no record created.");
   const last=first.last_page,records=[...first.data];
   for(let start=2;start<=last;start+=4){
@@ -99,7 +100,7 @@ async function inventory(shopId:string):Promise<ShopProduct[]>{
 let cachedInternalArtworkId:string|null=null;
 async function artwork():Promise<string>{
   if(cachedInternalArtworkId)return cachedInternalArtworkId;
-  for(let page=1;page<=10;page++){
+  for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
     const result=await read<MediaPage>("/v1/uploads.json?page="+page+"&limit=50");
     if(!Array.isArray(result.data)||!nonnegative(result.last_page)||
       result.last_page<1)throw Error("Cannot validate the private artwork library.");

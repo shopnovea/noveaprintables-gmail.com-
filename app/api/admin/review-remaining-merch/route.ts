@@ -1,3 +1,4 @@
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { KEEPSAKE_CHECKOUT_CANDIDATES } from "../../../../lib/keepsake-checkout-candidates";
@@ -58,7 +59,7 @@ async function currentTemplateCosts(
   const costs = new Map<number, Set<number>>();
   let matched = 0;
   const prefix = "NOVÉA INTERNAL TEMPLATE — " + title;
-  for (let page = 1; page <= 10; page++) {
+  for (let page = 1; page <= MAX_PRINTIFY_PAGES; page++) {
     const result = await printifyRequest<ShopPage>(
       "/shops/" + shopId + "/products.json?page=" + page + "&limit=50"
     );
@@ -82,7 +83,7 @@ async function currentTemplateCosts(
       }
     }
     if (page >= result.last_page!) break;
-    if (page === 10) throw new Error("More than 500 supplier products require manual review.");
+    if (page === MAX_PRINTIFY_PAGES) throw new Error("More than 500 supplier products require manual review.");
   }
   return { costs, matched };
 }

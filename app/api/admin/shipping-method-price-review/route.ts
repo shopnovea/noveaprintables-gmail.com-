@@ -1,3 +1,4 @@
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getPrintifyConfig, printifyRequest } from "../../../../lib/printify";
@@ -83,7 +84,7 @@ export async function GET(request:Request){
   let shop:ShopProduct[]=[];
   try{
     const {shopId}=getPrintifyConfig();
-    for(let page=1;page<=5;page++){
+    for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
       const products=await printifyRequest<ShopPage>(
         "/shops/"+shopId+"/products.json?page="+page+"&limit=50"
       );
@@ -91,7 +92,7 @@ export async function GET(request:Request){
         throw new Error("Invalid product page");
       shop.push(...products.data);
       if(page>=products.last_page!)break;
-      if(page===5)throw new Error("Shop product list incomplete");
+      if(page===MAX_PRINTIFY_PAGES)throw new Error("Shop product list incomplete");
     }
   }catch{
     return NextResponse.json({error:"Could not read existing Printify templates. No estimates calculated."},{status:502,headers});

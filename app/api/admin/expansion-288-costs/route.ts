@@ -1,4 +1,5 @@
 import "server-only";
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {getPrintifyConfig} from "../../../../lib/printify";
@@ -49,11 +50,11 @@ let shopCache:{id:string;until:number;rows:ShopProduct[]}|null=null;
 async function shopProducts(shopId:string):Promise<ShopProduct[]>{
   if(shopCache?.id===shopId&&shopCache.until>Date.now())return shopCache.rows;
   const rows:ShopProduct[]=[];
-  for(let page=1;page<=15;page++){
+  for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
     const response=await get<ShopPage>(
       "/v1/shops/"+shopId+"/products.json?page="+page+"&limit=50");
     if(!Array.isArray(response.data)||!Number.isSafeInteger(response.last_page)||
-      (response.last_page??0)<1||response.last_page!>15)
+      (response.last_page??0)<1||response.last_page!>MAX_PRINTIFY_PAGES)
       throw Error("Shop inventory pagination cannot be verified.");
     rows.push(...response.data);
     if(page===response.last_page){

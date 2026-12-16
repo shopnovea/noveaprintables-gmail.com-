@@ -1,4 +1,5 @@
 import "server-only";
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {getPrintifyConfig} from "../../../../lib/printify";
@@ -50,7 +51,7 @@ async function read<T>(url:string,token:string):Promise<T>{
 }
 async function allProducts(token:string,shopId:string){
  const rows:ShopProduct[]=[];
- for(let page=1;page<=20;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
   const result=await read<ProductList>("https://api.printify.com/v1/shops/"+
    shopId+"/products.json?page="+page+"&limit=50",token);
   if(!Array.isArray(result.data)||!Number.isSafeInteger(result.last_page)||
@@ -61,7 +62,7 @@ async function allProducts(token:string,shopId:string){
  throw Error("Too many supplier products for a safe private cost approval.");
 }
 async function existingPrivateArtworkId(token:string){
- for(let page=1;page<=10;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
   const response=await fetch("https://api.printify.com/v1/uploads.json?page="+
    page+"&limit=50",{headers:{Authorization:"Bearer "+token,
      Accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(12000)});

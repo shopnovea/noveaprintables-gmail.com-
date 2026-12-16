@@ -1,4 +1,5 @@
 import "server-only";
+import {MAX_PRINTIFY_PAGES} from "./printify-page-limit";
 
 import { KEEPSAKE_CHECKOUT_CANDIDATES } from "./keepsake-checkout-candidates";
 import { getPrintifyConfig, printifyRequest } from "./printify";
@@ -93,7 +94,7 @@ async function currentSupplierCost(variant: AdditionalVariant,shopId:string):Pro
   const prefix="NOVÉA INTERNAL TEMPLATE — "+variant.title;
   const costs=new Set<number>();
   let matched=0;
-  for(let page=1;page<=10;page++){
+  for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
     const result=await printifyRequest<ShopPage>(
       "/shops/"+shopId+"/products.json?page="+page+"&limit=50"
     );
@@ -119,7 +120,7 @@ async function currentSupplierCost(variant: AdditionalVariant,shopId:string):Pro
       }
     }
     if(page>=result.last_page!)break;
-    if(page===10)throw new Error("Supplier template page limit reached.");
+    if(page===MAX_PRINTIFY_PAGES)throw new Error("Supplier template page limit reached.");
   }
   if(matched===0 || costs.size!==1)
     throw new Error("Supplier production cost is missing or inconsistent.");

@@ -1,4 +1,5 @@
 import "server-only";
+import {MAX_PRINTIFY_PAGES} from "./printify-page-limit";
 import {NextResponse} from "next/server";
 import {createHash} from "node:crypto";
 import sharp from "sharp";
@@ -61,7 +62,7 @@ export async function printify<T>(path:string,init?:{method:"POST"|"DELETE";body
 }
 async function sampleImageId(state:PhotoState):Promise<string>{
   if(state.sampleImageId&&state.sampleImageFile===SAMPLE_FILE)return state.sampleImageId;
-  for(let page=1;page<=10;page++){
+  for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
     const list=await printify<{data?:Upload[];last_page?:number}>(
       "/v1/uploads.json?page="+page+"&limit=50");
     const found=list.data?.find(u=>u.file_name===SAMPLE_FILE&&typeof u.id==="string");

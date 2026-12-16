@@ -1,4 +1,5 @@
 import "server-only";
+import {MAX_PRINTIFY_PAGES} from "./printify-page-limit";
 import { getPrintifyConfig,printifyRequest } from "./printify";
 import { expansionSaleSku } from "./expansion-sale";
 import type { ApprovedMerchSku } from "./keepsake-approved-merch";
@@ -56,7 +57,7 @@ export async function verifyExpansionSupplierSku(sku:ApprovedMerchSku){
  if(!shipping.length||Math.max(...shipping)>sku.estimatedShippingCents)
    throw new Error("Current US shipping exceeds approved allowance.");
  let found=0;const costs=new Set<number>();
- for(let page=1;page<=20;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
   const list=await printifyRequest<ShopPage>("/shops/"+shopId+
    "/products.json?page="+page+"&limit=50");
   if(!Array.isArray(list.data)||!Number.isSafeInteger(list.last_page))
@@ -74,7 +75,7 @@ export async function verifyExpansionSupplierSku(sku:ApprovedMerchSku){
    }
   }
   if(page>=list.last_page)break;
-  if(page===20)throw new Error("Supplier templates exceed audit limit.");
+  if(page===MAX_PRINTIFY_PAGES)throw new Error("Supplier templates exceed audit limit.");
  }
  if(found!==1||costs.size!==1||[...costs][0]>sku.productionCostCents)
    throw new Error("Exact supplier cost changed or record unavailable.");

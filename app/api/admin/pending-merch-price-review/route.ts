@@ -1,4 +1,5 @@
 import "server-only";
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {getPrintifyConfig} from "../../../../lib/printify";
@@ -136,7 +137,7 @@ function minimumRetail(cost:number,shipping:number,surcharge:number){
 }
 async function shopInventory(shopId:string,token:string){
  const all:ShopProduct[]=[];
- for(let page=1;page<=20;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
    const data=await printify<ShopList>("https://api.printify.com/v1/shops/"+
      shopId+"/products.json?page="+page+"&limit=50",token);
    if(!Array.isArray(data.data)||!Number.isSafeInteger(data.last_page)||
@@ -464,7 +465,7 @@ type CostCandidate={
 };
 
 async function safeCostArtwork(token:string):Promise<string>{
- for(let page=1;page<=10;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
    const response=await fetch(
      "https://api.printify.com/v1/uploads.json?page="+page+"&limit=50",{
        method:"GET",headers:{Authorization:"Bearer "+token,Accept:"application/json"},

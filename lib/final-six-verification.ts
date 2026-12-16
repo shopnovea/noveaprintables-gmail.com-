@@ -1,4 +1,5 @@
 import "server-only";
+import {MAX_PRINTIFY_PAGES} from "./printify-page-limit";
 import type {ApprovedMerchSku} from "./keepsake-approved-merch";
 import {getPrintifyConfig} from "./printify";
 import {finalSixSku} from "./final-six-sale";
@@ -71,7 +72,7 @@ export async function verifyFinalSixSku(sku:ApprovedMerchSku){
   throw new Error("Current exact U.S. supplier delivery cost exceeds approval.");
  const title=PREFIX+sku.title+" — "+sku.blueprintId+"-"+sku.providerId;
  let pages=0;const records:Template[]=[];
- for(let page=1;page<=25;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
   const data=await supplier<ShopPage>(
    "/v1/shops/"+shopId+"/products.json?page="+page+"&limit=50",token);
   if(!Array.isArray(data.data)||!Number.isSafeInteger(data.last_page)||
@@ -80,7 +81,7 @@ export async function verifyFinalSixSku(sku:ApprovedMerchSku){
   records.push(...data.data.filter(p=>p.title===title));
   pages++;
   if(page>=data.last_page!)break;
-  if(page===25)throw new Error("Supplier shop exceeds inventory audit cap.");
+  if(page===MAX_PRINTIFY_PAGES)throw new Error("Supplier shop exceeds inventory audit cap.");
  }
  if(records.length!==1)throw new Error("Exact supplier cost record missing or duplicated.");
  const record=records[0];

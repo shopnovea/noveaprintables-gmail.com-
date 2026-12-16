@@ -1,3 +1,4 @@
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getFulfillmentMode } from "../../../../lib/keepsake-config";
@@ -30,7 +31,7 @@ async function auth(request:Request){
 }
 async function existingProducts(shopId:string){
  const output:ShopProduct[]=[];
- for(let page=1;page<=10;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
   const result=await printifyRequest<Page>("/shops/"+shopId+"/products.json?page="+page+"&limit=50");
   if(!Array.isArray(result.data)||!Number.isSafeInteger(result.last_page))
    throw new Error("Could not verify existing Printify products.");
@@ -40,7 +41,7 @@ async function existingProducts(shopId:string){
  throw new Error("Printify inventory scan limit exceeded.");
 }
 async function placeholderId(){
- for(let page=1;page<=10;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
   const result=await printifyRequest<UploadPage>("/uploads.json?page="+page+"&limit=50");
   if(!Array.isArray(result.data)||!Number.isSafeInteger(result.last_page))
    throw new Error("Printify uploads could not be verified.");

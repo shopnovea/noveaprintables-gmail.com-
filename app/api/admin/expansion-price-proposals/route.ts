@@ -1,3 +1,4 @@
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getPrintifyConfig } from "../../../../lib/printify";
@@ -48,7 +49,7 @@ async function get<T>(path:string):Promise<T>{
 async function hiddenProducts(){
  const {shopId}=getPrintifyConfig();
  const matches:ShopProduct[]=[];
- for(let page=1;page<=15;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
    const response=await get<ShopPage>("/v1/shops/"+shopId+
      "/products.json?page="+page+"&limit=50");
    if(!Array.isArray(response.data)||!Number.isSafeInteger(response.last_page)||

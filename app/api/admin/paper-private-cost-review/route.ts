@@ -1,4 +1,5 @@
 import "server-only";
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {SIMPLE_PROFIT_MAKERS} from "../../../../lib/simple-profit-makers";
@@ -43,11 +44,11 @@ async function read<T>(url:string,token:string):Promise<T>{
 }
 async function inventory(shopId:string,token:string){
  const all:ShopProduct[]=[];
- for(let page=1;page<=20;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
   const rows=await read<ShopList>("https://api.printify.com/v1/shops/"+shopId+
     "/products.json?page="+page+"&limit=50",token);
   if(!Array.isArray(rows.data)||!Number.isSafeInteger(rows.last_page)||
-     rows.last_page!<1||rows.last_page!>20)throw Error("Incomplete supplier shop inventory.");
+     rows.last_page!<1||rows.last_page!>MAX_PRINTIFY_PAGES)throw Error("Incomplete supplier shop inventory.");
   all.push(...rows.data);
   if(page>=rows.last_page!)return all;
  }
@@ -182,7 +183,7 @@ async function review(index:number,allowPrepare=false){
  };
 }
 async function placeholder(token:string){
- for(let page=1;page<=10;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
   const files=await read<UploadList>("https://api.printify.com/v1/uploads.json?page="+page+"&limit=50",token);
   if(!Array.isArray(files.data)||!Number.isSafeInteger(files.last_page))
    throw Error("Private supplier image inventory unavailable.");

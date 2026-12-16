@@ -1,3 +1,4 @@
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getFulfillmentMode } from "../../../../lib/keepsake-config";
@@ -53,7 +54,7 @@ async function supplierGet<T>(path:string):Promise<T>{
 }
 async function listing(shopId:string):Promise<ShopProduct[]>{
   const found:ShopProduct[]=[];
-  for(let page=1;page<=10;page++){
+  for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
     const data=await printifyRequest<ShopList>(
       "/shops/"+shopId+"/products.json?page="+page+"&limit=50");
     if(!Array.isArray(data?.data)||!Number.isSafeInteger(data.last_page))
@@ -64,7 +65,7 @@ async function listing(shopId:string):Promise<ShopProduct[]>{
   throw new Error("Printify product list exceeds the safe scan limit.");
 }
 async function imageId():Promise<string>{
-  for(let page=1;page<=10;page++){
+  for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
     const data=await printifyRequest<UploadList>(
       "/uploads.json?page="+page+"&limit=50");
     if(!Array.isArray(data?.data)||!Number.isSafeInteger(data.last_page))

@@ -1,3 +1,4 @@
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getPrintifyConfig, printifyRequest } from "../../../../lib/printify";
@@ -59,7 +60,7 @@ async function authenticate(request:Request) {
 
 async function listAll(shopId:string):Promise<Product[]> {
   const list:Product[]=[];
-  for(let page=1;page<=10;page++) {
+  for(let page=1;page<=MAX_PRINTIFY_PAGES;page++) {
     const result=await printifyRequest<Page>(
       "/shops/"+shopId+"/products.json?page="+page+"&limit=50"
     );
@@ -103,7 +104,7 @@ type UploadPage = {data?:Upload[];last_page?:number};
 async function getOrCreatePlaceholderImage():Promise<string> {
   // Check the merchant's media library before creating a new upload.
   // Reusing a stable file name makes setup idempotent across invocations.
-  for(let page=1;page<=10;page++){
+  for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
     const uploads=await printifyRequest<UploadPage>(
       "/uploads.json?page="+page+"&limit=50"
     );
@@ -116,7 +117,7 @@ async function getOrCreatePlaceholderImage():Promise<string> {
         return image.id;
     }
     if(page>=uploads.last_page!)break;
-    if(page===10) throw new Error("Media library exceeds the safe scan limit.");
+    if(page===MAX_PRINTIFY_PAGES) throw new Error("Media library exceeds the safe scan limit.");
   }
   const {token}=getPrintifyConfig();
   const response=await fetch("https://api.printify.com/v1/uploads/images.json",{

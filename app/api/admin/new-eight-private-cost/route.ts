@@ -1,4 +1,5 @@
 import "server-only";
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {getPrintifyConfig} from "../../../../lib/printify";
@@ -94,7 +95,7 @@ async function supplier<T>(path:string,token:string):Promise<T>{
  return response.json() as Promise<T>;
 }
 async function ownerPlaceholder(token:string){
- for(let page=1;page<=10;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
   const found=await supplier<Uploads>("/v1/uploads.json?page="+page+"&limit=50",token);
   if(!Array.isArray(found.data)||!Number.isSafeInteger(found.last_page))
    throw Error("Private sample image inventory incomplete.");
@@ -174,14 +175,14 @@ async function prepareSingle(index:number){
   const title=prefix+item.title+" — "+item.bp+"-"+item.provider+
    (index>=10?" — SKU "+item.sku:"");
   const existing:ShopProduct[]=[];
-  for(let page=1;page<=20;page++){
+  for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
    const batch=await supplier<ShopList>(
      "/v1/shops/"+shopId+"/products.json?page="+page+"&limit=50",token);
    if(!Array.isArray(batch.data)||!Number.isSafeInteger(batch.last_page)||
      batch.last_page!<1)throw Error("Printify shop inventory incomplete.");
    existing.push(...batch.data.filter(x=>x.title===title));
    if(page>=batch.last_page!)break;
-   if(page===20)throw Error("Too many supplier products to audit.");
+   if(page===MAX_PRINTIFY_PAGES)throw Error("Too many supplier products to audit.");
   }
   if(existing.length>1)throw Error("Conflicting private cost records.");
   let record=existing[0],created=false;

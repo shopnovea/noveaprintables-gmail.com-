@@ -1,3 +1,4 @@
+import {MAX_PRINTIFY_PAGES} from "../../../lib/printify-page-limit";
 import {NextResponse} from "next/server";
 import {getPrintifyConfig} from "../../../lib/printify";
 import {SELECTED_NEW_ARRIVALS} from "../../../lib/selected-new-arrivals";
@@ -33,7 +34,7 @@ export async function GET(){
   const {token,shopId}=getPrintifyConfig();
   const first=await readPage(1,token,shopId);
   // Fail closed rather than silently claim a complete inventory.
-  if(first.last_page!>12)throw Error("Supplier inventory exceeds audit limit");
+  if(first.last_page!>MAX_PRINTIFY_PAGES)throw Error("Supplier inventory exceeds audit limit");
   const rest=await Promise.all(Array.from({length:first.last_page!-1},(_,i)=>
     readPage(i+2,token,shopId)));
   const rows=[first,...rest].flatMap(p=>p.data??[]);

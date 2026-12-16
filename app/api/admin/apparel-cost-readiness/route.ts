@@ -1,3 +1,4 @@
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {SELECTED_NEW_ARRIVALS} from "../../../../lib/selected-new-arrivals";
@@ -94,7 +95,7 @@ function modeledPrice(cost:number,ship:number){
 }
 async function existingInventory(shopId:string,token:string){
   const inventory:Product[]=[];
-  for(let page=1;page<=20;page++){
+  for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
     const result=await read<Page>(
       "/v1/shops/"+shopId+"/products.json?page="+page+"&limit=50",token);
     if(!Array.isArray(result.data)||!Number.isSafeInteger(result.last_page)||
@@ -605,7 +606,7 @@ type UploadFile={id?:string;file_name?:string;mime_type?:string;
 type UploadFiles={data?:UploadFile[];last_page?:number};
 
 async function privatePlaceholder(token:string){
-  for(let page=1;page<=10;page++){
+  for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
     const response=await fetch("https://api.printify.com/v1/uploads.json?page="+page+"&limit=50",{
       method:"GET",headers:{Authorization:"Bearer "+token,Accept:"application/json"},
       cache:"no-store",signal:AbortSignal.timeout(14000),

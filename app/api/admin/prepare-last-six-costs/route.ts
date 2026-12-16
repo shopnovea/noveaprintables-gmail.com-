@@ -1,3 +1,4 @@
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {OWNER_LAST_SIX_SUPPLIERS} from "../../../../lib/owner-last-six-suppliers";
@@ -44,7 +45,7 @@ async function read<T>(path:string,token:string):Promise<T>{
 }
 async function existing(shopId:string,token:string):Promise<Template[]>{
  const result:Template[]=[];
- for(let page=1;page<=25;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
   const list=await read<ShopPage>("/v1/shops/"+shopId+"/products.json?page="+page+"&limit=50",token);
   if(!Array.isArray(list.data)||!Number.isSafeInteger(list.last_page)||(list.last_page??0)<1)
    throw new Error("Internal supplier inventory cannot be verified.");
@@ -54,7 +55,7 @@ async function existing(shopId:string,token:string):Promise<Template[]>{
  throw new Error("Shop exceeds the safe internal inventory scan cap.");
 }
 async function imageId(token:string):Promise<string>{
- for(let page=1;page<=10;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
   const list=await read<UploadPage>("/v1/uploads.json?page="+page+"&limit=50",token);
   if(!Array.isArray(list.data)||!Number.isSafeInteger(list.last_page))
    throw new Error("Internal placeholder inventory is unavailable.");

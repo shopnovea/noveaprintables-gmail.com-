@@ -1,3 +1,4 @@
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getPrintifyConfig, printifyRequest } from "../../../../lib/printify";
@@ -133,7 +134,7 @@ export async function GET(request: Request) {
   let shopCostsWarning: string | null = null;
   try {
     const { shopId } = getPrintifyConfig();
-    for (let page = 1; page <= 5; page++) {
+    for (let page = 1; page <= MAX_PRINTIFY_PAGES; page++) {
       const result = await printifyRequest<ShopProductPage>(
         `/shops/${shopId}/products.json?page=${page}&limit=50`
       );
@@ -154,7 +155,7 @@ export async function GET(request: Request) {
       }
       if (!Number.isSafeInteger(result.last_page) ||
           page >= (result.last_page ?? 0)) break;
-      if (page === 5) shopCostsWarning = "Shop cost lookup reached its 5-page limit";
+      if (page === MAX_PRINTIFY_PAGES) shopCostsWarning = "Shop cost lookup reached its 5-page limit";
     }
   } catch {
     shopCostsWarning = "Existing Printify shop product costs could not be read";

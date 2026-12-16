@@ -1,3 +1,4 @@
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import "server-only";
 import {NextResponse} from "next/server";
 import {createClient,type SupabaseClient} from "@supabase/supabase-js";
@@ -131,7 +132,7 @@ async function inventory(){
   const first=await get<Listing>(path+"1&limit=50");
   const last=first.last_page??0;
   if(!Array.isArray(first.data)||!Number.isSafeInteger(last)||
-     last<1||last>60)throw Error("Supplier shop inventory is incomplete.");
+     last<1||last>MAX_PRINTIFY_PAGES)throw Error("Supplier shop inventory is incomplete.");
   const records=[...first.data];
   for(let i=2;i<=last;i+=6){
     const pages=await Promise.all(Array.from({length:Math.min(6,last-i+1)},

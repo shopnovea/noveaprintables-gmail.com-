@@ -1,4 +1,5 @@
 import "server-only";
+import {MAX_PRINTIFY_PAGES} from "./printify-page-limit";
 import { getPrintifyConfig, printifyRequest } from "./printify";
 import type { ApprovedMerchSku } from "./keepsake-approved-merch";
 import {isSpecialtyVariant} from "./specialty-sale";
@@ -54,7 +55,7 @@ async function verifiedProductionCost(sku: ApprovedMerchSku): Promise<number> {
         ? "NOVÉA INTERNAL SPECIALTY DO NOT PRINT — "
         : "NOVÉA INTERNAL UNPRICED DO NOT PRINT — ") + sku.title;
   const matched: ShopProduct[] = [];
-  for (let page = 1; page <= 10; page++) {
+  for (let page = 1; page <= MAX_PRINTIFY_PAGES; page++) {
     const result = await printifyRequest<ShopPage>(
       "/shops/" + shopId + "/products.json?page=" + page + "&limit=50"
     );
@@ -63,7 +64,7 @@ async function verifiedProductionCost(sku: ApprovedMerchSku): Promise<number> {
       throw new Error("Cannot verify current supplier production costs.");
     matched.push(...result.data.filter(product => product.title === expectedTitle));
     if (page >= result.last_page!) break;
-    if (page === 10) throw new Error("Supplier inventory exceeds review limit.");
+    if (page === MAX_PRINTIFY_PAGES) throw new Error("Supplier inventory exceeds review limit.");
   }
   if (matched.length !== 1) throw new Error("Supplier price template is missing or duplicated.");
   const product = matched[0];

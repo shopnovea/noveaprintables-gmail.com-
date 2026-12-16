@@ -1,4 +1,5 @@
 import "server-only";
+import {MAX_PRINTIFY_PAGES} from "./printify-page-limit";
 import {getPrintifyConfig,printifyRequest} from "./printify";
 import {requireUSPrintifyProvider} from "./us-supplier-only";
 import {paperGoodsSaleSku,paperGoodsContributionCents} from "./paper-goods-sale";
@@ -70,11 +71,11 @@ export async function verifyPaperGoodsSupplierSku(sku:ApprovedMerchSku){
  const expectedTitle="NOVÉA PRIVATE PAPER-GOODS COST DO NOT PRINT — "+
   sku.blueprintId+"-"+sku.providerId+"-"+sku.variantId;
  let count=0,full:Product|null=null,done=false;
- for(let page=1;page<=20;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
   const list=await printifyRequest<ShopPage>("/shops/"+shopId+
    "/products.json?page="+page+"&limit=50");
   if(!Array.isArray(list.data)||!Number.isSafeInteger(list.last_page)||
-     list.last_page<1||list.last_page>20)throw Error("Supplier cost inventory cannot be verified.");
+     list.last_page<1||list.last_page>MAX_PRINTIFY_PAGES)throw Error("Supplier cost inventory cannot be verified.");
   for(const p of list.data){
    if(p.title!==expectedTitle)continue;
    count++;

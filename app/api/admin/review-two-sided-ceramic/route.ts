@@ -1,3 +1,4 @@
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {getPrintifyConfig,printifyRequest} from "../../../../lib/printify";
@@ -53,7 +54,7 @@ async function shopProducts(shopId:string){
  return [first,...pages].flatMap(p=>p.data??[]);
 }
 async function placeholderImage(){
- for(let page=1;page<=10;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
    const data=await printifyRequest<UploadPage>("/uploads.json?page="+page+"&limit=50");
    if(!Array.isArray(data.data)||!Number.isSafeInteger(data.last_page))
      throw Error("Print artwork inventory could not be checked.");

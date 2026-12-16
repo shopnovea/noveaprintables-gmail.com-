@@ -1,4 +1,5 @@
 import "server-only";
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import {NextResponse} from "next/server";
 import {getPrintifyConfig} from "../../../../lib/printify";
 import {resolveBabyKidsVariant} from "../../../../lib/baby-kids-variant-resolver";
@@ -61,7 +62,7 @@ export async function GET(request:Request){
   // 50-item Printify inventory pages are often too large for the
   // 2 MB Next.js data cache. Keep the same 1000-product limit with
   // 25-item pages so repeated SKU-specific photo views can use cache.
-  for(let page=1;page<=40;page++){
+  for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
    const response=await fetch("https://api.printify.com/v1/shops/"+
      shopId+"/products.json?page="+page+"&limit=25",{
        headers:{Authorization:"Bearer "+token,Accept:"application/json"},

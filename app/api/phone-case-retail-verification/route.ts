@@ -1,3 +1,4 @@
+import {MAX_PRINTIFY_PAGES} from "../../../lib/printify-page-limit";
 import {NextResponse} from "next/server";
 import {getPrintifyConfig} from "../../../lib/printify";
 import {SELECTED_NEW_ARRIVALS} from "../../../lib/selected-new-arrivals";
@@ -50,7 +51,7 @@ export async function GET(request:Request){
  try{
   const {shopId,token}=getPrintifyConfig();
   const first=await supplier<Page>("/v1/shops/"+shopId+"/products.json?page=1&limit=50",token);
-  if(!Array.isArray(first.data)||!Number.isSafeInteger(first.last_page)||first.last_page!<1||first.last_page!>12)
+  if(!Array.isArray(first.data)||!Number.isSafeInteger(first.last_page)||first.last_page!<1||first.last_page!>MAX_PRINTIFY_PAGES)
    throw Error("Incomplete internal inventory");
   const other=await Promise.all(Array.from({length:first.last_page!-1},(_,i)=>
    supplier<Page>("/v1/shops/"+shopId+"/products.json?page="+(i+2)+"&limit=50",token)));

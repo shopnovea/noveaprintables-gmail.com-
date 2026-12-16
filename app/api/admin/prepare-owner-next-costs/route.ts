@@ -1,3 +1,4 @@
+import {MAX_PRINTIFY_PAGES} from "../../../../lib/printify-page-limit";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getPrintifyConfig } from "../../../../lib/printify";
@@ -50,7 +51,7 @@ async function get<T>(path:string):Promise<T>{
 }
 async function shopProducts(shopId:string):Promise<Product[]>{
  const products:Product[]=[];
- for(let page=1;page<=22;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
   const result=await get<Page>("/v1/shops/"+shopId+"/products.json?page="+page+"&limit=50");
   if(!Array.isArray(result.data)||!Number.isSafeInteger(result.last_page)||(result.last_page??0)<1)
    throw new Error("Current Printify shop inventory is incomplete.");
@@ -60,7 +61,7 @@ async function shopProducts(shopId:string):Promise<Product[]>{
  throw new Error("Printify shop is too large to check hidden records safely.");
 }
 async function placeholder():Promise<string>{
- for(let page=1;page<=10;page++){
+ for(let page=1;page<=MAX_PRINTIFY_PAGES;page++){
   const data=await get<Images>("/v1/uploads.json?page="+page+"&limit=50");
   if(!Array.isArray(data.data)||!Number.isSafeInteger(data.last_page))
    throw new Error("Placeholder image inventory cannot be read.");
