@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getApprovedMerchCatalog } from "../../../lib/keepsake-approved-merch";
-import { getFulfillmentMode, getKeepsakeMode, KEEPSAKE_PRODUCTS } from "../../../lib/keepsake-config";
+import { getKeepsakeMode, KEEPSAKE_PRODUCTS, fulfillmentEnabled} from "../../../lib/keepsake-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export async function GET() {
   // and Stripe checkout. False positives must never advertise a sellable item.
   const stripeKey = process.env.STRIPE_SECRET_KEY?.trim();
   if (process.env.MERCH_CHECKOUT_ENABLED !== "true" ||
-      getKeepsakeMode() !== "live" || getFulfillmentMode() !== "manual" ||
+      getKeepsakeMode() !== "live" || !fulfillmentEnabled() ||
       !process.env.KEEPSAKE_WEBHOOK_SECRET?.trim().startsWith("whsec_") ||
       !(stripeKey?.startsWith("sk_live_") || stripeKey?.startsWith("rk_live_")) ||
       !process.env.KEEPSAKE_OWNER_EMAIL?.trim() ||

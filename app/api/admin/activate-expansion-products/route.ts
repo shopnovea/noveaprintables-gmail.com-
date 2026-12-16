@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { KEEPSAKE_PRODUCTS } from "../../../../lib/keepsake-config";
+import { KEEPSAKE_PRODUCTS, fulfillmentEnabled} from "../../../../lib/keepsake-config";
 import { EXPANSION_SALE_TITLES,expansionSaleSkus } from "../../../../lib/expansion-sale";
 import { verifyExpansionSupplierSku } from "../../../../lib/expansion-supplier-verification";
 export const runtime="nodejs";
@@ -34,7 +34,7 @@ export async function POST(request:Request){
     return reply({error:"Explicit approval of the verified 11-style catalog required."},400);
   if(process.env.MERCH_CHECKOUT_ENABLED!=="true"||
     process.env.KEEPSAKE_ORDER_MODE!=="live"||
-    process.env.keepsake_fulfillment_mode!=="manual")
+    !fulfillmentEnabled())
     return reply({error:"Production ordering must use live checkout and manual fulfillment."},409);
   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:owner,error:ownerError}=await db.from("products")

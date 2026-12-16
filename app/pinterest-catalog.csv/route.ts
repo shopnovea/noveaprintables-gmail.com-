@@ -1,6 +1,6 @@
 import {createClient} from "@supabase/supabase-js";
 import {pinterestExpansionRows} from "../../lib/novea-expansion-sale";
-import {KEEPSAKE_PRODUCTS,getKeepsakeMode,getFulfillmentMode} from "../../lib/keepsake-config";
+import {KEEPSAKE_PRODUCTS,getKeepsakeMode, fulfillmentEnabled} from "../../lib/keepsake-config";
 import {roundMerchTotalTo99} from "../../lib/merch-pricing";
 import {getApprovedMerchCatalog} from "../../lib/keepsake-approved-merch";
 import {specialtySaleSkus} from "../../lib/specialty-sale";
@@ -31,7 +31,7 @@ export async function GET(){
  const active=new Set(listings.filter(x=>x.status==="active"&&Number(x.price)>0&&listings.filter(y=>y.title===x.title).length===1).map(x=>x.title));
  const skus=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus()];
  const candidates=[...skus.map(s=>{const m=metadata.find(p=>p.title===s.title);return {title:s.title,variantId:s.variantId,option:s.option,blueprintId:s.blueprintId,image:m?.images?.[0]??"",category:m?.category??"Accessories",price:roundMerchTotalTo99(s.itemPriceCents,s.estimatedShippingCents)};}),...await pinterestExpansionRows()];
- const enabled=process.env.MERCH_CHECKOUT_ENABLED==="true"&&getKeepsakeMode()==="live"&&getFulfillmentMode()==="manual";
+ const enabled=process.env.MERCH_CHECKOUT_ENABLED==="true"&&getKeepsakeMode()==="live"&&fulfillmentEnabled();
  const seen=new Set<number>();
  const lines=[["id","title","description","link","image_link","price","availability","condition","brand","product_type","item_group_id"].map(csv).join(",")];
  for(const p of candidates){

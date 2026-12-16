@@ -20,7 +20,7 @@ import {paperGoodsSaleSku,paperGoodsSaleSkus} from "../../../lib/paper-goods-sal
 import {verifyPaperGoodsSupplierSku} from "../../../lib/paper-goods-verification";
 import {candleSaleSku,candleSaleSkus} from "../../../lib/candle-sale";
 import {verifyCandleSupplierSku} from "../../../lib/candle-supplier-verification";
-import { getFulfillmentMode, getKeepsakeMode, getKeepsakeStripeKey } from "../../../lib/keepsake-config";
+import { getKeepsakeMode, getKeepsakeStripeKey, fulfillmentEnabled} from "../../../lib/keepsake-config";
 import { includedUSShippingTiers } from "../../../lib/merch-shipping-included";
 import { roundMerchTotalTo99 } from "../../../lib/merch-pricing";
 import { customerProductName } from "../../../lib/customer-product-name";
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     const requestBody = await request.clone().json().catch(() => null);
     const testMode = requestBody?.testCheckout === true;
     if (!testMode && (process.env.MERCH_CHECKOUT_ENABLED !== "true" ||
-        getKeepsakeMode() !== "live" || getFulfillmentMode() !== "manual"))
+        getKeepsakeMode() !== "live" || !fulfillmentEnabled()))
       return json({ error: "Merchandise checkout is not available yet." }, 503);
     const stripeKey = testMode
       ? process.env.STRIPE_TEST_SECRET_KEY?.trim()

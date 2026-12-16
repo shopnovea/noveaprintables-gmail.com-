@@ -1,7 +1,7 @@
 import "server-only";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
-import {getFulfillmentMode,getKeepsakeMode,KEEPSAKE_PRODUCTS} from "../../../../lib/keepsake-config";
+import {getKeepsakeMode,KEEPSAKE_PRODUCTS, fulfillmentEnabled} from "../../../../lib/keepsake-config";
 import {verifyLongSleeveReplacementSupplier,LONG_SLEEVE_REPLACEMENT_FIXED} from "../../../../lib/long-sleeve-replacement-sale";
 
 export const runtime="nodejs";
@@ -33,7 +33,7 @@ export async function POST(request:Request){
   return reply({status:"HOLD",reason:"Owner-only supplier release."},403);
  if(process.env.NOVEA_LONG_SLEEVE_REPLACEMENT_FOR_SALE!=="true"||
    process.env.MERCH_CHECKOUT_ENABLED!=="true"||
-   getKeepsakeMode()!=="live"||getFulfillmentMode()!=="manual"||
+   getKeepsakeMode()!=="live"||!fulfillmentEnabled()||
    !process.env.KEEPSAKE_WEBHOOK_SECRET?.startsWith("whsec_"))
   return reply({status:"HOLD",reason:"Production release, manual fulfillment or live checkout configuration is not fully enabled."},409);
  try{

@@ -52,6 +52,13 @@ export function getKeepsakeMode(): KeepsakeMode {
   return "disabled";
 }
 
+/** Orders can be sold and sent in either manual (owner clicks) or
+ * automatic (cron sends non-losing orders) mode. Only "disabled" stops sales. */
+export function fulfillmentEnabled(): boolean {
+  const mode = getFulfillmentMode();
+  return mode === "manual" || mode === "automatic";
+}
+
 export function getFulfillmentMode(): FulfillmentMode {
   const mode = process.env.keepsake_fulfillment_mode?.trim();
 

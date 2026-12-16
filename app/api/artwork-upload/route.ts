@@ -6,9 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import {
   getKeepsakeMode,
-  getFulfillmentMode,
-  getKeepsakeProduct,
-} from "../../../lib/keepsake-config";
+  getKeepsakeProduct, fulfillmentEnabled} from "../../../lib/keepsake-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -139,7 +137,7 @@ export async function POST(request: Request) {
     // independent owner-only test path and existing mouse-pad flow intact.
     if (!testMode && productType.startsWith("merch-") &&
         (orderMode !== "live" || process.env.MERCH_CHECKOUT_ENABLED !== "true" ||
-         getFulfillmentMode() !== "manual")) {
+         !fulfillmentEnabled())) {
       return NextResponse.json(
         {error:"Merchandise ordering is not currently available."},
         {status:503}

@@ -1,7 +1,7 @@
 import "server-only";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
-import {getFulfillmentMode,getKeepsakeMode,KEEPSAKE_PRODUCTS} from "../../../../lib/keepsake-config";
+import {getKeepsakeMode,KEEPSAKE_PRODUCTS, fulfillmentEnabled} from "../../../../lib/keepsake-config";
 import {BUDGET_GARMENT_ROWS,privateBudgetGarmentSku,
  verifyBudgetGarment} from "../../../../lib/budget-garment-sale";
 
@@ -34,7 +34,7 @@ export async function POST(request:Request){
   return reply({title:row.title,status:"HOLD",reason:"Only the verified NOVÉA owner may activate retail prices."},403);
  if(process.env.NOVEA_BUDGET_GARMENTS_FOR_SALE!=="true"||
    process.env.MERCH_CHECKOUT_ENABLED!=="true"||
-   getKeepsakeMode()!=="live"||getFulfillmentMode()!=="manual"||
+   getKeepsakeMode()!=="live"||!fulfillmentEnabled()||
    !process.env.KEEPSAKE_WEBHOOK_SECRET?.startsWith("whsec_")||
    !process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_")&&
    !process.env.STRIPE_SECRET_KEY?.startsWith("rk_live_"))

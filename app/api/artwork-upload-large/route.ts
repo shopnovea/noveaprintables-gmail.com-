@@ -2,7 +2,7 @@ import {resolveKeepsakeProduct} from "../../../lib/baby-kids-product";
 import { NextResponse } from "next/server";
 import { createHash, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { getFulfillmentMode, getKeepsakeMode, getKeepsakeProduct } from "../../../lib/keepsake-config";
+import { getKeepsakeMode, getKeepsakeProduct, fulfillmentEnabled} from "../../../lib/keepsake-config";
 import { INLINE_ARTWORK_LIMIT, LARGE_ARTWORK_LIMIT } from "../../../lib/artwork-limits";
 
 export const runtime = "nodejs";
@@ -49,7 +49,7 @@ export async function POST(request:Request) {
       return json({error:"Invalid artwork request."},400);
     if(requestedTest&&!productType.startsWith("merch-"))return json({error:"Merchandise test only."},400);
     if(!testMode&&productType.startsWith("merch-")&&
-      (orderMode!=="live"||process.env.MERCH_CHECKOUT_ENABLED!=="true"||getFulfillmentMode()!=="manual"))
+      (orderMode!=="live"||process.env.MERCH_CHECKOUT_ENABLED!=="true"||!fulfillmentEnabled()))
       return json({error:"Merchandise checkout is currently unavailable."},503);
 
     let config:Awaited<ReturnType<typeof resolveKeepsakeProduct>>;

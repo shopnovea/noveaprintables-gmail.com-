@@ -1,7 +1,7 @@
 import "server-only";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
-import {KEEPSAKE_PRODUCTS,getKeepsakeMode,getFulfillmentMode} from "../../../../lib/keepsake-config";
+import {KEEPSAKE_PRODUCTS,getKeepsakeMode, fulfillmentEnabled} from "../../../../lib/keepsake-config";
 import {privateQuoteNewEightSku,nextScreen11Sku} from "../../../../lib/next-screen-11-sale";
 import {verifyNextScreen11Sku} from "../../../../lib/next-screen-11-verification";
 
@@ -40,7 +40,7 @@ export async function GET(request:Request){
  const seasonalAllowance=Date.now()>=Date.UTC(2026,9,15)&&Date.now()<Date.UTC(2027,0,18)?40:0;
  const baselineContribution=price-sku.productionCostCents-sku.estimatedShippingCents-fee-seasonalAllowance;
  const checkoutConfigPresent=process.env.MERCH_CHECKOUT_ENABLED==="true"&&
-  getKeepsakeMode()==="live"&&getFulfillmentMode()==="manual"&&
+  getKeepsakeMode()==="live"&&fulfillmentEnabled()&&
   !!process.env.KEEPSAKE_WEBHOOK_SECRET?.startsWith("whsec_")&&
   !!process.env.PRINTIFY_API_TOKEN?.trim()&&
   /^[0-9]+$/.test(process.env.printify_shop_id?.trim()??"")&&

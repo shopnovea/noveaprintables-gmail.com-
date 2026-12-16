@@ -1,6 +1,6 @@
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
-import {KEEPSAKE_PRODUCTS} from "../../../../lib/keepsake-config";
+import {KEEPSAKE_PRODUCTS, fulfillmentEnabled} from "../../../../lib/keepsake-config";
 import {BABY_KIDS_SALE_OPTIONS} from "../../../../lib/baby-kids-sale-options";
 import {verifyBabyKidsSupplierSku} from "../../../../lib/baby-kids-supplier-verification";
 
@@ -39,7 +39,7 @@ export async function POST(request:Request){
    return json({error:"Explicit owner approval of the exact selected Baby & Kids styles required."},400);
  if(process.env.MERCH_CHECKOUT_ENABLED!=="true"||
    process.env.KEEPSAKE_ORDER_MODE!=="live"||
-   process.env.keepsake_fulfillment_mode!=="manual")
+   !fulfillmentEnabled())
    return json({error:"Live Stripe and owner-controlled manual fulfillment must remain configured."},409);
  const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
  const {data:root,error:rootError}=await db.from("products").select("seller_id")

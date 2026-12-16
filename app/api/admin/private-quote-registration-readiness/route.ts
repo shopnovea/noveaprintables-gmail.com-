@@ -1,7 +1,7 @@
 import "server-only";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
-import {KEEPSAKE_PRODUCTS,getKeepsakeMode,getFulfillmentMode} from "../../../../lib/keepsake-config";
+import {KEEPSAKE_PRODUCTS,getKeepsakeMode, fulfillmentEnabled} from "../../../../lib/keepsake-config";
 import {NEW_EIGHT_CANDIDATES} from "../../../../lib/new-eight-candidates";
 import {privateQuoteNewEightSku} from "../../../../lib/next-screen-11-sale";
 
@@ -72,7 +72,7 @@ export async function GET(request:Request){
  return reply({ownerOnly:true,readOnly:true,totalStyles:rows.length,totalVariants:quotes.length,
   rows,checkoutReleaseEnabled:process.env.NOVEA_PRIVATE_QUOTES_FOR_SALE==="true",
   checkoutConfigurationPresent:process.env.MERCH_CHECKOUT_ENABLED==="true"&&
-   getKeepsakeMode()==="live"&&getFulfillmentMode()==="manual"&&
+   getKeepsakeMode()==="live"&&fulfillmentEnabled()&&
    !!process.env.KEEPSAKE_WEBHOOK_SECRET?.startsWith("whsec_"),
   ordersCreated:0,paymentsCreated:0,shopRecordsCreated:0,productionStarted:false,
   note:"No new retail approval or checkout activation. Registration status and proposed stored prices are available for reconciliation."});

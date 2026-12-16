@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { roundMerchTotalTo99 } from "../../../lib/merch-pricing";
 import { createClient } from "@supabase/supabase-js";
 import { getApprovedMerchCatalog } from "../../../lib/keepsake-approved-merch";
-import { getFulfillmentMode, getKeepsakeMode, KEEPSAKE_PRODUCTS } from "../../../lib/keepsake-config";
+import { getKeepsakeMode, KEEPSAKE_PRODUCTS, fulfillmentEnabled} from "../../../lib/keepsake-config";
 import { additionalApprovedVariant, additionalMinimumPrice, verifyAdditionalSupplierSku } from "../../../lib/additional-approved-merch";
 import {specialtySaleSkus,isSpecialtyVariant} from "../../../lib/specialty-sale";
 import {verifyCurrentSupplierSku} from "../../../lib/merch-supplier-verification";
@@ -76,7 +76,7 @@ export async function GET(request: Request) {
   const readiness = {
     checkoutEnabled:process.env.MERCH_CHECKOUT_ENABLED === "true",
     orderLive:getKeepsakeMode()==="live",
-    fulfillmentManual:getFulfillmentMode()==="manual",
+    fulfillmentManual:fulfillmentEnabled(),
     webhookConfigured:!!process.env.KEEPSAKE_WEBHOOK_SECRET?.startsWith("whsec_"),
     liveStripeConfigured:!!(process.env.STRIPE_SECRET_KEY?.trim().startsWith("sk_live_") ||
       process.env.STRIPE_SECRET_KEY?.trim().startsWith("rk_live_")),

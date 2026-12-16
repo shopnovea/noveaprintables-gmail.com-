@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { KEEPSAKE_PRODUCTS } from "../../../../lib/keepsake-config";
+import { KEEPSAKE_PRODUCTS, fulfillmentEnabled} from "../../../../lib/keepsake-config";
 import { FINAL_SIX_TITLES,finalSixSkus } from "../../../../lib/final-six-sale";
 import {FINAL_SIX_OPTIONS} from "../../../../lib/final-six-options";
 import { verifyFinalSixSku } from "../../../../lib/final-six-verification";
@@ -35,7 +35,7 @@ export async function POST(request:Request){
     return reply({error:"Verified owner approval of the six exact-cost styles is required."},400);
   if(process.env.MERCH_CHECKOUT_ENABLED!=="true"||
     process.env.KEEPSAKE_ORDER_MODE!=="live"||
-    process.env.keepsake_fulfillment_mode!=="manual")
+    !fulfillmentEnabled())
     return reply({error:"Production ordering must use live checkout and manual fulfillment."},409);
   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:owner,error:ownerError}=await db.from("products")

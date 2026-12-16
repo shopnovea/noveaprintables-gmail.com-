@@ -5,9 +5,7 @@ import {
   printifyRequest,
 } from "./printify";
 
-import {
-  getFulfillmentMode,
-} from "./keepsake-config";
+import { fulfillmentEnabled} from "./keepsake-config";
 
 export const MAX_MOUSE_PAD_COST_CENTS = 1200;
 
@@ -97,7 +95,7 @@ export async function getCheapestShipping(
   request: ShippingRequest,
   paidShippingMethod?: 1 | 2 | 3 | 4
 ) {
-  if (getFulfillmentMode() !== "manual") {
+  if (!fulfillmentEnabled()) {
     throw new Error(
       "Manual fulfillment is not enabled."
     );

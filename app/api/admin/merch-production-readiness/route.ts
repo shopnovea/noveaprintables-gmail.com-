@@ -63,8 +63,8 @@ export async function GET(request:Request){
   "Live end-to-end payment, signed webhook, order storage, supplier submission and production test not yet evidenced");
  check("Live order setting",mode==="live",
   mode==="live"?"Live order mode configured":"Order mode is "+mode);
- check("Fulfillment setting",fulfillment==="manual",
-  fulfillment==="manual"?"Manual owner approval configured":"Fulfillment mode is "+fulfillment);
+ check("Fulfillment setting",fulfillment==="manual"||fulfillment==="automatic",
+  fulfillment==="automatic"?"Automatic sending configured (never at a loss)":fulfillment==="manual"?"Manual owner approval configured":"Fulfillment mode is "+fulfillment);
  const dbChecks:{title:string;status:string|null;listedPriceCents:number|null;matchesBasePrice:boolean}[]=[];
  const extraDbChecks:{title:string;status:string|null;listedPriceCents:number|null;matchesBasePrice:boolean}[]=[];
  const service=process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -119,7 +119,7 @@ export async function GET(request:Request){
    additional.filter(x=>activeAdditionalTitles.has(x.title)).length;
  const liveCheckoutConfigured =
    process.env.MERCH_CHECKOUT_ENABLED==="true" &&
-   mode==="live" && fulfillment==="manual" &&
+   mode==="live" && (fulfillment==="manual"||fulfillment==="automatic") &&
    !!sk && (sk.startsWith("sk_live_") || sk.startsWith("rk_live_")) &&
    !!webhook?.startsWith("whsec_") &&
    !!process.env.KEEPSAKE_OWNER_EMAIL?.trim() &&

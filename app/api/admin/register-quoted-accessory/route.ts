@@ -1,7 +1,7 @@
 import "server-only";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
-import {KEEPSAKE_PRODUCTS,getKeepsakeMode,getFulfillmentMode} from "../../../../lib/keepsake-config";
+import {KEEPSAKE_PRODUCTS,getKeepsakeMode, fulfillmentEnabled} from "../../../../lib/keepsake-config";
 import {NEW_EIGHT_CANDIDATES} from "../../../../lib/new-eight-candidates";
 import {privateQuoteNewEightSku} from "../../../../lib/next-screen-11-sale";
 import {verifyNextScreen11Sku} from "../../../../lib/next-screen-11-verification";
@@ -46,7 +46,7 @@ export async function POST(request:Request){
  if(error||!user?.email_confirmed_at||
    user.email?.trim().toLowerCase()!==email)
   return send({status:"HOLD",error:"Only the confirmed NOVÉA owner may release merchandise."},403);
- if(getKeepsakeMode()!=="live"||getFulfillmentMode()!=="manual"||
+ if(getKeepsakeMode()!=="live"||!fulfillmentEnabled()||
    process.env.MERCH_CHECKOUT_ENABLED!=="true"||
    !process.env.KEEPSAKE_WEBHOOK_SECRET?.startsWith("whsec_"))
   return send({title,status:"HOLD",

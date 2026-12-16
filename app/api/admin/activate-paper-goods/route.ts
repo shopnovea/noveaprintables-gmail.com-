@@ -1,7 +1,7 @@
 import "server-only";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
-import {KEEPSAKE_PRODUCTS,getKeepsakeMode,getFulfillmentMode} from "../../../../lib/keepsake-config";
+import {KEEPSAKE_PRODUCTS,getKeepsakeMode, fulfillmentEnabled} from "../../../../lib/keepsake-config";
 import {SIMPLE_PROFIT_MAKERS} from "../../../../lib/simple-profit-makers";
 import {PAPER_GOODS_SALE_TITLES,paperGoodsSaleSkus,paperGoodsContributionCents} from "../../../../lib/paper-goods-sale";
 import {verifyPaperGoodsSupplierSku} from "../../../../lib/paper-goods-verification";
@@ -34,7 +34,7 @@ export async function POST(request:Request){
    body?.prices?.journal!==2599||body?.prices?.notebook!==2399||
    body?.prices?.poster!==2299)
   return send({error:"Explicit confirmation of $25.99 / $23.99 / $22.99 required."},400);
- if(getKeepsakeMode()!=="live"||getFulfillmentMode()!=="manual"||
+ if(getKeepsakeMode()!=="live"||!fulfillmentEnabled()||
   process.env.MERCH_CHECKOUT_ENABLED!=="true"||
   !process.env.KEEPSAKE_WEBHOOK_SECRET?.startsWith("whsec_")||
   !(process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_")||

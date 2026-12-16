@@ -6,9 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import {
   getKeepsakeMode,
-  getFulfillmentMode,
-  getKeepsakeProduct,
-} from "../../../lib/keepsake-config";
+  getKeepsakeProduct, fulfillmentEnabled} from "../../../lib/keepsake-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -135,7 +133,7 @@ export async function POST(request: Request) {
     // Never accept paid merchandise artwork when manual fulfillment is off.
     if (orderMode !== "live" ||
         process.env.MERCH_CHECKOUT_ENABLED !== "true" ||
-        getFulfillmentMode() !== "manual") {
+        !fulfillmentEnabled()) {
       return NextResponse.json({ error: "Merchandise checkout is not activated." }, {status:503});
     }
     const productType = requestedProduct;

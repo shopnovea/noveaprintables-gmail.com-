@@ -1,7 +1,7 @@
 import "server-only";
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
-import {KEEPSAKE_PRODUCTS,getKeepsakeMode,getFulfillmentMode} from "../../../../lib/keepsake-config";
+import {KEEPSAKE_PRODUCTS,getKeepsakeMode, fulfillmentEnabled} from "../../../../lib/keepsake-config";
 import {SIMPLE_PROFIT_MAKERS} from "../../../../lib/simple-profit-makers";
 import {candleSaleSku,candleContributionCents} from "../../../../lib/candle-sale";
 import {verifyCandleSupplierSku} from "../../../../lib/candle-supplier-verification";
@@ -37,7 +37,7 @@ export async function POST(request:Request){
  const sku=candleSaleSku(body.variantId);
  if(!sku||sku.itemPriceCents+sku.estimatedShippingCents!==body.retailCents)
   return reply({status:"HOLD",error:"Candle SKU or retail price is not on the approved list."},409);
- if(getKeepsakeMode()!=="live"||getFulfillmentMode()!=="manual"||
+ if(getKeepsakeMode()!=="live"||!fulfillmentEnabled()||
     process.env.MERCH_CHECKOUT_ENABLED!=="true"||
     !process.env.KEEPSAKE_WEBHOOK_SECRET?.startsWith("whsec_")||
     !(process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_")||
