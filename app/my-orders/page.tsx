@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { supabase } from "../../lib/supabase";
 import type { User } from "@supabase/supabase-js";
@@ -315,9 +315,14 @@ export default function MyOrders() {
   const checkoutOrderRecorded = checkoutSessionId.length > 0 &&
     orders.some(order => order.stripe_session_id === checkoutSessionId);
   // Open the order the shopper just paid for; others stay folded.
+  const autoOpened = useRef(false);
+  function toggleOrder(id: string) {
+    setOpenOrders(prev => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  }
   useEffect(() => {
+    if (autoOpened.current) return;
     const just = orders.find(order => checkoutSessionId && order.stripe_session_id === checkoutSessionId);
-    if (just) setOpenOrders(prev => prev.has(just.id) ? prev : new Set(prev).add(just.id));
+    if (just) { autoOpened.current = true; setOpenOrders(prev => new Set(prev).add(just.id)); }
   }, [orders, checkoutSessionId]);
 
   useEffect(() => {
@@ -688,7 +693,8 @@ export default function MyOrders() {
                     >
                       <button type="button" className="order-summary"
                         aria-expanded={openOrders.has(order.id)}
-                        onClick={() => setOpenOrders(prev => { const next = new Set(prev); if (next.has(order.id)) next.delete(order.id); else next.add(order.id); return next; })}>
+                        onClick={() => toggleOrder(order.id)}>
+                        <span aria-hidden="true" className="order-summary-arrow">{openOrders.has(order.id) ? "▴" : "▾"}</span>
                         <span className="order-summary-name">
                           {order.product_name?.replace(" · Basic US shipping included","") || "NOVÉA Product"}
                           <small>
@@ -697,7 +703,6 @@ export default function MyOrders() {
                           </small>
                         </span>
                         <strong>{money(basicIncluded ? subtotal+shipping : subtotal)}</strong>
-                        <span aria-hidden="true" className="order-summary-arrow">{openOrders.has(order.id) ? "▴" : "▾"}</span>
                       </button>
                       {openOrders.has(order.id) && (<div style={{marginTop:16}}>
 
@@ -837,6 +842,7 @@ export default function MyOrders() {
 
                       </div>
 
+                        <button type="button" className="order-close" onClick={() => toggleOrder(order.id)}>Hide details ▴</button>
                       </div>)}
                     </article>
 
@@ -1007,7 +1013,9 @@ export default function MyOrders() {
         .my-orders .order-summary { width:100%; display:flex; align-items:center; gap:14px; background:none; border:0; padding:0; text-align:left; cursor:pointer; font:inherit; color:inherit; }
         .order-summary-name { flex:1; min-width:0; font-weight:700; color:#3a2730; }
         .order-summary-name small { display:block; font-weight:400; color:#6f5f66; font-size:13px; margin-top:3px; }
-        .order-summary-arrow { color:#652C46; font-size:18px; }
+        .order-summary-arrow { color:#fff; background:#652C46; border-radius:50%; width:28px; height:28px; flex:0 0 28px; display:inline-flex; align-items:center; justify-content:center; font-size:14px; }
+        .order-summary-name { overflow-wrap:anywhere; }
+        .order-close { display:block; margin:14px auto 0; background:#fff; color:#652C46; border:1px solid #652C46; border-radius:18px; padding:8px 16px; font-weight:700; cursor:pointer; }
         .order-header {
           display: flex;
           align-items: flex-start;
