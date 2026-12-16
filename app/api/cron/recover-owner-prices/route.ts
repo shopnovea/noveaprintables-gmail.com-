@@ -5,6 +5,8 @@ import {timingSafeEqual} from "node:crypto";
 import {getPrintifyConfig} from "../../../../lib/printify";
 import {requireUSPrintifyProvider} from "../../../../lib/us-supplier-only";
 import {NOV_PUBLIC_288_STYLES} from "../../../../lib/nov-public-288-styles";
+import {legacyStyle,NOV_LEGACY_PRICES} from "../../../../lib/nov-legacy-styles";
+import {roundMerchTotalTo99} from "../../../../lib/merch-pricing";
 import {NOV_OWNER_AUDIT_STYLE_QUOTES,NOV_OWNER_AUDIT_UNMATCHED}
   from "../../../../lib/nov-owner-audit-price-summaries";
 
@@ -73,7 +75,11 @@ function quoteFor(blueprintId:number,title:string):Quote|undefined{
   const q=quotedByBlueprint.get(blueprintId)??quotedByTitle.get(title);
   if(q)return q;
   const p=publicByBlueprint.get(blueprintId);
-  return p&&p.title===title?{title,retailCents:599}:undefined;
+  if(p&&p.title===title)return {title,retailCents:599};
+  // Older products moving onto the same system: priced like the others,
+  // except options they already sold keep their exact approved price.
+  const l=legacyStyle(blueprintId);
+  return l&&l.title===title?{title,retailCents:599}:undefined;
 }
 const valid=(n:unknown,min=0):n is number=>typeof n==="number"&&
   Number.isSafeInteger(n)&&n>=min&&n<=5000000;
@@ -403,7 +409,13 @@ async function recoverOne(
       standard!==undefined?"standard":null;
     const ship=method==="economy"?economy:method==="standard"?standard:undefined;
     if(!method||ship===undefined){reasons.shipping++;continue;}
-    const retail=fiveDollarRetail(q.retailCents,v.cost,ship);
+    // An older product's option that was already for sale keeps the exact
+    // price customers were charged (never raised or lowered here).
+    const kept=legacyStyle(entry.blueprintId)?.providerId===entry.providerId?
+      NOV_LEGACY_PRICES[v.id]:undefined;
+    const keptRetail=kept?.display??(kept?.item!==undefined?roundMerchTotalTo99(kept.item,ship):undefined);
+    const retail=keptRetail!==undefined&&keptRetail>=599&&keptRetail%100===99?keptRetail:
+      fiveDollarRetail(q.retailCents,v.cost,ship);
     const fee=Math.ceil(retail*0.029)+30;
     const contribution=retail-v.cost-ship-fee-100;
     if(!Number.isFinite(contribution)||contribution<500){reasons.contribution++;continue;}
@@ -469,8 +481,16 @@ async function recoverOne(
       throw Error("Private template variant enablement not verified.");
   }
   const p=publicByBlueprint.get(entry.blueprintId);
+  const legacy=p?undefined:legacyStyle(entry.blueprintId);
+  let legacyImage=legacy?.image??"";
+  if(legacy&&!legacyImage){
+    // Older products may have no saved supplier photo: use Printify's own.
+    const bp=await get<{images?:unknown}>("/v1/catalog/blueprints/"+entry.blueprintId+".json").catch(()=>null);
+    const first=Array.isArray(bp?.images)?bp!.images.find(x=>typeof x==="string"&&/^https:\/\/images\.printify\.com\//.test(x)):undefined;
+    legacyImage=typeof first==="string"?first:"";
+  }
   const item:PublicItem=p?{...p}:{blueprintId:entry.blueprintId,title:entry.title,
-    category:"Accessories",brand:"",image:""};
+    category:"Accessories",brand:"",image:legacyImage};
   return{item,review:{
     blueprintId:entry.blueprintId,title:entry.title,
     providerId:entry.providerId,providerName:"Verified U.S. Printify provider",
@@ -618,7 +638,9 @@ async function recover(request:Request){
           const merged=new Map(prior.samples.map(v=>[v.variantId,v]));
           for(const v of review.samples)if(!merged.has(v.variantId)){
             const minimum=Math.ceil((v.manufacturingCostCents+v.basicUSShippingCents+630)/0.971);
-            const retail=Math.max(v.proposedRetailCents,Math.ceil((minimum+1)/100)*100-1);
+            // Never change an older product's already-approved price.
+            const retail=NOV_LEGACY_PRICES[v.variantId]&&legacyStyle(item.blueprintId)?v.proposedRetailCents:
+              Math.max(v.proposedRetailCents,Math.ceil((minimum+1)/100)*100-1);
             merged.set(v.variantId,{...v,proposedRetailCents:retail,modeledContributionCents:retail-v.manufacturingCostCents-v.basicUSShippingCents-Math.ceil(retail*.029)-130});
           }
           review.samples=[...merged.values()];

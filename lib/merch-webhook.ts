@@ -1,4 +1,5 @@
 import { LARGE_ARTWORK_LIMIT } from "./artwork-limits";
+import {NOV_LEGACY_STYLES} from "./nov-legacy-styles";
 import "server-only";
 import Stripe from "stripe";
 import { NextResponse } from "next/server";
@@ -163,10 +164,14 @@ export async function recordPaidMerchandise(
   .filter(v=>v.title===sku.title).map(v=>v.itemPriceCents)
   .concat(BABY_KIDS_SALE_OPTIONS.filter(v=>v.title===sku.title)
     .map(v=>v.retailCents-v.shippingCents));
+ // An older product moved onto the newer system keeps its original
+ // registration row (and approved price); the exact price of the paid
+ // option is still verified against the supplier record above.
+ const olderMoved=!!releasedExpansion&&NOV_LEGACY_STYLES.some(x=>x.title===sku.title);
  const expectedBase=releasedExpansion?await expansionStyleMinimumBase(sku.title):
    existingPrices.length?Math.min(...existingPrices):additionalMinimumPrice(sku.title);
  if(productError||products?.length!==1||products[0].id!==meta.product_id||
-    products[0].status!=="active"||Math.round(Number(products[0].price)*100)!==expectedBase)
+    products[0].status!=="active"||(olderMoved?Number(products[0].price)<1:Math.round(Number(products[0].price)*100)!==expectedBase))
   return reply({error:"Merchandise product record requires review."},503);
  async function currentOrder(){return admin.from("orders")
   .select("id,buyer_id,is_test,stripe_payment_intent_id,artwork_path,approved_artwork_hash,approval_version,printify_shipping_method")

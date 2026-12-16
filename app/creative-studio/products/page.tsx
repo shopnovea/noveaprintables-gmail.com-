@@ -2995,6 +2995,13 @@ export default function KeepsakeProducts() {
   if(/sticker|decal|bracelet|charm|\bcaps?\b|\bhats?\b/.test(name))return "Accessories";
   return "Home";
 }
+// An older product that moved onto the newer system stays in the SAME
+// shop category it was always in.
+const olderCardCategory=new Map<number,string>();
+for(const p of publishedProducts){
+  const id=p.blueprintId??LEGACY_BLUEPRINT_BY_TITLE[p.title];
+  if(typeof id==="number"&&!olderCardCategory.has(id))olderCardCategory.set(id,p.category);
+}
 // Include replacement supplier products in the same shop, no separate page.
  const syncedReplacementNames=new Set(ownerCatalog
    .filter(p=>!originalBlueprints.has(p.blueprintId))
@@ -3002,7 +3009,7 @@ export default function KeepsakeProducts() {
  const confirmedReplacementAdditions:Product[]=ownerCatalog
    .filter(p=>!originalBlueprints.has(p.blueprintId))
    .map(p=>({
-     category:replacementShopCategory(p.title),title:p.title,brand:p.brand,
+     category:olderCardCategory.get(p.blueprintId)??replacementShopCategory(p.title),title:p.title,brand:p.brand,
      images:p.image?[p.image]:[],blueprintId:p.blueprintId,
      options:[],browseOnly:true,
      ownerQuotedPriceCents:p.priceFromCents??undefined,

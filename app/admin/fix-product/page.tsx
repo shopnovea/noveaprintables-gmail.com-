@@ -3,6 +3,12 @@ import {isHiddenProduct} from "../../../lib/hidden-products";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {supabase} from "../../../lib/supabase";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
+import {NOV_LEGACY_STYLES,legacyStyle} from "../../../lib/nov-legacy-styles";
+/** Newer catalog first, then older products moving onto the same system. */
+const PUBLIC_IDS=new Set(NOV_PUBLIC_288_STYLES.map(s=>s.blueprintId));
+const ALL_STYLES:ReadonlyArray<{blueprintId:number;title:string;category?:string}>=[
+  ...NOV_PUBLIC_288_STYLES,
+  ...NOV_LEGACY_STYLES.filter(s=>!PUBLIC_IDS.has(s.blueprintId))];
 
 /** Owner tool: fix ONE product's sizes/colors and photos right now, and say
  * in plain words what happened. No orders, charges or price changes to
@@ -32,6 +38,15 @@ const HELD:Record<string,string>={
  * Never published, ordered or charged. Safe to repeat: an existing record
  * is reused, not duplicated. */
 async function createCostRecord(id:number,title:string):Promise<string>{
+  // An older product keeps the supplier it already uses (no substitution).
+  const fixed=legacyStyle(id)?.providerId;
+  if(fixed){
+    const prep=await ownerPost("/api/admin/expansion-288-prepare-costs",{
+      confirmed:"prepare_private_unpublished_shop_costs_only",international:true,
+      items:[{blueprintId:id,providerId:fixed,title}]});
+    const res=(prep.results as Array<{status:string;reason:string}>|undefined)?.[0];
+    return res?.status==="PRICE_PROPOSAL_READY"?"":(res?.reason||res?.status||"Cost record could not be created");
+  }
   const audit=await ownerPost("/api/admin/expansion-288",{ids:[id],international:true});
   const rev=(audit.reviewed as Array<{blueprintId:number;usProviderId:number|null;
     candidates?:number[];reason:string}>|undefined)?.find(x=>x.blueprintId===id);
@@ -96,10 +111,10 @@ export default function FixProduct(){
     if(retryProblems)rows=rows.filter(r=>!r.problem);
     rows=rows.filter(r=>!isHiddenProduct(r.id));
     const done=new Set(rows.map(r=>r.id));
-    const list=NOV_PUBLIC_288_STYLES.filter(s=>!done.has(s.blueprintId)&&!isHiddenProduct(s.blueprintId));
+    const list=ALL_STYLES.filter(s=>!done.has(s.blueprintId)&&!isHiddenProduct(s.blueprintId));
     for(const [i,s] of list.entries()){
       if(stopRef.current)break;
-      setAllNote("Fixing "+(rows.length+1)+" of "+NOV_PUBLIC_288_STYLES.length+": "+s.title+"…");
+      setAllNote("Fixing "+(rows.length+1)+" of "+ALL_STYLES.length+": "+s.title+"…");
       const row:Row={id:s.blueprintId,title:s.title,offered:0,onSale:0,added:0,problem:""};
       for(let attempt=0;attempt<3;attempt++){
         try{
@@ -140,7 +155,7 @@ export default function FixProduct(){
   const matches=useMemo(()=>{
     const q=query.trim().toLowerCase();
     if(q.length<2)return [];
-    return NOV_PUBLIC_288_STYLES.filter(s=>s.title.toLowerCase().includes(q)).slice(0,12);
+    return ALL_STYLES.filter(s=>s.title.toLowerCase().includes(q)).slice(0,12);
   },[query]);
   async function fix(id:number,title:string){
     setBusy(id);
@@ -192,7 +207,7 @@ export default function FixProduct(){
       <button type="button" disabled={allBusy||busy!==null} onClick={()=>fixAll(allRows.length===0)}
         style={{background:"#4F8A5E",color:"white",border:"none",borderRadius:10,
         padding:"14px 22px",fontWeight:800,fontSize:17,cursor:"pointer",opacity:allBusy?.6:1}}>
-        {allBusy?"Fixing…":allRows.length&&allRows.length<NOV_PUBLIC_288_STYLES.length?"Continue":"Fix ALL products"}</button>
+        {allBusy?"Fixing…":allRows.length&&allRows.length<ALL_STYLES.length?"Continue":"Fix ALL products"}</button>
       {allBusy&&<button type="button" onClick={()=>{stopRef.current=true;}}
         style={{border:"1px solid #b9a2af",background:"white",borderRadius:10,padding:"14px 18px"}}>Pause</button>}
       {!allBusy&&allRows.some(r=>r.problem)&&<button type="button" onClick={()=>fixAll(false,true)}
