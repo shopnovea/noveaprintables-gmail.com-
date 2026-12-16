@@ -207,10 +207,10 @@ export default function Home(){
       .nh-btn-outline{background:#FFFFFF;color:#652C46!important;border:2px solid #652C46}
       .nh-btn-white{background:#FFFFFF;color:#652C46!important}
       .nh-slide{flex:1 1 380px;min-width:0;display:flex;flex-direction:column;gap:10px}
-      .nh-slide-card{position:relative;display:block;aspect-ratio:4/3;background:#FFFFFF;border-radius:18px;overflow:hidden}
-      .nh-slide-card img{width:100%;height:100%;object-fit:contain;display:block}
+      .nh-slide-card{position:relative;display:flex;flex-direction:column;aspect-ratio:4/3;background:#FFFFFF;border-radius:18px;overflow:hidden}
+      .nh-slide-card img{flex:1 1 auto;min-height:0;width:100%;object-fit:contain;display:block;padding:14px 14px 0;box-sizing:border-box}
       .nh-slide-empty{background:#E4DED9}
-      .nh-slide-caption{position:absolute;left:12px;bottom:12px;right:12px;background:rgba(255,255,255,.94);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:2px;font-size:15px;color:#2B1D23}
+      .nh-slide-caption{position:static;margin:10px 12px 12px;background:#F7F4F1;border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:2px;font-size:15px;color:#2B1D23}
       .nh-slide-caption span{font-size:13px;color:#2F6B3E;font-weight:700}
       .nh-slide-controls{display:flex;justify-content:center;align-items:center;gap:8px}
       .nh-slide-controls button{border:0;background:transparent;cursor:pointer;font-size:26px;color:#652C46;min-width:44px;min-height:44px}
@@ -220,7 +220,7 @@ export default function Home(){
       .nh-circles{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:16px 12px;text-align:center;font-weight:700;font-size:14px}
       .nh-circle{display:flex;flex-direction:column;align-items:center;gap:8px}
       .nh-circle-img{width:88px;height:88px;border-radius:50%;background:#EDE9E5;overflow:hidden;display:flex;align-items:center;justify-content:center}
-      .nh-circle-img img{width:100%;height:100%;object-fit:cover}
+      .nh-circle-img img{width:100%;height:100%;object-fit:contain;padding:8px;box-sizing:border-box}
       .nh-circle-text{color:#2F6B3E;font-size:20px}
       .nh-circle-plum{background:#652C46;color:#FFFFFF;font-size:34px}
       .nh-row-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
@@ -228,7 +228,7 @@ export default function Home(){
       .nh-row{scrollbar-width:thin;scrollbar-color:#CDBFC5 transparent;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(170px,210px);gap:16px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x mandatory}
       .nh-card{display:flex;flex-direction:column;gap:6px;scroll-snap-align:start}
       .nh-card-img{aspect-ratio:1/1;background:#F4F2F0;border-radius:14px;overflow:hidden;display:block}
-      .nh-card-img img{width:100%;height:100%;object-fit:cover;display:block}
+      .nh-card-img img{width:100%;height:100%;object-fit:contain;display:block;padding:8px;box-sizing:border-box}
       .nh-card-title{font-weight:700;font-size:14px;line-height:1.3}
       .nh-card-price{font-weight:800;font-size:17px}
       .nh-card-ship{color:#2F6B3E;font-size:12px;font-weight:700}
