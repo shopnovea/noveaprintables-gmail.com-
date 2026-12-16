@@ -2292,7 +2292,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             </div>
           </details>
 
-          <details open>
+          <details>
             <summary>Choose from My Designs</summary>
             <div className="tool-content">
               {!accountReady ? <p>Checking account...</p> : !accountId ? (
@@ -2316,7 +2316,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
               <p className="note">Your original saved design stays unchanged.</p>
             </div>
           </details>
-          <details open>
+          <details>
             <summary>Add Text</summary>
 
             <div className="tool-content">

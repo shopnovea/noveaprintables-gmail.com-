@@ -31,7 +31,9 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
  const [real,setReal]=useState<{url:string;for:string}|null>(null);
  const [making,setMaking]=useState(false);
  // After the first tap, keep the print-partner picture in step with edits.
- const [auto,setAuto]=useState(false);
+ // Show the design on the product by itself (no tap needed), then keep
+ // it in step with edits a few seconds after the shopper pauses.
+ const [auto,setAuto]=useState(true);
  const [failedFor,setFailedFor]=useState<string|null>(null);
  const [error,setError]=useState("");
  const canRender=!!variantId&&Number.isSafeInteger(variantId)&&variantId>0;
@@ -92,6 +94,6 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
    :realUrl
    ?"Your design on this exact option, rendered by our print partner."
    :p?"Approximate on-product preview. Confirm final placement in the design workspace."
-   :canRender?"Tap the button to see your design printed on this option.":"Product photo and your print-ready artwork."}</p>
+   :canRender?making?"Putting your design on this product… about 20 seconds.":"Your design will appear on this product a few seconds after you stop editing.":"Product photo and your print-ready artwork."}</p>
  </div>;
 }
