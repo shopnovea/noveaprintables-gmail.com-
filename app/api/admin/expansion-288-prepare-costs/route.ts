@@ -3,6 +3,7 @@ import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {getPrintifyConfig} from "../../../../lib/printify";
 import {TEMPLATE_IMAGE_NAME,internalTemplateImageBase64} from "../../../../lib/printify-template-artwork";
+import {NOV_LEGACY_PRICES} from "../../../../lib/nov-legacy-styles";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -166,7 +167,10 @@ async function options(entry:Entry,international=false){
     selected.push({id:v.id,title:v.title??"Printify option",area:clean,ship});
   }
   if(!selected.length)throw Error("No currently available printable variant with basic U.S. shipping.");
-  return {providerName:provider.title??"Verified U.S. supplier",selected};
+  // Printify allows at most 100 options per product. Keep every option the
+  // product already sells first (older products), then fill in order.
+  const ordered=[...selected.filter(v=>NOV_LEGACY_PRICES[v.id]),...selected.filter(v=>!NOV_LEGACY_PRICES[v.id])];
+  return {providerName:provider.title??"Verified U.S. supplier",selected:ordered.slice(0,100)};
 }
 function minRetail(cost:number,shipping:number):number|null{
   if(!nonnegative(cost)||cost<1||!nonnegative(shipping))return null;
@@ -277,7 +281,10 @@ export async function POST(request:Request){
           }catch{
             throw Error("UNKNOWN_CREATE_OUTCOME: Printify may have created the hidden record. Check the private shop inventory before any retry.");
           }
-          if(!r.ok)throw Error("Printify declined the hidden cost record (HTTP "+r.status+").");
+          if(!r.ok){
+            const why=(await r.text().catch(()=>"")).replace(/\s+/g," ").slice(0,160);
+            throw Error("Printify declined the hidden cost record (HTTP "+r.status+")"+(why?": "+why:"."));
+          }
           product=await r.json() as ShopProduct;
           created=true;
           if(!product.id||product.visible!==false||
