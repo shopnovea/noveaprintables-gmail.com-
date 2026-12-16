@@ -414,11 +414,15 @@ async function recoverOne(
     const kept=legacyStyle(entry.blueprintId)?.providerId===entry.providerId?
       NOV_LEGACY_PRICES[v.id]:undefined;
     const keptRetail=kept?.display??(kept?.item!==undefined?roundMerchTotalTo99(kept.item,ship):undefined);
-    const retail=keptRetail!==undefined&&keptRetail>=599&&keptRetail%100===99?keptRetail:
-      fiveDollarRetail(q.retailCents,v.cost,ship);
+    const keeping=keptRetail!==undefined&&keptRetail>=599&&keptRetail%100===99;
+    const retail=keeping?keptRetail!:fiveDollarRetail(q.retailCents,v.cost,ship);
     const fee=Math.ceil(retail*0.029)+30;
     const contribution=retail-v.cost-ship-fee-100;
-    if(!Number.isFinite(contribution)||contribution<500){reasons.contribution++;continue;}
+    // Owner decision (12/16): an older product moves at the price customers
+    // already pay, even under the $5 target, but never at a loss.
+    // New options still need the full $5.
+    const floor=keeping?0:500;
+    if(!Number.isFinite(contribution)||contribution<floor){reasons.contribution++;continue;}
     samples.push({variantId:v.id,option:match[0].title??"Printable option",
       manufacturingCostCents:v.cost,basicUSShippingCents:ship,
       proposedRetailCents:retail,modeledContributionCents:contribution,
