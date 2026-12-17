@@ -792,6 +792,7 @@ export default function BulkExpansion288(){
   const shown=showAll?items:items.slice(0,25);
   return <main style={{maxWidth:1060,margin:"auto",padding:"24px 16px 60px",
     color:"#3C3036",fontFamily:"Arial,sans-serif",lineHeight:1.55}}>
+    <p style={{margin:"0 0 12px"}}><a href="/admin" style={{color:"#652C46",fontWeight:700,textDecoration:"none"}}>← Back to Management</a></p>
     <Link href="/admin/supplier-pricing" style={{color:"#652C46"}}>
       Back to Supplier & Pricing Review
     </Link>

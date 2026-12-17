@@ -41,6 +41,7 @@ export default function ShopCheck(){
   for(const r of bad)for(const k of Object.keys(r.reasons))summary[k]=(summary[k]??0)+1;
   if(bad.some(r=>!r.options))summary["no options for sale"]=bad.filter(r=>!r.options).length;
   return <main style={{maxWidth:980,margin:"30px auto",padding:"0 18px",fontFamily:"system-ui,sans-serif",color:"#3b2a31"}}>
+    <p style={{margin:"0 0 12px"}}><a href="/admin" style={{color:"#652C46",fontWeight:700,textDecoration:"none"}}>← Back to Management</a></p>
     <h1 style={{color:"#652C46"}}>Shop check</h1>
     <p>Goes through every product like a shopper would: checks up to 5 options per product
       can be ordered, and whether its photos could be checked. Read-only: changes nothing.

@@ -342,6 +342,7 @@ export default function FixedPriceReviewPage(){
     (scope==="all"||scope==="existing")&&status!=="missing"&&
     x.title.toLowerCase().includes(term.toLowerCase().trim()));
   return <main className="novea-fixed-wrap">
+    <p style={{margin:"0 0 12px"}}><a href="/admin" style={{color:"#652C46",fontWeight:700,textDecoration:"none"}}>← Back to Management</a></p>
     <Link href="/admin/expansion-288" className="novea-fixed-back">← NOVÉA Management</Link>
     <header className="novea-fixed-hero">
       <p>OWNER PRICE REVIEW · PRIVATE · NO CHANGES TO CHECKOUT</p>

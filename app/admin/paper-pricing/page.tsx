@@ -185,6 +185,7 @@ export default function PaperPricingReview(){
  const priced=values.filter(x=>x.status==="PRICE_PROPOSAL_READY_NOT_APPROVED").length;
  return <main style={{minHeight:"100vh",background:"#FCF5EB",
   color:"#3D3439",fontFamily:"Arial, sans-serif",padding:"28px 18px"}}>
+    <p style={{margin:"0 0 12px"}}><a href="/admin" style={{color:"#652C46",fontWeight:700,textDecoration:"none"}}>← Back to Management</a></p>
   <section style={{maxWidth:1130,margin:"0 auto"}}>
    <p><Link href="/admin/supplier-pricing" style={{color:"#652C46"}}>
     Back to Supplier &amp; Pricing Review</Link></p>

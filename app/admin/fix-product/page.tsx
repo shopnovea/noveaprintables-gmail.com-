@@ -213,6 +213,7 @@ export default function FixProduct(){
   }
   return <main style={{maxWidth:760,margin:"30px auto",padding:"0 18px",
     fontFamily:"system-ui,sans-serif",color:"#3b2a31"}}>
+    <p style={{margin:"0 0 12px"}}><a href="/admin" style={{color:"#652C46",fontWeight:700,textDecoration:"none"}}>← Back to Management</a></p>
     <h1 style={{color:"#652C46"}}>Fix all products</h1>
     <p>Fixes every product, one after another: adds all sizes and colors Printify
       offers (each at $5+ profit) and puts them on sale. It takes about an hour.

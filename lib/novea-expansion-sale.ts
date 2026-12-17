@@ -240,7 +240,15 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
     {expansionReason="cost_record_mismatch";return null;}
   const fromShop=record.variants?.filter(v=>v.id===variantId&&
     v.is_enabled===true&&v.is_available!==false&&cents(v.cost,1))??[];
-  if(fromShop.length!==1){expansionReason="option_off_in_cost_record";return null;}
+  if(fromShop.length!==1){
+    // Say WHY in plain terms: out of stock at the supplier clears on its own;
+    // turned off / missing needs a fix.
+    const inRecord=record.variants?.find(v=>v.id===variantId);
+    expansionReason=!inRecord?"option_missing_in_cost_record":
+      inRecord.is_available===false?"supplier_out_of_stock":
+      inRecord.is_enabled!==true?"option_off_in_cost_record":"option_cost_missing";
+    return null;
+  }
   const currentCost=fromShop[0].cost!;
   const list=Array.isArray(variantList)?variantList:variantList.variants??[];
   const candidates=list.filter(v=>v.id===variantId&&v.is_available!==false);
