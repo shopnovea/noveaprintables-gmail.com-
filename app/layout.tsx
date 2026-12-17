@@ -8,6 +8,10 @@ import OwnerPricingSync, {OwnerManagementLink} from "./OwnerPricingSync";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://noveaodelis.com"),
+  // Every page names its own address (without ?search, ?category… extras) as
+  // the main one, so Google stops seeing shop links with extras as duplicates.
+  // Pages that set their own canonical keep it.
+  alternates: { canonical: "./" },
   title: "NOVÉA ODELIS | Personalized Gifts, Free Online Coloring & Printables",
   description: "NOVÉA ODELIS: Beautifully Personal. Refreshingly Affordable. Color online for free and explore thoughtfully priced personalized gifts, digital calendars and printable activities.",
   openGraph: {
