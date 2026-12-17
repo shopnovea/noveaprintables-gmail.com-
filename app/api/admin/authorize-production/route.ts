@@ -1,4 +1,5 @@
 
+import { checkoutTaxCents } from "../../../../lib/stripe-tax";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
@@ -9,7 +10,6 @@ import {
 } from "../../../../lib/keepsake-config";
 
 import {
-import { checkoutTaxCents } from "../../../../lib/stripe-tax";
   authorizePrintifyProduction,
 } from "../../../../lib/printify-orders";
 

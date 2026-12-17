@@ -1,3 +1,4 @@
+import {checkoutTaxCents} from "./stripe-tax";
 import { LARGE_ARTWORK_LIMIT } from "./artwork-limits";
 import {NOV_LEGACY_STYLES} from "./nov-legacy-styles";
 import "server-only";
@@ -25,7 +26,6 @@ import {youthCompetitorSku,youthCompetitorSkus} from "./youth-competitor-sale";
 import {budgetGarmentSku,budgetGarmentSkus} from "./budget-garment-sale";
 import {resolveKeepsakeProduct} from "./baby-kids-product";
 import {resolveExpansionSku,expansionStyleMinimumBase} from "./novea-expansion-sale";
-import {checkoutTaxCents} from "./stripe-tax";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function reply(data:object,status=200){return NextResponse.json(data,{status,headers:{"Cache-Control":"no-store"}});}

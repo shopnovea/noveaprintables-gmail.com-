@@ -1,3 +1,4 @@
+import { checkoutTaxCents, stripeFeesCents } from "./stripe-tax";
 import {resolveKeepsakeProduct} from "./baby-kids-product";
 import "server-only";
 
@@ -10,7 +11,6 @@ import { uploadApprovedArtwork } from "./printify-artwork";
 import { createPersonalizedProduct } from "./printify-products";
 import { sendOwnerAlert } from "./owner-alerts";
 import { createPrintifyOrder, verifyPrintifyOrderCost, authorizePrintifyProduction, PrintifyCostsPending } from "./printify-orders";
-import { checkoutTaxCents, stripeFeesCents } from "./stripe-tax";
 
 // The owner-only December 5 live-payment verification purchase is NEVER an
 // automatic order. Do not delete the associated Stripe/accounting history.
