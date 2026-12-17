@@ -55,15 +55,25 @@ function Swatch({color}:{color:string}){
 }
 const selectStyle:React.CSSProperties={display:"block",width:"100%",marginTop:4,padding:9,
   fontSize:15,border:"1px solid #c9bfc4",borderRadius:8,background:"white",color:"#333"};
+/** One-column options (e.g. socks: S / M / L): "Size" when they are all
+ * sizes, so a size-only product isn't shown one identical photo per size. */
+export function singleColumnKind(labels:string[]){
+  return nameColumn(labels.map(l=>l.trim()));
+}
 export default function SplitOptionPicker({rows,value,onChange,fallbackLabel}:{
   rows:Row[];value:string;onChange:(id:string)=>void;fallbackLabel:string;
 }){
   if(rows.length<2)return null;
   const split=splitOptionColumns(rows);
   if(!split){
-    return <label style={{display:"block",fontWeight:600,fontSize:15}}>{fallbackLabel}
+    // All sizes: label it "Size" and list small to large (S, M, L…).
+    const kind=singleColumnKind(rows.map(r=>r.label));
+    const ordered=kind==="Size"
+      ?sortValues("Size",[...new Set(rows.map(r=>r.label))]).flatMap(l=>rows.filter(r=>r.label===l))
+      :rows;
+    return <label style={{display:"block",fontWeight:600,fontSize:15}}>{kind==="Size"?"Size":fallbackLabel}
       <select value={value} onChange={e=>onChange(e.target.value)} style={selectStyle}>
-        {rows.map(r=><option key={r.id} value={r.id}>{r.label}</option>)}
+        {ordered.map(r=><option key={r.id} value={r.id}>{r.label}</option>)}
       </select></label>;
   }
   const {parts,names}=split;

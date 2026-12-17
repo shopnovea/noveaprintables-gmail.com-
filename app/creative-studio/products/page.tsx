@@ -9,7 +9,7 @@ import {NOV_OWNER_AUDIT_STYLE_QUOTES,NOV_OWNER_AUDIT_UNMATCHED} from "../../../l
 import { supplierPhotoForOption } from "./supplierPhoto";
 import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
-import SplitOptionPicker,{splitOptionColumns} from "./SplitOptionPicker";
+import SplitOptionPicker,{splitOptionColumns,singleColumnKind} from "./SplitOptionPicker";
 import {categoryName} from "../../../lib/category-names";
 import {LEGACY_BLUEPRINT_BY_TITLE} from "../../../lib/legacy-blueprints";
 import PhotoArrows from "./PhotoArrows";
@@ -2331,7 +2331,7 @@ const storefrontCategory = (product:Product):string => {
   if (/\b(?:totes?|backpacks?|rucksacks?|duffel bags?|lunch bags?|cooler bags?)\b/i.test(name)) return "Bags";
   if (/\b(?:mugs?|tumblers?|drinkware|coasters?|pillows?|pillowcases?|pillow cases?|blankets?|curtains?|aprons?|bath mats?|water bottles?)\b/i.test(name)) return "Home";
   if (/\b(?:caps?|hats?|beanies?|visors?|snapbacks?|truckers?|gramps|flatbill)\b/i.test(name) && !/\b(?:bottle|pen|lens|wheel|hub)\b/i.test(name)) return "Accessories";
-  if (/\b(?:tee|t-shirt|shirts?|hoodies?|sweatshirts?|bodysuits?|onesies?|leggings?|raglan|pullover|poncho|polo|jersey|jackets?|vests?|sweatshorts?|shorts|crew|crewneck|henley|sweaters?|pants|joggers?|tank tops?|tech[- ]shell|soft[- ]shell|windbreakers?|parkas?|coats?|fleece)\b/i.test(name) && !/\b(?:bags?|cases?|ornaments?|keychains?|stickers?)\b/i.test(name)) {
+  if (/\b(?:tee|t-shirt|shirts?|hoodies?|sweatshirts?|bodysuits?|onesies?|leggings?|raglan|pullover|poncho|polo|jersey|jackets?|vests?|sweatshorts?|shorts|crew|crewneck|henley|sweaters?|pants|joggers?|tank tops?|socks?|tech[- ]shell|soft[- ]shell|windbreakers?|parkas?|coats?|fleece)\b/i.test(name) && !/\b(?:bags?|cases?|ornaments?|keychains?|stickers?)\b/i.test(name)) {
     return /\b(?:baby|infant|toddler|kids?|youth|children|child)\b/i.test(name)||product.category==="Baby & Kids"||product.category==="Kids"?"Kids":"Clothing";
   }
   return giftStyleCategoryByBlueprintId[product.blueprintId??0] ?? originalToShopCategory[product.category] ?? "Home";
@@ -2654,7 +2654,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const [optionsRequested,setOptionsRequested]=useState(false);
  const cardRef=useRef<HTMLElement|null>(null);
  useEffect(()=>{const node=cardRef.current;if(!node)return;const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){setOptionsRequested(true);observer.disconnect();}},{rootMargin:"200px"});observer.observe(node);return()=>observer.disconnect();},[]);
- const garment=["Clothing","Kids"].includes(storefrontCategory(product));
+ const garment=["Clothing","Kids"].includes(storefrontCategory(product))&&!/\bsocks?\b/i.test(product.title); // Socks sit in Clothing but have no shirt-style preview.
  const [details,setDetails]=useState<SupplierPublicDetails|null>(null);
  const [options,setOptions]=useState<Array<{variantId:number;option:string;priceCents:number;variantPhoto?:string}>>([]);
  const [selected,setSelected]=useState<number|null>(null);
@@ -2767,7 +2767,8 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  // repeated sizes are skipped (a 24-size pet hoodie isn't 24 photos).
  const optionThumbs=(()=>{
    const split=splitOptionColumns(options.map(v=>({id:String(v.variantId),label:v.option})));
-   const look=(i:number)=>split?split.parts[i].filter((_,c)=>!split.names[c].startsWith("Size")).join(" / "):options[i].option;
+   const sizesOnly=!split&&singleColumnKind(options.map(v=>v.option))==="Size";
+   const look=(i:number)=>split?split.parts[i].filter((_,c)=>!split.names[c].startsWith("Size")).join(" / "):sizesOnly?"":options[i].option;
    const seenUrl=new Set<string>(),seenLook=new Set<string>();
    const keep=options.filter((v,i)=>{
      const url=optionPhotos[String(v.variantId)];
@@ -2790,7 +2791,8 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      // Arrow stops: each color/style photo, then the product's other photos
      // (back, side, close-up…) so nothing on Printify is hidden.
      const split=splitOptionColumns(options.map(v=>({id:String(v.variantId),label:v.option})));
-     const lookOf=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>!split.names[c]?.startsWith("Size")).join("/"):o;
+     const sizesOnly=!split&&singleColumnKind(options.map(v=>v.option))==="Size";
+     const lookOf=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>!split.names[c]?.startsWith("Size")).join("/"):sizesOnly?"":o;
      const sizeOf=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>split.names[c]?.startsWith("Size")).join("/"):"";
      const colorStops=optionThumbs.length;
      const lead=colorStops===0&&exactPhoto&&!gallery.includes(exactPhoto)?1:0;
@@ -3068,8 +3070,7 @@ for(const p of publishedProducts){
      if(sortOrder==="name-asc")return byName;
      if(sortOrder==="name-desc")return -byName;
      if(sortOrder==="price-low"||sortOrder==="price-high"){
-       // "All" keeps categories together, each sorted by price.
-       if(category==="All"&&cat)return cat;
+       // Price sorting is across everything, including on "All" (owner, 12/16).
        const pa=catalogRetailPrice(a,retailPrices),pb=catalogRetailPrice(b,retailPrices);
        if(pa===null&&pb===null)return cat||byName;
        if(pa===null)return 1;
