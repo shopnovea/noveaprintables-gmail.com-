@@ -152,11 +152,26 @@ export default function FixProduct(){
   }
   const [busy,setBusy]=useState<number|null>(null);
   const [lines,setLines]=useState<string[]>([]);
+  // Every product the shop shows, so "Fix one product" can find any of them
+  // (some newer products are only in the shop catalog, not the lists above).
+  const [shopStyles,setShopStyles]=useState<Array<{blueprintId:number;title:string;category?:string}>>([]);
+  useEffect(()=>{
+    fetch("/api/expansion-catalog",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{
+      const items=Array.isArray(j?.items)?j.items as Array<{blueprintId:unknown;title:unknown;category?:unknown}>:[];
+      setShopStyles(items.filter(x=>Number.isSafeInteger(x.blueprintId)&&typeof x.title==="string")
+        .map(x=>({blueprintId:x.blueprintId as number,title:x.title as string,
+          category:typeof x.category==="string"?x.category:undefined})));
+    }).catch(()=>{/* search still covers the main lists */});
+  },[]);
   const matches=useMemo(()=>{
     const q=query.trim().toLowerCase();
     if(q.length<2)return [];
-    return ALL_STYLES.filter(s=>s.title.toLowerCase().includes(q)).slice(0,12);
-  },[query]);
+    const seen=new Set<number>();
+    return [...ALL_STYLES,...shopStyles].filter(s=>{
+      if(seen.has(s.blueprintId)||!s.title.toLowerCase().includes(q))return false;
+      seen.add(s.blueprintId);return true;
+    }).slice(0,12);
+  },[query,shopStyles]);
   async function fix(id:number,title:string){
     setBusy(id);
     const out:string[]=["Fixing "+title+"…"];
