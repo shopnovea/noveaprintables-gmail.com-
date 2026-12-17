@@ -6,6 +6,7 @@ import Link from "next/link";
 import { supabase } from "../../lib/supabase";
 import { clearLocalDesign } from "../../lib/local-design-backup";
 import type { User } from "@supabase/supabase-js";
+import GoogleReviewsOptIn from "../GoogleReviewsOptIn";
 
 // Same uncompressed, CRC-checked ZIP format as the printable checkout success page.
 // PDF files are already compressed, so the archive only needs to package them.
@@ -446,6 +447,7 @@ export default function MyOrders() {
 
   return (
     <main className="my-orders">
+      {checkoutSessionId && <GoogleReviewsOptIn sessionId={checkoutSessionId} />}
 
       <div className="orders-container">
 

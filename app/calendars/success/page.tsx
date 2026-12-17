@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import GoogleReviewsOptIn from "../../GoogleReviewsOptIn";
 
 type Calendar = {
   id: string;
@@ -70,6 +71,8 @@ function CalendarSuccess() {
   }, [sessionId]);
 
   return (
+    <>
+    {sessionId && <GoogleReviewsOptIn sessionId={sessionId} />}
     <main
       style={{
         minHeight: "100vh",
@@ -218,6 +221,7 @@ function CalendarSuccess() {
         </a>
       </div>
     </main>
+    </>
   );
 }
 

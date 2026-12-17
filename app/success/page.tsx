@@ -2,6 +2,7 @@
 
 import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import GoogleReviewsOptIn from "../GoogleReviewsOptIn";
 
 type PurchasedPicture = { id: string; name: string };
 
@@ -171,6 +172,7 @@ function SuccessContent() {
 
   return (
     <main className="success-page">
+      {sessionId && <GoogleReviewsOptIn sessionId={sessionId} />}
       <h1>Thank You! <span aria-hidden="true">♡</span></h1>
       <p>Thank you for supporting NOVÉA ODELIS PRINTABLES!</p>
       <div role="status" aria-live="polite">

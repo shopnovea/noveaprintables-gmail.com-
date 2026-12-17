@@ -25,6 +25,9 @@ export default function PrivacyPolicy() {
         <p>Payments are processed by Stripe. Our website uses Vercel for hosting and website analytics, and Supabase for digital file storage. These providers process information as needed to provide their services. Please see their respective privacy policies for more information.</p>
         <p>We do not directly collect full payment card numbers through our shop. Please do not send payment card information by email.</p>
 
+        <h2 style={heading}>Google Customer Reviews</h2>
+        <p>After checkout, you may be offered an optional survey from Google Customer Reviews. If you choose to take part, we share your order number, email address, country and estimated delivery date with Google so that Google can email you a short survey about your purchase. Google may use cookies or similar technologies on our order confirmation pages to provide this service, and handles this information under the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" style={{ color: '#652C46' }}>Google Privacy Policy</a>. Taking part is optional. You can manage or block cookies in your browser settings.</p>
+
         <h2 style={heading}>Browser Storage and Downloads</h2>
         <p>Our shop uses browser session storage to remember your selected coloring pages and activities and manage your basket. Purchase confirmation links provide access to purchased files. Please keep these links private and save your downloads to your device.</p>
 
