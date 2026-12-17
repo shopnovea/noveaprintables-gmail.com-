@@ -9,6 +9,7 @@ import {
 } from "../../../../lib/keepsake-config";
 
 import {
+import { checkoutTaxCents } from "../../../../lib/stripe-tax";
   authorizePrintifyProduction,
 } from "../../../../lib/printify-orders";
 
@@ -244,11 +245,11 @@ export async function POST(request: Request) {
         session.metadata?.approved_artwork_hash !== hash ||
         session.metadata?.design_approved !== "true" ||
         session.metadata?.test_order !== "false" ||
-        session.amount_total !== order.amount_paid_cents ||
+        session.amount_total !== order.amount_paid_cents + checkoutTaxCents(session, order.amount_paid_cents) ||
         session.currency !== order.currency ||
         !payment.livemode ||
         payment.status !== "succeeded" ||
-        payment.amount_received !== order.amount_paid_cents ||
+        payment.amount_received !== order.amount_paid_cents + checkoutTaxCents(session, order.amount_paid_cents) ||
         payment.currency !== order.currency ||
         payment.metadata?.approved_artwork_hash !== hash ||
         !charge ||

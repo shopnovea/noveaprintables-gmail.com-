@@ -10,6 +10,7 @@ import { uploadApprovedArtwork } from "./printify-artwork";
 import { createPersonalizedProduct } from "./printify-products";
 import { sendOwnerAlert } from "./owner-alerts";
 import { createPrintifyOrder, verifyPrintifyOrderCost, authorizePrintifyProduction, PrintifyCostsPending } from "./printify-orders";
+import { checkoutTaxCents, stripeFeesCents } from "./stripe-tax";
 
 // The owner-only December 5 live-payment verification purchase is NEVER an
 // automatic order. Do not delete the associated Stripe/accounting history.
@@ -95,7 +96,7 @@ async function approvedFile(db: DB, order: Order): Promise<Buffer> {
   return bytes;
 }
 
-async function verifyCapturedPayment(order: Order): Promise<void> {
+async function verifyCapturedPayment(order: Order): Promise<number> {
   const key = process.env.STRIPE_SECRET_KEY || "";
   if (!(key.startsWith("sk_live_") || key.startsWith("rk_live_"))) {
     throw new Error("Live Stripe verification is not configured.");
@@ -120,10 +121,10 @@ async function verifyCapturedPayment(order: Order): Promise<void> {
       session.metadata?.design_approved !== "true" ||
       session.metadata?.test_order !== "false" ||
       session.metadata?.order_mode !== "live" ||
-      session.amount_total !== order.amount_paid_cents ||
+      session.amount_total !== order.amount_paid_cents + checkoutTaxCents(session, order.amount_paid_cents) ||
       session.currency !== order.currency ||
       !payment.livemode || payment.status !== "succeeded" ||
-      payment.amount_received !== order.amount_paid_cents ||
+      payment.amount_received !== order.amount_paid_cents + checkoutTaxCents(session, order.amount_paid_cents) ||
       payment.currency !== order.currency ||
       payment.metadata?.approved_artwork_hash !== order.approved_artwork_hash ||
       !charge || typeof charge === "string" ||
@@ -140,6 +141,7 @@ async function verifyCapturedPayment(order: Order): Promise<void> {
       disputes.data.length > 0) {
     throw new Error("Payment has a refund or dispute.");
   }
+  return checkoutTaxCents(session, order.amount_paid_cents);
 }
 
 async function reload(db: DB, id: string): Promise<Order> {
@@ -174,13 +176,15 @@ async function claim(db: DB, fn: string, id: string): Promise<boolean> {
 
 function supplierCostAllowed(order: Order, costs: {
   productionCostCents:number; shippingCostCents:number; taxCents:number; totalCostCents:number;
-}) {
+}, customerTaxCents: number) {
   if (order.product_type === "mouse-pad") {
     verifyFulfillmentCost(order.product_type,
       costs.productionCostCents, costs.shippingCostCents, costs.taxCents);
   } else {
     // Owner decision (12/16): never at a loss; tax may reduce the $5 target.
-    const fee = Math.ceil(order.amount_paid_cents * 0.029) + 30;
+    // Card fee is on the whole charge (with sales tax), plus Stripe Tax's
+    // 0.5% when tax was collected. The sales tax itself is not NOVÉA's money.
+    const fee = stripeFeesCents(order.amount_paid_cents, customerTaxCents);
     if (order.amount_paid_cents - costs.totalCostCents - fee < 0) {
       throw new Error("Supplier total would make this order lose money.");
     }
@@ -197,11 +201,12 @@ export async function processAutomaticOrder(db: DB, orderId: string): Promise<Pr
   const shippingResult = await db.from("order_shipping")
     .select("*").eq("order_id", orderId).maybeSingle();
   const shipping = shippingResult.data;
+  let customerTaxCents = 0;
   try {
     if (shippingResult.error) throw new Error("Shipping record lookup failed.");
     await validatePaidOrder(order, shipping);
     await approvedFile(db, order);
-    await verifyCapturedPayment(order);
+    customerTaxCents = await verifyCapturedPayment(order);
   } catch (error) {
     console.warn("NOVÉA automatic order validation held:", orderId,
       error instanceof Error ? error.message : "invalid order");
@@ -352,7 +357,7 @@ export async function processAutomaticOrder(db: DB, orderId: string): Promise<Pr
           if (waiting.error || !waiting.data) throw new Error("Supplier order could not be recorded.");
           return { orderId, result: "waiting_for_printify_costs" };
         }
-        supplierCostAllowed(saved.data, verified);
+        supplierCostAllowed(saved.data, verified, customerTaxCents);
         const completed = await db.from("orders").update({
           fulfillment_status: "created", fulfillment_error: null,
           printify_shipping_method: verified.shippingMethod,
@@ -388,7 +393,7 @@ export async function processAutomaticOrder(db: DB, orderId: string): Promise<Pr
     try {
       await validatePaidOrder(order, shipping);
       await approvedFile(db, order);
-      await verifyCapturedPayment(order);
+      customerTaxCents = await verifyCapturedPayment(order);
       if (order.product_creation_status !== "created" ||
           order.artwork_transfer_status !== "uploaded" ||
           !order.printify_order_id || order.printify_external_id !== order.id ||
@@ -403,7 +408,7 @@ export async function processAutomaticOrder(db: DB, orderId: string): Promise<Pr
         if (error instanceof PrintifyCostsPending) return { orderId, result: "waiting_for_printify_costs" };
         throw error;
       }
-      supplierCostAllowed(order, costs);
+      supplierCostAllowed(order, costs, customerTaxCents);
       if (order.printify_total_cost_cents === null || order.printify_total_cost_cents === undefined) {
         // First time Printify's final cost (with tax) is known: record it.
         const recorded = await db.from("orders").update({

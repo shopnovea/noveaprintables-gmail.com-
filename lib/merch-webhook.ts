@@ -25,6 +25,7 @@ import {youthCompetitorSku,youthCompetitorSkus} from "./youth-competitor-sale";
 import {budgetGarmentSku,budgetGarmentSkus} from "./budget-garment-sale";
 import {resolveKeepsakeProduct} from "./baby-kids-product";
 import {resolveExpansionSku,expansionStyleMinimumBase} from "./novea-expansion-sale";
+import {checkoutTaxCents} from "./stripe-tax";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function reply(data:object,status=200){return NextResponse.json(data,{status,headers:{"Cache-Control":"no-store"}});}
@@ -113,6 +114,12 @@ export async function recordPaidMerchandise(
  }
  const expectedTotal=productPrice+shippingCents+roundingCents;
  const fee=Math.ceil(expectedTotal*0.029)+30;
+ // Sales tax collected by Stripe Tax goes to the state; the order keeps the
+ // pre-tax amount, and the charge must equal that amount plus the tax.
+ let taxCents=0;
+ try{taxCents=checkoutTaxCents(session,expectedTotal);}
+ catch{return reply({error:"Merchandise sales tax amount requires review."},409);}
+ const chargedTotal=expectedTotal+taxCents;
  if(meta.product!==productType||meta.merch_title!==sku.title||
     meta.blueprint_id!==String(sku.blueprintId)||meta.provider_id!==String(sku.providerId)||
     meta.variant_id!==String(variantId)||meta.price_cents!==String(productPrice)||
@@ -125,15 +132,15 @@ export async function recordPaidMerchandise(
     !Number.isSafeInteger(shippingCents)||shippingCents<0||shippingCents>10000||
     !Number.isSafeInteger(production)||production!==sku.productionCostCents||
     baseShipping!==sku.estimatedShippingCents||
-    productPrice+roundingCents-production-fee<500||session.amount_total!==expectedTotal||
-    payment.amount_received!==expectedTotal||session.currency!=="usd"||payment.currency!=="usd"||
+    productPrice+roundingCents-production-fee<500||session.amount_total!==chargedTotal||
+    payment.amount_received!==chargedTotal||session.currency!=="usd"||payment.currency!=="usd"||
     session.shipping_cost?.amount_total!==chargedShipping ||
     !Object.entries(meta).every(([k,v])=>pmeta[k]===v))
   return reply({error:"Merchandise price or order metadata mismatch."},409);
  const charge=payment.latest_charge;
  if(typeof charge==="string"||!charge.paid||!charge.captured||charge.refunded||
     charge.disputed||charge.amount_refunded!==0||
-    charge.amount_captured!==expectedTotal||charge.currency!=="usd")
+    charge.amount_captured!==chargedTotal||charge.currency!=="usd")
   return reply({error:"Merchandise payment charge requires review."},409);
  const refunds=await stripe.refunds.list({payment_intent:payment.id,limit:100});
  if(refunds.has_more||refunds.data.some(v=>v.status!=="failed"&&v.status!=="canceled"))

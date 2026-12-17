@@ -32,6 +32,7 @@ import {longSleeveReplacementSku,longSleeveReplacementSkus,verifyLongSleeveRepla
 import {youthCompetitorSku,youthCompetitorSkus,verifyYouthCompetitorSupplier} from "../../../lib/youth-competitor-sale";
 import {budgetGarmentSku,budgetGarmentSkus,verifyBudgetGarment} from "../../../lib/budget-garment-sale";
 import {resolveExpansionSku,expansionStyleRegisteredBases} from "../../../lib/novea-expansion-sale";
+import { stripeTaxCode } from "../../../lib/stripe-tax";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -223,6 +224,7 @@ export async function POST(request: Request) {
             ? "FREE US "+(t.method==="economy"?"Economy":"Standard")+" Shipping"
             : "US "+(t.method==="priority"?"Priority":"Standard")+" (faster)",
           fixed_amount:{amount:t.extraCents,currency:"usd"},
+          tax_behavior:"exclusive",
           metadata:{
             novea_variant:String(variantId),novea_method:t.method,
             novea_printify:String(t.printifyMethod),
@@ -256,16 +258,19 @@ export async function POST(request: Request) {
     const session = await stripe.checkout.sessions.create({
       mode: "payment", payment_method_types: ["card"],
       customer_email: user.email, client_reference_id: user.id,
-      line_items: [{ price_data: { currency: "usd", product_data: {
+      // Sales tax (Massachusetts) is added on top by Stripe Tax; never part of the price.
+      automatic_tax: { enabled: true },
+      line_items: [{ price_data: { currency: "usd", tax_behavior: "exclusive", product_data: {
         name: "NOVÉA Personalized " + customerProductName(sku.title) + " — " + sku.option,
-        description: "Personalized merchandise, one item. Basic US shipping included." }, unit_amount: displayPrice }, quantity: 1 }],
+        description: "Personalized merchandise, one item. Basic US shipping included.",
+        tax_code: stripeTaxCode(sku.title) }, unit_amount: displayPrice }, quantity: 1 }],
       phone_number_collection: { enabled: true },
       shipping_address_collection: { allowed_countries: ["US"] },
       shipping_options: shippingOptions,
       metadata, payment_intent_data: { metadata },
       success_url: testMode ? "https://noveaodelis.com/admin?merch_test_session={CHECKOUT_SESSION_ID}" : "https://noveaodelis.com/my-orders?checkout=success&session_id={CHECKOUT_SESSION_ID}",
       cancel_url: "https://noveaodelis.com/creative-studio/products/editor?variant=" + variantId + (testMode ? "&checkout=test_cancelled" : "&checkout=cancelled")
-    }, { idempotencyKey: (testMode ? "merch-test-" : "merch-live-") + user.id + "-" + body.artworkId + "-" + variantId + "-included-basic-99-v1" });
+    }, { idempotencyKey: (testMode ? "merch-test-" : "merch-live-") + user.id + "-" + body.artworkId + "-" + variantId + "-included-basic-99-tax-v1" });
     if (!session.url) return json({ error: "Unable to start payment." }, 503);
     return json({ success: true, url: session.url, testMode,
       orderMode: testMode ? "test" : "live", artworkId: body.artworkId });
