@@ -25,6 +25,17 @@ export const HIDDEN_PRODUCT_IDS:ReadonlySet<number>=new Set([
   1183, // Wall Calendars (2027) — needs a picture per month (owner, 12/15)
   4118, // Competitor United Crew — two-tone colors; no real photo per color (owner, 12/15)
   3213, // 1/4-Zip Sweater — prints on back until its template gets the left chest (owner, 12/18)
+  // Some options print on the back or a sleeve instead of the chest; hidden
+  // until each prints on the chest for every option (owner, 12/18).
+  3451, // 12-Oz. Tough Fleece Job Shirt
+  3628, // Accord Microfleece Vest
+  4323, // Active 1/2-Zip Soft Shell Jacket
+  4324, // Active Hooded Soft Shell Jacket
+  6781, // Men's Caves Tech Quarter-Zip Pullover
+  6543, // Men's Techno Lite Three-Layer Knit Tech-Shell
+  6784, // Men's USA Made Mini Stripe Tech Polo
+  4129, // PosiCharge Competitor 2-Button Henley
+  4010, // Short Sleeve UV Capital Tech Shirt
 ]);
 export const isHiddenProduct=(blueprintId:number|null|undefined)=>
   typeof blueprintId==="number"&&HIDDEN_PRODUCT_IDS.has(blueprintId);
@@ -36,5 +47,7 @@ export const isHiddenProduct=(blueprintId:number|null|undefined)=>
  * Journals "with Inside Prints" too: their printed inside pages would come
  * out plain (owner, 12/18). Plain journals and notebooks stay: only the cover
  * is designed. */
+/** Hidden by exact name (no product number on file), owner 12/18. */
+const HIDDEN_TITLES=new Set(["women's competitor united polo"]);
 export const isHiddenTitle=(title:string|null|undefined)=>
-  typeof title==="string"&&/\b(?:calendars?|photo ?books?|coloring ?books?|board ?books?|inside prints?)\b/i.test(title);
+  typeof title==="string"&&(HIDDEN_TITLES.has(title.trim().toLowerCase())||/\b(?:calendars?|photo ?books?|coloring ?books?|board ?books?|inside prints?)\b/i.test(title));
