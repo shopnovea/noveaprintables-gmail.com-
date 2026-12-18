@@ -53,7 +53,10 @@ function officialPhoto(value:unknown):value is string{
  * The supplier key and provider/cost data never reach the browser.
  */
 export async function GET(request:Request){
-  const raw=new URL(request.url).searchParams.get("blueprintId");
+  const params=new URL(request.url).searchParams;
+  const raw=params.get("blueprintId");
+  // Product details dropdown on shop cards needs only the words, not photos.
+  const textOnly=params.get("text")==="1";
   if(!raw||!/^[1-9]\d{0,5}$/.test(raw))
     return NextResponse.json({error:"Invalid product."},{status:400});
   const blueprintId=Number(raw);
@@ -85,7 +88,7 @@ export async function GET(request:Request){
       :[];
     // Real photos only (Printify's lists mix in flat drawings).
     photoStats.checked=0;photoStats.failed=0;photoStats.drawings=0;
-    const images=Array.isArray(item.images)
+    const images=!textOnly&&Array.isArray(item.images)
       ?(await realPhotosOnly([...new Set(item.images.filter(officialPhoto))].slice(0,30))).slice(0,16)
       :[];
     return NextResponse.json({

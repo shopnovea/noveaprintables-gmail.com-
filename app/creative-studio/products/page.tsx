@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState ,useRef} from "react";
+import { createContext, useContext, useEffect, useState ,useRef} from "react";
 import Link from "next/link";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {isHiddenProduct,isHiddenTitle} from "../../../lib/hidden-products";
@@ -1574,7 +1574,10 @@ function priceLabel(cents:number) { return new Intl.NumberFormat("en-US", {style
 function SharedCatalogCard({children,cardRef}:{children:React.ReactNode;cardRef?:React.Ref<HTMLElement>}) {
  return <article ref={cardRef} className="novea-specialty-card novea-equal-card" style={{background:"white",border:"1px solid #ded8d1",borderRadius:16,padding:16,minWidth:0,display:"flex",flexDirection:"column",gap:9,fontSize:15}}>{children}</article>;
 }
+/** The card's "Product details ▾", shown above its price (owner, 12/18). */
+const CardDetailsContext=createContext<React.ReactNode>(null);
 function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;stylePicker:React.ReactNode;toteSizePicker?:React.ReactNode}) {
+ const cardDetails=useContext(CardDetailsContext);
  const images=usePrintifyGallery(p.title,p.images);
  // Show the unique oval from the second ceramic supplier; its circle
  // duplicates the four-shape ornament. Keep original SKU index intact.
@@ -1740,6 +1743,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
    </div>
  </>}
  {toteSizePicker && <div className="novea-tote-size-picker" style={{background:"#f9f3ed",border:"1px solid #e4d5ca",borderRadius:12,padding:"12px 14px",marginTop:8}}>{toteSizePicker}</div>}
+ {cardDetails}
  <div className="novea-card-purchase">
  <p aria-live="polite" role="status" style={{fontSize:20,fontWeight:700,margin:0}}>
    {!selectedApprovedOption?"Price not approved":
@@ -1874,6 +1878,7 @@ const wrappingCatalogOptions:Record<string,string[]> = {
   ],
 };
 function NewArrivalProductCard({product:p}:{product:Product}) {
+  const cardDetails=useContext(CardDetailsContext);
   const babyStyle=BABY_KIDS_SALE_OPTIONS.find(v=>v.title===p.title);
   const [babyOptions,setBabyOptions]=useState<Array<{
     variantId:number;option:string;size:string;color:string;inStock:boolean;
@@ -2079,6 +2084,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
       </strong>}
     </p>}
     {NEXT_SCREEN_11_CANDIDATES.some(v=>v.variantId===selected&&v.printPositions.length>1)&&<p style={{fontSize:12,color:"#604f55",margin:"6px 0"}}>Your approved artwork prints on both sides of this bag.</p>}
+    {cardDetails}
     <div className="novea-specialty-bottom">
       <p className="novea-specialty-price" aria-live="polite">
         {!approvedChoice?"Price pending verification":
@@ -2118,6 +2124,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
 /** Non-orderable styles are displayed as simple previews, never as a
  * technical supplier audit or an apparently selectable checkout SKU. */
 function SpecialtyProductCard({product:p}:{product:Product}){
+  const cardDetails=useContext(CardDetailsContext);
   const images=usePrintifyGallery(p.title,p.images);
   const [galleryIndex,setGalleryIndex]=useState<number|null>(null);
   const [photoFailed,setPhotoFailed]=useState(false);
@@ -2199,6 +2206,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
         <p className="novea-specialty-status">Same personalized design on both sides.</p>}
       {p.title==="Engraved Leatherette Ornament"&&
         <p className="novea-specialty-status">Laser engraving is monochrome, not full-color printing.</p>}
+      {cardDetails}
       <p aria-live="polite" className="novea-specialty-price">
         {variant
           ?priceLabel(verifiedCatalogPrices.get(selected)??variant.retailCents):"Price not approved"}
@@ -2865,14 +2873,37 @@ function descriptionParagraphs(raw:string|undefined):string[]{
   return text.split(/\n\s*\n/).map(s=>s.replace(/\s+/g," ").trim()).filter(s=>s.length>1);
 }
 /** "Product details ▾" under every product card (owner, 12/18: buyable
- * products showed no description at all). */
-function ProductDetailsDropdown({text}:{text?:string}){
-  const paragraphs=descriptionParagraphs(text);
-  if(!paragraphs.length||paragraphs.join(" ").length<20)return null;
-  return <details className="novea-product-details">
+ * products showed no description). Loads the supplier's description,
+ * features and care only when a shopper opens it. */
+function ProductDetailsDropdown({text,blueprintId}:{text?:string;blueprintId?:number}){
+  const own=descriptionParagraphs(text);
+  const [loaded,setLoaded]=useState<null|"loading"|"none"|{
+    paragraphs:string[];features:Array<{title:string;details:string}>;care:string[]}>(null);
+  if(!blueprintId&&own.join(" ").length<20)return null;
+  function load(){
+    if(loaded||!blueprintId)return;
+    setLoaded("loading");
+    fetch("/api/public-product-details?text=1&blueprintId="+blueprintId)
+      .then(r=>r.ok?r.json():null)
+      .then((d:{description?:string|null;features?:Array<{title:string;details:string}>;care?:string[]}|null)=>{
+        const paragraphs=descriptionParagraphs(d?.description??"");
+        const features=Array.isArray(d?.features)?d!.features.filter(f=>f?.title):[];
+        const care=Array.isArray(d?.care)?d!.care.filter(Boolean):[];
+        setLoaded(paragraphs.length||features.length||care.length?{paragraphs,features,care}:"none");
+      }).catch(()=>setLoaded("none"));
+  }
+  const body=loaded&&typeof loaded==="object"?loaded:null;
+  const paragraphs=body?.paragraphs.length?body.paragraphs:own;
+  return <details className="novea-product-details"
+    onToggle={e=>{if((e.currentTarget as HTMLDetailsElement).open)load();}}>
     <summary>Product details <span aria-hidden="true">▾</span></summary>
     <div className="novea-product-details-panel">
+      {loaded==="loading"&&!own.length&&<p>Loading details…</p>}
       {paragraphs.map((s,i)=><p key={i}>{s}</p>)}
+      {body&&body.features.length>0&&<ul>{body.features.map((f,i)=>
+        <li key={i}><b>{f.title}</b>{f.details?": "+f.details:""}</li>)}</ul>}
+      {body&&body.care.length>0&&<p><b>Care:</b> {body.care.join(" · ")}</p>}
+      {loaded==="none"&&!own.length&&<p>Details aren't available right now. Questions? Email noveaprintables@gmail.com.</p>}
     </div>
   </details>;
 }
@@ -3301,12 +3332,13 @@ for(const p of publishedProducts){
          <div className="novea-product-slot">
            {category==="All"&&<span className="novea-product-category">{categoryName(storefrontCategory(p))}</span>}
            
+           <CardDetailsContext.Provider value={<ProductDetailsDropdown text={p.description} blueprintId={p.blueprintId}/>}>
            {p.title==="Medium Cotton Canvas Tote"
              ?<ToteSizeGroupCard/>
              :p.pendingReview?<NewArrivalProductCard product={p}/>
              :p.specialty?<SpecialtyProductCard product={p}/>
              :<ProductCard product={p} stylePicker={null}/>}
-           <ProductDetailsDropdown text={p.description}/>
+           </CardDetailsContext.Provider>
          </div>
        </VerifiedCatalogCard>)}
      </div>
