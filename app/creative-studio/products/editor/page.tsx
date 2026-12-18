@@ -425,6 +425,16 @@ function BabyKidsVariantPickers({variants,selected,onChange}:{
     </label>
   </div>;
 }
+/** "front_left_chest" → "Front left chest"; print-ready files are 300 pixels per inch. */
+function spotLabel(position:string){
+  const words=position.replace(/_(?:dtf|dtg|sublimation|embroidery)$/,"").split("_").filter(Boolean);
+  const s=words.join(" ");return s?s[0].toUpperCase()+s.slice(1):"Front";
+}
+function printInches(w:number,h:number){
+  const r=(n:number)=>Math.round(n/300*2)/2;
+  const wi=r(w),hi=r(h);if(!(wi>0&&hi>0))return "";
+  return (wi*hi<=20?"a small area, about ":"print area about ")+wi+" × "+hi+" in";
+}
 export default function UniversalPage() {
   const [variant,setVariant]=useState<string|null>(null);
   const [ready,setReady]=useState(false);
@@ -627,6 +637,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   expansionBlueprintId?:number|null
 }) {
   const PRINT_WIDTH=product.width, PRINT_HEIGHT=product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
+  const printSpot=typeof (product as {position?:unknown}).position==="string"?(product as {position:string}).position:"";
   // The supplier's 1.5 x 72-inch ribbon area is exceptionally narrow.
   // Magnify only the editing view horizontally; the downloaded and
   // confirmed artwork retains its exact 1136 x 21600 print dimensions.
@@ -735,7 +746,10 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   // affects only the artwork canvas and its transparency.
   const isVerifiedBabyFabric=BABY_KIDS_SALE_OPTIONS.some(v=>
     v.title===product.name);
-  const fabricProduct = !!shirtPhoto || isTote || isVerifiedBabyFabric;
+  // Anything worn or carried: never print a background box onto the
+  // product's own color (only the customer's artwork prints).
+  const wearable=/\b(?:t-?shirts?|tees?|shirts?|hoodies?|sweatshirts?|sweaters?|zip|pullovers?|jackets?|polos?|jerseys?|tanks?|tank tops?|crew ?necks?|v-necks?|raglans?|bodysuits?|onesies?|rompers?|leggings|shorts|joggers|pants|sweatpants|dress(?:es)?|skirts?|caps?|hats?|beanies?|aprons?|bags?|totes?|backpacks?|bandanas?|socks|bibs?|fleece|vests?|cardigans?|scarf|scarves|hip packs?|slings?|duffels?)\b/i.test(product.name);
+  const fabricProduct = !!shirtPhoto || isTote || isVerifiedBabyFabric || wearable;
   const shapeText = `${product.name} ${product.option}`.toLowerCase();
   const shape = /heart/.test(shapeText) ? "heart" : /snowflake/.test(shapeText) ? "snowflake" : /stocking/.test(shapeText) ? "stocking" : /tree/.test(shapeText) ? "tree" : /bell/.test(shapeText) ? "bell" : /star/.test(shapeText) ? "star" : /round|circle|keyring tag|soapstone car coaster/.test(shapeText) ? "round" : /oval/.test(shapeText) ? "oval" : "rectangle";
   const ornament = /ornament/i.test(product.name), keyring = /keychain|keyring/i.test(product.name);
@@ -1896,6 +1910,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       <div className="workspace">
         <section ref={stickyWorkspaceRef} className="preview-section" id="novea-edit-workspace" style={{scrollMarginTop:24,top:stickyWorkspaceTop}}>
           <h2>Design Workspace</h2>
+          {printSpot&&<p style={{margin:"-8px 0 12px",textAlign:"center",fontSize:14,color:"#493B43"}}>
+            <b>Prints on: {spotLabel(printSpot)}</b>{" · "}{printInches(PRINT_WIDTH,PRINT_HEIGHT)}
+            <br/><small style={{color:"#6b5a62"}}>The box below is that print area. Upload your design to see exactly where it prints.</small></p>}
           <button className="novea-new-design" type="button"
             onClick={()=>{if(window.confirm("Clear the working artwork? Saved designs will not be deleted.")){setObjects([]);setSelected(null);setSavedId(null);setDesignTitle(defaultTitle);setBackground("#ffffff");}}}>
             Start a New Design
@@ -2163,6 +2180,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
               </>
               :<ProductArtworkPreview
                 blueprintId={expansionBlueprintId} variantId={Number(product.id)}
+                position={printSpot}
                 name={product.name} option={product.option}
                 photo={finalProductPhoto.url}
                 artwork={hasArtwork?livePreview:null}
@@ -2209,7 +2227,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 Choose an approved option to order.</p>}
           </section>
           <h2 className="novea-tools-heading">Your Tools</h2>
-          <details open>
+          <details>
             <summary>Upload Artwork or Photo</summary>
 
             <div className="tool-content">
@@ -2478,7 +2496,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             </div>
           </details>
 
-          {!fabricProduct && <details open>
+          {!fabricProduct && <details>
             <summary>Printed Artwork Background</summary>
 
             <div className="tool-content">

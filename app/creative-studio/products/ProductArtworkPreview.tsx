@@ -21,9 +21,9 @@ function shrink(src:string,max:number):Promise<string>{
  });
 }
 const OWN_PHOTO=/^https:\/\/[a-z0-9.-]+\/storage\/v1\/object\/public\/novea-option-photos\//;
-export default function ProductArtworkPreview({name,option,artwork,photo,width,height,blueprintId,variantId}:{
+export default function ProductArtworkPreview({name,option,artwork,photo,width,height,blueprintId,variantId,position}:{
  name:string;option:string;artwork:string|null;photo:string|null;width:number;height:number;
- blueprintId?:number|null;variantId?:number}){
+ blueprintId?:number|null;variantId?:number;position?:string}){
  const [failed,setFailed]=useState<string|null>(null);
  // Plain photo of the exact option (no other people's designs), when made.
  const [plain,setPlain]=useState<string|null>(null);
@@ -58,7 +58,7 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
      // Keep uploads well under the server's request limit.
      const image=artwork.length<3_000_000?artwork:await shrink(artwork,1600);
      const r=await fetch("/api/product-preview",{method:"POST",headers:{"Content-Type":"application/json"},
-       body:JSON.stringify({blueprintId,variantId,image})});
+       body:JSON.stringify({blueprintId,variantId,image,position})});
      const d=await r.json().catch(()=>({}));
      if(!r.ok||typeof d.url!=="string")throw Error(d.error||"Preview unavailable right now.");
      setReal({url:d.url,for:forKey});

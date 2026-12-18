@@ -36,7 +36,7 @@ type Shop={id?:string;visible?:boolean;
 export async function POST(request:Request){
   const admin=serviceStorage();
   if(!admin)return reply({error:"Preview unavailable"},503);
-  let body:{blueprintId?:unknown;variantId?:unknown;image?:unknown};
+  let body:{blueprintId?:unknown;variantId?:unknown;image?:unknown;position?:unknown};
   try{body=await request.json();}catch{return reply({error:"Invalid request"},400);}
   const bp=Number(body.blueprintId),vid=Number(body.variantId);
   const image=typeof body.image==="string"?body.image:"";
@@ -74,7 +74,10 @@ export async function POST(request:Request){
     const v=(Array.isArray(raw)?raw:raw.variants??[]).find(x=>x.id===vid&&x.is_available!==false);
     const spots=(v?.placeholders??[]).filter(p=>typeof p.position==="string"&&
       /^[a-z_]{1,40}$/.test(p.position)&&(p.width??0)>=100&&(p.height??0)>=100);
-    const spot=spots.find(p=>p.position==="front")??spots[0];
+    // Same print spot the order uses (sent by the editor), so the preview
+    // shows exactly where the design will print.
+    const wanted=typeof body.position==="string"?body.position:"";
+    const spot=spots.find(p=>p.position===wanted)??spots.find(p=>p.position==="front")??spots[0];
     if(!spot)return reply({error:"This option has no printable area."},422);
     const upload=await printify<{id?:string}>("/v1/uploads/images.json",{method:"POST",
       body:{file_name:"novea-preview-"+randomBytes(6).toString("hex")+"."+(m[1]==="png"?"png":"jpg"),
