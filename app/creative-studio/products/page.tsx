@@ -2964,7 +2964,7 @@ function skipOwnerHiddenPhoto(title:string,photos:string[]):string[]{
 }
 /** Paper/print finishes (Matte, Glossy…) don't change how a supplier photo
  * looks, so — like sizes — they never get their own photo stop (owner, 12/18). */
-const FINISH_VALUE=/^(?:matte|glossy|gloss|satin|luster|lustre|semi[- ]?gloss(?:y)?|metallic|pearl|silk|velvet|archival|uncoated|coated)(?:\s+(?:paper|finish|photo paper))?$/i;
+const FINISH_VALUE=/^(?:matte|glossy|gloss|satin|luster|lustre|semi[- ]?gloss(?:y)?|metallic|pearl|silk|velvet|archival|uncoated|coated|holographic|transparent|clear|white vinyl|clear vinyl|holographic vinyl)(?:\s+(?:paper|finish|photo paper|vinyl))?$/i;
 /** Which split columns change the look: not sizes, not finish-only columns. */
 function lookColumns(split:{names:string[];parts:string[][]}):boolean[]{
   return split.names.map((name,c)=>!name.startsWith("Size")&&
