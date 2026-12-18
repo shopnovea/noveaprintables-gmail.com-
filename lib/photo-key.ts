@@ -1,6 +1,7 @@
-/** One key per picture, the same for every size of it: Printify's 24-char
- * image id when the address has one, else the address without its query. */
+/** One key per picture: its address without the query (so ?s=520 and other
+ * sizes of the same picture match). Not a 24-character id inside the
+ * address: Printify mockup addresses share their PRODUCT's id, so that hid
+ * every photo of a product at once (owner, 12/18). */
 export function photoKey(url: string): string {
-  const id = url.match(/[0-9a-f]{24}/i)?.[0];
-  return id ? id.toLowerCase() : url.split("?")[0];
+  return url.split("?")[0].split("#")[0];
 }

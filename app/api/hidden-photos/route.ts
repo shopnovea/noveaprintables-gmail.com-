@@ -2,6 +2,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { readHiddenPhotos, hidePhoto, showPhoto } from "../../../lib/hidden-photos";
+import { photoKey } from "../../../lib/photo-key";
 
 /** GET (public): which photos the shop should skip. POST (owner only):
  * list / hide / show. Display only; products are never changed. */
@@ -21,7 +22,10 @@ async function ownerAuthorized(request: Request) {
 
 export async function GET() {
   const v = await readHiddenPhotos();
-  return NextResponse.json({ keys: Object.keys(v.photos) },
+  // Keys are worked out from each saved picture's address (older entries
+  // were saved under a shared id; this keeps only that one picture hidden).
+  const keys = [...new Set(Object.values(v.photos).map(p => photoKey(p.url)))];
+  return NextResponse.json({ keys },
     { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=300" } });
 }
 
