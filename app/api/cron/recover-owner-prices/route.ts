@@ -380,6 +380,11 @@ async function recoverOne(
     // panel, otherwise the largest panel the cost record already prints.
     const primary=usable.find(x=>x.position==="front")??
       [...usable].filter(x=>/front/.test(x.position!)).sort((x,y)=>areaOf(y)-areaOf(x))[0]??
+      // No front: a chest spot (left first), never the back or a sleeve
+      // when the front of the item can be printed (owner, 12/18).
+      usable.find(x=>/left_?chest|chest_?left/.test(x.position!))??
+      usable.find(x=>/chest/.test(x.position!))??
+      [...usable].filter(x=>!/back|sleeve/.test(x.position!)).sort((x,y)=>areaOf(y)-areaOf(x))[0]??
       [...usable].sort((x,y)=>areaOf(y)-areaOf(x))[0];
     let printable:typeof usable=[];
     if(primary&&!multiPage){
