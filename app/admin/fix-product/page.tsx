@@ -260,6 +260,8 @@ export default function FixProduct(){
     </div>
     {photoNote&&<p style={{fontWeight:700}}>{photoNote}</p>}
     <h2 style={{color:"#652C46",marginTop:34}}>Fix one product</h2>
+    <p style={{background:"#EEF6EF",border:"1px solid #4F8A5E",borderRadius:10,padding:10}}>
+      Read-only checks: <a href="/admin/checks" style={{fontWeight:700,color:"#2F5E3B"}}>Low profits &amp; new Printify products →</a></p>
     <p>Type a product name, then click <b>Fix</b>. It adds every size and color
       Printify offers (priced at $5+ profit), makes its option photos, and tells
       you what happened. No orders or charges; approved prices stay the same.</p>
@@ -302,6 +304,10 @@ function ChangePrices({titles}:{titles:string[]}){
     catch(e){setMsg(e instanceof Error?e.message:"Could not load.");}
     setBusy(false);
   }
+  useEffect(()=>{const t=new URLSearchParams(window.location.search).get("price");
+    if(t){setQ(t);void load(t);}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[]);
   const fee=(c:number)=>Math.ceil(c*0.029)+30;
   const proposed=(r:PriceRow)=>{const e=edits[r.variantId];return e===undefined?null:toCents99(e);};
   async function save(){

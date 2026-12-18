@@ -2,7 +2,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getPrintifyConfig } from "../../../../lib/printify";
-import { ownerPriceView, clearExpansionPriceCache } from "../../../../lib/novea-expansion-sale";
+import { ownerPriceView, clearExpansionPriceCache, ownerPricedTitles } from "../../../../lib/novea-expansion-sale";
 import { readPriceOverrides, savePriceOverrides } from "../../../../lib/price-overrides";
 
 /** Owner "Change prices" tool. load: one product's options with Printify's
@@ -61,6 +61,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Sign in to NOVÉA Management first." }, { status: 401, headers: noStore });
   let body: { action?: unknown; title?: unknown; prices?: unknown } = {};
   try { body = await request.json(); } catch { /* checked below */ }
+  if (body.action === "list")
+    return NextResponse.json({ titles: await ownerPricedTitles() }, { headers: noStore });
   const title = typeof body.title === "string" ? body.title.slice(0, 200) : "";
   if (!title) return NextResponse.json({ error: "Choose a product." }, { status: 400, headers: noStore });
 

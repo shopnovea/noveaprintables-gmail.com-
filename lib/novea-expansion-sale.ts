@@ -466,6 +466,13 @@ export async function pinterestExpansionRows(){
 
 /** Change prices tool: forget the 25-second copy so a saved price shows now. */
 export function clearExpansionPriceCache(){cached=null;}
+/** Every shop product whose price the Change prices tool can read. */
+export async function ownerPricedTitles():Promise<string[]>{
+  const snap=await snapshot();
+  if(!snap)return [];
+  return snap.items.filter(x=>snap.priceReviews[String(x.blueprintId)]?.status==="PRICE_PROPOSAL_READY")
+    .map(x=>x.title).sort((a,b)=>a.localeCompare(b));
+}
 /** Change prices tool: one product's options with saved cost, shipping and
  * current price (owner overrides applied), plus its cost record. */
 export async function ownerPriceView(title:string){
