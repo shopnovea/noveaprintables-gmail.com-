@@ -31,6 +31,9 @@ export const isHiddenProduct=(blueprintId:number|null|undefined)=>
 /** Calendars, photo books, coloring books and board books need a different
  * picture on every page; our editor designs one print area, so a customer
  * would get blank pages. Every one of them (including newer supplier
- * records) stays hidden until a page-by-page editor exists (owner, 12/16). */
+ * records) stays hidden until a page-by-page editor exists (owner, 12/16).
+ * Journals "with Inside Prints" too: their printed inside pages would come
+ * out plain (owner, 12/18). Plain journals and notebooks stay: only the cover
+ * is designed. */
 export const isHiddenTitle=(title:string|null|undefined)=>
-  typeof title==="string"&&/\b(?:calendars?|photo ?books?|coloring ?books?|board ?books?)\b/i.test(title);
+  typeof title==="string"&&/\b(?:calendars?|photo ?books?|coloring ?books?|board ?books?|inside prints?)\b/i.test(title);

@@ -2855,6 +2855,27 @@ function safeOptionPhotos(raw:unknown):Record<string,string>{
  * just to appear. Product components and checkout retain separate
  * approved-SKU and financial validation before any purchase.
  */
+/** Supplier description as plain paragraphs (supplier text may carry HTML). */
+function descriptionParagraphs(raw:string|undefined):string[]{
+  if(!raw)return [];
+  const text=raw.replace(/<\s*br\s*\/?>/gi,"\n").replace(/<\/(?:p|li|div|h[1-6])>/gi,"\n\n")
+    .replace(/<li[^>]*>/gi,"• ").replace(/<[^>]+>/g,"")
+    .replace(/&nbsp;/g," ").replace(/&amp;/g,"&").replace(/&quot;/g,"\"").replace(/&#0?39;|&apos;/g,"'")
+    .replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&rsquo;/g,"’").replace(/&ldquo;|&rdquo;/g,"\"");
+  return text.split(/\n\s*\n/).map(s=>s.replace(/\s+/g," ").trim()).filter(s=>s.length>1);
+}
+/** "Product details ▾" under every product card (owner, 12/18: buyable
+ * products showed no description at all). */
+function ProductDetailsDropdown({text}:{text?:string}){
+  const paragraphs=descriptionParagraphs(text);
+  if(!paragraphs.length||paragraphs.join(" ").length<20)return null;
+  return <details className="novea-product-details">
+    <summary>Product details <span aria-hidden="true">▾</span></summary>
+    <div className="novea-product-details-panel">
+      {paragraphs.map((s,i)=><p key={i}>{s}</p>)}
+    </div>
+  </details>;
+}
 function VerifiedCatalogCard({children}:{children:React.ReactNode}){
   return <div className="novea-product-grid-item" data-listing-status="visible">{children}</div>;
 }
@@ -3285,6 +3306,7 @@ for(const p of publishedProducts){
              :p.pendingReview?<NewArrivalProductCard product={p}/>
              :p.specialty?<SpecialtyProductCard product={p}/>
              :<ProductCard product={p} stylePicker={null}/>}
+           <ProductDetailsDropdown text={p.description}/>
          </div>
        </VerifiedCatalogCard>)}
      </div>
