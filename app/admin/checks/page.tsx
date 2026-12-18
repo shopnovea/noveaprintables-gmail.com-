@@ -55,6 +55,27 @@ export default function Checks(){
     setLowBusy(false);
   }
 
+  // ---- Print spots ----
+  const [spotBusy,setSpotBusy]=useState(false);
+  const [spotNote,setSpotNote]=useState("");
+  const [spotRows,setSpotRows]=useState<Array<{title:string;positions:string[]}>>([]);
+  async function findSpots(){
+    setSpotBusy(true);setSpotRows([]);setSpotNote("Getting your product list…");
+    try{
+      const {titles}=await ownerPost("/api/admin/price-tool",{action:"list"}) as {titles?:string[]};
+      const list=[...(titles??[])];const total=list.length;const found:Array<{title:string;positions:string[]}>=[];let done=0;
+      const worker=async()=>{for(;;){const t=list.shift();if(!t)return;
+        try{const r=await ownerPost("/api/admin/price-tool",{action:"spot",title:t}) as {positions?:string[]};
+          const pos=r.positions??[];
+          if(pos.some(x=>/back|sleeve/.test(x))){found.push({title:t,positions:pos});setSpotRows([...found].sort((a,b)=>a.title.localeCompare(b.title)));}
+        }catch{/* skipped */}
+        done++;setSpotNote("Checked "+done+" of "+total+"…");}};
+      await Promise.all([worker(),worker(),worker()]);
+      setSpotNote(found.length?"Done. "+found.length+" product(s) print on a back or sleeve. Nothing was changed.":"Done. No product prints on a back or sleeve. Nothing was changed.");
+    }catch(e){setSpotNote(e instanceof Error?e.message:"Check stopped.");}
+    setSpotBusy(false);
+  }
+
   // ---- New Printify products ----
   const [newBusy,setNewBusy]=useState(false);
   const [newNote,setNewNote]=useState("");
@@ -115,6 +136,15 @@ export default function Checks(){
       {low.some(p=>p.options.some(o=>!o.costIsLive))&&<p style={{fontSize:13}}>* Printify&apos;s current cost couldn&apos;t be read; the saved cost is shown.</p>}
       {failed.length>0&&<p style={{fontSize:13}}>Couldn&apos;t check: {failed.join(", ")}. Run again later.</p>}
       <p style={{fontSize:13,color:"#6b5a62"}}>Covers products on the newer price system (most of the shop). Older products keep their prices, and an order is never sent to Printify at a loss.</p>
+    </section>
+
+    <section style={box}>
+      <h2 style={{marginTop:0}}>Find products printing on a back or sleeve</h2>
+      <p>Lists products whose orders print on the back or a sleeve instead of the front. Takes a few minutes; keep this page open.</p>
+      <button type="button" style={{...btn,opacity:spotBusy?.6:1}} disabled={spotBusy} onClick={()=>void findSpots()}>
+        {spotBusy?"Checking…":"Find back/sleeve prints"}</button>
+      {spotNote&&<p style={{fontWeight:700}}>{spotNote}</p>}
+      {spotRows.length>0&&<ol>{spotRows.map(r=><li key={r.title}>{r.title} <small style={{color:"#8a7a80"}}>prints on: {r.positions.map(x=>x.replaceAll("_"," ")).join(", ")}</small></li>)}</ol>}
     </section>
 
     <section style={box}>

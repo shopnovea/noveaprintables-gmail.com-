@@ -2,7 +2,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getPrintifyConfig } from "../../../../lib/printify";
-import { ownerPriceView, clearExpansionPriceCache, ownerPricedTitles } from "../../../../lib/novea-expansion-sale";
+import { ownerPriceView, clearExpansionPriceCache, ownerPricedTitles, expansionEditorOptions } from "../../../../lib/novea-expansion-sale";
 import { readPriceOverrides, savePriceOverrides } from "../../../../lib/price-overrides";
 
 /** Owner "Change prices" tool. load: one product's options with Printify's
@@ -66,6 +66,13 @@ export async function POST(request: Request) {
   const title = typeof body.title === "string" ? body.title.slice(0, 200) : "";
   if (!title) return NextResponse.json({ error: "Choose a product." }, { status: 400, headers: noStore });
 
+  if (body.action === "spot") {
+    // Read-only: where this product's orders print (same rule checkout uses).
+    const v = await ownerPriceView(title);
+    if (!v) return NextResponse.json({ positions: [] }, { headers: noStore });
+    const opts = await expansionEditorOptions(v.blueprintId).catch(() => []);
+    return NextResponse.json({ positions: [...new Set(opts.map(o => o.position))] }, { headers: noStore });
+  }
   if (body.action === "load") {
     const v = await view(title);
     if (!v) return NextResponse.json({ error: "This product's prices can't be changed here yet (it isn't on the newer price system)." }, { status: 404, headers: noStore });
