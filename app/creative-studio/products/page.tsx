@@ -1,5 +1,7 @@
 "use client";
 import { createContext, useContext, useEffect, useState ,useRef} from "react";
+import { photoKey } from "../../../lib/photo-key";
+import { supabase } from "../../../lib/supabase";
 import Link from "next/link";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {isHiddenProduct,isHiddenTitle} from "../../../lib/hidden-products";
@@ -1574,6 +1576,20 @@ function priceLabel(cents:number) { return new Intl.NumberFormat("en-US", {style
 function SharedCatalogCard({children,cardRef}:{children:React.ReactNode;cardRef?:React.Ref<HTMLElement>}) {
  return <article ref={cardRef} className="novea-specialty-card novea-equal-card" style={{background:"white",border:"1px solid #ded8d1",borderRadius:16,padding:16,minWidth:0,display:"flex",flexDirection:"column",gap:9,fontSize:15}}>{children}</article>;
 }
+/** Photos the owner hid from the shop (display only; the product, price,
+ * options and checkout are never touched). */
+type HiddenPhotosApi={keys:Set<string>;hide:(url:string,title:string)=>Promise<void>};
+const HiddenPhotosContext=createContext<HiddenPhotosApi>({keys:new Set(),hide:async()=>{}});
+/** Drop hidden photos, but always keep at least one. */
+function visiblePhotos(list:string[],keys:Set<string>):string[]{
+  if(!keys.size)return list;
+  const kept=list.filter(u=>!keys.has(photoKey(u)));
+  return kept.length?kept:list.slice(0,1);
+}
+function visibleOptionPhotos(map:Record<string,string>,keys:Set<string>):Record<string,string>{
+  if(!keys.size)return map;
+  return Object.fromEntries(Object.entries(map).filter(([,u])=>!keys.has(photoKey(u))));
+}
 /** The card's "Product details ▾", shown above its price (owner, 12/18). */
 const CardDetailsContext=createContext<React.ReactNode>(null);
 function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;stylePicker:React.ReactNode;toteSizePicker?:React.ReactNode}) {
@@ -2582,8 +2598,9 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
       .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
     return()=>controller.abort();
   },[product.blueprintId]);
-  const gallery=skipOwnerHiddenPhoto(product.title,uniquePhotos((details?.images?.length?details.images:product.images).filter(src=>typeof src==="string"&&
-    src.startsWith("https://images.printify.com/"))));
+  const hiddenPhotos=useContext(HiddenPhotosContext);
+  const gallery=visiblePhotos(skipOwnerHiddenPhoto(product.title,uniquePhotos((details?.images?.length?details.images:product.images).filter(src=>typeof src==="string"&&
+    src.startsWith("https://images.printify.com/")))),hiddenPhotos.keys);
   const chosen=Math.min(selectedImage,Math.max(0,gallery.length-1));
   const chosenReady=readyOptions.find(p=>p.variantId===selectedOptionId);
   return <div className="novea-browse-detail">
@@ -2670,7 +2687,9 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const [photo,setPhoto]=useState<number|null>(null);
  const [loading,setLoading]=useState(false);
  // Printify photo of each exact option (sample design), when available.
- const [optionPhotos,setOptionPhotos]=useState<Record<string,string>>({});
+ const [optionPhotosRaw,setOptionPhotos]=useState<Record<string,string>>({});
+ const hiddenPhotos=useContext(HiddenPhotosContext);
+ const optionPhotos=visibleOptionPhotos(optionPhotosRaw,hiddenPhotos.keys);
  const [photosPending,setPhotosPending]=useState(false);
  // Real product photo first; an option's (sometimes illustrated) preview
  // only takes over once the shopper actually picks an option.
@@ -2685,7 +2704,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      fetch("/api/option-photos?blueprintId="+id,{signal:c.signal}).then(r=>r.ok?r.json():null).catch(()=>null)
    ]).then(([d,o,p])=>{
      if(c.signal.aborted)return;
-     if(p?.photos&&typeof p.photos==="object")setOptionPhotos(safeOptionPhotos(p.photos));
+     if(p?.photos&&typeof p.photos==="object")setOptionPhotos(product.title in SKIP_FIRST_PHOTOS?{}:safeOptionPhotos(p.photos));
      setPhotosPending(p?.pending===true);
      if(d?.blueprintId===id)setDetails(d);
      const rows=Array.isArray(o?.options)?o.options.filter((v:{variantId:number;option:string;priceCents:number})=>Number.isSafeInteger(v.variantId)&&typeof v.option==="string"&&Number.isSafeInteger(v.priceCents)&&v.priceCents>0):[];
@@ -2702,7 +2721,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      tries++;
      void fetch("/api/option-photos?blueprintId="+id).then(r=>r.ok?r.json():null).then(p=>{
        if(!active||!p)return;
-       if(p.photos&&typeof p.photos==="object")setOptionPhotos(safeOptionPhotos(p.photos));
+       if(p.photos&&typeof p.photos==="object")setOptionPhotos(product.title in SKIP_FIRST_PHOTOS?{}:safeOptionPhotos(p.photos));
        if(p.pending!==true)setPhotosPending(false);
      }).catch(()=>{});
      if(tries>=10){window.clearInterval(timer);setPhotosPending(false);}
@@ -2711,7 +2730,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  },[photosPending,product.blueprintId]);
  // Once the real-photo list arrives it replaces the saved photo, which can
  // be one of Printify's flat drawings.
- const gallery=skipOwnerHiddenPhoto(product.title,uniquePhotos(details?.images?.length?details.images:product.images));
+ const gallery=visiblePhotos(skipOwnerHiddenPhoto(product.title,uniquePhotos(details?.images?.length?details.images:product.images)),hiddenPhotos.keys);
  const chosen=options.find(v=>v.variantId===selected);
  // Ask Printify (through the same check checkout uses) whether the chosen
  // size/color can be made BEFORE the shopper spends time designing it.
@@ -2795,6 +2814,13 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  if(nothingOrderable&&!ownerBrowser())return null;
  return <SharedCatalogCard cardRef={cardRef}>
    <div style={{position:"relative"}}>
+   {ownerBrowser()&&shownPhoto&&<button type="button" title="Owner only: hide this photo from shoppers"
+     onClick={async e=>{e.stopPropagation();
+       if(!window.confirm("Hide this photo from the shop?\n\nOnly the picture is hidden. The product, its price and options don't change, and you can bring it back from the admin page."))return;
+       try{await hiddenPhotos.hide(shownPhoto,product.title);setPhoto(null);}
+       catch(err){window.alert(err instanceof Error?err.message:"Could not hide the photo.");}}}
+     style={{position:"absolute",top:6,left:6,zIndex:4,fontSize:11,fontWeight:700,padding:"4px 8px",borderRadius:12,
+       border:"1px solid #652c46",background:"rgba(255,255,255,.95)",color:"#652c46",cursor:"pointer"}}>Hide photo</button>}
    <button className="novea-specialty-image" style={{position:"relative",height:190,width:"100%",borderRadius:10,overflow:"hidden",padding:0,border:0,background:"#f5f2ee"}} type="button" onClick={()=>onView()}>
      {garment&&chosen&&photo===null?<PrintifyShirtPreview key={chosen.variantId} name={product.title} option={chosen.option} variantId={chosen.variantId} fallbackPhoto={shownPhoto??null} exactColorPhoto={!!exactPhoto}/>:shownPhoto&&<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)} style={{width:"100%",height:"100%",objectFit:"contain"}}/>}
    </button>
@@ -2916,7 +2942,8 @@ function ProductDetailsDropdown({text,blueprintId}:{text?:string;blueprintId?:nu
 /** Supplier photos the owner asked to drop from the start of a product's
  * photos (they show almost nothing: a clear ornament or blank sticker on
  * white, a template drawing). Keyed by product name → how many to skip.
- * At least one photo always stays. */
+ * At least one photo always stays. Every product listed here (even with 0)
+ * also skips its per-option photos, which for them are blank templates. */
 const SKIP_FIRST_PHOTOS:Record<string,number>={
   "Custom Cut Acrylic Ornament":1,   // 12/18
   "Die-Cut Magnets":1,               // fridge shot, 12/18
@@ -2925,6 +2952,11 @@ const SKIP_FIRST_PHOTOS:Record<string,number>={
   "Holographic Die-Cut Stickers":1,  // skateboard with no sticker, 12/18
   "Custom Shaped Ornament":1,        // ribbon only, 12/18
   "Frosted Acrylic Ornament":2,      // template drawing + blank, 12/18
+  "Ribbon":1,                        // white ribbon on white, 12/18
+  "Acrylic Keychain":0,              // only its blank template option photos, 12/18
+  "Holographic Makeup Bag":0,         // template option photos, 12/18
+  "Custom Cut Standee":2,            // clear base shots, 12/18
+  "Frosted Glass Coffee Mug, 11oz":1, // print template drawing, 12/18
 };
 function skipOwnerHiddenPhoto(title:string,photos:string[]):string[]{
   const n=Math.min(SKIP_FIRST_PHOTOS[title]??0,photos.length-1);
@@ -3264,7 +3296,24 @@ for(const p of publishedProducts){
    window.requestAnimationFrame(()=>document.getElementById("product-results")?.scrollIntoView({behavior:"smooth",block:"start"}));
  }
 
- return <main className="novea-shop">
+  // Photos the owner hid from the shop (display only), plus her Hide button.
+  const [hiddenPhotoKeys,setHiddenPhotoKeys]=useState<Set<string>>(new Set());
+  useEffect(()=>{
+    fetch("/api/hidden-photos").then(r=>r.ok?r.json():null).then(d=>{
+      if(Array.isArray(d?.keys))setHiddenPhotoKeys(new Set(d.keys.filter((k:unknown)=>typeof k==="string")));
+    }).catch(()=>{/* nothing hidden */});
+  },[]);
+  const hiddenPhotosApi:HiddenPhotosApi={keys:hiddenPhotoKeys,hide:async(url,title)=>{
+    const {data}=await supabase.auth.getSession();
+    const token=data.session?.access_token;
+    if(!token)throw new Error("Sign in to NOVÉA Management first, then come back to the shop.");
+    const r=await fetch("/api/hidden-photos",{method:"POST",cache:"no-store",
+      headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+      body:JSON.stringify({action:"hide",url,title})});
+    if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(String((j as {error?:string}).error??"Could not hide the photo."));}
+    setHiddenPhotoKeys(prev=>new Set([...prev,photoKey(url)]));
+  }};
+ return <HiddenPhotosContext.Provider value={hiddenPhotosApi}><main className="novea-shop">
    <nav className="novea-breadcrumb" aria-label="Breadcrumb">
      <Link href="/">Home</Link><span aria-hidden="true">/</span>
      <Link href="/creative-studio">Creative Studio</Link><span aria-hidden="true">/</span>
@@ -3620,5 +3669,5 @@ for(const p of publishedProducts){
       @media(max-width:950px){.novea-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
       @media(max-width:580px){.novea-product-grid{grid-template-columns:minmax(0,1fr)}.novea-hero{padding:25px 14px}.novea-instructions{display:grid;grid-template-columns:minmax(0,1fr);justify-items:stretch;gap:5px;max-width:480px;margin-left:auto;margin-right:auto;text-align:center}.novea-instructions>span{width:100%;padding:9px 7px;font-size:14px;line-height:1.45;min-width:0}.novea-instructions b{justify-self:center}.novea-budget{padding:17px}}
    `}</style>
- </main>;
+ </main></HiddenPhotosContext.Provider>;
 }

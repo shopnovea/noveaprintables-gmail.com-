@@ -1,0 +1,50 @@
+import "server-only";
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { readHiddenPhotos, hidePhoto, showPhoto } from "../../../lib/hidden-photos";
+
+/** GET (public): which photos the shop should skip. POST (owner only):
+ * list / hide / show. Display only; products are never changed. */
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+async function ownerAuthorized(request: Request) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const owner = process.env.KEEPSAKE_OWNER_EMAIL?.trim().toLowerCase();
+  const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!url || !anon || !owner || !token) return false;
+  const auth = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: { user }, error } = await auth.auth.getUser(token);
+  return !error && !!user?.email_confirmed_at && user.email?.trim().toLowerCase() === owner;
+}
+
+export async function GET() {
+  const v = await readHiddenPhotos();
+  return NextResponse.json({ keys: Object.keys(v.photos) },
+    { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=300" } });
+}
+
+export async function POST(request: Request) {
+  if (!(await ownerAuthorized(request)))
+    return NextResponse.json({ error: "Sign in to NOVÉA Management first." }, { status: 401 });
+  let body: { action?: unknown; url?: unknown; title?: unknown; key?: unknown } = {};
+  try { body = await request.json(); } catch { /* checked below */ }
+  try {
+    if (body.action === "hide" && typeof body.url === "string" && /^https:\/\//.test(body.url)) {
+      const v = await hidePhoto(body.url, typeof body.title === "string" ? body.title : "");
+      return NextResponse.json({ ok: true, photos: v.photos }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (body.action === "show" && typeof body.key === "string" && body.key.length < 600) {
+      const v = await showPhoto(body.key);
+      return NextResponse.json({ ok: true, photos: v.photos }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (body.action === "list") {
+      const v = await readHiddenPhotos();
+      return NextResponse.json({ ok: true, photos: v.photos }, { headers: { "Cache-Control": "no-store" } });
+    }
+    return NextResponse.json({ error: "Unknown request." }, { status: 400 });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Failed." }, { status: 500 });
+  }
+}

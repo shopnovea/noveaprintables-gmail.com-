@@ -1,0 +1,41 @@
+import "server-only";
+import { createClient } from "@supabase/supabase-js";
+import { photoKey } from "./photo-key";
+
+/** Photos the owner hid from the shop (display only: products, prices,
+ * options and checkout are never touched). Saved privately. */
+const BUCKET = "novea-private-pricing";
+const PATH = "internal/owner-pricing/hidden-photos.json";
+export type HiddenPhotos = { photos: Record<string, { url: string; title: string; at: string }> };
+
+function admin() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, service = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !service) throw new Error("Storage is not configured.");
+  return createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+export async function readHiddenPhotos(): Promise<HiddenPhotos> {
+  try {
+    const { data } = await admin().storage.from(BUCKET).download(PATH);
+    if (!data) return { photos: {} };
+    const j = JSON.parse(await data.text()) as HiddenPhotos;
+    return j && typeof j.photos === "object" && j.photos ? j : { photos: {} };
+  } catch { return { photos: {} }; }
+}
+async function save(v: HiddenPhotos) {
+  const { error } = await admin().storage.from(BUCKET).upload(PATH,
+    new Blob([JSON.stringify(v)], { type: "application/json" }),
+    { upsert: true, cacheControl: "0", contentType: "application/json" });
+  if (error) throw new Error("Could not save the hidden photo list.");
+}
+export async function hidePhoto(url: string, title: string) {
+  const v = await readHiddenPhotos();
+  v.photos[photoKey(url)] = { url, title: title.slice(0, 160), at: new Date().toISOString() };
+  await save(v);
+  return v;
+}
+export async function showPhoto(key: string) {
+  const v = await readHiddenPhotos();
+  delete v.photos[key];
+  await save(v);
+  return v;
+}

@@ -2567,6 +2567,7 @@ export default function AdminPage() {
         <a href="/">Home</a>
 
         <h1>NOVÉA Management</h1>
+        <HiddenPhotosPanel/>
         <section style={{...panelStyle,background:"#EEF6EF",border:"2px solid #4F8A5E"}}>
           <h2 style={{marginTop:0,color:"#2F5E3B"}}>Price &amp; Activate Everything</h2>
           <p>One click: turns on every already-priced product, then checks U.S. suppliers,
@@ -4018,4 +4019,41 @@ function SupplierRecoveryControl(){
     <button style={buttonStyle} disabled={busy} onClick={run}>{busy?"Registering products…":"Finish remaining approved products"}</button>
     {report&&<pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{report}</pre>}
     </section>;
+}
+
+/** Photos hidden from the shop with the owner's "Hide photo" button. Only the
+ * picture is hidden; "Show again" puts it back. Products never change. */
+function HiddenPhotosPanel(){
+  const [photos,setPhotos]=useState<Record<string,{url:string;title:string;at:string}>|null>(null);
+  const [open,setOpen]=useState(false);
+  const [msg,setMsg]=useState("");
+  async function call(body:Record<string,string>){
+    const {data}=await supabase.auth.getSession();
+    const token=data.session?.access_token;
+    if(!token){setMsg("Sign in first.");return;}
+    const r=await fetch("/api/hidden-photos",{method:"POST",cache:"no-store",
+      headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const j=await r.json().catch(()=>({})) as {photos?:Record<string,{url:string;title:string;at:string}>;error?:string};
+    if(!r.ok){setMsg(j.error??"Something went wrong.");return;}
+    setPhotos(j.photos??{});setMsg("");
+  }
+  useEffect(()=>{void call({action:"list"});},[]);
+  const list=Object.entries(photos??{}).sort((a,b)=>b[1].at.localeCompare(a[1].at));
+  return <section style={{...panelStyle,background:"#FBF7F9",border:"1px solid #D9C5CF"}}>
+    <h2 style={{marginTop:0,fontSize:20}}>Hidden photos {photos?"("+list.length+")":""}</h2>
+    <p style={{margin:"0 0 8px",fontSize:14}}>On the shop page you'll see a <b>Hide photo</b> button on each product picture (only you see it).
+      Hidden pictures are skipped for shoppers; the product itself never changes.</p>
+    {msg&&<p style={{color:"#8a2b2b",fontSize:14}}>{msg}</p>}
+    {list.length>0&&<button type="button" onClick={()=>setOpen(o=>!o)}
+      style={{border:"1px solid #652c46",background:"#fff",color:"#652c46",borderRadius:8,padding:"6px 12px",fontWeight:700,cursor:"pointer"}}>
+      {open?"Hide list ▴":"Show list ▾"}</button>}
+    {open&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(150px,1fr))",gap:12,marginTop:12}}>
+      {list.map(([key,v])=><div key={key} style={{border:"1px solid #e3d6dc",borderRadius:10,padding:8,background:"#fff",fontSize:13}}>
+        <img src={v.url} alt="" style={{width:"100%",height:110,objectFit:"contain",background:"#f5f2ee",borderRadius:6}}/>
+        <div style={{margin:"6px 0",fontWeight:700,lineHeight:1.3}}>{v.title||"Product photo"}</div>
+        <button type="button" onClick={()=>void call({action:"show",key})}
+          style={{width:"100%",border:"1px solid #652c46",background:"#652c46",color:"#fff",borderRadius:8,padding:"6px",fontWeight:700,cursor:"pointer"}}>Show again</button>
+      </div>)}
+    </div>}
+  </section>;
 }

@@ -306,9 +306,12 @@ async function isIllustration(body:ArrayBuffer):Promise<boolean>{
     n++;
     if(data[i]===data[i-3]&&data[i+1]===data[i-2]&&data[i+2]===data[i-1])flat++;
   }
-  const score=n>500?flat/n:0;
+  // Almost nothing but background (a template outline, a blank or clear
+  // item on white) is not a real photo either (owner, 12/18): same rule as
+  // lib/real-photos.ts.
+  const score=n>500?flat/n:1;
   flatScores.push(Math.round(score*100)/100);
-  return n>500&&score>FLAT_LIMIT;
+  return n<=500||score>FLAT_LIMIT;
 }
 
 export async function runOptionPhotos(opts:{limit:number;blueprintId?:number;useLock?:boolean;redo?:boolean}){
