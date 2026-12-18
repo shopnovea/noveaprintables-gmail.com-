@@ -102,7 +102,7 @@ export async function POST(request:Request){
     }
     const imgs=(product.images??[]).filter(im=>typeof im.src==="string"&&
       /^https:\/\/[a-z0-9.-]*printify\.com\//.test(im.src)&&im.variant_ids?.includes(vid));
-    const best=imgs.find(im=>im.is_default)??imgs.find(im=>im.position===spot.position)??imgs[0];
+    const best=imgs.find(im=>im.position===spot.position&&im.is_default)??imgs.find(im=>im.position===spot.position)??imgs.find(im=>im.is_default)??imgs[0];
     if(!best?.src)throw Error("Printify hasn't made the preview photo yet. Try again.");
     let stored="";
     for(let i=0;i<3&&!stored;i++){

@@ -226,8 +226,13 @@ import {hiddenProductIds} from "./auto-hidden";
 function primaryArea<T extends {position?:string;width?:number;height?:number}>(areas:T[]):T|undefined{
   const usable=areas.filter(a=>!/^(?:neck|inside_label|neck_label|label)/.test(a.position??""));
   const size=(a:T)=>(a.width??0)*(a.height??0);
+  // Front first; with no front, a chest spot (left before right) — never
+  // the back or a sleeve when the front of the item can be printed (owner, 12/18).
   return usable.find(a=>a.position==="front")??
     [...usable].filter(a=>/front/.test(a.position??"")).sort((x,y)=>size(y)-size(x))[0]??
+    usable.find(a=>/left_?chest|chest_?left/.test(a.position??""))??
+    usable.find(a=>/chest/.test(a.position??""))??
+    [...usable].filter(a=>!/back|sleeve/.test(a.position??"")).sort((x,y)=>size(y)-size(x))[0]??
     [...usable].sort((x,y)=>size(y)-size(x))[0];
 }
 /** Why the last resolveExpansionSku call returned null (owner diagnostics). */
