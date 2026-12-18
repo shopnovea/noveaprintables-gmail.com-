@@ -2658,6 +2658,7 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
   </div>;
 }
 function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void}){
+  const cardDetails=useContext(CardDetailsContext);
  const quote=browsingPrice(product);
  const [optionsRequested,setOptionsRequested]=useState(false);
  const cardRef=useRef<HTMLElement|null>(null);
@@ -2828,6 +2829,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    {options.length>1&&<SplitOptionPicker rows={options.filter(v=>!badIds.includes(v.variantId)||v.variantId===selected).map(v=>({id:String(v.variantId),label:v.option}))}
      value={String(selected??"")} fallbackLabel={garment?"Size / Color":"Size / Style"}
      onChange={id=>{setSelected(Number(id));setPhoto(null);setUserPicked(true);}}/>}
+   {cardDetails}
    <div className="novea-card-purchase"><p className="novea-specialty-price">{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
    {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><p style={{fontSize:12,color:"#247A43",margin:"4px 0 8px"}}>FREE U.S. SHIPPING</p></>}
    {chosen&&stockState==="out"?<>
@@ -3325,7 +3327,9 @@ for(const p of publishedProducts){
              <div className="novea-product-slot">
                {category==="All"&&<span className="novea-product-category">{categoryName(storefrontCategory(p))}</span>}
                
+               <CardDetailsContext.Provider value={<ProductDetailsDropdown text={p.description} blueprintId={p.blueprintId}/>}>
                <BrowseOnlyProductCard product={p} onView={()=>setViewingProduct(p)}/>
+               </CardDetailsContext.Provider>
              </div>
            </div>
          :<VerifiedCatalogCard key={"sale-"+p.title}>
