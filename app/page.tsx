@@ -72,6 +72,12 @@ export default function Home(){
     return()=>window.clearInterval(t);
   },[paused,slides.length]);
   const current=slides.length?slides[slide%slides.length]:null;
+  // Load the next photo ahead of time so each change shows right away.
+  useEffect(()=>{
+    if(slides.length<2)return;
+    const next=slides[(slide+1)%slides.length];
+    if(next){const img=new Image();img.src=photo(next);}
+  },[slide,slides]);
 
   // Each circle gets a different product photo (an ornament can also be
   // listed under Accessories, so never reuse a photo already shown).
@@ -85,8 +91,7 @@ export default function Home(){
   const rows=ROWS.map(r=>({title:r.title,list:items.filter(r.pick).slice(0,10)})).filter(r=>r.list.length);
 
   return <main id="home" className="nh">
-    <section className="nh-hero" aria-label="Featured products"
-      onMouseEnter={()=>setPaused(true)} onMouseLeave={()=>setPaused(false)}>
+    <section className="nh-hero" aria-label="Featured products">
       <div className="nh-wrap nh-hero-inner">
         <div className="nh-hero-text">
           <span className="nh-pill">HOLIDAY GIFTS</span>
@@ -97,7 +102,11 @@ export default function Home(){
             <a className="nh-btn nh-btn-outline" href="/creative-studio">Create a design</a>
           </div>
         </div>
-        <div className="nh-slide">
+        {/* Pause only while a mouse rests on the product itself (owner, 12/18:
+            hovering anywhere in the banner, or a tap on a phone, froze it). */}
+        <div className="nh-slide"
+          onPointerEnter={e=>{if(e.pointerType==="mouse")setPaused(true);}}
+          onPointerLeave={()=>setPaused(false)}>
           {current?<a href={productHref(current.title)} className="nh-slide-card">
             <img src={photo(current)} alt={current.title}/>
             <span className="nh-slide-caption"><b>{current.title}</b>
