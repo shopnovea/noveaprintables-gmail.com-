@@ -6,7 +6,9 @@ import { photoKey } from "./photo-key";
  * options and checkout are never touched). Saved privately. */
 const BUCKET = "novea-private-pricing";
 const PATH = "internal/owner-pricing/hidden-photos.json";
-export type HiddenPhotos = { photos: Record<string, { url: string; title: string; at: string }> };
+export type HiddenPhotos = { photos: Record<string, { url: string; title: string; at: string }>;
+  /** Owner's chosen first photo per product title (display only). */
+  first?: Record<string, { url: string; at: string }> };
 
 function admin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, service = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -36,6 +38,12 @@ export async function hidePhoto(url: string, title: string) {
 export async function showPhoto(key: string) {
   const v = await readHiddenPhotos();
   delete v.photos[key];
+  await save(v);
+  return v;
+}
+export async function makeFirstPhoto(url: string, title: string) {
+  const v = await readHiddenPhotos();
+  v.first = { ...(v.first ?? {}), [title.slice(0, 160)]: { url, at: new Date().toISOString() } };
   await save(v);
   return v;
 }

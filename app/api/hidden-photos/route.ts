@@ -1,7 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { readHiddenPhotos, hidePhoto, showPhoto } from "../../../lib/hidden-photos";
+import { readHiddenPhotos, hidePhoto, showPhoto, makeFirstPhoto } from "../../../lib/hidden-photos";
 import { photoKey } from "../../../lib/photo-key";
 
 /** GET (public): which photos the shop should skip. POST (owner only):
@@ -25,8 +25,9 @@ export async function GET() {
   // Keys are worked out from each saved picture's address (older entries
   // were saved under a shared id; this keeps only that one picture hidden).
   const keys = [...new Set(Object.values(v.photos).map(p => photoKey(p.url)))];
-  return NextResponse.json({ keys },
-    { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=300" } });
+  const first = Object.fromEntries(Object.entries(v.first ?? {}).map(([t, f]) => [t, photoKey(f.url)]));
+  return NextResponse.json({ keys, first },
+    { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: Request) {
@@ -42,6 +43,10 @@ export async function POST(request: Request) {
     if (body.action === "show" && typeof body.key === "string" && body.key.length < 600) {
       const v = await showPhoto(body.key);
       return NextResponse.json({ ok: true, photos: v.photos }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (body.action === "first" && typeof body.url === "string" && /^https:\/\//.test(body.url) && typeof body.title === "string" && body.title) {
+      await makeFirstPhoto(body.url, body.title);
+      return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
     }
     if (body.action === "list") {
       const v = await readHiddenPhotos();

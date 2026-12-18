@@ -1578,13 +1578,17 @@ function SharedCatalogCard({children,cardRef}:{children:React.ReactNode;cardRef?
 }
 /** Photos the owner hid from the shop (display only; the product, price,
  * options and checkout are never touched). */
-type HiddenPhotosApi={keys:Set<string>;hide:(url:string,title:string)=>Promise<void>};
-const HiddenPhotosContext=createContext<HiddenPhotosApi>({keys:new Set(),hide:async()=>{}});
-/** Drop hidden photos, but always keep at least one. */
-function visiblePhotos(list:string[],keys:Set<string>):string[]{
-  if(!keys.size)return list;
-  const kept=list.filter(u=>!keys.has(photoKey(u)));
-  return kept.length?kept:list.slice(0,1);
+type HiddenPhotosApi={keys:Set<string>;hide:(url:string,title:string)=>Promise<void>;
+  first:Record<string,string>;makeFirst:(url:string,title:string)=>Promise<void>};
+const HiddenPhotosContext=createContext<HiddenPhotosApi>({keys:new Set(),hide:async()=>{},first:{},makeFirst:async()=>{}});
+/** Drop hidden photos (always keep at least one) and put the owner's chosen
+ * first photo first. Display only. */
+function visiblePhotos(list:string[],keys:Set<string>,firstKey?:string):string[]{
+  const kept=keys.size?list.filter(u=>!keys.has(photoKey(u))):list;
+  const out=kept.length?kept:list.slice(0,1);
+  if(!firstKey)return out;
+  const i=out.findIndex(u=>photoKey(u)===firstKey);
+  return i>0?[out[i],...out.slice(0,i),...out.slice(i+1)]:out;
 }
 function visibleOptionPhotos(map:Record<string,string>,keys:Set<string>):Record<string,string>{
   if(!keys.size)return map;
@@ -2600,7 +2604,7 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
   },[product.blueprintId]);
   const hiddenPhotos=useContext(HiddenPhotosContext);
   const gallery=visiblePhotos(skipOwnerHiddenPhoto(product.title,uniquePhotos((details?.images?.length?details.images:product.images).filter(src=>typeof src==="string"&&
-    src.startsWith("https://images.printify.com/")))),hiddenPhotos.keys);
+    src.startsWith("https://images.printify.com/")))),hiddenPhotos.keys,hiddenPhotos.first[product.title]);
   const chosen=Math.min(selectedImage,Math.max(0,gallery.length-1));
   const chosenReady=readyOptions.find(p=>p.variantId===selectedOptionId);
   return <div className="novea-browse-detail">
@@ -2730,7 +2734,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  },[photosPending,product.blueprintId]);
  // Once the real-photo list arrives it replaces the saved photo, which can
  // be one of Printify's flat drawings.
- const gallery=visiblePhotos(skipOwnerHiddenPhoto(product.title,uniquePhotos(details?.images?.length?details.images:product.images)),hiddenPhotos.keys);
+ const gallery=visiblePhotos(skipOwnerHiddenPhoto(product.title,uniquePhotos(details?.images?.length?details.images:product.images)),hiddenPhotos.keys,hiddenPhotos.first[product.title]);
  const chosen=options.find(v=>v.variantId===selected);
  // Ask Printify (through the same check checkout uses) whether the chosen
  // size/color can be made BEFORE the shopper spends time designing it.
@@ -2788,7 +2792,9 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const optionPhoto=chosen?optionPhotos[String(chosen.variantId)]:undefined;
  // Only real photos: Printify's own option previews can be flat drawings.
  const exactPhoto=optionPhoto||(matched?.kind==="exact"?matched.url:null);
- const shownPhoto=photo===null?(exactPhoto||gallery[0]):gallery[photo];
+ // Owner picked a first photo: open on it until the shopper picks an option.
+ const ownerFirst=!!hiddenPhotos.first[product.title]&&!userPicked;
+ const shownPhoto=photo===null?(ownerFirst?gallery[0]:(exactPhoto||gallery[0])):gallery[photo];
  // When options have their own photos, each thumbnail IS an option: tapping
  // it selects that size/shape/color, so the price and label change too.
  // One arrow stop per COLOR/STYLE: different sizes look identical, so
@@ -2821,6 +2827,13 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
        catch(err){window.alert(err instanceof Error?err.message:"Could not hide the photo.");}}}
      style={{position:"absolute",top:6,left:6,zIndex:4,fontSize:11,fontWeight:700,padding:"4px 8px",borderRadius:12,
        border:"1px solid #652c46",background:"rgba(255,255,255,.95)",color:"#652c46",cursor:"pointer"}}>Hide photo</button>}
+   {ownerBrowser()&&shownPhoto&&<button type="button" title="Owner only: show this photo first"
+     onClick={async e=>{e.stopPropagation();
+       if(!window.confirm("Make this the first photo for "+product.title+"?\n\nOnly the photo order changes. The product, its price and options don't change."))return;
+       try{await hiddenPhotos.makeFirst(shownPhoto,product.title);setPhoto(null);window.alert("Done. This photo is now first.");}
+       catch(err){window.alert(err instanceof Error?err.message:"Could not save.");}}}
+     style={{position:"absolute",top:6,right:6,zIndex:4,fontSize:11,fontWeight:700,padding:"4px 8px",borderRadius:12,
+       border:"1px solid #2F5E3B",background:"rgba(255,255,255,.95)",color:"#2F5E3B",cursor:"pointer"}}>Make first</button>}
    <button className="novea-specialty-image" style={{position:"relative",height:190,width:"100%",borderRadius:10,overflow:"hidden",padding:0,border:0,background:"#f5f2ee"}} type="button" onClick={()=>onView()}>
      {garment&&chosen&&photo===null?<PrintifyShirtPreview key={chosen.variantId} name={product.title} option={chosen.option} variantId={chosen.variantId} fallbackPhoto={shownPhoto??null} exactColorPhoto={!!exactPhoto}/>:shownPhoto&&<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)} style={{width:"100%",height:"100%",objectFit:"contain"}}/>}
    </button>
@@ -3298,8 +3311,10 @@ for(const p of publishedProducts){
 
   // Photos the owner hid from the shop (display only), plus her Hide button.
   const [hiddenPhotoKeys,setHiddenPhotoKeys]=useState<Set<string>>(new Set());
+  const [firstPhotos,setFirstPhotos]=useState<Record<string,string>>({});
   useEffect(()=>{
-    fetch("/api/hidden-photos").then(r=>r.ok?r.json():null).then(d=>{
+    fetch("/api/hidden-photos",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{
+      if(d?.first&&typeof d.first==="object")setFirstPhotos(Object.fromEntries(Object.entries(d.first as Record<string,unknown>).filter(([,k])=>typeof k==="string")) as Record<string,string>);
       if(Array.isArray(d?.keys))setHiddenPhotoKeys(new Set(d.keys.filter((k:unknown)=>typeof k==="string")));
     }).catch(()=>{/* nothing hidden */});
   },[]);
@@ -3312,6 +3327,15 @@ for(const p of publishedProducts){
       body:JSON.stringify({action:"hide",url,title})});
     if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(String((j as {error?:string}).error??"Could not hide the photo."));}
     setHiddenPhotoKeys(prev=>new Set([...prev,photoKey(url)]));
+  },first:firstPhotos,makeFirst:async(url,title)=>{
+    const {data}=await supabase.auth.getSession();
+    const token=data.session?.access_token;
+    if(!token)throw new Error("Sign in to NOVÉA Management first, then come back to the shop.");
+    const r=await fetch("/api/hidden-photos",{method:"POST",cache:"no-store",
+      headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+      body:JSON.stringify({action:"first",url,title})});
+    if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(String((j as {error?:string}).error??"Could not save."));}
+    setFirstPhotos(prev=>({...prev,[title]:photoKey(url)}));
   }};
  return <HiddenPhotosContext.Provider value={hiddenPhotosApi}><main className="novea-shop">
    <nav className="novea-breadcrumb" aria-label="Breadcrumb">
