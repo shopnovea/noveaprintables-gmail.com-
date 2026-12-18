@@ -222,7 +222,12 @@ async function capture(created:ShopProduct&{id:string},ids:number[],bp:number,pi
           const d=Math.hypot(g.rgb[0]-want[0],g.rgb[1]-want[1],g.rgb[2]-want[2]);
           if(!best||d<best.d)best={src:g.src,d};
         }
-        if(!best||best.d>60)continue;
+        // Greys vary most between photos ("Gusty Grey Heather" photographs
+        // lighter than plain grey), so neutrals get a little more room. The
+        // family check above still keeps grey apart from white and charcoal.
+        const wantHsl=hsl(want);
+        const neutralWant=wantHsl.s<0.18||wantHsl.l<0.12||wantHsl.l>0.92;
+        if(!best||best.d>(neutralWant?80:60))continue;
         let url=stored.get(best.src);
         if(!url){
           const r=await fetch(best.src,{signal:AbortSignal.timeout(20000),cache:"no-store"});
