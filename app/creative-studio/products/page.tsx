@@ -2582,8 +2582,8 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
       .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
     return()=>controller.abort();
   },[product.blueprintId]);
-  const gallery=uniquePhotos((details?.images?.length?details.images:product.images).filter(src=>typeof src==="string"&&
-    src.startsWith("https://images.printify.com/")));
+  const gallery=skipOwnerHiddenPhoto(product.title,uniquePhotos((details?.images?.length?details.images:product.images).filter(src=>typeof src==="string"&&
+    src.startsWith("https://images.printify.com/"))));
   const chosen=Math.min(selectedImage,Math.max(0,gallery.length-1));
   const chosenReady=readyOptions.find(p=>p.variantId===selectedOptionId);
   return <div className="novea-browse-detail">
@@ -2711,7 +2711,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  },[photosPending,product.blueprintId]);
  // Once the real-photo list arrives it replaces the saved photo, which can
  // be one of Printify's flat drawings.
- const gallery=uniquePhotos(details?.images?.length?details.images:product.images);
+ const gallery=skipOwnerHiddenPhoto(product.title,uniquePhotos(details?.images?.length?details.images:product.images));
  const chosen=options.find(v=>v.variantId===selected);
  // Ask Printify (through the same check checkout uses) whether the chosen
  // size/color can be made BEFORE the shopper spends time designing it.
@@ -2777,7 +2777,9 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const optionThumbs=(()=>{
    const split=splitOptionColumns(options.map(v=>({id:String(v.variantId),label:v.option})));
    const sizesOnly=!split&&singleColumnKind(options.map(v=>v.option))==="Size";
-   const look=(i:number)=>split?split.parts[i].filter((_,c)=>!split.names[c].startsWith("Size")).join(" / "):sizesOnly?"":options[i].option;
+   const finishOnly=!split&&options.every(v=>FINISH_VALUE.test(v.option.trim()));
+   const cols=split?lookColumns(split):[];
+   const look=(i:number)=>split?split.parts[i].filter((_,c)=>cols[c]).join(" / "):sizesOnly||finishOnly?"":options[i].option;
    const seenUrl=new Set<string>(),seenLook=new Set<string>();
    const keep=options.filter((v,i)=>{
      const url=optionPhotos[String(v.variantId)];
@@ -2801,7 +2803,9 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      // (back, side, close-up…) so nothing on Printify is hidden.
      const split=splitOptionColumns(options.map(v=>({id:String(v.variantId),label:v.option})));
      const sizesOnly=!split&&singleColumnKind(options.map(v=>v.option))==="Size";
-     const lookOf=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>!split.names[c]?.startsWith("Size")).join("/"):sizesOnly?"":o;
+     const finishOnly=!split&&options.every(v=>FINISH_VALUE.test(v.option.trim()));
+     const cols=split?lookColumns(split):[];
+     const lookOf=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>cols[c]).join("/"):sizesOnly||finishOnly?"":o;
      const sizeOf=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>split.names[c]?.startsWith("Size")).join("/"):"";
      const colorStops=optionThumbs.length;
      const lead=colorStops===0&&exactPhoto&&!gallery.includes(exactPhoto)?1:0;
@@ -2908,6 +2912,31 @@ function ProductDetailsDropdown({text,blueprintId}:{text?:string;blueprintId?:nu
       {loaded==="none"&&!own.length&&<p>Details aren't available right now. Questions? Email noveaprintables@gmail.com.</p>}
     </div>
   </details>;
+}
+/** Supplier photos the owner asked to drop from the start of a product's
+ * photos (they show almost nothing: a clear ornament or blank sticker on
+ * white, a template drawing). Keyed by product name → how many to skip.
+ * At least one photo always stays. */
+const SKIP_FIRST_PHOTOS:Record<string,number>={
+  "Custom Cut Acrylic Ornament":1,   // 12/18
+  "Die-Cut Magnets":1,               // fridge shot, 12/18
+  "Custom Shape Magnets":1,          // blank white square, 12/18
+  "Die-Cut Vinyl Stickers":1,        // laptop with no sticker, 12/18
+  "Holographic Die-Cut Stickers":1,  // skateboard with no sticker, 12/18
+  "Custom Shaped Ornament":1,        // ribbon only, 12/18
+  "Frosted Acrylic Ornament":2,      // template drawing + blank, 12/18
+};
+function skipOwnerHiddenPhoto(title:string,photos:string[]):string[]{
+  const n=Math.min(SKIP_FIRST_PHOTOS[title]??0,photos.length-1);
+  return n>0?photos.slice(n):photos;
+}
+/** Paper/print finishes (Matte, Glossy…) don't change how a supplier photo
+ * looks, so — like sizes — they never get their own photo stop (owner, 12/18). */
+const FINISH_VALUE=/^(?:matte|glossy|gloss|satin|luster|lustre|semi[- ]?gloss(?:y)?|metallic|pearl|silk|velvet|archival|uncoated|coated)(?:\s+(?:paper|finish|photo paper))?$/i;
+/** Which split columns change the look: not sizes, not finish-only columns. */
+function lookColumns(split:{names:string[];parts:string[][]}):boolean[]{
+  return split.names.map((name,c)=>!name.startsWith("Size")&&
+    !split.parts.every(row=>FINISH_VALUE.test((row[c]??"").trim())));
 }
 function VerifiedCatalogCard({children}:{children:React.ReactNode}){
   return <div className="novea-product-grid-item" data-listing-status="visible">{children}</div>;
