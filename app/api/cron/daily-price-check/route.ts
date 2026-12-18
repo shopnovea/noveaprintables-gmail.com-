@@ -5,6 +5,7 @@ import {createHash,timingSafeEqual} from "node:crypto";
 import {getPrintifyConfig} from "../../../../lib/printify";
 import {NOV_PUBLIC_288_STYLES} from "../../../../lib/nov-public-288-styles";
 import {sendOwnerAlert} from "../../../../lib/owner-alerts";
+import {readPriceOverrides,overrideCents} from "../../../../lib/price-overrides";
 import {AUTO_HIDDEN_PATH,type AutoHidden} from "../../../../lib/auto-hidden";
 import {HIDDEN_PRODUCT_IDS} from "../../../../lib/hidden-products";
 
@@ -114,8 +115,10 @@ async function checkStyle(
       }
     }
   });
+  const overrides=await readPriceOverrides().catch(()=>({variants:{}}));
   for(const sample of review.samples){
-    const fixed=sample.proposedRetailCents;
+    // An owner-set price (Change prices tool) is the price customers pay.
+    const fixed=overrideCents(overrides,sample.variantId)??sample.proposedRetailCents;
     const v=(product.variants??[]).filter(x=>x.id===sample.variantId);
     const method=sample.basicShippingMethod;
     let reason="";

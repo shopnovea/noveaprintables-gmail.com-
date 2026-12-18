@@ -279,5 +279,83 @@ export default function FixProduct(){
     {lines.length>0&&<pre style={{whiteSpace:"pre-wrap",background:"#f7f3f5",
       border:"1px solid #e3d6dc",borderRadius:10,padding:14,fontSize:14}}>
       {lines.join("\n")}</pre>}
+    <ChangePrices titles={[...new Set([...ALL_STYLES,...shopStyles].map(s=>s.title))]}/>
   </main>;
+}
+
+/** Owner tool: change the customer price of single options. Shows Printify's
+ * current cost, shipping and the profit at each price before saving. */
+type PriceRow={variantId:number;option:string;priceCents:number;costCents:number;costIsLive:boolean;shippingCents:number;profitCents:number};
+const money=(c:number)=>(c<0?"-$":"$")+(Math.abs(c)/100).toFixed(2);
+const toCents99=(text:string)=>{const n=Number(text.replace(/[^0-9.]/g,""));if(!Number.isFinite(n)||n<=0)return null;return Math.max(199,Math.floor(n)*100+99);};
+function ChangePrices({titles}:{titles:string[]}){
+  const [q,setQ]=useState("");
+  const [title,setTitle]=useState<string|null>(null);
+  const [rows,setRows]=useState<PriceRow[]>([]);
+  const [edits,setEdits]=useState<Record<number,string>>({});
+  const [msg,setMsg]=useState("");
+  const [busy,setBusy]=useState(false);
+  const found=useMemo(()=>{const s=q.trim().toLowerCase();return s.length<2?[]:titles.filter(t=>t.toLowerCase().includes(s)).slice(0,10);},[q,titles]);
+  async function load(t:string){
+    setBusy(true);setMsg("Loading Printify's current costs…");setTitle(t);setRows([]);setEdits({});
+    try{const r=await ownerPost("/api/admin/price-tool",{action:"load",title:t}) as {options?:PriceRow[]};setRows(r.options??[]);setMsg("");}
+    catch(e){setMsg(e instanceof Error?e.message:"Could not load.");}
+    setBusy(false);
+  }
+  const fee=(c:number)=>Math.ceil(c*0.029)+30;
+  const proposed=(r:PriceRow)=>{const e=edits[r.variantId];return e===undefined?null:toCents99(e);};
+  async function save(){
+    if(!title)return;
+    const prices:Record<string,number>={};
+    for(const r of rows){const p=proposed(r);if(p!==null&&p!==r.priceCents)prices[String(r.variantId)]=p;}
+    if(!Object.keys(prices).length){setMsg("No price changes to save.");return;}
+    if(!window.confirm("Save "+Object.keys(prices).length+" new price(s) for "+title+"? Shoppers see them within about a minute."))return;
+    setBusy(true);setMsg("Saving…");
+    try{const r=await ownerPost("/api/admin/price-tool",{action:"save",title,prices}) as {changed?:string[];options?:PriceRow[]};
+      setRows(r.options??rows);setEdits({});setMsg("Saved: "+(r.changed??[]).join(", "));}
+    catch(e){setMsg(e instanceof Error?e.message:"Could not save.");}
+    setBusy(false);
+  }
+  const cell={padding:"6px 8px",borderBottom:"1px solid #eee",fontSize:14} as const;
+  return <section style={{marginTop:40}}>
+    <h2 style={{color:"#652C46"}}>Change prices</h2>
+    <p>Pick a product to see each option's <b>Printify cost</b>, shipping, your price and your <b>profit</b> (after the card fee).
+      Type a new price (it rounds to .99) and click <b>Save prices</b>. A price that would lose money can't be saved.</p>
+    <input value={q} onChange={e=>setQ(e.target.value)} placeholder="e.g. Kids Fine Jersey Tee"
+      style={{width:"100%",fontSize:18,padding:12,border:"2px solid #b9a2af",borderRadius:10,boxSizing:"border-box"}}/>
+    {found.length>0&&!title&&<ul style={{listStyle:"none",padding:0}}>{found.map(t=><li key={t} style={{padding:"8px 0",borderBottom:"1px solid #eee",display:"flex",justifyContent:"space-between",gap:10}}>
+      <span>{t}</span><button type="button" disabled={busy} onClick={()=>void load(t)}
+        style={{background:"#652C46",color:"white",border:"none",borderRadius:8,padding:"8px 14px",fontWeight:700,cursor:"pointer"}}>Prices</button></li>)}</ul>}
+    {title&&<div style={{marginTop:14}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+        <b style={{fontSize:17}}>{title}</b>
+        <button type="button" onClick={()=>{setTitle(null);setRows([]);setEdits({});setMsg("");}}
+          style={{border:"1px solid #b9a2af",background:"white",borderRadius:8,padding:"6px 12px",cursor:"pointer"}}>Choose another product</button>
+      </div>
+      {rows.length>0&&<>
+        <p style={{margin:"10px 0"}}>Set all to: <input placeholder="23.99" style={{width:90,padding:6}} onKeyDown={e=>{if(e.key==="Enter"){const v=(e.target as HTMLInputElement).value;setEdits(Object.fromEntries(rows.map(r=>[r.variantId,v])));}}}/> <small>(press Enter)</small></p>
+        <div style={{overflowX:"auto"}}><table style={{borderCollapse:"collapse",width:"100%"}}>
+          <thead><tr style={{textAlign:"left",background:"#f7f3f5"}}>
+            <th style={cell}>Option</th><th style={cell}>Printify</th><th style={cell}>Shipping</th><th style={cell}>Your price</th><th style={cell}>Profit</th><th style={cell}>New price</th><th style={cell}>New profit</th></tr></thead>
+          <tbody>{rows.map(r=>{const p=proposed(r);const np=p===null?null:p-r.costCents-r.shippingCents-fee(p);
+            return <tr key={r.variantId}>
+              <td style={cell}>{r.option}</td>
+              <td style={cell}>{money(r.costCents)}{r.costIsLive?"":" *"}</td>
+              <td style={cell}>{money(r.shippingCents)}</td>
+              <td style={cell}>{money(r.priceCents)}</td>
+              <td style={{...cell,color:r.profitCents<500?"#b3261e":"#2F6B3E",fontWeight:700}}>{money(r.profitCents)}</td>
+              <td style={cell}><input value={edits[r.variantId]??""} placeholder={(r.priceCents/100).toFixed(2)}
+                onChange={e=>setEdits(x=>({...x,[r.variantId]:e.target.value}))} style={{width:80,padding:5}}/></td>
+              <td style={{...cell,color:np===null?"#999":np<0?"#b3261e":np<500?"#b26a00":"#2F6B3E",fontWeight:700}}>
+                {np===null?"—":money(np)}{np!==null&&p!==null?" ("+money(p)+")":""}</td>
+            </tr>;})}</tbody>
+        </table></div>
+        <p style={{fontSize:13,color:"#6b5a62"}}>Red = under $5 profit. Profit is after Printify's cost, shipping and the card fee.
+          {rows.some(r=>!r.costIsLive)?" * = Printify's current cost couldn't be read; the saved cost is shown.":""}</p>
+        <button type="button" disabled={busy} onClick={()=>void save()}
+          style={{background:"#4F8A5E",color:"white",border:"none",borderRadius:8,padding:"12px 18px",fontWeight:700,cursor:"pointer",fontSize:16}}>Save prices</button>
+      </>}
+    </div>}
+    {msg&&<p style={{marginTop:10,fontWeight:700}}>{msg}</p>}
+  </section>;
 }

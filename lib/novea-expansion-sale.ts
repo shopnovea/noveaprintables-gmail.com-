@@ -2,6 +2,7 @@ import "server-only";
 import {getPrintifyConfig} from "./printify";
 import {requireUSPrintifyProvider} from "./us-supplier-only";
 import type {ApprovedMerchSku} from "./keepsake-approved-merch";
+import {readPriceOverrides,overrideCents} from "./price-overrides";
 
 type Sample={
   variantId:number;option:string;manufacturingCostCents:number;
@@ -137,6 +138,24 @@ async function snapshot():Promise<Snapshot|null>{
       items.push(p);priceReviews[String(p.blueprintId)]=q;ids.add(p.blueprintId);titles.add(p.title.toLowerCase());q.samples.forEach(v=>variants.add(v.variantId));
     }
     result={...result,items,priceReviews};
+  }
+  // Owner price changes (Change prices tool) on single options. The style's
+  // earlier minimum base stays valid as its registration marker, so the
+  // existing product record keeps matching (no database change).
+  if(result){
+    const overrides=await readPriceOverrides().catch(()=>({variants:{}}));
+    if(Object.keys(overrides.variants).length){
+      const priceReviews:Record<string,Review>={};
+      for(const [id,q] of Object.entries(result.priceReviews)){
+        if(!Array.isArray(q?.samples)||!q.samples.some(s=>overrideCents(overrides,s.variantId)!==null)){priceReviews[id]=q;continue;}
+        const bases=q.samples.map(s=>s.proposedRetailCents-s.basicUSShippingCents).filter(b=>Number.isSafeInteger(b)&&b>=100);
+        const originalMin=bases.length?Math.min(...bases):undefined;
+        priceReviews[id]={...q,
+          samples:q.samples.map(s=>{const o=overrideCents(overrides,s.variantId);return o===null?s:{...s,proposedRetailCents:o};}),
+          ...(q.registeredBasePriceCents===undefined&&originalMin!==undefined?{registeredBasePriceCents:originalMin}:{})};
+      }
+      result={...result,priceReviews};
+    }
   }
   // Products Printify stopped offering are hidden automatically.
   if(result){
@@ -443,4 +462,20 @@ export async function pinterestExpansionRows(){
   if(!readyReview(q)||q.title!==item.title)return [];
   return q.samples.filter(s=>Number.isSafeInteger(s.variantId)&&s.variantId>0&&Number.isSafeInteger(s.proposedRetailCents)&&s.proposedRetailCents>0).map(s=>({title:item.title,variantId:s.variantId,option:s.option,blueprintId:item.blueprintId,image:item.image,category:item.category,price:s.proposedRetailCents}));
  });
+}
+
+/** Change prices tool: forget the 25-second copy so a saved price shows now. */
+export function clearExpansionPriceCache(){cached=null;}
+/** Change prices tool: one product's options with saved cost, shipping and
+ * current price (owner overrides applied), plus its cost record. */
+export async function ownerPriceView(title:string){
+  const snap=await snapshot();
+  const items=snap?.items.filter(x=>x.title===title)??[];
+  if(!snap||items.length!==1)return null;
+  const q=snap.priceReviews[String(items[0].blueprintId)];
+  if(!q||q.status!=="PRICE_PROPOSAL_READY"||!Array.isArray(q.samples))return null;
+  return {blueprintId:items[0].blueprintId,title:items[0].title,providerId:q.providerId,
+    hiddenCostRecordId:q.hiddenCostRecordId??null,
+    samples:q.samples.map(s=>({variantId:s.variantId,option:s.option,retailCents:s.proposedRetailCents,
+      savedCostCents:s.manufacturingCostCents,shippingCents:s.basicUSShippingCents}))};
 }

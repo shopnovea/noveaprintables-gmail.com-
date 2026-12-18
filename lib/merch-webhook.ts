@@ -25,7 +25,7 @@ import {longSleeveReplacementSku,longSleeveReplacementSkus} from "./long-sleeve-
 import {youthCompetitorSku,youthCompetitorSkus} from "./youth-competitor-sale";
 import {budgetGarmentSku,budgetGarmentSkus} from "./budget-garment-sale";
 import {resolveKeepsakeProduct} from "./baby-kids-product";
-import {resolveExpansionSku,expansionStyleMinimumBase} from "./novea-expansion-sale";
+import {resolveExpansionSku,expansionStyleRegisteredBases} from "./novea-expansion-sale";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function reply(data:object,status=200){return NextResponse.json(data,{status,headers:{"Cache-Control":"no-store"}});}
@@ -175,10 +175,13 @@ export async function recordPaidMerchandise(
  // registration row (and approved price); the exact price of the paid
  // option is still verified against the supplier record above.
  const olderMoved=!!releasedExpansion&&NOV_LEGACY_STYLES.some(x=>x.title===sku.title);
- const expectedBase=releasedExpansion?await expansionStyleMinimumBase(sku.title):
-   existingPrices.length?Math.min(...existingPrices):additionalMinimumPrice(sku.title);
+ // Newer styles: the record's price is the style's registration marker:
+ // its current minimum base, or its earlier one after an owner price change
+ // (same list checkout accepts).
+ const acceptedBases=releasedExpansion?await expansionStyleRegisteredBases(sku.title):
+   [existingPrices.length?Math.min(...existingPrices):additionalMinimumPrice(sku.title)];
  if(productError||products?.length!==1||products[0].id!==meta.product_id||
-    products[0].status!=="active"||(olderMoved?Number(products[0].price)<1:Math.round(Number(products[0].price)*100)!==expectedBase))
+    products[0].status!=="active"||(olderMoved?Number(products[0].price)<1:!acceptedBases.includes(Math.round(Number(products[0].price)*100))))
   return reply({error:"Merchandise product record requires review."},503);
  async function currentOrder(){return admin.from("orders")
   .select("id,buyer_id,is_test,stripe_payment_intent_id,artwork_path,approved_artwork_hash,approval_version,printify_shipping_method")
