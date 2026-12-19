@@ -1913,6 +1913,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           {printSpot&&<p style={{margin:"-8px 0 12px",textAlign:"center",fontSize:14,color:"#493B43"}}>
             <b>Prints on: {spotLabel(printSpot)}</b>{" · "}{printInches(PRINT_WIDTH,PRINT_HEIGHT)}
             <br/><small style={{color:"#6b5a62"}}>The box below is that print area. Upload your design to see exactly where it prints.</small></p>}
+          <p style={{margin:"0 0 12px",textAlign:"center",fontSize:13,color:"#8a1f3d"}}>
+            Tip: keep text and faces away from the edges. Edges can be trimmed slightly, especially on small items.</p>
           <button className="novea-new-design" type="button"
             onClick={()=>{if(window.confirm("Clear the working artwork? Saved designs will not be deleted.")){setObjects([]);setSelected(null);setSavedId(null);setDesignTitle(defaultTitle);setBackground("#ffffff");}}}>
             Start a New Design
