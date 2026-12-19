@@ -2735,6 +2735,13 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  // Once the real-photo list arrives it replaces the saved photo, which can
  // be one of Printify's flat drawings.
  const gallery=visiblePhotos(skipOwnerHiddenPhoto(product.title,uniquePhotos(details?.images?.length?details.images:product.images)),hiddenPhotos.keys,hiddenPhotos.first[product.title]);
+ // Hidden photos never show, color photos included (display only).
+ const shownOptionPhotos=visibleOptionPhotos(optionPhotos,hiddenPhotos.keys);
+ // Owner's "Make first" photo is always arrow stop 1 (gallery or color photo).
+ const firstKey=hiddenPhotos.first[product.title];
+ const firstUrl=firstKey?[...gallery,...Object.values(shownOptionPhotos)].find(u=>photoKey(u)===firstKey):undefined;
+ const pin=firstUrl?1:0;
+ const rest=firstUrl?gallery.filter(u=>photoKey(u)!==firstKey):gallery;
  const chosen=options.find(v=>v.variantId===selected);
  // Ask Printify (through the same check checkout uses) whether the chosen
  // size/color can be made BEFORE the shopper spends time designing it.
@@ -2789,12 +2796,12 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const matched=chosen?photoForSelectedProduct(product.title,chosen.option,gallery):null;
  // Option photos are real product photos (drawings are filtered out), so
  // the picture always matches the selected style/color when one exists.
- const optionPhoto=chosen?optionPhotos[String(chosen.variantId)]:undefined;
+ const optionPhoto=chosen?shownOptionPhotos[String(chosen.variantId)]:undefined;
  // Only real photos: Printify's own option previews can be flat drawings.
  const exactPhoto=optionPhoto||(matched?.kind==="exact"?matched.url:null);
  // Owner picked a first photo: open on it until the shopper picks an option.
  const ownerFirst=!!hiddenPhotos.first[product.title]&&!userPicked;
- const shownPhoto=photo===null?(ownerFirst?gallery[0]:(exactPhoto||gallery[0])):gallery[photo];
+ const shownPhoto=photo===-1?firstUrl:photo===null?(ownerFirst&&firstUrl?firstUrl:(exactPhoto||gallery[0])):rest[photo];
  // When options have their own photos, each thumbnail IS an option: tapping
  // it selects that size/shape/color, so the price and label change too.
  // One arrow stop per COLOR/STYLE: different sizes look identical, so
@@ -2807,7 +2814,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    const look=(i:number)=>split?split.parts[i].filter((_,c)=>cols[c]).join(" / "):sizesOnly||finishOnly?"":options[i].option;
    const seenUrl=new Set<string>(),seenLook=new Set<string>();
    const keep=options.filter((v,i)=>{
-     const url=optionPhotos[String(v.variantId)];
+     const url=shownOptionPhotos[String(v.variantId)];
      if(!url||seenUrl.has(url))return false;
      const k=look(i);
      if(seenLook.has(k))return false;
@@ -2815,7 +2822,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    // When only sizes differ, browse the regular product photos instead.
    return keep.length>1?keep:[];
  })();
- const selectedPhotoUrl=chosen?optionPhotos[String(chosen.variantId)]:undefined;
+ const selectedPhotoUrl=chosen?shownOptionPhotos[String(chosen.variantId)]:undefined;
  // Nothing can be ordered: shoppers don't see the card (owner still does).
  if(nothingOrderable&&!ownerBrowser())return null;
  return <SharedCatalogCard cardRef={cardRef}>
@@ -2847,12 +2854,14 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      const lookOf=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>cols[c]).join("/"):sizesOnly||finishOnly?"":o;
      const sizeOf=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>split.names[c]?.startsWith("Size")).join("/"):"";
      const colorStops=optionThumbs.length;
-     const lead=colorStops===0&&exactPhoto&&!gallery.includes(exactPhoto)?1:0;
-     const count=colorStops+lead+gallery.length;
-     const index=photo!==null?colorStops+lead+photo:
-       colorStops?Math.max(0,chosen?optionThumbs.findIndex(v=>lookOf(v.option)===lookOf(chosen.option)):0):
-       lead?0:Math.max(0,gallery.indexOf(shownPhoto??""));
-     return <PhotoArrows count={count} index={index} onPick={i=>{
+     const lead=colorStops===0&&exactPhoto&&!rest.includes(exactPhoto)&&exactPhoto!==firstUrl?1:0;
+     const count=pin+colorStops+lead+rest.length;
+     const index=photo===-1||(photo===null&&ownerFirst&&firstUrl)?0:photo!==null?pin+colorStops+lead+photo:
+       pin+(colorStops?Math.max(0,chosen?optionThumbs.findIndex(v=>lookOf(v.option)===lookOf(chosen.option)):0):
+       lead?0:Math.max(0,rest.indexOf(shownPhoto??"")));
+     return <PhotoArrows count={count} index={index} onPick={k=>{
+       if(k<pin){setPhoto(-1);return;}
+       const i=k-pin;
        if(i<colorStops){
          // Keep the shopper's size when that color/style comes in it.
          const target=optionThumbs[i];
