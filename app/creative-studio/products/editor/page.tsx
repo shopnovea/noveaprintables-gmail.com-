@@ -2615,6 +2615,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 charge is shown before you pay.</p>
             </div>}
             <p className="note">You're only charged if you complete payment.</p>
+            <p className="note" style={{fontWeight:700,color:"#652c46"}}>Need 10 or more? Email us at{" "}
+              <a href="mailto:noveaprintables@gmail.com?subject=Bulk%20order" style={{color:"#652c46"}}>noveaprintables@gmail.com</a> for a bulk order.</p>
             <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved || (!mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)))} onClick={() => startCheckout(false)}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
             <p className="note">Secure payment by Stripe.</p>
           </> : <p className="note">Design preview only. Purchasing is not enabled for this product.</p>}
