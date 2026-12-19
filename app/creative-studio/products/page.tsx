@@ -2862,7 +2862,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
          btn.textContent="Hidden ✓";btn.disabled=true;
          window.alert("Hidden. Refresh the shop to see it gone (can take up to a minute).");}
        catch(err){window.alert(err instanceof Error?err.message:"Could not hide.");}}}
-     style={{position:"absolute",bottom:6,right:6,zIndex:4,fontSize:11,fontWeight:700,padding:"4px 8px",borderRadius:12,
+     style={{position:"absolute",top:36,left:6,zIndex:4,fontSize:11,fontWeight:700,padding:"4px 8px",borderRadius:12,
        border:"1px solid #8a1f3d",background:"rgba(255,255,255,.95)",color:"#8a1f3d",cursor:"pointer"}}>Hide product</button>}
    <button className="novea-specialty-image" style={{position:"relative",height:190,width:"100%",borderRadius:10,overflow:"hidden",padding:0,border:0,background:"#f5f2ee"}} type="button" onClick={()=>onView()}>
      {garment&&chosen&&photo===null?<PrintifyShirtPreview key={chosen.variantId} name={product.title} option={chosen.option} variantId={chosen.variantId} fallbackPhoto={shownPhoto??null} exactColorPhoto={!!exactPhoto}/>:shownPhoto&&<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)} style={{width:"100%",height:"100%",objectFit:"contain"}}/>}
