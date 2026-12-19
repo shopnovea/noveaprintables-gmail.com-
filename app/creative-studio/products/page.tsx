@@ -1579,8 +1579,9 @@ function SharedCatalogCard({children,cardRef}:{children:React.ReactNode;cardRef?
 /** Photos the owner hid from the shop (display only; the product, price,
  * options and checkout are never touched). */
 type HiddenPhotosApi={keys:Set<string>;hide:(url:string,title:string)=>Promise<void>;
-  first:Record<string,string>;makeFirst:(url:string,title:string)=>Promise<void>};
-const HiddenPhotosContext=createContext<HiddenPhotosApi>({keys:new Set(),hide:async()=>{},first:{},makeFirst:async()=>{}});
+  first:Record<string,string>;makeFirst:(url:string,title:string)=>Promise<void>;
+  noColor:Set<string>;setColorPhotos:(title:string,on:boolean)=>Promise<void>};
+const HiddenPhotosContext=createContext<HiddenPhotosApi>({keys:new Set(),hide:async()=>{},first:{},makeFirst:async()=>{},noColor:new Set(),setColorPhotos:async()=>{}});
 /** Drop hidden photos (always keep at least one) and put the owner's chosen
  * first photo first. Display only. */
 function visiblePhotos(list:string[],keys:Set<string>,firstKey?:string):string[]{
@@ -2736,7 +2737,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  // be one of Printify's flat drawings.
  const gallery=visiblePhotos(skipOwnerHiddenPhoto(product.title,uniquePhotos(details?.images?.length?details.images:product.images)),hiddenPhotos.keys,hiddenPhotos.first[product.title]);
  // Hidden photos never show, color photos included (display only).
- const shownOptionPhotos=visibleOptionPhotos(optionPhotos,hiddenPhotos.keys);
+ const shownOptionPhotos=hiddenPhotos.noColor.has(product.title)?{}:visibleOptionPhotos(optionPhotos,hiddenPhotos.keys);
  // Owner's "Make first" photo is always arrow stop 1 (gallery or color photo).
  const firstKey=hiddenPhotos.first[product.title];
  const firstUrl=firstKey?[...gallery,...Object.values(shownOptionPhotos)].find(u=>photoKey(u)===firstKey):undefined;
@@ -2841,6 +2842,15 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
        catch(err){window.alert(err instanceof Error?err.message:"Could not save.");}}}
      style={{position:"absolute",top:6,right:6,zIndex:4,fontSize:11,fontWeight:700,padding:"4px 8px",borderRadius:12,
        border:"1px solid #2F5E3B",background:"rgba(255,255,255,.95)",color:"#2F5E3B",cursor:"pointer"}}>Make first</button>}
+   {ownerBrowser()&&(Object.keys(optionPhotos).length>0||hiddenPhotos.noColor.has(product.title))&&<button type="button"
+     title="Owner only: turn the per-color photos on or off for this product"
+     onClick={async e=>{e.stopPropagation();const off=!hiddenPhotos.noColor.has(product.title);
+       if(!window.confirm(off?"Turn OFF color photos for "+product.title+"?\n\nThe card will show only the product's regular photos. Only the photos change; the product, price and options don't.":"Turn color photos back ON for "+product.title+"?"))return;
+       try{await hiddenPhotos.setColorPhotos(product.title,!off);setPhoto(null);}
+       catch(err){window.alert(err instanceof Error?err.message:"Could not save.");}}}
+     style={{position:"absolute",bottom:6,left:6,zIndex:4,fontSize:11,fontWeight:700,padding:"4px 8px",borderRadius:12,
+       border:"1px solid #8a5a00",background:"rgba(255,255,255,.95)",color:"#8a5a00",cursor:"pointer"}}>
+     {hiddenPhotos.noColor.has(product.title)?"Color photos: OFF":"Color photos: ON"}</button>}
    <button className="novea-specialty-image" style={{position:"relative",height:190,width:"100%",borderRadius:10,overflow:"hidden",padding:0,border:0,background:"#f5f2ee"}} type="button" onClick={()=>onView()}>
      {garment&&chosen&&photo===null?<PrintifyShirtPreview key={chosen.variantId} name={product.title} option={chosen.option} variantId={chosen.variantId} fallbackPhoto={shownPhoto??null} exactColorPhoto={!!exactPhoto}/>:shownPhoto&&<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)} style={{width:"100%",height:"100%",objectFit:"contain"}}/>}
    </button>
@@ -3321,8 +3331,10 @@ for(const p of publishedProducts){
   // Photos the owner hid from the shop (display only), plus her Hide button.
   const [hiddenPhotoKeys,setHiddenPhotoKeys]=useState<Set<string>>(new Set());
   const [firstPhotos,setFirstPhotos]=useState<Record<string,string>>({});
+  const [noColorTitles,setNoColorTitles]=useState<Set<string>>(new Set());
   useEffect(()=>{
     fetch("/api/hidden-photos",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{
+      if(Array.isArray(d?.noColor))setNoColorTitles(new Set(d.noColor.filter((x:unknown)=>typeof x==="string")));
       if(d?.first&&typeof d.first==="object")setFirstPhotos(Object.fromEntries(Object.entries(d.first as Record<string,unknown>).filter(([,k])=>typeof k==="string")) as Record<string,string>);
       if(Array.isArray(d?.keys))setHiddenPhotoKeys(new Set(d.keys.filter((k:unknown)=>typeof k==="string")));
     }).catch(()=>{/* nothing hidden */});
@@ -3345,6 +3357,15 @@ for(const p of publishedProducts){
       body:JSON.stringify({action:"first",url,title})});
     if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(String((j as {error?:string}).error??"Could not save."));}
     setFirstPhotos(prev=>({...prev,[title]:photoKey(url)}));
+  },noColor:noColorTitles,setColorPhotos:async(title,on)=>{
+    const {data}=await supabase.auth.getSession();
+    const token=data.session?.access_token;
+    if(!token)throw new Error("Sign in to NOVÉA Management first, then come back to the shop.");
+    const r=await fetch("/api/hidden-photos",{method:"POST",cache:"no-store",
+      headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+      body:JSON.stringify({action:on?"color":"nocolor",title})});
+    if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(String((j as {error?:string}).error??"Could not save."));}
+    setNoColorTitles(prev=>{const n=new Set(prev);if(on)n.delete(title);else n.add(title);return n;});
   }};
  return <HiddenPhotosContext.Provider value={hiddenPhotosApi}><main className="novea-shop">
    <nav className="novea-breadcrumb" aria-label="Breadcrumb">

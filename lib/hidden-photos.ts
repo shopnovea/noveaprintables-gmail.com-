@@ -8,7 +8,9 @@ const BUCKET = "novea-private-pricing";
 const PATH = "internal/owner-pricing/hidden-photos.json";
 export type HiddenPhotos = { photos: Record<string, { url: string; title: string; at: string }>;
   /** Owner's chosen first photo per product title (display only). */
-  first?: Record<string, { url: string; at: string }> };
+  first?: Record<string, { url: string; at: string }>;
+  /** Products whose per-color photos the owner turned off (display only). */
+  noColorPhotos?: Record<string, string> };
 
 function admin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, service = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -44,6 +46,14 @@ export async function showPhoto(key: string) {
 export async function makeFirstPhoto(url: string, title: string) {
   const v = await readHiddenPhotos();
   v.first = { ...(v.first ?? {}), [title.slice(0, 160)]: { url, at: new Date().toISOString() } };
+  await save(v);
+  return v;
+}
+export async function setNoColorPhotos(title: string, off: boolean) {
+  const v = await readHiddenPhotos();
+  const m = { ...(v.noColorPhotos ?? {}) };
+  if (off) m[title.slice(0, 160)] = new Date().toISOString(); else delete m[title.slice(0, 160)];
+  v.noColorPhotos = m;
   await save(v);
   return v;
 }
