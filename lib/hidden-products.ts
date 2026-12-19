@@ -24,6 +24,7 @@ export const HIDDEN_PRODUCT_IDS:ReadonlySet<number>=new Set([
   31,   // Infant Long Sleeve Bodysuit — supplier no longer offers it (owner, 12/15)
   1183, // Wall Calendars (2027) — needs a picture per month (owner, 12/15)
   4118, // Competitor United Crew — two-tone colors; no real photo per color (owner, 12/15)
+  1621, // Custom Cut Acrylic Ornament (owner, 12/18)
   3213, // 1/4-Zip Sweater — prints on back until its template gets the left chest (owner, 12/18)
   // Some options print on the back or a sleeve instead of the chest; hidden
   // until each prints on the chest for every option (owner, 12/18).
