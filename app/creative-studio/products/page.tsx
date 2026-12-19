@@ -2852,13 +2852,14 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
        border:"1px solid #8a5a00",background:"rgba(255,255,255,.95)",color:"#8a5a00",cursor:"pointer"}}>
      {hiddenPhotos.noColor.has(product.title)?"Color photos: OFF":"Color photos: ON"}</button>}
    {ownerBrowser()&&product.blueprintId!=null&&<button type="button" title="Owner only: hide this whole product from the shop"
-     onClick={async e=>{e.stopPropagation();
+     onClick={async e=>{e.stopPropagation();const btn=e.currentTarget;
        if(!window.confirm("Hide "+product.title+" from the shop?\n\nNothing is deleted. Its prices and photos stay saved, and you can show it again from NOVÉA Management."))return;
        try{const {data}=await supabase.auth.getSession();const token=data.session?.access_token;
          if(!token)throw new Error("Sign in to NOVÉA Management first, then come back to the shop.");
          const r=await fetch("/api/hidden-photos",{method:"POST",cache:"no-store",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
            body:JSON.stringify({action:"hideProduct",id:product.blueprintId,title:product.title})});
          if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(String((j as {error?:string}).error??"Could not hide."));}
+         btn.textContent="Hidden ✓";btn.disabled=true;
          window.alert("Hidden. Refresh the shop to see it gone (can take up to a minute).");}
        catch(err){window.alert(err instanceof Error?err.message:"Could not hide.");}}}
      style={{position:"absolute",bottom:6,right:6,zIndex:4,fontSize:11,fontWeight:700,padding:"4px 8px",borderRadius:12,
