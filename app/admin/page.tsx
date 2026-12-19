@@ -2568,6 +2568,7 @@ export default function AdminPage() {
 
         <h1>NOVÉA Management</h1>
         <HiddenPhotosPanel/>
+        <HiddenProductsPanel/>
         <section style={{...panelStyle,background:"#EEF6EF",border:"2px solid #4F8A5E"}}>
           <h2 style={{marginTop:0,color:"#2F5E3B"}}>Price &amp; Activate Everything</h2>
           <p>One click: turns on every already-priced product, then checks U.S. suppliers,
@@ -4024,6 +4025,34 @@ function SupplierRecoveryControl(){
 
 /** Photos hidden from the shop with the owner's "Hide photo" button. Only the
  * picture is hidden; "Show again" puts it back. Products never change. */
+function HiddenProductsPanel(){
+  const [items,setItems]=useState<Record<string,{title:string;at:string}>|null>(null);
+  const [msg,setMsg]=useState("");
+  async function call(body:Record<string,unknown>){
+    const {data}=await supabase.auth.getSession();
+    const token=data.session?.access_token;
+    if(!token){setMsg("Sign in first.");return;}
+    const r=await fetch("/api/hidden-photos",{method:"POST",cache:"no-store",
+      headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const j=await r.json().catch(()=>({})) as {products?:Record<string,{title:string;at:string}>;error?:string};
+    if(!r.ok){setMsg(j.error??"Something went wrong.");return;}
+    setItems(j.products??{});setMsg(body.action==="showProduct"?"Shown again. Refresh the shop (can take up to a minute).":"");
+  }
+  useEffect(()=>{void call({action:"listProducts"});},[]);
+  const list=Object.entries(items??{}).sort((a,b)=>b[1].at.localeCompare(a[1].at));
+  return <section style={{...panelStyle,background:"#FBF7F9",border:"1px solid #D9C5CF"}}>
+    <h2 style={{marginTop:0,fontSize:20}}>Products you hid {items?"("+list.length+")":""}</h2>
+    <p style={{margin:"0 0 8px",fontSize:14}}>On the shop page, each product picture has a <b>Hide product</b> button (only you see it).
+      Hidden products aren&apos;t shown or sold; nothing is deleted.</p>
+    {msg&&<p style={{color:"#2F5E3B",fontSize:14,fontWeight:700}}>{msg}</p>}
+    {list.length===0&&items&&<p style={{fontSize:14,color:"#6b5a62"}}>None yet.</p>}
+    {list.map(([id,v])=><div key={id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,padding:"8px 0",borderBottom:"1px solid #eee"}}>
+      <span style={{fontWeight:700}}>{v.title||"Product #"+id}</span>
+      <button type="button" onClick={()=>void call({action:"showProduct",id:Number(id)})}
+        style={{border:"1px solid #652c46",background:"#652c46",color:"#fff",borderRadius:8,padding:"6px 12px",fontWeight:700,cursor:"pointer"}}>Show again</button>
+    </div>)}
+  </section>;
+}
 function HiddenPhotosPanel(){
   const [photos,setPhotos]=useState<Record<string,{url:string;title:string;at:string}>|null>(null);
   const [open,setOpen]=useState(false);

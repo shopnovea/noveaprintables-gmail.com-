@@ -1,7 +1,8 @@
 import "server-only";
+import { clearHiddenProductCache } from "../../../lib/auto-hidden";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { readHiddenPhotos, hidePhoto, showPhoto, makeFirstPhoto, setNoColorPhotos } from "../../../lib/hidden-photos";
+import { readHiddenPhotos, hidePhoto, showPhoto, makeFirstPhoto, setNoColorPhotos, setProductHidden } from "../../../lib/hidden-photos";
 import { photoKey } from "../../../lib/photo-key";
 
 /** GET (public): which photos the shop should skip. POST (owner only):
@@ -34,7 +35,7 @@ export async function GET() {
 export async function POST(request: Request) {
   if (!(await ownerAuthorized(request)))
     return NextResponse.json({ error: "Sign in to NOVÉA Management first." }, { status: 401 });
-  let body: { action?: unknown; url?: unknown; title?: unknown; key?: unknown } = {};
+  let body: { action?: unknown; url?: unknown; title?: unknown; key?: unknown; id?: unknown } = {};
   try { body = await request.json(); } catch { /* checked below */ }
   try {
     if (body.action === "hide" && typeof body.url === "string" && /^https:\/\//.test(body.url)) {
@@ -44,6 +45,15 @@ export async function POST(request: Request) {
     if (body.action === "show" && typeof body.key === "string" && body.key.length < 600) {
       const v = await showPhoto(body.key);
       return NextResponse.json({ ok: true, photos: v.photos }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if ((body.action === "hideProduct" || body.action === "showProduct") && Number.isSafeInteger(body.id)) {
+      const v = await setProductHidden(body.id as number, typeof body.title === "string" ? body.title : "", body.action === "hideProduct");
+      clearHiddenProductCache();
+      return NextResponse.json({ ok: true, products: v.products ?? {} }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (body.action === "listProducts") {
+      const v = await readHiddenPhotos();
+      return NextResponse.json({ products: v.products ?? {} }, { headers: { "Cache-Control": "no-store" } });
     }
     if ((body.action === "nocolor" || body.action === "color") && typeof body.title === "string" && body.title) {
       await setNoColorPhotos(body.title, body.action === "nocolor");

@@ -1,5 +1,6 @@
 import "server-only";
 import {HIDDEN_PRODUCT_IDS} from "./hidden-products";
+import {readHiddenPhotos} from "./hidden-photos";
 /** Products hidden AUTOMATICALLY because Printify stopped offering them
  * (saved privately; the owner is emailed each time). Combined with the
  * owner's own hidden list. */
@@ -21,8 +22,10 @@ export async function readAutoHidden():Promise<AutoHidden>{
 /** Every hidden product ID (owner list + automatic), cached one minute. */
 export async function hiddenProductIds():Promise<Set<number>>{
   if(cache&&Date.now()<cache.until)return cache.ids;
-  const auto=await readAutoHidden();
-  const ids=new Set<number>([...HIDDEN_PRODUCT_IDS,...Object.keys(auto.ids).map(Number)]);
+  const [auto,owner]=await Promise.all([readAutoHidden(),readHiddenPhotos().catch(()=>({photos:{}} as {photos:Record<string,never>;products?:Record<string,unknown>}))]);
+  const ids=new Set<number>([...HIDDEN_PRODUCT_IDS,...Object.keys(auto.ids).map(Number),
+    ...Object.keys(owner.products??{}).map(Number).filter(Number.isSafeInteger)]);
   cache={until:Date.now()+60000,ids};
   return ids;
 }
+export function clearHiddenProductCache(){cache=null;}

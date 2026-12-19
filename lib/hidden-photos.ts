@@ -10,7 +10,9 @@ export type HiddenPhotos = { photos: Record<string, { url: string; title: string
   /** Owner's chosen first photo per product title (display only). */
   first?: Record<string, { url: string; at: string }>;
   /** Products whose per-color photos the owner turned off (display only). */
-  noColorPhotos?: Record<string, string> };
+  noColorPhotos?: Record<string, string>;
+  /** Products the owner hid from the shop, by product number (display + sale). */
+  products?: Record<string, { title: string; at: string }> };
 
 function admin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, service = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -54,6 +56,14 @@ export async function setNoColorPhotos(title: string, off: boolean) {
   const m = { ...(v.noColorPhotos ?? {}) };
   if (off) m[title.slice(0, 160)] = new Date().toISOString(); else delete m[title.slice(0, 160)];
   v.noColorPhotos = m;
+  await save(v);
+  return v;
+}
+export async function setProductHidden(id: number, title: string, hidden: boolean) {
+  const v = await readHiddenPhotos();
+  const m = { ...(v.products ?? {}) };
+  if (hidden) m[String(id)] = { title: title.slice(0, 160), at: new Date().toISOString() }; else delete m[String(id)];
+  v.products = m;
   await save(v);
   return v;
 }
