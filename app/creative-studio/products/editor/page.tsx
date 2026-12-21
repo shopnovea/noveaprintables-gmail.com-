@@ -289,10 +289,11 @@ function shopEditorOptions(rows:typeof catalog,activeId:string){
     "Ceramic Ornament, 4 Shapes","Two-Sided Ceramic Ornament",
     "Wooden Ornaments","Double-Sided Metal Ornaments",
   ]);
-  if(name==="Puzzle"||showAll.has(name)||rows.length<=3)return rows;
-  const top=rows.slice(0,3);
-  const selected=rows.find(item=>item.id===activeId);
-  return selected&&!top.some(item=>item.id===activeId)?[...top,selected]:top;
+  // Owner, 12/21: the product tool must offer the same sizes/colors as the
+  // shop card (it used to cut the list to three). Checkout still blocks any
+  // option without an approved price.
+  void showAll; void activeId;
+  return rows;
 }
 function editorCategory(name:string):string {
   const simple=SIMPLE_PROFIT_MAKERS.find(item=>item.title===name);
