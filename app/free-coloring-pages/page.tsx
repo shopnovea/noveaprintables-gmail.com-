@@ -3,7 +3,7 @@ import FreePagesForm from "./FreePagesForm";
 
 export const metadata = {
   title: "Free Coloring Pages | NOVÉA ODELIS",
-  description: "Get 18 free NOVÉA coloring pages by email: Christmas, cozy winter, woodland animals and more. Color online for free or print at home.",
+  description: "Get every NOVÉA printable free by email: 130+ coloring pages, activities and puzzles, cursive worksheets and 2027 calendars. Color online for free or print at home.",
   alternates: { canonical: "/free-coloring-pages" },
 };
 const PAGES = [
@@ -16,8 +16,8 @@ const plum = "#652C46";
 export default function FreeColoringPages() {
   return <main style={{ maxWidth: 1000, margin: "0 auto", padding: "28px 18px 60px", color: "#3a2a31" }}>
     <section style={{ textAlign: "center", marginBottom: 26 }}>
-      <h1 style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 38, margin: "0 0 8px" }}>18 free coloring pages</h1>
-      <p style={{ fontSize: 17, margin: "0 auto 18px", maxWidth: 620 }}>Christmas, cozy winter, woodland friends and more. Enter your email and we&apos;ll send you a link to download them all, ready to print.</p>
+      <h1 style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 38, margin: "0 0 8px" }}>Free printables, your pick</h1>
+      <p style={{ fontSize: 17, margin: "0 auto 18px", maxWidth: 620 }}>130+ coloring pages, 120 activities and puzzles, 20 cursive worksheets and five 2027 calendars. Pick what you&apos;d like, enter your email, and we&apos;ll send you a link to download them, ready to print.</p>
       <FreePagesForm />
       <p style={{ fontSize: 14, marginTop: 14 }}>Rather color on screen? <Link href="/creative-studio/gallery" style={{ color: plum, fontWeight: 700 }}>Color online free, no email needed →</Link></p>
     </section>

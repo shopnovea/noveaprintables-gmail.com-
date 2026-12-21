@@ -17,7 +17,12 @@ const prices: Record<number, number> = {
   3: 358,
 };
 
+const PRINTABLES_ARE_FREE: boolean = true;
+
 export async function POST(request: NextRequest) {
+  // Every printable is free by email since 12/21 (owner: "no printables for sale").
+  if (PRINTABLES_ARE_FREE)
+    return NextResponse.json({ error: "All NOVÉA printables are now free! Get them at noveaodelis.com/free-coloring-pages." }, { status: 410 });
   const stripeKey = process.env.STRIPE_SECRET_KEY;
 
   if (!stripeKey) {

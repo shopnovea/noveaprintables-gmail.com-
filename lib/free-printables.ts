@@ -1,0 +1,41 @@
+/** Every NOVÉA printable, free by email since 12/21 (owner: "no printables
+ * for sale", "no calendar or worksheet for sale make free").
+ * kind "file" = original PDF in the private Supabase bucket "printable-files";
+ * kind "cursive" = worksheet PDF drawn on request. Previews live in /public. */
+import { COLORING_PRINTABLES } from "./coloring-printables";
+import { paidCursiveSheets } from "./paid-cursive";
+
+export type FreePrintable = { id: string; name: string; image: string; section: "coloring" | "activities" | "cursive" | "calendars";
+  group: string; groupName: string; kind: "file" | "cursive"; file?: string };
+
+const ACTIVITY_GROUPS: Array<[string, string]> = [["brain_games", "Brain Games"], ["puzzles_and_mazes", "Puzzles & Mazes"],
+  ["little_learners", "Little Learners"], ["word_fun", "Word Fun"], ["creative_activities", "Creative Activities"], ["seasonal_fun", "Seasonal Fun"]];
+
+const MONTH_PREVIEW = (folder: string, suffix: string) => `/calendars/${folder}2027_01_January${suffix}_preview.jpg`;
+const CALENDARS: Array<[string, string, string, string, string]> = [
+  ["botanical", "Botanical 2027 Calendar", "calendars/NOVEA_2027_Botanical_Calendar.pdf", "", "_botanical"],
+  ["color-your-own", "Color Your Own 2027 Calendar", "calendars/2027_Complete_Calendar.pdf", "color-your-own/", ""],
+  ["family", "Family Organizer 2027 Calendar", "calendars/NOVEA_2027_Family_Organizer.pdf", "", "_family"],
+  ["minimalist", "Minimalist 2027 Calendar", "calendars/NOVEA_2027_Minimalist_Monthly.pdf", "minimalist/", ""],
+  ["business", "Small Business 2027 Calendar", "calendars/NOVEA_2027_Small_Business_Calendar.pdf", "", "_business"],
+];
+
+export const FREE_PRINTABLES: FreePrintable[] = [
+  ...COLORING_PRINTABLES.map(p => ({ id: p.id, name: p.name.replace(/ Coloring (Page|Scene)$/i, ""), image: p.image, section: "coloring" as const,
+    group: p.collection, groupName: p.collectionName, kind: "file" as const, file: p.file })),
+  ...ACTIVITY_GROUPS.flatMap(([key, label]) => Array.from({ length: 20 }, (_, i) => {
+    const id = `activity_${key}_${String(i + 1).padStart(2, "0")}`;
+    return { id, name: `${label} ${i + 1}`, image: `/activities/${id}_preview.jpg`, section: "activities" as const,
+      group: "activity_" + key, groupName: label, kind: "file" as const, file: `activities/${id}.pdf` };
+  })),
+  ...paidCursiveSheets.map(s => ({ id: s.id, name: s.name.replace(/^Cursive:\s*/, ""), image: `/api/paid-cursive-preview?id=${s.id}`,
+    section: "cursive" as const, group: "activity_cursive_writing", groupName: "Cursive Writing", kind: "cursive" as const })),
+  ...CALENDARS.map(([id, name, file, folder, suffix]) => ({ id: "calendar-" + id, name, image: MONTH_PREVIEW(folder, suffix),
+    section: "calendars" as const, group: "calendars", groupName: "2027 Calendars", kind: "file" as const, file })),
+];
+export const SECTION_NAMES: Record<FreePrintable["section"], string> = {
+  coloring: "Coloring pages", activities: "Activities", cursive: "Cursive writing worksheets", calendars: "2027 calendars" };
+export function freePrintable(id: string) { return FREE_PRINTABLES.find(p => p.id === id); }
+export function groupsOf(section: FreePrintable["section"]) {
+  return [...new Map(FREE_PRINTABLES.filter(p => p.section === section).map(p => [p.group, p.groupName])).entries()].map(([id, name]) => ({ id, name }));
+}

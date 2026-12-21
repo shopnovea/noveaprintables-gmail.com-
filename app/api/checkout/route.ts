@@ -158,7 +158,12 @@ function createPictureMetadata(selectedPictures: string[]): Record<string, strin
   chunks.forEach((chunk, index) => { metadata[`selected_pictures_${index + 1}`] = chunk; });
   return metadata;
 }
+const PRINTABLES_ARE_FREE: boolean = true;
+
 export async function POST(request: NextRequest) {
+  // Every printable is free by email since 12/21 (owner: "no printables for sale").
+  if (PRINTABLES_ARE_FREE)
+    return NextResponse.json({ error: "All NOVÉA printables are now free! Get them at noveaodelis.com/free-coloring-pages." }, { status: 410 });
   const stripeKey = process.env.STRIPE_SECRET_KEY;
   if (!stripeKey) return NextResponse.json({ error: "Stripe is not configured" }, { status: 500 });
   try {

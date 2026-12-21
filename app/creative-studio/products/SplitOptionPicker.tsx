@@ -1,6 +1,13 @@
 "use client";
 import {useState} from "react";
-import {colorNameRgb} from "../../../lib/color-names";
+import {colorNameRgb as keywordRgb} from "../../../lib/color-names";
+import {approximateFabricColors,extraCanvasColors} from "./productSelectionColor";
+/** Store-known swatch hex first, then the general color-name list. */
+function colorNameRgb(name:string):[number,number,number]|null{
+  const hex=approximateFabricColors[name]??extraCanvasColors[name];
+  if(hex&&/^#[0-9a-f]{6}$/i.test(hex))return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)) as [number,number,number];
+  return keywordRgb(name);
+}
 /**
  * Shows a product's options as separate, simple choices (Size, Color, Style…)
  * instead of one long "S / Black, S / White, M / Black…" list. Each choice
@@ -15,7 +22,7 @@ function nameColumn(values:string[]):"Size"|"Color"|"Style"|"Quantity"{
   const n=values.length||1;
   if(values.filter(v=>/^\d+\s*(?:pcs?|pieces?|pack|ct)\b/i.test(v.trim())).length/n>=0.6)return "Quantity";
   if(values.filter(v=>SIZE_RE.test(v.trim())).length/n>=0.6)return "Size";
-  if(values.filter(v=>COLOR_WORDS.test(v)).length/n>=0.6)return "Color";
+  if(values.filter(v=>COLOR_WORDS.test(v)||colorNameRgb(v)).length/n>=0.6)return "Color";
   return "Style";
 }
 const collator=new Intl.Collator("en-US",{numeric:true,sensitivity:"base"});
@@ -85,10 +92,12 @@ function ChoiceGroup({name,values,current,fits,onPick}:{name:string;values:strin
       {shown.map(v=>{const on=v===current,ok=fits(v);
         const rgb=isColor?colorNameRgb(v):null;
         const title=v+(ok?"":" (not with your other choices; tap to switch)");
-        return rgb
+        // A color name we don't know yet still gets a circle (never spelled
+        // out); the "Color: …" line above shows its real name (owner, 12/21).
+        return isColor
           ?<button key={v} type="button" role="radio" aria-checked={on} aria-label={title} title={title}
               onClick={()=>onPick(v)} className={"nov-dot"+(on?" nov-on":"")+(ok?"":" nov-off")}>
-              <span style={{background:"rgb("+rgb.join(",")+")"}}/></button>
+              <span style={{background:rgb?"rgb("+rgb.join(",")+")":"conic-gradient(#e57373,#ffd54f,#81c784,#64b5f6,#ba68c8,#e57373)"}}/></button>
           :<button key={v} type="button" role="radio" aria-checked={on} title={title}
               onClick={()=>onPick(v)} className={"nov-btn"+(on?" nov-on":"")+(ok?"":" nov-off")}>{v}</button>;
       })}

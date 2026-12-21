@@ -26,6 +26,8 @@ export const FREE_PAGES: { id: string; name: string }[] = [
 ];
 export const freePageFile = (id: string) => `creative-studio/designs/v2/${id}.png`;
 export const LINK_DAYS = 7;
+export { WANT_OPTIONS, cleanWant, type Want } from "./free-pages-options";
+import { WANT_OPTIONS, type Want } from "./free-pages-options";
 
 function secret() {
   const s = process.env.FREE_DOWNLOAD_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -64,7 +66,7 @@ export const cleanEmail = (v: unknown) => {
 /** One private file per subscriber, so simultaneous sign-ups never overwrite each other. */
 const BUCKET = "novea-private-pricing";
 const DIR = "internal/free-page-subscribers";
-export type Subscriber = { email: string; newsletter: boolean; joinedAt: string; lastSentAt?: string; sends?: number; unsubscribedAt?: string };
+export type Subscriber = { email: string; newsletter: boolean; joinedAt: string; lastSentAt?: string; sends?: number; unsubscribedAt?: string; lastWant?: string };
 function admin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, service = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !service) throw new Error("Storage is not configured.");
@@ -101,25 +103,27 @@ export async function listSubscribers(): Promise<Subscriber[]> {
   return out.sort((a, b) => b.joinedAt.localeCompare(a.joinedAt));
 }
 
-export async function sendDownloadEmail(email: string, origin: string) {
+export async function sendDownloadEmail(email: string, origin: string, want: Want[] = ["coloring"]) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) throw new Error("Email is not configured.");
   const from = process.env.NOVEA_FREE_PAGES_FROM?.trim() || "NOVÉA ODELIS <hello@mail.noveaodelis.com>";
-  const link = `${origin}/free-coloring-pages/download?t=${encodeURIComponent(makeToken("d", email))}`;
+  const link = `${origin}/free-coloring-pages/download?want=${want.join(",")}&t=${encodeURIComponent(makeToken("d", email))}`;
+  const chosen = WANT_OPTIONS.filter(o => want.includes(o.id)).map(o => o.label.toLowerCase());
+  const chosenText = chosen.length > 1 ? chosen.slice(0, -1).join(", ") + " and " + chosen[chosen.length - 1] : chosen[0];
   const unsub = `${origin}/api/free-pages/unsubscribe?t=${encodeURIComponent(makeToken("u", email))}`;
   const address = process.env.NOVEA_POSTAL_ADDRESS?.trim();
   const plum = "#652C46";
   const html = `<div style="font-family:Georgia,serif;color:#3a2a31;max-width:560px;margin:auto">
-<h1 style="color:${plum};font-size:26px">Your free coloring pages are ready</h1>
-<p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6">Thank you for joining NOVÉA ODELIS! Click below to download all ${FREE_PAGES.length} coloring pages. The link works for ${LINK_DAYS} days.</p>
-<p><a href="${link}" style="background:${plum};color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;font-family:Arial,sans-serif;font-weight:bold;display:inline-block">Get my coloring pages</a></p>
+<h1 style="color:${plum};font-size:26px">Your free printables are ready</h1>
+<p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6">Thank you for joining NOVÉA ODELIS! Click below to download your free ${chosenText}. The link works for ${LINK_DAYS} days.</p>
+<p><a href="${link}" style="background:${plum};color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;font-family:Arial,sans-serif;font-weight:bold;display:inline-block">Get my printables</a></p>
 <p style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6">Love what you colored? Color online at <a href="${origin}/creative-studio/gallery" style="color:${plum}">noveaodelis.com</a> and put it on a mug, tote, ornament and more.</p>
 <p style="font-family:Arial,sans-serif;font-size:12px;color:#7a6670;line-height:1.5">Free for personal use. Please don't resell or share the files.<br>
 You're receiving this because you asked for free coloring pages at noveaodelis.com. <a href="${unsub}" style="color:#7a6670">Unsubscribe</a>${address ? `<br>NOVÉA ODELIS · ${address.replace(/[<>&]/g, "")}` : ""}</p></div>`;
-  const text = `Your free NOVÉA coloring pages are ready (link works ${LINK_DAYS} days):\n${link}\n\nFree for personal use.\nUnsubscribe: ${unsub}${address ? `\nNOVÉA ODELIS · ${address}` : ""}`;
+  const text = `Your free NOVÉA printables are ready (link works ${LINK_DAYS} days):\n${link}\n\nFree for personal use.\nUnsubscribe: ${unsub}${address ? `\nNOVÉA ODELIS · ${address}` : ""}`;
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to: [email], subject: "Your free NOVÉA coloring pages 🎨", html, text,
+    body: JSON.stringify({ from, to: [email], subject: "Your free NOVÉA printables 🎨", html, text,
       headers: { "List-Unsubscribe": `<${unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }),
     signal: AbortSignal.timeout(15000),
   });

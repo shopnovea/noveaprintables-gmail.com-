@@ -182,15 +182,14 @@ export default function FreePrintablesPage() {
         <p>
           A little happiness, a gift from us to you. ♡
         </p>
-        <p><a href="/free-coloring-pages" style={{display:"inline-block",background:"#652C46",color:"#FFFFFF",fontWeight:700,padding:"12px 22px",borderRadius:24,textDecoration:"none"}}>🎨 Get 18 free coloring pages by email</a></p>
+        <p><a href="/free-coloring-pages" style={{display:"inline-block",background:"#652C46",color:"#FFFFFF",fontWeight:700,padding:"12px 22px",borderRadius:24,textDecoration:"none"}}>🎨 Get 130+ free coloring pages by email</a></p>
         <p>
           Discover complimentary activities, calendars and
           coloring pages. Download, print and enjoy!
         </p>
         <p className="free-note">
-          No payment or registration required.
-          Free downloads do not count toward your paid bundle.
-          Your paid selections stay in your basket while you browse.
+          No payment needed. Download these right here, and enter your email
+          to get every other NOVÉA printable free too.
         </p>
       </section>
 
@@ -239,7 +238,7 @@ export default function FreePrintablesPage() {
 
             {section.title === "Free Cursive Practice" && (
               <p style={{margin:"4px 0 22px",fontSize:15}}>
-                Want more practice? <a href="/cursive-writing-practice" style={{color:"#652C46",fontWeight:700,textDecoration:"underline"}}>Explore 20 printable cursive worksheets for ages 6–12+</a> in the paid Activity Center collection.
+                Want more practice? <a href="/cursive-writing-practice" style={{color:"#652C46",fontWeight:700,textDecoration:"underline"}}>Get 20 more cursive worksheets for ages 6–12+</a> free in the Activity Center.
               </p>
             )}
 
