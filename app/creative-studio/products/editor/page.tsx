@@ -626,7 +626,14 @@ const shirtPhotos: Record<string,string> = {
   "Classic Women's V-Neck": "https://images.printify.com/671b8b355cb8232b49074889"
 };
 const approximateFabricColors: Record<string,string> = {"Sand": "#d5c3a5", "White": "#ffffff", "Black": "#222222", "Natural": "#e8dfc9", "Navy": "#28354e", "Red": "#b92d36", "Royal": "#3156a2", "Sport Grey": "#b7b7b7", "Ash": "#dedede", "Charcoal": "#55565a", "Light Blue": "#a8c9e5", "Light Pink": "#efc6d1", "Soft Cream": "#f0e4ca", "Forest Green": "#344d3b", "Maroon": "#70323e", "Military Green": "#646b49", "Athletic Heather": "#b5b5b5", "Dark Grey": "#555555", "Solid Black Blend": "#222222", "Aqua": "#36a9bd", "Army": "#575d42", "Asphalt": "#505457", "Autumn": "#b45b36", "Azalea": "#e76b9c", "Baby Blue": "#b6d8ed", "Berry": "#a83e72", "Black Heather": "#393939", "Brown": "#654838", "Cardinal": "#932d40", "Cardinal Red": "#9b253b", "Carolina Blue": "#83add5", "Charity Pink": "#ed81b1", "Coral Silk": "#f58283", "Dark Chocolate": "#49332c", "Dark Grey Heather": "#55565a", "Dark Heather": "#55585b", "Deep Heather": "#777779", "Forest": "#304d3c", "Gold": "#f3b923", "Graphite Heather": "#66686b", "Heather Aqua": "#68b9c0", "Heather Clay": "#b98570", "Heather Columbia Blue": "#83b4d4", "Heather Green": "#719b75", "Heather Ice Blue": "#b8d6e0", "Heather Kelly": "#55a16d", "Heather Mauve": "#b58b94", "Heather Mint": "#a6d9c3", "Heather Navy": "#414f68", "Heather Olive": "#83866b", "Heather Peach": "#edb39e", "Heather Red": "#c45e63", "Heather Team Purple": "#806b9d", "Heather True Royal": "#5378b6", "Heliconia": "#d52d83", "Ice Grey": "#d5d5d3", "Irish Green": "#24994e", "Kelly": "#249b56", "Kiwi": "#9dc34d", "Leaf": "#648c43", "Olive": "#77794b", "Orange": "#ed792b", "Pink": "#ec8cb5", "Purple": "#67448b", "Sapphire": "#168ac0", "Silver": "#c4c6c8", "Soft Pink": "#f4cbd6", "Steel Blue": "#63869d", "Team Purple": "#573e82", "Tropical Blue": "#008cb4", "True Royal": "#315ab1", "Turf Green": "#438849", "Turquoise": "#32b9c1", "Yellow": "#f5d34b", "Yellow Haze": "#f4e7a0"};
-function fabricColor(option:string) { return approximateFabricColors[option.split(" / ").pop() || ""]; }
+/** Fabric color for the design box. Options can be "Size / Color" or
+ * "Color / Size" (owner, 12/21: a Black / XL tee showed a white box). */
+function fabricColor(option:string) {
+  const parts=option.split(/\s*\/\s*/);
+  for(const p of [...parts].reverse()){const hex=approximateFabricColors[p];if(hex)return hex;}
+  for(const p of [...parts].reverse()){const rgb=colorNameRgb(p);if(rgb)return "#"+rgb.map(n=>n.toString(16).padStart(2,"0")).join("");}
+  return undefined;
+}
 function toteColors(option:string) {
   const colors: Record<string,string> = {"Deep Black":"#252525","Deep Red":"#a62b35","River Blue Navy":"#29384c","Storm Grey":"#77797c","True Royal":"#315ab1","Black":"#252525","Navy":"#28354e","Natural":"#e8dfc9"};
   const parts=option.split(/\s*\/\s*/);
@@ -1961,6 +1968,19 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             <button type="button" onClick={()=>fileRef.current?.click()}><span aria-hidden="true">📷</span>Upload a photo</button>
             <button type="button" onClick={addText}><span aria-hidden="true">✏️</span>Add text</button>
           </div>
+          {(()=>{const pic=(active?.type==="photo"&&active.lineArt?active:null)??[...objects].reverse().find(o=>o.type==="photo"&&o.lineArt);
+            if(!pic)return null;
+            return <div className="novea-color-bar">
+              <button type="button" className="novea-keep-coloring"
+                onClick={()=>{setSelected(pic.id);setColoring({objId:pic.id,lineArt:pic.lineArt!,title:COLORING_DESIGNS.find(d=>d.image===pic.lineArt)?.name??"Your picture",start:pic.clearSrc??pic.src,white:pic.blankWhite});}}>
+                🎨 Keep coloring</button>
+              {pic.clearSrc&&<span role="group" aria-label="Spots you didn't color" className="novea-blank-toggle">
+                <span>Spots you didn&apos;t color:</span>
+                {([[false,"See-through"],[true,"White"]] as Array<[boolean,string]>).map(([v,l])=><button key={l} type="button" aria-pressed={!!pic.blankWhite===v}
+                  onClick={async()=>{if(!pic.clearSrc||!pic.lineArt||!!pic.blankWhite===v)return;
+                    const src=v?await blankSpotsWhite(pic.clearSrc,pic.lineArt):pic.clearSrc;updateObject(pic.id,{src,blankWhite:v});}}>{l}</button>)}
+              </span>}
+            </div>;})()}
           {placementPhoto&&active?.type==="photo"&&<div aria-label="Photo placement options" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:9,margin:"4px auto 8px"}}>
               <button type="button" disabled={importing || testingCheckout}
                 onClick={() => { void applyPhotoPlacement("cover"); }}
@@ -1978,15 +1998,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
 
 
           {active&&<div className="preview-toolbar">
-            {active.type==="photo"&&active.lineArt&&<button type="button" className="primary"
-              onClick={()=>setColoring({objId:active.id,lineArt:active.lineArt!,title:COLORING_DESIGNS.find(d=>d.image===active.lineArt)?.name??"Your picture",start:active.clearSrc??active.src,white:active.blankWhite})}>
-              🎨 Color it</button>}
-            {active.type==="photo"&&active.lineArt&&active.clearSrc&&<span role="group" aria-label="Spots you didn't color" className="novea-blank-toggle">
-              <span>Spots you didn&apos;t color:</span>
-              {([[false,"See-through"],[true,"White"]] as Array<[boolean,string]>).map(([v,l])=><button key={l} type="button" aria-pressed={!!active.blankWhite===v}
-                onClick={async()=>{const o=active;if(!o.clearSrc||!o.lineArt||!!o.blankWhite===v)return;
-                  const src=v?await blankSpotsWhite(o.clearSrc,o.lineArt):o.clearSrc;updateObject(o.id,{src,blankWhite:v});}}>{l}</button>)}
-            </span>}
+
 
             <button
               disabled={!active}
@@ -2768,6 +2780,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           text-align: center;
         }
 
+        .novea-color-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; margin: 0 0 12px; }
+        .novea-keep-coloring { background: #477D6A; color: #fff; border: none; border-radius: 22px; padding: 10px 18px; font-weight: 700; font-size: 15px; cursor: pointer; min-height: 42px; }
+        .novea-blank-toggle button { border: 1px solid #c9bfc4; background: #fff; color: #652c46; border-radius: 18px; padding: 6px 12px; font-weight: 700; cursor: pointer; min-height: 36px; }
         .novea-blank-toggle { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 13px; font-weight: 700; color: #652c46; }
         .novea-blank-toggle button[aria-pressed="true"] { background: #652c46; color: #fff; border-color: #652c46; }
         .novea-preview-sticky { position: sticky; top: 12px; z-index: 5; }
