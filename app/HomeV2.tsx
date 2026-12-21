@@ -10,7 +10,7 @@ const COLOR_TODAY:Array<[string,string]>=[["christmas-magic","Christmas Magic"],
 const MOMENTS:Array<[string,string]>=[["Holidays","/creative-studio/products?q=ornament"],["Pet lovers","/creative-studio/products?category=Pets"],
   ["Trips & vacations","/creative-studio/products?category=Bags"],["New baby","/creative-studio/products?category=Kids"],
   ["Home & cozy","/creative-studio/products?category=Home"],["Gifts under $20","/creative-studio/products?price=under-20"]];
-type Item={blueprintId:number;title:string;category:string;image:string;priceFromCents:number|null};
+type Item={blueprintId:number;title:string;category:string;image:string;priceFromCents:number|null;priceVaries?:boolean};
 
 const SHOP="/creative-studio/products";
 const productHref=(title:string)=>SHOP+"?q="+encodeURIComponent(title);
@@ -183,7 +183,7 @@ export default function HomeV2(){
         {r.list.map(i=><a key={i.blueprintId} href={productHref(i.title)} className="nh-card">
           <span className="nh-card-img"><img src={photo(i)} alt="" loading="lazy"/></span>
           <span className="nh-card-title">{i.title}</span>
-          <span className="nh-card-price">{money(i.priceFromCents as number)}</span>
+          <span className="nh-card-price">{i.priceVaries?"From ":""}{money(i.priceFromCents as number)}</span>
           <span className="nh-card-ship">Free shipping</span>
         </a>)}
       </div>

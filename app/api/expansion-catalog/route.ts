@@ -39,7 +39,7 @@ function fallback(){
 }
 
 type Row={blueprintId:number;title:string;category:string;brand:string;
-  image:string;priceFromCents:number|null;quotedOptions:number};
+  image:string;priceFromCents:number|null;quotedOptions:number;priceVaries?:boolean};
 async function currentPrivatePricing(path:string):Promise<unknown|null>{
   const root=process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -92,6 +92,7 @@ async function recoveredRows(path="internal/owner-pricing/auto-recovered-288.jso
         image:typeof item.image==="string"&&
           /^https:\/\/images\.printify\.com\//.test(item.image)?item.image:"",
         priceFromCents:Math.min(...prices.map(x=>x.proposedRetailCents)),
+        priceVaries:new Set(prices.map(x=>x.proposedRetailCents)).size>1,
         quotedOptions:prices.length
       });
     }
@@ -151,6 +152,7 @@ export async function GET(){
         image:typeof p.image==="string"&&
           /^https:\/\/images\.printify\.com\//.test(p.image)?p.image:"",
         priceFromCents:options.length?Math.min(...options.map(s=>s.proposedRetailCents)):null,
+        priceVaries:new Set(options.map(s=>s.proposedRetailCents)).size>1,
         quotedOptions:options.length
       });
     }
@@ -168,6 +170,7 @@ export async function GET(){
         if(owner.title===row.title){
           items[index]={...owner,
             priceFromCents:owner.priceFromCents??row.priceFromCents,
+            priceVaries:owner.priceFromCents!=null?owner.priceVaries:row.priceVaries,
             quotedOptions:owner.quotedOptions||row.quotedOptions,
             image:owner.image||row.image};
         }
