@@ -2868,29 +2868,23 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      {garment&&chosen&&photo===null?<PrintifyShirtPreview key={chosen.variantId} name={product.title} option={chosen.option} variantId={chosen.variantId} fallbackPhoto={shownPhoto??null} exactColorPhoto={!!exactPhoto}/>:shownPhoto&&<img src={shownPhoto} loading="lazy" alt={customerProductName(product.title)} style={{width:"100%",height:"100%",objectFit:"contain"}}/>}
    </button>
    {(()=>{
-     // Arrow stops: each color/style photo, then the product's other photos
-     // (back, side, close-up…) so nothing on Printify is hidden.
+     // Arrow stops: ONE photo for the chosen color/style (the dropdown picks
+     // the color), then the product's other photos (owner, 12/21).
      const split=splitOptionColumns(options.map(v=>({id:String(v.variantId),label:v.option})));
      const sizesOnly=!split&&singleColumnKind(options.map(v=>v.option))==="Size";
      const finishOnly=!split&&options.every(v=>FINISH_VALUE.test(v.option.trim()));
      const cols=split?lookColumns(split):[];
      const lookOf=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>cols[c]).join("/"):sizesOnly||finishOnly?"":o;
      const sizeOf=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>split.names[c]?.startsWith("Size")).join("/"):"";
-     const colorStops=optionThumbs.length;
+     const colorStops=optionThumbs.length?1:0;
      const lead=colorStops===0&&exactPhoto&&!rest.includes(exactPhoto)&&exactPhoto!==firstUrl?1:0;
      const count=pin+colorStops+lead+rest.length;
      const index=photo===-1||(photo===null&&ownerFirst&&firstUrl)?0:photo!==null?pin+colorStops+lead+photo:
-       pin+(colorStops?Math.max(0,chosen?optionThumbs.findIndex(v=>lookOf(v.option)===lookOf(chosen.option)):0):
-       lead?0:Math.max(0,rest.indexOf(shownPhoto??"")));
+       pin+(colorStops?0:lead?0:Math.max(0,rest.indexOf(shownPhoto??"")));
      return <PhotoArrows count={count} index={index} onPick={k=>{
        if(k<pin){setPhoto(-1);return;}
        const i=k-pin;
-       if(i<colorStops){
-         // Keep the shopper's size when that color/style comes in it.
-         const target=optionThumbs[i];
-         const same=chosen?options.find(v=>lookOf(v.option)===lookOf(target.option)&&sizeOf(v.option)===sizeOf(chosen.option)):undefined;
-         setSelected((same??target).variantId);setPhoto(null);setUserPicked(true);
-       }else if(i<colorStops+lead)setPhoto(null);
+       if(i<colorStops+lead)setPhoto(null);
        else setPhoto(i-colorStops-lead);
      }}/>;
    })()}
