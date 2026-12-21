@@ -47,8 +47,11 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
    }).catch(()=>{});
    return()=>{active=false;};
  },[blueprintId,variantId]);
- const key=String(variantId)+":"+(artwork?artwork.length+artwork.slice(-40):"");
- const realUrl=real&&(real.for===key||auto)?real.url:null;
+ // A picture made for another color/size or print spot is never shown
+ // (owner, 12/21: an old Cardinal render replaced the Atomic Blue one).
+ const optionKey=String(variantId)+"@"+(position??"");
+ const key=optionKey+":"+(artwork?artwork.length+artwork.slice(-40):"");
+ const realUrl=real&&(real.for===key||(auto&&real.for.startsWith(optionKey+":")))?real.url:null;
  const stale=!!real&&real.for!==key;
  async function render(){
    if(!artwork||!canRender)return;

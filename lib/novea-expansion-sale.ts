@@ -304,12 +304,18 @@ export async function resolveExpansionSku(variantId:number,spot:string|null=null
   const savedSpot=sample.printPosition&&approvedAreas.some(a=>a.position===sample.printPosition)?sample.printPosition:null;
   // Customer choice (owner, 12/21): only spots this product allows, one at a time.
   const rule=customerSpotRule(item.title);
-  const spotChoices=rule?approvedAreas.filter(a=>rule.test(a.position!))
+  // The private cost record was set up with the main panel only, so the
+  // other allowed spot (back / left chest) comes from Printify's live catalog
+  // for this exact option. Printify charges one printed side the same either
+  // way, and fulfillment re-checks the real cost before production (an
+  // unexpected cost holds the order for review, never prints at a loss).
+  const spotPool=[...approvedAreas,...valid.filter(v=>!approvedAreas.some(a=>a.position===v.position))];
+  const spotChoices=rule?spotPool.filter(a=>rule.test(a.position!))
     .map(a=>({position:a.position!,width:a.width!,height:a.height!})):[];
   if(spot&&!spotChoices.some(c=>c.position===spot)){expansionReason="spot_not_allowed";return null;}
   const selectedPosition=spot??savedSpot??(verifiedFront?"front":null);
   const preferred=selectedPosition?
-    approvedAreas.filter(v=>v.position===selectedPosition):approvedAreas;
+    (spot?spotPool:approvedAreas).filter(v=>v.position===selectedPosition):approvedAreas;
   if(selectedPosition&&preferred.length!==1){expansionReason="print_position";return null;}
   const first=selectedPosition?preferred[0]:primaryArea(approvedAreas);
   if(!first){expansionReason="print_position";return null;}
