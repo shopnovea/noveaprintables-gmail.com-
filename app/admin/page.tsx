@@ -2567,6 +2567,11 @@ export default function AdminPage() {
         <a href="/">Home</a>
 
         <h1>NOVÉA Management</h1>
+        <p style={{display:"flex",flexWrap:"wrap",gap:10,margin:"0 0 18px"}}>
+          <a href="/admin/checks" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Store checks</a>
+          <a href="/admin/clean-previews" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Clean preview pictures</a>
+          <a href="/admin/fix-product" style={{background:"#fff",color:"#652C46",border:"2px solid #652C46",padding:"7px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Fix a product / change prices</a>
+        </p>
         <HiddenPhotosPanel/>
         <HiddenProductsPanel/>
         <section style={{...panelStyle,background:"#EEF6EF",border:"2px solid #4F8A5E"}}>

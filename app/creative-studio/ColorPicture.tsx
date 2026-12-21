@@ -46,13 +46,12 @@ function fillRegion(ink: Uint8Array, W: number, H: number, start: number): Uint8
     }
     return { seen, n: b, edge };
   };
-  const sx = start % W, sy = (start - sx) / W;
-  const nearEdge = Math.min(sx, sy, W - sx, H - sy) < Math.min(W, H) * .075;
   let r = run(ink), radius = 0;
-  // The page background is meant to be big; anything else that floods the
-  // page has a gap in its outline: close gaps with growing invisible walls.
-  if (!nearEdge && (r.n > total * .18 || r.edge)) {
-    let ok = false;
+  // A spot that floods the page background (or most of the page) may be a
+  // small shape with a gap in its outline (a roof, a leaf): try small
+  // invisible walls, and keep the result only if it's a small, closed shape.
+  // Otherwise it really is the background, so the background gets the color.
+  if (r.n > total * .18 || r.edge) {
     for (const rad of [2, 4, 6, 9, 12]) {
       const h = new Uint8Array(total), v = new Uint8Array(total);
       for (let y = 0; y < H; y++) { let last = -1e9; const row = y * W;
@@ -63,9 +62,8 @@ function fillRegion(ink: Uint8Array, W: number, H: number, start: number): Uint8
         last = 1e9; for (let y = H - 1; y >= 0; y--) { if (h[y * W + x]) last = y; if (last - y <= rad) v[y * W + x] = 1; } }
       if (v[start]) continue;
       const t = run(v);
-      if (t.n > 0 && t.n <= total * .18 && !t.edge) { r = t; radius = rad; ok = true; break; }
+      if (t.n > 0 && t.n <= total * .06 && !t.edge) { r = t; radius = rad; break; }
     }
-    if (!ok) return "open";
   }
   const mask = r.seen;
   // Grow back out to the real outline where the invisible wall held it off.

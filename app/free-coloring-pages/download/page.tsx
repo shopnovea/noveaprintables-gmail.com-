@@ -30,7 +30,7 @@ export default function FreePagesDownload() {
   const studio: Item[] = (pages ?? []).map(p => ({ key: "s:" + p.id, name: p.name, image: `/creative-studio/designs/v2/${p.id}.png`,
     url: `/api/free-pages/pdf?id=${encodeURIComponent(p.id)}&t=${tq}`,
     // Christmas Cottage is print-only (hidden from online coloring, owner 12/21).
-    colorId: p.id === "christmas-cottage-2026" ? undefined : p.id }));
+    colorId: ["christmas-cottage-2026", "christmas-woodland-friends-2026"].includes(p.id) ? undefined : p.id }));
   const itemOf = (p: FreePrintable): Item => ({ key: p.id, name: p.name, image: p.image, clean: cleanPreviewUrl(p.id), url: `/api/free-pages/printable?id=${encodeURIComponent(p.id)}&t=${tq}` });
   const all: Item[] = [...studio, ...FREE_PRINTABLES.map(itemOf)];
 

@@ -41,6 +41,7 @@ export default function StudioEditor(){
    if(q.has("saved")){setMode("legacy");return;}
    const d=q.get("design");
    if(d&&COLORING_DESIGNS.some(x=>x.id===d)){window.location.replace("/creative-studio/color?design="+encodeURIComponent(d));return;}
+   if(d==="christmas-cottage-2026"||d==="christmas-woodland-friends-2026"){window.location.replace("/creative-studio/gallery");return;}
    if(d){setMode("legacy");return;}
    window.location.replace("/creative-studio/products");
  },[]);

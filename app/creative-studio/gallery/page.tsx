@@ -3,7 +3,7 @@ import GalleryThumbnail from "./gallery-thumbnail";
 
 export const metadata = {
   title: "Free Online Coloring Pages | NOVÉA Creative Studio",
-  description: "Color online for free with 17 selected NOVÉA coloring designs, including Christmas scenes, cozy winter moments, and woodland animals. Save your artwork or explore personalized gifts.",
+  description: "Color online for free with 16 selected NOVÉA coloring designs, including Christmas scenes, cozy winter moments, and woodland animals. Save your artwork or explore personalized gifts.",
   alternates: { canonical: "/creative-studio/gallery" },
   openGraph: {
     title: "Free Online Coloring Pages | NOVÉA ODELIS",
@@ -37,12 +37,6 @@ const designs = [
     "id": "christmas-tree-companions",
     "category": "Christmas",
     "image": "/creative-studio/designs/v2/christmas-tree-companions.png"
-  },
-  {
-    "name": "Christmas Woodland Friends",
-    "id": "christmas-woodland-friends-2026",
-    "category": "Christmas",
-    "image": "/creative-studio/designs/v2/christmas-woodland-friends-2026.png"
   },
   {
     "name": "Cozy Cat Reading Nook",
@@ -131,8 +125,8 @@ export default function GalleryPage() {
       </nav>
 
       <header className="gallery-heading">
-        <h1>Color a Design</h1><p><strong>17 pictures to choose from · A–Z</strong></p>
-        <p>Explore 17 coloring pages, alphabetically arranged: Christmas and New Year celebrations, cozy winter moments, animals and nature. Pick a picture to color online.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
+        <h1>Color a Design</h1><p><strong>16 pictures to choose from · A–Z</strong></p>
+        <p>Explore 16 coloring pages, alphabetically arranged: Christmas and New Year celebrations, cozy winter moments, animals and nature. Pick a picture to color online.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
         <p>No printing or payment needed to color. Merchandise is optional and priced separately; purchase availability depends on the product.</p>
         <p><a href="/free-coloring-pages" style={{color:"#652C46",fontWeight:700,textDecoration:"underline"}}>🎨 Rather print? Get 130+ free coloring pages by email →</a></p>
       </header>

@@ -1,11 +1,10 @@
 /** NOVÉA coloring pages that can be colored online (owner, 12/21). Same
- * list as the coloring gallery; Christmas Cottage is print-only. */
+ * list as the coloring gallery; Christmas Cottage and Christmas Woodland Friends are print-only (open sketch lines). */
 export const COLORING_DESIGNS = [
   { id: "butterfly-garden", name: "Butterfly Garden", category: "Everyday", image: "/creative-studio/designs/v2/butterfly-garden.png" },
   { id: "christmas-bells-and-blooms", name: "Christmas Bells and Blooms", category: "Christmas", image: "/creative-studio/designs/v2/christmas-bells-and-blooms.png" },
   { id: "christmas-magic", name: "Christmas Magic", category: "Christmas", image: "/creative-studio/designs/v2/christmas-magic.png" },
   { id: "christmas-tree-companions", name: "Christmas Tree Companions", category: "Christmas", image: "/creative-studio/designs/v2/christmas-tree-companions.png" },
-  { id: "christmas-woodland-friends-2026", name: "Christmas Woodland Friends", category: "Christmas", image: "/creative-studio/designs/v2/christmas-woodland-friends-2026.png" },
   { id: "cozy-cat-reading-nook", name: "Cozy Cat Reading Nook", category: "Cozy Moments", image: "/creative-studio/designs/v2/cozy-cat-reading-nook.png" },
   { id: "cozy-winter-cottage", name: "Cozy Winter Cottage", category: "Winter", image: "/creative-studio/designs/v2/cozy-winter-cottage.png" },
   { id: "midnight-village-fireworks", name: "Midnight Village Fireworks", category: "New Year's", image: "/creative-studio/designs/v2/midnight-village-fireworks.png" },
