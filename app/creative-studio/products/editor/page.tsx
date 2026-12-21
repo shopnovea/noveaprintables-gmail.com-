@@ -2098,6 +2098,15 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             {/* Wrap-around mugs (Printify mug template, owner 12/21): the print
                 wraps the mug; the edges meet behind the handle. Dotted lines show
                 what faces you with the handle left, away, and right. */}
+            {/* Tumblers and 20oz insulated bottles (Printify templates, owner 12/21): the print
+                wraps around; both ends meet at a seam. Dotted lines = quarter turns. */}
+            {/tumbler|insulated bottle/i.test(product.name)&&!/engrav/i.test(product.name)&&<div aria-hidden="true" style={{position:"absolute",inset:0,pointerEvents:"none",zIndex:501}}>
+              {(/bottle/i.test(product.name)?[12.6,37.7,62.7,87.6]:[14,38,62,86]).map(x=><div key={x} style={{position:"absolute",top:0,bottom:0,left:x+"%",borderLeft:"2px dotted rgba(43,29,35,.4)"}}/>)}
+              <span style={{position:"absolute",bottom:4,left:"50%",transform:"translateX(-50%)",fontSize:11,fontWeight:700,color:"#652c46",
+                background:"rgba(255,255,255,.85)",padding:"1px 6px",borderRadius:6}}>Front</span>
+              {["left","right"].map(side=><span key={side} style={{position:"absolute",top:4,[side]:4,fontSize:10,fontWeight:700,color:"#8a1f3d",
+                background:"rgba(255,255,255,.85)",padding:"1px 4px",borderRadius:6}}>Seam</span>)}
+            </div>}
             {/mug/i.test(product.name)&&PRINT_HEIGHT>0&&PRINT_WIDTH/PRINT_HEIGHT>1.8&&<div aria-hidden="true"
               style={{position:"absolute",inset:0,pointerEvents:"none",zIndex:501}}>
               {[[20.7,"Handle on left"],[50,"Front (handle behind)"],[79.3,"Handle on right"]].map(([x,l])=>
@@ -2202,6 +2211,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             ))}
           </div>
 
+          {/engrav/i.test(product.name)&&<p role="note" style={{background:"#FFF7E0",border:"1px solid #E9B949",borderRadius:10,padding:"8px 12px",fontSize:13,margin:"10px 0 0"}}>
+            <b>Engraved item:</b> your design is cut into the metal in one tone, so colors won&apos;t show. Bold shapes, text and line art work best;
+            choose a picture with a see-through background (no box behind it).</p>}
           <p className="note">
             Keep names, faces and important parts inside the dashed line; the edges may be trimmed.
             <br/>Drag to move · corners to resize · ↻ to rotate. Print colors may vary slightly.

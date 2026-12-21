@@ -55,16 +55,21 @@ async function orders(): Promise<Row[]> {
   const rows: Row[] = [];
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   const { data, error } = await admin().from("orders")
-    .select("id,product_name,status,is_test,created_at,fulfillment_status,fulfillment_error,printify_order_id,printify_status,tracking_sync_error")
+    .select("id,product_name,status,is_test,created_at,fulfillment_status,fulfillment_error,printify_order_id,printify_status,production_authorized_at,tracking_sync_error")
     .gte("created_at", since).order("created_at", { ascending: false }).limit(500);
   if (error) return [{ name: "Orders", state: "warn", detail: "Couldn't read orders: " + error.message.slice(0, 120) }];
   const real = (data ?? []).filter(o => !o.is_test && o.status === "paid");
   rows.push({ name: "Paid orders (last 30 days)", state: "ok", detail: real.length ? `${real.length} order(s).` : "No paid orders yet." });
   const old = (o: { created_at: string }) => Date.now() - Date.parse(o.created_at) > 2 * 3600e3;
-  const stuck = real.filter(o => !o.printify_order_id && old(o));
+  // Owner's own Dec 5 mouse pad test order (owner, 12/21) is not a real problem.
+  const ownerTest = (o: { product_name: string | null; created_at: string }) => /mouse pad/i.test(o.product_name ?? "") && o.created_at < "2026-12-10";
+  const stuck = real.filter(o => !o.printify_order_id && old(o) && !ownerTest(o));
   rows.push(stuck.length ? { name: "Orders not sent to Printify", state: "bad", detail: stuck.map(o => `${o.product_name ?? "Order"} (${o.created_at.slice(0, 10)})${o.fulfillment_error ? ": " + String(o.fulfillment_error).slice(0, 80) : ""}`).join(" · ") }
     : { name: "Orders not sent to Printify", state: "ok", detail: "None. Every paid order older than 2 hours went to Printify." });
-  const errs = real.filter(o => o.fulfillment_error && o.printify_order_id);
+  // An old review note doesn't matter once Printify is making the order.
+  const moving = (o: { printify_status: string | null; production_authorized_at: string | null }) =>
+    !!o.production_authorized_at || /production|progress|fulfilled|shipped|delivered|on.?the.?way|sent/i.test(o.printify_status ?? "");
+  const errs = real.filter(o => o.fulfillment_error && o.printify_order_id && !moving(o));
   if (errs.length) rows.push({ name: "Order warnings", state: "warn", detail: errs.map(o => `${o.product_name}: ${String(o.fulfillment_error).slice(0, 80)}`).join(" · ") });
   const trk = real.filter(o => o.tracking_sync_error);
   rows.push(trk.length ? { name: "Tracking updates", state: "warn", detail: `${trk.length} order(s) had a tracking update problem.` } : { name: "Tracking updates", state: "ok", detail: "No tracking problems." });
