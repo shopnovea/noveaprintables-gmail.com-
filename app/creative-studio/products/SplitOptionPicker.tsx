@@ -1,4 +1,5 @@
 "use client";
+import {useState} from "react";
 import {colorNameRgb} from "../../../lib/color-names";
 /**
  * Shows a product's options as separate, simple choices (Size, Color, Style…)
@@ -60,25 +61,76 @@ const selectStyle:React.CSSProperties={display:"block",width:"100%",marginTop:4,
 export function singleColumnKind(labels:string[]){
   return nameColumn(labels.map(l=>l.trim()));
 }
+/** Store-style option choices (owner, 12/21: "like JCPenney"): colors as
+ * circles, sizes and short styles as buttons. A choice that doesn't come
+ * with the shopper's other picks is greyed and crossed out; tapping it still
+ * works and switches the other picks to ones that do. Long lists or long
+ * labels stay a dropdown so a card never turns into a wall of buttons. */
+const MAX_BUTTONS=16,MAX_LABEL=22,COLORS_FIRST=12;
+function usesButtons(kind:string,values:string[]){
+  if(kind==="Color")return true;
+  return values.length<=MAX_BUTTONS&&values.every(v=>v.length<=MAX_LABEL);
+}
+function ChoiceGroup({name,values,current,fits,onPick}:{name:string;values:string[];current:string;
+  fits:(v:string)=>boolean;onPick:(v:string)=>void}){
+  const [more,setMore]=useState(false);
+  const label=name.replace(/ \d+$/,"");
+  const isColor=name.startsWith("Color");
+  const curIndex=values.indexOf(current);
+  const shown=isColor&&!more&&values.length>COLORS_FIRST
+    ?(curIndex>=COLORS_FIRST?[...values.slice(0,COLORS_FIRST-1),current]:values.slice(0,COLORS_FIRST)):values;
+  return <div role="radiogroup" aria-label={"Choose "+label.toLowerCase()} className="nov-choice">
+    <div className="nov-choice-label">{label}: <b>{current}</b></div>
+    <div className="nov-choice-row">
+      {shown.map(v=>{const on=v===current,ok=fits(v);
+        const rgb=isColor?colorNameRgb(v):null;
+        const title=v+(ok?"":" (not with your other choices; tap to switch)");
+        return rgb
+          ?<button key={v} type="button" role="radio" aria-checked={on} aria-label={title} title={title}
+              onClick={()=>onPick(v)} className={"nov-dot"+(on?" nov-on":"")+(ok?"":" nov-off")}>
+              <span style={{background:"rgb("+rgb.join(",")+")"}}/></button>
+          :<button key={v} type="button" role="radio" aria-checked={on} title={title}
+              onClick={()=>onPick(v)} className={"nov-btn"+(on?" nov-on":"")+(ok?"":" nov-off")}>{v}</button>;
+      })}
+      {isColor&&values.length>COLORS_FIRST&&<button type="button" className="nov-more" onClick={()=>setMore(m=>!m)}>
+        {more?"Fewer":"+"+(values.length-shown.length)+" more"}</button>}
+    </div>
+  </div>;
+}
+const choiceCss=`.nov-choice{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.nov-choice-label{color:#4D3A42}.nov-choice-label b{color:#2B1D23}
+.nov-choice-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.nov-dot{width:34px;height:34px;border-radius:50%;padding:3px;border:2px solid transparent;background:#fff;cursor:pointer;position:relative}
+.nov-dot span{display:block;width:100%;height:100%;border-radius:50%;border:1px solid #00000033}
+.nov-dot.nov-on{border-color:#652C46}
+.nov-btn{min-width:44px;min-height:38px;padding:6px 12px;border:1px solid #c9bfc4;border-radius:8px;background:#fff;color:#2B1D23;font-size:14px;cursor:pointer}
+.nov-btn.nov-on{border:2px solid #652C46;color:#652C46;font-weight:700;background:#FBF4F7}
+.nov-off{opacity:.38;background-image:linear-gradient(to top right,transparent calc(50% - 1px),#8a7a80 50%,transparent calc(50% + 1px))}
+.nov-dot.nov-off span{opacity:.6}
+.nov-more{border:0;background:none;color:#652C46;font-weight:700;text-decoration:underline;cursor:pointer;font-size:13px;min-height:34px}`;
 export default function SplitOptionPicker({rows,value,onChange,fallbackLabel}:{
   rows:Row[];value:string;onChange:(id:string)=>void;fallbackLabel:string;
 }){
   if(rows.length<2)return null;
   const split=splitOptionColumns(rows);
   if(!split){
-    // All sizes: label it "Size" and list small to large (S, M, L…).
+    // One column: sizes small to large; colors as circles; short lists as buttons.
     const kind=singleColumnKind(rows.map(r=>r.label));
-    const ordered=kind==="Size"
-      ?sortValues("Size",[...new Set(rows.map(r=>r.label))]).flatMap(l=>rows.filter(r=>r.label===l))
-      :rows;
+    const labels=[...new Set(rows.map(r=>r.label))];
+    const ordered=kind==="Size"||kind==="Color"?sortValues(kind,labels):labels;
+    const cur=rows.find(r=>r.id===value)?.label??ordered[0];
+    if(usesButtons(kind,ordered))return <><style>{choiceCss}</style>
+      <ChoiceGroup name={kind==="Size"||kind==="Color"?kind:fallbackLabel} values={ordered} current={cur} fits={()=>true}
+        onPick={v=>{const r=rows.find(x=>x.label===v);if(r)onChange(r.id);}}/></>;
+    const orderedRows=ordered.flatMap(l=>rows.filter(r=>r.label===l));
     return <label style={{display:"block",fontWeight:600,fontSize:15}}>{kind==="Size"?"Size":fallbackLabel}
       <select value={value} onChange={e=>onChange(e.target.value)} style={selectStyle}>
-        {ordered.map(r=><option key={r.id} value={r.id}>{r.label}</option>)}
+        {orderedRows.map(r=><option key={r.id} value={r.id}>{r.label}</option>)}
       </select></label>;
   }
   const {parts,names}=split;
-  // Always the same layout: Size (left), Color (right), then anything else.
-  const rankName=(n:string)=>n.startsWith("Size")?0:n.startsWith("Color")?1:2;
+  // Color first (what people look at), then Size, then anything else.
+  const rankName=(n:string)=>n.startsWith("Color")?0:n.startsWith("Size")?1:2;
   const columnOrder=names.map((_,i)=>i).sort((a,b)=>rankName(names[a])-rankName(names[b])||a-b);
   const cur=Math.max(0,rows.findIndex(r=>r.id===value));
   const current=parts[cur];
@@ -91,12 +143,14 @@ export default function SplitOptionPicker({rows,value,onChange,fallbackLabel}:{
       idx=parts.findIndex(p=>p[col]===val&&p.every((v,i)=>i===col||i>=keep||v===want[i]));
     if(idx>=0)onChange(rows[idx].id);
   };
-  return <div style={{display:"grid",gridTemplateColumns:names.filter((_,i)=>new Set(parts.map(p=>p[i])).size>1).length>1?"1fr 1fr":"1fr",gap:8}}>
+  return <div style={{display:"flex",flexDirection:"column",gap:12}}><style>{choiceCss}</style>
     {columnOrder.map(col=>{const name=names[col];
       const all=sortValues(name,[...new Set(parts.map(p=>p[col]))]);
       if(all.length<2)return null;
       // Values that exist together with the shopper's other choices.
       const fits=new Set(parts.filter(p=>p.every((v,i)=>i===col||v===current[i])).map(p=>p[col]));
+      if(usesButtons(name.replace(/ \d+$/,""),all))
+        return <ChoiceGroup key={name} name={name} values={all} current={current[col]} fits={v=>fits.has(v)} onPick={v=>pick(col,v)}/>;
       return <label key={name} style={{display:"block",fontWeight:600,fontSize:15}}>{name.replace(/ \d+$/,"")}
         {name.startsWith("Color")&&<Swatch color={current[col]}/>}
         <select aria-label={"Choose "+name.toLowerCase()} value={current[col]}
