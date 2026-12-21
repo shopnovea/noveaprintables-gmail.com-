@@ -131,8 +131,8 @@ function fillRegion(ink: Uint8Array, W: number, H: number, start: number): Uint8
   return out;
 }
 
-export default function ColorPicture({ lineArt, startLayer, title, onDone, onClose, doneLabel = "Done", extra, darkProduct = false }: {
-  lineArt: string; startLayer?: string; title?: string; darkProduct?: boolean;
+export default function ColorPicture({ lineArt, startLayer, title, onDone, onClose, doneLabel = "Done", extra, darkProduct = false, startWhite }: {
+  lineArt: string; startLayer?: string; title?: string; darkProduct?: boolean; startWhite?: boolean;
   onDone: (r: ColorResult) => void | Promise<void>; onClose: () => void; doneLabel?: string;
   extra?: (render: () => Promise<ColorResult>) => React.ReactNode;
 }) {
@@ -146,7 +146,7 @@ export default function ColorPicture({ lineArt, startLayer, title, onDone, onClo
   const [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
   // Blank spots inside the picture: see-through (product shows) or white
   // (owner, 12/21: dark shirts). Outside the picture always stays see-through.
-  const [blankWhite, setBlankWhite] = useState(darkProduct);
+  const [blankWhite, setBlankWhite] = useState(startWhite ?? darkProduct);
   const past = useRef<ImageData[]>([]), future = useRef<ImageData[]>([]);
   const [, bump] = useState(0);
   const drawing = useRef<{ x: number; y: number } | null>(null);
@@ -167,15 +167,20 @@ export default function ColorPicture({ lineArt, startLayer, title, onDone, onClo
         for (let p = 0; p < W * H; p++) m[p] = Math.min(d[p * 4], d[p * 4 + 1], d[p * 4 + 2]) < 195 ? 1 : 0;
         ink.current = m;
         setSize({ W, H });
-        requestAnimationFrame(async () => {
-          const cv = colorCanvas.current; if (!cv) return;
-          if (startLayer) { try { const L = await loadImage(startLayer); cv.getContext("2d")!.drawImage(L, 0, 0, W, H); } catch { /* start blank */ } }
-        });
       } catch (e) { setMsg(e instanceof Error ? e.message : "Couldn't load the picture."); }
     })();
     return () => { alive = false; };
   }, [lineArt, startLayer]);
 
+  // Earlier coloring (reopened from the product tool) goes onto the color layer
+  // once the canvas exists.
+  const startDrawn = useRef(false);
+  useEffect(() => {
+    if (!size || !startLayer || startDrawn.current) return;
+    const cv = colorCanvas.current; if (!cv) return;
+    startDrawn.current = true;
+    loadImage(startLayer).then(L => cv.getContext("2d")!.drawImage(L, 0, 0, size.W, size.H)).catch(() => { /* start blank */ });
+  }, [size, startLayer]);
   const ctx = () => colorCanvas.current?.getContext("2d", { willReadFrequently: true }) ?? null;
   const save = () => { const c = ctx(); if (!c || !size) return; past.current = [...past.current.slice(-19), c.getImageData(0, 0, size.W, size.H)]; future.current = []; bump(v => v + 1); };
   const undo = () => { const c = ctx(); if (!c || !size || !past.current.length) return; future.current.push(c.getImageData(0, 0, size.W, size.H)); c.putImageData(past.current.pop()!, 0, 0); bump(v => v + 1); };

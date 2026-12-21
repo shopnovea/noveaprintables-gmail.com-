@@ -797,7 +797,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   // Coloring inside the product tool (owner, 12/21: one tool, not two).
   const [pickingPage, setPickingPage] = useState(false);
   const [showLetters, setShowLetters] = useState(false);
-  const [coloring, setColoring] = useState<{objId?: number; lineArt: string; title: string; start?: string} | null>(null);
+  const [coloring, setColoring] = useState<{objId?: number; lineArt: string; title: string; start?: string; white?: boolean} | null>(null);
   const [draftReady, setDraftReady] = useState(false);
   const [draftWarning, setDraftWarning] = useState("");
   const [storedBackground, setBackground] = useState("#ffffff");
@@ -1979,7 +1979,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
 
           {active&&<div className="preview-toolbar">
             {active.type==="photo"&&active.lineArt&&<button type="button" className="primary"
-              onClick={()=>setColoring({objId:active.id,lineArt:active.lineArt!,title:COLORING_DESIGNS.find(d=>d.image===active.lineArt)?.name??"Your picture",start:active.src})}>
+              onClick={()=>setColoring({objId:active.id,lineArt:active.lineArt!,title:COLORING_DESIGNS.find(d=>d.image===active.lineArt)?.name??"Your picture",start:active.clearSrc??active.src,white:active.blankWhite})}>
               🎨 Color it</button>}
             {active.type==="photo"&&active.lineArt&&active.clearSrc&&<span role="group" aria-label="Spots you didn't color" className="novea-blank-toggle">
               <span>Spots you didn&apos;t color:</span>
@@ -3183,7 +3183,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             <img src={d.image} alt="" loading="lazy"/>{d.name}</button></li>)}</ul>
         </div>
       </div>}
-      {coloring&&<ColorPicture lineArt={coloring.lineArt} startLayer={coloring.start} title={coloring.title}
+      {coloring&&<ColorPicture lineArt={coloring.lineArt} startLayer={coloring.start} title={coloring.title} startWhite={coloring.white}
         darkProduct={(()=>{const hex=fabricColor(product.option);
           const rgb=hex&&/^#[0-9a-f]{6}$/i.test(hex)?[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)):colorNameRgb(product.option.split(" / ").pop()||"");
           return !!rgb&&(0.299*rgb[0]+0.587*rgb[1]+0.114*rgb[2])<110;})()}
