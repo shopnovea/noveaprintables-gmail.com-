@@ -20,5 +20,18 @@
       "path": "/api/cron/option-photos?limit=3",
       "schedule": "0 * * * *"
     }
+  ],
+  "redirects": [
+    {
+      "source": "/((?!api/).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "noveaodelis.vercel.app"
+        }
+      ],
+      "destination": "https://noveaodelis.com/$1",
+      "permanent": true
+    }
   ]
 }

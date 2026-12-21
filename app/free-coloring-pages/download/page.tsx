@@ -17,6 +17,7 @@ export default function FreePagesDownload() {
   const [t, setT] = useState(""), [pages, setPages] = useState<Page[] | null>(null), [bad, setBad] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(""), [note, setNote] = useState("");
+  const [group, setGroup] = useState("all");
   useEffect(() => {
     const qs = new URLSearchParams(window.location.search);
     const tok = qs.get("t") || ""; setT(tok);
@@ -100,17 +101,21 @@ export default function FreePagesDownload() {
     {!bad && !pages && <p role="status" style={{ textAlign: "center" }}>Loading…</p>}
     {pages && <>
       <p style={{ textAlign: "center", margin: "0 0 6px" }}>Tap <b>Download PDF</b> for one, or tick the boxes (or <b>Select all</b>) and download them together as one PDF.</p>
-      {sections.length > 1 && <nav aria-label="Jump to" style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center", marginTop: 14 }}>
-        {sections.map(s => <a key={s} href={"#" + s}
-          style={{ border: "2px solid #E3D6DC", borderRadius: 22, padding: "8px 16px", color: plum, fontWeight: 700, textDecoration: "none", fontSize: 14 }}>{SECTION_NAMES[s]}</a>)}
-      </nav>}
-      {sections.map(section => <section key={section} id={section} aria-label={SECTION_NAMES[section]}>
+      {/* Categories (owner, 12/21): show one group at a time, or everything. */}
+      <nav aria-label="Categories" style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center", margin: "16px 0 4px" }}>
+        {[["all", "All"] as [string, string], ...(want.includes("coloring") ? [["studio", "Color online"] as [string, string]] : []),
+          ...sections.flatMap(s => groupsOf(s).map(g => [g.id, g.name] as [string, string]))].map(([id, label]) =>
+          <button key={id} type="button" onClick={() => setGroup(id)} aria-pressed={group === id}
+            style={{ border: `2px solid ${group === id ? plum : "#E3D6DC"}`, background: group === id ? plum : "#fff", color: group === id ? "#fff" : plum,
+              borderRadius: 20, padding: "7px 14px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>{label}</button>)}
+      </nav>
+      {sections.filter(s => group === "all" || (group === "studio" ? s === "coloring" : groupsOf(s).some(g => g.id === group))).map(section => <section key={section} id={section} aria-label={SECTION_NAMES[section]}>
         <h2 style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 28, textAlign: "center", margin: "34px 0 4px" }}>{SECTION_NAMES[section]}</h2>
-        {section === "coloring" && <div>
+        {section === "coloring" && (group === "all" || group === "studio") && <div>
           <h3 style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 21, margin: "18px 0 10px" }}>Color online or print {selectAll(studio, "these")}</h3>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(160px,1fr))", gap: 12 }}>{studio.map(i => card(i, true))}</div>
         </div>}
-        {groupsOf(section).map(g => { const items = FREE_PRINTABLES.filter(p => p.section === section && p.group === g.id).map(itemOf);
+        {groupsOf(section).filter(g => group === "all" || g.id === group).map(g => { const items = FREE_PRINTABLES.filter(p => p.section === section && p.group === g.id).map(itemOf);
           return <div key={g.id}>
             <h3 style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 21, margin: "22px 0 10px" }}>
               {groupsOf(section).length > 1 || section === "coloring" ? g.name : ""}{selectAll(items, "these")}</h3>
