@@ -143,7 +143,7 @@ export default function HomeV2(){
     </section>
 
     <section className="nh-wrap nh-section" aria-labelledby="nh-color">
-      <div className="nh-row-head"><h2 id="nh-color">Color one today</h2><a href="/creative-studio/gallery">See all 18</a></div>
+      <div className="nh-row-head"><h2 id="nh-color">Color one today</h2><a href="/creative-studio/gallery">See all 17</a></div>
       <div className="nh-row">
         {COLOR_TODAY.map(([id,name])=><a key={id} href={"/creative-studio/editor?design="+id} className="nh-card">
           <span className="nh-card-img nh-color-img"><img src={"/creative-studio/designs/v2/"+id+".png"} alt={name+" coloring page"} loading="lazy"/></span>
