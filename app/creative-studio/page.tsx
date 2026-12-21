@@ -12,8 +12,8 @@ const CATEGORIES = ["Clothing","Home","Kids","Ornaments","Accessories","Bags","T
 
 const WAYS = [
   {icon:"🎨",title:"Color a design",text:"Pick a NOVÉA coloring page and add your own colors.",cta:"Start coloring",href:"/creative-studio/gallery"},
-  {icon:"✏️",title:"Create your own",text:"Start with a blank canvas: words, names, drawings.",cta:"Start creating",href:"/creative-studio/editor"},
-  {icon:"📷",title:"Upload a photo",text:"Use a favorite photo, a child's drawing or your own art.",cta:"Upload",href:"/creative-studio/editor?mode=upload"},
+  {icon:"✏️",title:"Create your own",text:"Start with a blank canvas: words, names, drawings.",cta:"Start creating",href:"/creative-studio/products"},
+  {icon:"📷",title:"Upload a photo",text:"Use a favorite photo, a child's drawing or your own art.",cta:"Upload",href:"/creative-studio/products"},
   {icon:"▶",title:"How it works",text:"Short guides to create, save and order your design.",cta:"View guides",href:"/creative-studio/how-to"},
 ];
 
@@ -32,7 +32,7 @@ export default function CreativeStudioPage() {
             <h1 id="cs-title">Create it. Make it theirs.</h1>
             <p>Color, draw or upload a photo, then put it on a gift. Designing is always free. You only pay if you order.</p>
             <div className="cs-buttons">
-              <Link className="cs-btn" href="/creative-studio/editor">Create a design</Link>
+              <Link className="cs-btn" href="/creative-studio/products">Create a design</Link>
               <Link className="cs-btn cs-btn-outline" href={SHOP}>Shop gifts</Link>
             </div>
             <p className="cs-perks">Free customization · Free U.S. shipping</p>

@@ -1,4 +1,5 @@
 "use client";
+import {COLORING_DESIGNS} from "../../../lib/coloring-designs";
 import {useState,useRef,useEffect} from 'react';
 import type {PointerEvent,ChangeEvent} from 'react';
 import Link from 'next/link';
@@ -29,7 +30,23 @@ function LargeColorPicker({label,value,onApply}:{label:string;value:string;onApp
  return <div style={{margin:'16px 0'}}><button type="button" aria-expanded={open} onClick={()=>{if(!open)fromHex(value);setOpen(!open);}} style={{width:'100%',display:'flex',alignItems:'center',gap:12,padding:12,border:'1px solid #D6C7BC',borderRadius:8,background:'white',color:'#602840',fontSize:16,cursor:'pointer'}}><span style={{width:42,height:32,background:value,border:'1px solid #aaa',borderRadius:5}}/>{label}<span style={{marginLeft:'auto'}}>{open?'−':'+'}</span></button>{open&&<div style={{padding:12,marginTop:8,border:'1px solid #D6C7BC',borderRadius:10,background:'#F4EFE8'}}><div aria-label="Color saturation and brightness" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);pick(e);}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))pick(e);}} style={{height:220,position:'relative',touchAction:'none',cursor:'crosshair',borderRadius:8,background:`linear-gradient(to top,black,transparent),linear-gradient(to right,white,hsl(${h},100%,50%))`}}><span style={{position:'absolute',left:`${sat}%`,top:`${100-val}%`,width:18,height:18,border:'3px solid white',boxShadow:'0 0 3px black',borderRadius:'50%',transform:'translate(-50%,-50%)',pointerEvents:'none'}}/></div><label>Hue<input aria-label="Hue" type="range" min={0} max={360} value={h} onChange={e=>update(+e.target.value,sat,val)} style={{background:'linear-gradient(to right,red,yellow,lime,cyan,blue,magenta,red)',appearance:'none',borderRadius:8,height:20}}/></label><label>Saturation<input type="range" min={0} max={100} value={sat} onChange={e=>update(h,+e.target.value,val)}/></label><label>Brightness<input type="range" min={0} max={100} value={val} onChange={e=>update(h,sat,+e.target.value)}/></label><div style={{display:'flex',alignItems:'center',gap:10,margin:'10px 0'}}><span style={{width:48,height:40,background:valid?hex:value,border:'1px solid #aaa',borderRadius:5}}/><label style={{flex:1}}>HEX color<input aria-label="HEX color" value={hex} maxLength={7} onChange={e=>{const c=e.target.value;setHex(c);if(/^#[0-9a-fA-F]{6}$/.test(c))fromHex(c);}} style={{width:'100%'}}/></label></div><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button style={btn} disabled={!valid} onClick={()=>{if(valid){onApply(hex);setOpen(false);}}}>Apply Color</button><button style={{...btn,background:'#806775'}} onClick={()=>setOpen(false)}>Cancel</button></div></div>}</div>;
 }
 
+/** The old Creative Studio editor is retired (owner, 12/21: "not a fan").
+ * Coloring opens the new coloring window; creating and uploading happen in
+ * the product tool. Saved creations (?saved=) still open here so nothing
+ * a customer made is lost. */
 export default function StudioEditor(){
+ const [mode,setMode]=useState<"wait"|"legacy">("wait");
+ useEffect(()=>{
+   const q=new URLSearchParams(window.location.search);
+   if(q.has("saved")){setMode("legacy");return;}
+   const d=q.get("design");
+   if(d&&COLORING_DESIGNS.some(x=>x.id===d)){window.location.replace("/creative-studio/color?design="+encodeURIComponent(d));return;}
+   if(d){setMode("legacy");return;}
+   window.location.replace("/creative-studio/products");
+ },[]);
+ return mode==="legacy"?<LegacyStudioEditor/>:null;
+}
+function LegacyStudioEditor(){
  const canvas=useRef<HTMLCanvasElement>(null),stage=useRef<HTMLDivElement>(null),file=useRef<HTMLInputElement>(null),seq=useRef(0);
  const [items,setItems]=useState<Item[]>([]),[selected,setSelected]=useState<number|null>(null),[tool,setTool]=useState('select'),[color,setColor]=useState('#602840'),[size,setSize]=useState(30),[bg,setBg]=useState('#FFFFFF'),[text,setText]=useState(''),[font,setFont]=useState('Georgia'),[message,setMessage]=useState('');
  const [textColor,setTextColor]=useState('#602840');

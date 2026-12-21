@@ -137,7 +137,7 @@ export default function HomeV2(){
       <h2 id="nh-ways">Three ways to make it yours</h2>
       <div className="nh-ways">
         <a href="/creative-studio/gallery"><span>🎨</span><b>Color a design</b><small>Pick a page and add your colors</small></a>
-        <a href="/creative-studio/editor"><span>📷</span><b>Upload a photo</b><small>Pets, family, kids&apos; art</small></a>
+        <a href="/creative-studio/products"><span>📷</span><b>Upload a photo</b><small>Pets, family, kids&apos; art</small></a>
         <a href={SHOP}><span>🎁</span><b>Shop gifts</b><small>Add a name and order</small></a>
       </div>
     </section>
@@ -145,7 +145,7 @@ export default function HomeV2(){
     <section className="nh-wrap nh-section" aria-labelledby="nh-color">
       <div className="nh-row-head"><h2 id="nh-color">Color one today</h2><a href="/creative-studio/gallery">See all 17</a></div>
       <div className="nh-row">
-        {COLOR_TODAY.map(([id,name])=><a key={id} href={"/creative-studio/editor?design="+id} className="nh-card">
+        {COLOR_TODAY.map(([id,name])=><a key={id} href={"/creative-studio/color?design="+id} className="nh-card">
           <span className="nh-card-img nh-color-img"><img src={"/creative-studio/designs/v2/"+id+".png"} alt={name+" coloring page"} loading="lazy"/></span>
           <span className="nh-card-title">{name}</span>
           <span className="nh-card-ship">Color online free</span>

@@ -84,7 +84,7 @@ export default function FreePagesDownload() {
         <div style={{ fontSize: big ? 15 : 13, fontWeight: 700, margin: "6px 0", fontFamily: big ? "Georgia, serif" : undefined, color: big ? plum : undefined }}>{i.name}</div>
       </label>
       <a href={i.url} style={{ display: "block", border: `1px solid ${plum}`, color: plum, borderRadius: 8, padding: 5, fontWeight: 700, textDecoration: "none", fontSize: 13 }}>Download PDF</a>
-      {i.colorId && <Link href={`/creative-studio/editor?design=${i.colorId}`} style={{ display: "block", marginTop: 6, background: plum, color: "#fff",
+      {i.colorId && <Link href={`/creative-studio/color?design=${i.colorId}`} style={{ display: "block", marginTop: 6, background: plum, color: "#fff",
         borderRadius: 8, padding: 5, fontWeight: 700, textDecoration: "none", fontSize: 13 }}>Color online &amp; put on a gift</Link>}
     </div>;
   };

@@ -27,7 +27,7 @@ export default function FreeColoringPages() {
         <Link href="/creative-studio/gallery" style={{ color: plum, fontWeight: 700 }}>See all 17 →</Link></p>
     </section>
     <section aria-label="Some of the free pages" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(180px,1fr))", gap: 14 }}>
-      {PAGES.map(([id, name]) => <Link key={id} href={`/creative-studio/editor?design=${id}`} style={{ textDecoration: "none", color: "#3a2a31",
+      {PAGES.map(([id, name]) => <Link key={id} href={`/creative-studio/color?design=${id}`} style={{ textDecoration: "none", color: "#3a2a31",
         border: "1px solid #eadde3", borderRadius: 12, padding: 10, background: "#fff", textAlign: "center" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={`/creative-studio/designs/v2/${id}.png`} alt={`${name} coloring page`} loading="lazy"

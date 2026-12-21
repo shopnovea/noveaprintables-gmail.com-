@@ -1,0 +1,248 @@
+"use client";
+/**
+ * NOVÉA coloring window (owner, 12/21: one simple tool everywhere instead of
+ * the old Creative Studio editor). Used by the coloring gallery and the
+ * product tool. The line art always sits ON TOP of the color layer, so fill
+ * and brush never cover the black outlines and color reaches every line.
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+
+const plum = "#652C46";
+export const PALETTE = ["#000000", "#FFFFFF", "#652C46", "#E8A0B4", "#E53935", "#FB8C00", "#FDD835", "#8BC34A",
+  "#43A047", "#00897B", "#B9D3E3", "#1E88E5", "#5E35B1", "#C3A6D6", "#795548", "#E5DED9"];
+const COLOR_NAMES: Record<string, string> = { "#000000": "Black", "#FFFFFF": "White", "#652C46": "NOVÉA plum", "#E8A0B4": "Pink",
+  "#E53935": "Red", "#FB8C00": "Orange", "#FDD835": "Yellow", "#8BC34A": "Light green", "#43A047": "Green", "#00897B": "Teal",
+  "#B9D3E3": "Light blue", "#1E88E5": "Blue", "#5E35B1": "Purple", "#C3A6D6": "Lavender", "#795548": "Brown", "#E5DED9": "Warm gray" };
+const SIZES: Array<[number, string, number]> = [[10, "S", 6], [24, "M", 10], [48, "L", 15], [90, "XL", 20]];
+const MAX_SIDE = 1500;
+
+export type ColorResult = { src: string; width: number; height: number; colorLayer: string };
+
+function loadImage(src: string) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image(); img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img); img.onerror = () => reject(new Error("Couldn't load the picture."));
+    img.src = src;
+  });
+}
+
+/** Flood fill on the color layer, bounded by the line art. Tries small
+ * invisible barriers when an outline has a gap, fills tiny sketch pockets,
+ * then reaches 2px under the outlines so no white rim is left. */
+function fillRegion(ink: Uint8Array, W: number, H: number, start: number): Uint8Array | "outline" | "open" {
+  const total = W * H;
+  if (ink[start]) return "outline";
+  const run = (wall: Uint8Array) => {
+    const seen = new Uint8Array(total), q = new Int32Array(total); let f = 0, b = 0, edge = false;
+    if (wall[start]) return { seen, n: 0, edge: false };
+    seen[start] = 1; q[b++] = start;
+    while (f < b) {
+      const p = q[f++], x = p % W, y = (p - x) / W;
+      if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) edge = true;
+      if (x > 0 && !seen[p - 1] && !wall[p - 1]) { seen[p - 1] = 1; q[b++] = p - 1; }
+      if (x < W - 1 && !seen[p + 1] && !wall[p + 1]) { seen[p + 1] = 1; q[b++] = p + 1; }
+      if (p >= W && !seen[p - W] && !wall[p - W]) { seen[p - W] = 1; q[b++] = p - W; }
+      if (p < total - W && !seen[p + W] && !wall[p + W]) { seen[p + W] = 1; q[b++] = p + W; }
+    }
+    return { seen, n: b, edge };
+  };
+  const sx = start % W, sy = (start - sx) / W;
+  const nearEdge = Math.min(sx, sy, W - sx, H - sy) < Math.min(W, H) * .075;
+  let r = run(ink), radius = 0;
+  // The page background is meant to be big; anything else that floods the
+  // page has a gap in its outline: close gaps with growing invisible walls.
+  if (!nearEdge && (r.n > total * .18 || r.edge)) {
+    let ok = false;
+    for (const rad of [2, 4, 6, 9, 12]) {
+      const h = new Uint8Array(total), v = new Uint8Array(total);
+      for (let y = 0; y < H; y++) { let last = -1e9; const row = y * W;
+        for (let x = 0; x < W; x++) { if (ink[row + x]) last = x; if (x - last <= rad) h[row + x] = 1; }
+        last = 1e9; for (let x = W - 1; x >= 0; x--) { if (ink[row + x]) last = x; if (last - x <= rad) h[row + x] = 1; } }
+      for (let x = 0; x < W; x++) { let last = -1e9;
+        for (let y = 0; y < H; y++) { if (h[y * W + x]) last = y; if (y - last <= rad) v[y * W + x] = 1; }
+        last = 1e9; for (let y = H - 1; y >= 0; y--) { if (h[y * W + x]) last = y; if (last - y <= rad) v[y * W + x] = 1; } }
+      if (v[start]) continue;
+      const t = run(v);
+      if (t.n > 0 && t.n <= total * .18 && !t.edge) { r = t; radius = rad; ok = true; break; }
+    }
+    if (!ok) return "open";
+  }
+  const mask = r.seen;
+  // Grow back out to the real outline where the invisible wall held it off.
+  if (radius) {
+    let ring: number[] = []; for (let p = 0; p < total; p++) if (mask[p]) ring.push(p);
+    for (let d = 0; d < radius + 1 && ring.length; d++) { const next: number[] = [];
+      for (const p of ring) { const x = p % W;
+        for (const m of [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p >= W ? p - W : -1, p < total - W ? p + W : -1])
+          if (m >= 0 && !mask[m] && !ink[m]) { mask[m] = 1; next.push(m); } }
+      ring = next; }
+  }
+  // Tiny pockets walled off by thin inner strokes get the same color.
+  const filled = mask, cap = Math.min(total * .0012, r.n * .5);
+  let ring: number[] = []; for (let p = 0; p < total; p++) if (filled[p]) ring.push(p);
+  const step = new Uint8Array(total), seeds: number[] = [];
+  for (let d = 1; d <= 4 && ring.length; d++) { const next: number[] = [];
+    for (const p of ring) { const x = p % W;
+      for (const m of [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p >= W ? p - W : -1, p < total - W ? p + W : -1]) {
+        if (m < 0 || filled[m] || step[m]) continue; step[m] = d; if (ink[m]) next.push(m); else seeds.push(m); } }
+    ring = next; }
+  const tried = new Uint8Array(total);
+  for (const s of seeds) { if (tried[s] || filled[s]) continue;
+    const pocket = [s]; tried[s] = 1; let ok = true;
+    for (let i = 0; i < pocket.length && ok; i++) { const p = pocket[i], x = p % W;
+      if (x < 1 || x >= W - 1 || p < W || p >= total - W) { ok = false; break; }
+      for (const m of [p - 1, p + 1, p - W, p + W]) { if (tried[m] || filled[m] || ink[m]) continue; tried[m] = 1; pocket.push(m); if (pocket.length > cap) { ok = false; break; } } }
+    if (ok) for (const p of pocket) filled[p] = 1; }
+  // Reach 2px under the outline (hidden by the line art) so no white rim shows.
+  const out = new Uint8Array(filled);
+  for (let p = 0; p < total; p++) if (filled[p]) { const x = p % W;
+    for (const m of [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p >= W ? p - W : -1, p < total - W ? p + W : -1, x > 1 ? p - 2 : -1, x < W - 2 ? p + 2 : -1, p >= 2 * W ? p - 2 * W : -1, p < total - 2 * W ? p + 2 * W : -1])
+      if (m >= 0 && ink[m]) out[m] = 1; }
+  return out;
+}
+
+export default function ColorPicture({ lineArt, startLayer, title, onDone, onClose, doneLabel = "Done", extra }: {
+  lineArt: string; startLayer?: string; title?: string;
+  onDone: (r: ColorResult) => void | Promise<void>; onClose: () => void; doneLabel?: string;
+  extra?: (render: () => Promise<ColorResult>) => React.ReactNode;
+}) {
+  const colorCanvas = useRef<HTMLCanvasElement>(null);
+  const lineImg = useRef<HTMLImageElement | null>(null);
+  const ink = useRef<Uint8Array | null>(null);
+  const [size, setSize] = useState<{ W: number; H: number } | null>(null);
+  const [tool, setTool] = useState<"fill" | "brush" | "eraser">("fill");
+  const [color, setColor] = useState("#E53935");
+  const [brush, setBrush] = useState(24);
+  const [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
+  const past = useRef<ImageData[]>([]), future = useRef<ImageData[]>([]);
+  const [, bump] = useState(0);
+  const drawing = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const img = await loadImage(lineArt); if (!alive) return;
+        lineImg.current = img;
+        const s = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+        const W = Math.round(img.naturalWidth * s), H = Math.round(img.naturalHeight * s);
+        // Outline map: the art drawn on white; dark pixels are lines.
+        const c = document.createElement("canvas"); c.width = W; c.height = H;
+        const g = c.getContext("2d", { willReadFrequently: true })!;
+        g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H);
+        const d = g.getImageData(0, 0, W, H).data, m = new Uint8Array(W * H);
+        for (let p = 0; p < W * H; p++) m[p] = Math.min(d[p * 4], d[p * 4 + 1], d[p * 4 + 2]) < 195 ? 1 : 0;
+        ink.current = m;
+        setSize({ W, H });
+        requestAnimationFrame(async () => {
+          const cv = colorCanvas.current; if (!cv) return;
+          if (startLayer) { try { const L = await loadImage(startLayer); cv.getContext("2d")!.drawImage(L, 0, 0, W, H); } catch { /* start blank */ } }
+        });
+      } catch (e) { setMsg(e instanceof Error ? e.message : "Couldn't load the picture."); }
+    })();
+    return () => { alive = false; };
+  }, [lineArt, startLayer]);
+
+  const ctx = () => colorCanvas.current?.getContext("2d", { willReadFrequently: true }) ?? null;
+  const save = () => { const c = ctx(); if (!c || !size) return; past.current = [...past.current.slice(-19), c.getImageData(0, 0, size.W, size.H)]; future.current = []; bump(v => v + 1); };
+  const undo = () => { const c = ctx(); if (!c || !size || !past.current.length) return; future.current.push(c.getImageData(0, 0, size.W, size.H)); c.putImageData(past.current.pop()!, 0, 0); bump(v => v + 1); };
+  const redo = () => { const c = ctx(); if (!c || !size || !future.current.length) return; past.current.push(c.getImageData(0, 0, size.W, size.H)); c.putImageData(future.current.pop()!, 0, 0); bump(v => v + 1); };
+  const at = (e: React.PointerEvent) => { const r = colorCanvas.current!.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * size!.W / r.width, y: (e.clientY - r.top) * size!.H / r.height }; };
+
+  function fill(x: number, y: number) {
+    const c = ctx(); if (!c || !size || !ink.current) return;
+    const { W, H } = size, start = Math.floor(y) * W + Math.floor(x);
+    const res = fillRegion(ink.current, W, H, start);
+    if (res === "outline") { setMsg("Tap inside an area, not on its black outline."); return; }
+    if (res === "open") { setMsg("This spot has a gap in its outline. Try the Brush here."); return; }
+    save(); setMsg("");
+    const img = c.getImageData(0, 0, W, H), d = img.data;
+    const rgb = [parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16)];
+    for (let p = 0; p < W * H; p++) if (res[p]) { d[p * 4] = rgb[0]; d[p * 4 + 1] = rgb[1]; d[p * 4 + 2] = rgb[2]; d[p * 4 + 3] = 255; }
+    c.putImageData(img, 0, 0);
+  }
+  function stroke(a: { x: number; y: number }, b: { x: number; y: number }) {
+    const c = ctx(); if (!c || !size) return;
+    c.save(); c.lineCap = "round"; c.lineJoin = "round"; c.lineWidth = brush * size.W / 1000;
+    c.globalCompositeOperation = tool === "eraser" ? "destination-out" : "source-over";
+    c.strokeStyle = color; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x + .01, b.y); c.stroke(); c.restore();
+  }
+  const down = (e: React.PointerEvent) => {
+    if (!size) return; const p = at(e);
+    if (tool === "fill") { fill(p.x, p.y); return; }
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+    save(); drawing.current = p; stroke(p, p);
+  };
+  const move = (e: React.PointerEvent) => { if (!drawing.current || tool === "fill") return; const p = at(e); stroke(drawing.current, p); drawing.current = p; };
+  const up = () => { drawing.current = null; };
+
+  const render = useCallback(async (): Promise<ColorResult> => {
+    const cv = colorCanvas.current, img = lineImg.current; if (!cv || !img || !size) throw new Error("Not ready");
+    const out = document.createElement("canvas"); out.width = size.W; out.height = size.H;
+    const g = out.getContext("2d")!; g.drawImage(cv, 0, 0); g.drawImage(img, 0, 0, size.W, size.H);
+    return { src: out.toDataURL("image/png"), width: size.W, height: size.H, colorLayer: cv.toDataURL("image/png") };
+  }, [size]);
+
+  async function done() { setBusy(true); try { await onDone(await render()); } catch (e) { setMsg(e instanceof Error ? e.message : "Something went wrong."); } finally { setBusy(false); } }
+
+  // Keyboard: Ctrl/⌘+Z undo, Ctrl+Y / ⇧⌘Z redo, Esc closes.
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
+      else if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+  });
+
+  const pill = (on: boolean): React.CSSProperties => ({ border: "none", borderRadius: 20, padding: "9px 14px", fontWeight: 700, fontSize: 14, cursor: "pointer",
+    minHeight: 40, background: on ? plum : "#EFE7EA", color: on ? "#fff" : plum });
+  const name = COLOR_NAMES[color] ?? color;
+  return <div role="dialog" aria-modal="true" aria-label={title ? "Color " + title : "Color your picture"}
+    style={{ position: "fixed", inset: 0, zIndex: 1000, background: "#F6F1F3", display: "flex", flexDirection: "column", fontFamily: "Arial, sans-serif", color: "#2B1D23" }}>
+    <header style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", background: "#fff", borderBottom: "1px solid #E7DCE1", flexWrap: "wrap" }}>
+      <button type="button" onClick={onClose} style={{ ...pill(false), background: "#fff", border: `1px solid ${plum}` }}>← Back</button>
+      <strong style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 19, flex: "1 1 auto" }}>{title ?? "Color your picture"}</strong>
+      <button type="button" onClick={undo} disabled={!past.current.length} style={{ ...pill(false), opacity: past.current.length ? 1 : .45 }}>↶ Undo</button>
+      <button type="button" onClick={redo} disabled={!future.current.length} style={{ ...pill(false), opacity: future.current.length ? 1 : .45 }}>↷ Redo</button>
+      {extra?.(render)}
+      <button type="button" onClick={done} disabled={busy || !size} style={{ ...pill(true), background: "#477D6A", padding: "9px 18px" }}>{busy ? "Saving…" : doneLabel}</button>
+    </header>
+    <div style={{ flex: "1 1 auto", minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", padding: 10 }}>
+      {!size && !msg && <p role="status">Loading your picture…</p>}
+      {size && <div style={{ position: "relative", height: "100%", maxWidth: "100%", aspectRatio: `${size.W} / ${size.H}`, background: "#fff",
+        boxShadow: "0 2px 14px #0002", borderRadius: 6, touchAction: "none" }}>
+        <canvas ref={colorCanvas} width={size.W} height={size.H} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up}
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", cursor: tool === "fill" ? "pointer" : "crosshair", touchAction: "none" }} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={lineArt} alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }} />
+      </div>}
+    </div>
+    <footer style={{ background: "#fff", borderTop: "1px solid #E7DCE1", padding: "10px 12px 14px", display: "flex", flexDirection: "column", gap: 9, alignItems: "center" }}>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center", alignItems: "center" }}>
+        {(["fill", "brush", "eraser"] as const).map(t => <button key={t} type="button" aria-pressed={tool === t} onClick={() => { setTool(t); setMsg(""); }} style={pill(tool === t)}>
+          {t === "fill" ? "🪣 Fill" : t === "brush" ? "🖌️ Brush" : "🧽 Eraser"}</button>)}
+        {tool !== "fill" && <span role="group" aria-label="Brush size" style={{ display: "inline-flex", gap: 4, alignItems: "center", marginLeft: 4 }}>
+          {SIZES.map(([v, l, d]) => <button key={v} type="button" aria-label={"Size " + l} aria-pressed={brush === v} onClick={() => setBrush(v)}
+            style={{ width: 38, height: 38, borderRadius: "50%", border: brush === v ? `2px solid ${plum}` : "1px solid #c9bfc4", background: brush === v ? "#FBF4F7" : "#fff",
+              display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0, cursor: "pointer" }}>
+            <span style={{ width: d, height: d, borderRadius: "50%", background: tool === "eraser" ? "#bbb" : color }} /></button>)}
+        </span>}
+      </div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center", maxWidth: 760 }}>
+        {PALETTE.map(p => <button key={p} type="button" title={COLOR_NAMES[p]} aria-label={"Color " + COLOR_NAMES[p]} aria-pressed={color === p}
+          onClick={() => { setColor(p); setMsg(""); if (tool === "eraser") setTool("fill"); }}
+          style={{ width: 34, height: 34, borderRadius: "50%", background: p, cursor: "pointer", border: color === p ? `3px solid ${plum}` : "1px solid #b9adb3",
+            boxShadow: color === p ? "0 0 0 2px #fff inset" : undefined }} />)}
+        <label title="More colors" style={{ width: 34, height: 34, borderRadius: "50%", cursor: "pointer", position: "relative", overflow: "hidden",
+          background: "conic-gradient(#e53935,#fdd835,#43a047,#1e88e5,#5e35b1,#e53935)", border: "1px solid #b9adb3" }}>
+          <input type="color" aria-label="More colors" value={color} onChange={e => { setColor(e.target.value.toUpperCase()); if (tool === "eraser") setTool("fill"); }}
+            style={{ position: "absolute", inset: 0, opacity: 0, width: "100%", height: "100%", cursor: "pointer" }} />
+        </label>
+      </div>
+      <p role="status" style={{ margin: 0, fontSize: 13, minHeight: 16, color: msg ? "#8a1f3d" : "#5E4B52", fontWeight: msg ? 700 : 400 }}>
+        {msg || (tool === "fill" ? `${name}: tap an area to fill it.` : tool === "brush" ? `${name}: draw. The black lines stay on top.` : "Eraser: rub out color.")}</p>
+    </footer>
+  </div>;
+}

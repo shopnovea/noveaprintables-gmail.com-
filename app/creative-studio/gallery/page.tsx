@@ -141,7 +141,7 @@ export default function GalleryPage() {
         {[...designs].sort((a,b) => a.name.localeCompare(b.name)).map((design) => (
           <Link
             key={design.id}
-            href={`/creative-studio/editor?design=${design.id}`}
+            href={`/creative-studio/color?design=${design.id}`}
             className="design-card"
           >
 <div className="design-art-frame">

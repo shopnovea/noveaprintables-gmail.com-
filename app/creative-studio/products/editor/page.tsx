@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import Link from "next/link";
+import ColorPicture,{type ColorResult} from "../../ColorPicture";
+import SplitOptionPicker from "../SplitOptionPicker";
+import {COLORING_DESIGNS} from "../../../../lib/coloring-designs";
 import {trackStudioActivity} from "../../../../lib/studio-activity";
 import { supplierPhotoForOption } from "../supplierPhoto";
 import SupplierPhotoDisplay from "../SupplierPhotoDisplay";
@@ -79,6 +82,8 @@ type DesignObject = {
   align?: "left" | "center" | "right";
   outline?: boolean;
   shadow?: boolean;
+  /** NOVÉA coloring page this photo was colored from (re-color any time). */
+  lineArt?: string;
 };
 
 type DragState = {
@@ -784,6 +789,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     .sort((a,b) => editorOptionCollator.compare(a,b));
   const [objects, setObjects] = useState<DesignObject[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
+  // Coloring inside the product tool (owner, 12/21: one tool, not two).
+  const [pickingPage, setPickingPage] = useState(false);
+  const [coloring, setColoring] = useState<{objId?: number; lineArt: string; title: string; start?: string} | null>(null);
   const [draftReady, setDraftReady] = useState(false);
   const [draftWarning, setDraftWarning] = useState("");
   const [storedBackground, setBackground] = useState("#ffffff");
@@ -969,6 +977,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         const scale = Math.max(10,Math.min(92,92 * aspect * PRINT_HEIGHT / PRINT_WIDTH));
         const photo:DesignObject = {id:1,type:"photo",src:transfer.src,x:50,y:50,scale,rotation:0,
           font:"Arial",color:"#222222",bold:false,italic:false,fit:"contain",aspect};
+        try { const c = JSON.parse(sessionStorage.getItem("novea-studio-coloring-handoff-v1") || "null") as {lineArt?:string}|null;
+          if (c && typeof c.lineArt === "string" && /^\/creative-studio\/designs\/v2\/[a-z0-9-]+\.png$/.test(c.lineArt)) photo.lineArt = c.lineArt; } catch {}
+        sessionStorage.removeItem("novea-studio-coloring-handoff-v1");
         setObjects([photo]);
         nextId.current = 2;
         setBackground("transparent");
@@ -1394,6 +1405,23 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     return () => window.removeEventListener("paste", pasteArtwork);
   });
 
+  function finishColoring(r: ColorResult) {
+    const job = coloring; if (!job) return;
+    const aspect = r.width / r.height;
+    if (job.objId !== undefined) {
+      setObjects(prev => prev.map(o => o.id === job.objId ? {...o, src: r.src, aspect, lineArt: job.lineArt} : o));
+      setSelected(job.objId);
+    } else {
+      const id = nextId.current++;
+      const scale = Math.max(10, Math.min(92, 92 * aspect * PRINT_HEIGHT / PRINT_WIDTH));
+      const photo: DesignObject = {id, type: "photo", src: r.src, x: 50, y: 50, scale, rotation: 0, font: "Arial", color: "#222222",
+        bold: false, italic: false, fit: "contain", aspect, lineArt: job.lineArt};
+      setObjects(prev => [...prev, photo]); setSelected(id);
+      if (background === "#ffffff") setBackground("transparent");
+    }
+    setColoring(null);
+    trackStudioActivity("coloring-started", true);
+  }
   function addText() {
     const id = nextId.current++;
 
@@ -1909,16 +1937,12 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       </header>
       <div className="workspace">
         <section ref={stickyWorkspaceRef} className="preview-section" id="novea-edit-workspace" style={{scrollMarginTop:24,top:stickyWorkspaceTop}}>
-          <h2>Design Workspace</h2>
+          <h2>Your design</h2>
           {printSpot&&<p style={{margin:"-8px 0 12px",textAlign:"center",fontSize:14,color:"#493B43"}}>
             <b>Prints on: {spotLabel(printSpot)}</b>{" · "}{printInches(PRINT_WIDTH,PRINT_HEIGHT)}
             <br/><small style={{color:"#6b5a62"}}>The box below is that print area. Upload your design to see exactly where it prints.</small></p>}
           <p style={{margin:"0 0 12px",textAlign:"center",fontSize:13,color:"#8a1f3d"}}>
             Tip: keep text and faces away from the edges. Edges can be trimmed slightly, especially on small items.</p>
-          <button className="novea-new-design" type="button"
-            onClick={()=>{if(window.confirm("Clear the working artwork? Saved designs will not be deleted.")){setObjects([]);setSelected(null);setSavedId(null);setDesignTitle(defaultTitle);setBackground("#ffffff");}}}>
-            Start a New Design
-          </button>
           {ribbonMagnified&&<p className="note" role="note"
             style={{textAlign:"center",fontWeight:600}}>
             Ribbon design workspace is magnified 8× horizontally for editing.
@@ -1926,25 +1950,33 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             the confirmed artwork prints at the original narrow proportions,
             not at this magnification. Review the printed proof carefully.
           </p>}
-          <div style={{textAlign:"center",marginBottom:16}}><button className="primary" onClick={()=>fileRef.current?.click()}>Upload Photo or Artwork</button></div>
-          <p style={{textAlign:"center",fontWeight:700,margin:"10px 0 0"}}>Choose how the photo fits your product</p>
-            <div aria-label="Photo placement options" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:9,margin:"10px auto 6px"}}>
-              <button type="button" disabled={!placementPhoto || importing || testingCheckout}
+          {/* One row of big "add" buttons (owner, 12/21: the tool wasn't user friendly). */}
+          <div className="novea-add-row" aria-label="Add to your design">
+            <button type="button" onClick={()=>setPickingPage(true)}><span aria-hidden="true">🎨</span>Color a NOVÉA design</button>
+            <button type="button" onClick={()=>fileRef.current?.click()}><span aria-hidden="true">📷</span>Upload a photo</button>
+            <button type="button" onClick={addText}><span aria-hidden="true">✏️</span>Add text</button>
+          </div>
+          {placementPhoto&&active?.type==="photo"&&<div aria-label="Photo placement options" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:9,margin:"4px auto 8px"}}>
+              <button type="button" disabled={importing || testingCheckout}
                 onClick={() => { void applyPhotoPlacement("cover"); }}
-                style={{flex:"1 1 165px",maxWidth:240,minHeight:46,padding:"11px 14px",borderRadius:10,border:"1px solid #652c46",fontWeight:700,background:placementPhoto?.fit === "cover" ? "#652c46" : "#fff",color:placementPhoto?.fit === "cover" ? "#fff" : "#652c46",cursor:"pointer"}}>
-                Fill Entire Product
+                style={{flex:"1 1 150px",maxWidth:220,minHeight:42,padding:"9px 12px",borderRadius:10,border:"1px solid #652c46",fontWeight:700,background:placementPhoto?.fit === "cover" ? "#652c46" : "#fff",color:placementPhoto?.fit === "cover" ? "#fff" : "#652c46",cursor:"pointer"}}>
+                Fill the whole area
               </button>
-              <button type="button" disabled={!placementPhoto || importing || testingCheckout}
+              <button type="button" disabled={importing || testingCheckout}
                 onClick={() => { void applyPhotoPlacement("contain"); }}
-                style={{flex:"1 1 165px",maxWidth:240,minHeight:46,padding:"11px 14px",borderRadius:10,border:"1px solid #652c46",fontWeight:700,background:placementPhoto?.fit === "contain" ? "#652c46" : "#fff",color:placementPhoto?.fit === "contain" ? "#fff" : "#652c46",cursor:"pointer"}}>
-                Show Full Photo
+                style={{flex:"1 1 150px",maxWidth:220,minHeight:42,padding:"9px 12px",borderRadius:10,border:"1px solid #652c46",fontWeight:700,background:placementPhoto?.fit === "contain" ? "#652c46" : "#fff",color:placementPhoto?.fit === "contain" ? "#fff" : "#652c46",cursor:"pointer"}}>
+                Show the whole picture
               </button>
-            </div>
-            <div style={{height:12}}/>
+            </div>}
 
 
 
-          <div className="preview-toolbar">
+
+          {active&&<div className="preview-toolbar">
+            {active.type==="photo"&&active.lineArt&&<button type="button" className="primary"
+              onClick={()=>setColoring({objId:active.id,lineArt:active.lineArt!,title:COLORING_DESIGNS.find(d=>d.image===active.lineArt)?.name??"Your picture",start:active.src})}>
+              🎨 Color it</button>}
+            {active.type==="text"&&<button type="button" className="primary" onClick={()=>editText(active.id)}>✏️ Edit text</button>}
             <button
               disabled={!active}
               onClick={() => {
@@ -2002,9 +2034,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 if (active) deleteObject(active.id);
               }}
             >
-              Delete Selected
+              Delete
             </button>
-          </div>
+          </div>}
 
           <div
             ref={previewRef}
@@ -2125,17 +2157,10 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             Drag to move · corners to resize · ↻ to rotate. Print colors may vary slightly.
           </p>
 
-          <button
-            className="download"
-            disabled={exporting || objects.length === 0}
-            onClick={downloadDesign}
-          >
-            {exporting
-              ? "Preparing Your Design..."
-              : "Download My Design"}
-          </button>
-
-          <div style={{marginTop: 16}}>
+          {/* Save, download and start over, tucked into one small area. */}
+          <details className="novea-save-area" style={{marginTop:14}}>
+            <summary>Save, download or start over</summary>
+            <div style={{paddingTop:10}}>
             {accountId ? <>
               <label htmlFor="mouse-pad-title">Design name</label>
               <input id="mouse-pad-title" value={designTitle} maxLength={100} onChange={e => setDesignTitle(e.target.value)} style={{width: "100%", padding: 10, border: "1px solid #d7d0c8", borderRadius: 8, boxSizing: "border-box"}} />
@@ -2144,7 +2169,14 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 <button disabled={saving || importing || !hasArtwork} onClick={() => saveProductDesign(true)}>Save as New Design</button>
               </div>
             </> : <p className="note"><Link href="/my-designs?from=design" target="_blank">Sign in</Link> to save an editable design.</p>}
-          </div>
+            <div className="button-row" style={{marginTop: 10}}>
+              <button disabled={exporting || objects.length === 0} onClick={downloadDesign}>{exporting ? "Preparing..." : "Download my design"}</button>
+              <button type="button" className="danger"
+                onClick={()=>{if(window.confirm("Clear the working artwork? Saved designs will not be deleted.")){setObjects([]);setSelected(null);setSavedId(null);setDesignTitle(defaultTitle);setBackground("#ffffff");}}}>
+                Start over</button>
+            </div>
+            </div>
+          </details>
           {message && (
             <p className="success" role="status">
               {message}
@@ -2202,33 +2234,15 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 ?<PuzzleVariantControls variants={finalOptions} selected={product} onChange={onSelectProduct}/>
                 :isVerifiedBabyFabric
                   ?<BabyKidsVariantPickers variants={finalOptions} selected={product} onChange={onSelectProduct}/>
-                  :hasShirtOptions
-                    ?<div className="novea-option-grid">
-                      <label>Size
-                        <select value={shirtSize} onChange={e=>{
-                          const next=finalOptions.find(v=>v.option===e.target.value+" / "+shirtColor)
-                            ||finalOptions.find(v=>v.option.startsWith(e.target.value+" / "));
-                          if(next)onSelectProduct(next.id);
-                        }}>{shirtSizes.map(v=><option key={v} value={v}>{v}</option>)}</select>
-                      </label>
-                      <label>Color
-                        <select value={shirtColor} onChange={e=>{
-                          const next=finalOptions.find(v=>v.option===shirtSize+" / "+e.target.value);
-                          if(next)onSelectProduct(next.id);
-                        }}>{shirtColors.map(v=><option key={v} value={v}>{v}</option>)}</select>
-                      </label>
-                    </div>
-                    :<label>Product option
-                      <select value={product.id} onChange={e=>onSelectProduct(e.target.value)}>
-                        {finalOptions.map(v=><option key={v.id} value={v.id}>{v.option}</option>)}
-                      </select>
-                    </label>
+                  // Same color circles and size buttons as the shop cards (owner, 12/21).
+                  :<SplitOptionPicker rows={finalOptions.map(v=>({id:String(v.id),label:v.option}))} value={String(product.id)}
+                      fallbackLabel="Product option" onChange={id=>onSelectProduct(id)}/>
               :<p style={{margin:"0 0 8px",fontSize:14}}>{product.option}</p>}
             {displayPrices[product.id]===undefined&&/crew neck|v-neck/i.test(product.name)&&
               <p className="novea-option-hold">This size or color isn't priced for sale.
                 Choose an approved option to order.</p>}
           </section>
-          <h2 className="novea-tools-heading">Your Tools</h2>
+          <h2 className="novea-tools-heading">More options</h2>
           <details>
             <summary>Upload Artwork or Photo</summary>
 
@@ -2715,6 +2729,20 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           text-align: center;
         }
 
+        .novea-add-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 12px; }
+        .novea-add-row button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px; min-height: 84px;
+          border: 2px solid #E3D6DC; border-radius: 14px; background: #FBF8F9; color: #652c46; font-weight: 700; font-size: 15px; cursor: pointer; }
+        .novea-add-row button span { font-size: 26px; }
+        .novea-add-row button:hover { border-color: #652c46; background: #fff; }
+        .novea-save-area summary { cursor: pointer; font-weight: 700; color: #652c46; text-align: center; padding: 8px; }
+        .novea-page-picker { position: fixed; inset: 0; z-index: 900; background: rgba(43,29,35,.55); display: flex; align-items: center; justify-content: center; padding: 14px; }
+        .novea-page-picker > div { background: #fff; border-radius: 16px; max-width: 900px; width: 100%; max-height: 92vh; overflow: auto; padding: 18px; }
+        .novea-page-picker ul { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+        .novea-page-picker li button { width: 100%; border: 1px solid #eadde3; border-radius: 12px; background: #fff; padding: 8px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; align-items: center; color: #3a2a31; font-weight: 700; font-size: 13px; }
+        .novea-page-picker li button:hover { border-color: #652c46; }
+        .novea-page-picker img { width: 100%; aspect-ratio: 3 / 4; object-fit: contain; }
+        @media (max-width: 420px) { .novea-add-row button { font-size: 13px; min-height: 76px; } }
+
         .preview-toolbar {
           display: flex;
           justify-content: center;
@@ -3093,6 +3121,20 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           }
         }
       `}</style>
+      {pickingPage&&<div className="novea-page-picker" role="dialog" aria-modal="true" aria-label="Choose a picture to color" onClick={()=>setPickingPage(false)}>
+        <div onClick={e=>e.stopPropagation()}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10}}>
+            <h2 style={{margin:0,fontFamily:"Georgia, serif",color:"#652c46"}}>Pick a picture to color</h2>
+            <button type="button" onClick={()=>setPickingPage(false)} aria-label="Close" style={{border:"none",background:"none",fontSize:26,cursor:"pointer",color:"#652c46"}}>×</button>
+          </div>
+          <ul>{COLORING_DESIGNS.map(d=><li key={d.id}><button type="button" onClick={()=>{setPickingPage(false);setColoring({lineArt:d.image,title:d.name});}}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={d.image} alt="" loading="lazy"/>{d.name}</button></li>)}</ul>
+        </div>
+      </div>}
+      {coloring&&<ColorPicture lineArt={coloring.lineArt} startLayer={coloring.start} title={coloring.title}
+        doneLabel={coloring.objId!==undefined?"Done":"Add to my design"}
+        onDone={finishColoring} onClose={()=>setColoring(null)}/>}
     </main>
   );
 }
