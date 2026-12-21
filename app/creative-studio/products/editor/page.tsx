@@ -2080,6 +2080,12 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 Your creation goes here
               </span>
             )}
+            {/* Safe line (owner, 12/21): 1/4 inch in from the edge of THIS
+                product's print area (300 dpi), so it fits each product. */}
+            {PRINT_WIDTH>0&&PRINT_HEIGHT>0&&<div aria-hidden="true" style={{position:"absolute",pointerEvents:"none",zIndex:500,
+              left:`${Math.min(20,75/PRINT_WIDTH*100)}%`,right:`${Math.min(20,75/PRINT_WIDTH*100)}%`,
+              top:`${Math.min(20,75/PRINT_HEIGHT*100)}%`,bottom:`${Math.min(20,75/PRINT_HEIGHT*100)}%`,
+              border:"2px dashed rgba(101,44,70,.55)",borderRadius:2}}/>}
 
             {objects.map((obj, index) => (
               <div
@@ -2176,7 +2182,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           </div>
 
           <p className="note">
-            Drag to move · corners to resize · ↻ to rotate. Print colors may vary slightly.
+            Keep names, faces and important parts inside the dashed line; the edges may be trimmed.
+            <br/>Drag to move · corners to resize · ↻ to rotate. Print colors may vary slightly.
           </p>
 
           {/* Save, download and start over, tucked into one small area. */}
