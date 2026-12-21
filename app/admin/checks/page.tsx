@@ -55,6 +55,22 @@ export default function Checks(){
     setLowBusy(false);
   }
 
+  // ---- Free page sign-ups ----
+  type Sub={email:string;newsletter:boolean;joinedAt:string;sends?:number;unsubscribedAt?:string};
+  const [subs,setSubs]=useState<Sub[]|null>(null);
+  const [subNote,setSubNote]=useState("");
+  async function loadSubs(){
+    setSubNote("Loading sign-ups…");
+    try{const r=await ownerPost("/api/admin/free-page-subscribers",{}) as {subscribers?:Sub[]};setSubs(r.subscribers??[]);setSubNote("");}
+    catch(e){setSubNote(e instanceof Error?e.message:"Could not load.");}
+  }
+  function downloadCsv(){
+    if(!subs)return;
+    const rows=[["email","newsletter","joined","emails_sent","unsubscribed"],...subs.map(s=>[s.email,s.newsletter&&!s.unsubscribedAt?"yes":"no",s.joinedAt.slice(0,10),String(s.sends??1),s.unsubscribedAt?s.unsubscribedAt.slice(0,10):""])];
+    const csv=rows.map(r=>r.map(v=>'"'+v.replace(/"/g,'""')+'"').join(",")).join("\n");
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="novea-free-page-signups.csv";a.click();
+  }
+
   // ---- Print spots ----
   const [spotBusy,setSpotBusy]=useState(false);
   const [spotNote,setSpotNote]=useState("");
@@ -113,6 +129,18 @@ export default function Checks(){
     <h1 style={{color:"#652C46"}}>Store checks</h1>
     <p style={{background:"#EEF6EF",border:"1px solid #4F8A5E",borderRadius:10,padding:12}}>
       These buttons only <b>look</b>. They never change prices, products, Printify, orders or charges. Run them anytime.</p>
+
+    <section style={box}>
+      <h2 style={{marginTop:0}}>Free coloring page sign-ups</h2>
+      <p>People who asked for the free pages at <a href="/free-coloring-pages">/free-coloring-pages</a>. &quot;Newsletter&quot; means they agreed to more emails.</p>
+      <button type="button" style={btn} onClick={()=>void loadSubs()}>Show sign-ups</button>
+      {subNote&&<p style={{fontWeight:700}}>{subNote}</p>}
+      {subs&&<>
+        <p style={{fontWeight:700}}>{subs.length} sign-up(s) · {subs.filter(s=>s.newsletter&&!s.unsubscribedAt).length} want the newsletter
+          {subs.length>0&&<> · <button type="button" onClick={downloadCsv} style={{border:"1px solid #652C46",background:"white",color:"#652C46",borderRadius:8,padding:"4px 10px",fontWeight:700,cursor:"pointer"}}>Download list (CSV)</button></>}</p>
+        <ol style={{maxHeight:260,overflow:"auto"}}>{subs.slice(0,200).map(s=><li key={s.email}>{s.email} <small style={{color:"#8a7a80"}}>{s.joinedAt.slice(0,10)}{s.newsletter&&!s.unsubscribedAt?" · newsletter":""}{s.unsubscribedAt?" · unsubscribed":""}</small></li>)}</ol>
+      </>}
+    </section>
 
     <section style={box}>
       <h2 style={{marginTop:0}}>Find prices under $5 profit</h2>

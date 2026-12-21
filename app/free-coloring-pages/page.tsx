@@ -1,0 +1,36 @@
+import Link from "next/link";
+import FreePagesForm from "./FreePagesForm";
+
+export const metadata = {
+  title: "Free Coloring Pages | NOVÉA ODELIS",
+  description: "Get 18 free NOVÉA coloring pages by email: Christmas, cozy winter, woodland animals and more. Color online for free or print at home.",
+  alternates: { canonical: "/free-coloring-pages" },
+};
+const PAGES = [
+  ["butterfly-garden","Butterfly Garden"],["christmas-magic","Christmas Magic"],["cozy-winter-cottage","Cozy Winter Cottage"],
+  ["woodland-fox","Woodland Fox"],["cozy-deer-family","Cozy Deer Family"],["cozy-winter-bunny","Cozy Winter Bunny"],
+  ["christmas-bells-and-blooms","Christmas Bells and Blooms"],["new-years-celebration-2026","New Year's Celebration"],
+] as const;
+const plum = "#652C46";
+
+export default function FreeColoringPages() {
+  return <main style={{ maxWidth: 1000, margin: "0 auto", padding: "28px 18px 60px", color: "#3a2a31" }}>
+    <section style={{ textAlign: "center", marginBottom: 26 }}>
+      <h1 style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 38, margin: "0 0 8px" }}>18 free coloring pages</h1>
+      <p style={{ fontSize: 17, margin: "0 auto 18px", maxWidth: 620 }}>Christmas, cozy winter, woodland friends and more. Enter your email and we&apos;ll send you a link to download them all, ready to print.</p>
+      <FreePagesForm />
+      <p style={{ fontSize: 14, marginTop: 14 }}>Rather color on screen? <Link href="/creative-studio/gallery" style={{ color: plum, fontWeight: 700 }}>Color online free, no email needed →</Link></p>
+    </section>
+    <section aria-label="Some of the free pages" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(180px,1fr))", gap: 14 }}>
+      {PAGES.map(([id, name]) => <Link key={id} href={`/creative-studio/editor?design=${id}`} style={{ textDecoration: "none", color: "#3a2a31",
+        border: "1px solid #eadde3", borderRadius: 12, padding: 10, background: "#fff", textAlign: "center" }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={`/creative-studio/designs/v2/${id}.png`} alt={`${name} coloring page`} loading="lazy"
+          style={{ width: "100%", aspectRatio: "3 / 4", objectFit: "contain", background: "#fff" }} />
+        <div style={{ fontFamily: "Georgia, serif", color: plum, fontWeight: 700, marginTop: 6 }}>{name}</div>
+        <div style={{ fontSize: 12, marginTop: 2 }}>Color online →</div>
+      </Link>)}
+    </section>
+    <p style={{ textAlign: "center", fontSize: 13, color: "#6b5a62", marginTop: 22 }}>Free for personal use. Love your coloring? Put it on a mug, tote, ornament and more at NOVÉA ODELIS.</p>
+  </main>;
+}
