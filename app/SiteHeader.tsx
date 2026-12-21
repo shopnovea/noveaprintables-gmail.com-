@@ -20,6 +20,7 @@ const CATEGORIES:Array<{label:string;href:string}>=[
   {label:"Journals & Paper",href:"/creative-studio/products?category=Stationery"},
   {label:"Candles",href:"/creative-studio/products?category=Candles"},
   {label:"Free Printables",href:"/free-printables"},
+  {label:"Free Coloring Pages",href:"/free-coloring-pages"},
 ];
 const HIDDEN=[/^\/admin/,/^\/creative-studio\/editor/,/^\/creative-studio\/products\/editor/];
 
