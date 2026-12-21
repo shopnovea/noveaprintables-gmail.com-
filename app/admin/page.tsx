@@ -2568,10 +2568,16 @@ export default function AdminPage() {
 
         <h1>NOVÉA Management</h1>
         <p style={{display:"flex",flexWrap:"wrap",gap:10,margin:"0 0 18px"}}>
+          <a href="/admin/health" style={{background:"#2F6B3E",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>✅ Site check (one button)</a>
           <a href="/admin/checks" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Store checks</a>
           <a href="/admin/clean-previews" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Clean preview pictures</a>
           <a href="/admin/fix-product" style={{background:"#fff",color:"#652C46",border:"2px solid #652C46",padding:"7px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Fix a product / change prices</a>
         </p>
+        <p style={{background:"#EEF6EF",border:"1px solid #4F8A5E",borderRadius:10,padding:"10px 12px",margin:"0 0 10px",fontSize:14}}>
+          <b>✅ Safe to press anytime:</b> Site check and Store checks only look. They never change anything.</p>
+        <p role="note" style={{background:"#FDECEF",border:"2px solid #8a1f3d",borderRadius:10,padding:"10px 12px",margin:"0 0 18px",fontSize:15,color:"#5c1428"}}>
+          <b>⚠️ Everything below this line can make changes</b> (hide or show products and photos, set prices, turn products on).
+          Read the confirmation before saying yes. If you&apos;re not sure, ask first.</p>
         <HiddenPhotosPanel/>
         <HiddenProductsPanel/>
         <section style={{...panelStyle,background:"#EEF6EF",border:"2px solid #4F8A5E"}}>
