@@ -2086,6 +2086,18 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
               left:`${Math.min(20,75/PRINT_WIDTH*100)}%`,right:`${Math.min(20,75/PRINT_WIDTH*100)}%`,
               top:`${Math.min(20,75/PRINT_HEIGHT*100)}%`,bottom:`${Math.min(20,75/PRINT_HEIGHT*100)}%`,
               border:"2px dashed rgba(101,44,70,.55)",borderRadius:2}}/>}
+            {/* Wrap-around mugs (Printify mug template, owner 12/21): the print
+                wraps the mug; the edges meet behind the handle. Dotted lines show
+                what faces you with the handle left, away, and right. */}
+            {/mug/i.test(product.name)&&PRINT_HEIGHT>0&&PRINT_WIDTH/PRINT_HEIGHT>1.8&&<div aria-hidden="true"
+              style={{position:"absolute",inset:0,pointerEvents:"none",zIndex:501}}>
+              {[[20.7,"Handle on left"],[50,"Front (handle behind)"],[79.3,"Handle on right"]].map(([x,l])=>
+                <div key={String(l)} style={{position:"absolute",top:0,bottom:0,left:x+"%",borderLeft:"2px dotted rgba(43,29,35,.45)"}}>
+                  <span style={{position:"absolute",bottom:4,left:0,transform:"translateX(-50%)",whiteSpace:"nowrap",fontSize:11,fontWeight:700,
+                    color:"#652c46",background:"rgba(255,255,255,.85)",padding:"1px 5px",borderRadius:6}}>{String(l)}</span></div>)}
+              {[["left",0],["right",0]].map(([side])=><span key={String(side)} style={{position:"absolute",top:4,[String(side)]:4,fontSize:10,fontWeight:700,
+                color:"#8a1f3d",background:"rgba(255,255,255,.85)",padding:"1px 4px",borderRadius:6}}>Handle</span>)}
+            </div>}
 
             {objects.map((obj, index) => (
               <div
