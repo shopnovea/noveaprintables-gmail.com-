@@ -21,7 +21,7 @@ export default function ColorPage() {
     if (r.src.length > 4_500_000) throw new Error("This picture is too large to move. Try downloading it instead.");
     sessionStorage.setItem(HANDOFF, JSON.stringify({ src: r.src, width: r.width, height: r.height, created: Date.now() }));
     // Lets the product tool keep coloring the same page (best effort: storage can be full).
-    try { sessionStorage.setItem(HANDOFF_COLORING, JSON.stringify({ lineArt: d!.image, colorLayer: r.colorLayer, title: d!.name })); }
+    try { sessionStorage.setItem(HANDOFF_COLORING, JSON.stringify({ lineArt: d!.image, title: d!.name, blankWhite: r.blankWhite, clearSrc: r.blankWhite ? r.clearSrc : undefined })); }
     catch { try { sessionStorage.removeItem(HANDOFF_COLORING); } catch { /* ignore */ } }
     window.location.assign("/creative-studio/products?fromStudio=1");
   }

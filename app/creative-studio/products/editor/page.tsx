@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import Link from "next/link";
-import ColorPicture,{type ColorResult} from "../../ColorPicture";
+import ColorPicture,{type ColorResult,blankSpotsWhite} from "../../ColorPicture";
 import SplitOptionPicker from "../SplitOptionPicker";
 import {colorNameRgb} from "../../../../lib/color-names";
 import {COLORING_DESIGNS} from "../../../../lib/coloring-designs";
@@ -85,6 +85,9 @@ type DesignObject = {
   shadow?: boolean;
   /** NOVÉA coloring page this photo was colored from (re-color any time). */
   lineArt?: string;
+  /** Same picture with see-through blank spots, and whether white is showing (session only). */
+  clearSrc?: string;
+  blankWhite?: boolean;
 };
 
 type DragState = {
@@ -793,6 +796,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   const [selected, setSelected] = useState<number | null>(null);
   // Coloring inside the product tool (owner, 12/21: one tool, not two).
   const [pickingPage, setPickingPage] = useState(false);
+  const [showLetters, setShowLetters] = useState(false);
   const [coloring, setColoring] = useState<{objId?: number; lineArt: string; title: string; start?: string} | null>(null);
   const [draftReady, setDraftReady] = useState(false);
   const [draftWarning, setDraftWarning] = useState("");
@@ -979,8 +983,12 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         const scale = Math.max(10,Math.min(92,92 * aspect * PRINT_HEIGHT / PRINT_WIDTH));
         const photo:DesignObject = {id:1,type:"photo",src:transfer.src,x:50,y:50,scale,rotation:0,
           font:"Arial",color:"#222222",bold:false,italic:false,fit:"contain",aspect};
-        try { const c = JSON.parse(sessionStorage.getItem("novea-studio-coloring-handoff-v1") || "null") as {lineArt?:string}|null;
-          if (c && typeof c.lineArt === "string" && /^\/creative-studio\/designs\/v2\/[a-z0-9-]+\.png$/.test(c.lineArt)) photo.lineArt = c.lineArt; } catch {}
+        try { const c = JSON.parse(sessionStorage.getItem("novea-studio-coloring-handoff-v1") || "null") as {lineArt?:string;clearSrc?:string;blankWhite?:boolean}|null;
+          if (c && typeof c.lineArt === "string" && /^\/creative-studio\/designs\/v2\/[a-z0-9-]+\.png$/.test(c.lineArt)) {
+            photo.lineArt = c.lineArt; photo.blankWhite = c.blankWhite === true;
+            // See-through copy: the white one carries it; a see-through pick IS the picture.
+            photo.clearSrc = typeof c.clearSrc === "string" && c.clearSrc.startsWith("data:image/png;base64,") ? c.clearSrc : (c.blankWhite ? undefined : transfer.src);
+          } } catch {}
         sessionStorage.removeItem("novea-studio-coloring-handoff-v1");
         setObjects([photo]);
         nextId.current = 2;
@@ -1012,7 +1020,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   useEffect(() => {
     if (!draftReady) return;
     try {
-      sessionStorage.setItem(draftKey, JSON.stringify({productId: product.id, objects, background: storedBackground, width: PRINT_WIDTH, height: PRINT_HEIGHT}));
+      sessionStorage.setItem(draftKey, JSON.stringify({productId: product.id, objects: objects.map(o => ({...o, clearSrc: undefined})), background: storedBackground, width: PRINT_WIDTH, height: PRINT_HEIGHT}));
       setDraftWarning("");
     } catch { try { sessionStorage.removeItem(draftKey); } catch {} setDraftWarning("Your working design is too large or browser storage is unavailable. Save your design before switching products or refreshing."); }
   }, [draftReady, objects, storedBackground, PRINT_WIDTH, PRINT_HEIGHT]);
@@ -1239,7 +1247,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     setSaving(true); setError(""); setMessage("");
     try {
       const layers = await Promise.all(objects.map(async obj => {
-        if (obj.type !== "photo" || !obj.src || !obj.src.startsWith("blob:")) return {...obj};
+        if (obj.type !== "photo" || !obj.src || !obj.src.startsWith("blob:")) return {...obj, clearSrc: undefined};
         const blob = await (await fetch(obj.src)).blob();
         const src = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
@@ -1411,13 +1419,13 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     const job = coloring; if (!job) return;
     const aspect = r.width / r.height;
     if (job.objId !== undefined) {
-      setObjects(prev => prev.map(o => o.id === job.objId ? {...o, src: r.src, aspect, lineArt: job.lineArt} : o));
+      setObjects(prev => prev.map(o => o.id === job.objId ? {...o, src: r.src, aspect, lineArt: job.lineArt, clearSrc: r.clearSrc, blankWhite: r.blankWhite} : o));
       setSelected(job.objId);
     } else {
       const id = nextId.current++;
       const scale = Math.max(10, Math.min(92, 92 * aspect * PRINT_HEIGHT / PRINT_WIDTH));
       const photo: DesignObject = {id, type: "photo", src: r.src, x: 50, y: 50, scale, rotation: 0, font: "Arial", color: "#222222",
-        bold: false, italic: false, fit: "contain", aspect, lineArt: job.lineArt};
+        bold: false, italic: false, fit: "contain", aspect, lineArt: job.lineArt, clearSrc: r.clearSrc, blankWhite: r.blankWhite};
       setObjects(prev => [...prev, photo]); setSelected(id);
       if (background === "#ffffff") setBackground("transparent");
     }
@@ -1939,10 +1947,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         <section ref={stickyWorkspaceRef} className="preview-section" id="novea-edit-workspace" style={{scrollMarginTop:24,top:stickyWorkspaceTop}}>
           <h2>Your design</h2>
           {printSpot&&<p style={{margin:"-8px 0 12px",textAlign:"center",fontSize:14,color:"#493B43"}}>
-            <b>Prints on: {spotLabel(printSpot)}</b>{" · "}{printInches(PRINT_WIDTH,PRINT_HEIGHT)}
-            <br/><small style={{color:"#6b5a62"}}>The box below is that print area. Upload your design to see exactly where it prints.</small></p>}
-          <p style={{margin:"0 0 12px",textAlign:"center",fontSize:13,color:"#8a1f3d"}}>
-            Tip: keep text and faces away from the edges. Edges can be trimmed slightly, especially on small items.</p>
+            <b>Prints on: {spotLabel(printSpot)}</b>{" · "}{printInches(PRINT_WIDTH,PRINT_HEIGHT)}</p>}
           {ribbonMagnified&&<p className="note" role="note"
             style={{textAlign:"center",fontWeight:600}}>
             Ribbon design workspace is magnified 8× horizontally for editing.
@@ -1976,6 +1981,12 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             {active.type==="photo"&&active.lineArt&&<button type="button" className="primary"
               onClick={()=>setColoring({objId:active.id,lineArt:active.lineArt!,title:COLORING_DESIGNS.find(d=>d.image===active.lineArt)?.name??"Your picture",start:active.src})}>
               🎨 Color it</button>}
+            {active.type==="photo"&&active.lineArt&&active.clearSrc&&<span role="group" aria-label="Spots you didn't color" className="novea-blank-toggle">
+              <span>Spots you didn&apos;t color:</span>
+              {([[false,"See-through"],[true,"White"]] as Array<[boolean,string]>).map(([v,l])=><button key={l} type="button" aria-pressed={!!active.blankWhite===v}
+                onClick={async()=>{const o=active;if(!o.clearSrc||!o.lineArt||!!o.blankWhite===v)return;
+                  const src=v?await blankSpotsWhite(o.clearSrc,o.lineArt):o.clearSrc;updateObject(o.id,{src,blankWhite:v});}}>{l}</button>)}
+            </span>}
 
             <button
               disabled={!active}
@@ -2006,26 +2017,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
               Reset Rotation
             </button>
 
-            <button
-              disabled={
-                !active ||
-                activeIndex === objects.length - 1
-              }
-              onClick={() => {
-                if (active) moveLayer(active.id, 1);
-              }}
-            >
-              Bring Forward
-            </button>
 
-            <button
-              disabled={!active || activeIndex <= 0}
-              onClick={() => {
-                if (active) moveLayer(active.id, -1);
-              }}
-            >
-              Send Backward
-            </button>
 
             <button
               className="danger"
@@ -2040,24 +2032,29 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           {active?.type==="text"&&<div className="novea-quick-text" aria-label="Your text">
             <textarea id={"text-quick-"+active.id} rows={2} maxLength={200} value={active.text??""} placeholder="Type your words here…"
               autoFocus={!active.text} style={{fontFamily:active.font}} onChange={e=>updateObject(active.id,{text:e.target.value})}/>
-            <div className="novea-quick-row" aria-label="Special letters">
+            <div className="novea-quick-row">
+              <select aria-label="Font" value={active.font} onChange={e=>updateObject(active.id,{font:e.target.value})} style={{fontFamily:active.font,flex:"1 1 140px"}}>
+                {fonts.map(f=><option key={f} value={f} style={{fontFamily:f}}>{f}</option>)}</select>
+              <button type="button" aria-pressed={active.bold} onClick={()=>updateObject(active.id,{bold:!active.bold})} style={{fontWeight:700}}>B</button>
+              <button type="button" aria-pressed={active.italic} onClick={()=>updateObject(active.id,{italic:!active.italic})} style={{fontStyle:"italic"}}>I</button>
+              <button type="button" aria-pressed={showLetters} onClick={()=>setShowLetters(v=>!v)} style={{padding:"0 10px",fontSize:14}}>É ♥ Special letters</button>
+            </div>
+            {showLetters&&<div className="novea-quick-row" aria-label="Special letters">
               {["É","é","è","ê","à","ç","ñ","ü","ö","’","♥","★","©","&"].map(ch=><button key={ch} type="button" title={"Add "+ch}
                 onMouseDown={e=>e.preventDefault()}
                 onClick={()=>{const f=document.getElementById("text-quick-"+active.id) as HTMLTextAreaElement|null;const v=active.text??"";
                   const s=f?.selectionStart??v.length,en=f?.selectionEnd??v.length;updateObject(active.id,{text:(v.slice(0,s)+ch+v.slice(en)).slice(0,200)});
                   requestAnimationFrame(()=>{if(f){f.focus();f.setSelectionRange(s+ch.length,s+ch.length);}});}}>{ch}</button>)}
-            </div>
-            <div className="novea-quick-row">
-              <select aria-label="Font" value={active.font} onChange={e=>updateObject(active.id,{font:e.target.value})} style={{fontFamily:active.font}}>
-                {fonts.map(f=><option key={f} value={f} style={{fontFamily:f}}>{f}</option>)}</select>
-              <button type="button" aria-pressed={active.bold} onClick={()=>updateObject(active.id,{bold:!active.bold})} style={{fontWeight:700}}>B</button>
-              <button type="button" aria-pressed={active.italic} onClick={()=>updateObject(active.id,{italic:!active.italic})} style={{fontStyle:"italic"}}>I</button>
-            </div>
+            </div>}
             <div className="novea-quick-row" aria-label="Text color">
-              {textColors.map(c=><button key={c} type="button" aria-label={"Text color "+c} aria-pressed={active.color.toLowerCase()===c.toLowerCase()}
+              {["#000000","#FFFFFF","#D62828","#F28C28","#F4D03F","#76A66A","#216B45","#3478D4","#182B55","#8954B3","#E77DA5","#795548"].map(c=><button key={c} type="button" aria-label={"Text color "+c} aria-pressed={active.color.toLowerCase()===c.toLowerCase()}
                 onClick={()=>updateObject(active.id,{color:c})} className="novea-quick-swatch" style={{background:c}}/>)}
+              <label title="More colors" className="novea-quick-swatch" style={{position:"relative",overflow:"hidden",display:"inline-block",cursor:"pointer",
+                background:"conic-gradient(#e53935,#fdd835,#43a047,#1e88e5,#5e35b1,#e53935)"}}>
+                <input type="color" aria-label="More text colors" value={/^#[0-9a-f]{6}$/i.test(active.color)?active.color:"#000000"} onChange={e=>updateObject(active.id,{color:e.target.value})}
+                  style={{position:"absolute",inset:0,opacity:0,width:"100%",height:"100%",cursor:"pointer"}}/></label>
             </div>
-            <p className="note" style={{margin:"4px 0 0"}}>More text styles (outline, shadow, spacing) are under More options → Add Text.</p>
+            <p className="note" style={{margin:"4px 0 0"}}>Outline, shadow and size: More options → More text styles.</p>
           </div>}
 
           <div
@@ -2232,7 +2229,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         </section>
 
         <section className="controls">
-          <div className="novea-shirt-art-preview">
+          <div className="novea-shirt-art-preview novea-preview-sticky">
             <h3 style={{textAlign:"center",margin:"0 0 10px",color:"#652c46"}}>
               {!!shirtPhoto||isVerifiedBabyFabric
                 ? "Your Design on the Shirt"
@@ -2284,7 +2281,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 Choose an approved option to order.</p>}
           </section>
           <h2 className="novea-tools-heading">More options</h2>
-          <details>
+          {/* Upload lives on the big "Upload a photo" button now; this menu stays hidden so its file picker keeps working. */}
+          <details hidden>
             <summary>Upload Artwork or Photo</summary>
 
             <div className="tool-content">
@@ -2369,8 +2367,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
               {designsError && <p className="error" role="alert">{designsError}</p>}
             </div>
           </details>
-          <details>
-            <summary>Add Text</summary>
+          <details hidden={active?.type!=="text"}>
+            <summary>More text styles (outline, shadow, size)</summary>
 
             <div className="tool-content">
               {objects
@@ -2770,6 +2768,10 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           text-align: center;
         }
 
+        .novea-blank-toggle { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 13px; font-weight: 700; color: #652c46; }
+        .novea-blank-toggle button[aria-pressed="true"] { background: #652c46; color: #fff; border-color: #652c46; }
+        .novea-preview-sticky { position: sticky; top: 12px; z-index: 5; }
+        @media (max-width: 760px) { .novea-preview-sticky { position: static; } }
         .novea-quick-text { border: 2px solid #E3D6DC; border-radius: 14px; padding: 10px; margin: 0 0 12px; background: #FBF8F9; }
         .novea-quick-text textarea { width: 100%; box-sizing: border-box; font-size: 17px; padding: 10px; border: 1px solid #c9bfc4; border-radius: 10px; }
         .novea-quick-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; justify-content: center; }

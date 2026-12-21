@@ -16,7 +16,39 @@ const COLOR_NAMES: Record<string, string> = { "#000000": "Black", "#FFFFFF": "Wh
 const SIZES: Array<[number, string, number]> = [[10, "S", 6], [24, "M", 10], [48, "L", 15], [90, "XL", 20]];
 const MAX_SIDE = 1500;
 
-export type ColorResult = { src: string; width: number; height: number; colorLayer: string };
+export type ColorResult = { src: string; width: number; height: number; colorLayer: string; clearSrc: string; blankWhite: boolean };
+
+/** Picture-inside blank spots → white; outside the picture stays clear.
+ * "Outside" = blank pixels connected to the page edge in the line art. */
+function whiteInside(g: CanvasRenderingContext2D, ink: Uint8Array, W: number, H: number) {
+  const outside = new Uint8Array(W * H), q = new Int32Array(W * H); let b = 0, f = 0;
+  const push = (p: number) => { if (!outside[p] && !ink[p]) { outside[p] = 1; q[b++] = p; } };
+  for (let x = 0; x < W; x++) { push(x); push((H - 1) * W + x); }
+  for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1); }
+  while (f < b) { const p = q[f++], x = p % W; if (x > 0) push(p - 1); if (x < W - 1) push(p + 1); if (p >= W) push(p - W); if (p < (H - 1) * W) push(p + W); }
+  const id = g.getImageData(0, 0, W, H), d = id.data;
+  for (let p = 0; p < W * H; p++) if (!outside[p] && d[p * 4 + 3] < 255) {
+    const a = d[p * 4 + 3] / 255; d[p * 4] = Math.round(d[p * 4] * a + 255 * (1 - a)); d[p * 4 + 1] = Math.round(d[p * 4 + 1] * a + 255 * (1 - a));
+    d[p * 4 + 2] = Math.round(d[p * 4 + 2] * a + 255 * (1 - a)); d[p * 4 + 3] = 255; }
+  g.putImageData(id, 0, 0);
+}
+function inkMap(img: HTMLImageElement, W: number, H: number) {
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d", { willReadFrequently: true })!; g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H).data, m = new Uint8Array(W * H);
+  for (let p = 0; p < W * H; p++) m[p] = Math.min(d[p * 4], d[p * 4 + 1], d[p * 4 + 2]) < 195 ? 1 : 0;
+  return m;
+}
+/** Product tool: switch a colored picture's blank spots to white (or back). */
+export async function blankSpotsWhite(clearSrc: string, lineArt: string): Promise<string> {
+  const [pic, art] = await Promise.all([loadImage(clearSrc), loadImage(lineArt)]);
+  const W = pic.naturalWidth, H = pic.naturalHeight;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d", { willReadFrequently: true })!; g.drawImage(pic, 0, 0);
+  whiteInside(g, inkMap(art, W, H), W, H);
+  g.drawImage(art, 0, 0, W, H);
+  return c.toDataURL("image/png");
+}
 
 function loadImage(src: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
@@ -180,24 +212,14 @@ export default function ColorPicture({ lineArt, startLayer, title, onDone, onClo
 
   const render = useCallback(async (): Promise<ColorResult> => {
     const cv = colorCanvas.current, img = lineImg.current; if (!cv || !img || !size) throw new Error("Not ready");
+    const clear = document.createElement("canvas"); clear.width = size.W; clear.height = size.H;
+    const cg = clear.getContext("2d")!; cg.drawImage(cv, 0, 0); cg.drawImage(img, 0, 0, size.W, size.H);
     const out = document.createElement("canvas"); out.width = size.W; out.height = size.H;
     const g = out.getContext("2d", { willReadFrequently: true })!; g.drawImage(cv, 0, 0);
-    if (blankWhite && ink.current) {
-      // "Outside" = blank area reachable from the page edge; every other blank
-      // pixel is inside the picture and becomes white.
-      const W = size.W, H = size.H, m = ink.current, outside = new Uint8Array(W * H), q = new Int32Array(W * H); let b = 0, f = 0;
-      const push = (p: number) => { if (!outside[p] && !m[p]) { outside[p] = 1; q[b++] = p; } };
-      for (let x = 0; x < W; x++) { push(x); push((H - 1) * W + x); }
-      for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1); }
-      while (f < b) { const p = q[f++], x = p % W; if (x > 0) push(p - 1); if (x < W - 1) push(p + 1); if (p >= W) push(p - W); if (p < (H - 1) * W) push(p + W); }
-      const id = g.getImageData(0, 0, W, H), d = id.data;
-      for (let p = 0; p < W * H; p++) if (!outside[p] && d[p * 4 + 3] < 255) {
-        const a = d[p * 4 + 3] / 255; d[p * 4] = Math.round(d[p * 4] * a + 255 * (1 - a)); d[p * 4 + 1] = Math.round(d[p * 4 + 1] * a + 255 * (1 - a));
-        d[p * 4 + 2] = Math.round(d[p * 4 + 2] * a + 255 * (1 - a)); d[p * 4 + 3] = 255; }
-      g.putImageData(id, 0, 0);
-    }
+    if (blankWhite && ink.current) whiteInside(g, ink.current, size.W, size.H);
     g.drawImage(img, 0, 0, size.W, size.H);
-    return { src: out.toDataURL("image/png"), width: size.W, height: size.H, colorLayer: cv.toDataURL("image/png") };
+    const clearSrc = clear.toDataURL("image/png");
+    return { src: blankWhite ? out.toDataURL("image/png") : clearSrc, width: size.W, height: size.H, colorLayer: cv.toDataURL("image/png"), clearSrc, blankWhite };
   }, [size, blankWhite]);
 
   async function done() { setBusy(true); try { await onDone(await render()); } catch (e) { setMsg(e instanceof Error ? e.message : "Something went wrong."); } finally { setBusy(false); } }
