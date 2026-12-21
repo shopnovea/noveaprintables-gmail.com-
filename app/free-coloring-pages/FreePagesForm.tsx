@@ -22,7 +22,9 @@ export default function FreePagesForm({ want: initial = ["coloring"] }: { want?:
     } catch (err) { setState("error"); setMsg(err instanceof Error ? err.message : "Something went wrong."); }
   }
   if (state === "sent") return <div role="status" style={{ background: "#EEF6EF", border: "1px solid #4F8A5E", borderRadius: 12, padding: 16, maxWidth: 520, margin: "0 auto" }}>
-    <b style={{ color: "#2F5E3B" }}>Check your inbox!</b> We sent your download link to <b>{email}</b>. It can take a minute, so check your spam folder too.</div>;
+    <b style={{ color: "#2F5E3B" }}>Check your inbox!</b> We sent your download link to <b>{email}</b>. It can take a minute, so check your spam folder too.
+    <div style={{ marginTop: 10 }}><button type="button" onClick={() => setState("idle")} style={{ background: "none", border: "none", color: plum,
+      fontWeight: 700, textDecoration: "underline", cursor: "pointer", fontSize: 15 }}>Want something else too? Pick again</button></div></div>;
   return <form onSubmit={submit} noValidate style={{ maxWidth: 560, margin: "0 auto" }}>
     <fieldset style={{ border: 0, padding: 0, margin: "0 0 12px" }}>
       <legend style={{ fontWeight: 700, fontSize: 15, margin: "0 auto 8px", textAlign: "center" }}>What would you like?</legend>
