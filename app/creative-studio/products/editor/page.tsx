@@ -1451,9 +1451,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     setMessage("");
 
     requestAnimationFrame(() => {
-      const field = document.getElementById(
-        `text-input-${id}`
-      ) as HTMLTextAreaElement | null;
+      const field = (document.getElementById(`text-quick-${id}`) ||
+        document.getElementById(`text-input-${id}`)) as HTMLTextAreaElement | null;
 
       field?.focus();
     });
@@ -1571,9 +1570,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     setSelected(id);
 
     requestAnimationFrame(() => {
-      const field = document.getElementById(
-        `text-input-${id}`
-      ) as HTMLTextAreaElement | null;
+      const field = (document.getElementById(`text-quick-${id}`) ||
+        document.getElementById(`text-input-${id}`)) as HTMLTextAreaElement | null;
 
       field?.focus();
       field?.select();
@@ -1978,7 +1976,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             {active.type==="photo"&&active.lineArt&&<button type="button" className="primary"
               onClick={()=>setColoring({objId:active.id,lineArt:active.lineArt!,title:COLORING_DESIGNS.find(d=>d.image===active.lineArt)?.name??"Your picture",start:active.src})}>
               🎨 Color it</button>}
-            {active.type==="text"&&<button type="button" className="primary" onClick={()=>editText(active.id)}>✏️ Edit text</button>}
+
             <button
               disabled={!active}
               onClick={() => {
@@ -2038,6 +2036,28 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             >
               Delete
             </button>
+          </div>}
+          {active?.type==="text"&&<div className="novea-quick-text" aria-label="Your text">
+            <textarea id={"text-quick-"+active.id} rows={2} maxLength={200} value={active.text??""} placeholder="Type your words here…"
+              autoFocus={!active.text} style={{fontFamily:active.font}} onChange={e=>updateObject(active.id,{text:e.target.value})}/>
+            <div className="novea-quick-row" aria-label="Special letters">
+              {["É","é","è","ê","à","ç","ñ","ü","ö","’","♥","★","©","&"].map(ch=><button key={ch} type="button" title={"Add "+ch}
+                onMouseDown={e=>e.preventDefault()}
+                onClick={()=>{const f=document.getElementById("text-quick-"+active.id) as HTMLTextAreaElement|null;const v=active.text??"";
+                  const s=f?.selectionStart??v.length,en=f?.selectionEnd??v.length;updateObject(active.id,{text:(v.slice(0,s)+ch+v.slice(en)).slice(0,200)});
+                  requestAnimationFrame(()=>{if(f){f.focus();f.setSelectionRange(s+ch.length,s+ch.length);}});}}>{ch}</button>)}
+            </div>
+            <div className="novea-quick-row">
+              <select aria-label="Font" value={active.font} onChange={e=>updateObject(active.id,{font:e.target.value})} style={{fontFamily:active.font}}>
+                {fonts.map(f=><option key={f} value={f} style={{fontFamily:f}}>{f}</option>)}</select>
+              <button type="button" aria-pressed={active.bold} onClick={()=>updateObject(active.id,{bold:!active.bold})} style={{fontWeight:700}}>B</button>
+              <button type="button" aria-pressed={active.italic} onClick={()=>updateObject(active.id,{italic:!active.italic})} style={{fontStyle:"italic"}}>I</button>
+            </div>
+            <div className="novea-quick-row" aria-label="Text color">
+              {textColors.map(c=><button key={c} type="button" aria-label={"Text color "+c} aria-pressed={active.color.toLowerCase()===c.toLowerCase()}
+                onClick={()=>updateObject(active.id,{color:c})} className="novea-quick-swatch" style={{background:c}}/>)}
+            </div>
+            <p className="note" style={{margin:"4px 0 0"}}>More text styles (outline, shadow, spacing) are under More options → Add Text.</p>
           </div>}
 
           <div
@@ -2731,6 +2751,14 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           text-align: center;
         }
 
+        .novea-quick-text { border: 2px solid #E3D6DC; border-radius: 14px; padding: 10px; margin: 0 0 12px; background: #FBF8F9; }
+        .novea-quick-text textarea { width: 100%; box-sizing: border-box; font-size: 17px; padding: 10px; border: 1px solid #c9bfc4; border-radius: 10px; }
+        .novea-quick-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; justify-content: center; }
+        .novea-quick-row button { min-width: 36px; min-height: 36px; border: 1px solid #c9bfc4; border-radius: 8px; background: #fff; cursor: pointer; font-size: 16px; color: #2B1D23; }
+        .novea-quick-row button[aria-pressed="true"] { border: 2px solid #652c46; background: #F3E6EC; }
+        .novea-quick-row select { min-height: 38px; border-radius: 8px; border: 1px solid #c9bfc4; padding: 0 8px; font-size: 15px; }
+        .novea-quick-row .novea-quick-swatch { width: 30px; min-width: 30px; height: 30px; min-height: 30px; border-radius: 50%; padding: 0; border: 1px solid #b9adb3; }
+        .novea-quick-row .novea-quick-swatch[aria-pressed="true"] { border: 3px solid #652c46; }
         .novea-add-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 12px; }
         .novea-add-row button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px; min-height: 84px;
           border: 2px solid #E3D6DC; border-radius: 14px; background: #FBF8F9; color: #652c46; font-weight: 700; font-size: 15px; cursor: pointer; }
