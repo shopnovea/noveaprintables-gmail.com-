@@ -5,6 +5,7 @@ import type { PointerEvent } from "react";
 import Link from "next/link";
 import ColorPicture,{type ColorResult} from "../../ColorPicture";
 import SplitOptionPicker from "../SplitOptionPicker";
+import {colorNameRgb} from "../../../../lib/color-names";
 import {COLORING_DESIGNS} from "../../../../lib/coloring-designs";
 import {trackStudioActivity} from "../../../../lib/studio-activity";
 import { supplierPhotoForOption } from "../supplierPhoto";
@@ -3134,6 +3135,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         </div>
       </div>}
       {coloring&&<ColorPicture lineArt={coloring.lineArt} startLayer={coloring.start} title={coloring.title}
+        darkProduct={(()=>{const hex=fabricColor(product.option);
+          const rgb=hex&&/^#[0-9a-f]{6}$/i.test(hex)?[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)):colorNameRgb(product.option.split(" / ").pop()||"");
+          return !!rgb&&(0.299*rgb[0]+0.587*rgb[1]+0.114*rgb[2])<110;})()}
         doneLabel={coloring.objId!==undefined?"Done":"Add to my design"}
         onDone={finishColoring} onClose={()=>setColoring(null)}/>}
     </main>

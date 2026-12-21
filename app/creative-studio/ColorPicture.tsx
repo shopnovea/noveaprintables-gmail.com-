@@ -99,8 +99,8 @@ function fillRegion(ink: Uint8Array, W: number, H: number, start: number): Uint8
   return out;
 }
 
-export default function ColorPicture({ lineArt, startLayer, title, onDone, onClose, doneLabel = "Done", extra }: {
-  lineArt: string; startLayer?: string; title?: string;
+export default function ColorPicture({ lineArt, startLayer, title, onDone, onClose, doneLabel = "Done", extra, darkProduct = false }: {
+  lineArt: string; startLayer?: string; title?: string; darkProduct?: boolean;
   onDone: (r: ColorResult) => void | Promise<void>; onClose: () => void; doneLabel?: string;
   extra?: (render: () => Promise<ColorResult>) => React.ReactNode;
 }) {
@@ -112,6 +112,9 @@ export default function ColorPicture({ lineArt, startLayer, title, onDone, onClo
   const [color, setColor] = useState("#E53935");
   const [brush, setBrush] = useState(24);
   const [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
+  // Blank spots inside the picture: see-through (product shows) or white
+  // (owner, 12/21: dark shirts). Outside the picture always stays see-through.
+  const [blankWhite, setBlankWhite] = useState(darkProduct);
   const past = useRef<ImageData[]>([]), future = useRef<ImageData[]>([]);
   const [, bump] = useState(0);
   const drawing = useRef<{ x: number; y: number } | null>(null);
@@ -178,9 +181,24 @@ export default function ColorPicture({ lineArt, startLayer, title, onDone, onClo
   const render = useCallback(async (): Promise<ColorResult> => {
     const cv = colorCanvas.current, img = lineImg.current; if (!cv || !img || !size) throw new Error("Not ready");
     const out = document.createElement("canvas"); out.width = size.W; out.height = size.H;
-    const g = out.getContext("2d")!; g.drawImage(cv, 0, 0); g.drawImage(img, 0, 0, size.W, size.H);
+    const g = out.getContext("2d", { willReadFrequently: true })!; g.drawImage(cv, 0, 0);
+    if (blankWhite && ink.current) {
+      // "Outside" = blank area reachable from the page edge; every other blank
+      // pixel is inside the picture and becomes white.
+      const W = size.W, H = size.H, m = ink.current, outside = new Uint8Array(W * H), q = new Int32Array(W * H); let b = 0, f = 0;
+      const push = (p: number) => { if (!outside[p] && !m[p]) { outside[p] = 1; q[b++] = p; } };
+      for (let x = 0; x < W; x++) { push(x); push((H - 1) * W + x); }
+      for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1); }
+      while (f < b) { const p = q[f++], x = p % W; if (x > 0) push(p - 1); if (x < W - 1) push(p + 1); if (p >= W) push(p - W); if (p < (H - 1) * W) push(p + W); }
+      const id = g.getImageData(0, 0, W, H), d = id.data;
+      for (let p = 0; p < W * H; p++) if (!outside[p] && d[p * 4 + 3] < 255) {
+        const a = d[p * 4 + 3] / 255; d[p * 4] = Math.round(d[p * 4] * a + 255 * (1 - a)); d[p * 4 + 1] = Math.round(d[p * 4 + 1] * a + 255 * (1 - a));
+        d[p * 4 + 2] = Math.round(d[p * 4 + 2] * a + 255 * (1 - a)); d[p * 4 + 3] = 255; }
+      g.putImageData(id, 0, 0);
+    }
+    g.drawImage(img, 0, 0, size.W, size.H);
     return { src: out.toDataURL("image/png"), width: size.W, height: size.H, colorLayer: cv.toDataURL("image/png") };
-  }, [size]);
+  }, [size, blankWhite]);
 
   async function done() { setBusy(true); try { await onDone(await render()); } catch (e) { setMsg(e instanceof Error ? e.message : "Something went wrong."); } finally { setBusy(false); } }
 
@@ -227,6 +245,13 @@ export default function ColorPicture({ lineArt, startLayer, title, onDone, onClo
               display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0, cursor: "pointer" }}>
             <span style={{ width: d, height: d, borderRadius: "50%", background: tool === "eraser" ? "#bbb" : color }} /></button>)}
         </span>}
+      </div>
+      <div role="group" aria-label="Blank spots" style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", justifyContent: "center", fontSize: 13 }}>
+        <span style={{ fontWeight: 700, color: plum }}>Spots I don&apos;t color:</span>
+        {([[false, "See-through"], [true, "White"]] as Array<[boolean, string]>).map(([v, l]) =>
+          <button key={l} type="button" aria-pressed={blankWhite === v} onClick={() => setBlankWhite(v)}
+            style={{ ...pill(blankWhite === v), minHeight: 32, padding: "5px 12px", fontSize: 13 }}>{l}</button>)}
+        {darkProduct && <span style={{ color: "#5E4B52" }}>Tip: on dark products, White looks best.</span>}
       </div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center", maxWidth: 760 }}>
         {PALETTE.map(p => <button key={p} type="button" title={COLOR_NAMES[p]} aria-label={"Color " + COLOR_NAMES[p]} aria-pressed={color === p}
