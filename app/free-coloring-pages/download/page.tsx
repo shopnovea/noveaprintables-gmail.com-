@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { FREE_PRINTABLES, SECTION_NAMES, groupsOf, type FreePrintable } from "../../../lib/free-printables";
+import { FREE_PRINTABLES, SECTION_NAMES, groupsOf, cleanPreviewUrl, type FreePrintable } from "../../../lib/free-printables";
 import { cleanWant } from "../../../lib/free-pages-options";
 
 /** Emailed download page. Each printable downloads on its own, or shoppers
@@ -11,7 +11,7 @@ import { cleanWant } from "../../../lib/free-pages-options";
 const plum = "#652C46";
 const MAX_PICK = 40;
 type Page = { id: string; name: string };
-type Item = { key: string; name: string; image: string; url: string; colorId?: string };
+type Item = { key: string; name: string; image: string; url: string; colorId?: string; clean?: string };
 export default function FreePagesDownload() {
   const [want, setWant] = useState<string[]>(["coloring"]);
   const [t, setT] = useState(""), [pages, setPages] = useState<Page[] | null>(null), [bad, setBad] = useState(false);
@@ -31,7 +31,7 @@ export default function FreePagesDownload() {
     url: `/api/free-pages/pdf?id=${encodeURIComponent(p.id)}&t=${tq}`,
     // Christmas Cottage is print-only (hidden from online coloring, owner 12/21).
     colorId: p.id === "christmas-cottage-2026" ? undefined : p.id }));
-  const itemOf = (p: FreePrintable): Item => ({ key: p.id, name: p.name, image: p.image, url: `/api/free-pages/printable?id=${encodeURIComponent(p.id)}&t=${tq}` });
+  const itemOf = (p: FreePrintable): Item => ({ key: p.id, name: p.name, image: p.image, clean: cleanPreviewUrl(p.id), url: `/api/free-pages/printable?id=${encodeURIComponent(p.id)}&t=${tq}` });
   const all: Item[] = [...studio, ...FREE_PRINTABLES.map(itemOf)];
 
   function toggle(keys: string[], on: boolean) {
@@ -80,7 +80,7 @@ export default function FreePagesDownload() {
         <input type="checkbox" checked={on} onChange={e => toggle([i.key], e.target.checked)} aria-label={"Select " + i.name}
           style={{ position: "absolute", top: 8, left: 8, width: 22, height: 22, accentColor: plum }} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={i.image} alt={i.name} loading="lazy" style={{ width: "100%", aspectRatio: "3 / 4", objectFit: "contain", background: "#fff" }} />
+        <img src={i.clean || i.image} onError={e => { const im = e.currentTarget; if (!im.dataset.fb) { im.dataset.fb = "1"; im.src = i.image; } }} alt={i.name} loading="lazy" style={{ width: "100%", aspectRatio: "3 / 4", objectFit: "contain", background: "#fff" }} />
         <div style={{ fontSize: big ? 15 : 13, fontWeight: 700, margin: "6px 0", fontFamily: big ? "Georgia, serif" : undefined, color: big ? plum : undefined }}>{i.name}</div>
       </label>
       <a href={i.url} style={{ display: "block", border: `1px solid ${plum}`, color: plum, borderRadius: 8, padding: 5, fontWeight: 700, textDecoration: "none", fontSize: 13 }}>Download PDF</a>

@@ -39,3 +39,10 @@ export function freePrintable(id: string) { return FREE_PRINTABLES.find(p => p.i
 export function groupsOf(section: FreePrintable["section"]) {
   return [...new Map(FREE_PRINTABLES.filter(p => p.section === section).map(p => [p.group, p.groupName])).entries()].map(([id, name]) => ({ id, name }));
 }
+
+/** Clean preview made by the owner tool (/admin/clean-previews); pages fall
+ * back to the marked preview when it doesn't exist yet. */
+export function cleanPreviewUrl(id: string) {
+  const base = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/$/, "");
+  return base ? `${base}/storage/v1/object/public/novea-option-photos/clean-previews/${encodeURIComponent(id)}.jpg` : "";
+}

@@ -132,6 +132,7 @@ export default function Checks(){
 
     <section style={box}>
       <h2 style={{marginTop:0}}>Free coloring page sign-ups</h2>
+      <p style={{margin:"0 0 10px"}}><a href="/admin/clean-previews" style={{color:"#652C46",fontWeight:700}}>Make clean preview pictures for the free printables →</a></p>
       <p>People who asked for the free pages at <a href="/free-coloring-pages">/free-coloring-pages</a>. &quot;Newsletter&quot; means they agreed to more emails.</p>
       <button type="button" style={btn} onClick={()=>void loadSubs()}>Show sign-ups</button>
       {subNote&&<p style={{fontWeight:700}}>{subNote}</p>}

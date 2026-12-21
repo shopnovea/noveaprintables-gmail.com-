@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { FREE_PRINTABLES, groupsOf, type FreePrintable } from "../lib/free-printables";
+import { FREE_PRINTABLES, groupsOf, cleanPreviewUrl, type FreePrintable } from "../lib/free-printables";
 
 /** Browse page for free printables (owner, 12/21: "no printables for sale").
  * Shows previews; the PDFs come by emailed link from /free-coloring-pages.
@@ -36,12 +36,12 @@ export default function FreeBrowse({ sections, title, intro, extra }: {
       {items.map(p => <Link key={p.id} href={"/free-coloring-pages?want=" + p.section} style={{ textDecoration: "none", color: "#3a2a31",
         border: "1px solid #eadde3", borderRadius: 12, padding: 10, background: "#fff", textAlign: "center", display: "flex", flexDirection: "column", gap: 6 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={p.image} alt={`${p.name} preview`} loading="lazy" style={{ width: "100%", aspectRatio: "3 / 4", objectFit: "contain", background: "#fff" }} />
+        <img src={cleanPreviewUrl(p.id) || p.image} onError={e => { const im = e.currentTarget; if (!im.dataset.fb) { im.dataset.fb = "1"; im.src = p.image; } }} alt={`${p.name} preview`} loading="lazy" style={{ width: "100%", aspectRatio: "3 / 4", objectFit: "contain", background: "#fff" }} />
         <span style={{ fontWeight: 700, fontSize: 14 }}>{p.name}</span>
         {groups.length > 1 && <span style={{ fontSize: 12, color: "#6b5a62" }}>{p.groupName}</span>}
         <span style={{ color: "#2F6B3E", fontWeight: 700, fontSize: 13 }}>Free · get it by email</span>
       </Link>)}
     </section>
-    <p style={{ textAlign: "center", fontSize: 13, color: "#6b5a62", marginTop: 24 }}>Pick what you want and we&apos;ll email you a download link. Previews may be marked; your PDFs are clean and ready to print. Free for personal use.</p>
+    <p style={{ textAlign: "center", fontSize: 13, color: "#6b5a62", marginTop: 24 }}>Pick what you want and we&apos;ll email you a download link. Your PDFs are ready to print. Free for personal use.</p>
   </main>;
 }
