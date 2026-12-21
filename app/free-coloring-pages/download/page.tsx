@@ -3,11 +3,20 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { FREE_PRINTABLES, SECTION_NAMES, groupsOf, type FreePrintable } from "../../../lib/free-printables";
 import { cleanWant } from "../../../lib/free-pages-options";
+
+/** Emailed download page. Each printable downloads on its own, or shoppers
+ * tick several (or "Select all" in a group) and get them as ONE PDF
+ * (owner, 12/21). The PDFs are joined in the browser, so there's no server
+ * size limit; MAX_PICK keeps phones from running out of memory. */
 const plum = "#652C46";
+const MAX_PICK = 40;
 type Page = { id: string; name: string };
+type Item = { key: string; name: string; image: string; url: string; colorId?: string };
 export default function FreePagesDownload() {
   const [want, setWant] = useState<string[]>(["coloring"]);
   const [t, setT] = useState(""), [pages, setPages] = useState<Page[] | null>(null), [bad, setBad] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [busy, setBusy] = useState(""), [note, setNote] = useState("");
   useEffect(() => {
     const qs = new URLSearchParams(window.location.search);
     const tok = qs.get("t") || ""; setT(tok);
@@ -16,52 +25,112 @@ export default function FreePagesDownload() {
     fetch("/api/free-pages/check?t=" + encodeURIComponent(tok), { cache: "no-store" }).then(r => r.json())
       .then((j: { valid?: boolean; pages?: Page[] }) => { if (j.valid && j.pages) setPages(j.pages); else setBad(true); }).catch(() => setBad(true));
   }, []);
-  const pdf = (id: string) => `/api/free-pages/pdf?id=${encodeURIComponent(id)}&t=${encodeURIComponent(t)}`;
-  return <main style={{ maxWidth: 1000, margin: "0 auto", padding: "28px 18px 60px", color: "#3a2a31" }}>
+  const tq = encodeURIComponent(t);
+  const studio: Item[] = (pages ?? []).map(p => ({ key: "s:" + p.id, name: p.name, image: `/creative-studio/designs/v2/${p.id}.png`,
+    url: `/api/free-pages/pdf?id=${encodeURIComponent(p.id)}&t=${tq}`, colorId: p.id }));
+  const itemOf = (p: FreePrintable): Item => ({ key: p.id, name: p.name, image: p.image, url: `/api/free-pages/printable?id=${encodeURIComponent(p.id)}&t=${tq}` });
+  const all: Item[] = [...studio, ...FREE_PRINTABLES.map(itemOf)];
+
+  function toggle(keys: string[], on: boolean) {
+    setNote("");
+    setPicked(cur => {
+      const next = on ? [...cur, ...keys.filter(k => !cur.includes(k))] : cur.filter(k => !keys.includes(k));
+      if (next.length > MAX_PICK) { setNote(`You can pick up to ${MAX_PICK} at a time. Download these, then pick more.`); return cur; }
+      return next;
+    });
+  }
+  async function downloadPicked() {
+    const list = all.filter(i => picked.includes(i.key));
+    if (!list.length) return;
+    setNote("");
+    try {
+      const { PDFDocument } = await import("pdf-lib");
+      const out = await PDFDocument.create();
+      const failed: string[] = [];
+      for (let i = 0; i < list.length; i++) {
+        setBusy(`Preparing ${i + 1} of ${list.length}…`);
+        try {
+          const r = await fetch(list[i].url);
+          if (!r.ok) throw new Error(String(r.status));
+          const src = await PDFDocument.load(await r.arrayBuffer(), { ignoreEncryption: true });
+          for (const pg of await out.copyPages(src, src.getPageIndices())) out.addPage(pg);
+        } catch { failed.push(list[i].name); }
+      }
+      if (!out.getPageCount()) throw new Error("none");
+      const blob = new Blob([new Uint8Array(await out.save())], { type: "application/pdf" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = "novea-free-printables.pdf";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      setNote(failed.length ? `Done, except: ${failed.join(", ")}. Try those one at a time.` : `Done! ${list.length} printables in one PDF.`);
+      if (!failed.length) setPicked([]);
+    } catch {
+      setNote("Sorry, that didn't work. Please try fewer at a time, or download them one by one.");
+    } finally { setBusy(""); }
+  }
+
+  const card = (i: Item, big = false) => {
+    const on = picked.includes(i.key);
+    return <div key={i.key} style={{ border: `${on ? 2 : 1}px solid ${on ? plum : "#eadde3"}`, borderRadius: 12, padding: big ? 10 : 8,
+      background: on ? "#FBF4F7" : "#fff", textAlign: "center", position: "relative" }}>
+      <label style={{ display: "block", cursor: "pointer" }}>
+        <input type="checkbox" checked={on} onChange={e => toggle([i.key], e.target.checked)} aria-label={"Select " + i.name}
+          style={{ position: "absolute", top: 8, left: 8, width: 22, height: 22, accentColor: plum }} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={i.image} alt={i.name} loading="lazy" style={{ width: "100%", aspectRatio: "3 / 4", objectFit: "contain", background: "#fff" }} />
+        <div style={{ fontSize: big ? 15 : 13, fontWeight: 700, margin: "6px 0", fontFamily: big ? "Georgia, serif" : undefined, color: big ? plum : undefined }}>{i.name}</div>
+      </label>
+      <a href={i.url} style={{ display: "block", border: `1px solid ${plum}`, color: plum, borderRadius: 8, padding: 5, fontWeight: 700, textDecoration: "none", fontSize: 13 }}>Download PDF</a>
+      {i.colorId && <Link href={`/creative-studio/editor?design=${i.colorId}`} style={{ display: "block", marginTop: 6, background: plum, color: "#fff",
+        borderRadius: 8, padding: 5, fontWeight: 700, textDecoration: "none", fontSize: 13 }}>Color online &amp; put on a gift</Link>}
+    </div>;
+  };
+  const selectAll = (items: Item[], label: string) => {
+    const keys = items.map(i => i.key), allOn = keys.every(k => picked.includes(k));
+    return <button type="button" onClick={() => toggle(keys, !allOn)} style={{ background: "none", border: `1px solid ${plum}`, color: plum,
+      borderRadius: 18, padding: "5px 12px", fontWeight: 700, fontSize: 13, cursor: "pointer", marginLeft: 10, verticalAlign: "middle" }}>
+      {allOn ? "Clear " + label : `Select all ${items.length}`}</button>;
+  };
+  const sections = (Object.keys(SECTION_NAMES) as FreePrintable["section"][]).filter(s => want.includes(s));
+
+  return <main style={{ maxWidth: 1000, margin: "0 auto", padding: "28px 18px 110px", color: "#3a2a31" }}>
     <h1 style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 34, textAlign: "center", margin: "0 0 8px" }}>Your free printables</h1>
     {bad && <div style={{ textAlign: "center" }}><p>This download link has expired or isn&apos;t valid.</p>
       <Link href="/free-coloring-pages" style={{ color: plum, fontWeight: 700 }}>Get a new link →</Link></div>}
     {!bad && !pages && <p role="status" style={{ textAlign: "center" }}>Loading…</p>}
     {pages && <>
-      {want.includes("coloring") && <>
-      <p style={{ textAlign: "center", margin: "0 0 16px" }}>Print at home, or color online and put your design on a gift.</p>
-      <p style={{ textAlign: "center" }}><a href={pdf("all")} style={{ display: "inline-block", background: plum, color: "#fff", padding: "12px 22px",
-        borderRadius: 10, fontWeight: 700, textDecoration: "none" }}>Download all {pages.length} pages (PDF)</a></p>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(180px,1fr))", gap: 14, marginTop: 22 }}>
-        {pages.map(p => <div key={p.id} style={{ border: "1px solid #eadde3", borderRadius: 12, padding: 10, background: "#fff", textAlign: "center" }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/creative-studio/designs/v2/${p.id}.png`} alt={`${p.name} coloring page`} loading="lazy"
-            style={{ width: "100%", aspectRatio: "3 / 4", objectFit: "contain", background: "#fff" }} />
-          <div style={{ fontFamily: "Georgia, serif", color: plum, fontWeight: 700, margin: "6px 0" }}>{p.name}</div>
-          <a href={pdf(p.id)} style={{ display: "block", border: `1px solid ${plum}`, color: plum, borderRadius: 8, padding: "6px", fontWeight: 700, textDecoration: "none", fontSize: 14 }}>Download PDF</a>
-          <Link href={`/creative-studio/editor?design=${p.id}`} style={{ display: "block", marginTop: 6, background: plum, color: "#fff", borderRadius: 8, padding: "6px", fontWeight: 700, textDecoration: "none", fontSize: 14 }}>Color online &amp; put on a gift</Link>
-        </div>)}
-      </div>
-      </>}
-      {want.length > 1 && <nav aria-label="Jump to" style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center", marginTop: 34 }}>
-        {(Object.keys(SECTION_NAMES) as FreePrintable["section"][]).filter(s => want.includes(s)).map(s => <a key={s} href={"#" + s}
+      <p style={{ textAlign: "center", margin: "0 0 6px" }}>Tap <b>Download PDF</b> for one, or tick the boxes (or <b>Select all</b>) and download them together as one PDF.</p>
+      {sections.length > 1 && <nav aria-label="Jump to" style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center", marginTop: 14 }}>
+        {sections.map(s => <a key={s} href={"#" + s}
           style={{ border: "2px solid #E3D6DC", borderRadius: 22, padding: "8px 16px", color: plum, fontWeight: 700, textDecoration: "none", fontSize: 14 }}>{SECTION_NAMES[s]}</a>)}
       </nav>}
-      {(Object.keys(SECTION_NAMES) as FreePrintable["section"][]).filter(s => want.includes(s)).map(section => <section key={section} id={section} aria-label={SECTION_NAMES[section]}>
-        <h2 style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 28, textAlign: "center", margin: "40px 0 4px" }}>
-          {section === "coloring" ? "More coloring pages" : SECTION_NAMES[section]}</h2>
-        <p style={{ textAlign: "center", margin: "0 0 6px", fontSize: 14 }}>Tap one to download its PDF.</p>
-        {groupsOf(section).map(g => <div key={g.id}>
-          {groupsOf(section).length > 1 && <h3 style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 21, margin: "22px 0 10px" }}>{g.name}</h3>}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(150px,1fr))", gap: 12, marginTop: 10 }}>
-            {FREE_PRINTABLES.filter(p => p.section === section && p.group === g.id).map(p => <a key={p.id} href={`/api/free-pages/printable?id=${encodeURIComponent(p.id)}&t=${encodeURIComponent(t)}`}
-              style={{ border: "1px solid #eadde3", borderRadius: 12, padding: 8, background: "#fff", textAlign: "center", textDecoration: "none", color: "#3a2a31" }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.image} alt={p.name} loading="lazy" style={{ width: "100%", aspectRatio: "3 / 4", objectFit: "contain", background: "#fff" }} />
-              <div style={{ fontSize: 13, fontWeight: 700, margin: "6px 0" }}>{p.name}</div>
-              <div style={{ border: `1px solid ${plum}`, color: plum, borderRadius: 8, padding: 5, fontWeight: 700, fontSize: 13 }}>Download PDF</div>
-            </a>)}
-          </div>
-        </div>)}
+      {sections.map(section => <section key={section} id={section} aria-label={SECTION_NAMES[section]}>
+        <h2 style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 28, textAlign: "center", margin: "34px 0 4px" }}>{SECTION_NAMES[section]}</h2>
+        {section === "coloring" && <div>
+          <h3 style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 21, margin: "18px 0 10px" }}>Color online or print {selectAll(studio, "these")}</h3>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(160px,1fr))", gap: 12 }}>{studio.map(i => card(i, true))}</div>
+        </div>}
+        {groupsOf(section).map(g => { const items = FREE_PRINTABLES.filter(p => p.section === section && p.group === g.id).map(itemOf);
+          return <div key={g.id}>
+            <h3 style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 21, margin: "22px 0 10px" }}>
+              {groupsOf(section).length > 1 || section === "coloring" ? g.name : ""}{selectAll(items, "these")}</h3>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(150px,1fr))", gap: 12 }}>{items.map(i => card(i))}</div>
+          </div>; })}
       </section>)}
       {want.length < Object.keys(SECTION_NAMES).length && <p style={{ textAlign: "center", marginTop: 30 }}>Want more?{" "}
         <Link href="/free-coloring-pages" style={{ color: plum, fontWeight: 700 }}>Get our other free printables →</Link></p>}
       <p style={{ textAlign: "center", fontSize: 13, color: "#6b5a62", marginTop: 22 }}>Free for personal use. Please don&apos;t resell or share the files.</p>
     </>}
+    {(picked.length > 0 || note) && <div role="region" aria-label="Selected printables" style={{ position: "fixed", left: 0, right: 0, bottom: 0, background: "#fff",
+      borderTop: `2px solid ${plum}`, boxShadow: "0 -4px 16px #0002", padding: "12px 16px", display: "flex", flexWrap: "wrap", gap: 10,
+      alignItems: "center", justifyContent: "center", zIndex: 50 }}>
+      {picked.length > 0 && <>
+        <b>{picked.length} selected</b>
+        <button type="button" disabled={!!busy} onClick={downloadPicked} style={{ background: plum, color: "#fff", border: "none", borderRadius: 10,
+          padding: "11px 18px", fontWeight: 700, fontSize: 15, cursor: busy ? "wait" : "pointer" }}>{busy || "Download selected (one PDF)"}</button>
+        <button type="button" disabled={!!busy} onClick={() => { setPicked([]); setNote(""); }} style={{ background: "none", border: "none", color: plum,
+          textDecoration: "underline", fontWeight: 700, cursor: "pointer" }}>Clear</button></>}
+      {note && <span role="status" style={{ fontSize: 14, color: "#4D3A42", flexBasis: "100%", textAlign: "center" }}>{note}</span>}
+    </div>}
   </main>;
 }

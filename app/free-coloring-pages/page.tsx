@@ -10,6 +10,7 @@ const PAGES = [
   ["butterfly-garden","Butterfly Garden"],["christmas-magic","Christmas Magic"],["cozy-winter-cottage","Cozy Winter Cottage"],
   ["woodland-fox","Woodland Fox"],["cozy-deer-family","Cozy Deer Family"],["cozy-winter-bunny","Cozy Winter Bunny"],
   ["christmas-bells-and-blooms","Christmas Bells and Blooms"],["new-years-celebration-2026","New Year's Celebration"],
+  ["christmas-tree-companions","Christmas Tree Companions"],["winter-woodland-fox","Winter Woodland Fox"],
 ] as const;
 const plum = "#652C46";
 
