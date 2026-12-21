@@ -1,4 +1,5 @@
 import "server-only";
+import {customerSpotRule} from "./merch-product-type";
 import {getPrintifyConfig} from "./printify";
 import {requireUSPrintifyProvider} from "./us-supplier-only";
 import type {ApprovedMerchSku} from "./keepsake-approved-merch";
@@ -237,7 +238,9 @@ function primaryArea<T extends {position?:string;width?:number;height?:number}>(
 }
 /** Why the last resolveExpansionSku call returned null (owner diagnostics). */
 export let expansionReason="";
-export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerchSku|null>{
+/** spot: a customer-chosen print spot (see lib/merch-product-type). It must be
+ * one of this variant's approved areas AND allowed for this kind of product. */
+export async function resolveExpansionSku(variantId:number,spot:string|null=null):Promise<(ApprovedMerchSku&{spotChoices?:Array<{position:string;width:number;height:number}>})|null>{
   expansionReason="";
   if(!Number.isSafeInteger(variantId)||variantId<=0){expansionReason="bad_id";return null;}
   const snap=await snapshot();if(!snap){expansionReason="no_snapshot";return null;}
@@ -299,7 +302,12 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
     approvedAreas.some(a=>a.position==="front");
   // A saved print spot that Printify no longer offers falls back to the main panel.
   const savedSpot=sample.printPosition&&approvedAreas.some(a=>a.position===sample.printPosition)?sample.printPosition:null;
-  const selectedPosition=savedSpot??(verifiedFront?"front":null);
+  // Customer choice (owner, 12/21): only spots this product allows, one at a time.
+  const rule=customerSpotRule(item.title);
+  const spotChoices=rule?approvedAreas.filter(a=>rule.test(a.position!))
+    .map(a=>({position:a.position!,width:a.width!,height:a.height!})):[];
+  if(spot&&!spotChoices.some(c=>c.position===spot)){expansionReason="spot_not_allowed";return null;}
+  const selectedPosition=spot??savedSpot??(verifiedFront?"front":null);
   const preferred=selectedPosition?
     approvedAreas.filter(v=>v.position===selectedPosition):approvedAreas;
   if(selectedPosition&&preferred.length!==1){expansionReason="print_position";return null;}
@@ -313,7 +321,7 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
     v.decoration_method===first.decoration_method);
   // The print size always comes from Printify's CURRENT catalog (the editor
   // uses the same numbers), so an older saved size never blocks an option.
-  const selectedAreas=verifiedFront&&first.position==="front"
+  const selectedAreas=spot||(verifiedFront&&first.position==="front")
     ?[first]:allSame?approvedAreas:[first];
   if(!selectedAreas.length){expansionReason="print_size";return null;}
   // Fixed customer retail is independent of changes to the supplier's
@@ -337,7 +345,8 @@ export async function resolveExpansionSku(variantId:number):Promise<ApprovedMerc
     ...(first.decoration_method?{decorationMethod:first.decoration_method}:{}),
     itemPriceCents:itemPrice,productionCostCents:currentCost,
     shippingMethod:method,estimatedShippingCents:shipping,
-    modeledContributionCents:contribution
+    modeledContributionCents:contribution,
+    ...(spotChoices.length>1?{spotChoices}:{})
   };
 }
 export async function expansionStyleMinimumBase(title:string):Promise<number|null>{

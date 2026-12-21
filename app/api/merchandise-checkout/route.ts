@@ -1,4 +1,5 @@
 import { stripeTaxCode } from "../../../lib/stripe-tax";
+import { parseMerchType } from "../../../lib/merch-product-type";
 import { LARGE_ARTWORK_LIMIT } from "../../../lib/artwork-limits";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
@@ -87,12 +88,13 @@ export async function POST(request: Request) {
     if (!body || typeof body !== "object" || Array.isArray(body))
       return json({ error: "Invalid checkout request." }, 400);
     const productType = body.productType;
-    const match = typeof productType === "string"
-      ? /^merch-([1-9][0-9]{1,8})$/.exec(productType) : null;
-    if (!match || String(body.variantId) !== match[1] || body.quantity !== 1 ||
+    const parsedType = parseMerchType(productType);
+    if (!parsedType || String(body.variantId) !== String(parsedType.variantId) || body.quantity !== 1 ||
         body.designApproved !== true || body.approvalVersion !== "1")
       return json({ error: "Select an approved merchandise variant and approve your design." }, 400);
-    const variantId = Number(match[1]);
+    const variantId = parsedType.variantId;
+    // Customer-chosen print spot (owner, 12/21): released expansion products only.
+    const chosenSpot = parsedType.spot;
     if ([38526,179114,261570,38037,87747,87633].includes(variantId)) return json({error:"This garment option has been discontinued."},409);
     if (variantId === 69369) return json({error:"This one-sided ceramic oval has been retired. Please choose a current ornament."},409);
     // Owner HOLD: Gildan 8800B youth polo variant has no verified one-chest-only shop cost.
@@ -101,8 +103,12 @@ export async function POST(request: Request) {
     const matches = [...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus(),...longSleeveReplacementSkus(),...youthCompetitorSkus(),...budgetGarmentSkus()].filter(v => v.variantId === variantId);
     const baby=await resolveBabyKidsVariant(variantId);
     const extra = matches.length === 0 && !baby ? additionalApprovedVariant(variantId) : null;
+    if (chosenSpot && (matches.length !== 0 || baby || extra))
+      return json({ error: "This product prints in one fixed spot. Please reload the page." }, 409);
     const releasedExpansion=matches.length===0&&!baby&&!extra
-      ?await resolveExpansionSku(variantId).catch(()=>null):null;
+      ?await resolveExpansionSku(variantId,chosenSpot).catch(()=>null):null;
+    if (chosenSpot && !releasedExpansion)
+      return json({ error: "That print spot isn't available for this product right now." }, 409);
     let sku: ApprovedMerchSku | null = matches.length === 1
       ? longSleeveReplacementSku(variantId) ?? youthCompetitorSku(variantId) ?? budgetGarmentSku(variantId) ?? phoneCaseSku(variantId) ?? finalSixSku(variantId) ?? nextScreen11Sku(variantId) ?? expansionSaleSku(variantId) ?? paperGoodsSaleSku(variantId) ?? candleSaleSku(variantId) ?? specialtySaleSku(variantId) ?? getApprovedMerchSku(matches[0].title, variantId) : null;
     if (baby) {

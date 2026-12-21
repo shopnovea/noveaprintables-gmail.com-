@@ -1,4 +1,5 @@
 import "server-only";
+import {parseMerchType} from "./merch-product-type";
 import {getKeepsakeProduct} from "./keepsake-config";
 import type {KeepsakeProduct} from "./keepsake-config";
 import {resolveBabyKidsVariant} from "./baby-kids-variant-resolver";
@@ -14,8 +15,22 @@ import {resolveExpansionSku} from "./novea-expansion-sale";
  * payment, webhook recording and manual Printify fulfillment.
  */
 export async function resolveKeepsakeProduct(productType:string):Promise<KeepsakeProduct>{
- const matched=/^merch-([1-9][0-9]{1,8})$/.exec(productType);
- const id=matched?Number(matched[1]):null;
+ const parsed=parseMerchType(productType);
+ const spot=parsed?.spot??null;
+ // A customer-chosen print spot exists only for the released expansion
+ // catalog; every fixed product keeps its own approved print spot.
+ const id=parsed?parsed.variantId:null;
+ if(spot&&id!==null){
+  // Fixed products (replacement, youth, budget, Baby & Kids, registered
+  // merchandise) never take a chosen spot.
+  let fixedProduct=!!(longSleeveReplacementSku(id)||youthCompetitorSku(id)||budgetGarmentSku(id));
+  if(!fixedProduct){try{getKeepsakeProduct("merch-"+id);fixedProduct=true;}catch{/* not a fixed product */}}
+  if(!fixedProduct&&await resolveBabyKidsVariant(id))fixedProduct=true;
+  if(fixedProduct)throw new Error("This product prints in one fixed spot.");
+  const expansion=await resolveExpansionSku(id,spot);
+  if(!expansion)throw new Error("Chosen print spot is not available for this product.");
+  return expansionKeepsake(expansion);
+ }
  const replacement=id!==null?longSleeveReplacementSku(id):null;
  if(replacement){
   const sku=await verifyLongSleeveReplacementSupplier(replacement);
@@ -72,25 +87,7 @@ export async function resolveKeepsakeProduct(productType:string):Promise<Keepsak
     throw error;
   }
   const expansion=id!==null?await resolveExpansionSku(id):null;
-  if(expansion){
-   const allIn=expansion.itemPriceCents+expansion.estimatedShippingCents;
-   const fee=Math.ceil(allIn*.029)+30;
-   const maximum=allIn-fee-500;
-   if(maximum<expansion.productionCostCents+expansion.estimatedShippingCents+100)
-    throw new Error("Owner expansion shipping-included price does not meet the $5 contribution and allowance.");
-   return{
-    name:"NOVÉA Personalized "+expansion.title+" — "+expansion.option,
-    productId:"",blueprintId:expansion.blueprintId,providerId:expansion.providerId,
-    variantId:expansion.variantId,priceCents:expansion.itemPriceCents,
-    shippingCents:expansion.estimatedShippingCents,currency:"usd",
-    printWidth:expansion.printWidth,printHeight:expansion.printHeight,
-    quantity:1,approvalVersion:"1",maxFulfillmentCostCents:maximum,
-    shippingPreference:"cheapest",printPosition:expansion.printPosition,
-    printPositions:expansion.printPositions,
-    decorationMethod:expansion.decorationMethod,
-    basicShippingMethod:expansion.shippingMethod,enabled:true
-   };
-  }
+  if(expansion)return expansionKeepsake(expansion);
   throw new Error("Unsupported keepsake product.");
  }
  const sku=await verifyBabyKidsSupplierSku(id!);
@@ -109,4 +106,38 @@ export async function resolveKeepsakeProduct(productType:string):Promise<Keepsak
   decorationMethod:sku.decorationMethod,basicShippingMethod:sku.shippingMethod,
   enabled:true
  };
+}
+
+/** Keepsake config for a released expansion SKU (shared by the usual spot and
+ * a customer-chosen spot). Same $5 contribution and allowance check. */
+function expansionKeepsake(expansion:NonNullable<Awaited<ReturnType<typeof resolveExpansionSku>>>):KeepsakeProduct{
+   const allIn=expansion.itemPriceCents+expansion.estimatedShippingCents;
+   const fee=Math.ceil(allIn*.029)+30;
+   const maximum=allIn-fee-500;
+   if(maximum<expansion.productionCostCents+expansion.estimatedShippingCents+100)
+    throw new Error("Owner expansion shipping-included price does not meet the $5 contribution and allowance.");
+   return{
+    name:"NOVÉA Personalized "+expansion.title+" — "+expansion.option,
+    productId:"",blueprintId:expansion.blueprintId,providerId:expansion.providerId,
+    variantId:expansion.variantId,priceCents:expansion.itemPriceCents,
+    shippingCents:expansion.estimatedShippingCents,currency:"usd",
+    printWidth:expansion.printWidth,printHeight:expansion.printHeight,
+    quantity:1,approvalVersion:"1",maxFulfillmentCostCents:maximum,
+    shippingPreference:"cheapest",printPosition:expansion.printPosition,
+    printPositions:expansion.printPositions,
+    decorationMethod:expansion.decorationMethod,
+    basicShippingMethod:expansion.shippingMethod,enabled:true
+   };
+}
+
+/** Print spots a customer may pick for this exact option (owner, 12/21),
+ * or [] when the product prints in one fixed spot. Read-only. */
+export async function customerSpotChoices(id:number):Promise<{defaultSpot:string;spots:Array<{position:string;width:number;height:number}>}>{
+ const none={defaultSpot:"",spots:[]};
+ if(longSleeveReplacementSku(id)||youthCompetitorSku(id)||budgetGarmentSku(id))return none;
+ try{getKeepsakeProduct("merch-"+id);return none;}catch{/* not fixed */}
+ if(await resolveBabyKidsVariant(id))return none;
+ const sku=await resolveExpansionSku(id).catch(()=>null);
+ if(!sku?.spotChoices||sku.spotChoices.length<2)return none;
+ return {defaultSpot:sku.printPosition,spots:sku.spotChoices};
 }

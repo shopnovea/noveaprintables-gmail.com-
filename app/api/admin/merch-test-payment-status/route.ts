@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { parseMerchType } from "../../../../lib/merch-product-type";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 
@@ -28,7 +29,7 @@ export async function GET(request:Request){
     const stripe=new Stripe(key);
     const session=await stripe.checkout.sessions.retrieve(id,{expand:["payment_intent"]});
     if(session.livemode!==false||session.client_reference_id!==user.id||
-       !/^merch-[1-9][0-9]{1,8}$/.test(session.metadata?.product??"")||
+       !parseMerchType(session.metadata?.product??"")||
        session.metadata?.test_order!=="true"||session.metadata?.order_mode!=="test")
       return reply({error:"Stripe test session does not match this owner."},409);
     const payment=typeof session.payment_intent==="object"?session.payment_intent:null;

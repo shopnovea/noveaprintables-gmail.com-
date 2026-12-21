@@ -1,4 +1,5 @@
 import {resolveKeepsakeProduct} from "./baby-kids-product";
+import { parseMerchType } from "./merch-product-type";
 import "server-only";
 
 import {
@@ -139,7 +140,7 @@ export async function createPrintifyOrder(
 
   const productId = order.printify_product_id!;
 
-  const isMerch = /^merch-[1-9][0-9]{1,8}$/.test(order.product_type);
+  const isMerch = !!parseMerchType(order.product_type);
   const paidMethod=isMerch&&[1,2,3,4].includes(order.printify_shipping_method??0)
     ?order.printify_shipping_method as 1|2|3|4:undefined;
   const quote = await getCheapestShipping({
@@ -234,7 +235,7 @@ export async function verifyPrintifyOrderCost(
     !order.printify_order_id ||
     !order.printify_product_id ||
     order.printify_external_id !== order.id ||
-    !/^(mouse-pad|merch-[1-9][0-9]{1,8})$/.test(order.product_type)
+    (order.product_type !== "mouse-pad" && !parseMerchType(order.product_type))
   ) {
     throw new Error(
       "Order requires manual review."

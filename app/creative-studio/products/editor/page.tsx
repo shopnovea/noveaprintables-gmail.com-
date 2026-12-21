@@ -653,8 +653,21 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   ownerVariantIds:readonly string[];onSelectProduct:(id:string)=>void;
   expansionBlueprintId?:number|null
 }) {
-  const PRINT_WIDTH=product.width, PRINT_HEIGHT=product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
-  const printSpot=typeof (product as {position?:unknown}).position==="string"?(product as {position:string}).position:"";
+  // Customer-chosen print spot (owner, 12/21): front or back on tees,
+  // sweatshirts and hoodies; front or left chest on sweaters. The server
+  // decides which spots this exact option allows and re-checks at checkout.
+  const [spotInfo,setSpotInfo]=useState<{defaultSpot:string;spots:Array<{position:string;width:number;height:number;label:string}>}>({defaultSpot:"",spots:[]});
+  const [chosenSpot,setChosenSpot]=useState<string|null>(null);
+  useEffect(()=>{
+    let alive=true;setSpotInfo({defaultSpot:"",spots:[]});setChosenSpot(null);
+    if(!/^[1-9][0-9]{1,8}$/.test(String(product.id)))return;
+    fetch("/api/merch-print-spots?variantId="+product.id).then(r=>r.ok?r.json():null)
+      .then(j=>{if(alive&&j&&Array.isArray(j.spots)&&j.spots.length>1)setSpotInfo(j);}).catch(()=>{});
+    return()=>{alive=false;};
+  },[product.id]);
+  const pickedSpot=chosenSpot&&chosenSpot!==spotInfo.defaultSpot?spotInfo.spots.find(s=>s.position===chosenSpot):undefined;
+  const PRINT_WIDTH=pickedSpot?.width??product.width, PRINT_HEIGHT=pickedSpot?.height??product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
+  const printSpot=pickedSpot?.position??(typeof (product as {position?:unknown}).position==="string"?(product as {position:string}).position:"");
   // The supplier's 1.5 x 72-inch ribbon area is exceptionally narrow.
   // Magnify only the editing view horizontally; the downloaded and
   // confirmed artwork retains its exact 1136 x 21600 print dimensions.
@@ -886,7 +899,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   const proofCurrent = layoutRef.current.id === product.id &&
     proof !== null && proof.objects === objects && proof.background === background && proof.owner === accountEmail;
   const approved = approval !== null && approval.objects === objects && approval.background === background && approval.owner === accountEmail && proofCurrent && approval.blob === proof?.blob;
-  useEffect(() => { setApproval(null); }, [objects, background, accountEmail]);
+  useEffect(() => { setApproval(null); }, [objects, background, accountEmail, chosenSpot]);
   useEffect(() => {
     const previous = layoutRef.current;
     if (previous.id === product.id) return;
@@ -1850,7 +1863,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       }
       const authorization = `Bearer ${session.access_token}`;
       const blob = approval.blob;
-      const checkoutType = mousePadCheckout ? "mouse-pad" : "merch-" + product.id;
+      const checkoutType = mousePadCheckout ? "mouse-pad" : "merch-" + product.id + (pickedSpot ? "-" + pickedSpot.position : "");
       const saved = await uploadApprovedPrintArtwork(
         blob,checkoutType,product.id,session.access_token,testCheckout
       );
@@ -1955,6 +1968,11 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           <h2>Your design</h2>
           {printSpot&&<p style={{margin:"-8px 0 12px",textAlign:"center",fontSize:14,color:"#493B43"}}>
             <b>Prints on: {spotLabel(printSpot)}</b>{" · "}{printInches(PRINT_WIDTH,PRINT_HEIGHT)}</p>}
+          {spotInfo.spots.length>1&&<div role="group" aria-label="Where should it print?" className="novea-spot-choice">
+            <span>Where should it print?</span>
+            {spotInfo.spots.map(s=>{const on=(chosenSpot??spotInfo.defaultSpot)===s.position;
+              return <button key={s.position} type="button" aria-pressed={on} onClick={()=>setChosenSpot(s.position)}>{s.label}</button>;})}
+          </div>}
           {ribbonMagnified&&<p className="note" role="note"
             style={{textAlign:"center",fontWeight:600}}>
             Ribbon design workspace is magnified 8× horizontally for editing.
@@ -2255,11 +2273,11 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         <section className="controls">
           <div className="novea-shirt-art-preview novea-preview-sticky">
             <h3 style={{textAlign:"center",margin:"0 0 10px",color:"#652c46"}}>
-              {!!shirtPhoto||isVerifiedBabyFabric
+              {(!!shirtPhoto||isVerifiedBabyFabric)&&!pickedSpot
                 ? "Your Design on the Shirt"
                 : "Your Design & Product Preview"}
             </h3>
-            {!!shirtPhoto||isVerifiedBabyFabric
+            {(!!shirtPhoto||isVerifiedBabyFabric)&&!pickedSpot
               ?<>
                 <div style={{position:"relative",height:320,
                   background:"#f7f5f1",borderRadius:10,overflow:"hidden"}}>
@@ -2792,6 +2810,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           text-align: center;
         }
 
+        .novea-spot-choice { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 0 0 12px; font-weight: 700; color: #652c46; }
+        .novea-spot-choice button { border: 2px solid #E3D6DC; background: #fff; color: #652c46; border-radius: 20px; padding: 8px 18px; font-weight: 700; font-size: 15px; cursor: pointer; min-height: 40px; }
+        .novea-spot-choice button[aria-pressed="true"] { border-color: #652c46; background: #652c46; color: #fff; }
         .novea-color-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; margin: 0 0 12px; }
         .novea-keep-coloring { background: #477D6A; color: #fff; border: none; border-radius: 22px; padding: 10px 18px; font-weight: 700; font-size: 15px; cursor: pointer; min-height: 42px; }
         .novea-blank-toggle button { border: 1px solid #c9bfc4; background: #fff; color: #652c46; border-radius: 18px; padding: 6px 12px; font-weight: 700; cursor: pointer; min-height: 36px; }

@@ -1,5 +1,6 @@
 import {resolveKeepsakeProduct} from "../../../lib/baby-kids-product";
 
+import { parseMerchType } from "../../../lib/merch-product-type";
 import { NextResponse } from "next/server";
 import { randomUUID, createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
@@ -124,7 +125,7 @@ export async function POST(request: Request) {
     const requestedProduct =
       formData.get("productType") ?? "mouse-pad";
 
-    if (typeof requestedProduct !== "string" || !/^merch-[1-9][0-9]{1,8}$/.test(requestedProduct)) {
+    if (typeof requestedProduct !== "string" || !parseMerchType(requestedProduct)) {
       return NextResponse.json({ error: "This merchandise option is unavailable." }, {status:409});
     }
     // Use the same production release gate as merchandise checkout and

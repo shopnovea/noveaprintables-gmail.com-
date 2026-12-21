@@ -1,4 +1,5 @@
 import {resolveKeepsakeProduct} from "../../../../lib/baby-kids-product";
+import { parseMerchType } from "../../../../lib/merch-product-type";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -213,7 +214,7 @@ export async function GET(request: Request) {
           order.product_type
         );
 
-        const merch = /^merch-[1-9][0-9]{1,8}$/.test(order.product_type);
+        const merch = !!parseMerchType(order.product_type);
         const paidTotal = Number(order.amount_paid_cents);
         const chargedShipping = Math.round(Number(order.shipping_amount) * 100);
         maxFulfillmentCostCents = merch && Number.isSafeInteger(paidTotal)
@@ -284,7 +285,7 @@ export async function GET(request: Request) {
         costsVerified = true;
 
         try {
-          const isMerch = /^merch-[1-9][0-9]{1,8}$/.test(order.product_type);
+          const isMerch = !!parseMerchType(order.product_type);
           if (isMerch) {
             // Customer-paid shipping must be counted in the actual paid
             // budget, not the merchandise price-only configuration.

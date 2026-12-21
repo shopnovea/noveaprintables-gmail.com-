@@ -1,4 +1,5 @@
 import {resolveKeepsakeProduct} from "../../../lib/baby-kids-product";
+import { parseMerchType } from "../../../lib/merch-product-type";
 import { NextResponse } from "next/server";
 import { createHash, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
@@ -45,7 +46,7 @@ export async function POST(request:Request) {
     const stage=body.stage;
     const productType=body.productType;
     if(!["init","finalize"].includes(stage)||typeof productType!=="string"||
-      !/^(mouse-pad|merch-[1-9][0-9]{1,8})$/.test(productType))
+      (productType !== "mouse-pad" && !parseMerchType(productType)))
       return json({error:"Invalid artwork request."},400);
     if(requestedTest&&!productType.startsWith("merch-"))return json({error:"Merchandise test only."},400);
     if(!testMode&&productType.startsWith("merch-")&&

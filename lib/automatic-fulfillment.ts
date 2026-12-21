@@ -1,4 +1,5 @@
 import { checkoutTaxCents, stripeFeesCents } from "./stripe-tax";
+import { parseMerchType } from "./merch-product-type";
 import {resolveKeepsakeProduct} from "./baby-kids-product";
 import "server-only";
 
@@ -43,7 +44,7 @@ async function validatePaidOrder(order: Order, shipping: Shipping) {
       !["not_submitted", "created"].includes(order.fulfillment_status)) {
     throw new Error("Paid order requires review.");
   }
-  if (!/^(mouse-pad|merch-[1-9][0-9]{1,8})$/.test(order.product_type)) {
+  if ((order.product_type !== "mouse-pad" && !parseMerchType(order.product_type))) {
     throw new Error("Unsupported product for automatic fulfillment.");
   }
   const product = await resolveKeepsakeProduct(order.product_type);

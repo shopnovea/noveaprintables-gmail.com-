@@ -1,5 +1,6 @@
 import {resolveKeepsakeProduct} from "../../../lib/baby-kids-product";
 
+import { parseMerchType } from "../../../lib/merch-product-type";
 import { NextResponse } from "next/server";
 import { randomUUID, createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
@@ -127,7 +128,7 @@ export async function POST(request: Request) {
       formData.get("productType") ?? "mouse-pad";
 
     if (typeof requestedProduct !== "string" ||
-        !/^(mouse-pad|merch-[1-9][0-9]{1,8})$/.test(requestedProduct)) {
+        (requestedProduct !== "mouse-pad" && !parseMerchType(requestedProduct))) {
       return NextResponse.json({ error: "Invalid keepsake product." }, { status: 400 });
     }
 

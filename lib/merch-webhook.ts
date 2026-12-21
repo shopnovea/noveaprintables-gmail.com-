@@ -1,4 +1,5 @@
 import {checkoutTaxCents} from "./stripe-tax";
+import {parseMerchType} from "./merch-product-type";
 import { LARGE_ARTWORK_LIMIT } from "./artwork-limits";
 import {NOV_LEGACY_STYLES} from "./nov-legacy-styles";
 import "server-only";
@@ -36,15 +37,18 @@ export async function recordPaidMerchandise(
 ){
  const raw=event.data.object as Stripe.Checkout.Session;
  const productType=raw.metadata?.product??"";
- const m=/^merch-([1-9][0-9]{1,8})$/.exec(productType);
- if(!m)return reply({received:true,ignored:true});
- const variantId=Number(m[1]);
+ const parsedType=parseMerchType(productType);
+ if(!parsedType)return reply({received:true,ignored:true});
+ const variantId=parsedType.variantId;
+ // Customer-chosen print spot: the SAME spot checkout verified (expansion only).
+ const chosenSpot=parsedType.spot;
  const session=await stripe.checkout.sessions.retrieve(raw.id,{expand:["payment_intent.latest_charge"]});
  const meta=session.metadata??{};
  const matches=[...getApprovedMerchCatalog(),...specialtySaleSkus(),...expansionSaleSkus(),...nextScreen11Skus(),...finalSixSkus(),...phoneCaseSkus(),...paperGoodsSaleSkus(),...candleSaleSkus(),...longSleeveReplacementSkus(),...youthCompetitorSkus(),...budgetGarmentSkus()].filter(v=>v.variantId===variantId);
  const baby=await resolveBabyKidsVariant(variantId);
  const releasedExpansion=matches.length===0&&!baby&&!additionalApprovedVariant(variantId)
-   ?await resolveExpansionSku(variantId).catch(()=>null):null;
+   ?await resolveExpansionSku(variantId,chosenSpot).catch(()=>null):null;
+ if(chosenSpot&&!releasedExpansion)return reply({error:"Chosen print spot could not be verified for this payment."},409);
  const sku=baby?await verifyBabyKidsSupplierSku(variantId).catch(()=>null):
    matches.length===1?(longSleeveReplacementSku(variantId)??youthCompetitorSku(variantId)??budgetGarmentSku(variantId)??phoneCaseSku(variantId)??finalSixSku(variantId)??nextScreen11Sku(variantId)??expansionSaleSku(variantId)??paperGoodsSaleSku(variantId)??candleSaleSku(variantId)??specialtySaleSku(variantId)??getApprovedMerchSku(matches[0].title,variantId)):
    releasedExpansion??paidAdditionalSku(variantId,meta);

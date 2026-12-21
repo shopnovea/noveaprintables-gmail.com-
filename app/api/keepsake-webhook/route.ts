@@ -1,4 +1,5 @@
 import { LARGE_ARTWORK_LIMIT } from "../../../lib/artwork-limits";
+import { parseMerchType } from "../../../lib/merch-product-type";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { createHash } from "node:crypto";
@@ -88,7 +89,7 @@ export async function POST(request: Request) {
     const eventSession =
       event.data.object as Stripe.Checkout.Session;
 
-    if (/^merch-[1-9][0-9]{1,8}$/.test(eventSession.metadata?.product ?? "")) {
+    if (!!parseMerchType(eventSession.metadata?.product ?? "")) {
       return await recordPaidMerchandise(event,stripe,testMode);
     }
 
