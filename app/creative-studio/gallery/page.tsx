@@ -3,7 +3,7 @@ import GalleryThumbnail from "./gallery-thumbnail";
 
 export const metadata = {
   title: "Free Online Coloring Pages | NOVÉA Creative Studio",
-  description: "Color online for free with 20 selected NOVÉA coloring designs, including Christmas scenes, cozy winter moments, and woodland animals. Save your artwork or explore personalized gifts.",
+  description: "Color online for free with 18 selected NOVÉA coloring designs, including Christmas scenes, cozy winter moments, and woodland animals. Save your artwork or explore personalized gifts.",
   alternates: { canonical: "/creative-studio/gallery" },
   openGraph: {
     title: "Free Online Coloring Pages | NOVÉA ODELIS",
@@ -18,121 +18,109 @@ const designs = [
     "name": "Butterfly Garden",
     "id": "butterfly-garden",
     "category": "Everyday",
-    "image": "/freebies/downloads/butterfly-garden.png"
+    "image": "/creative-studio/designs/v2/butterfly-garden.png"
   },
   {
     "name": "Christmas Bells and Blooms",
     "id": "christmas-bells-and-blooms",
     "category": "Christmas",
-    "image": "/api/coloring-gallery/christmas-bells-and-blooms?v=20261207-art-refresh"
+    "image": "/creative-studio/designs/v2/christmas-bells-and-blooms.png"
   },
   {
     "name": "Christmas Cottage",
     "id": "christmas-cottage-2026",
     "category": "Christmas",
-    "image": "/creative-studio/designs/christmas-cottage-2026.webp"
+    "image": "/creative-studio/designs/v2/christmas-cottage-2026.png"
   },
   {
     "name": "Christmas Magic",
     "id": "christmas-magic",
     "category": "Christmas",
-    "image": "/freebies/downloads/christmas-magic.png"
+    "image": "/creative-studio/designs/v2/christmas-magic.png"
   },
   {
     "name": "Christmas Tree Companions",
     "id": "christmas-tree-companions",
     "category": "Christmas",
-    "image": "/api/coloring-gallery/christmas-tree-companions?v=20261207-art-refresh"
+    "image": "/creative-studio/designs/v2/christmas-tree-companions.png"
   },
   {
     "name": "Christmas Woodland Friends",
     "id": "christmas-woodland-friends-2026",
     "category": "Christmas",
-    "image": "/creative-studio/designs/christmas-woodland-friends-2026.webp"
+    "image": "/creative-studio/designs/v2/christmas-woodland-friends-2026.png"
   },
   {
     "name": "Cozy Cat Reading Nook",
     "id": "cozy-cat-reading-nook",
     "category": "Cozy Moments",
-    "image": "/creative-studio/designs/cozy-cat-reading-nook-novea.png"
+    "image": "/creative-studio/designs/v2/cozy-cat-reading-nook.png"
   },
   {
     "name": "Cozy Winter Cottage",
     "id": "cozy-winter-cottage",
     "category": "Winter",
-    "image": "/creative-studio/designs/cozy-winter-cottage-dec2026.png"
+    "image": "/creative-studio/designs/v2/cozy-winter-cottage.png"
   },
   {
     "name": "Midnight Village Fireworks",
     "id": "midnight-village-fireworks",
     "category": "New Year's",
-    "image": "/creative-studio/designs/midnight-village-fireworks-novea.png"
+    "image": "/creative-studio/designs/v2/midnight-village-fireworks.png"
   },
   {
     "name": "New Year's Celebration",
     "id": "new-years-celebration-2026",
     "category": "New Year's",
-    "image": "/creative-studio/designs/new-years-celebration-2026-dec2026.png"
+    "image": "/creative-studio/designs/v2/new-years-celebration-2026.png"
   },
   {
     "name": "New Year's Eve Fireworks",
     "id": "new-years-eve-fireworks-2026",
     "category": "New Year's",
-    "image": "/creative-studio/designs/new-years-eve-fireworks-2026-dec2026.png"
+    "image": "/creative-studio/designs/v2/new-years-eve-fireworks-2026.png"
   },
   {
     "name": "Snowy Holiday Bakery",
     "id": "snowy-holiday-bakery",
     "category": "Winter",
-    "image": "/creative-studio/designs/snowy-holiday-bakery-novea.png"
+    "image": "/creative-studio/designs/v2/snowy-holiday-bakery.png"
   },
   {
     "name": "Winter Woodland Fox",
     "id": "winter-woodland-fox",
     "category": "Woodland",
-    "image": "/creative-studio/designs/winter-woodland-fox-dec2026.png"
+    "image": "/creative-studio/designs/v2/winter-woodland-fox.png"
   },
   {
     "name": "Woodland Fox",
     "id": "woodland-fox",
     "category": "Animals",
-    "image": "/creative-studio/designs/woodland-fox-dec2026.png"
-  },
-  {
-    "name": "Winter Robin in a Snowy Garden",
-    "id": "winter-robin-snowy-garden",
-    "category": "Winter",
-    "image": "/creative-studio/designs/winter-robin-snowy-garden.png"
+    "image": "/creative-studio/designs/v2/woodland-fox.png"
   },
   {
     "name": "Snowy Log Cabin",
     "id": "snowy-log-cabin",
     "category": "Winter",
-    "image": "/creative-studio/designs/snowy-log-cabin.png"
+    "image": "/creative-studio/designs/v2/snowy-log-cabin.png"
   },
   {
     "name": "Cozy Fireplace & Sleeping Cat",
     "id": "cozy-fireplace-sleeping-cat",
     "category": "Cozy Moments",
-    "image": "/creative-studio/designs/cozy-fireplace-sleeping-cat.png"
-  },
-  {
-    "name": "New Year Village Fireworks",
-    "id": "new-year-village-fireworks",
-    "category": "New Year's",
-    "image": "/creative-studio/designs/new-year-village-fireworks.png"
+    "image": "/creative-studio/designs/v2/cozy-fireplace-sleeping-cat.png"
   },
   {
     "name": "Cozy Deer Family",
     "id": "cozy-deer-family",
     "category": "Woodland",
-    "image": "/creative-studio/designs/cozy-deer-family-dec2026.png"
+    "image": "/creative-studio/designs/v2/cozy-deer-family.png"
   },
   {
     "name": "Cozy Winter Bunny",
     "id": "cozy-winter-bunny",
     "category": "Winter",
-    "image": "/creative-studio/designs/cozy-winter-bunny-dec2026.png"
+    "image": "/creative-studio/designs/v2/cozy-winter-bunny.png"
   }
 ];
 
@@ -149,8 +137,8 @@ export default function GalleryPage() {
       </nav>
 
       <header className="gallery-heading">
-        <h1>Color a Design</h1><p><strong>20 pictures to choose from · A–Z</strong></p>
-        <p>Explore 20 coloring pages, alphabetically arranged: Christmas and New Year celebrations, cozy winter moments, animals and nature. Pick a picture to color online.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
+        <h1>Color a Design</h1><p><strong>18 pictures to choose from · A–Z</strong></p>
+        <p>Explore 18 coloring pages, alphabetically arranged: Christmas and New Year celebrations, cozy winter moments, animals and nature. Pick a picture to color online.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
         <p>No printing or payment needed to color. Merchandise is optional and priced separately; purchase availability depends on the product.</p>
       </header>
 
