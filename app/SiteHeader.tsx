@@ -63,9 +63,13 @@ export default function SiteHeader(){
       <nav aria-label="Account" style={{display:"flex",gap:14,alignItems:"center",
         fontSize:14,fontWeight:700}}>
         <a href="/creative-studio" style={{color:"#652C46",textDecoration:"none"}}>Creative Studio</a>
-        <a href="/my-designs" style={{color:"#652C46",textDecoration:"none"}}>
-          {signedIn?"My Designs":"Sign In"}</a>
-        <a href="/my-orders" style={{color:"#652C46",textDecoration:"none"}}>My Orders</a>
+        {/* Owner 12/21: a clear Log in button; once signed in, My account
+            (designs and orders live there) and Log out. */}
+        {signedIn?<>
+          <a href="/my-designs" style={{color:"#652C46",textDecoration:"none"}}>My account</a>
+          <button type="button" onClick={()=>{void supabase.auth.signOut().then(()=>{window.location.href="/";});}}
+            style={{background:"#fff",color:"#652C46",border:"2px solid #652C46",borderRadius:20,padding:"6px 14px",fontWeight:700,fontSize:14,cursor:"pointer"}}>Log out</button>
+        </>:<a href="/my-designs" className="novea-login" style={{textDecoration:"none",borderRadius:20,padding:"8px 18px"}}>Log in</a>}
       </nav>
     </div>
     <nav aria-label="Shop categories" style={{maxWidth:1240,margin:"0 auto",
@@ -79,6 +83,7 @@ export default function SiteHeader(){
       .novea-site-header nav[aria-label="Shop categories"] a:hover{color:#652C46!important}
       .novea-cat-nav{scrollbar-width:none}.novea-cat-nav::-webkit-scrollbar{display:none}
       @media (min-width:900px){.novea-cat-nav{flex-wrap:wrap;overflow:visible}}
-      .novea-site-header nav[aria-label="Account"] a:hover{text-decoration:underline!important}`}</style>
+      .novea-site-header nav[aria-label="Account"] a:hover{text-decoration:underline!important}
+      .novea-site-header nav[aria-label="Account"] a.novea-login{background:#652C46!important;color:#fff!important;display:inline-block}`}</style>
   </header>;
 }
