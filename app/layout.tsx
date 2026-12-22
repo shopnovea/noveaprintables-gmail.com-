@@ -136,6 +136,9 @@ export default function RootLayout({
           >
             TikTok
           </a>
+          <a href="/artists" style={{ color: "#652C46", textDecoration: "underline", fontWeight: 700 }}>
+            Artists: submit your art
+          </a>
           <OwnerManagementLink />
         </div>
         <OwnerPricingSync />

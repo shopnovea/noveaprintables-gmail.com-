@@ -6,7 +6,9 @@ import {useEffect,useMemo,useState} from "react";
  * then products. Products, photos and prices come from the live catalog. */
 import FreePagesForm from "./free-coloring-pages/FreePagesForm";
 const COLOR_TODAY:Array<[string,string]>=[["christmas-magic","Christmas Magic"],["woodland-fox","Woodland Fox"],
-  ["cozy-winter-bunny","Cozy Winter Bunny"],["cozy-deer-family","Cozy Deer Family"],["butterfly-garden","Butterfly Garden"],["cozy-winter-cottage","Cozy Winter Cottage"]];
+  ["cozy-winter-bunny","Cozy Winter Bunny"],["cozy-deer-family","Cozy Deer Family"],["butterfly-garden","Butterfly Garden"]];
+// The last tile shows there are more pages (owner, 12/21: a row of 6 looked like the only ones).
+const MORE_PAGES=["cozy-cat-reading-nook","snowy-holiday-bakery","midnight-village-fireworks","christmas-bells-and-blooms"];
 const MOMENTS:Array<[string,string]>=[["Holidays","/creative-studio/products?q=ornament"],["Pet lovers","/creative-studio/products?category=Pets"],
   ["Trips & vacations","/creative-studio/products?category=Bags"],["New baby","/creative-studio/products?category=Kids"],
   ["Home & cozy","/creative-studio/products?category=Home"],["Gifts under $20","/creative-studio/products?price=under-20"]];
@@ -143,13 +145,19 @@ export default function HomeV2(){
     </section>
 
     <section className="nh-wrap nh-section" aria-labelledby="nh-color">
-      <div className="nh-row-head"><h2 id="nh-color">Color one today</h2><a href="/creative-studio/gallery">See all 16</a></div>
+      <div className="nh-row-head"><h2 id="nh-color">Color one today <span className="nh-count">· 16 free pages to pick from</span></h2><a href="/creative-studio/gallery">See all 16</a></div>
       <div className="nh-row">
         {COLOR_TODAY.map(([id,name])=><a key={id} href={"/creative-studio/color?design="+id} className="nh-card">
           <span className="nh-card-img nh-color-img"><img src={"/creative-studio/designs/v2/"+id+".png"} alt={name+" coloring page"} loading="lazy"/></span>
           <span className="nh-card-title">{name}</span>
           <span className="nh-card-ship">Color online free</span>
         </a>)}
+        <a href="/creative-studio/gallery" className="nh-card nh-more-card">
+          <span className="nh-card-img nh-more-grid">{MORE_PAGES.map(id=><img key={id} src={"/creative-studio/designs/v2/"+id+".png"} alt="" loading="lazy"/>)}
+            <span className="nh-more-badge">+11 more</span></span>
+          <span className="nh-card-title">See all 16 pages →</span>
+          <span className="nh-card-ship">Cottages, cats, foxes, fireworks…</span>
+        </a>
       </div>
     </section>
 
@@ -276,6 +284,11 @@ export default function HomeV2(){
       .nh-row-head a{color:#652C46!important;font-weight:700;text-decoration:underline!important}
       .nh-row{scrollbar-width:thin;scrollbar-color:#CDBFC5 transparent;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(170px,210px);gap:16px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x mandatory}
       .nh-card{display:flex;flex-direction:column;gap:6px;scroll-snap-align:start}
+      .nh-count{font-size:.7em;font-weight:600;color:#6b5a62}
+      .nh-more-grid{position:relative;display:grid!important;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:4px;padding:6px;background:#f6eef1}
+      .nh-more-grid img{width:100%;height:100%;object-fit:contain;background:#fff;border-radius:4px;opacity:.75;padding:3px!important}
+      .nh-more-badge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#652C46;color:#fff;font-weight:800;font-size:15px;padding:8px 14px;border-radius:20px;box-shadow:0 2px 8px #0003;white-space:nowrap}
+      .nh-more-card .nh-card-title{color:#652C46;text-decoration:underline}
       .nh-card-img{aspect-ratio:1/1;background:#F4F2F0;border-radius:14px;overflow:hidden;display:block}
       .nh-card-img img{width:100%;height:100%;object-fit:contain;display:block;padding:8px;box-sizing:border-box}
       .nh-card-title{font-weight:700;font-size:14px;line-height:1.3}

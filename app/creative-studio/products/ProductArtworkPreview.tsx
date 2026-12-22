@@ -87,6 +87,11 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
  {artwork&&canRender&&(making||stale||!realUrl)&&failedFor!==key&&<span role="status" style={{position:"absolute",left:"50%",top:"50%",transform:"translate(-50%,-50%)",background:"#652c46",color:"#fff",padding:"8px 14px",borderRadius:20,fontSize:13,fontWeight:700,lineHeight:1.3,whiteSpace:"nowrap",boxShadow:"0 2px 8px #0003"}}>{making?"Updating preview…":"Preview updates in a moment…"}</span>}
  {!realUrl&&p&&artwork&&<div style={{position:"absolute",left:p.x+"%",top:p.y+"%",width:p.w+"%",height:p.h+"%",transform:"translate(-50%,-50%) rotate("+(p.angle??0)+"deg)",clipPath:p.clip,overflow:"hidden",mixBlendMode:"multiply",pointerEvents:"none"}}><img src={artwork} alt="Approximate design placement" style={{width:"100%",height:"100%",objectFit:"contain"}}/></div>}
  </div></div>:<p>Product photo unavailable.</p>}
+ {/* Owner 12/21: taps on Front/Back or See-through/White must show a change
+     right away, while the print-partner picture is still being made. */}
+ {realUrl&&(stale||making)&&artwork&&<div style={{textAlign:"center",marginTop:8}}>
+   <p style={{fontSize:12,fontWeight:700,color:"#652c46",margin:"0 0 4px"}}>Your latest design (the picture above updates in about 20 seconds)</p>
+   <img src={artwork} alt="Your latest design" style={{maxWidth:"100%",maxHeight:140,aspectRatio:width/height,objectFit:"contain",background:"repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/16px 16px",borderRadius:6}}/></div>}
  {!realUrl&&!p&&artwork&&<div style={{textAlign:"center",marginTop:8}}><img src={artwork} alt="Your print-ready artwork" style={{maxWidth:"100%",maxHeight:140,aspectRatio:width/height,objectFit:"contain"}}/></div>}
  {canRender&&artwork&&!realUrl&&<div style={{textAlign:"center",marginTop:10}}>
    <button type="button" onClick={()=>void render()} disabled={making}

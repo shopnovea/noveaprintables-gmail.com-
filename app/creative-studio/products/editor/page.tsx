@@ -2107,6 +2107,11 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 Your creation goes here
               </span>
             )}
+            {/* Which side is being designed (owner, 12/21): Front and Back boxes can be
+                the same shape, so say it plainly on the box itself. */}
+            {spotInfo.spots.length>1&&printSpot&&<span aria-hidden="true" style={{position:"absolute",top:6,left:"50%",transform:"translateX(-50%)",
+              zIndex:502,pointerEvents:"none",background:"rgba(101,44,70,.9)",color:"#fff",fontSize:12,fontWeight:800,letterSpacing:".06em",
+              padding:"3px 10px",borderRadius:12,whiteSpace:"nowrap"}}>{spotLabel(printSpot).toUpperCase()}{/chest/i.test(printSpot)?"":" OF "+(/sweater|cardigan|knit/i.test(product.name)?"SWEATER":"SHIRT")}</span>}
             {/* Safe line (owner, 12/21): 1/4 inch in from the edge of THIS
                 product's print area (300 dpi), so it fits each product. */}
             {PRINT_WIDTH>0&&PRINT_HEIGHT>0&&<div aria-hidden="true" style={{position:"absolute",pointerEvents:"none",zIndex:500,
