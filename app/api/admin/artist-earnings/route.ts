@@ -2,6 +2,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { COLORING_DESIGNS } from "../../../../lib/coloring-designs";
+import { READY_DESIGNS } from "../../../../lib/ready-designs";
 
 /** Owner only, READ ONLY: what each artist earned in a quarter
  * (5% of the item price, at least $1.00 per item; agreement v2026-12-21.2).
@@ -35,7 +36,9 @@ export async function POST(request: Request) {
     .select("id,product_name,product_type,amount_paid_cents,status,is_test,created_at,artwork_path,fulfillment_status")
     .eq("is_test", false).gte("created_at", start).lt("created_at", end).limit(5000);
   if (error) return out({ error: "Could not read orders." }, 503);
-  const artistOf = new Map(COLORING_DESIGNS.filter(d => d.artist).map(d => [d.id, { artist: d.artist!, name: d.name }]));
+  const artistOf = new Map([
+    ...COLORING_DESIGNS.filter(d => d.artist).map(d => [d.id, { artist: d.artist!, name: d.name }] as const),
+    ...READY_DESIGNS.filter(d => d.artist).map(d => ["ready:" + d.id, { artist: d.artist!, name: d.name + " (ready-made)" }] as const)]);
   const bucket = admin.storage.from("artwork-designs");
   type Line = { orderId: string; date: string; product: string; page: string; priceCents: number; shareCents: number };
   const byArtist = new Map<string, Line[]>();

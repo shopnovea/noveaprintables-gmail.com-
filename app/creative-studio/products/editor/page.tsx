@@ -88,6 +88,8 @@ type DesignObject = {
   /** Same picture with see-through blank spots, and whether white is showing (session only). */
   clearSrc?: string;
   blankWhite?: boolean;
+  /** Ready-made artist design this picture came from (artist sales tracking). */
+  readyId?: string;
 };
 
 type DragState = {
@@ -1010,6 +1012,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             photo.clearSrc = typeof c.clearSrc === "string" && c.clearSrc.startsWith("data:image/png;base64,") ? c.clearSrc : (c.blankWhite ? undefined : transfer.src);
           } } catch {}
         sessionStorage.removeItem("novea-studio-coloring-handoff-v1");
+        try { const rd = JSON.parse(sessionStorage.getItem("novea-studio-ready-handoff-v1") || "null") as {readyId?:string}|null;
+          if (rd && typeof rd.readyId === "string" && /^[a-z0-9-]{2,60}$/.test(rd.readyId)) photo.readyId = rd.readyId; } catch {}
+        sessionStorage.removeItem("novea-studio-ready-handoff-v1");
         setObjects([photo]);
         nextId.current = 2;
         setBackground("transparent");
@@ -1873,7 +1878,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       // Artist sales tracking (owner 12/21): note which coloring pages are in
       // this design. Best effort only: it can never block or change checkout.
       try {
-        const designs=[...new Set(objects.flatMap(o=>{const m=o.lineArt?.match(/\/designs\/v2\/([a-z0-9-]+)\.png$/);return m?[m[1]]:[];}))];
+        const designs=[...new Set(objects.flatMap(o=>{const m=o.lineArt?.match(/\/designs\/v2\/([a-z0-9-]+)\.png$/);return [...(m?[m[1]]:[]),...(o.readyId?["ready:"+o.readyId]:[])];}))];
         if(designs.length)await fetch("/api/artwork-designs",{method:"POST",headers:{"Content-Type":"application/json",Authorization:authorization},
           body:JSON.stringify({artworkId:saved.artworkId,productType:checkoutType,designs,priceCents:displayPrice,testMode:saved.testMode}),
           signal:AbortSignal.timeout(6000)}).catch(()=>null);

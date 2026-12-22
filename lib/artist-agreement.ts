@@ -2,13 +2,13 @@
  * pictures may also be free coloring pages). Changing any wording means a
  * new AGREEMENT_VERSION so every signed submission keeps the exact text it
  * was signed under. */
-export const AGREEMENT_VERSION = "2026-12-21.2"; // .2: 5% of sale price, at least $1 (owner, 12/21)
+export const AGREEMENT_VERSION = "2026-12-21.3"; // .2: 5% of sale price, at least $1; .3: color designs too (owner, 12/21)
 export const ARTIST_SHARE = "5% of the sale price (at least $1.00)";
 export const PAYOUT_MINIMUM = "$10";
 
 export const AGREEMENT: Array<{ h: string; p: string[] }> = [
   { h: "1. Who this is between", p: [
-    "This agreement is between you (the \"Artist\") and NOVÉA ODELIS (\"NOVÉA\", \"we\"), the online shop at noveaodelis.com. It applies to each picture you send us through the Submit Your Art page.",
+    "This agreement is between you (the \"Artist\") and NOVÉA ODELIS (\"NOVÉA\", \"we\"), the online shop at noveaodelis.com. It applies to each picture you send us through the Submit Your Art page, whether it is black-and-white line art for coloring or a finished color design.",
     "You must be at least 18 years old and live in the United States to take part.",
   ] },
   { h: "2. Your picture must be yours", p: [
@@ -21,8 +21,8 @@ export const AGREEMENT: Array<{ h: string; p: string[] }> = [
   ] },
   { h: "4. What we may do with an accepted picture", p: [
     "You keep the copyright. You give NOVÉA a non-exclusive, worldwide right to use the picture for as long as this agreement lasts, to:",
-    "• offer it as a free coloring page that people can download, print and color for personal use;",
-    "• let customers color it online at noveaodelis.com and put it on products they buy (mugs, shirts, ornaments, totes and more);",
+    "• for line art: offer it as a free coloring page that people can download, print and color for personal use, and let customers color it online at noveaodelis.com and put it on products they buy (mugs, shirts, ornaments, totes and more);",
+    "• for color designs: offer it as a ready-made design that customers put on products they buy, with or without their own added text;",
     "• show it, and products made with it, on our website, in emails and on social media; and",
     "• make small changes so it works for coloring and printing, such as closing outlines, cleaning up lines, resizing or cropping.",
     "\"Non-exclusive\" means you are free to sell or share the same picture anywhere else.",

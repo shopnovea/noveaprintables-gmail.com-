@@ -32,9 +32,10 @@ function store() {
   return createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-type Fields = { name: string; email: string; credit: string; title: string; note: string; signature: string; type: string; size: number };
+type Fields = { kind: "lineart" | "color"; name: string; email: string; credit: string; title: string; note: string; signature: string; type: string; size: number };
 function readFields(b: Record<string, unknown>): Fields | string {
   const f: Fields = {
+    kind: b.kind === "color" ? "color" : "lineart",
     name: txt(b.name, 100), email: txt(b.email, 200).toLowerCase(), credit: txt(b.credit, 80),
     title: txt(b.title, 100), note: txt(b.note, 600), signature: txt(b.signature, 100),
     type: typeof b.type === "string" ? b.type : "", size: Number(b.size),
@@ -91,7 +92,7 @@ export async function POST(request: Request) {
   }
   const at = new Date().toISOString();
   const record = {
-    id, at, status: "new", name: f.name, email: f.email, credit: f.credit || f.name, title: f.title, note: f.note,
+    id, at, status: "new", kind: f.kind, name: f.name, email: f.email, credit: f.credit || f.name, title: f.title, note: f.note,
     file: path, type: f.type, size: f.size, agreementVersion: AGREEMENT_VERSION, share: ARTIST_SHARE,
     signedAs: f.signature, confirmed: { adult18UsResident: true, ownWork: true, agreed: true },
     ipHash: hash((request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() + "novea"),
@@ -101,7 +102,7 @@ export async function POST(request: Request) {
   if (saveError) return out({ error: "Could not save your submission. Please try again." }, 503);
 
   await sendOwnerAlert("New artist submission: " + f.title,
-    `${f.name} <${f.email}> sent "${f.title}" (${Math.round(f.size / 1024)} KB, ${f.type}).\nCredit as: ${record.credit}\nNote: ${f.note || "(none)"}\nSigned the Artist Agreement v${AGREEMENT_VERSION}.\n\nReview it at https://noveaodelis.com/admin/artists`, "artist-" + id);
+    `${f.name} <${f.email}> sent "${f.title}", ${f.kind === "color" ? "a finished color design" : "line art for coloring"} (${Math.round(f.size / 1024)} KB, ${f.type}).\nCredit as: ${record.credit}\nNote: ${f.note || "(none)"}\nSigned the Artist Agreement v${AGREEMENT_VERSION}.\n\nReview it at https://noveaodelis.com/admin/artists`, "artist-" + id);
 
   // The artist's copy of what they signed.
   const apiKey = process.env.RESEND_API_KEY?.trim();

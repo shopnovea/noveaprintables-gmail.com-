@@ -2,6 +2,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { COLORING_DESIGNS } from "../../../lib/coloring-designs";
+import { READY_DESIGNS } from "../../../lib/ready-designs";
 import { parseMerchType } from "../../../lib/merch-product-type";
 
 /** Which coloring pages went into a checkout design (owner 12/21: track
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
   if (!b || typeof b.artworkId !== "string" || !uuid.test(b.artworkId) || typeof b.productType !== "string" ||
       (b.productType !== "mouse-pad" && !parseMerchType(b.productType)) || !Array.isArray(b.designs))
     return out({ error: "invalid" }, 400);
-  const known = new Set(COLORING_DESIGNS.map(d => d.id));
+  const known = new Set([...COLORING_DESIGNS.map(d => d.id), ...READY_DESIGNS.map(d => "ready:" + d.id)]);
   const designs = [...new Set(b.designs.filter((d): d is string => typeof d === "string" && known.has(d)))].slice(0, 20);
   if (!designs.length) return out({ success: true, recorded: false });
   const price = Number(b.priceCents);

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { supabase } from "../../../lib/supabase";
 
 /** Owner only, look-only list of artist submissions (owner, 12/21). */
-type Sub = { id: string; at: string; name: string; email: string; credit: string; title: string; note: string; type: string; size: number; agreementVersion: string; signedAs: string; view: string | null };
+type Sub = { kind?: string; id: string; at: string; name: string; email: string; credit: string; title: string; note: string; type: string; size: number; agreementVersion: string; signedAs: string; view: string | null };
 
 export default function ArtistSubmissionsPage() {
   const [subs, setSubs] = useState<Sub[] | null>(null);
@@ -35,6 +35,7 @@ export default function ArtistSubmissionsPage() {
           ? <a href={s.view} target="_blank" rel="noopener"><img src={s.view} alt={s.title} style={{ width: "100%", height: 220, objectFit: "contain", background: "#f7f5f1", borderRadius: 8 }} /></a>
           : s.view ? <a href={s.view} target="_blank" rel="noopener" style={{ color: "#652C46", fontWeight: 700 }}>Open PDF</a> : <p>File missing</p>}
         <h2 style={{ fontSize: 18, margin: "10px 0 4px", fontFamily: "Georgia, serif", color: "#652C46" }}>{s.title}</h2>
+        <p style={{ margin: "0 0 4px", fontSize: 13, fontWeight: 700 }}>{s.kind === "color" ? "🎨 Finished color design" : "✏️ Line art for coloring"}</p>
         <p style={{ margin: "2px 0", fontSize: 14 }}>{s.name} · <a href={"mailto:" + s.email} style={{ color: "#652C46" }}>{s.email}</a></p>
         <p style={{ margin: "2px 0", fontSize: 13, color: "#604f55" }}>Credit as: {s.credit} · {new Date(s.at).toLocaleString()}</p>
         <p style={{ margin: "2px 0", fontSize: 13, color: "#604f55" }}>Signed “{s.signedAs}”, agreement v{s.agreementVersion} · {Math.round(s.size / 1024)} KB</p>
