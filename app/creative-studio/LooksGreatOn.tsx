@@ -9,7 +9,7 @@ type Pick = { key: string; label: string; search: string };
 export const LOOKS_GREAT_ON: Pick[] = [
   { key: "mug", label: "Mug", search: "mug" },
   { key: "tote", label: "Tote bag", search: "tote" },
-  { key: "tee", label: "T-shirt", search: "t-shirt" },
+  { key: "tee", label: "T-shirt", search: "t-shirt" }, // drawn navy so See-through vs White shows
   { key: "ornament", label: "Ornament", search: "ornament" },
 ];
 
@@ -27,7 +27,7 @@ function Mock({ kind, src }: { kind: string; src: string }) {
     <rect x="40" y="60" width="120" height="124" rx="4" fill="#efe6d3" stroke="#d8cbb0" strokeWidth="2" />
     {art(56, 76, 88, 92)}</svg>;
   if (kind === "tee") return <svg viewBox="0 0 200 200" aria-hidden="true">
-    <path d="M70 26l-44 22 14 32 18-8v104h84V72l18 8 14-32-44-22c-4 14-16 20-30 20s-26-6-30-20z" fill="#fff" stroke="#d9d2d5" strokeWidth="2" strokeLinejoin="round" />
+    <path d="M70 26l-44 22 14 32 18-8v104h84V72l18 8 14-32-44-22c-4 14-16 20-30 20s-26-6-30-20z" fill="#2E3A59" stroke="#232c45" strokeWidth="2" strokeLinejoin="round" />
     {art(72, 60, 56, 70)}</svg>;
   return <svg viewBox="0 0 200 200" aria-hidden="true">
     <defs><clipPath id="orn"><circle cx="100" cy="112" r="58" /></clipPath></defs>
