@@ -30,6 +30,7 @@ const TOUR: Array<[string, string, string]> = [
   ["Bulk orders", "/bulk-orders", "Customers ask for 10+ with an estimate (5% off 10+, 10% off 25+); you get an email and confirm the price."],
   ["Bulk order requests", "/admin/bulk-requests", "Look-only list of bulk requests with the estimate shown and any design file."],
   ["Artist submissions", "/admin/artists", "Look-only list of what artists sent, with their signed agreement version."],
+  ["Artist earnings", "/admin/artist-earnings", "Look-only: what you owe each artist for a quarter (5% per item, at least $1)."],
   ["Store checks", "/admin/checks", "Low profits, back/sleeve prints, new Printify products, sign-ups."],
   ["Fix a product / change prices", "/admin/fix-product", "See and change one product's prices (never below $5 profit)."],
   ["Clean preview pictures", "/admin/clean-previews", "Makes watermark-free previews; should say All done."],

@@ -1870,6 +1870,14 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       if (saved.success !== true || saved.productType !== checkoutType || typeof saved.testMode !== "boolean" || typeof saved.artworkId !== "string" || typeof saved.artworkHash !== "string" || !/^[0-9a-f]{64}$/.test(saved.artworkHash)) {
         throw new Error("Unable to verify the approved print artwork.");
       }
+      // Artist sales tracking (owner 12/21): note which coloring pages are in
+      // this design. Best effort only: it can never block or change checkout.
+      try {
+        const designs=[...new Set(objects.flatMap(o=>{const m=o.lineArt?.match(/\/designs\/v2\/([a-z0-9-]+)\.png$/);return m?[m[1]]:[];}))];
+        if(designs.length)await fetch("/api/artwork-designs",{method:"POST",headers:{"Content-Type":"application/json",Authorization:authorization},
+          body:JSON.stringify({artworkId:saved.artworkId,productType:checkoutType,designs,priceCents:displayPrice,testMode:saved.testMode}),
+          signal:AbortSignal.timeout(6000)}).catch(()=>null);
+      } catch { /* never block checkout */ }
       const checkoutBody={
         variantId:product.id,productType:checkoutType,quantity:1,
         shippingMethod:mousePadCheckout?"economy":shippingPreview?.shippingMethod,

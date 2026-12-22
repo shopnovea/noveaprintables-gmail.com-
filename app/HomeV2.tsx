@@ -9,8 +9,6 @@ import {artCredit} from "../lib/coloring-designs";
 // Owner 12/21: lead with the detailed, grown-up pages ("seems like a child site").
 const COLOR_TODAY:Array<[string,string]>=[["butterfly-garden","Butterfly Garden"],["christmas-bells-and-blooms","Christmas Bells and Blooms"],
   ["cozy-cat-reading-nook","Cozy Cat Reading Nook"],["snowy-holiday-bakery","Snowy Holiday Bakery"],["cozy-winter-cottage","Cozy Winter Cottage"]];
-const HERO_PAGES:Array<[string,string]>=[["new-years-eve-fireworks-2026","New Year's Eve Fireworks"],["cozy-fireplace-sleeping-cat","Cozy Fireplace & Sleeping Cat"],
-  ["midnight-village-fireworks","Midnight Village Fireworks"],["snowy-log-cabin","Snowy Log Cabin"]];
 // The last tile shows there are more pages (owner, 12/21: a row of 6 looked like the only ones).
 const MORE_PAGES=["new-years-celebration-2026","christmas-tree-companions","winter-woodland-fox","christmas-magic"];
 const MOMENTS:Array<[string,string]>=[["Holidays","/creative-studio/products?q=ornament"],["Pet lovers","/creative-studio/products?category=Pets"],
@@ -114,12 +112,36 @@ export default function HomeV2(){
           </div>
           <a href="/free-coloring-pages" className="nh-free-link">Get 130+ free printable coloring pages →</a>
         </div>
-        {/* Owner 12/21: show real, detailed coloring pages here instead of a
-            slideshow of blank products. Each opens the coloring window. */}
-        <div className="nh-hero-art" aria-label="Coloring pages">
-          {HERO_PAGES.map(([id,name])=><a key={id} href={"/creative-studio/color?design="+id} title={"Color "+name}>
-            <img src={"/creative-studio/designs/v2/"+id+".png"} alt={name+" coloring page"}/></a>)}
+        {/* Pause only while a mouse rests on the product itself (owner, 12/18:
+            hovering anywhere in the banner, or a tap on a phone, froze it). */}
+        <div className="nh-slide"
+          onPointerEnter={e=>{if(e.pointerType==="mouse")setPaused(true);}}
+          onPointerLeave={()=>setPaused(false)}>
+          {current?<a href={productHref(current.title)} className="nh-slide-card">
+            <img src={photo(current)} alt={current.title}/>
+            <span className="nh-slide-caption"><b>{current.title}</b>
+              <span>Free customization · Free U.S. shipping</span></span>
+          </a>:<div className="nh-slide-card nh-slide-empty" aria-hidden="true"/>}
+          {slides.length>1&&<div className="nh-slide-controls">
+            <button type="button" aria-label="Previous product"
+              onClick={()=>setSlide(s=>(s-1+slides.length)%slides.length)}>‹</button>
+            {slides.map((s,i)=><button key={s.blueprintId} type="button"
+              aria-label={"Show "+s.title} aria-current={i===slide%slides.length}
+              className={i===slide%slides.length?"nh-dot nh-dot-on":"nh-dot"}
+              onClick={()=>setSlide(i)}/>)}
+            <button type="button" aria-label="Next product"
+              onClick={()=>setSlide(s=>(s+1)%slides.length)}>›</button>
+          </div>}
         </div>
+      </div>
+    </section>
+
+    <section className="nh-wrap nh-section" aria-labelledby="nh-ways">
+      <h2 id="nh-ways">Three ways to make it yours</h2>
+      <div className="nh-ways">
+        <a href="/creative-studio/gallery"><span>🎨</span><b>Color a design</b><small>Pick a page and add your colors</small></a>
+        <a href="/creative-studio/products"><span>📷</span><b>Upload a photo</b><small>Pets, family, kids&apos; art</small></a>
+        <a href={SHOP}><span>🎁</span><b>Shop gifts</b><small>Add a name and order</small></a>
       </div>
     </section>
 
@@ -138,15 +160,6 @@ export default function HomeV2(){
           <span className="nh-card-title">See all 16 pages →</span>
           <span className="nh-card-ship">Cottages, cats, foxes, fireworks…</span>
         </a>
-      </div>
-    </section>
-
-    <section className="nh-wrap nh-section" aria-labelledby="nh-ways">
-      <h2 id="nh-ways">Three ways to make it yours</h2>
-      <div className="nh-ways">
-        <a href="/creative-studio/gallery"><span>🎨</span><b>Color a design</b><small>Pick a page and add your colors</small></a>
-        <a href="/creative-studio/products"><span>📷</span><b>Upload a photo</b><small>Pets, family, kids&apos; art</small></a>
-        <a href={SHOP}><span>🎁</span><b>Shop gifts</b><small>Add a name and order</small></a>
       </div>
     </section>
 
@@ -243,12 +256,6 @@ export default function HomeV2(){
       .nh-section{padding-top:34px;padding-bottom:6px}
       .nh h2{font-size:24px;margin:0 0 16px;color:#2B1D23}
       .nh-hero{background:#F4F1EE}
-      .nh-hero-art{flex:1 1 420px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:center}
-      .nh-hero-art a{display:block;background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(43,29,35,.08);aspect-ratio:3/4;overflow:hidden;transition:transform .15s}
-      .nh-hero-art a:nth-child(even){transform:translateY(18px)}
-      .nh-hero-art a:hover{transform:translateY(-3px)}
-      .nh-hero-art img{width:100%;height:100%;object-fit:contain;padding:8px;box-sizing:border-box;display:block}
-      @media(max-width:700px){.nh-hero-art{grid-template-columns:repeat(4,1fr);gap:8px}.nh-hero-art a:nth-child(even){transform:none}}
       .nh-hero-inner{display:flex;flex-wrap:wrap;gap:32px;align-items:center;padding-top:24px;padding-bottom:24px}
       .nh-hero-text{flex:1 1 380px;min-width:0;display:flex;flex-direction:column;gap:16px}
       .nh-pill{align-self:flex-start;background:#E9B949;color:#3B2A12;font-weight:700;font-size:12px;letter-spacing:1px;padding:6px 12px;border-radius:14px}
