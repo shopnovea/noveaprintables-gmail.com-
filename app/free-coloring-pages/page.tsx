@@ -3,7 +3,7 @@ import FreePagesForm from "./FreePagesForm";
 
 export const metadata = {
   title: "Free Coloring Pages | NOVÉA ODELIS",
-  description: "Get every NOVÉA printable free by email: 130+ coloring pages, activities and puzzles, cursive worksheets and 2027 calendars. Color online for free or print at home.",
+  description: "Get every NOVÉA printable free by email: as many coloring pages as you like, activities and puzzles, cursive worksheets and 2027 calendars. Color online for free or print at home.",
   alternates: { canonical: "/free-coloring-pages" },
 };
 const PAGES = [
@@ -18,7 +18,7 @@ export default function FreeColoringPages() {
   return <main style={{ maxWidth: 1000, margin: "0 auto", padding: "28px 18px 60px", color: "#3a2a31" }}>
     <section style={{ textAlign: "center", marginBottom: 26 }}>
       <h1 style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 38, margin: "0 0 8px" }}>Free printables, your pick</h1>
-      <p style={{ fontSize: 17, margin: "0 auto 18px", maxWidth: 620 }}>130+ coloring pages, 120 activities and puzzles, 20 cursive worksheets and five 2027 calendars. Pick what you&apos;d like, enter your email, and we&apos;ll send you a link to download them, ready to print.</p>
+      <p style={{ fontSize: 17, margin: "0 auto 18px", maxWidth: 620 }}>As many coloring pages as you like, plus 120 activities and puzzles, 20 cursive worksheets and five 2027 calendars. Pick what you&apos;d like, enter your email, and we&apos;ll send you a link to download them, ready to print.</p>
       <FreePagesForm />
     </section>
     <section aria-labelledby="fp-online" style={{ borderTop: "1px solid #eadde3", paddingTop: 22, textAlign: "center" }}>

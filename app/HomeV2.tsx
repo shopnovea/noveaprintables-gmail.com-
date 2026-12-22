@@ -110,7 +110,7 @@ export default function HomeV2(){
             <a className="nh-btn" href="/creative-studio/gallery">Start coloring</a>
             <a className="nh-btn nh-btn-outline" href={SHOP}>Shop gifts</a>
           </div>
-          <a href="/free-coloring-pages" className="nh-free-link">Get 130+ free printable coloring pages →</a>
+          <a href="/free-coloring-pages" className="nh-free-link">Get free printable coloring pages, as many as you like →</a>
         </div>
         {/* Pause only while a mouse rests on the product itself (owner, 12/18:
             hovering anywhere in the banner, or a tap on a phone, froze it). */}
@@ -165,7 +165,7 @@ export default function HomeV2(){
 
     <section className="nh-free" aria-labelledby="nh-free-title">
       <div className="nh-wrap nh-free-inner">
-        <div><h2 id="nh-free-title">Free printables, your pick</h2><p>130+ coloring pages, 120 activities, cursive worksheets and 2027 calendars. Pick what you like and we&apos;ll email you a download link.</p></div>
+        <div><h2 id="nh-free-title">Free printables, your pick</h2><p>As many coloring pages as you like, plus 120 activities, cursive worksheets and 2027 calendars. Pick what you like and we&apos;ll email you a download link.</p></div>
         <div className="nh-free-form"><FreePagesForm/></div>
       </div>
     </section>
@@ -217,7 +217,7 @@ export default function HomeV2(){
     <section className="nh-wrap nh-section" aria-labelledby="nh-print">
       <div className="nh-row-head"><h2 id="nh-print">Free printables: coloring, activities &amp; calendars</h2><a href="/free-printables">See all</a></div>
       <div className="nh-links">
-        <a href="/free-coloring-pages">130+ free coloring pages</a>
+        <a href="/free-coloring-pages">Free coloring pages</a>
         <a href="/coloring-pages">Browse coloring pages</a>
         <a href="/activity-center">Activity center</a>
         <a href="/cursive-writing-practice">Cursive worksheets</a>

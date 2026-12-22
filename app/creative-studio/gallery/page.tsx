@@ -36,7 +36,7 @@ export default function GalleryPage() {
         <h1>Color a Design</h1><p><strong>{N} pictures to choose from</strong></p>
         <p>Explore {N} coloring pages: Valentine's, Christmas, Thanksgiving, flowers, ocean friends, cozy moments and more. Pick a picture to color online.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
         <p>No printing or payment needed to color. Merchandise is optional and priced separately; purchase availability depends on the product.</p>
-        <p><a href="/free-coloring-pages" style={{color:"#652C46",fontWeight:700,textDecoration:"underline"}}>🎨 Rather print? Get 130+ free coloring pages by email →</a></p>
+        <p><a href="/free-coloring-pages" style={{color:"#652C46",fontWeight:700,textDecoration:"underline"}}>🎨 Rather print? Get free coloring pages by email, as many as you like →</a></p>
       </header>
 
       <nav className="gallery-themes" aria-label="Jump to a theme">

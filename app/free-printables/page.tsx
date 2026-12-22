@@ -182,7 +182,7 @@ export default function FreePrintablesPage() {
         <p>
           A little happiness, a gift from us to you. ♡
         </p>
-        <p><a href="/free-coloring-pages" style={{display:"inline-block",background:"#652C46",color:"#FFFFFF",fontWeight:700,padding:"12px 22px",borderRadius:24,textDecoration:"none"}}>🎨 Get 130+ free coloring pages by email</a></p>
+        <p><a href="/free-coloring-pages" style={{display:"inline-block",background:"#652C46",color:"#FFFFFF",fontWeight:700,padding:"12px 22px",borderRadius:24,textDecoration:"none"}}>🎨 Get free coloring pages by email, as many as you like</a></p>
         <p>
           Discover complimentary activities, calendars and
           coloring pages. Download, print and enjoy!

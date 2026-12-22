@@ -1,6 +1,6 @@
 /** What a visitor can ask for (owner, 12/21: let them choose, not all of it). */
 export const WANT_OPTIONS = [
-  { id: "coloring", label: "Coloring pages", detail: "130+ pages" },
+  { id: "coloring", label: "Coloring pages", detail: "as many as you like" },
   { id: "activities", label: "Activities & puzzles", detail: "120 sheets" },
   { id: "cursive", label: "Cursive worksheets", detail: "20 sheets" },
   { id: "calendars", label: "2027 calendars", detail: "5 calendars" },
