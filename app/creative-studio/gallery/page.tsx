@@ -16,7 +16,7 @@ export const metadata = {
 
 const N = COLORING_DESIGNS.length;
 // Theme order (owner 12/22: grouped so 100+ pages stay easy to browse).
-const ORDER = ["Valentine's", "New Year's", "Christmas", "Winter", "Cozy Moments", "Thanksgiving", "Flowers", "Ocean Friends", "Woodland", "Animals", "Everyday"];
+const ORDER = ["Valentine's", "New Year's", "Christmas", "Winter", "Cozy Moments", "Thanksgiving", "Flowers", "Farm Animals", "Woodland", "Ocean Friends", "Animals", "Everyday"];
 const cats = [...new Set(COLORING_DESIGNS.map(d => d.category))].sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
 const slug = (c: string) => c.toLowerCase().replace(/[^a-z]+/g, "-");
 
