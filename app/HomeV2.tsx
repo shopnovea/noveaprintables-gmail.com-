@@ -11,7 +11,7 @@ const COLOR_TODAY:Array<[string,string]>=[["butterfly-garden","Butterfly Garden"
   ["cozy-cat-reading-nook","Cozy Cat Reading Nook"],["snowy-holiday-bakery","Snowy Holiday Bakery"],["cozy-winter-cottage","Cozy Winter Cottage"]];
 // The last tile shows there are more pages (owner, 12/21: a row of 6 looked like the only ones).
 const MORE_PAGES=["new-years-celebration-2026","christmas-tree-companions","winter-woodland-fox","christmas-magic"];
-const MOMENTS:Array<[string,string]>=[["Holidays","/creative-studio/products?q=ornament"],["Pet lovers","/creative-studio/products?category=Pets"],
+const MOMENTS:Array<[string,string]>=[["Valentine's Day","/valentines-day-gifts"],["Holidays","/creative-studio/products?q=ornament"],["Pet lovers","/creative-studio/products?category=Pets"],
   ["Trips & vacations","/creative-studio/products?category=Bags"],["New baby","/creative-studio/products?category=Kids"],
   ["Home & cozy","/creative-studio/products?category=Home"],["Gifts under $20","/creative-studio/products?price=under-20"]];
 type Item={blueprintId:number;title:string;category:string;image:string;priceFromCents:number|null;priceVaries?:boolean};
