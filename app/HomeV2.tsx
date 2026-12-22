@@ -5,7 +5,7 @@ import {useEffect,useMemo,useState} from "react";
 /** NOVÉA homepage v2 (redesign draft, 12/21): coloring and creating first,
  * then products. Products, photos and prices come from the live catalog. */
 import FreePagesForm from "./free-coloring-pages/FreePagesForm";
-import {artCredit} from "../lib/coloring-designs";
+import {artCredit,COLORING_DESIGNS} from "../lib/coloring-designs";
 // Owner 12/21: lead with the detailed, grown-up pages ("seems like a child site").
 const COLOR_TODAY:Array<[string,string]>=[["butterfly-garden","Butterfly Garden"],["christmas-bells-and-blooms","Christmas Bells and Blooms"],
   ["cozy-cat-reading-nook","Cozy Cat Reading Nook"],["snowy-holiday-bakery","Snowy Holiday Bakery"],["cozy-winter-cottage","Cozy Winter Cottage"]];
@@ -146,7 +146,7 @@ export default function HomeV2(){
     </section>
 
     <section className="nh-wrap nh-section" aria-labelledby="nh-color">
-      <div className="nh-row-head"><h2 id="nh-color">Color one today <span className="nh-count">· 16 free pages to pick from</span></h2><a href="/creative-studio/gallery">See all 16</a></div>
+      <div className="nh-row-head"><h2 id="nh-color">Color one today <span className="nh-count">· {COLORING_DESIGNS.length} free pages to pick from</span></h2><a href="/creative-studio/gallery">See all {COLORING_DESIGNS.length}</a></div>
       <div className="nh-row">
         {COLOR_TODAY.map(([id,name])=><a key={id} href={"/creative-studio/color?design="+id} className="nh-card">
           <span className="nh-card-img nh-color-img"><img src={"/creative-studio/designs/v2/"+id+".png"} alt={name+" coloring page"} loading="lazy"/></span>
@@ -156,8 +156,8 @@ export default function HomeV2(){
         </a>)}
         <a href="/creative-studio/gallery" className="nh-card nh-more-card">
           <span className="nh-card-img nh-more-grid">{MORE_PAGES.map(id=><img key={id} src={"/creative-studio/designs/v2/"+id+".png"} alt="" loading="lazy"/>)}
-            <span className="nh-more-badge">+11 more</span></span>
-          <span className="nh-card-title">See all 16 pages →</span>
+            <span className="nh-more-badge">+{COLORING_DESIGNS.length-COLOR_TODAY.length} more</span></span>
+          <span className="nh-card-title">See all {COLORING_DESIGNS.length} pages →</span>
           <span className="nh-card-ship">Cottages, cats, foxes, fireworks…</span>
         </a>
       </div>

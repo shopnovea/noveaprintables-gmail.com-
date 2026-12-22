@@ -1,10 +1,10 @@
 import Link from "next/link";
 import GalleryThumbnail from "./gallery-thumbnail";
-import { artCredit } from "../../../lib/coloring-designs";
+import { artCredit, COLORING_DESIGNS } from "../../../lib/coloring-designs";
 
 export const metadata = {
   title: "Free Online Coloring Pages | NOVÉA Creative Studio",
-  description: "Color online for free with 16 selected NOVÉA coloring designs, including Christmas scenes, cozy winter moments, and woodland animals. Save your artwork or explore personalized gifts.",
+  description: "Color online for free with 32 selected NOVÉA coloring designs, including Christmas scenes, cozy winter moments, and woodland animals. Save your artwork or explore personalized gifts.",
   alternates: { canonical: "/creative-studio/gallery" },
   openGraph: {
     title: "Free Online Coloring Pages | NOVÉA ODELIS",
@@ -14,104 +14,8 @@ export const metadata = {
   },
 };
 
-const designs = [
-  {
-    "name": "Butterfly Garden",
-    "id": "butterfly-garden",
-    "category": "Everyday",
-    "image": "/creative-studio/designs/v2/butterfly-garden.png"
-  },
-  {
-    "name": "Christmas Bells and Blooms",
-    "id": "christmas-bells-and-blooms",
-    "category": "Christmas",
-    "image": "/creative-studio/designs/v2/christmas-bells-and-blooms.png"
-  },
-  {
-    "name": "Christmas Magic",
-    "id": "christmas-magic",
-    "category": "Christmas",
-    "image": "/creative-studio/designs/v2/christmas-magic.png"
-  },
-  {
-    "name": "Christmas Tree Companions",
-    "id": "christmas-tree-companions",
-    "category": "Christmas",
-    "image": "/creative-studio/designs/v2/christmas-tree-companions.png"
-  },
-  {
-    "name": "Cozy Cat Reading Nook",
-    "id": "cozy-cat-reading-nook",
-    "category": "Cozy Moments",
-    "image": "/creative-studio/designs/v2/cozy-cat-reading-nook.png"
-  },
-  {
-    "name": "Cozy Winter Cottage",
-    "id": "cozy-winter-cottage",
-    "category": "Winter",
-    "image": "/creative-studio/designs/v2/cozy-winter-cottage.png"
-  },
-  {
-    "name": "Midnight Village Fireworks",
-    "id": "midnight-village-fireworks",
-    "category": "New Year's",
-    "image": "/creative-studio/designs/v2/midnight-village-fireworks.png"
-  },
-  {
-    "name": "New Year's Celebration",
-    "id": "new-years-celebration-2026",
-    "category": "New Year's",
-    "image": "/creative-studio/designs/v2/new-years-celebration-2026.png"
-  },
-  {
-    "name": "New Year's Eve Fireworks",
-    "id": "new-years-eve-fireworks-2026",
-    "category": "New Year's",
-    "image": "/creative-studio/designs/v2/new-years-eve-fireworks-2026.png"
-  },
-  {
-    "name": "Snowy Holiday Bakery",
-    "id": "snowy-holiday-bakery",
-    "category": "Winter",
-    "image": "/creative-studio/designs/v2/snowy-holiday-bakery.png"
-  },
-  {
-    "name": "Winter Woodland Fox",
-    "id": "winter-woodland-fox",
-    "category": "Woodland",
-    "image": "/creative-studio/designs/v2/winter-woodland-fox.png"
-  },
-  {
-    "name": "Woodland Fox",
-    "id": "woodland-fox",
-    "category": "Animals",
-    "image": "/creative-studio/designs/v2/woodland-fox.png"
-  },
-  {
-    "name": "Snowy Log Cabin",
-    "id": "snowy-log-cabin",
-    "category": "Winter",
-    "image": "/creative-studio/designs/v2/snowy-log-cabin.png"
-  },
-  {
-    "name": "Cozy Fireplace & Sleeping Cat",
-    "id": "cozy-fireplace-sleeping-cat",
-    "category": "Cozy Moments",
-    "image": "/creative-studio/designs/v2/cozy-fireplace-sleeping-cat.png"
-  },
-  {
-    "name": "Cozy Deer Family",
-    "id": "cozy-deer-family",
-    "category": "Woodland",
-    "image": "/creative-studio/designs/v2/cozy-deer-family.png"
-  },
-  {
-    "name": "Cozy Winter Bunny",
-    "id": "cozy-winter-bunny",
-    "category": "Winter",
-    "image": "/creative-studio/designs/v2/cozy-winter-bunny.png"
-  }
-];
+const designs = COLORING_DESIGNS;
+const N = COLORING_DESIGNS.length;
 
 export default function GalleryPage() {
   return (
@@ -126,14 +30,14 @@ export default function GalleryPage() {
       </nav>
 
       <header className="gallery-heading">
-        <h1>Color a Design</h1><p><strong>16 pictures to choose from · A–Z</strong></p>
-        <p>Explore 16 coloring pages, alphabetically arranged: Christmas and New Year celebrations, cozy winter moments, animals and nature. Pick a picture to color online.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
+        <h1>Color a Design</h1><p><strong>{N} pictures to choose from · Valentine's first, then A–Z</strong></p>
+        <p>Explore {N} coloring pages: Valentine's, Christmas and New Year celebrations, cozy winter moments, animals and nature. Pick a picture to color online.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
         <p>No printing or payment needed to color. Merchandise is optional and priced separately; purchase availability depends on the product.</p>
         <p><a href="/free-coloring-pages" style={{color:"#652C46",fontWeight:700,textDecoration:"underline"}}>🎨 Rather print? Get 130+ free coloring pages by email →</a></p>
       </header>
 
       <section className="gallery-grid">
-        {[...designs].sort((a,b) => a.name.localeCompare(b.name)).map((design) => (
+        {[...designs].sort((a,b) => (Number(b.category==="Valentine's")-Number(a.category==="Valentine's")) || a.name.localeCompare(b.name)).map((design) => (
           <Link
             key={design.id}
             href={`/creative-studio/color?design=${design.id}`}

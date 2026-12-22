@@ -22,7 +22,7 @@ const TOUR: Array<[string, string, string]> = [
   ["Coloring Pages (free)", "/coloring-pages", "All free, collections, clean previews."],
   ["Activity Center (free)", "/activity-center", "Activities and cursive, all free."],
   ["Calendars (free)", "/calendars", "Five 2027 calendars, free by email."],
-  ["Coloring gallery", "/creative-studio/gallery", "16 pages; tap one to open the coloring window."],
+  ["Coloring gallery", "/creative-studio/gallery", "All online coloring pages (Valentine's first); tap one to open the coloring window."],
   ["Coloring window", "/creative-studio/color?design=woodland-fox", "Fill, brush S–XL, eraser, undo, see-through/white, Put it on a gift."],
   ["Shop", "/creative-studio/products", "Color circles and size buttons; your Hide/Make first buttons."],
   ["Product tool", "/creative-studio/products", "Pick a product, then Color a NOVÉA design / Upload / Add text, safe line, preview stays in view."],

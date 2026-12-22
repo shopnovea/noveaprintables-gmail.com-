@@ -13,8 +13,7 @@ export default function DesignsPage() {
   return <main style={{ maxWidth: 1100, margin: "0 auto", padding: "36px 20px 60px", color: "#2B1D23" }}>
     <h1 style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 38, margin: "0 0 8px" }}>Ready-made designs</h1>
     <p style={{ fontSize: 17, lineHeight: 1.6, margin: "0 0 24px", maxWidth: 720 }}>
-      Finished, full-color art by our artists. Pick one, put it on a mug, shirt, ornament or tote, add a name if you like, and you&apos;re done.
-      Every sale supports the artist.</p>
+      Finished, full-color designs by NOVÉA and our artists. Pick one, put it on a mug, shirt, ornament or tote, add a name if you like, and you&apos;re done.</p>
     {READY_DESIGNS.length ? <ReadyGrid /> :
       <div style={{ background: "#FAF6F8", border: "1px solid #EADDE3", borderRadius: 16, padding: 24 }}>
         <h2 style={{ fontFamily: "Georgia, serif", color: plum, margin: "0 0 6px" }}>New designs coming soon</h2>

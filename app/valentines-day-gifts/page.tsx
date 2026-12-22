@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { COLORING_DESIGNS } from "../../lib/coloring-designs";
+import { READY_DESIGNS, readyImage } from "../../lib/ready-designs";
 
 export const metadata: Metadata = {
   title: "Personalized Valentine's Day Gifts | NOVÉA ODELIS",
@@ -36,6 +37,15 @@ export default function ValentinesPage() {
         </ul>
       </section>)}
     </div>
+    {READY_DESIGNS.some(d => /valentine/i.test(d.category)) && <section style={{ marginTop: 30 }}>
+      <h2 style={{ fontFamily: "Georgia, serif", color: plum, margin: "0 0 6px" }}>Ready to gift</h2>
+      <p style={{ margin: "0 0 14px", lineHeight: 1.6 }}>Pick a finished Valentine design and put it on a mug, shirt or tote. Add a name if you like.</p>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(170px,1fr))", gap: 14 }}>
+        {READY_DESIGNS.filter(d => /valentine/i.test(d.category)).map(d => <a key={d.id} href="/designs" style={{ textDecoration: "none", color: "#2B1D23" }}>
+          <img src={readyImage(d.id)} alt={d.name} loading="lazy" style={{ width: "100%", aspectRatio: "1/1", objectFit: "contain", background: "#F4F2F0", borderRadius: 12, padding: 8, boxSizing: "border-box" }} />
+          <span style={{ display: "block", fontSize: 14, fontWeight: 700, marginTop: 4 }}>{d.name}</span></a>)}
+      </div>
+    </section>}
     <section style={{ marginTop: 30, border: "1px solid #EADDE3", borderRadius: 16, padding: 22, background: "#FAF6F8" }}>
       <h2 style={{ fontFamily: "Georgia, serif", color: plum, margin: "0 0 6px" }}>Make it from your heart</h2>
       <p style={{ margin: "0 0 14px", lineHeight: 1.6 }}>Color a page online for free, then put it on a mug, tote or shirt. A gift no one else will have.</p>

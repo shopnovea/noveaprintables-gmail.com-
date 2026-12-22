@@ -21,6 +21,23 @@ export const COLORING_DESIGNS: ColoringDesign[] = [
   { id: "cozy-fireplace-sleeping-cat", name: "Cozy Fireplace & Sleeping Cat", category: "Cozy Moments", image: "/creative-studio/designs/v2/cozy-fireplace-sleeping-cat.png" },
   { id: "cozy-deer-family", name: "Cozy Deer Family", category: "Woodland", image: "/creative-studio/designs/v2/cozy-deer-family.png" },
   { id: "cozy-winter-bunny", name: "Cozy Winter Bunny", category: "Winter", image: "/creative-studio/designs/v2/cozy-winter-bunny.png" },
+  // Valentine's pages (owner 12/22)
+  { id: "valentine-puppies-heart-balloon", name: "Puppies with a Heart Balloon", category: "Valentine's", image: "/creative-studio/designs/v2/valentine-puppies-heart-balloon.png" },
+  { id: "valentine-heart-mailbox-garden", name: "Heart Mailbox Garden", category: "Valentine's", image: "/creative-studio/designs/v2/valentine-heart-mailbox-garden.png" },
+  { id: "valentine-bakery-window", name: "Valentine Bakery Window", category: "Valentine's", image: "/creative-studio/designs/v2/valentine-bakery-window.png" },
+  { id: "floral-heart-wreath", name: "Floral Heart Wreath", category: "Valentine's", image: "/creative-studio/designs/v2/floral-heart-wreath.png" },
+  { id: "cuddling-cats-valentine-window", name: "Cuddling Cats by the Window", category: "Valentine's", image: "/creative-studio/designs/v2/cuddling-cats-valentine-window.png" },
+  { id: "romantic-rose-tea-set", name: "Romantic Rose Tea Set", category: "Valentine's", image: "/creative-studio/designs/v2/romantic-rose-tea-set.png" },
+  { id: "cats-under-the-heart-arch", name: "Cats Under the Heart Arch", category: "Valentine's", image: "/creative-studio/designs/v2/cats-under-the-heart-arch.png" },
+  { id: "heartfelt-teapot-and-roses", name: "Heartfelt Teapot and Roses", category: "Valentine's", image: "/creative-studio/designs/v2/heartfelt-teapot-and-roses.png" },
+  { id: "teddy-bear-heart-garden", name: "Teddy Bear Heart Garden", category: "Valentine's", image: "/creative-studio/designs/v2/teddy-bear-heart-garden.png" },
+  { id: "valentine-bunny-bouquet", name: "Bunny Bouquet", category: "Valentine's", image: "/creative-studio/designs/v2/valentine-bunny-bouquet.png" },
+  { id: "teddy-bear-with-chocolates", name: "Teddy Bear with Chocolates", category: "Valentine's", image: "/creative-studio/designs/v2/teddy-bear-with-chocolates.png" },
+  { id: "valentine-dinner-for-two", name: "Valentine Dinner for Two", category: "Valentine's", image: "/creative-studio/designs/v2/valentine-dinner-for-two.png" },
+  { id: "heart-lock-and-roses", name: "Heart Lock and Roses", category: "Valentine's", image: "/creative-studio/designs/v2/heart-lock-and-roses.png" },
+  { id: "lovebirds-rose-heart-wreath", name: "Lovebirds in a Rose Wreath", category: "Valentine's", image: "/creative-studio/designs/v2/lovebirds-rose-heart-wreath.png" },
+  { id: "valentine-picnic-of-hearts", name: "Picnic of Hearts", category: "Valentine's", image: "/creative-studio/designs/v2/valentine-picnic-of-hearts.png" },
+  { id: "puppy-love-heart-balloons", name: "Puppy Love Balloons", category: "Valentine's", image: "/creative-studio/designs/v2/puppy-love-heart-balloons.png" },
 ];
 export function coloringDesign(id: string) { return COLORING_DESIGNS.find(d => d.id === id); }
 export function artCredit(id: string) { const a = coloringDesign(id)?.artist; return a ? "Art by " + a : undefined; }
