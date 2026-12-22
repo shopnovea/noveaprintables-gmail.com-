@@ -19,7 +19,8 @@ export default function ArtistsPage() {
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 12, margin: "0 0 26px" }}>
       {[["✏️ Send", "Upload a PNG, JPG or PDF of your drawing and sign the artist agreement."],
         ["👀 We review", "We look at every picture and email you either way."],
-        ["💸 You earn", "If we accept your picture: 5% of every sale with it (at least $1.00 per item), paid every 3 months. You keep your copyright."]].map(([h, t]) =>
+        ["💸 You earn", "If we accept your picture: 5% of every sale with it (at least $1.00 per item), paid every 3 months. You keep your copyright."],
+        ["🖋️ You get credit", "\"Art by [your name]\" shows wherever your picture appears on our site. Prefer to stay anonymous? Just tell us."]].map(([h, t]) =>
         <div key={h} style={{ background: "#FAF6F8", border: "1px solid #EADDE3", borderRadius: 14, padding: 16 }}>
           <b style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 18 }}>{h}</b>
           <p style={{ margin: "6px 0 0", fontSize: 14, lineHeight: 1.5 }}>{t}</p></div>)}
