@@ -5,7 +5,7 @@
  * the page is shown. Leave it out for NOVÉA's own pages. */
 export type ColoringDesign = { id: string; name: string; category: string; image: string; artist?: string; printable?: string };
 export const COLORING_DESIGNS: ColoringDesign[] = [
-  { id: "butterfly-garden", name: "Butterfly Garden", category: "Everyday", image: "/creative-studio/designs/v2/butterfly-garden.png" },
+  { id: "butterfly-garden", name: "Butterfly Garden", category: "Flowers", image: "/creative-studio/designs/v2/butterfly-garden.png" },
   { id: "christmas-bells-and-blooms", name: "Christmas Bells and Blooms", category: "Christmas", image: "/creative-studio/designs/v2/christmas-bells-and-blooms.png" },
   { id: "christmas-magic", name: "Christmas Magic", category: "Christmas", image: "/creative-studio/designs/v2/christmas-magic.png" },
   { id: "christmas-tree-companions", name: "Christmas Tree Companions", category: "Christmas", image: "/creative-studio/designs/v2/christmas-tree-companions.png" },
@@ -16,7 +16,7 @@ export const COLORING_DESIGNS: ColoringDesign[] = [
   { id: "new-years-eve-fireworks-2026", name: "New Year's Eve Fireworks", category: "New Year's", image: "/creative-studio/designs/v2/new-years-eve-fireworks-2026.png" },
   { id: "snowy-holiday-bakery", name: "Snowy Holiday Bakery", category: "Winter", image: "/creative-studio/designs/v2/snowy-holiday-bakery.png" },
   { id: "winter-woodland-fox", name: "Winter Woodland Fox", category: "Woodland", image: "/creative-studio/designs/v2/winter-woodland-fox.png" },
-  { id: "woodland-fox", name: "Woodland Fox", category: "Animals", image: "/creative-studio/designs/v2/woodland-fox.png" },
+  { id: "woodland-fox", name: "Woodland Fox", category: "Woodland", image: "/creative-studio/designs/v2/woodland-fox.png" },
   { id: "snowy-log-cabin", name: "Snowy Log Cabin", category: "Winter", image: "/creative-studio/designs/v2/snowy-log-cabin.png" },
   { id: "cozy-fireplace-sleeping-cat", name: "Cozy Fireplace & Sleeping Cat", category: "Cozy Moments", image: "/creative-studio/designs/v2/cozy-fireplace-sleeping-cat.png" },
   { id: "cozy-deer-family", name: "Cozy Deer Family", category: "Woodland", image: "/creative-studio/designs/v2/cozy-deer-family.png" },
