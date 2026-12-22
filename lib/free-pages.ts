@@ -1,10 +1,13 @@
 import "server-only";
 import { createHmac, createHash, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import { COLORING_DESIGNS } from "./coloring-designs";
 
 /** Free NOVÉA coloring pages, given by email (owner plan, 12/21).
  * Same repaired, transparent pages the Creative Studio colors. */
 export const FREE_PAGES: { id: string; name: string }[] = [
+  // Valentine's pages first (owner 12/22): printable as well as online.
+  ...COLORING_DESIGNS.filter(d => d.category === "Valentine's").map(d => ({ id: d.id, name: d.name })),
   { id: "butterfly-garden", name: "Butterfly Garden" },
   { id: "christmas-bells-and-blooms", name: "Christmas Bells and Blooms" },
   { id: "christmas-cottage-2026", name: "Christmas Cottage" },
