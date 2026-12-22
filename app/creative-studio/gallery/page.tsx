@@ -1,5 +1,6 @@
 import Link from "next/link";
 import GalleryThumbnail from "./gallery-thumbnail";
+import { artCredit } from "../../../lib/coloring-designs";
 
 export const metadata = {
   title: "Free Online Coloring Pages | NOVÉA Creative Studio",
@@ -141,7 +142,7 @@ export default function GalleryPage() {
 <div className="design-art-frame">
               <GalleryThumbnail id={design.id} image={design.image} name={design.name} />
             </div>
-            <span className="design-category">{design.category}</span><h2>{design.name}</h2>
+            <span className="design-category">{design.category}</span><h2>{design.name}</h2>{artCredit(design.id)&&<span className="design-credit" style={{display:"block",fontSize:13,fontStyle:"italic",color:"#652C46"}}>{artCredit(design.id)}</span>}
             <span className="color-button">Start Coloring</span>
           </Link>
         ))}

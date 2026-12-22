@@ -5,6 +5,7 @@ import {useEffect,useMemo,useState} from "react";
 /** NOVÉA homepage v2 (redesign draft, 12/21): coloring and creating first,
  * then products. Products, photos and prices come from the live catalog. */
 import FreePagesForm from "./free-coloring-pages/FreePagesForm";
+import {artCredit} from "../lib/coloring-designs";
 // Owner 12/21: lead with the detailed, grown-up pages ("seems like a child site").
 const COLOR_TODAY:Array<[string,string]>=[["butterfly-garden","Butterfly Garden"],["christmas-bells-and-blooms","Christmas Bells and Blooms"],
   ["cozy-cat-reading-nook","Cozy Cat Reading Nook"],["snowy-holiday-bakery","Snowy Holiday Bakery"],["cozy-winter-cottage","Cozy Winter Cottage"]];
@@ -128,6 +129,7 @@ export default function HomeV2(){
         {COLOR_TODAY.map(([id,name])=><a key={id} href={"/creative-studio/color?design="+id} className="nh-card">
           <span className="nh-card-img nh-color-img"><img src={"/creative-studio/designs/v2/"+id+".png"} alt={name+" coloring page"} loading="lazy"/></span>
           <span className="nh-card-title">{name}</span>
+          {artCredit(id)&&<span style={{fontSize:12,fontStyle:"italic",color:"#652C46"}}>{artCredit(id)}</span>}
           <span className="nh-card-ship">Color online free</span>
         </a>)}
         <a href="/creative-studio/gallery" className="nh-card nh-more-card">

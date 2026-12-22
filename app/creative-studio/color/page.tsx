@@ -3,7 +3,7 @@
  * editor for coloring). Done → pick a product, with the colored picture. */
 import { useEffect, useState } from "react";
 import ColorPicture, { type ColorResult } from "../ColorPicture";
-import { coloringDesign } from "../../../lib/coloring-designs";
+import { coloringDesign, artCredit } from "../../../lib/coloring-designs";
 
 const HANDOFF = "novea-studio-product-handoff-v1";
 const HANDOFF_COLORING = "novea-studio-coloring-handoff-v1";
@@ -32,7 +32,7 @@ export default function ColorPage() {
     const g = c.getContext("2d")!; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0);
     const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = `NOVEA-${d!.id}.png`; a.click();
   }
-  return <ColorPicture lineArt={d.image} title={d.name} doneLabel="🎁 Put it on a gift" onDone={toProduct}
+  return <ColorPicture lineArt={d.image} title={d.name+(artCredit(d.id)?" · "+artCredit(d.id):"")} doneLabel="🎁 Put it on a gift" onDone={toProduct}
     onClose={() => window.location.assign("/creative-studio/gallery")}
     extra={render => <button type="button" onClick={() => void download(render)} style={{ border: "1px solid #652C46", borderRadius: 20, padding: "9px 14px",
       fontWeight: 700, fontSize: 14, cursor: "pointer", minHeight: 40, background: "#fff", color: "#652C46" }}>⬇ Download</button>} />;
