@@ -15,8 +15,8 @@ export const LOOKS_GREAT_ON: Pick[] = [
 
 function Mock({ kind, src }: { kind: string; src: string }) {
   // viewBox 200x200; each shape + where the picture sits on it.
-  const art = (x: number, y: number, w: number, h: number, clip?: string) =>
-    <image href={src} x={x} y={y} width={w} height={h} preserveAspectRatio="xMidYMid meet" clipPath={clip} />;
+  const art = (x: number, y: number, w: number, h: number, clip?: string, fill = false) =>
+    <image href={src} x={x} y={y} width={w} height={h} preserveAspectRatio={fill ? "xMidYMid slice" : "xMidYMid meet"} clipPath={clip} />;
   if (kind === "mug") return <svg viewBox="0 0 200 200" aria-hidden="true">
     <path d="M146 72c26 0 30 46 2 48" fill="none" stroke="#d9d2d5" strokeWidth="12" />
     <rect x="44" y="50" width="104" height="112" rx="8" fill="#fff" stroke="#d9d2d5" strokeWidth="2" />
@@ -33,7 +33,9 @@ function Mock({ kind, src }: { kind: string; src: string }) {
     <defs><clipPath id="orn"><circle cx="100" cy="112" r="58" /></clipPath></defs>
     <path d="M100 22v20" stroke="#c9a65a" strokeWidth="3" /><rect x="88" y="40" width="24" height="14" rx="3" fill="#c9a65a" />
     <circle cx="100" cy="112" r="62" fill="#fff" stroke="#d9d2d5" strokeWidth="2" />
-    {art(42, 54, 116, 116, "url(#orn)")}</svg>;
+    {/* Owner 12/22: picture fills the whole ornament, no border. */}
+    {art(42, 54, 116, 116, "url(#orn)", true)}
+    <circle cx="100" cy="112" r="58" fill="none" stroke="#d9d2d5" strokeWidth="2" /></svg>;
 }
 
 export default function LooksGreatOn({ result, onPick, onAll, onBack }: {
