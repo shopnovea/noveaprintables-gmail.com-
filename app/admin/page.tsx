@@ -2613,8 +2613,8 @@ export default function AdminPage() {
           </a>
         </section>
         <section style={panelStyle} aria-labelledby="live-orders-queue">
-          <h2 id="live-orders-queue">Live Sales &amp; Production Queue</h2>
-          <p>Customers personalize and approve their designs, then pay through Stripe. Verified paid orders are saved securely. Eligible new orders can move to Printify automatically; any artwork, address, payment or supplier-cost problem stays on hold for owner review.</p>
+          <h2 id="live-orders-queue">Your paid orders</h2>
+          <p>Good orders go to Printify automatically. If something looks wrong (artwork, address, payment or cost), the order waits here and you get an email.</p>
           <button type="button" style={buttonStyle}
             disabled={ordersLoading}
             onClick={() => {
@@ -2622,23 +2622,21 @@ export default function AdminPage() {
               void loadOrders();
               document.getElementById("order-management")?.scrollIntoView({behavior:"smooth",block:"start"});
             }}>
-            {ordersLoading ? "Loading paid orders..." : "Open Paid Orders & Fulfillment"}
+            {ordersLoading ? "Loading paid orders..." : "Show my paid orders"}
           </button>
           {ordersLoaded && (
             <p role="status" style={{fontWeight:700,color:"#652C46",marginBottom:0}}>
               {orders.filter(order=>!order.is_test && order.status==="paid" &&
                 !["submitted","shipped","delivered"].includes(order.fulfillment_status)).length}
-              {" "}paid live order(s) awaiting or requiring a manual fulfillment step.
+              {" "}paid order(s) waiting for you.
             </p>
           )}
           <p style={{fontSize:13,lineHeight:1.7,color:"#604F55"}}>
-            For each genuine paid order: review its artwork and shipping address; approve it;
-            transfer the artwork; create the Printify order on hold; review actual costs; then
-            explicitly authorize production. The final authorization can charge your Printify
-            payment method. Verification/test orders are never sent to production.
+            For an order that's waiting: check the picture and address, approve it, then send it to Printify.
+            The last step can charge your Printify card. Test orders are never made.
           </p>
           <a href="/creative-studio/products" style={{color:"#652C46",fontWeight:700}}>
-            View customer-facing products 
+            See the shop as customers do
           </a>
         </section>        <section style={{
           ...panelStyle,
