@@ -137,5 +137,5 @@ export function OwnerManagementLink(){
     });
     return()=>{active=false;subscription.unsubscribe();};
   },[]);
-  return allowed?<a href="/admin" style={{color:"#652C46",textDecoration:"underline",fontWeight:700}}>Management</a>:null;
+  return allowed?<a href="/admin" style={{color:"#652C46",textDecoration:"underline"}}>Management</a>:null;
 }

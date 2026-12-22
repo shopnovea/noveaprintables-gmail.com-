@@ -136,7 +136,7 @@ export default function RootLayout({
           >
             TikTok
           </a>
-          <a href="/artists" style={{ color: "#652C46", textDecoration: "underline", fontWeight: 700 }}>
+          <a href="/artists" style={{ color: "#652C46", textDecoration: "underline" }}>
             Artists: submit your art
           </a>
           <OwnerManagementLink />
