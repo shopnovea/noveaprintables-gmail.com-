@@ -27,6 +27,8 @@ const TOUR: Array<[string, string, string]> = [
   ["Shop", "/creative-studio/products", "Color circles and size buttons; your Hide/Make first buttons."],
   ["Product tool", "/creative-studio/products", "Pick a product, then Color a NOVÉA design / Upload / Add text, safe line, preview stays in view."],
   ["Submit your art (artists)", "/artists", "Artists upload line art, tick 3 boxes and sign; you get an email; they get a copy of the agreement."],
+  ["Bulk orders", "/bulk-orders", "Customers ask for 10+ with an estimate (5% off 10+, 10% off 25+); you get an email and confirm the price."],
+  ["Bulk order requests", "/admin/bulk-requests", "Look-only list of bulk requests with the estimate shown and any design file."],
   ["Artist submissions", "/admin/artists", "Look-only list of what artists sent, with their signed agreement version."],
   ["Store checks", "/admin/checks", "Low profits, back/sleeve prints, new Printify products, sign-ups."],
   ["Fix a product / change prices", "/admin/fix-product", "See and change one product's prices (never below $5 profit)."],

@@ -2572,6 +2572,7 @@ export default function AdminPage() {
           <a href="/admin/checks" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Store checks</a>
           <a href="/admin/clean-previews" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Clean preview pictures</a>
           <a href="/admin/artists" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Artist submissions</a>
+          <a href="/admin/bulk-requests" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Bulk order requests</a>
           <a href="/admin/fix-product" style={{background:"#fff",color:"#652C46",border:"2px solid #652C46",padding:"7px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Fix a product / change prices</a>
         </p>
         <p style={{background:"#EEF6EF",border:"1px solid #4F8A5E",borderRadius:10,padding:"10px 12px",margin:"0 0 10px",fontSize:14}}>

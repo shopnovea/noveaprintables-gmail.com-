@@ -2,8 +2,8 @@
  * pictures may also be free coloring pages). Changing any wording means a
  * new AGREEMENT_VERSION so every signed submission keeps the exact text it
  * was signed under. */
-export const AGREEMENT_VERSION = "2026-12-21";
-export const ARTIST_SHARE = "$1.00";
+export const AGREEMENT_VERSION = "2026-12-21.2"; // .2: 5% of sale price, at least $1 (owner, 12/21)
+export const ARTIST_SHARE = "5% of the sale price (at least $1.00)";
 export const PAYOUT_MINIMUM = "$10";
 
 export const AGREEMENT: Array<{ h: string; p: string[] }> = [
@@ -31,7 +31,8 @@ export const AGREEMENT: Array<{ h: string; p: string[] }> = [
     "When we use your picture, we'll credit you by the name you give us (or keep you anonymous if you ask).",
   ] },
   { h: "6. How you get paid", p: [
-    `You earn ${ARTIST_SHARE} for each item sold on noveaodelis.com that uses your picture, whatever colors the customer chose.`,
+    "Pay applies only to pictures we accept. For each item sold on noveaodelis.com that uses your accepted picture, you earn 5% of the item's sale price, and never less than $1.00 per item, whatever colors the customer chose.",
+    "The sale price is what the customer paid for that item, before sales tax and not counting any faster shipping they chose. If an item was discounted (for example, a bulk order), the discounted price is used, but you still earn at least $1.00.",
     "Free downloads and online coloring do not earn money. Orders that are refunded or cancelled don't count.",
     `We pay within 30 days after the end of each calendar quarter (March, June, September, December) by PayPal, Venmo or check, once you are owed at least ${PAYOUT_MINIMUM}. Smaller amounts carry over to the next quarter. You can ask us for a list of your sales at any time.`,
     "You are responsible for your own taxes. We may ask for a W-9 form before paying you if U.S. tax rules require it.",

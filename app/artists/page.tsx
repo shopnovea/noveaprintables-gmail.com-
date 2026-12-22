@@ -13,13 +13,13 @@ export default function ArtistsPage() {
   return <main style={{ maxWidth: 820, margin: "0 auto", padding: "36px 20px 60px", color: "#2B1D23" }}>
     <h1 style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 38, margin: "0 0 8px" }}>Submit your art</h1>
     <p style={{ fontSize: 17, lineHeight: 1.6, margin: "0 0 22px" }}>
-      Love drawing? Send us your original line art. If we pick it, people can color it on NOVÉA ODELIS and
-      put it on mugs, shirts, ornaments and more, and <b>you earn {ARTIST_SHARE} on every item sold with your picture.</b>
+      Love drawing? Send us your original line art. If we accept it, people can color it on NOVÉA ODELIS and
+      put it on mugs, shirts, ornaments and more, and <b>you earn {ARTIST_SHARE} on every item sold with your accepted picture.</b>
     </p>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 12, margin: "0 0 26px" }}>
       {[["✏️ Send", "Upload a PNG, JPG or PDF of your drawing and sign the artist agreement."],
         ["👀 We review", "We look at every picture and email you either way."],
-        ["💸 You earn", `${ARTIST_SHARE} per item sold, paid every 3 months. You keep your copyright.`]].map(([h, t]) =>
+        ["💸 You earn", "If we accept your picture: 5% of every sale with it (at least $1.00 per item), paid every 3 months. You keep your copyright."]].map(([h, t]) =>
         <div key={h} style={{ background: "#FAF6F8", border: "1px solid #EADDE3", borderRadius: 14, padding: 16 }}>
           <b style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 18 }}>{h}</b>
           <p style={{ margin: "6px 0 0", fontSize: 14, lineHeight: 1.5 }}>{t}</p></div>)}
