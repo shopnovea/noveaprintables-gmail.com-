@@ -5,6 +5,7 @@ import BackToTop from "./BackToTop";
 import NavigationPolish from "./NavigationPolish";
 import SiteHeader from "./SiteHeader";
 import OwnerPricingSync, {OwnerManagementLink} from "./OwnerPricingSync";
+import NewsletterSignup from "./NewsletterSignup";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://noveaodelis.com"),
@@ -85,6 +86,7 @@ export default function RootLayout({
         />
         <SiteHeader />
         {children}
+        <NewsletterSignup />
         <div
           role="navigation"
           aria-label="NOVÉA ODELIS social media"
