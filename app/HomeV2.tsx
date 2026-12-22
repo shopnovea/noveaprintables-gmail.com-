@@ -234,6 +234,16 @@ export default function HomeV2(){
       </div>
     </section>
 
+    {/* Owner 12/22: a small, quiet invite for artists near the bottom. */}
+    <section className="nh-wrap" aria-label="For artists" style={{padding:"18px 16px"}}>
+      <a href="/artists" style={{display:"flex",flexWrap:"wrap",gap:"6px 14px",alignItems:"center",justifyContent:"center",textDecoration:"none",
+        border:"1px solid #EADDE3",borderRadius:14,padding:"14px 18px",background:"#FAF6F8",color:"#2B1D23",textAlign:"center"}}>
+        <b style={{fontFamily:"Georgia, serif",color:"#652C46",fontSize:18}}>Are you an artist?</b>
+        <span style={{fontSize:15}}>Earn 5% on every sale with your design.</span>
+        <span style={{fontWeight:700,color:"#652C46",textDecoration:"underline"}}>Submit your art →</span>
+      </a>
+    </section>
+
     <footer className="nh-footer">
       <section className="nh-wrap" id="about">
         <h2>Inspired by Life. <em>Created with Love.</em></h2>
