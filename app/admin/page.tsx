@@ -2546,12 +2546,23 @@ export default function AdminPage() {
   // the active sales queue. API supplies the exact exclusion flag and also
   // disables supplier fulfillment eligibility for that record.
   const verificationOrderCount = orders.filter(order => order.excludedFromProduction).length;
+  // Display only (owner 12/22): once Printify has the order and is making or shipping it,
+  // there is nothing for the owner to do, so it stops showing as "waiting".
+  const atPrintify = (o: Order) => !!o.printify_order_id && (!!o.printify_production_at ||
+    ["in-production","fulfilled","partially-fulfilled","shipped","delivered"].includes((o.printify_status || "").toLowerCase()));
+  const delivered = (o: Order) => (o.printify_status || "").toLowerCase() === "delivered" ||
+    ((o.printify_shipments || []).length > 0 && (o.printify_shipments || []).every(sh => !!sh.delivered_at));
+  const stageOf = (o: Order) => delivered(o) ? "Delivered" : (o.printify_fulfilled_at || (o.printify_shipments || []).length > 0) ? "Shipped" : "Being made";
+  const needsYou = (o: Order) => !o.is_test && !o.excludedFromProduction && o.status === "paid" &&
+    !atPrintify(o) && !["submitted","shipped","delivered"].includes(o.fulfillment_status);
   const visibleOrders = orders.filter(order => {
     if (filter === "verification") return order.excludedFromProduction === true;
     if (order.excludedFromProduction) return false;
     if (filter === "test") return order.is_test;
     if (filter === "live") return !order.is_test;
-    return true;
+    if (filter === "sent") return !order.is_test && atPrintify(order);
+    if (filter === "everything") return true;
+    return needsYou(order);
   });
 
   return (
@@ -2618,7 +2629,7 @@ export default function AdminPage() {
           <button type="button" style={buttonStyle}
             disabled={ordersLoading}
             onClick={() => {
-              setFilter("live");
+              setFilter("all");
               void loadOrders();
               document.getElementById("order-management")?.scrollIntoView({behavior:"smooth",block:"start"});
             }}>
@@ -2626,9 +2637,9 @@ export default function AdminPage() {
           </button>
           {ordersLoaded && (
             <p role="status" style={{fontWeight:700,color:"#652C46",marginBottom:0}}>
-              {orders.filter(order=>!order.is_test && order.status==="paid" &&
-                !["submitted","shipped","delivered"].includes(order.fulfillment_status)).length}
-              {" "}paid order(s) waiting for you.
+              {orders.filter(needsYou).length}
+              {" "}paid order(s) waiting for you
+              {orders.filter(o=>!o.is_test&&atPrintify(o)&&!delivered(o)).length>0&&<> · {orders.filter(o=>!o.is_test&&atPrintify(o)&&!delivered(o)).length} at Printify (nothing to do)</>}.
             </p>
           )}
           <p style={{fontSize:13,lineHeight:1.7,color:"#604F55"}}>
@@ -2667,8 +2678,10 @@ export default function AdminPage() {
                 border: "1px solid #B9B9B9"
               }}
             >
-              <option value="all">Active Orders</option>
-              <option value="live">Live Customer Orders</option>
+              <option value="all">Needs you</option>
+              <option value="sent">At Printify (nothing to do)</option>
+              <option value="live">All customer orders</option>
+              <option value="everything">Everything</option>
               <option value="test">Test Orders</option>
               <option value="verification">Owner Verification History</option>
             </select>
@@ -2681,7 +2694,7 @@ export default function AdminPage() {
           {ordersLoaded && (
             <>
               <p>
-                Showing {visibleOrders.length} {filter === "verification" ? "owner verification" : "active"} orders
+                Showing {visibleOrders.length} {filter === "verification" ? "owner verification " : filter === "all" ? "" : ""}order(s){filter === "all" ? " that need you" : ""}
                 {verificationOrderCount > 0 && filter !== "verification" && (
                   <> · {verificationOrderCount} historical verification purchase{verificationOrderCount === 1 ? "" : "s"} excluded from this queue</>
                 )}
@@ -2694,7 +2707,7 @@ export default function AdminPage() {
               )}
 
               {visibleOrders.length === 0 && (
-                <p>No orders found.</p>
+                <p>{filter === "all" ? "✅ Nothing needs you right now. Orders already at Printify are under \"At Printify (nothing to do)\"." : "No orders found."}</p>
               )}
 
               {visibleOrders.map((order) => {
@@ -2738,6 +2751,7 @@ export default function AdminPage() {
                       }}>
                         {order.excludedFromProduction ? "OWNER VERIFICATION — NO PRODUCTION" : order.is_test ? "TEST ORDER" : "LIVE ORDER"}
                       </span>
+                      {!order.is_test && atPrintify(order) && <span style={{background:"#EEF6EF",color:"#2F5E3B",border:"1px solid #4F8A5E",padding:"4px 12px",borderRadius:20,fontWeight:700}}>✅ {stageOf(order)} · nothing to do</span>}
                     </div>
 
                     {order.excludedFromProduction && (
@@ -2837,9 +2851,9 @@ export default function AdminPage() {
                     {transferMessage?.orderId === order.id && <p role="status" style={{ color: transferMessage.error ? "#A33" : "#426747" }}>{transferMessage.message}</p>}
                     <hr />
                     <strong>Printify Order Creation</strong>
-                    <div>Status: {order.fulfillment_status === "created" ? "Created — review in Printify" : order.fulfillment_status === "processing" ? "Creation in progress — review if interrupted" : order.fulfillment_status === "review_required" ? "Manual review required" : order.fulfillment_status || "not_submitted"}</div>
-                    {order.fulfillment_error && <p role="alert" style={{ color: "#A33" }}>{order.fulfillment_error}</p>}
-                    {order.excludedFromProduction ? <p>Owner verification purchase — Printify order creation permanently disabled.</p> : order.is_test ? <p>Test order — Printify order creation disabled.</p> : order.printify_order_id ? <p>Printify order already recorded. Review its status before production.</p> : fulfillmentMode === "disabled" ? <p>Fulfillment is disabled.</p> : order.canCreatePrintifyOrder ? (
+                    <div>Status: {order.fulfillment_status === "created" ? "Created — review in Printify" : order.fulfillment_status === "processing" ? "Creation in progress — review if interrupted" : order.fulfillment_status === "review_required" ? (atPrintify(order) ? "At Printify — " + stageOf(order).toLowerCase() : "Manual review required") : order.fulfillment_status || "not_submitted"}</div>
+                    {order.fulfillment_error && !atPrintify(order) && <p role="alert" style={{ color: "#A33" }}>{order.fulfillment_error}</p>}
+                    {order.excludedFromProduction ? <p>Owner verification purchase — Printify order creation permanently disabled.</p> : order.is_test ? <p>Test order — Printify order creation disabled.</p> : order.printify_order_id ? <p>{atPrintify(order) ? "Printify has this order. Nothing to do." : "Printify order already recorded. Review its status before production."}</p> : fulfillmentMode === "disabled" ? <p>Fulfillment is disabled.</p> : order.canCreatePrintifyOrder ? (
                       <button style={buttonStyle} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading} onClick={() => createOrder(order)}>{creating === order.id ? "Creating order..." : "Create Printify Order"}</button>
                     ) : <p>Order creation is not currently available.</p>}
                     {creationMessage?.orderId === order.id && <p role="status" style={{ color: creationMessage.error ? "#A33" : "#426747" }}>{creationMessage.message}</p>}
@@ -2896,7 +2910,9 @@ export default function AdminPage() {
                     {order.production_authorization_started_at && <div>Authorization started: {new Date(order.production_authorization_started_at).toLocaleString()}</div>}
                     {order.production_authorized_at && <div>Authorized: {new Date(order.production_authorized_at).toLocaleString()}</div>}
                     {order.fulfillment_submitted_at && <div>Submitted: {new Date(order.fulfillment_submitted_at).toLocaleString()}</div>}
-                    {order.excludedFromProduction ? <p>Owner verification purchase — manufacturing authorization permanently disabled.</p> : order.is_test ? <p>Test order — manufacturing authorization disabled.</p> : order.fulfillment_status === "review_required" || order.fulfillment_status === "authorizing" ? (
+                    {order.excludedFromProduction ? <p>Owner verification purchase — manufacturing authorization permanently disabled.</p> : order.is_test ? <p>Test order — manufacturing authorization disabled.</p> : atPrintify(order) ? (
+                      <p style={{ color: "#426747" }}>Printify is {stageOf(order) === "Being made" ? "making" : stageOf(order) === "Shipped" ? "shipping" : "done with"} this order. Nothing to do. Do not submit again.</p>
+                    ) : order.fulfillment_status === "review_required" || order.fulfillment_status === "authorizing" ? (
                       <p role="alert" style={{ color: "#A33" }}>Manual review required if interrupted. Check Stripe and Printify before taking further action. Do not submit again.</p>
                     ) : order.production_authorized_at || order.fulfillment_submitted_at ? (
                       <p style={{ color: "#426747" }}>Production authorization recorded. Check Printify for current manufacturing status.</p>
