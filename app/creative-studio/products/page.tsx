@@ -1777,9 +1777,6 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  {displayedPrice!==null&&<p className="novea-free-shipping-text" style={{fontSize:13,margin:"5px 0 0",fontWeight:700,lineHeight:1.45}}>
    FREE U.S. SHIPPING
  </p>}
-  {!live&&displayedPrice!==null&&!canOrder&&!verifiedPrice&&<p style={{fontSize:12,margin:"3px 0 0",color:"#604F55"}}>
-   Price and availability are verified again before payment.
- </p>}
  {largeApparelSize&&!canOrder&&!priceLoading&&<p role="status" style={{
    fontSize:13,lineHeight:1.5,color:"#604F55",margin:"5px 0 0"
  }}>
@@ -3040,7 +3037,7 @@ export default function KeepsakeProducts() {
  const [searchQuery,setSearchQuery]=useState("");
  const [sortOrder,setSortOrder]=useState<CatalogSort>(DEFAULT_SORT);
  const [priceFilter,setPriceFilter]=useState<PriceFilter>("all");
- const [perPage,setPerPage]=useState<PageSize>(12);
+ const [perPage,setPerPage]=useState<PageSize>(24); // owner 12/22: fewer pages
  const [page,setPage]=useState(1);
  const [retailPrices,setRetailPrices]=useState<Record<string,number>>({});
  const [priceStatus,setPriceStatus]=useState<"idle"|"loading"|"ready"|"error">("idle");
@@ -3203,7 +3200,9 @@ for(const p of publishedProducts){
  ];
  const organizedCategories=categorySequence.filter(c=>
    catalogDisplayProducts.some(p=>storefrontCategory(p)===c));
- const totalCatalogStyles=catalogDisplayProducts.length;
+ // Counts match what shoppers can actually see (hidden products excluded).
+ const shownCatalog=catalogDisplayProducts.filter(p=>p.blueprintId==null||!serverHidden.includes(p.blueprintId));
+ const totalCatalogStyles=shownCatalog.length;
  const filteredProducts=catalogDisplayProducts
    .filter(p=>p.blueprintId==null||!serverHidden.includes(p.blueprintId))
    .filter(p=>category==="All"||storefrontCategory(p)===category)
@@ -3248,9 +3247,12 @@ for(const p of publishedProducts){
  const currentPage=Math.min(Math.max(1,page),totalPages);
  const first=(currentPage-1)*effectivePageSize;
  const pageProducts=priceResultsReady?filteredProducts.slice(first,first+effectivePageSize):[];
- const pages=Array.from({length:totalPages},(_,i)=>i+1);
- const firstShown=filteredProducts.length?first+1:0;
- const lastShown=Math.min(first+effectivePageSize,filteredProducts.length);
+ // Owner 12/22: short page list (1 … 4 5 6 … 21), not every page number.
+ const pages:Array<number|"gap">=[];
+ for(let n=1;n<=totalPages;n++){
+   if(n===1||n===totalPages||Math.abs(n-currentPage)<=1)pages.push(n);
+   else if(pages[pages.length-1]!=="gap")pages.push("gap");
+ }
 
  useEffect(()=>{
    function syncFromUrl(){
@@ -3265,7 +3267,7 @@ for(const p of publishedProducts){
      const normalizedSize=requestedSize===10?12:
        requestedSize===20?24:requestedSize===40?48:requestedSize;
      setPerPage(pageSizeOptions.includes(normalizedSize as PageSize)
-       ?normalizedSize as PageSize:12);
+       ?normalizedSize as PageSize:24);
      const requestedSort=params.get("sort") as CatalogSort;
      setSortOrder(catalogSortOptions.includes(requestedSort)?requestedSort:DEFAULT_SORT);
      const requestedPrice=params.get("price") as PriceFilter;
@@ -3292,7 +3294,7 @@ for(const p of publishedProducts){
    setPerPage(size);
    setPage(1);
    const url=new URL(window.location.href);
-   if(size===12)url.searchParams.delete("perPage");
+   if(size===24)url.searchParams.delete("perPage");
    else url.searchParams.set("perPage",String(size));
    url.searchParams.delete("page");
    window.history.replaceState(null,"",url.toString());
@@ -3389,7 +3391,7 @@ for(const p of publishedProducts){
    <nav className="novea-chips" aria-label="Shop by category">
      {/* Categories first; All / price buttons start their own line below. */}
      {[...organizedCategories.map(c=>({value:c,
-         label:categoryName(c)+" ("+catalogDisplayProducts.filter(p=>storefrontCategory(p)===c).length+")"})),
+         label:categoryName(c)+" ("+shownCatalog.filter(p=>storefrontCategory(p)===c).length+")"})),
        {value:"__break",label:""},
        {value:"All",label:"All ("+totalCatalogStyles+")"},
        {value:"under-20",label:"Under $20"},{value:"under-40",label:"Under $40"}
@@ -3402,15 +3404,18 @@ for(const p of publishedProducts){
          {chip.label}</button>;
      })}
    </nav>
-   <div style={{width:"min(100%,390px)",margin:"0 auto 16px",display:"flex",gap:8,alignItems:"end"}}><label style={{flex:1,minWidth:0,display:"grid",gap:6,fontWeight:600}}>Search products<input type="search" value={searchQuery} placeholder="Search products…" onChange={e=>{setSearchQuery(e.target.value);setCategory("All");setPriceFilter("all");setPage(1);}} style={{width:"100%",boxSizing:"border-box",padding:"9px 12px",fontSize:15,border:"1px solid #c6a8b5",borderRadius:10,background:"white",color:"#652c46"}}/></label>{searchQuery&&<button type="button" onClick={()=>{setSearchQuery("");setPage(1);}} style={{padding:"9px 12px",border:"1px solid #c6a8b5",borderRadius:10,background:"white",color:"#652c46"}}>Clear</button>}</div>
+   {/* Owner 12/22: one search bar (the one at the top of every page). */}
+   {searchQuery&&<p role="status" style={{textAlign:"center",margin:"0 0 14px",fontWeight:600,color:"#652c46"}}>
+     Results for “{searchQuery}” · <button type="button" onClick={()=>{setSearchQuery("");setPage(1);}}
+       style={{background:"none",border:0,color:"#652c46",textDecoration:"underline",fontWeight:700,cursor:"pointer",padding:0,font:"inherit"}}>Clear search</button></p>}
    <section id="product-results" className="novea-category" aria-label={category==="All"?"All personalized products":category}>
      <div className="novea-section-title">
        <div>
-         <h2>{category==="All"?"Personalized products":categoryName(category)}</h2>
+         {category!=="All"&&<h2>{categoryName(category)}</h2>}
          <p role="status" aria-live="polite">
            {priceResultsReady
-             ?`Showing ${firstShown}–${lastShown} of ${filteredProducts.length} catalog products · Page ${currentPage} of ${totalPages}`
-             :"Checking shipping-included prices for the correct order…"}
+             ?`${filteredProducts.length} product${filteredProducts.length===1?"":"s"}${totalPages>1?` · page ${currentPage} of ${totalPages}`:""}`
+             :"Loading prices…"}
          </p>
        </div>
        {category!=="All"&&<button type="button" onClick={()=>navigate("All",1)}>View all products </button>}
@@ -3517,7 +3522,8 @@ for(const p of publishedProducts){
      {priceResultsReady&&totalPages>1&&<nav className="novea-pagination" aria-label="Product pages">
        <button type="button" disabled={currentPage===1}
          onClick={()=>navigate(category,currentPage-1)}> Previous</button>
-       {pages.map(n=><button type="button" key={n} aria-current={n===currentPage?"page":undefined}
+       {pages.map((n,i)=>n==="gap"?<span key={"gap"+i} aria-hidden="true" style={{alignSelf:"center",padding:"0 4px"}}>…</span>:
+         <button type="button" key={n} aria-current={n===currentPage?"page":undefined}
          className={n===currentPage?"active":""}
          aria-label={"Page "+n} onClick={()=>navigate(category,n)}>{n}</button>)}
        <button type="button" disabled={currentPage===totalPages}
@@ -3525,7 +3531,7 @@ for(const p of publishedProducts){
      </nav>}
 
    </section>
-   <p className="novea-note">Only approved product options appear in the shop. Each order is checked again for an active U.S. supplier, exact price, eligible artwork, and included basic shipping. Product photos may not show the exact color, size or shape selected. Verified prices include <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span>. Taxes are confirmed before payment. Only supplier-verified eligible variants can be ordered.</p>
+   <p className="novea-note">Free U.S. shipping is included in every price. Your price and order are double-checked before you pay. Photos may not show the exact color, size or shape you pick.</p>
    <footer className="novea-footer">Questions? <a href="mailto:noveaprintables@gmail.com">Contact NOVÉA ODELIS</a></footer>
    {showBackToTop&&!viewingProduct&&
      <button type="button" className="novea-back-to-top"
