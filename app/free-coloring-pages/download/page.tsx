@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { FREE_PRINTABLES, SECTION_NAMES, groupsOf, cleanPreviewUrl, type FreePrintable } from "../../../lib/free-printables";
 import { cleanWant } from "../../../lib/free-pages-options";
+import { designForPrintable } from "../../../lib/coloring-designs";
 
 /** Emailed download page. Each printable downloads on its own, or shoppers
  * tick several (or "Select all" in a group) and get them as ONE PDF
@@ -31,7 +32,9 @@ export default function FreePagesDownload() {
     url: `/api/free-pages/pdf?id=${encodeURIComponent(p.id)}&t=${tq}`,
     // Christmas Cottage is print-only (hidden from online coloring, owner 12/21).
     colorId: ["christmas-cottage-2026", "christmas-woodland-friends-2026"].includes(p.id) ? undefined : p.id }));
-  const itemOf = (p: FreePrintable): Item => ({ key: p.id, name: p.name, image: p.image, clean: cleanPreviewUrl(p.id), url: `/api/free-pages/printable?id=${encodeURIComponent(p.id)}&t=${tq}` });
+  const itemOf = (p: FreePrintable): Item => ({ key: p.id, name: p.name, image: p.image, clean: cleanPreviewUrl(p.id), url: `/api/free-pages/printable?id=${encodeURIComponent(p.id)}&t=${tq}`,
+    // Pages that also have a clean online version (owner, 12/22).
+    colorId: designForPrintable(p.id)?.id });
   const all: Item[] = [...studio, ...FREE_PRINTABLES.map(itemOf)];
 
   function toggle(keys: string[], on: boolean) {
