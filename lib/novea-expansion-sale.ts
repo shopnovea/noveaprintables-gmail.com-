@@ -200,13 +200,24 @@ type CatalogVariant={id:number;title?:string;is_available?:boolean;
 type Rate={attributes?:{variantId?:number;country?:{code?:string};
  shippingCost?:{firstItem?:{amount?:number;currency?:string}}}};
 async function currentVendorPrice(
-  bp:number,provider:number,variantId:number,method:"economy"|"standard",savedCents?:number){
-  const result=await supplier<{data?:Rate[]}>(`/v2/catalog/blueprints/${bp}/print_providers/${provider}/shipping/${method}.json`);
-  const rates=(result.data??[]).filter(r=>
+  bp:number,provider:number,variantId:number,method:"economy"|"standard",savedCents?:number)
+  :Promise<{cents:number;method:"economy"|"standard"}>{
+  const exact=(list:Rate[]|undefined)=>(list??[]).filter(r=>
     r.attributes?.variantId===variantId&&
     r.attributes?.country?.code==="US"&&
     r.attributes?.shippingCost?.firstItem?.currency==="USD"&&
     cents(r.attributes?.shippingCost?.firstItem?.amount));
+  const result=await supplier<{data?:Rate[]}>(`/v2/catalog/blueprints/${bp}/print_providers/${provider}/shipping/${method}.json`);
+  const rates=exact(result.data);
+  if(!rates.length&&method==="economy"){
+    // Owner 12/23 (rugs): some sizes can't ship Economy at all ("Economy for
+    // 24x36 only"). Then use this size's real Standard rate, so the order is
+    // sent with a shipping speed Printify actually offers for it.
+    try{
+      const std=exact((await supplier<{data?:Rate[]}>(`/v2/catalog/blueprints/${bp}/print_providers/${provider}/shipping/standard.json`)).data);
+      if(std.length)return {cents:Math.max(...std.map(r=>r.attributes!.shippingCost!.firstItem!.amount!)),method:"standard"};
+    }catch{/* fall through */}
+  }
   if(!rates.length){
     // Printify sometimes omits one exact size from its shipping list. Use the
     // HIGHER of the saved rate and its highest current U.S. rate (never a
@@ -216,9 +227,11 @@ async function currentVendorPrice(
       cents(r.attributes?.shippingCost?.firstItem?.amount))
       .map(r=>r.attributes!.shippingCost!.firstItem!.amount!);
     if(!all.length||!cents(savedCents))throw Error("No exact U.S. shipping price for this variant.");
-    return Math.max(savedCents,...all);
+    // Never guess an Economy price for a size Printify doesn't list for Economy.
+    if(method==="economy")throw Error("This size has no Economy shipping.");
+    return {cents:Math.max(savedCents,...all),method};
   }
-  return Math.max(...rates.map(r=>r.attributes!.shippingCost!.firstItem!.amount!));
+  return {cents:Math.max(...rates.map(r=>r.attributes!.shippingCost!.firstItem!.amount!)),method};
 }
 import {isHiddenProduct,isHiddenTitle} from "./hidden-products";
 import {hiddenProductIds} from "./auto-hidden";
@@ -256,11 +269,12 @@ export async function resolveExpansionSku(variantId:number,spot:string|null=null
   if(method!=="economy"&&method!=="standard"){expansionReason="shipping_method";return null;}
   await requireUSPrintifyProvider(q.providerId);
   const {shopId}=getPrintifyConfig();
-  const [record,variantList,shipping]=await Promise.all([
+  const [record,variantList,shipRate]=await Promise.all([
     supplier<ShopProduct>(`/v1/shops/${shopId}/products/${q.hiddenCostRecordId}.json`),
     supplier<CatalogVariant[]|{variants?:CatalogVariant[]}>(`/v1/catalog/blueprints/${item.blueprintId}/print_providers/${q.providerId}/variants.json`),
     currentVendorPrice(item.blueprintId,q.providerId,variantId,method,sample.basicUSShippingCents)
   ]);
+  const shipping=shipRate.cents;
   if(record.id!==q.hiddenCostRecordId||record.visible!==false||
      !record.title?.startsWith(COST_PREFIX+item.blueprintId+"-"+q.providerId+" — ")||
      record.blueprint_id!==item.blueprintId||record.print_provider_id!==q.providerId)
@@ -350,7 +364,7 @@ export async function resolveExpansionSku(variantId:number,spot:string|null=null
     ...(selectedAreas.length>1?{printPositions:selectedAreas.map(v=>v.position!)}:{}),
     ...(first.decoration_method?{decorationMethod:first.decoration_method}:{}),
     itemPriceCents:itemPrice,productionCostCents:currentCost,
-    shippingMethod:method,estimatedShippingCents:shipping,
+    shippingMethod:shipRate.method,estimatedShippingCents:shipping,
     modeledContributionCents:contribution,
     ...(spotChoices.length>1?{spotChoices}:{})
   };
