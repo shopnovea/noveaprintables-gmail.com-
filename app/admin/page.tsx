@@ -30,6 +30,7 @@ type Shipping = {
   country: string;
 };
 
+const SHOW_OLD_SETUP: boolean = false;
 type Order = {
   id: string;
   product_name: string;
@@ -2930,6 +2931,8 @@ export default function AdminPage() {
           )}
         </section>
 
+        {/* Old launch-time setup tools: hidden from the page (owner 12/22). Code kept; set SHOW_OLD_SETUP = true to bring back. */}
+        {SHOW_OLD_SETUP && (
         <details style={{...panelStyle,marginTop:24}}><summary style={{cursor:"pointer",fontWeight:700}}>Advanced supplier setup &amp; diagnostics</summary>
         <SupplierRecoveryControl />
         <p>Private owner dashboard</p>
@@ -4011,6 +4014,7 @@ export default function AdminPage() {
 
 
         </details>
+        )}
         <p style={{ textAlign: "center", fontSize: 13 }}>
           NOVÉA ODELIS · Owner Management
         </p>
