@@ -24,9 +24,10 @@ export default function LogoPhotos(){
   const [status,setStatus]=useState("");
   const [busy,setBusy]=useState(false);
   const [any,setAny]=useState(false);
+  const [all,setAll]=useState(false);
   const stop=useRef(false);
   async function scan(){
-    setBusy(true);stop.current=false;setHits([]);setOff(new Set());setDone(new Set());
+    setBusy(true);stop.current=false;setHits([]);setOff(new Set());setDone(new Set());const allMode=all;
     try{
       const {products}=await ownerPost("/api/admin/logo-scan",{action:"list"}) as {products:{blueprintId:number;title:string}[]};
       let i=0,photos=0;const all:Hit[]=[];
@@ -34,9 +35,10 @@ export default function LogoPhotos(){
         while(!stop.current&&i<products.length){
           const p=products[i++];
           try{
-            const r=await ownerPost("/api/admin/logo-scan",{blueprintId:p.blueprintId,any}) as {title:string;checked:number;found:{url:string;share:number}[]};
+            const r=await ownerPost("/api/admin/logo-scan",{blueprintId:p.blueprintId,any,all:allMode}) as {title:string;checked:number;found:{url:string;share:number}[]};
             photos+=r.checked;
             for(const f of r.found)all.push({url:f.url,title:r.title,share:f.share});
+            if(allMode)setOff(o=>{const n=new Set(o);for(const f of r.found)n.add(f.url);return n;});
             setHits([...all]);
           }catch{/* skip this product */}
           setStatus(`Checked ${Math.min(i,products.length)} of ${products.length} products (${photos} photos) · found ${all.length}`);
@@ -66,8 +68,9 @@ export default function LogoPhotos(){
     <p>Looks through every product photo for small spots of Printify&apos;s green. <b>Scanning only looks.</b> Then:
       tap <b>Hide now</b> on a photo, or uncheck what isn&apos;t a logo and press <b>Hide checked photos</b>.</p>
     <div style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center",margin:"14px 0"}}>
-      <button type="button" disabled={busy} onClick={()=>void scan()} style={{background:"#2F6B3E",color:"#fff",border:0,borderRadius:10,padding:"12px 18px",fontWeight:700,fontSize:16,cursor:"pointer"}}>🔍 Scan all photos</button>
-      <label style={{fontSize:15}}><input type="checkbox" checked={any} disabled={busy} onChange={e=>setAny(e.target.checked)}/> Show <b>every</b> photo with green (more to look through)</label>
+      <button type="button" disabled={busy} onClick={()=>void scan()} style={{background:"#2F6B3E",color:"#fff",border:0,borderRadius:10,padding:"12px 18px",fontWeight:700,fontSize:16,cursor:"pointer"}}>{all?"🖼️ Load all photos":"🔍 Scan all photos"}</button>
+      <label style={{fontSize:15}}><input type="checkbox" checked={any} disabled={busy||all} onChange={e=>setAny(e.target.checked)}/> Show <b>every</b> photo with green</label>
+      <label style={{fontSize:15}}><input type="checkbox" checked={all} disabled={busy} onChange={e=>setAll(e.target.checked)}/> <b>Show all photos</b> (any color logo; nothing is pre-picked)</label>
       {busy&&<button type="button" onClick={()=>{stop.current=true;}} style={{border:"1px solid #b9a2af",background:"#fff",borderRadius:10,padding:"12px 16px"}}>Pause</button>}
       <button type="button" disabled={busy||left===0} onClick={()=>void hideChecked()} style={{background:plum,color:"#fff",border:0,borderRadius:10,padding:"12px 18px",fontWeight:700,fontSize:16,cursor:"pointer",opacity:busy||left===0?.5:1}}>Hide checked photos ({left})</button>
     </div>

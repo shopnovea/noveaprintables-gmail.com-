@@ -58,7 +58,7 @@ async function greenScore(url: string) {
 
 export async function POST(request: Request) {
   if (!(await ownerAuthorized(request))) return out({ error: "Sign in to NOVÉA Management first." }, 401);
-  let body: { action?: string; blueprintId?: number; any?: boolean } = {};
+  let body: { action?: string; blueprintId?: number; any?: boolean; all?: boolean } = {};
   try { body = await request.json(); } catch { /* checked below */ }
   if (body.action === "list") return out({ products: products() });
   const p = products().find(x => x.blueprintId === body.blueprintId);
@@ -76,6 +76,8 @@ export async function POST(request: Request) {
   for (const u of Object.values(m?.photos ?? {})) if (typeof u === "string") urls.add(u);
   const found: Array<{ url: string; share: number }> = [];
   const list = [...urls].filter(u => allowed(u) && !hiddenKeys.has(photoKey(u)));
+  // "all": just list every photo still showing (no scan) for the owner to look over.
+  if (body.all) return out({ title: p.title, checked: list.length, found: list.map(url => ({ url, share: 0 })) });
   for (let i = 0; i < list.length; i += 4) {
     await Promise.all(list.slice(i, i + 4).map(async u => {
       try {
