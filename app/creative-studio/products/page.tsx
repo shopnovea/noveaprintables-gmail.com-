@@ -2820,6 +2820,18 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  // Owner's "Make first" photo is always arrow stop 1 (gallery or color photo).
  const firstKey=hiddenPhotos.first[product.title];
  const firstUrl=firstKey?[...gallery,...Object.values(shownOptionPhotos)].find(u=>photoKey(u)===firstKey):undefined;
+ const [copyCodes,setCopyCodes]=useState<Record<string,string>>({});
+ const galleryList=gallery.join("|");
+ useEffect(()=>{
+   let active=true;
+   void Promise.all(gallery.map(async u=>{
+     try{const b=await crypto.subtle.digest("SHA-1",new TextEncoder().encode(u));
+       return [u,[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,20)] as const;}
+     catch{return [u,""] as const;}
+   })).then(r=>{if(active)setCopyCodes(Object.fromEntries(r));});
+   return()=>{active=false;};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[galleryList]);
  const pin=firstUrl?1:0;
  const rest=firstUrl?gallery.filter(u=>photoKey(u)!==firstKey):gallery;
  const chosen=options.find(v=>v.variantId===selected);
@@ -2904,7 +2916,10 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  // Owner 12/22: the first arrow stop (color photo) must not repeat as the next
  // stop, or "next" looks stuck. Drop that same photo from the photos after it.
  const stopKey=(optionThumbs.length||(exactPhoto&&!rest.includes(exactPhoto)))&&exactPhoto?photoKey(exactPhoto):null;
- const steps=optionThumbs.length&&stopKey?rest.filter(u=>photoKey(u)!==stopKey):rest;
+ // A color photo can be NOVÉA's stored copy of a regular photo (its file name is
+ // a code made from the original's address), so skip that original too.
+ const copyCode=stopKey?stopKey.split("/").pop()?.replace(/^c-/,"").replace(/\.[a-z]+$/,""):null;
+ const steps=(optionThumbs.length||copyCode)&&stopKey?rest.filter(u=>photoKey(u)!==stopKey&&!(copyCode&&copyCodes[u]===copyCode)):rest;
  // -2 = the chosen color/style photo, picked with the arrows (owner 12/22: with a
  // "Make first" photo, null meant "start over" and the next arrow never moved).
  const shownPhoto=photo===-1?firstUrl:photo===-2?(exactPhoto||gallery[0]):photo===null?(ownerFirst&&firstUrl?firstUrl:(exactPhoto||gallery[0])):steps[photo];
