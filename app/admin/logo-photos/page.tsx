@@ -78,8 +78,11 @@ export default function LogoPhotos(){
     <p style={{fontSize:13,color:"#6b5a62"}}>Takes a few minutes for the whole shop. Keep this page open.</p>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(170px,1fr))",gap:12}}>
       {hits.map(h=>{const on=!off.has(h.url),hidden=done.has(h.url);
-        return <label key={h.url} style={{border:"2px solid "+(hidden?"#4F8A5E":on?plum:"#ddd"),borderRadius:10,padding:8,background:hidden?"#EEF6EF":"#fff",cursor:"pointer",opacity:on||hidden?1:.55}}>
-          <img src={h.url} alt="" loading="lazy" style={{width:"100%",aspectRatio:"1/1",objectFit:"contain",background:"#f5f2ee",borderRadius:6}}/>
+        return <label key={h.url} style={{border:"2px solid "+(hidden?"#4F8A5E":on?plum:"#ddd"),borderRadius:10,padding:8,background:hidden?"#EEF6EF":"#fff",cursor:"pointer"}}>
+          <img src={h.url} alt="Photo could not load" loading="lazy"
+            onError={e=>{const t=e.currentTarget;t.style.display="none";const n=t.nextElementSibling as HTMLElement|null;if(n)n.style.display="flex";}}
+            style={{width:"100%",aspectRatio:"1/1",objectFit:"contain",background:"#d9d4cf",borderRadius:6}}/>
+          <div style={{display:"none",width:"100%",aspectRatio:"1/1",alignItems:"center",justifyContent:"center",textAlign:"center",background:"#f5f2ee",borderRadius:6,fontSize:12,color:"#8a1f3d",padding:8}}>This photo won&apos;t load (shoppers won&apos;t see it either)</div>
           <div style={{fontSize:12,margin:"6px 0 4px",minHeight:30}}>{h.title}</div>
           {hidden?<b style={{color:"#2F5E3B",fontSize:13}}>✓ Hidden</b>:<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:6}}>
           <span style={{fontSize:13}}><input type="checkbox" checked={on} onChange={()=>setOff(s=>{const n=new Set(s);if(n.has(h.url))n.delete(h.url);else n.add(h.url);return n;})}/> Pick</span>

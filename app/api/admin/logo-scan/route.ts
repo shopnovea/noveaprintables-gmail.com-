@@ -80,7 +80,11 @@ export async function POST(request: Request) {
   const m = await readPhotoManifest(p.blueprintId).catch(() => null);
   for (const u of Object.values(m?.photos ?? {})) if (typeof u === "string") urls.add(u);
   const found: Array<{ url: string; share: number }> = [];
-  const list = [...urls].filter(u => allowed(u) && !hiddenKeys.has(photoKey(u)));
+  const seenKeys = new Set<string>();
+  const list = [...urls].filter(u => {
+    if (!allowed(u) || hiddenKeys.has(photoKey(u)) || seenKeys.has(photoKey(u))) return false;
+    seenKeys.add(photoKey(u)); return true;
+  });
   // "all": just list every photo still showing (no scan) for the owner to look over.
   if (body.all) return out({ title: p.title, checked: list.length, found: list.map(url => ({ url, share: 0 })) });
   for (let i = 0; i < list.length; i += 4) {
