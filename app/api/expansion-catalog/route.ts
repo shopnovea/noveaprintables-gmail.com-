@@ -5,6 +5,7 @@ import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {NOV_OWNER_AUDIT_STYLE_QUOTES} from "../../../lib/nov-owner-audit-price-summaries";
 import {hiddenProductIds} from "../../../lib/auto-hidden";
 import {isHiddenTitle} from "../../../lib/hidden-products";
+import {isNoFreeShippingTitle,expansionShopPriceFrom} from "../../../lib/novea-expansion-sale";
 /** Owner-hidden + automatically hidden products, refreshed on every request. */
 let HIDDEN=new Set<number>();
 
@@ -111,6 +112,11 @@ async function recoveredResponse(){
       brand:original?.brand??item.brand,image:original?.image||item.image
     });
   }
+  for(const [id,row] of all){
+    if(!isNoFreeShippingTitle(row.title))continue;
+    const p=await expansionShopPriceFrom(id).catch(()=>null);
+    if(p)all.set(id,{...row,priceFromCents:p.from,priceVaries:p.varies});
+  }
   return NextResponse.json({available:true,source:"recovered-supplier",
     exactSupplierSnapshotAvailable:true,items:[...all.values()].filter(x=>!HIDDEN.has(x.blueprintId)&&!isHiddenTitle(x.title)),hiddenIds:[...HIDDEN],
     checkoutApproved:false},{headers});
@@ -184,6 +190,12 @@ export async function GET(){
       if(!existing.has(row.blueprintId)&&!existingTitles.has(row.title.toLowerCase())){
         items.push(row);existing.set(row.blueprintId,items.length-1);existingTitles.add(row.title.toLowerCase());
       }
+    }
+    // Rugs show the price before shipping (owner 12/23); use checkout's own prices.
+    for(let i=0;i<items.length;i++){
+      if(!isNoFreeShippingTitle(items[i].title))continue;
+      const p=await expansionShopPriceFrom(items[i].blueprintId).catch(()=>null);
+      if(p)items[i]={...items[i],priceFromCents:p.from,priceVaries:p.varies};
     }
     return NextResponse.json({available:true,
       source:recovered?"owner-and-recovered-supplier":"exact-supplier",

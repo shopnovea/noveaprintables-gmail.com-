@@ -288,7 +288,7 @@ export async function POST(request: Request) {
         shipping_rate_data:{
           type:"fixed_amount",
           display_name:paidShip!==undefined
-            ? "US Standard Shipping (larger size)"
+            ? "US "+(t.method==="economy"?"Economy":"Standard")+" Shipping"
             : t.extraCents===0
             ? "US "+(t.method==="economy"?"Economy":"Standard")+" Shipping"
             : "US "+(t.method==="priority"?"Priority":"Standard")+" (faster)",
@@ -345,7 +345,7 @@ export async function POST(request: Request) {
       line_items: [{ price_data: { currency: "usd", tax_behavior: "exclusive", product_data: {
         name: "NOVÉA Personalized " + customerProductName(sku.title) + " — " + sku.option,
         description: paidShip!==undefined
-          ? "Personalized merchandise, one item. Shipping for this larger size is added below."
+          ? "Personalized merchandise, one item. Shipping is added below."
           : "Personalized merchandise, one item.",
         tax_code: stripeTaxCode(sku.title) }, unit_amount: displayPrice }, quantity: 1 }],
       phone_number_collection: { enabled: true },

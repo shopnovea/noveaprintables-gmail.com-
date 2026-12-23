@@ -11,8 +11,14 @@ type Sample={
   modeledContributionCents:number;
   basicShippingMethod?:"economy"|"standard"|null;
   printPosition?:string|null;printWidth?:number|null;printHeight?:number|null;
-  decorationMethod?:string|null
+  decorationMethod?:string|null;
+  /** Owner 12/23: rugs — price shown WITHOUT shipping; shopper pays shipping at checkout. */
+  shopperPaysShipping?:boolean;
 };
+/** Owner 12/23: all rug sizes show the price before shipping, rounded DOWN to .99,
+ * and the real U.S. shipping is added at checkout. */
+export function isNoFreeShippingTitle(title:string){return /\brugs?\b/i.test(title);}
+function down99(c:number){return Math.floor((c+1)/100)*100-1;}
 type Review={blueprintId:number;title:string;providerId:number;providerName:string;
  status:string;hiddenCostRecordId?:string|null;samples:Sample[];
  registeredBasePriceCents?:number};
@@ -157,6 +163,21 @@ async function snapshot():Promise<Snapshot|null>{
       }
       result={...result,priceReviews};
     }
+  }
+  // Rugs: take the built-in shipping out of the shown price (owner 12/23).
+  if(result){
+    const priceReviews:Record<string,Review>={};
+    for(const [id,q] of Object.entries(result.priceReviews)){
+      if(!q||!Array.isArray(q.samples)||!isNoFreeShippingTitle(q.title??"")){priceReviews[id]=q;continue;}
+      const bases=q.samples.map(s=>s.proposedRetailCents-s.basicUSShippingCents).filter(b=>Number.isSafeInteger(b)&&b>=100);
+      priceReviews[id]={...q,
+        samples:q.samples.map(s=>{
+          const lower=down99(s.proposedRetailCents-s.basicUSShippingCents);
+          return Number.isSafeInteger(lower)&&lower>=99?{...s,proposedRetailCents:lower,shopperPaysShipping:true}:s;
+        }),
+        ...(q.registeredBasePriceCents===undefined&&bases.length?{registeredBasePriceCents:Math.min(...bases)}:{})};
+    }
+    result={...result,priceReviews};
   }
   // Products Printify stopped offering are hidden automatically.
   if(result){
@@ -349,17 +370,19 @@ export async function resolveExpansionSku(variantId:number,spot:string|null=null
   // only when the CURRENT manufacturing and US shipping still preserve
   // the owner's $5 contribution AFTER fees and the $1 allowance.
   // The daily checker reports price/cost drift but never hides listings.
+  // Owner 12/23: rugs show the price before shipping; the shopper pays the
+  // real current U.S. shipping at checkout.
+  const shopperPays=sample.shopperPaysShipping===true;
   const fee=Math.ceil(sample.proposedRetailCents*.029)+30;
-  const contribution=sample.proposedRetailCents-currentCost-shipping-fee-100;
+  const contribution=shopperPays
+    ?sample.proposedRetailCents-currentCost-(Math.ceil((sample.proposedRetailCents+shipping)*.029)+30)-100
+    :sample.proposedRetailCents-currentCost-shipping-fee-100;
   // Fixed retail is owner-approved; daily review handles margin drift.
   // Retain supplier availability and artwork geometry verification.
   if(!Number.isFinite(contribution)){expansionReason="margin";return null;}
   // Owner 12/23: big rug sizes (no Economy at Printify) don't include
   // shipping. The rug keeps its shown price and the shopper pays the real
   // Standard rate at checkout. Small rug sizes stay free shipping.
-  // Owner 12/23 chose A: every size keeps free shipping built into its price.
-  // (Checkout still supports paidShippingCents, but nothing sets it.)
-  const shopperPays=false as boolean;
   const itemPrice=shopperPays?sample.proposedRetailCents:sample.proposedRetailCents-shipping;
   if(itemPrice<100){expansionReason="price_low";return null;}
   return{
@@ -371,7 +394,7 @@ export async function resolveExpansionSku(variantId:number,spot:string|null=null
     ...(first.decoration_method?{decorationMethod:first.decoration_method}:{}),
     itemPriceCents:itemPrice,productionCostCents:currentCost,
     shippingMethod:shipRate.method,estimatedShippingCents:shopperPays?0:shipping,
-    modeledContributionCents:shopperPays?contribution+shipping:contribution,
+    modeledContributionCents:contribution,
     ...(shopperPays?{paidShippingCents:shipping}:{}),
     ...(spotChoices.length>1?{spotChoices}:{})
   };
@@ -404,6 +427,14 @@ export async function expansionStyleRegisteredBases(title:string):Promise<number
   return [...new Set(values)];
 }
 /** Saved retail options for catalog display; live eligibility remains enforced in the editor and checkout. */
+/** Shop card "From" price for a style, using the same saved prices checkout uses. */
+export async function expansionShopPriceFrom(blueprintId:number):Promise<{from:number;varies:boolean}|null>{
+  const snap=await snapshot();
+  const q=snap?.priceReviews[String(blueprintId)];
+  if(!q||!Array.isArray(q.samples))return null;
+  const p=q.samples.map(s=>s.proposedRetailCents).filter(c=>cents(c,1));
+  return p.length?{from:Math.min(...p),varies:new Set(p).size>1}:null;
+}
 export async function expansionCatalogOptions(blueprintId:number){
   if(isHiddenProduct(blueprintId))return [];
   const snap=await snapshot();

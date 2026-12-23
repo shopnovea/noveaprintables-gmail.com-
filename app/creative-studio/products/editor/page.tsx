@@ -710,7 +710,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     ? displayMoney(displayPrice)
     : verifiedPreview
       ? verifiedPreview.paidShippingCents!==undefined
-        ? displayMoney(verifiedPreview.itemPriceCents)+" + "+displayMoney(verifiedPreview.paidShippingCents)+" U.S. shipping (larger size)"
+        ? displayMoney(verifiedPreview.itemPriceCents)+" + "+displayMoney(verifiedPreview.paidShippingCents)+" U.S. shipping"
         : displayMoney(verifiedPreview.itemPriceCents)
       : shippingPreviewLoading
         ? "Checking price..."
@@ -737,7 +737,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           itemPriceCents:data.itemPriceCents,estimatedShippingCents:0,
           estimatedTotalCents:data.itemPriceCents,
           shippingMethod:data.shippingMethod,
-          disclaimer:Number.isSafeInteger(data.paidShippingCents)?"Shipping for this larger size is added at checkout.":"",
+          disclaimer:Number.isSafeInteger(data.paidShippingCents)?"Shipping is added at checkout.":"",
           includedBasicUSShipping:true,
           ...(Number.isSafeInteger(data.paidShippingCents)?{paidShippingCents:data.paidShippingCents as number}:{})});
         return;
