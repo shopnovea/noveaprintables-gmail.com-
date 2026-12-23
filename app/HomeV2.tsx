@@ -230,7 +230,7 @@ export default function HomeV2(){
         <div><b>Free U.S. shipping</b><span>Included in every price</span></div>
         <div><b>Free customization</b><span>No design fees, ever</span></div>
         <div><b>Made to order</b><span>Printed just for you</span></div>
-        <div><b>Bulk orders</b><span>5% off 10+, 10% off 25+. <a href="/bulk-orders" style={{textDecoration:"underline"}}>Get a quote</a></span></div>
+        <div><b>Bulk orders</b><span>5% off 10 or more. <a href="/bulk-orders" style={{textDecoration:"underline"}}>Get a quote</a></span></div>
       </div>
     </section>
 

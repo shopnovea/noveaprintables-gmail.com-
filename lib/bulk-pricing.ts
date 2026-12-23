@@ -1,8 +1,8 @@
-/** Bulk order discounts (owner, 12/21): 5% off 10+, 10% off 25+.
+/** Bulk order discounts (owner, 12/23): 5% off 10 or more (was 10% off 25+, dropped).
  * Estimates only: the owner confirms every bulk quote by email, and no
  * quote may go below $5 profit per item. Prices still end in .99. */
 export const BULK_MIN = 10;
-export const BULK_TIERS = [{ min: 25, pct: 10 }, { min: 10, pct: 5 }];
+export const BULK_TIERS = [{ min: 10, pct: 5 }];
 export function bulkPct(qty: number) { return BULK_TIERS.find(t => qty >= t.min)?.pct ?? 0; }
 /** Per-item estimate in cents: discounted, then down to the nearest .99. */
 export function bulkEach(priceCents: number, qty: number) {

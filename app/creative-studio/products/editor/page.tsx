@@ -2756,7 +2756,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 charge is shown before you pay.</p>
             </div>}
             <p className="note">You're only charged if you complete payment.</p>
-            <p className="note" style={{fontWeight:700,color:"#652c46"}}>Need 10 or more? Save 5% on 10+ and 10% on 25+.{" "}
+            <p className="note" style={{fontWeight:700,color:"#652c46"}}>Need 10 or more? Save 5% on 10 or more.{" "}
               <a href={"/bulk-orders?product="+encodeURIComponent(customerProductName(product.name))+"&option="+encodeURIComponent(product.option)+"&variant="+product.id+(displayPrice!==undefined?"&price="+displayPrice:"")} style={{color:"#652c46"}}>Get a bulk quote</a></p>
             {WELCOME_SHOWN&&!mousePadCheckout&&<p className="note" style={{margin:"6px 0",color:"#2F5E3B",fontWeight:700}}>🎁 First order? 10% off is taken off automatically at checkout.</p>}
             <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved || (!mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)))} onClick={() => startCheckout(false)}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
