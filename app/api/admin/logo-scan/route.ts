@@ -60,7 +60,12 @@ export async function POST(request: Request) {
   if (!(await ownerAuthorized(request))) return out({ error: "Sign in to NOVÉA Management first." }, 401);
   let body: { action?: string; blueprintId?: number; any?: boolean; all?: boolean } = {};
   try { body = await request.json(); } catch { /* checked below */ }
-  if (body.action === "list") return out({ products: products() });
+  if (body.action === "list") {
+    // Skip products the owner already hid from the shop.
+    const h = await readHiddenPhotos().catch(() => null);
+    const gone = new Set(Object.keys(h?.products ?? {}).map(Number));
+    return out({ products: products().filter(x => !gone.has(x.blueprintId)) });
+  }
   const p = products().find(x => x.blueprintId === body.blueprintId);
   if (!p) return out({ error: "Unknown product." }, 400);
   const hidden = await readHiddenPhotos().catch(() => ({ photos: {} as Record<string, { url: string }> }));
