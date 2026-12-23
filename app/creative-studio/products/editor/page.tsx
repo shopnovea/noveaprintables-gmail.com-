@@ -863,6 +863,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   const mousePadCheckout = product.id === "71923" && PRINT_WIDTH === 2925 && PRINT_HEIGHT === 2502;
   const [merchCheckoutEnabled, setMerchCheckoutEnabled] = useState(false);
   const [merchTestCheckoutEnabled, setMerchTestCheckoutEnabled] = useState(false);
+  const [testCheckoutNote, setTestCheckoutNote] = useState("");
   useEffect(() => {
     let live = true;
     setMerchCheckoutEnabled(false);
@@ -898,6 +899,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       });
       const result = response.ok ? await response.json() : null;
       if (active) setMerchTestCheckoutEnabled(result?.enabled === true);
+      // Owner only (the server sends a note only to the owner): say why the test is off.
+      if (active) setTestCheckoutNote(result?.enabled !== true && typeof result?.message === "string" ? result.message : "");
     }).catch(() => { if (active) setMerchTestCheckoutEnabled(false); });
     return () => { active = false; };
   }, [accountEmail, mousePadCheckout, displayPrice]);
@@ -2742,6 +2745,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved || (!mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)))} onClick={() => startCheckout(false)}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
             <p className="note">Secure payment by Stripe.</p>
           </> : <p className="note">Design preview only. Purchasing is not enabled for this product.</p>}
+          {!merchTestCheckoutEnabled && testCheckoutNote && !mousePadCheckout && (
+            <p className="note" style={{color:"#8a1f3d"}}>Owner: Test Checkout is off. {testCheckoutNote}</p>
+          )}
           {merchTestCheckoutEnabled && !mousePadCheckout && (
             <div style={{marginTop:14,padding:12,border:"1px solid #c1b5a9",borderRadius:10}}>
               <p className="note"><strong>OWNER TEST ONLY — Stripe test card</strong></p>

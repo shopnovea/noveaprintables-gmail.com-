@@ -24,7 +24,11 @@ export async function GET(request: Request) {
       process.env.KEEPSAKE_TEST_WEBHOOK_SECRET?.startsWith("whsec_") === true &&
       !!process.env.SUPABASE_SERVICE_ROLE_KEY &&
       getApprovedMerchCatalog().length >= 50;
+    const missing=[process.env.STRIPE_TEST_SECRET_KEY?.startsWith("sk_test_")===true?"":"Stripe test secret key",
+      process.env.KEEPSAKE_TEST_WEBHOOK_SECRET?.startsWith("whsec_")===true?"":"Stripe test webhook secret",
+      process.env.SUPABASE_SERVICE_ROLE_KEY?"":"storage key",
+      getApprovedMerchCatalog().length>=50?"":"approved product list"].filter(Boolean);
     return answer(ready, ready ? "Use a Stripe test card. No real charges or Printify orders." :
-      "Test-mode webhook configuration is incomplete. Live checkout remains gated.");
+      "Missing in Vercel settings: " + missing.join(", ") + ". (Names only; no values are shown.)");
   } catch { return answer(false); }
 }
