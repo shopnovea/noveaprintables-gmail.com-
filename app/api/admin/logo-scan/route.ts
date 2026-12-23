@@ -58,7 +58,7 @@ async function greenScore(url: string) {
 
 export async function POST(request: Request) {
   if (!(await ownerAuthorized(request))) return out({ error: "Sign in to NOVÉA Management first." }, 401);
-  let body: { action?: string; blueprintId?: number } = {};
+  let body: { action?: string; blueprintId?: number; any?: boolean } = {};
   try { body = await request.json(); } catch { /* checked below */ }
   if (body.action === "list") return out({ products: products() });
   const p = products().find(x => x.blueprintId === body.blueprintId);
@@ -81,7 +81,8 @@ export async function POST(request: Request) {
       try {
         const s = await greenScore(u);
         // A logo is a small green spot: a few dozen pixels, not most of the photo.
-        if (s && s.n >= 25 && s.share < 0.06 && s.box < 0.25) found.push({ url: u, share: Math.round(s.share * 10000) / 100 });
+        // "any": every photo with a noticeable amount of green (owner picks).
+        if (s && s.n >= 25 && (body.any || (s.share < 0.06 && s.box < 0.25))) found.push({ url: u, share: Math.round(s.share * 10000) / 100 });
       } catch { /* skip */ }
     }));
   }
