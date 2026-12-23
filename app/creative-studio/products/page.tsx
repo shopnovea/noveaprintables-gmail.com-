@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, useEffect, useState ,useRef} from "react";
+import { createContext, useContext, useEffect, useMemo, useState ,useRef} from "react";
 import { photoKey } from "../../../lib/photo-key";
 import { supabase } from "../../../lib/supabase";
 import Link from "next/link";
@@ -1599,7 +1599,10 @@ function visibleOptionPhotos(map:Record<string,string>,keys:Set<string>):Record<
 const CardDetailsContext=createContext<React.ReactNode>(null);
 function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;stylePicker:React.ReactNode;toteSizePicker?:React.ReactNode}) {
  const cardDetails=useContext(CardDetailsContext);
- const images=usePrintifyGallery(p.title,p.images);
+ const hiddenPhotos=useContext(HiddenPhotosContext);
+ // Owner 12/22: older cards respect hidden photos and "Make first" too (display only).
+ const allImages=usePrintifyGallery(p.title,p.images);
+ const images=useMemo(()=>{const v=visiblePhotos(allImages,hiddenPhotos.keys,hiddenPhotos.first[p.title]);return v.length?v:allImages;},[allImages,hiddenPhotos.keys,hiddenPhotos.first,p.title]);
  // Show the unique oval from the second ceramic supplier; its circle
  // duplicates the four-shape ornament. Keep original SKU index intact.
  const isOvalCeramic=p.title==="Ceramic Ornament, 1-Pack";
@@ -1719,6 +1722,20 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
        </>}
    {thumbnailGallery&&<PhotoArrows count={images.length} index={photo}
      onPick={i=>setBrowsedPhoto({option,index:i})}/>}
+ {ownerBrowser()&&displayPhoto.url&&<button type="button" title="Owner only: hide this photo from shoppers"
+   onClick={async e=>{e.stopPropagation();const url=displayPhoto.url!;
+     if(!window.confirm("Hide this photo from the shop?\n\nOnly the picture is hidden. The product, its price and options don't change, and you can bring it back from the admin page."))return;
+     try{await hiddenPhotos.hide(url,p.title);setBrowsedPhoto(null);}
+     catch(err){window.alert(err instanceof Error?err.message:"Could not hide the photo.");}}}
+   style={{position:"absolute",top:6,left:6,zIndex:4,fontSize:11,fontWeight:700,padding:"4px 8px",borderRadius:12,
+     border:"1px solid #652c46",background:"rgba(255,255,255,.95)",color:"#652c46",cursor:"pointer"}}>Hide photo</button>}
+ {ownerBrowser()&&displayPhoto.url&&<button type="button" title="Owner only: show this photo first"
+   onClick={async e=>{e.stopPropagation();const url=displayPhoto.url!;
+     if(!window.confirm("Make this the first photo for "+p.title+"?\n\nOnly the photo order changes. The product, its price and options don't change."))return;
+     try{await hiddenPhotos.makeFirst(url,p.title);setBrowsedPhoto(null);window.alert("Done. This photo is now first.");}
+     catch(err){window.alert(err instanceof Error?err.message:"Could not save.");}}}
+   style={{position:"absolute",top:6,right:6,zIndex:4,fontSize:11,fontWeight:700,padding:"4px 8px",borderRadius:12,
+     border:"1px solid #2F5E3B",background:"rgba(255,255,255,.95)",color:"#2F5E3B",cursor:"pointer"}}>Make first</button>}
  </div>
  {images.length>1 && !thumbnailGallery && !isWooden && !isShirt && !(p.category==="Ornaments" && (matchedPhoto.kind==="exact"||matchedPhoto.kind==="cropped")) &&
    p.title!=="Porcelain Square Magnet" && <div style={{display:"flex",justifyContent:"center",gap:12,alignItems:"center",minHeight:32}}>
