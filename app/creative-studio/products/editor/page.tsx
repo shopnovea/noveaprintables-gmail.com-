@@ -885,6 +885,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     verifiedPreview.itemPriceCents>0 && !!verifiedPreview.shippingMethod);
   const [testingCheckout, setTestingCheckout] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
+  const [checkoutPaused, setCheckoutPaused] = useState(false);
   const checkoutLock = useRef(false);
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
   useEffect(() => {
@@ -1933,6 +1934,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         });
         data=await response.json();
       }
+      setCheckoutPaused(data?.code==="SUPPLIER_BUSY"||data?.code==="SUPPLIER_PAUSED");
       if (!response.ok || data.success !== true || data.testMode !== saved.testMode || typeof data.url !== "string") {
         throw new Error(data.error || "Checkout failed.");
       }
@@ -2777,6 +2779,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             </div>
           )}
           {checkoutError && <p className="error" role="alert">{checkoutError}</p>}
+          {checkoutError && checkoutPaused && <p style={{textAlign:"center",margin:"4px 0 10px"}}>
+            <Link href="/creative-studio/products" style={{color:"#652c46",fontWeight:700}}>Browse other products →</Link></p>}
         </section>
       </div>
 

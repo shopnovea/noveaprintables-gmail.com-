@@ -1,4 +1,5 @@
 import { stripeTaxCode } from "../../../lib/stripe-tax";
+import { sendOwnerAlert } from "../../../lib/owner-alerts";
 import { parseMerchType } from "../../../lib/merch-product-type";
 import { LARGE_ARTWORK_LIMIT } from "../../../lib/artwork-limits";
 import { NextResponse } from "next/server";
@@ -207,7 +208,14 @@ export async function POST(request: Request) {
     if (!releasedExpansion && subtotal + roundingCents - sku.productionCostCents - fee < 500)
       return json({ error: "Supplier pricing requires review." }, 409);
     if (!extra&&!releasedExpansion) {
-      try {
+      // Owner 12/23: Printify sometimes has a short hiccup (HTTP 500, timeout).
+      // Try the same check up to 3 times before pausing. A real change still
+      // fails every time and stays paused. Nothing is ever swapped.
+      let lastProblem="";
+      let passed=false;
+      for(let attempt=0;attempt<3&&!passed;attempt++){
+        if(attempt>0)await new Promise(r=>setTimeout(r,attempt*1200));
+        try {
         if(baby)await verifyBabyKidsSupplierSku(variantId);
         else if(longSleeveReplacementSku(variantId))await verifyLongSleeveReplacementSupplier(sku);
         else if(youthCompetitorSku(variantId))await verifyYouthCompetitorSupplier(sku);
@@ -219,8 +227,25 @@ export async function POST(request: Request) {
         else if(paperGoodsSaleSku(variantId))await verifyPaperGoodsSupplierSku(sku);
         else if(candleSaleSku(variantId))await verifyCandleSupplierSku(sku);
         else await verifyCurrentSupplierSku(sku);
-      } catch {
-        return json({ error: "This supplier option or shipping rate has changed. Checkout is paused for this product." }, 409);
+          passed=true;
+        } catch(e) {
+          lastProblem=e instanceof Error?e.message:String(e);
+        }
+      }
+      if(!passed){
+        const busy=/HTTP 5\d\d|HTTP 429|timeout|timed out|abort|fetch failed|ECONN|network/i.test(lastProblem);
+        const hour=new Date().toISOString().slice(0,13);
+        // One email per product per hour at most (Resend ignores repeats of the same key).
+        await sendOwnerAlert(
+          "Checkout paused: "+sku.title,
+          "A shopper tried to buy "+sku.title+" (variant "+variantId+") and checkout was paused.\n\n"+
+          (busy?"Printify looked busy (it failed 3 tries in a row). It usually clears on its own. Try Fix in Management later.\n\n"
+               :"Printify's option or shipping rate no longer matches. Run Fix on this product in Management.\n\n")+
+          "Nothing was charged. Problem: "+lastProblem.slice(0,300)+(testMode?"\n\n(Test checkout)":""),
+          "checkout-paused-"+variantId+"-"+hour);
+        return json(busy
+          ? { code:"SUPPLIER_BUSY", error: "Our print partner is busy right now. Nothing was charged. Please try again in a few minutes." }
+          : { code:"SUPPLIER_PAUSED", error: "This item can't be ordered right now while we check it with our print partner. Nothing was charged." }, 409);
       }
     }
     // Owner 12/23: 10% off a shopper's FIRST order, taken off automatically.

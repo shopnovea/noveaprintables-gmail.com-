@@ -26,6 +26,12 @@ export default function LogoPhotos(){
   const [any,setAny]=useState(false);
   const [all,setAll]=useState(false);
   const stop=useRef(false);
+  // Saves go one at a time, so quick taps can't overwrite each other.
+  const line=useRef<Promise<unknown>>(Promise.resolve());
+  const [saving,setSaving]=useState<Set<string>>(new Set());
+  function queue<T>(job:()=>Promise<T>):Promise<T>{
+    const next=line.current.then(job,job);line.current=next.catch(()=>undefined);return next;
+  }
   async function scan(){
     setBusy(true);stop.current=false;setHits([]);setOff(new Set());setDone(new Set());const allMode=all;
     try{
@@ -53,13 +59,16 @@ export default function LogoPhotos(){
     const pick=hits.filter(h=>!off.has(h.url)&&!done.has(h.url));
     if(!pick.length)return;
     if(!window.confirm(`Hide ${pick.length} photo(s) from the shop?\n\nOnly the pictures are hidden. Products, prices and options don't change, and you can bring any photo back from Management → Hidden photos.`))return;
-    setBusy(true);let n=0;const ok=new Set(done);
-    for(const h of pick){
-      try{await ownerPost("/api/hidden-photos",{action:"hide",url:h.url,title:h.title});ok.add(h.url);n++;setDone(new Set(ok));}
-      catch{/* keep going */}
+    setBusy(true);let n=0;const ok=new Set(done);let total=0;
+    for(let i=0;i<pick.length;i+=30){
+      const part=pick.slice(i,i+30);
+      try{
+        const r=await queue(()=>ownerPost("/api/hidden-photos",{action:"hideMany",photos:part.map(h=>({url:h.url,title:h.title}))})) as {count?:number};
+        for(const h of part)ok.add(h.url);n+=part.length;total=r.count??total;setDone(new Set(ok));
+      }catch{/* keep going */}
       setStatus(`Hiding… ${n} of ${pick.length}`);
     }
-    setStatus(`Hidden ${n} photo(s). Refresh the shop to see them gone.`);setBusy(false);
+    setStatus(`Hidden ${n} photo(s). Hidden photos list now has ${total}. Refresh the shop to see them gone.`);setBusy(false);
   }
   const left=hits.filter(h=>!off.has(h.url)&&!done.has(h.url)).length;
   return <main style={{maxWidth:1100,margin:"0 auto",padding:"30px 16px",fontFamily:"Arial, sans-serif",color:"#2B1D23"}}>
@@ -86,10 +95,14 @@ export default function LogoPhotos(){
           <div style={{fontSize:12,margin:"6px 0 4px",minHeight:30}}>{h.title}</div>
           {hidden?<b style={{color:"#2F5E3B",fontSize:13}}>✓ Hidden</b>:<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:6}}>
           <span style={{fontSize:13}}><input type="checkbox" checked={on} onChange={()=>setOff(s=>{const n=new Set(s);if(n.has(h.url))n.delete(h.url);else n.add(h.url);return n;})}/> Pick</span>
-          <button type="button" onClick={async e=>{e.preventDefault();e.stopPropagation();
-            try{await ownerPost("/api/hidden-photos",{action:"hide",url:h.url,title:h.title});setDone(d=>new Set(d).add(h.url));}
-            catch(err){window.alert(err instanceof Error?err.message:"Could not hide.");}}}
-            style={{background:plum,color:"#fff",border:0,borderRadius:8,padding:"5px 10px",fontWeight:700,fontSize:12,cursor:"pointer"}}>Hide now</button></div>}
+          <button type="button" disabled={saving.has(h.url)} onClick={async e=>{e.preventDefault();e.stopPropagation();
+            setSaving(s=>new Set(s).add(h.url));
+            try{const r=await queue(()=>ownerPost("/api/hidden-photos",{action:"hide",url:h.url,title:h.title})) as {photos?:Record<string,unknown>};
+              setDone(d=>new Set(d).add(h.url));
+              if(r.photos)setStatus(`Saved. Hidden photos list now has ${Object.keys(r.photos).length}.`);}
+            catch(err){window.alert(err instanceof Error?err.message:"Could not hide.");}
+            finally{setSaving(s=>{const n=new Set(s);n.delete(h.url);return n;});}}}
+            style={{background:plum,color:"#fff",border:0,borderRadius:8,padding:"5px 10px",fontWeight:700,fontSize:12,cursor:"pointer"}}>{saving.has(h.url)?"Saving…":"Hide now"}</button></div>}
         </label>;})}
     </div>
   </main>;

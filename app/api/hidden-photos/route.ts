@@ -2,7 +2,7 @@ import "server-only";
 import { clearHiddenProductCache } from "../../../lib/auto-hidden";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { readHiddenPhotos, hidePhoto, showPhoto, makeFirstPhoto, setNoColorPhotos, setProductHidden } from "../../../lib/hidden-photos";
+import { readHiddenPhotos, hidePhoto, hidePhotos, showPhoto, makeFirstPhoto, setNoColorPhotos, setProductHidden } from "../../../lib/hidden-photos";
 import { photoKey } from "../../../lib/photo-key";
 
 /** GET (public): which photos the shop should skip. POST (owner only):
@@ -41,6 +41,16 @@ export async function POST(request: Request) {
     if (body.action === "hide" && typeof body.url === "string" && /^https:\/\//.test(body.url)) {
       const v = await hidePhoto(body.url, typeof body.title === "string" ? body.title : "");
       return NextResponse.json({ ok: true, photos: v.photos }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (body.action === "hideMany" && Array.isArray((body as {photos?:unknown}).photos)) {
+      const list = ((body as {photos:unknown[]}).photos).slice(0, 60).flatMap(p => {
+        const q = p as { url?: unknown; title?: unknown };
+        return typeof q?.url === "string" && /^https:\/\//.test(q.url)
+          ? [{ url: q.url, title: typeof q.title === "string" ? q.title : "" }] : [];
+      });
+      if (!list.length) return NextResponse.json({ error: "No photos to hide." }, { status: 400 });
+      const v = await hidePhotos(list);
+      return NextResponse.json({ ok: true, photos: v.photos, count: Object.keys(v.photos).length }, { headers: { "Cache-Control": "no-store" } });
     }
     if (body.action === "show" && typeof body.key === "string" && body.key.length < 600) {
       const v = await showPhoto(body.key);
