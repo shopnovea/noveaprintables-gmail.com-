@@ -96,7 +96,7 @@ export async function POST(request: Request) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (apiKey) {
     const from = process.env.NOVEA_FREE_PAGES_FROM?.trim() || "NOVÉA ODELIS <hello@mail.noveaodelis.com>";
-    const text = `Hi ${f.name},\n\nThanks for your bulk order request: ${f.qty} × ${f.product}${f.option ? " (" + f.option + ")" : ""}.\n${each ? `Your estimate: about ${money(each)} each, ${money(each * f.qty)} total, with free U.S. shipping. ` : ""}We will email you a confirmed quote and how to pay within 2 business days. Nothing has been charged.\n\nNOVÉA ODELIS · noveaodelis.com`;
+    const text = `Hi ${f.name},\n\nThanks for your bulk order request: ${f.qty} × ${f.product}${f.option ? " (" + f.option + ")" : ""}.\n${each ? `Your estimate: about ${money(each)} each, ${money(each * f.qty)} total. ` : ""}We will email you a confirmed quote and how to pay within 2 business days. Nothing has been charged.\n\nNOVÉA ODELIS · noveaodelis.com`;
     await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": "novea-bulk-copy-" + id },
       body: JSON.stringify({ from, to: [f.email], subject: "We got your bulk order request", text }), signal: AbortSignal.timeout(10000) }).catch(() => null);
   }

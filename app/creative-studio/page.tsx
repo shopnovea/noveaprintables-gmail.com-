@@ -35,7 +35,7 @@ export default function CreativeStudioPage() {
               <Link className="cs-btn" href="/creative-studio/products">Create a design</Link>
               <Link className="cs-btn cs-btn-outline" href={SHOP}>Shop gifts</Link>
             </div>
-            <p className="cs-perks">Free customization · Free U.S. shipping</p>
+            <p className="cs-perks">Free customization · Most items ship free</p>
           </div>
         </section>
 

@@ -410,7 +410,7 @@ export async function POST(request: Request) {
             display_name:
               shippingMethod === "standard"
                 ? "Standard US Shipping"
-                : shippingCents === 0 ? "Free US Shipping" : "US Shipping",
+                : "US Shipping",
             fixed_amount: {
               amount: shippingCents,
               currency: config.currency,

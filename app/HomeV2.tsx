@@ -120,7 +120,7 @@ export default function HomeV2(){
           {current?<a href={productHref(current.title)} className="nh-slide-card">
             <img src={photo(current)} alt={current.title}/>
             <span className="nh-slide-caption"><b>{current.title}</b>
-              <span>Free customization · Free U.S. shipping</span></span>
+              <span>Free customization · Most items ship free</span></span>
           </a>:<div className="nh-slide-card nh-slide-empty" aria-hidden="true"/>}
           {slides.length>1&&<div className="nh-slide-controls">
             <button type="button" aria-label="Previous product"
@@ -194,7 +194,6 @@ export default function HomeV2(){
           <span className="nh-card-img"><img src={photo(i)} alt="" loading="lazy"/></span>
           <span className="nh-card-title">{i.title}</span>
           <span className="nh-card-price">{i.priceVaries?"From ":""}{money(i.priceFromCents as number)}</span>
-          <span className="nh-card-ship">Free shipping</span>
         </a>)}
       </div>
     </section>)}
@@ -227,7 +226,7 @@ export default function HomeV2(){
 
     <section className="nh-trust" aria-label="Why shop NOVÉA">
       <div className="nh-wrap nh-trust-inner">
-        <div><b>Free U.S. shipping</b><span>Included in every price</span></div>
+        <div><b>Most items ship free</b><span>Shipping is built into the price</span></div>
         <div><b>Free customization</b><span>No design fees, ever</span></div>
         <div><b>Made to order</b><span>Printed just for you</span></div>
         <div><b>Bulk orders</b><span>5% off 10 or more. <a href="/bulk-orders" style={{textDecoration:"underline"}}>Get a quote</a></span></div>

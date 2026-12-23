@@ -4,7 +4,7 @@ import ReadyGrid from "./ReadyGrid";
 
 export const metadata: Metadata = {
   title: "Ready-Made Designs | NOVÉA ODELIS",
-  description: "Full-color designs by NOVÉA artists, ready to put on mugs, shirts, ornaments and more. Free U.S. shipping.",
+  description: "Full-color designs by NOVÉA artists, ready to put on mugs, shirts, ornaments and more.",
   alternates: { canonical: "/designs" },
 };
 

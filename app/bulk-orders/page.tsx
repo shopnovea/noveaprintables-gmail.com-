@@ -4,7 +4,7 @@ import BulkRequestForm from "./BulkRequestForm";
 
 export const metadata: Metadata = {
   title: "Bulk Orders | NOVÉA ODELIS",
-  description: "Ordering 10 or more personalized gifts? Save 5% on 10 or more, with free U.S. shipping.",
+  description: "Ordering 10 or more personalized gifts? Save 5% on 10 or more.",
   alternates: { canonical: "/bulk-orders" },
 };
 
@@ -13,8 +13,7 @@ export default function BulkOrdersPage() {
   return <main style={{ maxWidth: 820, margin: "0 auto", padding: "36px 20px 60px", color: "#2B1D23" }}>
     <h1 style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 38, margin: "0 0 8px" }}>Bulk orders</h1>
     <p style={{ fontSize: 17, lineHeight: 1.6, margin: "0 0 20px" }}>
-      Family reunions, teams, teachers, weddings, businesses: order 10 or more of the same personalized item and save.
-      Free U.S. shipping is still included.</p>
+      Family reunions, teams, teachers, weddings, businesses: order 10 or more of the same personalized item and save.</p>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 12, margin: "0 0 26px" }}>
       {[["10 or more items", "5% off"], ["Mix sizes & colors", "Same design, any mix"]].map(([h, t]) =>
         <div key={h} style={{ background: "#FAF6F8", border: "1px solid #EADDE3", borderRadius: 14, padding: 16, textAlign: "center" }}>

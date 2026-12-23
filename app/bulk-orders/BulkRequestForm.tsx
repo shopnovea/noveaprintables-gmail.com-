@@ -55,7 +55,7 @@ export default function BulkRequestForm() {
       <input style={{ ...box, maxWidth: 160 }} type="number" min={BULK_MIN} max={5000} value={qty} onChange={e => setQty(Math.max(0, Math.floor(Number(e.target.value) || 0)))} required /></label>
     {valid && qty >= BULK_MIN && <div style={{ background: "#FAF6F8", borderRadius: 12, padding: "12px 14px", margin: "10px 0 0" }}>
       <b style={{ color: plum }}>Estimate: {money(each)} each · {money(each * qty)} total</b>
-      <span style={{ display: "block", fontSize: 14, marginTop: 4 }}>{bulkPct(qty)}% off the regular {money(priceCents)}. Free U.S. shipping included. Final price confirmed by email.</span></div>}
+      <span style={{ display: "block", fontSize: 14, marginTop: 4 }}>{bulkPct(qty)}% off the regular {money(priceCents)}. Final price confirmed by email.</span></div>}
     <label style={label}>Sizes and colors <span style={{ fontWeight: 400 }}>(for clothing, e.g. 4 S, 6 M, 2 L — all black)</span><textarea style={{ ...box, minHeight: 60 }} value={f.sizes} onChange={set("sizes")} maxLength={600} /></label>
     <label style={label}>Your design <span style={{ fontWeight: 400 }}>(optional: PNG, JPG or PDF up to 35 MB. You can also describe it below.)</span>
       <input style={{ ...box, padding: 9 }} type="file" accept="image/png,image/jpeg,application/pdf" onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>

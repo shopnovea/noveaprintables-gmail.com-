@@ -707,14 +707,14 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   const verifiedPreview=shippingPreview?.variantId===Number(product.id)&&shippingPreview.productName===product.name
     ? shippingPreview : null;
   const displayPriceText=product.id==="71923"&&displayPrice!==undefined
-    ? displayMoney(displayPrice)+" · FREE U.S. SHIPPING"
+    ? displayMoney(displayPrice)
     : verifiedPreview
       ? verifiedPreview.paidShippingCents!==undefined
         ? displayMoney(verifiedPreview.itemPriceCents)+" + "+displayMoney(verifiedPreview.paidShippingCents)+" U.S. shipping (larger size)"
-        : displayMoney(verifiedPreview.itemPriceCents)+" · FREE U.S. SHIPPING"
+        : displayMoney(verifiedPreview.itemPriceCents)
       : shippingPreviewLoading
-        ? "Checking shipping-included price..."
-        : "Shipping-included price not currently available";
+        ? "Checking price..."
+        : "Price not currently available";
   async function checkDraftShipping() {
     if (shippingPreviewLoading || product.id === "71923") return;
     setShippingPreviewLoading(true);
@@ -737,7 +737,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           itemPriceCents:data.itemPriceCents,estimatedShippingCents:0,
           estimatedTotalCents:data.itemPriceCents,
           shippingMethod:data.shippingMethod,
-          disclaimer:Number.isSafeInteger(data.paidShippingCents)?"Shipping for this larger size is added at checkout.":"FREE U.S. SHIPPING",
+          disclaimer:Number.isSafeInteger(data.paidShippingCents)?"Shipping for this larger size is added at checkout.":"",
           includedBasicUSShipping:true,
           ...(Number.isSafeInteger(data.paidShippingCents)?{paidShippingCents:data.paidShippingCents as number}:{})});
         return;
@@ -2743,7 +2743,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       )}
       {!canCheckout && <p className="novea-option-hold">This option is unavailable to order right now. You can still save your design.</p>}
           {canCheckout ? <>
-            {mousePadCheckout && <p className="note"><strong>$14.99 — <span className="novea-free-shipping-text">FREE U.S. SHIPPING</span></strong></p>}
+            {mousePadCheckout && <p className="note"><strong>$14.99</strong></p>}
             <p className="note">{!accountReady ? "Checking account..." : accountEmail ? `Signed in as ${accountEmail}` : "Sign in to order your personalized product."}</p>
             <p className="note"><a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">{accountEmail ? "My Designs" : "Sign In / Create Account (new tab)"}</a>
               {!accountEmail&&" · After signing in, return to this tab. Your artwork should still be here."}</p>
@@ -2756,7 +2756,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
               lineHeight:1.5
             }}>
               <strong>Delivery options</strong>
-              <p style={{margin:"5px 0 0"}}>Basic U.S. shipping is included. If faster
+              <p style={{margin:"5px 0 0"}}>If faster
                 shipping is offered, you can choose it at checkout; any extra
                 charge is shown before you pay.</p>
             </div>}

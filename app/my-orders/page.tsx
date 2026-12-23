@@ -846,7 +846,7 @@ export default function MyOrders() {
                           <p className="order-date">If faster delivery was selected, its charge is part of the final total shown here.</p>
                         </> : <>
                           <div><span>Subtotal</span><span>{money(subtotal)}</span></div>
-                          <div><span>Shipping</span><span>{shipping===0?"Free":money(shipping)}</span></div>
+                          <div><span>Shipping</span><span>{money(shipping)}</span></div>
                         </>}
                         <div className="total">
                           <strong>Order total before tax</strong>

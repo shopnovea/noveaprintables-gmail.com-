@@ -26,7 +26,7 @@ export default function TermsOfUse() {
 
         <h2 style={heading}>Purchases, Downloads and Shipping</h2>
         <p>Purchased digital files are made available after checkout. Keep your private purchase confirmation or use your available My Orders account download tools if you need to access them again.</p>
-        <p>Eligible personalized products ship after production to the U.S. address provided at checkout. Standard U.S. shipping is included where a product advertises Free U.S. Shipping; faster options may carry an additional charge. Delivery dates are not guaranteed.</p>
+        <p>Eligible personalized products ship after production to the U.S. address provided at checkout. Standard U.S. shipping is included in each product&apos;s listed price; faster options may carry an additional charge. Delivery dates are not guaranteed.</p>
 
         <h2 style={heading}>Refunds, Returns and Consumer Rights</h2>
         <p>Please review our <a href="/refund-policy" style={{ color: '#652C46', textDecoration: 'underline' }}>Returns &amp; Refunds Policy</a>. Nothing in these terms limits any consumer rights or remedies that cannot lawfully be waived.</p>

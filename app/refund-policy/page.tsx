@@ -43,7 +43,7 @@ export default function RefundPolicyPage() {
         <p>We will review the issue with the fulfillment provider and offer a replacement, correction or refund when appropriate. Please contact us before sending anything back; an unsolicited return may not be accepted. If we require a return because of a confirmed seller or production error, we will explain the process and cover the necessary return shipping.</p>
 
         <h2 style={heading}>Shipping and Delivery</h2>
-        <p>Eligible personalized products are produced after checkout and shipped to the U.S. address provided by the customer. When a product is marked <strong>Free U.S. Shipping</strong>, the standard U.S. shipping cost is included in its listed price. Optional faster shipping may be offered at checkout when available.</p>
+        <p>Eligible personalized products are produced after checkout and shipped to the U.S. address provided by the customer. Standard U.S. shipping is included in each product&apos;s listed price. Optional faster shipping may be offered at checkout when available.</p>
         <p>Production and delivery estimates are not guarantees. Shipping options, eligibility and final costs are confirmed before payment. Digital downloads are delivered electronically, not by mail.</p>
 
         <h2 style={heading}>Your Consumer Rights</h2>

@@ -37,7 +37,7 @@ export async function GET(){
  for(const p of candidates){
  if(seen.has(p.variantId)||[38526,179114,261570,38037,87747,87633,69369,120770].includes(p.variantId)||!active.has(p.title)||!Number.isSafeInteger(p.price)||p.price<=0||!/^https:\/\/images\.printify\.com\//.test(p.image))continue;
  seen.add(p.variantId);
- lines.push([String(p.variantId),p.title+" — "+p.option,"Personalized "+p.title+". Customize with your own artwork. U.S. shipping included.",origin+"/creative-studio/products/editor?variant="+p.variantId,p.image,(p.price/100).toFixed(2)+" USD",enabled?"in stock":"out of stock","new","NOVÉA ODELIS",p.category,String(p.blueprintId)].map(csv).join(","));
+ lines.push([String(p.variantId),p.title+" — "+p.option,"Personalized "+p.title+". Customize with your own artwork.",origin+"/creative-studio/products/editor?variant="+p.variantId,p.image,(p.price/100).toFixed(2)+" USD",enabled?"in stock":"out of stock","new","NOVÉA ODELIS",p.category,String(p.blueprintId)].map(csv).join(","));
  }
  if(!seen.size)throw Error("No registered catalog products");
  return new Response(lines.join("\r\n")+"\r\n",{headers:{"Content-Type":"text/csv; charset=utf-8","Cache-Control":"public, s-maxage=3600, stale-while-revalidate=3600"}});

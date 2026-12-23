@@ -1804,9 +1804,6 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
    {isWooden&&<span style={{fontSize:13,fontWeight:600,marginLeft:8}}>for ONE ornament</span>}
  </p>
  {displayedPrice!==null&&<p style={{fontSize:12,margin:"4px 0 0",fontWeight:650,color:"#652C46"}}>Finished personalized product · No design fee</p>}
- {displayedPrice!==null&&<p className="novea-free-shipping-text" style={{fontSize:13,margin:"5px 0 0",fontWeight:700,lineHeight:1.45}}>
-   {rugShipNote(p.title)}
- </p>}
  {largeApparelSize&&!canOrder&&!priceLoading&&<p role="status" style={{
    fontSize:13,lineHeight:1.5,color:"#604F55",margin:"5px 0 0"
  }}>
@@ -2159,7 +2156,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
       {price!==null&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
       {price!==null&&!fixedPriceReady&&<p className="novea-specialty-status">Availability is checked again before payment.</p>}
       {fixedPriceReady
-        ?<p className="novea-specialty-status novea-free-shipping-text">FREE U.S. SHIPPING</p>
+        ?null
         :<p className="novea-specialty-status">
           {selectedBabyOutOfStock?"Out of stock":
             !approvedChoice
@@ -2312,9 +2309,6 @@ function SpecialtyProductCard({product:p}:{product:Product}){
           ?priceLabel(verifiedCatalogPrices.get(selected)??variant.retailCents):"Price not approved"}
       </p>
       {variant&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
-      {variant&&<p className="novea-specialty-status novea-free-shipping-text">
-        {rugShipNote(p.title)}
-      </p>}
       {variant&&<p className="novea-specialty-status">
         Supplier availability is confirmed at checkout.
       </p>}
@@ -2707,10 +2701,8 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
       <h3>{customerProductName(product.title)}</h3>
       {chosenReady?<p className="novea-browse-detail-quote">
         <strong>{"$"+(chosenReady.priceCents/100).toFixed(2)}</strong>
-        <span style={{color:"#247A43",fontWeight:700}}>Free U.S. Shipping</span>
       </p>:quote&&<p className="novea-browse-detail-quote">
         <strong>{"$"+(quote.cents/100).toFixed(2)}</strong>
-        <span style={{color:"#247A43",fontWeight:700}}>Free U.S. Shipping</span>
         <span>Select an available priced option to customize.</span>
       </p>}
       {readyOptions.length>0&&<div style={{display:"grid",gap:9,margin:"14px 0"}}>
@@ -3005,7 +2997,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      onChange={id=>{setSelected(Number(id));setPhoto(null);setUserPicked(true);}}/>}
    {cardDetails}
    <div className="novea-card-purchase"><p className="novea-specialty-price">{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
-   {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><p style={{fontSize:12,color:"#247A43",margin:"4px 0 8px"}}>{rugShipNote(product.title)}</p></>}
+   {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p></>}
    {chosen&&stockState==="out"?<>
        <p role="status" style={{fontSize:13,fontWeight:700,color:"#8d3f56",margin:"4px 0"}}>This size/color isn't available right now. Please choose another.</p>
        {ownerBrowser()&&<p style={{fontSize:11,color:"#777",margin:"0 0 4px"}}>Owner note: {stock?.reason??"unknown"}</p>}
@@ -3018,8 +3010,6 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
 /** One entry per photo: Printify serves the same photo at several addresses
  * (/api/catalog/ID?s=520, /ID…); its 24-character ID identifies it. */
 /** True on the owner's own browsers (marked when Management is opened). */
-/** Owner 12/23: rugs ship free only in the small 24″ × 36″ size. */
-function rugShipNote(_title:string){return "FREE U.S. SHIPPING";}
 function ownerBrowser(){try{return localStorage.getItem("novea-owner-browser")==="1";}catch{return false;}}
 function uniquePhotos(list:readonly string[]):string[]{
   const seen=new Set<string>();
@@ -3137,7 +3127,11 @@ function matchesCatalogSearch(p:Product,query:string){
    [/\b(?:journal|notebook|card|sticker)\b/,"school office writing notes paper"],
    [/\b(?:cap|hat|beanie|visor|trucker)\b/,"hat hats cap caps head"],
    [/\b(?:case|mouse|laptop|airpod|phone)\b/,"tech phone computer desk"],
-   [/\b(?:candle)\b/,"candle candles scent scented relax"] ] as const;
+   [/\b(?:candle)\b/,"candle candles scent scented relax"],
+   // Owner 12/23: "shoe"/"shoes" found nothing; sneakers and clogs did.
+   [/\b(?:sneakers?|shoes?|clogs?|slides?|flip flops?|sandals?|slippers?|boots?|high tops?|loafers?|footwear)\b/,"shoe shoes footwear sneaker sneakers"],
+   [/\b(?:hoodies?|sweatshirts?|crewnecks?|tank tops?|tanks?|jackets?|pullovers?|polos?|jerseys?|leggings|joggers|sweatpants|shorts|pajamas?|socks?)\b/,"clothing clothes apparel"],
+   [/\b(?:necklaces?|bracelets?|earrings?|charms?|pendants?|rings?)\b/,"jewelry jewellery"] ] as const;
  let hay=normalizeCatalogSearch([customerProductName(p.title),p.title,storefrontCategory(p),p.category,p.brand??"",...p.options].join(" "));
  for(const [pattern,words] of aliases)if(pattern.test(hay))hay+=" "+words;
  return normalizeCatalogSearch(query).split(/\s+/).filter(Boolean).every(term=>hay.includes(term)|| (term.length>3&&term.endsWith("s")&&hay.includes(term.slice(0,-1))));
@@ -3518,7 +3512,7 @@ for(const p of publishedProducts){
    </nav>
    <header className="novea-shop-head">
      <h1>Shop personalized gifts</h1>
-     <p>Free customization · Free U.S. shipping · Pay only when you order</p>
+     <p>Free customization · Most items ship free · Pay only when you order</p>
      {fromStudio&&<p role="status" className="novea-studio-message">Your Creative Studio artwork is ready. Pick the product you'd like to personalize.</p>}
    </header>
    <nav className="novea-chips" aria-label="Shop by category">
@@ -3665,7 +3659,7 @@ for(const p of publishedProducts){
      </nav>}
 
    </section>
-   <p className="novea-note">Free U.S. shipping is included in every price. Your price and order are double-checked before you pay. Photos may not show the exact color, size or shape you pick.</p>
+   <p className="novea-note">Your price and order are double-checked before you pay. Photos may not show the exact color, size or shape you pick.</p>
    <footer className="novea-footer">Questions? <a href="mailto:noveaprintables@gmail.com">Contact NOVÉA ODELIS</a></footer>
    {showBackToTop&&!viewingProduct&&
      <button type="button" className="novea-back-to-top"
