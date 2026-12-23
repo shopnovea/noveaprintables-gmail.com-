@@ -2814,7 +2814,12 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  },[photosPending,product.blueprintId]);
  // Once the real-photo list arrives it replaces the saved photo, which can
  // be one of Printify's flat drawings.
- const gallery=visiblePhotos(skipOwnerHiddenPhoto(product.title,uniquePhotos(details?.images?.length?details.images:product.images)),hiddenPhotos.keys,hiddenPhotos.first[product.title]);
+ const fullGallery=visiblePhotos(skipOwnerHiddenPhoto(product.title,uniquePhotos(details?.images?.length?details.images:product.images)),hiddenPhotos.keys,hiddenPhotos.first[product.title]);
+ // Owner 12/22 (Bib Apron): only one option is for sale and its photo was picked
+ // from the catalog BY COLOR, so the other catalog photos show colors that
+ // can't be bought. Show just the photo of the one that can.
+ const soleColorPhoto=options.length===1&&!hiddenPhotos.noColor.has(product.title)?optionPhotos[String(options[0].variantId)]:undefined;
+ const gallery=soleColorPhoto&&/\/c-[0-9a-f]{20}\.[a-z]+$/i.test(photoKey(soleColorPhoto))&&!hiddenPhotos.keys.has(photoKey(soleColorPhoto))?[soleColorPhoto]:fullGallery;
  // Hidden photos never show, color photos included (display only).
  const shownOptionPhotos=hiddenPhotos.noColor.has(product.title)?{}:visibleOptionPhotos(optionPhotos,hiddenPhotos.keys);
  // Owner's "Make first" photo is always arrow stop 1 (gallery or color photo).
