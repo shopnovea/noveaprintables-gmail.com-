@@ -962,6 +962,16 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   // A negative sticky offset handles workspaces taller than the viewport;
   // shorter workspaces stay fully visible with a normal top margin.
   const stickyWorkspaceRef = useRef<HTMLElement>(null);
+  // "See preview" button: shows only while the preview is scrolled out of view.
+  const previewBoxRef = useRef<HTMLDivElement>(null);
+  const [previewOffScreen, setPreviewOffScreen] = useState(false);
+  useEffect(() => {
+    const box = previewBoxRef.current;
+    if (!box || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setPreviewOffScreen(!e.isIntersecting), { threshold: 0.15 });
+    io.observe(box);
+    return () => io.disconnect();
+  }, []);
   const [stickyWorkspaceTop, setStickyWorkspaceTop] = useState(20);
   useEffect(() => {
     const card = stickyWorkspaceRef.current;
@@ -969,7 +979,10 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     const updateStickyPosition = () => {
       const cardHeight = card.getBoundingClientRect().height;
       const viewportHeight = window.innerHeight;
-      const nextTop = Math.min(20, viewportHeight - cardHeight - 20);
+      // Owner 12/23: the panel is never taller than the screen (it scrolls
+      // inside), so it always pins at the top with the tools in reach.
+      void cardHeight; void viewportHeight;
+      const nextTop = 12;
       setStickyWorkspaceTop(current =>
         Math.abs(current - nextTop) < 1 ? current : nextTop);
     };
@@ -2297,8 +2310,10 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           )}
         </section>
 
+        {previewOffScreen && <button type="button" className="novea-see-preview"
+          onClick={() => previewBoxRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>👀 See preview</button>}
         <section className="controls">
-          <div className="novea-shirt-art-preview novea-preview-sticky">
+          <div ref={previewBoxRef} className="novea-shirt-art-preview novea-preview-sticky">
             <h3 style={{textAlign:"center",margin:"0 0 10px",color:"#652c46"}}>
               {(!!shirtPhoto||isVerifiedBabyFabric)&&!pickedSpot
                 ? "Your Design on the Shirt"
@@ -2830,8 +2845,13 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
 
         .preview-section {
           position: sticky;
-          top: 20px;
+          top: 12px;
           align-self: start;
+          max-height: calc(100vh - 24px);
+          overflow-y: auto;
+        }
+        @media (max-width: 760px) {
+          .preview-section { position: static; max-height: none; overflow: visible; }
         }
 
         h2 {
@@ -2851,8 +2871,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         .novea-blank-toggle button { border: 1px solid #c9bfc4; background: #fff; color: #652c46; border-radius: 18px; padding: 6px 12px; font-weight: 700; cursor: pointer; min-height: 36px; }
         .novea-blank-toggle { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 13px; font-weight: 700; color: #652c46; }
         .novea-blank-toggle button[aria-pressed="true"] { background: #652c46; color: #fff; border-color: #652c46; }
-        .novea-preview-sticky { position: sticky; top: 12px; z-index: 5; }
-        @media (max-width: 760px) { .novea-preview-sticky { position: static; } }
+        .novea-preview-sticky { position: static; }
+        .novea-see-preview { position: fixed; right: 18px; bottom: 74px; z-index: 40; background: #652c46; color: #fff; border: 0;
+          border-radius: 99px; padding: 10px 16px; font-weight: 700; font-size: 15px; box-shadow: 0 4px 14px rgba(0,0,0,.18); cursor: pointer; }
         .novea-quick-text { border: 2px solid #E3D6DC; border-radius: 14px; padding: 10px; margin: 0 0 12px; background: #FBF8F9; }
         .novea-quick-text textarea { width: 100%; box-sizing: border-box; font-size: 17px; padding: 10px; border: 1px solid #c9bfc4; border-radius: 10px; }
         .novea-quick-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; justify-content: center; }
