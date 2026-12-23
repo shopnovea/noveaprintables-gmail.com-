@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
 import { getPrintifyConfig } from "../../../../lib/printify";
 import { readPhotoManifest } from "../../../../lib/option-photos";
-import { readHiddenPhotos } from "../../../../lib/hidden-photos";
+import { readShopList, readHiddenPhotos } from "../../../../lib/hidden-photos";
 import { photoKey } from "../../../../lib/photo-key";
 import { realPhotosOnly } from "../../../../lib/real-photos";
 import { NOV_PUBLIC_288_STYLES } from "../../../../lib/nov-public-288-styles";
@@ -83,7 +83,19 @@ export async function POST(request: Request) {
     // Skip products the owner already hid from the shop.
     const h = await readHiddenPhotos().catch(() => null);
     const gone = new Set(Object.keys(h?.products ?? {}).map(Number));
-    return out({ products: (await products(new URL(request.url).origin)).filter(x => !gone.has(x.blueprintId)) });
+    // Use the exact cards the shop last showed the owner; fall back to the full lists.
+    const saved = await readShopList();
+    if (saved && saved.list.length) {
+      const seen = new Map<number, { blueprintId: number; title: string; image?: string }>();
+      let noId = 0;
+      for (const c of saved.list) {
+        if (typeof c.blueprintId !== "number") { noId++; continue; }
+        if (gone.has(c.blueprintId) || seen.has(c.blueprintId)) continue;
+        seen.set(c.blueprintId, { blueprintId: c.blueprintId, title: c.title, image: c.image || undefined });
+      }
+      return out({ products: [...seen.values()], shopCards: saved.list.length, noId, savedAt: saved.at });
+    }
+    return out({ products: (await products(new URL(request.url).origin)).filter(x => !gone.has(x.blueprintId)), fallback: true });
   }
   if (!Number.isSafeInteger(body.blueprintId)) return out({ error: "Unknown product." }, 400);
   const p = { blueprintId: body.blueprintId as number,

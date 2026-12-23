@@ -35,7 +35,10 @@ export default function LogoPhotos(){
   async function scan(){
     setBusy(true);stop.current=false;setHits([]);setOff(new Set());setDone(new Set());const allMode=all;
     try{
-      const {products}=await ownerPost("/api/admin/logo-scan",{action:"list"}) as {products:{blueprintId:number;title:string;image?:string}[]};
+      const listed=await ownerPost("/api/admin/logo-scan",{action:"list"}) as {products:{blueprintId:number;title:string;image?:string}[];shopCards?:number;fallback?:boolean};
+      const {products}=listed;
+      const note=listed.fallback?" · Tip: open the shop once while signed in, so this matches it exactly"
+        :listed.shopCards?` · from the ${listed.shopCards} shop cards (some cards share one product)`:"";
       let i=0,photos=0;const all:Hit[]=[];
       const work=async()=>{
         while(!stop.current&&i<products.length){
@@ -47,7 +50,7 @@ export default function LogoPhotos(){
             if(allMode)setOff(o=>{const n=new Set(o);for(const f of r.found)n.add(f.url);return n;});
             setHits([...all]);
           }catch{/* skip this product */}
-          setStatus(`Checked ${Math.min(i,products.length)} of ${products.length} products (${photos} photos) · found ${all.length}`);
+          setStatus(`Checked ${Math.min(i,products.length)} of ${products.length} products (${photos} photos) · found ${all.length}${note}`);
         }
       };
       await Promise.all([work(),work()]);

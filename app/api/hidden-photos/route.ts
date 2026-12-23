@@ -2,7 +2,7 @@ import "server-only";
 import { clearHiddenProductCache } from "../../../lib/auto-hidden";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { readHiddenPhotos, hidePhoto, hidePhotos, showPhoto, makeFirstPhoto, setNoColorPhotos, setProductHidden } from "../../../lib/hidden-photos";
+import { readHiddenPhotos, hidePhoto, hidePhotos, saveShopList, showPhoto, makeFirstPhoto, setNoColorPhotos, setProductHidden } from "../../../lib/hidden-photos";
 import { photoKey } from "../../../lib/photo-key";
 
 /** GET (public): which photos the shop should skip. POST (owner only):
@@ -41,6 +41,16 @@ export async function POST(request: Request) {
     if (body.action === "hide" && typeof body.url === "string" && /^https:\/\//.test(body.url)) {
       const v = await hidePhoto(body.url, typeof body.title === "string" ? body.title : "");
       return NextResponse.json({ ok: true, photos: v.photos }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (body.action === "saveShopList" && Array.isArray((body as {list?:unknown}).list)) {
+      const list = ((body as {list:unknown[]}).list).slice(0, 2000).flatMap(c => {
+        const q = c as { title?: unknown; blueprintId?: unknown; image?: unknown };
+        if (typeof q?.title !== "string") return [];
+        return [{ title: q.title.slice(0, 160), blueprintId: Number.isSafeInteger(q.blueprintId) ? q.blueprintId as number : null,
+          image: typeof q.image === "string" && /^https:\/\//.test(q.image) ? q.image.slice(0, 500) : "" }];
+      });
+      await saveShopList(list);
+      return NextResponse.json({ ok: true, count: list.length }, { headers: { "Cache-Control": "no-store" } });
     }
     if (body.action === "hideMany" && Array.isArray((body as {photos?:unknown}).photos)) {
       const list = ((body as {photos:unknown[]}).photos).slice(0, 60).flatMap(p => {

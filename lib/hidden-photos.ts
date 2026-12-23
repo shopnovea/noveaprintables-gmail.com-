@@ -96,3 +96,23 @@ export async function setProductHidden(id: number, title: string, hidden: boolea
     v.products = m;
   }, v => !!v.products?.[String(id)] === hidden);
 }
+
+/** The exact cards the shop showed the owner last time she opened it (owner 12/23). */
+const SHOP_LIST = "internal/owner-pricing/shop-list.json";
+export type ShopCard = { title: string; blueprintId: number | null; image: string };
+export async function saveShopList(list: ShopCard[]) {
+  const { error } = await admin().storage.from(BUCKET).upload(SHOP_LIST,
+    new Blob([JSON.stringify({ at: new Date().toISOString(), list })], { type: "application/json" }),
+    { upsert: true, cacheControl: "0", contentType: "application/json" });
+  if (error) throw new Error("Could not save the shop list.");
+}
+export async function readShopList(): Promise<{ at: string; list: ShopCard[] } | null> {
+  try {
+    const { data: signed } = await admin().storage.from(BUCKET).createSignedUrl(SHOP_LIST, 60);
+    if (!signed?.signedUrl) return null;
+    const r = await fetch(signed.signedUrl + "&fresh=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return null;
+    const j = await r.json() as { at?: unknown; list?: unknown };
+    return typeof j.at === "string" && Array.isArray(j.list) ? { at: j.at, list: j.list as ShopCard[] } : null;
+  } catch { return null; }
+}

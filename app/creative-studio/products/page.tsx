@@ -3313,6 +3313,25 @@ for(const p of publishedProducts){
  const hiddenId=(p:Product)=>{const id=p.blueprintId??LEGACY_BLUEPRINT_BY_TITLE[p.title];return typeof id==="number"&&serverHidden.includes(id);};
  const shownCatalog=catalogDisplayProducts.filter(p=>!hiddenId(p));
  const totalCatalogStyles=shownCatalog.length;
+ // Owner 12/23: when the owner opens the shop, save the exact list of cards
+ // shoppers see, so the logo finder checks the same products (no more, no less).
+ const shopListKey=shownCatalog.map(p=>p.title).join("|");
+ useEffect(()=>{
+   if(!ownerBrowser()||ownerCatalog.length===0)return;
+   const list=shownCatalog.map(p=>({title:p.title,blueprintId:p.blueprintId??LEGACY_BLUEPRINT_BY_TITLE[p.title]??null,image:p.images?.[0]??""}));
+   const sig=String(list.length)+":"+shopListKey.length;
+   try{if(sessionStorage.getItem("novea-shop-list-sent")===sig)return;}catch{/* send anyway */}
+   const t=setTimeout(()=>{void (async()=>{
+     try{
+       const {data}=await supabase.auth.getSession();const token=data.session?.access_token;if(!token)return;
+       const r=await fetch("/api/hidden-photos",{method:"POST",cache:"no-store",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+         body:JSON.stringify({action:"saveShopList",list})});
+       if(r.ok)try{sessionStorage.setItem("novea-shop-list-sent",sig);}catch{/* fine */}
+     }catch{/* finder falls back to its own list */}
+   })();},4000);
+   return ()=>clearTimeout(t);
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[shopListKey,ownerCatalog.length]);
  const filteredProducts=catalogDisplayProducts
    .filter(p=>!hiddenId(p))
    .filter(p=>category==="All"||storefrontCategory(p)===category)
