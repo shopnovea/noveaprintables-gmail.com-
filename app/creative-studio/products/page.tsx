@@ -2816,7 +2816,6 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  const exactPhoto=optionPhoto||(matched?.kind==="exact"?matched.url:null);
  // Owner picked a first photo: open on it until the shopper picks an option.
  const ownerFirst=!!hiddenPhotos.first[product.title]&&!userPicked;
- const shownPhoto=photo===-1?firstUrl:photo===null?(ownerFirst&&firstUrl?firstUrl:(exactPhoto||gallery[0])):rest[photo];
  // When options have their own photos, each thumbnail IS an option: tapping
  // it selects that size/shape/color, so the price and label change too.
  // One arrow stop per COLOR/STYLE: different sizes look identical, so
@@ -2837,6 +2836,11 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    // When only sizes differ, browse the regular product photos instead.
    return keep.length>1?keep:[];
  })();
+ // Owner 12/22: the first arrow stop (color photo) must not repeat as the next
+ // stop, or "next" looks stuck. Drop that same photo from the photos after it.
+ const stopKey=(optionThumbs.length||(exactPhoto&&!rest.includes(exactPhoto)))&&exactPhoto?photoKey(exactPhoto):null;
+ const steps=optionThumbs.length&&stopKey?rest.filter(u=>photoKey(u)!==stopKey):rest;
+ const shownPhoto=photo===-1?firstUrl:photo===null?(ownerFirst&&firstUrl?firstUrl:(exactPhoto||gallery[0])):steps[photo];
  const selectedPhotoUrl=chosen?shownOptionPhotos[String(chosen.variantId)]:undefined;
  // Nothing can be ordered: shoppers don't see the card (owner still does).
  if(nothingOrderable&&!ownerBrowser())return null;
@@ -2892,9 +2896,9 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      const sizeOf=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>split.names[c]?.startsWith("Size")).join("/"):"";
      const colorStops=optionThumbs.length?1:0;
      const lead=colorStops===0&&exactPhoto&&!rest.includes(exactPhoto)&&exactPhoto!==firstUrl?1:0;
-     const count=pin+colorStops+lead+rest.length;
+     const count=pin+colorStops+lead+steps.length;
      const index=photo===-1||(photo===null&&ownerFirst&&firstUrl)?0:photo!==null?pin+colorStops+lead+photo:
-       pin+(colorStops?0:lead?0:Math.max(0,rest.indexOf(shownPhoto??"")));
+       pin+(colorStops?0:lead?0:Math.max(0,steps.indexOf(shownPhoto??"")));
      return <PhotoArrows count={count} index={index} onPick={k=>{
        if(k<pin){setPhoto(-1);return;}
        const i=k-pin;
