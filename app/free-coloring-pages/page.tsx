@@ -1,5 +1,6 @@
 import Link from "next/link";
 import FreePagesForm from "./FreePagesForm";
+import { COLORING_DESIGNS } from "../../lib/coloring-designs";
 
 export const metadata = {
   title: "Free Coloring Pages | NOVÉA ODELIS",
@@ -24,7 +25,7 @@ export default function FreeColoringPages() {
     <section aria-labelledby="fp-online" style={{ borderTop: "1px solid #eadde3", paddingTop: 22, textAlign: "center" }}>
       <h2 id="fp-online" style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 26, margin: "0 0 4px" }}>Or color one online right now</h2>
       <p style={{ margin: "0 0 16px" }}>No email needed. Tap a picture to color it on your screen, then put it on a mug, tote or ornament if you like.{" "}
-        <Link href="/creative-studio/gallery" style={{ color: plum, fontWeight: 700 }}>See all pages →</Link></p>
+        <Link href="/creative-studio/gallery" style={{ color: plum, fontWeight: 700 }}>See all {COLORING_DESIGNS.length} pages →</Link></p>
     </section>
     <section aria-label="Some of the free pages" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(180px,1fr))", gap: 14 }}>
       {PAGES.map(([id, name]) => <Link key={id} href={`/creative-studio/color?design=${id}`} style={{ textDecoration: "none", color: "#3a2a31",
