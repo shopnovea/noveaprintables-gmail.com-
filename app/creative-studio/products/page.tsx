@@ -1736,6 +1736,19 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
      catch(err){window.alert(err instanceof Error?err.message:"Could not save.");}}}
    style={{position:"absolute",top:6,right:6,zIndex:4,fontSize:11,fontWeight:700,padding:"4px 8px",borderRadius:12,
      border:"1px solid #2F5E3B",background:"rgba(255,255,255,.95)",color:"#2F5E3B",cursor:"pointer"}}>Make first</button>}
+ {ownerBrowser()&&LEGACY_BLUEPRINT_BY_TITLE[p.title]!=null&&<button type="button" title="Owner only: hide this whole product from the shop"
+   onClick={async e=>{e.stopPropagation();const b=e.currentTarget;
+     if(!window.confirm("Hide "+p.title+" from the shop?\n\nNothing is deleted. Its prices and photos stay saved, and you can show it again from NOVÉA Management."))return;
+     try{const {data}=await supabase.auth.getSession();const token=data.session?.access_token;
+       if(!token)throw new Error("Sign in to NOVÉA Management first, then come back to the shop.");
+       const r=await fetch("/api/hidden-photos",{method:"POST",cache:"no-store",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+         body:JSON.stringify({action:"hideProduct",id:LEGACY_BLUEPRINT_BY_TITLE[p.title],title:p.title})});
+       if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(String((j as {error?:string}).error??"Could not hide."));}
+       b.textContent="Hidden ✓";b.disabled=true;
+       window.alert("Hidden. Refresh the shop to see it gone (can take up to a minute).");}
+     catch(err){window.alert(err instanceof Error?err.message:"Could not hide.");}}}
+   style={{position:"absolute",top:36,left:6,zIndex:4,fontSize:11,fontWeight:700,padding:"4px 8px",borderRadius:12,
+     border:"1px solid #8a1f3d",background:"rgba(255,255,255,.95)",color:"#8a1f3d",cursor:"pointer"}}>Hide product</button>}
  </div>
  {images.length>1 && !thumbnailGallery && !isWooden && !isShirt && !(p.category==="Ornaments" && (matchedPhoto.kind==="exact"||matchedPhoto.kind==="cropped")) &&
    p.title!=="Porcelain Square Magnet" && <div style={{display:"flex",justifyContent:"center",gap:12,alignItems:"center",minHeight:32}}>
@@ -3222,10 +3235,12 @@ for(const p of publishedProducts){
  const organizedCategories=categorySequence.filter(c=>
    catalogDisplayProducts.some(p=>storefrontCategory(p)===c));
  // Counts match what shoppers can actually see (hidden products excluded).
- const shownCatalog=catalogDisplayProducts.filter(p=>p.blueprintId==null||!serverHidden.includes(p.blueprintId));
+ // Owner 12/22: older cards are matched by their Printify item number too.
+ const hiddenId=(p:Product)=>{const id=p.blueprintId??LEGACY_BLUEPRINT_BY_TITLE[p.title];return typeof id==="number"&&serverHidden.includes(id);};
+ const shownCatalog=catalogDisplayProducts.filter(p=>!hiddenId(p));
  const totalCatalogStyles=shownCatalog.length;
  const filteredProducts=catalogDisplayProducts
-   .filter(p=>p.blueprintId==null||!serverHidden.includes(p.blueprintId))
+   .filter(p=>!hiddenId(p))
    .filter(p=>category==="All"||storefrontCategory(p)===category)
    .filter(p=>matchesCatalogSearch(p,searchQuery))
    .filter(p=>{
