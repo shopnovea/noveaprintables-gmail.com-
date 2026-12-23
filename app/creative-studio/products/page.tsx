@@ -3316,22 +3316,24 @@ for(const p of publishedProducts){
  // Owner 12/23: when the owner opens the shop, save the exact list of cards
  // shoppers see, so the logo finder checks the same products (no more, no less).
  const shopListKey=shownCatalog.map(p=>p.title).join("|");
+ const [shopListNote,setShopListNote]=useState("");
  useEffect(()=>{
-   if(!ownerBrowser()||ownerCatalog.length===0)return;
+   if(!ownerBrowser()||shownCatalog.length===0)return;
    const list=shownCatalog.map(p=>({title:p.title,blueprintId:p.blueprintId??LEGACY_BLUEPRINT_BY_TITLE[p.title]??null,image:p.images?.[0]??""}));
    const sig=String(list.length)+":"+shopListKey.length;
-   try{if(sessionStorage.getItem("novea-shop-list-sent")===sig)return;}catch{/* send anyway */}
+   try{if(sessionStorage.getItem("novea-shop-list-sent")===sig){setShopListNote(`✓ Logo finder list matches this shop (${list.length} cards)`);return;}}catch{/* send anyway */}
    const t=setTimeout(()=>{void (async()=>{
      try{
        const {data}=await supabase.auth.getSession();const token=data.session?.access_token;if(!token)return;
        const r=await fetch("/api/hidden-photos",{method:"POST",cache:"no-store",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
          body:JSON.stringify({action:"saveShopList",list})});
-       if(r.ok)try{sessionStorage.setItem("novea-shop-list-sent",sig);}catch{/* fine */}
-     }catch{/* finder falls back to its own list */}
-   })();},4000);
+       if(r.ok){setShopListNote(`✓ Logo finder list updated (${list.length} cards)`);try{sessionStorage.setItem("novea-shop-list-sent",sig);}catch{/* fine */}}
+       else{const j=await r.json().catch(()=>({}));setShopListNote("Logo finder list not saved: "+String((j as {error?:string}).error??("HTTP "+r.status)));}
+     }catch(err){setShopListNote("Logo finder list not saved: "+(err instanceof Error?err.message:"error"));}
+   })();},6000);
    return ()=>clearTimeout(t);
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[shopListKey,ownerCatalog.length]);
+ },[shopListKey]);
  const filteredProducts=catalogDisplayProducts
    .filter(p=>!hiddenId(p))
    .filter(p=>category==="All"||storefrontCategory(p)===category)
@@ -3546,6 +3548,7 @@ for(const p of publishedProducts){
              ?`${filteredProducts.length} product${filteredProducts.length===1?"":"s"}${totalPages>1?` · page ${currentPage} of ${totalPages}`:""}`
              :"Loading prices…"}
          </p>
+         {shopListNote&&<p style={{fontSize:12,color:shopListNote.startsWith("✓")?"#2F5E3B":"#8a1f3d",margin:"2px 0 0"}}>Owner: {shopListNote}</p>}
        </div>
        {category!=="All"&&<button type="button" onClick={()=>navigate("All",1)}>View all products </button>}
      </div>
