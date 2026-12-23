@@ -2582,6 +2582,7 @@ export default function AdminPage() {
         <p style={{display:"flex",flexWrap:"wrap",gap:10,margin:"0 0 18px"}}>
           <a href="/admin/health" style={{background:"#2F6B3E",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>✅ Site check (one button)</a>
           <a href="/admin/checks" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Store checks</a>
+          <a href="/admin/logo-photos" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Find Printify logo photos</a>
           <a href="/admin/clean-previews" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Clean preview pictures</a>
           <a href="/admin/artists" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Artist submissions</a>
           <a href="/admin/bulk-requests" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Bulk order requests</a>

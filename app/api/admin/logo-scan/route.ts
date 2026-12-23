@@ -1,0 +1,89 @@
+import "server-only";
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import sharp from "sharp";
+import { getPrintifyConfig } from "../../../../lib/printify";
+import { readPhotoManifest } from "../../../../lib/option-photos";
+import { readHiddenPhotos } from "../../../../lib/hidden-photos";
+import { photoKey } from "../../../../lib/photo-key";
+import { NOV_PUBLIC_288_STYLES } from "../../../../lib/nov-public-288-styles";
+import { NOV_LEGACY_STYLES } from "../../../../lib/nov-legacy-styles";
+
+/** Owner only, READ ONLY: look through one product's photos for spots of
+ * Printify's green logo color and list the photos that have some. Nothing is
+ * hidden here; the owner reviews the list and hides what she chooses. */
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+async function ownerAuthorized(request: Request) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const owner = process.env.KEEPSAKE_OWNER_EMAIL?.trim().toLowerCase();
+  const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!url || !anon || !owner || !token) return false;
+  const auth = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: { user }, error } = await auth.auth.getUser(token);
+  return !error && !!user?.email_confirmed_at && user.email?.trim().toLowerCase() === owner;
+}
+const out = (j: unknown, status = 200) => NextResponse.json(j, { status, headers: { "Cache-Control": "no-store" } });
+
+function products() {
+  const seen = new Map<number, string>();
+  for (const p of [...NOV_LEGACY_STYLES, ...NOV_PUBLIC_288_STYLES]) if (!seen.has(p.blueprintId)) seen.set(p.blueprintId, p.title);
+  return [...seen].map(([blueprintId, title]) => ({ blueprintId, title }));
+}
+const allowed = (u: string) => { try { const h = new URL(u).hostname; return h === "images.printify.com" || h.endsWith(".supabase.co"); } catch { return false; } };
+
+/** Share of pixels in Printify's logo green, and whether they sit in one small spot. */
+async function greenScore(url: string) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(15000), cache: "no-store" });
+  if (!r.ok) return null;
+  const { data, info } = await sharp(Buffer.from(await r.arrayBuffer())).resize(320, 320, { fit: "inside" })
+    .removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const W = info.width, H = info.height;
+  let n = 0, minX = W, minY = H, maxX = 0, maxY = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 3, R = data[i], G = data[i + 1], B = data[i + 2];
+    const mx = Math.max(R, G, B), mn = Math.min(R, G, B);
+    if (mx !== G || mx < 110 || mx - mn < 70) continue;          // bright, strongly green
+    let h = 60 * (((B - R) / (mx - mn)) + 2);                      // hue of a green-max pixel
+    if (h < 0) h += 360;
+    if (h < 118 || h > 160) continue;                              // Printify green, not lime or teal
+    n++; if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
+  }
+  const share = n / (W * H);
+  const box = n ? ((maxX - minX + 1) * (maxY - minY + 1)) / (W * H) : 0;
+  return { share, box, n };
+}
+
+export async function POST(request: Request) {
+  if (!(await ownerAuthorized(request))) return out({ error: "Sign in to NOVÉA Management first." }, 401);
+  let body: { action?: string; blueprintId?: number } = {};
+  try { body = await request.json(); } catch { /* checked below */ }
+  if (body.action === "list") return out({ products: products() });
+  const p = products().find(x => x.blueprintId === body.blueprintId);
+  if (!p) return out({ error: "Unknown product." }, 400);
+  const hidden = await readHiddenPhotos().catch(() => ({ photos: {} as Record<string, { url: string }> }));
+  const hiddenKeys = new Set(Object.values(hidden.photos ?? {}).map(h => photoKey(h.url)));
+  const urls = new Set<string>();
+  try {
+    const { token } = getPrintifyConfig();
+    const r = await fetch("https://api.printify.com/v1/catalog/blueprints/" + p.blueprintId + ".json",
+      { headers: { Authorization: "Bearer " + token, Accept: "application/json" }, signal: AbortSignal.timeout(15000), cache: "no-store" });
+    if (r.ok) { const j = await r.json() as { images?: unknown }; if (Array.isArray(j.images)) for (const u of j.images.slice(0, 30)) if (typeof u === "string") urls.add(u); }
+  } catch { /* gallery unavailable */ }
+  const m = await readPhotoManifest(p.blueprintId).catch(() => null);
+  for (const u of Object.values(m?.photos ?? {})) if (typeof u === "string") urls.add(u);
+  const found: Array<{ url: string; share: number }> = [];
+  const list = [...urls].filter(u => allowed(u) && !hiddenKeys.has(photoKey(u)));
+  for (let i = 0; i < list.length; i += 4) {
+    await Promise.all(list.slice(i, i + 4).map(async u => {
+      try {
+        const s = await greenScore(u);
+        // A logo is a small green spot: a few dozen pixels, not most of the photo.
+        if (s && s.n >= 25 && s.share < 0.06 && s.box < 0.25) found.push({ url: u, share: Math.round(s.share * 10000) / 100 });
+      } catch { /* skip */ }
+    }));
+  }
+  return out({ title: p.title, checked: list.length, found });
+}
