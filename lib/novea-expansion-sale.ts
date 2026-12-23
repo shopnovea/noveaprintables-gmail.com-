@@ -165,13 +165,16 @@ async function snapshot():Promise<Snapshot|null>{
     }
   }
   // Rugs: take the built-in shipping out of the shown price (owner 12/23).
+  // A price the owner set in Change prices is already the shown price: keep it.
   if(result){
+    const owned=await readPriceOverrides().catch(()=>({variants:{}}));
     const priceReviews:Record<string,Review>={};
     for(const [id,q] of Object.entries(result.priceReviews)){
       if(!q||!Array.isArray(q.samples)||!isNoFreeShippingTitle(q.title??"")){priceReviews[id]=q;continue;}
       const bases=q.samples.map(s=>s.proposedRetailCents-s.basicUSShippingCents).filter(b=>Number.isSafeInteger(b)&&b>=100);
       priceReviews[id]={...q,
         samples:q.samples.map(s=>{
+          if(overrideCents(owned,s.variantId)!==null)return {...s,shopperPaysShipping:true};
           const lower=down99(s.proposedRetailCents-s.basicUSShippingCents);
           return Number.isSafeInteger(lower)&&lower>=99?{...s,proposedRetailCents:lower,shopperPaysShipping:true}:s;
         }),
@@ -556,5 +559,6 @@ export async function ownerPriceView(title:string){
   return {blueprintId:items[0].blueprintId,title:items[0].title,providerId:q.providerId,
     hiddenCostRecordId:q.hiddenCostRecordId??null,
     samples:q.samples.map(s=>({variantId:s.variantId,option:s.option,retailCents:s.proposedRetailCents,
-      savedCostCents:s.manufacturingCostCents,shippingCents:s.basicUSShippingCents}))};
+      savedCostCents:s.manufacturingCostCents,shippingCents:s.basicUSShippingCents,
+      shopperPaysShipping:s.shopperPaysShipping===true}))};
 }

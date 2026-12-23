@@ -51,7 +51,11 @@ async function view(title: string) {
       const cost = costs.get(s.variantId) ?? s.savedCostCents;
       return { variantId: s.variantId, option: s.option, priceCents: s.retailCents,
         costCents: cost, costIsLive: costs.has(s.variantId), shippingCents: s.shippingCents,
-        profitCents: s.retailCents - cost - s.shippingCents - fee(s.retailCents) };
+        shopperPaysShipping: s.shopperPaysShipping,
+        // Rugs (owner 12/23): the shopper pays shipping, so it isn't taken from profit.
+        profitCents: s.shopperPaysShipping
+          ? s.retailCents - cost - fee(s.retailCents + s.shippingCents)
+          : s.retailCents - cost - s.shippingCents - fee(s.retailCents) };
     }),
   };
 }
@@ -90,7 +94,7 @@ export async function POST(request: Request) {
       if (!o) return NextResponse.json({ error: "Unknown option." }, { status: 400, headers: noStore });
       if (typeof raw !== "number" || !Number.isSafeInteger(raw) || raw < 199 || raw > 99999 || raw % 100 !== 99)
         return NextResponse.json({ error: o.option + ": prices must end in .99." }, { status: 400, headers: noStore });
-      if (raw - o.costCents - o.shippingCents - fee(raw) < 0)
+      if ((o.shopperPaysShipping ? raw - o.costCents - fee(raw + o.shippingCents) : raw - o.costCents - o.shippingCents - fee(raw)) < 0)
         return NextResponse.json({ error: o.option + ": $" + (raw / 100).toFixed(2) + " would lose money (Printify $" +
           (o.costCents / 100).toFixed(2) + " + shipping $" + (o.shippingCents / 100).toFixed(2) + " + card fee)." }, { status: 400, headers: noStore });
       if (raw === o.priceCents) continue;

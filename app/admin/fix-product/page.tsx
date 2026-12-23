@@ -287,7 +287,7 @@ export default function FixProduct(){
 
 /** Owner tool: change the customer price of single options. Shows Printify's
  * current cost, shipping and the profit at each price before saving. */
-type PriceRow={variantId:number;option:string;priceCents:number;costCents:number;costIsLive:boolean;shippingCents:number;profitCents:number};
+type PriceRow={variantId:number;option:string;priceCents:number;costCents:number;costIsLive:boolean;shippingCents:number;profitCents:number;shopperPaysShipping?:boolean};
 const money=(c:number)=>(c<0?"-$":"$")+(Math.abs(c)/100).toFixed(2);
 const toCents99=(text:string)=>{const n=Number(text.replace(/[^0-9.]/g,""));if(!Number.isFinite(n)||n<=0)return null;return Math.max(199,Math.floor(n)*100+99);};
 function ChangePrices({titles}:{titles:string[]}){
@@ -343,11 +343,11 @@ function ChangePrices({titles}:{titles:string[]}){
         <div style={{overflowX:"auto"}}><table style={{borderCollapse:"collapse",width:"100%"}}>
           <thead><tr style={{textAlign:"left",background:"#f7f3f5"}}>
             <th style={cell}>Option</th><th style={cell}>Printify</th><th style={cell}>Shipping</th><th style={cell}>Your price</th><th style={cell}>Profit</th><th style={cell}>New price</th><th style={cell}>New profit</th></tr></thead>
-          <tbody>{rows.map(r=>{const p=proposed(r);const np=p===null?null:p-r.costCents-r.shippingCents-fee(p);
+          <tbody>{rows.map(r=>{const p=proposed(r);const np=p===null?null:r.shopperPaysShipping?p-r.costCents-fee(p+r.shippingCents):p-r.costCents-r.shippingCents-fee(p);
             return <tr key={r.variantId}>
               <td style={cell}>{r.option}</td>
               <td style={cell}>{money(r.costCents)}{r.costIsLive?"":" *"}</td>
-              <td style={cell}>{money(r.shippingCents)}</td>
+              <td style={cell}>{money(r.shippingCents)}{r.shopperPaysShipping&&<><br/><small>shopper pays</small></>}</td>
               <td style={cell}>{money(r.priceCents)}</td>
               <td style={{...cell,color:r.profitCents<500?"#b3261e":"#2F6B3E",fontWeight:700}}>{money(r.profitCents)}</td>
               <td style={cell}><input value={edits[r.variantId]??""} placeholder={(r.priceCents/100).toFixed(2)}
