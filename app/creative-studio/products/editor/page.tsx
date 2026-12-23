@@ -447,6 +447,8 @@ function printInches(w:number,h:number){
   const wi=r(w),hi=r(h);if(!(wi>0&&hi>0))return "";
   return (wi*hi<=20?"a small area, about ":"print area about ")+wi+" × "+hi+" in";
 }
+/** Show the first-order 10% note once it is on for real shoppers. */
+const WELCOME_SHOWN = false;
 export default function UniversalPage() {
   const [variant,setVariant]=useState<string|null>(null);
   const [ready,setReady]=useState(false);
@@ -2736,6 +2738,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             <p className="note">You're only charged if you complete payment.</p>
             <p className="note" style={{fontWeight:700,color:"#652c46"}}>Need 10 or more? Save 5% on 10+ and 10% on 25+.{" "}
               <a href={"/bulk-orders?product="+encodeURIComponent(customerProductName(product.name))+"&option="+encodeURIComponent(product.option)+"&variant="+product.id+(displayPrice!==undefined?"&price="+displayPrice:"")} style={{color:"#652c46"}}>Get a bulk quote</a></p>
+            {WELCOME_SHOWN&&!mousePadCheckout&&<p className="note" style={{margin:"6px 0",color:"#2F5E3B",fontWeight:700}}>🎁 First order? 10% off is taken off automatically at checkout.</p>}
             <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved || (!mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)))} onClick={() => startCheckout(false)}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
             <p className="note">Secure payment by Stripe.</p>
           </> : <p className="note">Design preview only. Purchasing is not enabled for this product.</p>}

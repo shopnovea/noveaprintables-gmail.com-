@@ -116,7 +116,15 @@ export async function recordPaidMerchandise(
  } else if(meta.shipping_policy){
    return reply({error:"Unknown shipping policy."},409);
  }
- const expectedTotal=productPrice+shippingCents+roundingCents;
+ // First-order welcome discount (owner 12/23): exactly 10% of the shown
+ // price, in cents, taken from the included shipping allowance. Older
+ // checkouts have no welcome field and must have no discount at all.
+ const welcome=meta.welcome_discount_cents===undefined?0:Number(meta.welcome_discount_cents);
+ if(!Number.isSafeInteger(welcome)||welcome<0||
+    (welcome>0&&(welcome!==Math.round(verifiedTotal*0.10)||welcome>baseShipping+roundingCents))||
+    (session.total_details?.amount_discount??0)!==welcome)
+   return reply({error:"Merchandise discount does not match checkout."},409);
+ const expectedTotal=productPrice+shippingCents+roundingCents-welcome;
  const fee=Math.ceil(expectedTotal*0.029)+30;
  // Sales tax collected by Stripe Tax goes to the state; the order keeps the
  // pre-tax amount, and the charge must equal that amount plus the tax.
@@ -136,7 +144,7 @@ export async function recordPaidMerchandise(
     !Number.isSafeInteger(shippingCents)||shippingCents<0||shippingCents>10000||
     !Number.isSafeInteger(production)||production!==sku.productionCostCents||
     baseShipping!==sku.estimatedShippingCents||
-    productPrice+roundingCents-production-fee<500||session.amount_total!==chargedTotal||
+    productPrice+roundingCents-welcome-production-fee<(welcome>0?0:500)||session.amount_total!==chargedTotal||
     payment.amount_received!==chargedTotal||session.currency!=="usd"||payment.currency!=="usd"||
     session.shipping_cost?.amount_total!==chargedShipping ||
     !Object.entries(meta).every(([k,v])=>pmeta[k]===v))
@@ -237,7 +245,7 @@ export async function recordPaidMerchandise(
   // Retain the approved base item price for existing database and
   // fulfillment validations. The internal shipping allocation includes
   // the rounding increment; Stripe charges $0 for basic delivery.
-  item_price:productPrice/100,shipping_amount:(shippingCents+roundingCents)/100,
+  item_price:productPrice/100,shipping_amount:(shippingCents+roundingCents-welcome)/100,
   stripe_session_id:session.id,stripe_payment_intent_id:payment.id,
   artwork_path:path,design_approved_at:meta.design_approved_at,
   approved_artwork_hash:meta.approved_artwork_hash,approval_version:"1",

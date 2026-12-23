@@ -41,6 +41,8 @@ export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store" };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const hashPattern = /^[0-9a-f]{64}$/;
+/** First-order 10% off for real shoppers. Off until the owner's test passes. */
+const WELCOME_DISCOUNT_LIVE = false;
 function json(value: object, status = 200) { return NextResponse.json(value, { status, headers }); }
 
 export async function POST(request: Request) {
@@ -221,6 +223,25 @@ export async function POST(request: Request) {
         return json({ error: "This supplier option or shipping rate has changed. Checkout is paused for this product." }, 409);
       }
     }
+    // Owner 12/23: 10% off a shopper's FIRST order, taken off automatically.
+    // First = this account has never had a real (non-test) order. The cut is
+    // exact cents, comes out of the included shipping allowance (so the item
+    // price on the order stays the approved price) and never makes a loss.
+    let welcomeCents=0;
+    {
+      const cut=Math.round(displayPrice*0.10);
+      let first=testMode;
+      // Live shoppers get it only after the owner's test-card order passes.
+      if(!testMode&&WELCOME_DISCOUNT_LIVE){
+        const {data:past,error:pastError}=await admin.from("orders").select("id")
+          .eq("buyer_id",user.id).eq("is_test",false).limit(1);
+        first=!pastError&&(past??[]).length===0;
+      }
+      const feeAfter=Math.ceil((total-cut)*0.029)+30;
+      if(first&&cut>0&&cut<=includedShipping+roundingCents&&
+         subtotal+roundingCents-cut-sku.productionCostCents-feeAfter>=0)
+        welcomeCents=cut;
+    }
     const deliveryTiers=await includedUSShippingTiers(sku);
     const shippingOptions:Stripe.Checkout.SessionCreateParams.ShippingOption[]=
       deliveryTiers.map(t=>({
@@ -241,6 +262,18 @@ export async function POST(request: Request) {
       }));
     const stripe = new Stripe(stripeKey);
     const approvedAt = new Date().toISOString();
+    // One fixed-amount coupon per discount size, made once and reused.
+    let welcomeCoupon:string|undefined;
+    if(welcomeCents>0){
+      const id="NOVEA_WELCOME10_"+welcomeCents;
+      try{await stripe.coupons.retrieve(id);welcomeCoupon=id;}
+      catch{
+        try{await stripe.coupons.create({id,amount_off:welcomeCents,currency:"usd",duration:"once",
+          name:"Welcome! 10% off your first order"});welcomeCoupon=id;}
+        catch{try{await stripe.coupons.retrieve(id);welcomeCoupon=id;}catch{welcomeCoupon=undefined;}}
+      }
+      if(!welcomeCoupon)welcomeCents=0;
+    }
     const metadata = {
       buyer_id: user.id, seller_id: mouse.seller_id, product_id: registered[0].id,
       product: productType, merch_title: sku.title,
@@ -259,7 +292,8 @@ export async function POST(request: Request) {
       checkout_display_price_cents: String(displayPrice),
       included_shipping_cents: String(includedShipping),
       delivery_tiers: JSON.stringify(deliveryTiers),
-      quantity: "1", currency: "usd"
+      quantity: "1", currency: "usd",
+      ...(welcomeCents>0?{welcome_discount_cents:String(welcomeCents)}:{})
     };
     const session = await stripe.checkout.sessions.create({
       mode: "payment", payment_method_types: ["card"],
@@ -273,10 +307,11 @@ export async function POST(request: Request) {
       phone_number_collection: { enabled: true },
       shipping_address_collection: { allowed_countries: ["US"] },
       shipping_options: shippingOptions,
+      ...(welcomeCoupon&&welcomeCents>0?{discounts:[{coupon:welcomeCoupon}]}:{}),
       metadata, payment_intent_data: { metadata },
       success_url: testMode ? "https://noveaodelis.com/admin?merch_test_session={CHECKOUT_SESSION_ID}" : "https://noveaodelis.com/my-orders?checkout=success&session_id={CHECKOUT_SESSION_ID}",
       cancel_url: "https://noveaodelis.com/creative-studio/products/editor?variant=" + variantId + (testMode ? "&checkout=test_cancelled" : "&checkout=cancelled")
-    }, { idempotencyKey: (testMode ? "merch-test-" : "merch-live-") + user.id + "-" + body.artworkId + "-" + variantId + "-" + displayPrice + "-included-basic-99-tax-v1" });
+    }, { idempotencyKey: (testMode ? "merch-test-" : "merch-live-") + user.id + "-" + body.artworkId + "-" + variantId + "-" + displayPrice + "-included-basic-99-tax-v1" + (welcomeCents>0 ? "-welcome" + welcomeCents : "") });
     if (!session.url) return json({ error: "Unable to start payment." }, 503);
     return json({ success: true, url: session.url, testMode,
       orderMode: testMode ? "test" : "live", artworkId: body.artworkId });

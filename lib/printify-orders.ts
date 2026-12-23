@@ -159,8 +159,10 @@ export async function createPrintifyOrder(
         order.item_price!==product.priceCents / 100 ||
         order.currency!=="usd" ||
         order.amount_paid_cents! !== Math.round((Number(order.item_price)+Number(order.shipping_amount))*100)||
+        // Owner decision (12/16): send as long as it isn't a loss (this
+        // also lets a first-order welcome discount through).
         order.amount_paid_cents! - quote.estimatedCostCents -
-          (Math.ceil(order.amount_paid_cents!*0.029)+30) < 500) {
+          (Math.ceil(order.amount_paid_cents!*0.029)+30) < 0) {
       throw new Error("Destination-specific merchandise fulfillment cost exceeds the approved margin.");
     }
   } else if (quote.estimatedCostCents > MAX_MOUSE_PAD_COST_CENTS) {
