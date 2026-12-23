@@ -64,7 +64,7 @@ export default function LogoPhotos(){
     <a href="/admin">← Management</a>
     <h1 style={{color:plum,fontFamily:"Georgia, serif"}}>Find Printify logo photos</h1>
     <p>Looks through every product photo for small spots of Printify&apos;s green. <b>Scanning only looks.</b> Then:
-      uncheck anything that isn&apos;t a logo (a green shirt, a plant), and press <b>Hide checked photos</b>.</p>
+      tap <b>Hide now</b> on a photo, or uncheck what isn&apos;t a logo and press <b>Hide checked photos</b>.</p>
     <div style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center",margin:"14px 0"}}>
       <button type="button" disabled={busy} onClick={()=>void scan()} style={{background:"#2F6B3E",color:"#fff",border:0,borderRadius:10,padding:"12px 18px",fontWeight:700,fontSize:16,cursor:"pointer"}}>🔍 Scan all photos</button>
       <label style={{fontSize:15}}><input type="checkbox" checked={any} disabled={busy} onChange={e=>setAny(e.target.checked)}/> Show <b>every</b> photo with green (more to look through)</label>
@@ -78,8 +78,12 @@ export default function LogoPhotos(){
         return <label key={h.url} style={{border:"2px solid "+(hidden?"#4F8A5E":on?plum:"#ddd"),borderRadius:10,padding:8,background:hidden?"#EEF6EF":"#fff",cursor:"pointer",opacity:on||hidden?1:.55}}>
           <img src={h.url} alt="" loading="lazy" style={{width:"100%",aspectRatio:"1/1",objectFit:"contain",background:"#f5f2ee",borderRadius:6}}/>
           <div style={{fontSize:12,margin:"6px 0 4px",minHeight:30}}>{h.title}</div>
-          {hidden?<b style={{color:"#2F5E3B",fontSize:13}}>✓ Hidden</b>:
-          <span style={{fontSize:13}}><input type="checkbox" checked={on} onChange={()=>setOff(s=>{const n=new Set(s);if(n.has(h.url))n.delete(h.url);else n.add(h.url);return n;})}/> Hide this</span>}
+          {hidden?<b style={{color:"#2F5E3B",fontSize:13}}>✓ Hidden</b>:<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:6}}>
+          <span style={{fontSize:13}}><input type="checkbox" checked={on} onChange={()=>setOff(s=>{const n=new Set(s);if(n.has(h.url))n.delete(h.url);else n.add(h.url);return n;})}/> Pick</span>
+          <button type="button" onClick={async e=>{e.preventDefault();e.stopPropagation();
+            try{await ownerPost("/api/hidden-photos",{action:"hide",url:h.url,title:h.title});setDone(d=>new Set(d).add(h.url));}
+            catch(err){window.alert(err instanceof Error?err.message:"Could not hide.");}}}
+            style={{background:plum,color:"#fff",border:0,borderRadius:8,padding:"5px 10px",fontWeight:700,fontSize:12,cursor:"pointer"}}>Hide now</button></div>}
         </label>;})}
     </div>
   </main>;
