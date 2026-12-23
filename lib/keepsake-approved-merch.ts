@@ -23,6 +23,10 @@ export type ApprovedMerchSku = {
   shippingMethod:"economy"|"standard";
   estimatedShippingCents:number;
   modeledContributionCents:number;
+  /** Owner 12/23 (big rug sizes): shipping is NOT included; the shopper pays
+   * this exact Printify Standard rate at checkout. estimatedShippingCents is 0
+   * (nothing included) and itemPriceCents is the full shown price. */
+  paidShippingCents?:number;
 };
 
 export function getApprovedMerchSku(title:string,variantId:number):ApprovedMerchSku|null {

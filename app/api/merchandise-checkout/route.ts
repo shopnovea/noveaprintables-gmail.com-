@@ -128,6 +128,17 @@ export async function POST(request: Request) {
       }
     }
     if(releasedExpansion)sku=releasedExpansion;
+    // Same $5 check the paid-order recorder runs, so a shopper is never
+    // charged for an order that can't be recorded (owner 12/23).
+    if(releasedExpansion){
+      const allIn=releasedExpansion.itemPriceCents+releasedExpansion.estimatedShippingCents;
+      if(allIn-(Math.ceil(allIn*.029)+30)-500<releasedExpansion.productionCostCents+releasedExpansion.estimatedShippingCents+100){
+        await sendOwnerAlert("Checkout paused: "+releasedExpansion.title+" — "+releasedExpansion.option,
+          "A shopper tried to buy "+releasedExpansion.title+" ("+releasedExpansion.option+") but the price no longer leaves your $5 after Printify's cost and shipping. Nothing was charged. Review this price in Management.",
+          "checkout-margin-"+variantId+"-"+new Date().toISOString().slice(0,13));
+        return json({ code:"SUPPLIER_PAUSED", error: "This item can't be ordered right now while we check it with our print partner. Nothing was charged." }, 409);
+      }
+    }
     if (!sku) return json({ error: "This merchandise variant is not approved for sale." }, 409);
     // Never take a payment for a supplier with a foreign or unknown location.
     try { await requireUSPrintifyProvider(sku.providerId); }
@@ -267,12 +278,18 @@ export async function POST(request: Request) {
          subtotal+roundingCents-cut-sku.productionCostCents-feeAfter>=0)
         welcomeCents=cut;
     }
-    const deliveryTiers=await includedUSShippingTiers(sku);
+    // Big rug sizes: the shopper pays the exact Standard rate (owner 12/23).
+    const paidShip=sku.paidShippingCents;
+    const deliveryTiers=paidShip!==undefined
+      ? [{method:sku.shippingMethod,printifyMethod:sku.shippingMethod==="economy"?4:1,supplierCents:paidShip,extraCents:paidShip}]
+      : await includedUSShippingTiers(sku);
     const shippingOptions:Stripe.Checkout.SessionCreateParams.ShippingOption[]=
       deliveryTiers.map(t=>({
         shipping_rate_data:{
           type:"fixed_amount",
-          display_name:t.extraCents===0
+          display_name:paidShip!==undefined
+            ? "US Standard Shipping (larger size)"
+            : t.extraCents===0
             ? "FREE US "+(t.method==="economy"?"Economy":"Standard")+" Shipping"
             : "US "+(t.method==="priority"?"Priority":"Standard")+" (faster)",
           fixed_amount:{amount:t.extraCents,currency:"usd"},
@@ -327,7 +344,9 @@ export async function POST(request: Request) {
       automatic_tax: { enabled: true },
       line_items: [{ price_data: { currency: "usd", tax_behavior: "exclusive", product_data: {
         name: "NOVÉA Personalized " + customerProductName(sku.title) + " — " + sku.option,
-        description: "Personalized merchandise, one item. Basic US shipping included.",
+        description: paidShip!==undefined
+          ? "Personalized merchandise, one item. Shipping for this larger size is added below."
+          : "Personalized merchandise, one item. Basic US shipping included.",
         tax_code: stripeTaxCode(sku.title) }, unit_amount: displayPrice }, quantity: 1 }],
       phone_number_collection: { enabled: true },
       shipping_address_collection: { allowed_countries: ["US"] },

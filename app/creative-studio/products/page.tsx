@@ -1805,7 +1805,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
  </p>
  {displayedPrice!==null&&<p style={{fontSize:12,margin:"4px 0 0",fontWeight:650,color:"#652C46"}}>Finished personalized product · No design fee</p>}
  {displayedPrice!==null&&<p className="novea-free-shipping-text" style={{fontSize:13,margin:"5px 0 0",fontWeight:700,lineHeight:1.45}}>
-   FREE U.S. SHIPPING
+   {rugShipNote(p.title)}
  </p>}
  {largeApparelSize&&!canOrder&&!priceLoading&&<p role="status" style={{
    fontSize:13,lineHeight:1.5,color:"#604F55",margin:"5px 0 0"
@@ -2313,7 +2313,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
       </p>
       {variant&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}
       {variant&&<p className="novea-specialty-status novea-free-shipping-text">
-        FREE U.S. SHIPPING
+        {rugShipNote(p.title)}
       </p>}
       {variant&&<p className="novea-specialty-status">
         Supplier availability is confirmed at checkout.
@@ -3005,7 +3005,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      onChange={id=>{setSelected(Number(id));setPhoto(null);setUserPicked(true);}}/>}
    {cardDetails}
    <div className="novea-card-purchase"><p className="novea-specialty-price">{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
-   {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><p style={{fontSize:12,color:"#247A43",margin:"4px 0 8px"}}>FREE U.S. SHIPPING</p></>}
+   {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><p style={{fontSize:12,color:"#247A43",margin:"4px 0 8px"}}>{rugShipNote(product.title)}</p></>}
    {chosen&&stockState==="out"?<>
        <p role="status" style={{fontSize:13,fontWeight:700,color:"#8d3f56",margin:"4px 0"}}>This size/color isn't available right now. Please choose another.</p>
        {ownerBrowser()&&<p style={{fontSize:11,color:"#777",margin:"0 0 4px"}}>Owner note: {stock?.reason??"unknown"}</p>}
@@ -3018,6 +3018,8 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
 /** One entry per photo: Printify serves the same photo at several addresses
  * (/api/catalog/ID?s=520, /ID…); its 24-character ID identifies it. */
 /** True on the owner's own browsers (marked when Management is opened). */
+/** Owner 12/23: rugs ship free only in the small 24″ × 36″ size. */
+function rugShipNote(title:string){return /\brugs?\b/i.test(title)?"FREE U.S. SHIPPING on 24″ × 36″ · larger sizes ship for a fee":"FREE U.S. SHIPPING";}
 function ownerBrowser(){try{return localStorage.getItem("novea-owner-browser")==="1";}catch{return false;}}
 function uniquePhotos(list:readonly string[]):string[]{
   const seen=new Set<string>();

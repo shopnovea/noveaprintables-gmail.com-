@@ -354,7 +354,11 @@ export async function resolveExpansionSku(variantId:number,spot:string|null=null
   // Fixed retail is owner-approved; daily review handles margin drift.
   // Retain supplier availability and artwork geometry verification.
   if(!Number.isFinite(contribution)){expansionReason="margin";return null;}
-  const itemPrice=sample.proposedRetailCents-shipping;
+  // Owner 12/23: big rug sizes (no Economy at Printify) don't include
+  // shipping. The rug keeps its shown price and the shopper pays the real
+  // Standard rate at checkout. Small rug sizes stay free shipping.
+  const shopperPays=method==="economy"&&shipRate.method==="standard"&&/\brugs?\b/i.test(item.title);
+  const itemPrice=shopperPays?sample.proposedRetailCents:sample.proposedRetailCents-shipping;
   if(itemPrice<100){expansionReason="price_low";return null;}
   return{
     title:item.title,variantId,option:sample.option,
@@ -364,8 +368,9 @@ export async function resolveExpansionSku(variantId:number,spot:string|null=null
     ...(selectedAreas.length>1?{printPositions:selectedAreas.map(v=>v.position!)}:{}),
     ...(first.decoration_method?{decorationMethod:first.decoration_method}:{}),
     itemPriceCents:itemPrice,productionCostCents:currentCost,
-    shippingMethod:shipRate.method,estimatedShippingCents:shipping,
-    modeledContributionCents:contribution,
+    shippingMethod:shipRate.method,estimatedShippingCents:shopperPays?0:shipping,
+    modeledContributionCents:shopperPays?contribution+shipping:contribution,
+    ...(shopperPays?{paidShippingCents:shipping}:{}),
     ...(spotChoices.length>1?{spotChoices}:{})
   };
 }

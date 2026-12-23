@@ -700,6 +700,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     productName:string;variantId:number;itemPriceCents:number;
     estimatedShippingCents:number;estimatedTotalCents:number;
     shippingMethod:string;disclaimer:string;includedBasicUSShipping?:boolean;
+    paidShippingCents?:number;
   } | null>(null);
   const [shippingPreviewLoading, setShippingPreviewLoading] = useState(false);
   const [shippingPreviewError, setShippingPreviewError] = useState("");
@@ -708,7 +709,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   const displayPriceText=product.id==="71923"&&displayPrice!==undefined
     ? displayMoney(displayPrice)+" · FREE U.S. SHIPPING"
     : verifiedPreview
-      ? displayMoney(verifiedPreview.itemPriceCents)+" · FREE U.S. SHIPPING"
+      ? verifiedPreview.paidShippingCents!==undefined
+        ? displayMoney(verifiedPreview.itemPriceCents)+" + "+displayMoney(verifiedPreview.paidShippingCents)+" U.S. shipping (larger size)"
+        : displayMoney(verifiedPreview.itemPriceCents)+" · FREE U.S. SHIPPING"
       : shippingPreviewLoading
         ? "Checking shipping-included price..."
         : "Shipping-included price not currently available";
@@ -733,8 +736,10 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         setShippingPreview({productName:product.name,variantId:Number(product.id),
           itemPriceCents:data.itemPriceCents,estimatedShippingCents:0,
           estimatedTotalCents:data.itemPriceCents,
-          shippingMethod:data.shippingMethod,disclaimer:"FREE U.S. SHIPPING",
-          includedBasicUSShipping:true});
+          shippingMethod:data.shippingMethod,
+          disclaimer:Number.isSafeInteger(data.paidShippingCents)?"Shipping for this larger size is added at checkout.":"FREE U.S. SHIPPING",
+          includedBasicUSShipping:true,
+          ...(Number.isSafeInteger(data.paidShippingCents)?{paidShippingCents:data.paidShippingCents as number}:{})});
         return;
       }
       if(!response.ok || data.estimateOnly!==true || data.checkoutEnabled!==false ||
@@ -2365,6 +2370,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             {displayPrices[product.id]===undefined&&/crew neck|v-neck/i.test(product.name)&&
               <p className="novea-option-hold">This size or color isn't priced for sale.
                 Choose an approved option to order.</p>}
+            {/\brugs?\b/i.test(product.name)&&
+              <p className="note" style={{margin:"8px 0 0",fontWeight:700,color:"#652c46"}}>
+                Free shipping on 24″ × 36″. Larger sizes ship for a fee, shown at checkout.</p>}
           </section>
           <h2 className="novea-tools-heading">More options</h2>
           {/* Upload lives on the big "Upload a photo" button now; this menu stays hidden so its file picker keeps working. */}

@@ -143,6 +143,7 @@ export async function GET(request: Request) {
         itemPriceCents:expansionSku.itemPriceCents+
           expansionSku.estimatedShippingCents,
         includedBasicUSShipping:true,
+        ...(expansionSku.paidShippingCents!==undefined?{paidShippingCents:expansionSku.paidShippingCents}:{}),
         shippingMethod:expansionSku.shippingMethod},{headers});
     }
     if(baby){

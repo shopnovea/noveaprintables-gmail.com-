@@ -86,9 +86,14 @@ export async function recordPaidMerchandise(
    try{tiers=JSON.parse(meta.delivery_tiers||"");}catch{
      return reply({error:"Approved shipping options are missing."},409);
    }
+   // Big rug sizes (owner 12/23): one tier, the shopper paid the exact rate.
+   const paidShip=sku.paidShippingCents;
+   const paidOk=paidShip!==undefined&&sku.estimatedShippingCents===0&&tiers?.length===1&&
+      tiers[0].supplierCents===paidShip&&tiers[0].extraCents===paidShip;
    if(!Array.isArray(tiers)||tiers.length<1||tiers.length>3||
-      tiers[0].method!==sku.shippingMethod||tiers[0].supplierCents!==sku.estimatedShippingCents||
-      tiers[0].extraCents!==0||tiers[0].printifyMethod!==(sku.shippingMethod==="economy"?4:1)||
+      tiers[0].method!==sku.shippingMethod||
+      (paidShip===undefined&&(tiers[0].supplierCents!==sku.estimatedShippingCents||tiers[0].extraCents!==0))||
+      (paidShip!==undefined&&!paidOk)||tiers[0].printifyMethod!==(sku.shippingMethod==="economy"?4:1)||
       !tiers.every(t=>["economy","standard","priority"].includes(t.method)&&
         Number.isSafeInteger(t.supplierCents)&&t.supplierCents>=0&&t.supplierCents<=10000&&
         Number.isSafeInteger(t.extraCents)&&t.extraCents>=0&&t.extraCents<=10000&&
