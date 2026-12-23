@@ -34,7 +34,7 @@ import {SPECIALTY_SALE_OPTIONS} from "../../../lib/specialty-sale-data";
 import {shopperInfo,includedProduct} from "../../../lib/novea-product-info";
 import {customerProductName} from "../../../lib/customer-product-name";
 import {displayPrices} from "../../../lib/catalog-display-prices";
-import RealOrnamentPhoto,{hasRealOrnamentPhoto} from "./RealOrnamentPhoto";
+import RealOrnamentPhoto,{hasRealOrnamentPhoto,realOrnamentPicture} from "./RealOrnamentPhoto";
 
 
 type Product={category:string;title:string;images:string[];description:string;options:string[];specialty?:boolean;blueprintId?:number;pendingReview?:boolean;brand?:string;browseOnly?:boolean;ownerQuotedPriceCents?:number;ownerQuotedOptions?:number};
@@ -2205,6 +2205,10 @@ function SpecialtyProductCard({product:p}:{product:Product}){
   const variant=choices.find(x=>x.variantId===selected);
   const info=shopperInfo(p.title);
   useEffect(()=>{setGalleryIndex(null);setPhotoFailed(false)},[selected]);
+  // The shape photo is a Printify photo too: the owner can hide it or pick
+  // another photo first, and then the card opens on the regular photos.
+  const shapeUrl=hasRealOrnamentPhoto(p.title)&&variant?realOrnamentPicture(p.title,variant.option)?.url??null:null;
+  const useShapePhoto=!!shapeUrl&&!hiddenPhotos.keys.has(photoKey(shapeUrl))&&!hiddenPhotos.first[p.title];
   // Genuine owner-approved fixed retail is available immediately from the
   // existing static SKU list. No supplier API call to view a product.
   // Checkout independently confirms exact supplier cost and availability.
@@ -2218,7 +2222,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
           ?<img src={images[galleryIndex]}
             alt={p.title+" — Printify supplier photo "+(galleryIndex+1)}
             loading="lazy" onError={()=>setPhotoFailed(true)}/>
-          :hasRealOrnamentPhoto(p.title)&&variant
+          :useShapePhoto&&variant
             ?<RealOrnamentPhoto title={p.title} option={variant.option}/>
             :images[0]
               ?<img src={images[0]} alt={p.title+" supplier product photo"}
@@ -2227,8 +2231,8 @@ function SpecialtyProductCard({product:p}:{product:Product}){
       <PhotoArrows count={images.length} index={galleryIndex??0}
         onPick={i=>{setGalleryIndex(i);setPhotoFailed(false)}}/>
       {ownerBrowser()&&(()=>{
-        // Only supplier photos can be hidden (NOVÉA's own ornament photo is not one).
-        const url=galleryIndex!==null?images[galleryIndex]:(hasRealOrnamentPhoto(p.title)&&variant?undefined:images[0]);
+        // Every photo can be hidden or put first, the shape photo included.
+        const url=galleryIndex!==null?images[galleryIndex]:useShapePhoto?shapeUrl??undefined:images[0];
         const pill={position:"absolute" as const,zIndex:4,fontSize:11,fontWeight:700,padding:"4px 8px",borderRadius:12,background:"rgba(255,255,255,.95)",cursor:"pointer"};
         return <>
           {url&&<button type="button" title="Owner only: hide this photo from shoppers" style={{...pill,top:6,left:6,border:"1px solid #652c46",color:"#652c46"}}
