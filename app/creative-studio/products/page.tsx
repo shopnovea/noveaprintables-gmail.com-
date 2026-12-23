@@ -2011,7 +2011,10 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
   }
   const [photoFailed,setPhotoFailed]=useState(false);
   const [photoIndex,setPhotoIndex]=useState<number|null>(null);
-  const images=usePrintifyGallery(p.title,p.images);
+  const hiddenPhotos=useContext(HiddenPhotosContext);
+  // Owner 12/22: new-arrival cards respect hidden photos and "Make first" too.
+  const allImages=usePrintifyGallery(p.title,p.images);
+  const images=useMemo(()=>{const v=visiblePhotos(allImages,hiddenPhotos.keys,hiddenPhotos.first[p.title]);return v.length?v:allImages;},[allImages,hiddenPhotos.keys,hiddenPhotos.first,p.title]);
   const [price,setPrice]=useState<number|null>(null);
   const [checking,setChecking]=useState(true);
   const selectedBabyInStock=!babyStyle||babyOptions.length===0||
@@ -2055,6 +2058,20 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
         </p>}
       <PhotoArrows count={images.length} index={photoIndex??0}
         onPick={i=>{setPhotoIndex(i);setPhotoFailed(false)}}/>
+      {ownerBrowser()&&photo&&<>
+        <button type="button" title="Owner only: hide this photo from shoppers"
+          style={{position:"absolute",top:6,left:6,zIndex:4,fontSize:11,fontWeight:700,padding:"4px 8px",borderRadius:12,border:"1px solid #652c46",background:"rgba(255,255,255,.95)",color:"#652c46",cursor:"pointer"}}
+          onClick={async e=>{e.stopPropagation();
+            if(!window.confirm("Hide this photo from the shop?\n\nOnly the picture is hidden. The product, its price and options don't change, and you can bring it back from the admin page."))return;
+            try{await hiddenPhotos.hide(photo,p.title);setPhotoIndex(null);}
+            catch(err){window.alert(err instanceof Error?err.message:"Could not hide the photo.");}}}>Hide photo</button>
+        <button type="button" title="Owner only: show this photo first"
+          style={{position:"absolute",top:6,right:6,zIndex:4,fontSize:11,fontWeight:700,padding:"4px 8px",borderRadius:12,border:"1px solid #2F5E3B",background:"rgba(255,255,255,.95)",color:"#2F5E3B",cursor:"pointer"}}
+          onClick={async e=>{e.stopPropagation();
+            if(!window.confirm("Make this the first photo for "+p.title+"?\n\nOnly the photo order changes. The product, its price and options don't change."))return;
+            try{await hiddenPhotos.makeFirst(photo,p.title);setPhotoIndex(null);window.alert("Done. This photo is now first.");}
+            catch(err){window.alert(err instanceof Error?err.message:"Could not save.");}}}>Make first</button>
+      </>}
     </div>
     <h3>{p.title}</h3>
     <p style={{fontSize:13,color:"#795b68",fontWeight:600}}>{p.brand}</p>
@@ -2173,7 +2190,11 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
  * technical supplier audit or an apparently selectable checkout SKU. */
 function SpecialtyProductCard({product:p}:{product:Product}){
   const cardDetails=useContext(CardDetailsContext);
-  const images=usePrintifyGallery(p.title,p.images);
+  const hiddenPhotos=useContext(HiddenPhotosContext);
+  // Owner 12/22: specialty cards respect hidden photos and "Make first" too.
+  const allImages=usePrintifyGallery(p.title,p.images);
+  const images=useMemo(()=>{const v=visiblePhotos(allImages,hiddenPhotos.keys,hiddenPhotos.first[p.title]);return v.length?v:allImages;},[allImages,hiddenPhotos.keys,hiddenPhotos.first,p.title]);
+  const productId=p.blueprintId??LEGACY_BLUEPRINT_BY_TITLE[p.title];
   const [galleryIndex,setGalleryIndex]=useState<number|null>(null);
   const [photoFailed,setPhotoFailed]=useState(false);
   const choices=compactSpecialtyOptions(
@@ -2205,6 +2226,33 @@ function SpecialtyProductCard({product:p}:{product:Product}){
               :<p>Supplier photograph unavailable</p>}
       <PhotoArrows count={images.length} index={galleryIndex??0}
         onPick={i=>{setGalleryIndex(i);setPhotoFailed(false)}}/>
+      {ownerBrowser()&&(()=>{
+        // Only supplier photos can be hidden (NOVÉA's own ornament photo is not one).
+        const url=galleryIndex!==null?images[galleryIndex]:(hasRealOrnamentPhoto(p.title)&&variant?undefined:images[0]);
+        const pill={position:"absolute" as const,zIndex:4,fontSize:11,fontWeight:700,padding:"4px 8px",borderRadius:12,background:"rgba(255,255,255,.95)",cursor:"pointer"};
+        return <>
+          {url&&<button type="button" title="Owner only: hide this photo from shoppers" style={{...pill,top:6,left:6,border:"1px solid #652c46",color:"#652c46"}}
+            onClick={async e=>{e.stopPropagation();
+              if(!window.confirm("Hide this photo from the shop?\n\nOnly the picture is hidden. The product, its price and options don't change, and you can bring it back from the admin page."))return;
+              try{await hiddenPhotos.hide(url,p.title);setGalleryIndex(null);}
+              catch(err){window.alert(err instanceof Error?err.message:"Could not hide the photo.");}}}>Hide photo</button>}
+          {url&&<button type="button" title="Owner only: show this photo first" style={{...pill,top:6,right:6,border:"1px solid #2F5E3B",color:"#2F5E3B"}}
+            onClick={async e=>{e.stopPropagation();
+              if(!window.confirm("Make this the first photo for "+p.title+"?\n\nOnly the photo order changes. The product, its price and options don't change."))return;
+              try{await hiddenPhotos.makeFirst(url,p.title);setGalleryIndex(null);window.alert("Done. This photo is now first.");}
+              catch(err){window.alert(err instanceof Error?err.message:"Could not save.");}}}>Make first</button>}
+          {typeof productId==="number"&&<button type="button" title="Owner only: hide this whole product from the shop" style={{...pill,top:36,left:6,border:"1px solid #8a1f3d",color:"#8a1f3d"}}
+            onClick={async e=>{e.stopPropagation();const b=e.currentTarget;
+              if(!window.confirm("Hide "+p.title+" from the shop?\n\nNothing is deleted. Its prices and photos stay saved, and you can show it again from NOVÉA Management."))return;
+              try{const {data}=await supabase.auth.getSession();const token=data.session?.access_token;
+                if(!token)throw new Error("Sign in to NOVÉA Management first, then come back to the shop.");
+                const r=await fetch("/api/hidden-photos",{method:"POST",cache:"no-store",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+                  body:JSON.stringify({action:"hideProduct",id:productId,title:p.title})});
+                if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(String((j as {error?:string}).error??"Could not hide."));}
+                b.textContent="Hidden ✓";b.disabled=true;
+                window.alert("Hidden. Refresh the shop to see it gone (can take up to a minute).");}
+              catch(err){window.alert(err instanceof Error?err.message:"Could not hide.");}}}>Hide product</button>}
+        </>;})()}
     </div>
 
     <h3>{customerProductName(p.title)}</h3>
