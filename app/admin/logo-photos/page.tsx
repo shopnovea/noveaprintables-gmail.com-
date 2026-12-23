@@ -35,13 +35,13 @@ export default function LogoPhotos(){
   async function scan(){
     setBusy(true);stop.current=false;setHits([]);setOff(new Set());setDone(new Set());const allMode=all;
     try{
-      const {products}=await ownerPost("/api/admin/logo-scan",{action:"list"}) as {products:{blueprintId:number;title:string}[]};
+      const {products}=await ownerPost("/api/admin/logo-scan",{action:"list"}) as {products:{blueprintId:number;title:string;image?:string}[]};
       let i=0,photos=0;const all:Hit[]=[];
       const work=async()=>{
         while(!stop.current&&i<products.length){
           const p=products[i++];
           try{
-            const r=await ownerPost("/api/admin/logo-scan",{blueprintId:p.blueprintId,any,all:allMode}) as {title:string;checked:number;found:{url:string;share:number}[]};
+            const r=await ownerPost("/api/admin/logo-scan",{blueprintId:p.blueprintId,title:p.title,image:p.image,any,all:allMode}) as {title:string;checked:number;found:{url:string;share:number}[]};
             photos+=r.checked;
             for(const f of r.found)all.push({url:f.url,title:r.title,share:f.share});
             if(allMode)setOff(o=>{const n=new Set(o);for(const f of r.found)n.add(f.url);return n;});

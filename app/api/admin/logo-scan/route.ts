@@ -28,10 +28,28 @@ async function ownerAuthorized(request: Request) {
 }
 const out = (j: unknown, status = 200) => NextResponse.json(j, { status, headers: { "Cache-Control": "no-store" } });
 
-function products() {
+function baseProducts() {
   const seen = new Map<number, string>();
   for (const p of [...NOV_LEGACY_STYLES, ...NOV_PUBLIC_288_STYLES]) if (!seen.has(p.blueprintId)) seen.set(p.blueprintId, p.title);
-  return [...seen].map(([blueprintId, title]) => ({ blueprintId, title }));
+  return seen;
+}
+/** Every product the shop shows: the fixed lists plus the newer products the
+ * shop loads from /api/expansion-catalog (owner 12/23: finder had 412, shop 495). */
+async function products(origin: string) {
+  const seen = baseProducts();
+  const cover = new Map<number, string>();
+  try {
+    const r = await fetch(origin + "/api/expansion-catalog", { cache: "no-store", signal: AbortSignal.timeout(15000) });
+    const j = r.ok ? await r.json() as { items?: unknown } : null;
+    if (Array.isArray(j?.items)) for (const raw of j.items) {
+      const x = raw as { blueprintId?: unknown; title?: unknown; image?: unknown };
+      if (!Number.isSafeInteger(x.blueprintId) || typeof x.title !== "string") continue;
+      const id = x.blueprintId as number;
+      if (!seen.has(id)) seen.set(id, x.title);
+      if (typeof x.image === "string") cover.set(id, x.image);
+    }
+  } catch { /* fixed lists only */ }
+  return [...seen].map(([blueprintId, title]) => ({ blueprintId, title, image: cover.get(blueprintId) }));
 }
 const allowed = (u: string) => { try { const h = new URL(u).hostname; return h === "images.printify.com" || h.endsWith(".supabase.co"); } catch { return false; } };
 
@@ -59,16 +77,17 @@ async function greenScore(url: string) {
 
 export async function POST(request: Request) {
   if (!(await ownerAuthorized(request))) return out({ error: "Sign in to NOVÉA Management first." }, 401);
-  let body: { action?: string; blueprintId?: number; any?: boolean; all?: boolean } = {};
+  let body: { action?: string; blueprintId?: number; title?: string; image?: string; any?: boolean; all?: boolean } = {};
   try { body = await request.json(); } catch { /* checked below */ }
   if (body.action === "list") {
     // Skip products the owner already hid from the shop.
     const h = await readHiddenPhotos().catch(() => null);
     const gone = new Set(Object.keys(h?.products ?? {}).map(Number));
-    return out({ products: products().filter(x => !gone.has(x.blueprintId)) });
+    return out({ products: (await products(new URL(request.url).origin)).filter(x => !gone.has(x.blueprintId)) });
   }
-  const p = products().find(x => x.blueprintId === body.blueprintId);
-  if (!p) return out({ error: "Unknown product." }, 400);
+  if (!Number.isSafeInteger(body.blueprintId)) return out({ error: "Unknown product." }, 400);
+  const p = { blueprintId: body.blueprintId as number,
+    title: baseProducts().get(body.blueprintId as number) ?? (typeof body.title === "string" ? body.title.slice(0, 160) : "Product") };
   const hidden = await readHiddenPhotos().catch(() => ({ photos: {} as Record<string, { url: string }> }));
   const hiddenKeys = new Set(Object.values(hidden.photos ?? {}).map(h => photoKey(h.url)));
   const urls = new Set<string>();
@@ -83,6 +102,8 @@ export async function POST(request: Request) {
       for (const u of (await realPhotosOnly(raw)).slice(0, 24)) urls.add(u);
     }
   } catch { /* gallery unavailable */ }
+  // The card's own cover photo (newer products show it first).
+  if (typeof body.image === "string" && allowed(body.image)) urls.add(body.image);
   // Color photos: only the plain-product set the shop shows, and only when
   // the owner hasn't turned color photos off for this product.
   const m = await readPhotoManifest(p.blueprintId).catch(() => null);
