@@ -3019,7 +3019,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  * (/api/catalog/ID?s=520, /ID…); its 24-character ID identifies it. */
 /** True on the owner's own browsers (marked when Management is opened). */
 /** Owner 12/23: rugs ship free only in the small 24″ × 36″ size. */
-function rugShipNote(title:string){return /\brugs?\b/i.test(title)?"FREE U.S. SHIPPING on 24″ × 36″ · larger sizes ship for a fee":"FREE U.S. SHIPPING";}
+function rugShipNote(_title:string){return "FREE U.S. SHIPPING";}
 function ownerBrowser(){try{return localStorage.getItem("novea-owner-browser")==="1";}catch{return false;}}
 function uniquePhotos(list:readonly string[]):string[]{
   const seen=new Set<string>();

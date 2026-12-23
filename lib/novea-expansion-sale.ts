@@ -357,7 +357,9 @@ export async function resolveExpansionSku(variantId:number,spot:string|null=null
   // Owner 12/23: big rug sizes (no Economy at Printify) don't include
   // shipping. The rug keeps its shown price and the shopper pays the real
   // Standard rate at checkout. Small rug sizes stay free shipping.
-  const shopperPays=method==="economy"&&shipRate.method==="standard"&&/\brugs?\b/i.test(item.title);
+  // Owner 12/23 chose A: every size keeps free shipping built into its price.
+  // (Checkout still supports paidShippingCents, but nothing sets it.)
+  const shopperPays=false as boolean;
   const itemPrice=shopperPays?sample.proposedRetailCents:sample.proposedRetailCents-shipping;
   if(itemPrice<100){expansionReason="price_low";return null;}
   return{

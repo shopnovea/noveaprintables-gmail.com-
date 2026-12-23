@@ -2370,9 +2370,6 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             {displayPrices[product.id]===undefined&&/crew neck|v-neck/i.test(product.name)&&
               <p className="novea-option-hold">This size or color isn't priced for sale.
                 Choose an approved option to order.</p>}
-            {/\brugs?\b/i.test(product.name)&&
-              <p className="note" style={{margin:"8px 0 0",fontWeight:700,color:"#652c46"}}>
-                Free shipping on 24″ × 36″. Larger sizes ship for a fee, shown at checkout.</p>}
           </section>
           <h2 className="novea-tools-heading">More options</h2>
           {/* Upload lives on the big "Upload a photo" button now; this menu stays hidden so its file picker keeps working. */}
