@@ -1741,7 +1741,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           const width = fontSize * obj.textWidthRatio;
           ctx.textAlign = obj.align || "center";
           const tx = obj.align === "left" ? -width/2 : obj.align === "right" ? width/2 : 0;
-          if (obj.textBackground && obj.textBackground !== "transparent") {
+          if (!engraved && obj.textBackground && obj.textBackground !== "transparent") {
             ctx.fillStyle = obj.textBackground;
             ctx.fillRect(-width/2, -fontSize*.6, width, fontSize*1.2);
             ctx.fillStyle = obj.color;
@@ -1763,7 +1763,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         const startY =
           -((lines.length - 1) * lineHeight) / 2;
 
-        if (obj.textBackground && obj.textBackground !== "transparent") {
+        if (!engraved && obj.textBackground && obj.textBackground !== "transparent") {
           const width = Math.max(...lines.map(line => ctx.measureText(line).width));
           ctx.fillStyle = obj.textBackground;
           ctx.fillRect(-width/2, -lines.length*lineHeight/2, width, lines.length*lineHeight);
@@ -2092,6 +2092,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                   const s=f?.selectionStart??v.length,en=f?.selectionEnd??v.length;updateObject(active.id,{text:(v.slice(0,s)+ch+v.slice(en)).slice(0,200)});
                   requestAnimationFrame(()=>{if(f){f.focus();f.setSelectionRange(s+ch.length,s+ch.length);}});}}>{ch}</button>)}
             </div>}
+            {engraved ? <p className="note" style={{margin:"4px 0 0"}}>Engraved in one metal tone, so there&apos;s no color to pick.</p> :
             <div className="novea-quick-row" aria-label="Text color">
               {["#000000","#FFFFFF","#D62828","#F28C28","#F4D03F","#76A66A","#216B45","#3478D4","#182B55","#8954B3","#E77DA5","#795548"].map(c=><button key={c} type="button" aria-label={"Text color "+c} aria-pressed={active.color.toLowerCase()===c.toLowerCase()}
                 onClick={()=>updateObject(active.id,{color:c})} className="novea-quick-swatch" style={{background:c}}/>)}
@@ -2099,7 +2100,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 background:"conic-gradient(#e53935,#fdd835,#43a047,#1e88e5,#5e35b1,#e53935)"}}>
                 <input type="color" aria-label="More text colors" value={/^#[0-9a-f]{6}$/i.test(active.color)?active.color:"#000000"} onChange={e=>updateObject(active.id,{color:e.target.value})}
                   style={{position:"absolute",inset:0,opacity:0,width:"100%",height:"100%",cursor:"pointer"}}/></label>
-            </div>
+            </div>}
             <p className="note" style={{margin:"4px 0 0"}}>Outline, shadow and size: More options → More text styles.</p>
           </div>}
 
@@ -2182,8 +2183,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                   textShadow: obj.shadow ? "0.06em 0.06em 0.08em #0008" : undefined,
                   WebkitTextStroke: obj.outline ? `0.035em ${obj.color.toLowerCase() === "#000000" ? "white" : "black"}` : undefined,
                   fontFamily: obj.font,
-                  color: obj.color,
-                  backgroundColor: obj.type === "text" && obj.text ? obj.textBackground || "transparent" : undefined,
+                  color: engraved ? "#1f1f1f" : obj.color,
+                  backgroundColor: obj.type === "text" && obj.text && !engraved ? obj.textBackground || "transparent" : undefined,
                   fontWeight: obj.bold ? 700 : 400,
                   fontStyle: obj.italic
                     ? "italic"
@@ -2540,6 +2541,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
 
                         </div>
 
+                        {!engraved && <>
                         <label>Text color</label>
                         <div className="text-palette">
                           {textColors.map((color) => (
@@ -2576,6 +2578,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                           onClick={() => updateObject(obj.id, { textBackground: "transparent" })}>
                           Transparent background
                         </button>
+                        </>}
 
                         <label>Text Size</label>
 
