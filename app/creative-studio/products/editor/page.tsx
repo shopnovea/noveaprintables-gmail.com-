@@ -823,7 +823,10 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   const [draftReady, setDraftReady] = useState(false);
   const [draftWarning, setDraftWarning] = useState("");
   const [storedBackground, setBackground] = useState("#ffffff");
-  const background = fabricProduct ? "transparent" : storedBackground;
+  // Owner 12/22: engraving cuts every non-see-through pixel into the metal, so a
+  // background box would engrave the whole print area. Only the design is sent.
+  const engraved = /engrav/i.test(product.name);
+  const background = fabricProduct || engraved ? "transparent" : storedBackground;
   const [approval, setApproval] = useState<{ objects: DesignObject[]; background: string; owner: string | null; blob: Blob } | null>(null);
   const [proof, setProof] = useState<{objects: DesignObject[]; background: string; owner: string | null; blob: Blob; url: string} | null>(null);
   const [proofLoading, setProofLoading] = useState(false);
@@ -2611,7 +2614,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             </div>
           </details>
 
-          {!fabricProduct && <details>
+          {!fabricProduct && !engraved && <details>
             <summary>Printed Artwork Background</summary>
 
             <div className="tool-content">
