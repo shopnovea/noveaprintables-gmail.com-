@@ -24,7 +24,7 @@ import {verifyPaperGoodsSupplierSku} from "../../../lib/paper-goods-verification
 import {candleSaleSku,candleSaleSkus} from "../../../lib/candle-sale";
 import {verifyCandleSupplierSku} from "../../../lib/candle-supplier-verification";
 import { getKeepsakeMode, getKeepsakeStripeKey, fulfillmentEnabled} from "../../../lib/keepsake-config";
-import { includedUSShippingTiers } from "../../../lib/merch-shipping-included";
+import { includedUSShippingTiers, type MerchDeliveryTier } from "../../../lib/merch-shipping-included";
 import { roundMerchTotalTo99 } from "../../../lib/merch-pricing";
 import { customerProductName } from "../../../lib/customer-product-name";
 import {specialtySaleSku,specialtySaleSkus} from "../../../lib/specialty-sale";
@@ -280,7 +280,7 @@ export async function POST(request: Request) {
     }
     // Big rug sizes: the shopper pays the exact Standard rate (owner 12/23).
     const paidShip=sku.paidShippingCents;
-    const deliveryTiers=paidShip!==undefined
+    const deliveryTiers:MerchDeliveryTier[]=paidShip!==undefined
       ? [{method:sku.shippingMethod,printifyMethod:sku.shippingMethod==="economy"?4:1,supplierCents:paidShip,extraCents:paidShip}]
       : await includedUSShippingTiers(sku);
     const shippingOptions:Stripe.Checkout.SessionCreateParams.ShippingOption[]=
