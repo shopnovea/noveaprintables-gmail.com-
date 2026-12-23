@@ -2108,7 +2108,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             tabIndex={0}
             aria-label="Product design workspace"
             className="mouse-pad"
-            style={{ background: background === "transparent" && fabricProduct ? (isTote ? toteColors(product.option).body : fabricColor(product.option) || "#ffffff") : background,  aspectRatio: RATIO, maxWidth: Math.min(650, 600*RATIO), margin: "auto", borderRadius: 0, transform:ribbonMagnified?"scaleX(8)":undefined, transformOrigin:ribbonMagnified?"center top":undefined }}
+            style={{ background: engraved ? "#9b9b9b" : background === "transparent" && fabricProduct ? (isTote ? toteColors(product.option).body : fabricColor(product.option) || "#ffffff") : background,  aspectRatio: RATIO, maxWidth: Math.min(650, 600*RATIO), margin: "auto", borderRadius: 0, transform:ribbonMagnified?"scaleX(8)":undefined, transformOrigin:ribbonMagnified?"center top":undefined }}
             onDragOver={e => e.preventDefault()}
             onDrop={e => { e.preventDefault(); void uploadArtwork(e.dataTransfer.files[0]); }}
             onPointerDown={() => {
