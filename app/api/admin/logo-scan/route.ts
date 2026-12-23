@@ -6,6 +6,7 @@ import { getPrintifyConfig } from "../../../../lib/printify";
 import { readPhotoManifest } from "../../../../lib/option-photos";
 import { readHiddenPhotos } from "../../../../lib/hidden-photos";
 import { photoKey } from "../../../../lib/photo-key";
+import { realPhotosOnly } from "../../../../lib/real-photos";
 import { NOV_PUBLIC_288_STYLES } from "../../../../lib/nov-public-288-styles";
 import { NOV_LEGACY_STYLES } from "../../../../lib/nov-legacy-styles";
 
@@ -75,10 +76,18 @@ export async function POST(request: Request) {
     const { token } = getPrintifyConfig();
     const r = await fetch("https://api.printify.com/v1/catalog/blueprints/" + p.blueprintId + ".json",
       { headers: { Authorization: "Bearer " + token, Accept: "application/json" }, signal: AbortSignal.timeout(15000), cache: "no-store" });
-    if (r.ok) { const j = await r.json() as { images?: unknown }; if (Array.isArray(j.images)) for (const u of j.images.slice(0, 30)) if (typeof u === "string") urls.add(u); }
+    if (r.ok) {
+      // Same rule as the shop: real photos only, first 24.
+      const j = await r.json() as { images?: unknown };
+      const raw = Array.isArray(j.images) ? j.images.filter((u): u is string => typeof u === "string") : [];
+      for (const u of (await realPhotosOnly(raw)).slice(0, 24)) urls.add(u);
+    }
   } catch { /* gallery unavailable */ }
+  // Color photos: only the plain-product set the shop shows, and only when
+  // the owner hasn't turned color photos off for this product.
   const m = await readPhotoManifest(p.blueprintId).catch(() => null);
-  for (const u of Object.values(m?.photos ?? {})) if (typeof u === "string") urls.add(u);
+  const colorOff = !!(hidden as { noColorPhotos?: Record<string, string> }).noColorPhotos?.[p.title];
+  if (m?.art === "real-v1" && !colorOff) for (const u of Object.values(m.photos ?? {})) if (typeof u === "string") urls.add(u);
   const found: Array<{ url: string; share: number }> = [];
   const seenKeys = new Set<string>();
   const list = [...urls].filter(u => {
