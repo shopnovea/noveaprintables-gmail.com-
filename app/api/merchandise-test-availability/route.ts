@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     const ready = process.env.STRIPE_TEST_SECRET_KEY?.startsWith("sk_test_") === true &&
       process.env.KEEPSAKE_TEST_WEBHOOK_SECRET?.startsWith("whsec_") === true &&
       !!process.env.SUPABASE_SERVICE_ROLE_KEY &&
-      getApprovedMerchCatalog().length === 50;
+      getApprovedMerchCatalog().length >= 50;
     return answer(ready, ready ? "Use a Stripe test card. No real charges or Printify orders." :
       "Test-mode webhook configuration is incomplete. Live checkout remains gated.");
   } catch { return answer(false); }
