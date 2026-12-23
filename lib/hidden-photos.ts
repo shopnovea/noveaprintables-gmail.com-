@@ -19,7 +19,7 @@ function admin() {
   if (!url || !service) throw new Error("Storage is not configured.");
   return createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
 }
-export async function readHiddenPhotos(): Promise<HiddenPhotos> {
+export async function readHiddenPhotos(strict = false): Promise<HiddenPhotos> {
   const parse = (t: string): HiddenPhotos => {
     const j = JSON.parse(t) as HiddenPhotos;
     return j && typeof j.photos === "object" && j.photos ? j : { photos: {} };
@@ -29,16 +29,23 @@ export async function readHiddenPhotos(): Promise<HiddenPhotos> {
   try {
     const { data: signed } = await admin().storage.from(BUCKET).createSignedUrl(PATH, 60);
     if (signed?.signedUrl) {
-      const r = await fetch(signed.signedUrl + "&fresh=" + Date.now(), { cache: "no-store" });
+      const r = await fetch(signed.signedUrl + (signed.signedUrl.includes("?") ? "&" : "?") + "fresh=" + Date.now(), { cache: "no-store" });
       if (r.ok) return parse(await r.text());
-      if (r.status === 400 || r.status === 404) return { photos: {} };
+      // Any other answer: use the plain download below (never treat it as an empty list).
     }
   } catch { /* fall back */ }
   try {
-    const { data } = await admin().storage.from(BUCKET).download(PATH);
-    if (!data) return { photos: {} };
+    const { data, error } = await admin().storage.from(BUCKET).download(PATH);
+    if (!data) {
+      // Before saving, only a real "no file yet" may start an empty list.
+      if (strict && !/not.?found/i.test(String(error?.message ?? ""))) throw new Error("Could not read the hidden photo list. Nothing was changed.");
+      return { photos: {} };
+    }
     return parse(await data.text());
-  } catch { return { photos: {} }; }
+  } catch (e) {
+    if (strict) throw e instanceof Error ? e : new Error("Could not read the hidden photo list. Nothing was changed.");
+    return { photos: {} };
+  }
 }
 async function save(v: HiddenPhotos) {
   const { error } = await admin().storage.from(BUCKET).upload(PATH,
@@ -52,7 +59,7 @@ let chain: Promise<unknown> = Promise.resolve();
 function change(apply: (v: HiddenPhotos) => void, stuck: (v: HiddenPhotos) => boolean): Promise<HiddenPhotos> {
   const run = async () => {
     for (let attempt = 0; attempt < 4; attempt++) {
-      const v = await readHiddenPhotos();
+      const v = await readHiddenPhotos(true);
       apply(v);
       await save(v);
       await new Promise(r => setTimeout(r, 250));
@@ -107,12 +114,20 @@ export async function saveShopList(list: ShopCard[]) {
   if (error) throw new Error("Could not save the shop list.");
 }
 export async function readShopList(): Promise<{ at: string; list: ShopCard[] } | null> {
+  const parse = (t: string) => {
+    const j = JSON.parse(t) as { at?: unknown; list?: unknown };
+    return typeof j.at === "string" && Array.isArray(j.list) ? { at: j.at, list: j.list as ShopCard[] } : null;
+  };
   try {
     const { data: signed } = await admin().storage.from(BUCKET).createSignedUrl(SHOP_LIST, 60);
-    if (!signed?.signedUrl) return null;
-    const r = await fetch(signed.signedUrl + "&fresh=" + Date.now(), { cache: "no-store" });
-    if (!r.ok) return null;
-    const j = await r.json() as { at?: unknown; list?: unknown };
-    return typeof j.at === "string" && Array.isArray(j.list) ? { at: j.at, list: j.list as ShopCard[] } : null;
+    if (signed?.signedUrl) {
+      const r = await fetch(signed.signedUrl + (signed.signedUrl.includes("?") ? "&" : "?") + "fresh=" + Date.now(), { cache: "no-store" });
+      if (r.ok) { const v = parse(await r.text()); if (v) return v; }
+    }
+  } catch { /* try the plain download */ }
+  // Owner 12/23: the shop saved its list but the finder couldn't read it; plain download as backup.
+  try {
+    const { data } = await admin().storage.from(BUCKET).download(SHOP_LIST);
+    return data ? parse(await data.text()) : null;
   } catch { return null; }
 }
