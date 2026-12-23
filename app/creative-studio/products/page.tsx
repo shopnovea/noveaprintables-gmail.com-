@@ -2853,7 +2853,9 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  // stop, or "next" looks stuck. Drop that same photo from the photos after it.
  const stopKey=(optionThumbs.length||(exactPhoto&&!rest.includes(exactPhoto)))&&exactPhoto?photoKey(exactPhoto):null;
  const steps=optionThumbs.length&&stopKey?rest.filter(u=>photoKey(u)!==stopKey):rest;
- const shownPhoto=photo===-1?firstUrl:photo===null?(ownerFirst&&firstUrl?firstUrl:(exactPhoto||gallery[0])):steps[photo];
+ // -2 = the chosen color/style photo, picked with the arrows (owner 12/22: with a
+ // "Make first" photo, null meant "start over" and the next arrow never moved).
+ const shownPhoto=photo===-1?firstUrl:photo===-2?(exactPhoto||gallery[0]):photo===null?(ownerFirst&&firstUrl?firstUrl:(exactPhoto||gallery[0])):steps[photo];
  const selectedPhotoUrl=chosen?shownOptionPhotos[String(chosen.variantId)]:undefined;
  // Nothing can be ordered: shoppers don't see the card (owner still does).
  if(nothingOrderable&&!ownerBrowser())return null;
@@ -2910,12 +2912,12 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      const colorStops=optionThumbs.length?1:0;
      const lead=colorStops===0&&exactPhoto&&!rest.includes(exactPhoto)&&exactPhoto!==firstUrl?1:0;
      const count=pin+colorStops+lead+steps.length;
-     const index=photo===-1||(photo===null&&ownerFirst&&firstUrl)?0:photo!==null?pin+colorStops+lead+photo:
+     const index=photo===-1||(photo===null&&ownerFirst&&firstUrl)?0:photo===-2?pin:photo!==null?pin+colorStops+lead+photo:
        pin+(colorStops?0:lead?0:Math.max(0,steps.indexOf(shownPhoto??"")));
      return <PhotoArrows count={count} index={index} onPick={k=>{
        if(k<pin){setPhoto(-1);return;}
        const i=k-pin;
-       if(i<colorStops+lead)setPhoto(null);
+       if(i<colorStops+lead)setPhoto(colorStops+lead?-2:null);
        else setPhoto(i-colorStops-lead);
      }}/>;
    })()}
