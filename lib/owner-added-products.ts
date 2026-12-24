@@ -129,16 +129,24 @@ async function internalArtwork(): Promise<string> {
 }
 type ShopProduct = { id?: string; title?: string; visible?: boolean; blueprint_id?: number; print_provider_id?: number;
   variants?: Array<{ id: number; cost?: number; is_enabled?: boolean; is_available?: boolean }> };
-async function findRecord(prefix: string): Promise<ShopProduct[]> {
+/** Owner 12/24: Printify's product list answers HTTP 500 for big pages of
+ * this large shop, so read small pages. If the list still can't be read,
+ * return null ("unknown") and the caller relies on its own saved record. */
+async function findRecord(prefix: string): Promise<ShopProduct[] | null> {
   const { shopId } = getPrintifyConfig();
-  const out: ShopProduct[] = [];
-  for (let page = 1; page <= MAX_PRINTIFY_PAGES; page++) {
-    const r = await printify<{ data?: ShopProduct[]; last_page?: number }>("/v1/shops/" + shopId + "/products.json?page=" + page + "&limit=50");
-    if (!Array.isArray(r.data)) throw Error("Couldn't read your Printify products.");
-    out.push(...r.data.filter(p => p.title?.startsWith(prefix)));
-    if (!n(r.last_page) || page >= r.last_page) break;
+  for (const limit of [20, 10]) {
+    try {
+      const out: ShopProduct[] = [];
+      for (let page = 1; page <= MAX_PRINTIFY_PAGES * 5; page++) {
+        const r = await printify<{ data?: ShopProduct[]; last_page?: number }>("/v1/shops/" + shopId + "/products.json?page=" + page + "&limit=" + limit);
+        if (!Array.isArray(r.data)) throw Error("bad page");
+        out.push(...r.data.filter(p => p.title?.startsWith(prefix)));
+        if (!n(r.last_page) || page >= r.last_page) break;
+      }
+      return out;
+    } catch { /* try smaller pages */ }
   }
-  return out;
+  return null;
 }
 
 function onSiteAlready(id: number, title: string): boolean {
@@ -198,9 +206,17 @@ export async function checkProduct(id: number): Promise<CheckResult> {
 
   const { shopId, token } = getPrintifyConfig();
   const prefix = PREFIX + id + "-" + best.providerId + " — ";
-  const found = await findRecord(prefix);
-  if (found.length > 1) return { ...base, ok: false, reason: "More than one hidden price check exists; ask Claude." };
-  let record = found[0];
+  // A record this tool made before (saved with the pending check) is reused
+  // first, so a retry never makes a second copy.
+  const pendingBefore = await readFile(PENDING_PATH).catch(() => null);
+  const savedId = pendingBefore?.priceReviews[String(id)]?.providerId === best.providerId ? pendingBefore.priceReviews[String(id)]?.hiddenCostRecordId : undefined;
+  let record: ShopProduct | undefined;
+  if (savedId) record = await printify<ShopProduct>("/v1/shops/" + shopId + "/products/" + savedId + ".json").catch(() => undefined);
+  if (!record) {
+    const found = await findRecord(prefix);
+    if (found && found.length > 1) return { ...base, ok: false, reason: "More than one hidden price check exists; ask Claude." };
+    record = found?.[0];
+  }
   if (record && (record.visible !== false || record.blueprint_id !== id || record.print_provider_id !== best.providerId))
     return { ...base, ok: false, reason: "The hidden price check didn't pass its safety check; ask Claude." };
   if (!record) {
@@ -222,6 +238,15 @@ export async function checkProduct(id: number): Promise<CheckResult> {
     if (!r.ok) return { ...base, ok: false, reason: "Printify declined the hidden price check (HTTP " + r.status + ")." };
     record = await r.json() as ShopProduct;
     if (!record.id || record.visible !== false) return { ...base, ok: false, reason: "Printify returned something unexpected; ask Claude." };
+  }
+  // Remember this record right away, so a retry reuses it (no second copy).
+  if (record.id && record.id !== savedId) {
+    const p = (await readFile(PENDING_PATH).catch(() => null)) ?? { ...empty(), kind: "NOVEA_OWNER_ADDED_PENDING" };
+    if (!p.priceReviews[String(id)] || p.priceReviews[String(id)].hiddenCostRecordId !== record.id) {
+      p.priceReviews[String(id)] = { blueprintId: id, title, providerId: best.providerId, providerName: best.name,
+        status: "COST_PENDING", hiddenCostRecordId: record.id, samples: [] };
+      await writeFile(PENDING_PATH, p);
+    }
   }
   if (!record.variants?.some(v => n(v.cost) && (v.cost as number) > 0) && record.id)
     record = await printify<ShopProduct>("/v1/shops/" + shopId + "/products/" + record.id + ".json").catch(() => record!);
@@ -263,7 +288,7 @@ export async function addProducts(ids: number[]): Promise<{ added: string[]; ski
   const added: string[] = [], skipped: string[] = [];
   for (const id of ids) {
     const style = pending.items.find(s => s.blueprintId === id), review = pending.priceReviews[String(id)];
-    if (!style || !review) { skipped.push("#" + id + " (check it first)"); continue; }
+    if (!style || !review || review.status !== "PRICE_PROPOSAL_READY" || !review.samples.length) { skipped.push("#" + id + " (check it first)"); continue; }
     if (live.items.some(s => s.blueprintId === id || s.title.toLowerCase() === style.title.toLowerCase())) { skipped.push(style.title + " (already added)"); continue; }
     const priceCents = Math.min(...review.samples.map(s => s.proposedRetailCents - s.basicUSShippingCents));
     const { data: rows, error } = await db.from("products").select("id,price,status").eq("seller_id", sellerId).eq("title", style.title);
