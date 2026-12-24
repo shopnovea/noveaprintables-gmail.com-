@@ -3138,7 +3138,21 @@ function matchesCatalogSearch(p:Product,query:string){
    // Owner 12/23: "shoe"/"shoes" found nothing; sneakers and clogs did.
    [/\b(?:sneakers?|shoes?|clogs?|slides?|flip flops?|sandals?|slippers?|boots?|high tops?|loafers?|footwear)\b/,"shoe shoes footwear sneaker sneakers"],
    [/\b(?:hoodies?|sweatshirts?|crewnecks?|tank tops?|tanks?|jackets?|pullovers?|polos?|jerseys?|leggings|joggers|sweatpants|shorts|pajamas?|socks?)\b/,"clothing clothes apparel"],
-   [/\b(?:necklaces?|bracelets?|earrings?|charms?|pendants?|rings?)\b/,"jewelry jewellery"] ] as const;
+   // Owner 12/24: everyday words for jewelry and more.
+   [/\b(?:necklaces?|bracelets?|earrings?|charms?|pendants?|rings?|anklets?|lockets?|chokers?|bangles?|cuffs?|dog tags?)\b/,"jewelry jewellery jewel jewels accessory accessories"],
+   [/\b(?:hoodies?|sweatshirts?|crewnecks?|pullovers?|quarter zip)\b/,"sweater sweaters jumper"],
+   [/\b(?:pouch|pouches|wallets?|purses?|clutch|makeup bag|cosmetic|toiletry|fanny pack|crossbody|bags?)\b/,"purse purses handbag handbags wallet"],
+   [/\b(?:keychains?|keyrings?|key chains?|key ring)\b/,"keychain keychains key chain accessory"],
+   [/\b(?:ornaments?)\b/,"christmas holiday tree decoration xmas"],
+   [/\b(?:magnets?)\b/,"fridge refrigerator"],
+   [/\b(?:stickers?|decals?)\b/,"sticker stickers decal decals laptop car"],
+   [/\b(?:puzzles?|games?|playing cards)\b/,"game games toy toys family"],
+   [/\b(?:blankets?|throws?|quilts?|comforters?|duvets?|sheets?|pillowcases?)\b/,"bedding bed blanket throw"],
+   [/\b(?:bottles?|tumblers?|flasks?|thermos)\b/,"water bottle drinkware"],
+   [/\b(?:calendars?|planners?|notebooks?|journals?)\b/,"stationery planner"],
+   [/\b(?:caps?|hats?|beanies?|visors?|bucket)\b/,"hat hats cap caps beanie"],
+   [/\b(?:aprons?)\b/,"apron aprons cooking"],
+   [/\b(?:shirts?|tees?|tops?|blouses?)\b/,"top tops"] ] as const;
  let hay=normalizeCatalogSearch([customerProductName(p.title),p.title,storefrontCategory(p),p.category,p.brand??"",...p.options].join(" "));
  for(const [pattern,words] of aliases)if(pattern.test(hay))hay+=" "+words;
  return normalizeCatalogSearch(query).split(/\s+/).filter(Boolean).every(term=>hay.includes(term)|| (term.length>3&&term.endsWith("s")&&hay.includes(term.slice(0,-1))));
