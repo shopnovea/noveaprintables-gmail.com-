@@ -42,9 +42,10 @@ export async function POST(request: Request) {
   }
 }
 
-/** Owner 12/24: lowest Printify cost for up to 10 products, from up to 4 of
- * each one's printers, and whether any of those printers is in the U.S.
- * Read-only: creates nothing, changes nothing. */
+/** Owner 12/24: Printify's catalog doesn't share prices, so this tells, for up
+ * to 10 products, how many printers make each one and how many are in the
+ * U.S. Read-only: creates nothing, changes nothing. */
+const providerCountry = new Map<number, string>();
 async function prices(raw: unknown) {
   const ids = (Array.isArray(raw) ? raw : []).filter((x): x is number => Number.isSafeInteger(x) && (x as number) > 0).slice(0, 10);
   if (!ids.length) return NextResponse.json({ error: "No products." }, { status: 400, headers: noStore });
@@ -55,34 +56,22 @@ async function prices(raw: unknown) {
     if (!r.ok) throw new Error("HTTP " + r.status);
     return await r.json() as T;
   };
-  const country = new Map<number, string>();
-  const providerCountry = async (id: number) => {
-    if (country.has(id)) return country.get(id)!;
+  const countryOf = async (id: number) => {
+    if (providerCountry.has(id)) return providerCountry.get(id)!;
     try {
       const p = await get<{ location?: { country?: string } }>("/catalog/print_providers/" + id + ".json");
-      const c = String(p.location?.country ?? "").toUpperCase(); country.set(id, c); return c;
-    } catch { country.set(id, ""); return ""; }
-  };
-  const one = async (id: number) => {
-    try {
-      const providers = (await get<Array<{ id?: number }>>("/catalog/blueprints/" + id + "/print_providers.json"))
-        .filter(p => Number.isSafeInteger(p.id)).slice(0, 4);
-      let low: number | null = null, usLow: number | null = null;
-      for (const p of providers) {
-        const v = await get<{ variants?: Array<{ cost?: number }> } | Array<{ cost?: number }>>(
-          "/catalog/blueprints/" + id + "/print_providers/" + p.id + "/variants.json").catch(() => null);
-        const list = Array.isArray(v) ? v : v?.variants ?? [];
-        const costs = list.map(x => x.cost).filter((c): c is number => Number.isSafeInteger(c) && (c as number) > 0);
-        if (!costs.length) continue;
-        const m = Math.min(...costs);
-        if (low === null || m < low) low = m;
-        const c = await providerCountry(p.id as number);
-        if ((c === "US" || c === "UNITED STATES") && (usLow === null || m < usLow)) usLow = m;
-      }
-      return { blueprintId: id, fromCents: low, usFromCents: usLow, printers: providers.length };
-    } catch { return { blueprintId: id, fromCents: null, usFromCents: null, printers: 0 }; }
+      const c = String(p.location?.country ?? "").toUpperCase(); providerCountry.set(id, c); return c;
+    } catch { return ""; }
   };
   const out = [];
-  for (const id of ids) out.push(await one(id));
+  for (const id of ids) {
+    try {
+      const providers = (await get<Array<{ id?: number }>>("/catalog/blueprints/" + id + "/print_providers.json"))
+        .filter(p => Number.isSafeInteger(p.id));
+      let us = 0;
+      for (const p of providers) { const c = await countryOf(p.id as number); if (c === "US" || c === "UNITED STATES" || c === "USA") us++; }
+      out.push({ blueprintId: id, printers: providers.length, usPrinters: us, ok: true });
+    } catch { out.push({ blueprintId: id, printers: 0, usPrinters: 0, ok: false }); }
+  }
   return NextResponse.json({ prices: out }, { headers: noStore });
 }

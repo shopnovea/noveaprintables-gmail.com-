@@ -97,13 +97,13 @@ export default function Checks(){
   const [newNote,setNewNote]=useState("");
   const [missing,setMissing]=useState<CatalogItem[]>([]);
   const [filter,setFilter]=useState("");
-  type Price={fromCents:number|null;usFromCents:number|null;printers:number};
+  type Price={printers:number;usPrinters:number;ok:boolean};
   const [priceMap,setPriceMap]=useState<Record<number,Price>>({});
   const [priceBusy,setPriceBusy]=useState(false);
   const [priceNote,setPriceNote]=useState("");
   async function loadPrices(list:CatalogItem[]){
     const todo=list.filter(m=>!priceMap[m.blueprintId]).map(m=>m.blueprintId);
-    if(!todo.length){setPriceNote("Prices already shown.");return;}
+    if(!todo.length){setPriceNote("Already checked.");return;}
     setPriceBusy(true);let done=0;
     for(let i=0;i<todo.length;i+=10){
       try{
@@ -111,9 +111,9 @@ export default function Checks(){
         const add:Record<number,Price>={};for(const p of r.prices??[])add[p.blueprintId]=p;
         setPriceMap(m=>({...m,...add}));
       }catch{/* keep going */}
-      done=Math.min(todo.length,i+10);setPriceNote(`Getting prices… ${done} of ${todo.length}`);
+      done=Math.min(todo.length,i+10);setPriceNote(`Checking printers… ${done} of ${todo.length}`);
     }
-    setPriceNote(`Prices shown for ${done} products. Printify's cost only (before shipping and your profit).`);setPriceBusy(false);
+    setPriceNote(`Checked ${done} products. Want one added? Tell Claude its name and Claude will check its cost and a $5-profit price.`);setPriceBusy(false);
   }
   const [shop,setShop]=useState<Array<{blueprintId:number;title:string}>>([]);
   useEffect(()=>{
@@ -196,7 +196,7 @@ export default function Checks(){
 
     <section style={box}>
       <h2 style={{marginTop:0}}>Find Printify products not on my site</h2>
-      <p>Compares Printify&apos;s whole catalog with your shop. Press <b>Show Printify prices</b> to see each product&apos;s lowest Printify cost and whether a U.S. printer makes it. Narrow the list first to make it faster. Shipping and your $5 profit aren&apos;t included; ask Claude when you want one added.</p>
+      <p>Compares Printify&apos;s whole catalog with your shop. Narrow the list (e.g. mug), then press <b>Show U.S. printers</b> to see which products a U.S. printer makes. Printify doesn&apos;t share prices here: tell Claude a product&apos;s name and Claude will check its cost and a $5-profit price before adding it.</p>
       <button type="button" style={{...btn,opacity:newBusy?.6:1}} disabled={newBusy} onClick={()=>void findNew()}>
         {newBusy?"Checking…":"Find new products"}</button>
       {newNote&&<p style={{fontWeight:700}}>{newNote}</p>}
@@ -205,13 +205,12 @@ export default function Checks(){
           style={{width:"100%",fontSize:16,padding:10,border:"2px solid #b9a2af",borderRadius:10,boxSizing:"border-box"}}/>
         <p style={{fontSize:13}}>Showing {shown.length} of {missing.length}</p>
         <button type="button" style={{...btn,opacity:priceBusy?.6:1}} disabled={priceBusy} onClick={()=>void loadPrices(shown)}>
-          {priceBusy?"Getting prices…":`Show Printify prices (${shown.length})`}</button>
+          {priceBusy?"Checking…":`Show U.S. printers (${shown.length})`}</button>
         {priceNote&&<p style={{fontSize:13,fontWeight:700}}>{priceNote}</p>}
         <ol style={{paddingLeft:22}}>{shown.map(m=>{const p=priceMap[m.blueprintId];return <li key={m.blueprintId} style={{padding:"4px 0"}}>
           {m.title} <small style={{color:"#8a7a80"}}>{[m.brand,m.model].filter(Boolean).join(" · ")} · #{m.blueprintId}</small>
-          {p&&<small style={{display:"block",color:"#2F5E3B",fontWeight:700}}>
-            {p.fromCents===null?"No price from Printify":"Printify cost from $"+(p.fromCents/100).toFixed(2)}
-            {p.usFromCents!==null?" · U.S. printer from $"+(p.usFromCents/100).toFixed(2):p.fromCents!==null?" · no U.S. printer found":""}
+          {p&&<small style={{display:"block",color:p.usPrinters>0?"#2F5E3B":"#8a1f3d",fontWeight:700}}>
+            {!p.ok?"Couldn't check — try again":(p.usPrinters>0?"U.S. printer: yes":"No U.S. printer")+" · "+p.printers+" printer"+(p.printers===1?"":"s")}
           </small>}</li>;})}</ol>
       </>}
     </section>
