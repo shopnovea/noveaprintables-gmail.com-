@@ -71,7 +71,12 @@ async function printify<T>(path: string): Promise<T> {
       const r = await fetch("https://api.printify.com" + path, { headers: { Authorization: "Bearer " + token, Accept: "application/json" },
         cache: "no-store", signal: AbortSignal.timeout(18000) });
       if (r.ok) return await r.json() as T;
-      last = "Printify said HTTP " + r.status;
+      // Say which step failed, so a stuck product can be fixed (owner 12/24).
+      const step = /\/uploads/.test(path) ? "picture library" : /\/shops\/\d+\/products\/\w+\.json/.test(path) ? "hidden price check"
+        : /\/shops\/\d+\/products\.json/.test(path) ? "your Printify product list" : /shipping/.test(path) ? "shipping prices"
+        : /variants/.test(path) ? "options" : /print_providers\/\d+\.json/.test(path) ? "printer details"
+        : /print_providers\.json/.test(path) ? "printers" : "product info";
+      last = "Printify said HTTP " + r.status + " (" + step + ")";
       if (![429, 500, 502, 503, 504].includes(r.status)) break;
     } catch (e) { last = e instanceof Error ? e.message : last; }
     await new Promise(res => setTimeout(res, 900));
@@ -158,10 +163,11 @@ export async function checkProduct(id: number): Promise<CheckResult> {
     const detail = await printify<{ id?: number; title?: string; location?: { country?: string } }>("/v1/catalog/print_providers/" + p.id + ".json").catch(() => null);
     if (!detail || detail.id !== p.id || String(detail.location?.country ?? "").toUpperCase() !== "US") continue;
     const prefix = "/catalog/blueprints/" + id + "/print_providers/" + p.id;
-    const [raw, methods] = await Promise.all([
+    let raw, methods;
+    try { [raw, methods] = await Promise.all([
       printify<Array<{ id?: number; title?: string; is_available?: boolean; placeholders?: Array<{ position?: string; width?: number; height?: number; decoration_method?: string }> }> | { variants?: Array<{ id?: number; title?: string; is_available?: boolean; placeholders?: Array<{ position?: string; width?: number; height?: number; decoration_method?: string }> }> }>("/v1" + prefix + "/variants.json"),
       printify<{ data?: Array<{ attributes?: { name?: string } }> }>("/v2" + prefix + "/shipping.json").catch(() => ({ data: [] })),
-    ]);
+    ]); } catch { continue; } // this printer's options didn't load; try the next one
     const variants = Array.isArray(raw) ? raw : raw.variants ?? [];
     const have = new Set((methods.data ?? []).map(m => m.attributes?.name));
     const ship = new Map<number, { method: "economy" | "standard"; cost: number }>();
