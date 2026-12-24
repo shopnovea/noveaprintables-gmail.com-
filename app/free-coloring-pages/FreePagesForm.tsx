@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { WANT_OPTIONS, cleanWant, type Want } from "../../lib/free-pages-options";
 const plum = "#652C46";
-const WELCOME_SHOWN = false;
+const WELCOME_SHOWN = true;
 export default function FreePagesForm({ want: initial = ["coloring"] }: { want?: Want[] }) {
   const [want, setWant] = useState<Want[]>(initial);
   // Coming from Activity Center, Calendars…: start with that kind ticked.

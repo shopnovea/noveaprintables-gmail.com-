@@ -2,7 +2,7 @@
 import { useState } from "react";
 
 /** Small site-wide newsletter sign-up shown above the footer links. */
-const WELCOME_SHOWN = false;
+const WELCOME_SHOWN = true;
 export default function NewsletterSignup() {
   const [email, setEmail] = useState(""), [hp, setHp] = useState("");
   const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle"), [msg, setMsg] = useState("");

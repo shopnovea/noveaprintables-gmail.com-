@@ -43,7 +43,7 @@ const headers = { "Cache-Control": "private, no-store" };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const hashPattern = /^[0-9a-f]{64}$/;
 /** First-order 10% off for real shoppers. Off until the owner's test passes. */
-const WELCOME_DISCOUNT_LIVE = false;
+const WELCOME_DISCOUNT_LIVE = true;
 function json(value: object, status = 200) { return NextResponse.json(value, { status, headers }); }
 
 export async function POST(request: Request) {
