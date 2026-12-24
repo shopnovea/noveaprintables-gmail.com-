@@ -5,8 +5,9 @@ import {isHiddenProduct,isHiddenTitle} from "../../../lib/hidden-products";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {NOV_LEGACY_STYLES} from "../../../lib/nov-legacy-styles";
 
-/** Owner checks that only LOOK. Nothing here changes prices, products,
- * Printify, orders or charges. */
+/** Owner checks. They only LOOK, except "Add new products" (owner 12/24),
+ * which makes hidden Printify price checks and, only when the owner presses
+ * Add to shop, adds the ticked products. Nothing here orders or charges. */
 async function ownerPost(path:string,json:unknown){
   const {data}=await supabase.auth.getSession();
   const token=data.session?.access_token;
@@ -101,6 +102,45 @@ export default function Checks(){
   const [priceMap,setPriceMap]=useState<Record<number,Price>>({});
   const [priceBusy,setPriceBusy]=useState(false);
   const [priceNote,setPriceNote]=useState("");
+  // ---- Add new products (owner 12/24) ----
+  type Check={blueprintId:number;title:string;ok:boolean;reason?:string;image?:string;category?:string;printer?:string;options?:number;fromCents?:number;toCents?:number};
+  const [ticked,setTicked]=useState<Set<number>>(new Set());
+  const [pasted,setPasted]=useState("");
+  const [checks,setChecks]=useState<Record<number,Check|"waiting">>({});
+  const [approve,setApprove]=useState<Set<number>>(new Set());
+  const [addBusy,setAddBusy]=useState(false);
+  const [addNote,setAddNote]=useState("");
+  const toggle=(set:Set<number>,id:number)=>{const n=new Set(set);if(n.has(id))n.delete(id);else n.add(id);return n;};
+  async function checkPrices(){
+    const fromPaste=(pasted.match(/\d{1,7}/g)??[]).map(Number).filter(x=>x>0);
+    const ids=[...new Set([...ticked,...fromPaste])].filter(id=>{const c=checks[id];return !c||(c!=="waiting"&&!c.ok);});
+    if(!ids.length){setAddNote("Tick products in the list or paste # numbers first.");return;}
+    setAddBusy(true);setChecks(c=>{const n={...c};for(const id of ids)n[id]="waiting";return n;});
+    let i=0;
+    for(const id of ids){
+      i++;setAddNote(`Checking ${i} of ${ids.length}… (about half a minute each)`);
+      try{
+        const r=await ownerPost("/api/admin/add-products",{action:"check",id}) as {result?:Check};
+        const res=r.result??{blueprintId:id,title:"#"+id,ok:false,reason:"No answer."};
+        setChecks(c=>({...c,[id]:res}));
+        if(res.ok)setApprove(a=>new Set(a).add(id));
+      }catch(e){setChecks(c=>({...c,[id]:{blueprintId:id,title:"#"+id,ok:false,reason:e instanceof Error?e.message:"Check stopped."}}));}
+    }
+    setAddNote("Done. Untick anything you don't want, then press Add to shop.");setAddBusy(false);
+  }
+  async function addToShop(){
+    const ids=[...approve].filter(id=>{const c=checks[id];return c&&c!=="waiting"&&c.ok;});
+    if(!ids.length){setAddNote("Tick at least one checked product.");return;}
+    setAddBusy(true);setAddNote("Adding…");
+    try{
+      const r=await ownerPost("/api/admin/add-products",{action:"add",ids}) as {added?:string[];skipped?:string[]};
+      setAddNote(`Added ${r.added?.length??0} to your shop`+((r.added?.length??0)?": "+r.added!.join(", "):"")+
+        ((r.skipped?.length??0)?". Skipped: "+r.skipped!.join(", "):"")+". They show in the shop within a minute.");
+      const done=new Set(ids);setApprove(new Set());setTicked(t=>new Set([...t].filter(x=>!done.has(x))));
+    }catch(e){setAddNote(e instanceof Error?e.message:"Adding stopped.");}
+    setAddBusy(false);
+  }
+  const checkRows=Object.values(checks);
   async function loadPrices(list:CatalogItem[]){
     const todo=list.filter(m=>!priceMap[m.blueprintId]).map(m=>m.blueprintId);
     if(!todo.length){setPriceNote("Already checked.");return;}
@@ -195,7 +235,7 @@ export default function Checks(){
     </section>
 
     <section style={box}>
-      <h2 style={{marginTop:0}}>Find Printify products not on my site</h2>
+      <h2 style={{marginTop:0}}>Find and add Printify products</h2>
       <p>Compares Printify&apos;s whole catalog with your shop. Narrow the list (e.g. mug), then press <b>Show U.S. printers</b> to see which products a U.S. printer makes. Printify doesn&apos;t share prices here: tell Claude a product&apos;s name and Claude will check its cost and a $5-profit price before adding it.</p>
       <button type="button" style={{...btn,opacity:newBusy?.6:1}} disabled={newBusy} onClick={()=>void findNew()}>
         {newBusy?"Checking…":"Find new products"}</button>
@@ -208,11 +248,36 @@ export default function Checks(){
           {priceBusy?"Checking…":`Show U.S. printers (${shown.length})`}</button>
         {priceNote&&<p style={{fontSize:13,fontWeight:700}}>{priceNote}</p>}
         <ol style={{paddingLeft:22}}>{shown.map(m=>{const p=priceMap[m.blueprintId];return <li key={m.blueprintId} style={{padding:"4px 0"}}>
-          {m.title} <small style={{color:"#8a7a80"}}>{[m.brand,m.model].filter(Boolean).join(" · ")} · #{m.blueprintId}</small>
+          <label style={{display:"inline-flex",gap:6,alignItems:"center",cursor:"pointer"}}>
+            <input type="checkbox" checked={ticked.has(m.blueprintId)} onChange={()=>setTicked(t=>toggle(t,m.blueprintId))}/>
+            <span>{m.title}</span></label> <small style={{color:"#8a7a80"}}>{[m.brand,m.model].filter(Boolean).join(" · ")} · #{m.blueprintId}</small>
           {p&&<small style={{display:"block",color:p.usPrinters>0?"#2F5E3B":"#8a1f3d",fontWeight:700}}>
             {!p.ok?"Couldn't check — try again":(p.usPrinters>0?"U.S. printer: yes":"No U.S. printer")+" · "+p.printers+" printer"+(p.printers===1?"":"s")}
           </small>}</li>;})}</ol>
       </>}
+      <div style={{marginTop:18,padding:14,borderRadius:12,background:"#FBF7F9",border:"1px solid #E6DCE1"}}>
+        <h3 style={{margin:"0 0 6px"}}>Add new products</h3>
+        <p style={{margin:"0 0 8px",fontSize:14}}>Tick products in the list above, or paste # numbers here (as many as you like). <b>Check prices</b> finds a U.S. printer, makes a hidden price-check copy in Printify (shoppers never see it, nothing is charged) and suggests the lowest .99 price that keeps your $5 profit. Nothing goes in the shop until you press <b>Add to shop</b>.</p>
+        <textarea value={pasted} onChange={e=>setPasted(e.target.value)} placeholder="e.g. 2341, 2655, 5444" rows={2}
+          style={{width:"100%",fontSize:16,padding:10,border:"2px solid #b9a2af",borderRadius:10,boxSizing:"border-box"}}/>
+        <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:8}}>
+          <button type="button" style={{...btn,opacity:addBusy?.6:1}} disabled={addBusy} onClick={()=>void checkPrices()}>
+            Check prices ({new Set([...ticked,...(pasted.match(/\d{1,7}/g)??[]).map(Number)]).size})</button>
+          <button type="button" style={{...btn,background:"#2F5E3B",opacity:addBusy||!approve.size?.6:1}} disabled={addBusy||!approve.size} onClick={()=>void addToShop()}>
+            Add to shop ({approve.size})</button>
+        </div>
+        {addNote&&<p style={{fontWeight:700}}>{addNote}</p>}
+        {checkRows.length>0&&<ul style={{listStyle:"none",padding:0,margin:0,display:"flex",flexDirection:"column",gap:8}}>
+          {checkRows.map(c=>c==="waiting"?null:<li key={c.blueprintId} style={{display:"flex",gap:10,alignItems:"center",background:"white",borderRadius:10,padding:8,border:"1px solid #eee"}}>
+            {c.ok&&<input type="checkbox" aria-label={"Add "+c.title} checked={approve.has(c.blueprintId)} onChange={()=>setApprove(a=>toggle(a,c.blueprintId))}/>}
+            {c.image?<img src={c.image} alt="" width={56} height={56} style={{objectFit:"contain",borderRadius:8,background:"#f4f1ee"}}/>:null}
+            <div style={{fontSize:14}}><b>{c.title}</b> <small style={{color:"#8a7a80"}}>#{c.blueprintId}</small><br/>
+              {c.ok?<span style={{color:"#2F5E3B"}}>U.S. printer: {c.printer} · {c.options} option{c.options===1?"":"s"} · your price {money(c.fromCents!)}{c.toCents!==c.fromCents?" – "+money(c.toCents!):""} · goes in {c.category}</span>
+                :<span style={{color:"#8a1f3d"}}>{c.reason}</span>}</div>
+          </li>)}
+          {checkRows.some(c=>c==="waiting")&&<li style={{fontSize:13,color:"#6B5862"}}>Still checking {checkRows.filter(c=>c==="waiting").length}…</li>}
+        </ul>}
+      </div>
     </section>
   </main>;
 }

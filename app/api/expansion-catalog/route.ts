@@ -112,6 +112,9 @@ async function recoveredResponse(){
       brand:original?.brand??item.brand,image:original?.image||item.image
     });
   }
+  // Owner 12/24: products added in Management → Add new products.
+  for(const row of (await recoveredRows("internal/owner-pricing/owner-added.json","NOVEA_OWNER_ADDED"))??[])
+    if(!all.has(row.blueprintId)&&![...all.values()].some(x=>x.title.toLowerCase()===row.title.toLowerCase()))all.set(row.blueprintId,row);
   for(const [id,row] of all){
     if(!isNoFreeShippingTitle(row.title))continue;
     const p=await expansionShopPriceFrom(id).catch(()=>null);
@@ -185,8 +188,10 @@ export async function GET(){
         existingTitles.add(row.title.toLowerCase());
       }
     }
-    const extra=await recoveredRows("internal/owner-pricing/expansion-106.json","NOVEA_OWNER_PRICING_PRELIMINARY_ONLY");
-    for(const row of extra??[]){
+    const extra=[...(await recoveredRows("internal/owner-pricing/expansion-106.json","NOVEA_OWNER_PRICING_PRELIMINARY_ONLY"))??[],
+      // Owner 12/24: products added in Management → Add new products.
+      ...(await recoveredRows("internal/owner-pricing/owner-added.json","NOVEA_OWNER_ADDED"))??[]];
+    for(const row of extra){
       if(!existing.has(row.blueprintId)&&!existingTitles.has(row.title.toLowerCase())){
         items.push(row);existing.set(row.blueprintId,items.length-1);existingTitles.add(row.title.toLowerCase());
       }
