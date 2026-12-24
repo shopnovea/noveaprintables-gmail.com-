@@ -11,9 +11,6 @@ const COLOR_TODAY:Array<[string,string]>=[["butterfly-garden","Butterfly Garden"
   ["cozy-cat-reading-nook","Cozy Cat Reading Nook"],["snowy-holiday-bakery","Snowy Holiday Bakery"],["cozy-winter-cottage","Cozy Winter Cottage"]];
 // The last tile shows there are more pages (owner, 12/21: a row of 6 looked like the only ones).
 const MORE_PAGES=["new-years-celebration-2026","christmas-tree-companions","winter-woodland-fox","christmas-magic"];
-const MOMENTS:Array<[string,string]>=[["Valentine's Day","/valentines-day-gifts"],["Holidays","/creative-studio/products?q=ornament"],["Pet lovers","/creative-studio/products?category=Pets"],
-  ["Trips & vacations","/creative-studio/products?category=Bags"],["New baby","/creative-studio/products?category=Kids"],
-  ["Home & cozy","/creative-studio/products?category=Home"],["Gifts under $20","/creative-studio/products?price=under-20"]];
 type Item={blueprintId:number;title:string;category:string;image:string;priceFromCents:number|null;priceVaries?:boolean};
 
 const SHOP="/creative-studio/products";
@@ -38,13 +35,20 @@ const CATEGORY_CIRCLES:Array<{label:string;category:string;pick:(i:Item)=>boolea
   {label:"Games & Puzzles",category:"Games",pick:i=>/puzzle|game|mahjong|cards/i.test(i.title)},
 ];
 const ROWS:Array<{title:string;pick:(i:Item)=>boolean}>=[
-  {title:"Gifts under $25",pick:i=>(i.priceFromCents??99999)<=2500},
   {title:"Clothing & accessories",pick:i=>["Clothing","Accessories","Baby & Kids"].includes(i.category)},
   {title:"For the home",pick:i=>["Home Decor","Kitchen & Dining","Drinkware","Wall Art & Posters"].includes(i.category)},
 ];
 
 export default function HomeV2(){
   const [items,setItems]=useState<Item[]>([]);
+  const [slide,setSlide]=useState(0);
+  const [paused,setPaused]=useState(false);
+  const [still,setStill]=useState(false);
+  useEffect(()=>{
+    const m=window.matchMedia("(prefers-reduced-motion: reduce)");
+    const on=()=>setStill(m.matches);on();
+    m.addEventListener("change",on);return()=>m.removeEventListener("change",on);
+  },[]);
 
   useEffect(()=>{
     let active=true;
@@ -73,8 +77,6 @@ export default function HomeV2(){
   };
   const firstOf=(res:RegExp[],cat?:string)=>res.map(re=>items.find(i=>re.test(i.title)&&(!cat||i.category===cat)&&!topUsed.has(photo(i))))
     .flatMap(i=>{if(!i)return [];topUsed.add(photo(i));return [i];});
-  const heroItem=items.find(i=>i.category==="Drinkware"&&/mug/i.test(i.title))??items[0];
-  if(heroItem)topUsed.add(photo(heroItem));
   const valentine=firstOf([/mug/i,/puzzle/i,/blanket/i,/candle/i,/pillow/i]).slice(0,4);
   const underTwenty:Item[]=[];
   for(const it of items){
@@ -93,6 +95,27 @@ export default function HomeV2(){
     {title:"Pet gifts",href:SHOP+"?category=Pets",more:"Shop pet gifts →",tint:"#FFFFFF",list:pets},
     {title:"For kids & baby",href:SHOP+"?category=Kids",more:"Shop kids & baby →",tint:"#FFFFFF",list:kids},
   ];
+  // Owner 12/24: a scrolling photo box next to the smaller 10% box. A mix of
+  // departments, photos not already in the boxes.
+  const slides:Item[]=[];
+  for(const cat of ["Drinkware","Clothing","Home Decor","Accessories","Wall Art & Posters","Tote Bags","Kitchen & Dining","Journals & Notebooks","Phone Cases & Accessories","Drinkware","Clothing","Home Decor"]){
+    const found=items.find(i=>i.category===cat&&!topUsed.has(photo(i)));
+    if(found){slides.push(found);topUsed.add(photo(found));}
+  }
+
+  const slideCount=slides.length;
+  useEffect(()=>{
+    if(paused||still||slideCount<2)return;
+    const t=window.setInterval(()=>setSlide(s=>(s+1)%slideCount),3500);
+    return()=>window.clearInterval(t);
+  },[paused,still,slideCount]);
+  const current=slideCount?slides[slide%slideCount]:null;
+  useEffect(()=>{
+    if(slideCount<2)return;
+    const next=slides[(slide+1)%slideCount];
+    if(next){const img=new Image();img.src=photo(next);}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[slide,slideCount]);
 
   // Each circle gets a different product photo (an ornament can also be
   // listed under Accessories, so never reuse a photo already shown).
@@ -108,20 +131,32 @@ export default function HomeV2(){
   return <main id="home" className="nh">
     <section className="nh-hero" aria-label="10% off your first order and featured gifts">
       <div className="nh-wrap nh-top">
-        <div className="nh-offer">
-          <div className="nh-offer-text">
+        <div className="nh-toprow">
+          <div className="nh-offer">
             <span className="nh-offer-kicker">NEW HERE?</span>
             <h1>10% off your first order</h1>
-            <p>Personalized gifts made just for them. Add a photo, a name or a page you colored. Taken off automatically at checkout.</p>
+            <p>Personalized gifts made just for them. Taken off automatically at checkout.</p>
             <div className="nh-buttons">
               <a className="nh-btn nh-btn-white" href={SHOP}>Shop gifts</a>
               <a className="nh-btn nh-btn-ghost" href="/creative-studio/gallery">Start coloring</a>
             </div>
             <small>Most items · one-item orders · not on rugs</small>
           </div>
-          {heroItem?<a className="nh-offer-photo" href={productHref(heroItem.title)}>
-            <img src={photo(heroItem)} alt={heroItem.title}/>
-          </a>:<span className="nh-offer-photo" aria-hidden="true"/>}
+          <div className="nh-show"
+            onPointerEnter={e=>{if(e.pointerType==="mouse")setPaused(true);}}
+            onPointerLeave={()=>setPaused(false)}>
+            {current?<a href={productHref(current.title)} className="nh-show-card">
+              <img src={photo(current)} alt={current.title}/>
+              <span className="nh-show-cap"><b>{shortName(current.title)}</b>
+                <span>{current.priceVaries?"from ":""}{money(current.priceFromCents as number)}</span></span>
+            </a>:<span className="nh-show-card nh-box-wait" aria-hidden="true"/>}
+            {slideCount>1&&<div className="nh-show-dots">
+              <button type="button" aria-label="Previous product" onClick={()=>setSlide(s=>(s-1+slideCount)%slideCount)}>‹</button>
+              {slides.map((it,k)=><button key={it.blueprintId} type="button" aria-label={"Show "+shortName(it.title)}
+                aria-current={k===slide%slideCount} className={k===slide%slideCount?"nh-dot nh-dot-on":"nh-dot"} onClick={()=>setSlide(k)}/>)}
+              <button type="button" aria-label="Next product" onClick={()=>setSlide(s=>(s+1)%slideCount)}>›</button>
+            </div>}
+          </div>
         </div>
         <div className="nh-boxes">
           {boxes.map(b=><div key={b.title} className="nh-box" style={{background:b.tint}}>
@@ -137,7 +172,7 @@ export default function HomeV2(){
             <a className="nh-box-more" href={b.href}>{b.more}</a>
           </div>)}
           <div className="nh-box" style={{background:"#FFF6E5"}}>
-            <h2><a href="/creative-studio/gallery">Color it, then gift it</a></h2>
+            <h2><a href="/creative-studio/gallery">Color it, gift it</a></h2>
             <a href="/creative-studio/gallery" className="nh-box-color">
               <img src="/creative-studio/designs/v2/butterfly-garden.png" alt="Butterfly Garden coloring page"/>
             </a>
@@ -194,10 +229,6 @@ export default function HomeV2(){
       </div>
     </section>
 
-    <section className="nh-wrap nh-section" aria-labelledby="nh-moments">
-      <h2 id="nh-moments">Shop by moment</h2>
-      <div className="nh-links">{MOMENTS.map(([label,href])=><a key={label} href={href}>{label}</a>)}</div>
-    </section>
 
     {rows.map(r=><section key={r.title} className="nh-wrap nh-section" aria-label={r.title}>
       <div className="nh-row-head"><h2>{r.title}</h2><a href={SHOP}>See all</a></div>
@@ -287,15 +318,23 @@ export default function HomeV2(){
       .nh-btn-outline{background:#FFFFFF;color:#652C46!important;border:2px solid #652C46}
       .nh-btn-white{background:#FFFFFF;color:#652C46!important}
       .nh-top{padding-top:20px;padding-bottom:22px;display:flex;flex-direction:column;gap:14px}
-      .nh-offer{background:#652C46;color:#FFFFFF;border-radius:18px;padding:24px 28px;display:flex;flex-wrap:wrap;gap:22px;align-items:center}
-      .nh-offer-text{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:12px}
+      .nh-toprow{display:flex;flex-wrap:wrap;gap:14px;align-items:stretch}
+      .nh-offer{flex:1 1 380px;min-width:0;background:#652C46;color:#FFFFFF;border-radius:18px;padding:20px 24px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+      .nh-show{flex:1 1 380px;min-width:0;background:#FFFFFF;border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:6px}
+      .nh-show-card{flex:1;display:flex;align-items:center;gap:14px;min-height:150px}
+      .nh-show-card img{width:46%;max-height:170px;aspect-ratio:1/1;object-fit:contain;border-radius:12px;background:#F4F1EE}
+      .nh-show-cap{display:flex;flex-direction:column;gap:4px;font-size:16px;color:#2B1D23}
+      .nh-show-cap span{font-weight:700;color:#652C46}
+      .nh-show-dots{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap}
+      .nh-show-dots button{border:0;background:transparent;cursor:pointer;font-size:24px;color:#652C46;min-width:36px;min-height:36px}
+      .nh-show-dots .nh-dot{min-width:0;min-height:0;width:9px;height:9px;border-radius:50%;background:#CDBFC5;padding:0}
+      .nh-show-dots .nh-dot-on{background:#652C46}
       .nh-offer-kicker{font-size:12px;font-weight:700;letter-spacing:2px;color:#F3D9E5}
-      .nh-hero .nh-offer h1{color:#FFFFFF;font-size:clamp(30px,3.4vw,40px)}
-      .nh-hero .nh-offer p{color:#F7EAF0;font-size:16px;max-width:560px}
+      .nh-hero .nh-offer h1{color:#FFFFFF;font-size:clamp(28px,3vw,36px)}
+      .nh-hero .nh-offer p{color:#F7EAF0;font-size:15px;max-width:520px}
+      .nh-offer .nh-btn{padding:11px 22px;font-size:15px}
       .nh-offer small{font-size:12px;color:#EBD3DE}
       .nh-btn-ghost{background:transparent;color:#FFFFFF!important;border:2px solid #FFFFFF}
-      .nh-offer-photo{flex:0 1 340px;min-width:220px;aspect-ratio:16/10;background:#FFFFFF;border-radius:14px;overflow:hidden;display:flex}
-      .nh-offer-photo img{width:100%;height:100%;object-fit:contain;padding:10px;box-sizing:border-box}
       .nh-boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
       .nh-box{border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
       .nh-hero .nh-box h2{margin:0;font-family:Georgia,'Times New Roman',serif;font-size:21px;color:#652C46}
@@ -310,7 +349,7 @@ export default function HomeV2(){
       .nh-box-color{display:block;aspect-ratio:1/1;background:#FFFFFF;border-radius:10px;overflow:hidden}
       .nh-box-color img{width:100%;height:100%;object-fit:contain;display:block}
       .nh-box-note{margin:0;font-size:14px;line-height:1.45;color:#4D3A42}
-      @media(max-width:640px){.nh-offer-photo{display:none}.nh-offer{padding:20px}}
+      @media(max-width:640px){.nh-show{display:none}}
       .nh-slide{flex:1 1 380px;min-width:0;display:flex;flex-direction:column;gap:10px}
       .nh-slide-card{position:relative;display:flex;flex-direction:column;aspect-ratio:4/3;background:#FFFFFF;border-radius:18px;overflow:hidden}
       .nh-slide-card img{flex:1 1 auto;min-height:0;width:100%;object-fit:contain;display:block;padding:14px 14px 0;box-sizing:border-box}
