@@ -3539,10 +3539,10 @@ for(const p of publishedProducts){
    </header>
    <nav className="novea-chips" aria-label="Shop by category">
      {/* Categories first; All / price buttons start their own line below. */}
-     {[...organizedCategories.map(c=>({value:c,
-         label:categoryName(c)+" ("+shownCatalog.filter(p=>storefrontCategory(p)===c).length+")"})),
+     {/* Owner 12/24: no counts on the buttons (small numbers looked empty). */}
+     {[...organizedCategories.map(c=>({value:c,label:categoryName(c)})),
        {value:"__break",label:""},
-       {value:"All",label:"All ("+totalCatalogStyles+")"},
+       {value:"All",label:"All"},
        {value:"under-20",label:"Under $20"},{value:"under-40",label:"Under $40"}
      ].map(chip=>{
        if(chip.value==="__break")return <span key="break" className="novea-chip-break" aria-hidden="true"/>;
