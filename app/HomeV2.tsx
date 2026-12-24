@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useState} from "react";
 
 /** NOVÉA homepage v2 (redesign draft, 12/21): coloring and creating first,
  * then products. Products, photos and prices come from the live catalog. */
@@ -19,6 +19,8 @@ type Item={blueprintId:number;title:string;category:string;image:string;priceFro
 const SHOP="/creative-studio/products";
 const productHref=(title:string)=>SHOP+"?q="+encodeURIComponent(title);
 const money=(c:number)=>"$"+(c/100).toFixed(2);
+// Friendlier names on the home page boxes: "Accent Coffee Mug (11, 15oz)" → "Accent Coffee Mug".
+const shortName=(t:string)=>t.replace(/\s*\([^)]*\)/g,"").replace(/,\s*\d+\s*oz\b.*$/i,"").replace(/\s{2,}/g," ").trim()||t;
 
 // Same 12 categories as the shop page, in the same order as its buttons.
 const CATEGORY_CIRCLES:Array<{label:string;category:string;pick:(i:Item)=>boolean}>=[
@@ -43,8 +45,6 @@ const ROWS:Array<{title:string;pick:(i:Item)=>boolean}>=[
 
 export default function HomeV2(){
   const [items,setItems]=useState<Item[]>([]);
-  const [slide,setSlide]=useState(0);
-  const [paused,setPaused]=useState(false);
 
   useEffect(()=>{
     let active=true;
@@ -59,35 +59,40 @@ export default function HomeV2(){
   // Listings use Printify's professional catalog photos.
   const photo=(i:Item)=>i.image;
 
-  // Rotating banner: one popular product from several departments.
-  const slides=useMemo(()=>{
-    // A wide mix: a different product each time, never the same photo twice.
-    const slots:Array<[string,RegExp?]>=[
-      ["Drinkware"],["Clothing"],["Accessories",/ornament/i],["Home Decor"],
-      ["Baby & Kids"],["Pet Accessories",/\b(?:pet|dog)\b/i],["Kitchen & Dining"],
-      ["Wall Art & Posters"],["Tote Bags"],["Journals & Notebooks"],["Clothing"],
-      ["Accessories",/ornament/i],["Drinkware"],["Phone Cases & Accessories",/\bcases?\b/i],
-      ["Baby & Kids"],["Home Decor"]];
-    const out:Item[]=[];const seen=new Set<string>();
-    for(const [cat,re] of slots){
-      const found=items.find(i=>i.category===cat&&(!re||re.test(i.title))&&
-        !out.includes(i)&&!seen.has(i.image));
-      if(found){out.push(found);seen.add(found.image);}
+  // Owner 12/24: top of the page = 10% box + five gift boxes with real items
+  // (one photo is never used twice).
+  const topUsed=new Set<string>();
+  const take=(pick:(i:Item)=>boolean,n:number)=>{
+    const out:Item[]=[];
+    for(const it of items){
+      if(out.length>=n)break;
+      if(!pick(it)||topUsed.has(photo(it)))continue;
+      out.push(it);topUsed.add(photo(it));
     }
     return out;
-  },[items]);
-  useEffect(()=>{
-    if(paused||slides.length<2)return;
-    const t=window.setInterval(()=>setSlide(s=>(s+1)%slides.length),3000);
-    return()=>window.clearInterval(t);
-  },[paused,slides.length]);
-  const current=slides.length?slides[slide%slides.length]:null;
-  // Load the next photo ahead of time so each change shows right away.
-  useEffect(()=>{
-    if(slides.length<2)return;
-    const next=slides[(slide+1)%slides.length];
-    if(next){const img=new Image();img.src=photo(next);}
-  },[slide,slides]);
+  };
+  const firstOf=(res:RegExp[],cat?:string)=>res.map(re=>items.find(i=>re.test(i.title)&&(!cat||i.category===cat)&&!topUsed.has(photo(i))))
+    .flatMap(i=>{if(!i)return [];topUsed.add(photo(i));return [i];});
+  const heroItem=items.find(i=>i.category==="Drinkware"&&/mug/i.test(i.title))??items[0];
+  if(heroItem)topUsed.add(photo(heroItem));
+  const valentine=firstOf([/mug/i,/puzzle/i,/blanket/i,/candle/i,/pillow/i]).slice(0,4);
+  const underTwenty:Item[]=[];
+  for(const it of items){
+    if(underTwenty.length>=4)break;
+    if((it.priceFromCents??99999)>2000||topUsed.has(photo(it))||underTwenty.some(u=>u.category===it.category))continue;
+    underTwenty.push(it);topUsed.add(photo(it));
+  }
+  // Most giftable first, then anything else in the group.
+  const pets=[...firstOf([/bandana/i,/bowl/i,/\bbed\b/i,/collar|tag/i],"Pet Accessories")];
+  pets.push(...take(i=>i.category==="Pet Accessories"&&/\b(?:pet|dog|cat)\b/i.test(i.title),4-pets.length));
+  const kids=[...firstOf([/onesie|bodysuit/i,/swaddle|blanket/i,/t-?shirt|\btee\b/i,/hoodie|beanie/i],"Baby & Kids")];
+  kids.push(...take(i=>i.category==="Baby & Kids",4-kids.length));
+  const boxes:Array<{title:string;href:string;more:string;tint:string;list:Item[]}>=[
+    {title:"Valentine's gifts",href:"/valentines-day-gifts",more:"Shop Valentine's →",tint:"#FCE8EF",list:valentine},
+    {title:"Gifts under $20",href:SHOP+"?price=under-20",more:"See all under $20 →",tint:"#FFFFFF",list:underTwenty},
+    {title:"Pet gifts",href:SHOP+"?category=Pets",more:"Shop pet gifts →",tint:"#FFFFFF",list:pets},
+    {title:"For kids & baby",href:SHOP+"?category=Kids",more:"Shop kids & baby →",tint:"#FFFFFF",list:kids},
+  ];
 
   // Each circle gets a different product photo (an ornament can also be
   // listed under Accessories, so never reuse a photo already shown).
@@ -101,37 +106,44 @@ export default function HomeV2(){
   const rows=ROWS.map(r=>({title:r.title,list:items.filter(r.pick).slice(0,10)})).filter(r=>r.list.length);
 
   return <main id="home" className="nh">
-    <section className="nh-hero" aria-label="Featured products">
-      <div className="nh-wrap nh-hero-inner">
-        <div className="nh-hero-text">
-          <h1>Color it. Make it yours. Gift it.</h1>
-          <p>Color a NOVÉA design, add a photo or a name, and we&apos;ll put it on a mug, tote, ornament and more. Coloring is always free.</p>
-          <div className="nh-buttons">
-            <a className="nh-btn" href="/creative-studio/gallery">Start coloring</a>
-            <a className="nh-btn nh-btn-outline" href={SHOP}>Shop gifts</a>
+    <section className="nh-hero" aria-label="10% off your first order and featured gifts">
+      <div className="nh-wrap nh-top">
+        <div className="nh-offer">
+          <div className="nh-offer-text">
+            <span className="nh-offer-kicker">NEW HERE?</span>
+            <h1>10% off your first order</h1>
+            <p>Personalized gifts made just for them. Add a photo, a name or a page you colored. Taken off automatically at checkout.</p>
+            <div className="nh-buttons">
+              <a className="nh-btn nh-btn-white" href={SHOP}>Shop gifts</a>
+              <a className="nh-btn nh-btn-ghost" href="/creative-studio/gallery">Start coloring</a>
+            </div>
+            <small>Most items · one-item orders · not on rugs</small>
           </div>
-          <a href="/free-coloring-pages" className="nh-free-link">Get free printable coloring pages, as many as you like →</a>
+          {heroItem?<a className="nh-offer-photo" href={productHref(heroItem.title)}>
+            <img src={photo(heroItem)} alt={heroItem.title}/>
+          </a>:<span className="nh-offer-photo" aria-hidden="true"/>}
         </div>
-        {/* Pause only while a mouse rests on the product itself (owner, 12/18:
-            hovering anywhere in the banner, or a tap on a phone, froze it). */}
-        <div className="nh-slide"
-          onPointerEnter={e=>{if(e.pointerType==="mouse")setPaused(true);}}
-          onPointerLeave={()=>setPaused(false)}>
-          {current?<a href={productHref(current.title)} className="nh-slide-card">
-            <img src={photo(current)} alt={current.title}/>
-            <span className="nh-slide-caption"><b>{current.title}</b>
-              <span>Free customization · Most items ship free</span></span>
-          </a>:<div className="nh-slide-card nh-slide-empty" aria-hidden="true"/>}
-          {slides.length>1&&<div className="nh-slide-controls">
-            <button type="button" aria-label="Previous product"
-              onClick={()=>setSlide(s=>(s-1+slides.length)%slides.length)}>‹</button>
-            {slides.map((s,i)=><button key={s.blueprintId} type="button"
-              aria-label={"Show "+s.title} aria-current={i===slide%slides.length}
-              className={i===slide%slides.length?"nh-dot nh-dot-on":"nh-dot"}
-              onClick={()=>setSlide(i)}/>)}
-            <button type="button" aria-label="Next product"
-              onClick={()=>setSlide(s=>(s+1)%slides.length)}>›</button>
-          </div>}
+        <div className="nh-boxes">
+          {boxes.map(b=><div key={b.title} className="nh-box" style={{background:b.tint}}>
+            <h2><a href={b.href}>{b.title}</a></h2>
+            <div className="nh-box-grid">
+              {(b.list.length?b.list:[null,null,null,null]).map((it,k)=>it?
+                <a key={it.blueprintId} href={productHref(it.title)} className="nh-box-item">
+                  <span className="nh-box-img"><img src={photo(it)} alt="" loading="lazy"/></span>
+                  <span className="nh-box-name">{shortName(it.title)}</span>
+                  <span className="nh-box-price">{it.priceVaries?"from ":""}{money(it.priceFromCents as number)}</span>
+                </a>:<span key={k} className="nh-box-img nh-box-wait" aria-hidden="true"/>)}
+            </div>
+            <a className="nh-box-more" href={b.href}>{b.more}</a>
+          </div>)}
+          <div className="nh-box" style={{background:"#FFF6E5"}}>
+            <h2><a href="/creative-studio/gallery">Color it, then gift it</a></h2>
+            <a href="/creative-studio/gallery" className="nh-box-color">
+              <img src="/creative-studio/designs/v2/butterfly-garden.png" alt="Butterfly Garden coloring page"/>
+            </a>
+            <p className="nh-box-note">Color a free page online, then put it on a mug, tote or ornament.</p>
+            <a className="nh-box-more" href="/creative-studio/gallery">Start coloring →</a>
+          </div>
         </div>
       </div>
     </section>
@@ -274,6 +286,31 @@ export default function HomeV2(){
       .nh-btn{background:#652C46;color:#FFFFFF!important;font-weight:700;padding:14px 26px;border-radius:26px;font-size:16px;display:inline-block}
       .nh-btn-outline{background:#FFFFFF;color:#652C46!important;border:2px solid #652C46}
       .nh-btn-white{background:#FFFFFF;color:#652C46!important}
+      .nh-top{padding-top:20px;padding-bottom:22px;display:flex;flex-direction:column;gap:14px}
+      .nh-offer{background:#652C46;color:#FFFFFF;border-radius:18px;padding:24px 28px;display:flex;flex-wrap:wrap;gap:22px;align-items:center}
+      .nh-offer-text{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:12px}
+      .nh-offer-kicker{font-size:12px;font-weight:700;letter-spacing:2px;color:#F3D9E5}
+      .nh-hero .nh-offer h1{color:#FFFFFF;font-size:clamp(30px,3.4vw,40px)}
+      .nh-hero .nh-offer p{color:#F7EAF0;font-size:16px;max-width:560px}
+      .nh-offer small{font-size:12px;color:#EBD3DE}
+      .nh-btn-ghost{background:transparent;color:#FFFFFF!important;border:2px solid #FFFFFF}
+      .nh-offer-photo{flex:0 1 340px;min-width:220px;aspect-ratio:16/10;background:#FFFFFF;border-radius:14px;overflow:hidden;display:flex}
+      .nh-offer-photo img{width:100%;height:100%;object-fit:contain;padding:10px;box-sizing:border-box}
+      .nh-boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+      .nh-box{border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+      .nh-hero .nh-box h2{margin:0;font-family:Georgia,'Times New Roman',serif;font-size:21px;color:#652C46}
+      .nh-box-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+      .nh-box-item{display:flex;flex-direction:column;gap:3px;min-width:0}
+      .nh-box-img{display:block;aspect-ratio:1/1;background:#F4F1EE;border-radius:10px;overflow:hidden}
+      .nh-box-img img{width:100%;height:100%;object-fit:contain;display:block}
+      .nh-box-wait{background:#EDE6E9}
+      .nh-box-name{font-size:12.5px;line-height:1.3;color:#2B1D23;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+      .nh-box-price{font-size:13px;font-weight:700;color:#652C46}
+      .nh-box-more{margin-top:auto;font-weight:700;color:#652C46!important}
+      .nh-box-color{display:block;aspect-ratio:1/1;background:#FFFFFF;border-radius:10px;overflow:hidden}
+      .nh-box-color img{width:100%;height:100%;object-fit:contain;display:block}
+      .nh-box-note{margin:0;font-size:14px;line-height:1.45;color:#4D3A42}
+      @media(max-width:640px){.nh-offer-photo{display:none}.nh-offer{padding:20px}}
       .nh-slide{flex:1 1 380px;min-width:0;display:flex;flex-direction:column;gap:10px}
       .nh-slide-card{position:relative;display:flex;flex-direction:column;aspect-ratio:4/3;background:#FFFFFF;border-radius:18px;overflow:hidden}
       .nh-slide-card img{flex:1 1 auto;min-height:0;width:100%;object-fit:contain;display:block;padding:14px 14px 0;box-sizing:border-box}
