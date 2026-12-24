@@ -135,10 +135,10 @@ export default function HomeV2(){
           <div className="nh-offer">
             <span className="nh-offer-kicker">NEW HERE?</span>
             <h1>10% off your first order</h1>
-            <p>Personalized gifts made just for them. Taken off automatically at checkout.</p>
+            <p>Use your own photo, name or artwork, or color one of our designs. Taken off automatically at checkout.</p>
             <div className="nh-buttons">
               <a className="nh-btn nh-btn-white" href={SHOP}>Shop gifts</a>
-              <a className="nh-btn nh-btn-ghost" href="/creative-studio/gallery">Start coloring</a>
+              <a className="nh-btn nh-btn-ghost" href={SHOP}>Upload a photo</a>
             </div>
             <small>Most items · one-item orders · not on rugs</small>
           </div>
