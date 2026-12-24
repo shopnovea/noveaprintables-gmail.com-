@@ -3010,6 +3010,13 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
 /** One entry per photo: Printify serves the same photo at several addresses
  * (/api/catalog/ID?s=520, /ID…); its 24-character ID identifies it. */
 /** True on the owner's own browsers (marked when Management is opened). */
+/** Owner 12/24: the most giftable items lead the shop, in this order. */
+const GIFT_FIRST=[/\bmugs?\b/i,/ornaments?\b/i,/blanket/i,/puzzle/i,/candle/i,/\bpet\b|\bdog\b/i,/\bbaby\b|onesie|bodysuit/i,/pillow/i,/tote/i,/tumbler|water bottle/i];
+function giftRank(title:string){
+  if(/\brugs?\b|\(aop\)/i.test(title))return GIFT_FIRST.length;
+  const i=GIFT_FIRST.findIndex(re=>re.test(title));
+  return i<0?GIFT_FIRST.length:i;
+}
 function ownerBrowser(){try{return localStorage.getItem("novea-owner-browser")==="1";}catch{return false;}}
 function uniquePhotos(list:readonly string[]):string[]{
   const seen=new Set<string>();
@@ -3140,6 +3147,7 @@ export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
  const [searchQuery,setSearchQuery]=useState("");
  const [sortOrder,setSortOrder]=useState<CatalogSort>(DEFAULT_SORT);
+ const [sortPicked,setSortPicked]=useState(false);
  const [priceFilter,setPriceFilter]=useState<PriceFilter>("all");
  const [perPage,setPerPage]=useState<PageSize>(24); // owner 12/22: fewer pages
  const [page,setPage]=useState(1);
@@ -3330,7 +3338,7 @@ for(const p of publishedProducts){
    return ()=>clearTimeout(t);
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[shopListKey]);
- const filteredProducts=catalogDisplayProducts
+ const sortedProducts=catalogDisplayProducts
    .filter(p=>!hiddenId(p))
    .filter(p=>category==="All"||storefrontCategory(p)===category)
    .filter(p=>matchesCatalogSearch(p,searchQuery))
@@ -3368,6 +3376,18 @@ for(const p of publishedProducts){
      }
      return cat||byName;
    });
+ // Owner 12/24: the shop opens (All, no search, sort not picked) on the most
+ // giftable items first, mixed (a mug, an ornament, a blanket…), then
+ // everything else in the usual order.
+ const filteredProducts=(()=>{
+   if(sortPicked||category!=="All"||searchQuery.trim()||priceFilter!=="all")return sortedProducts;
+   const buckets:Array<typeof sortedProducts>=GIFT_FIRST.map(()=>[]);
+   const rest:typeof sortedProducts=[];
+   for(const p of sortedProducts){const r=giftRank(p.title);(r<GIFT_FIRST.length?buckets[r]:rest).push(p);}
+   const mixed:typeof sortedProducts=[];
+   for(let i=0;buckets.some(b=>i<b.length);i++)for(const b of buckets)if(i<b.length)mixed.push(b[i]);
+   return [...mixed,...rest];
+ })();
  const priceResultsReady=true; // Listings remain visible while prices load.
  const effectivePageSize=perPage==="all"?Math.max(1,filteredProducts.length):perPage;
  const totalPages=Math.max(1,Math.ceil(filteredProducts.length/effectivePageSize));
@@ -3397,6 +3417,7 @@ for(const p of publishedProducts){
        ?normalizedSize as PageSize:24);
      const requestedSort=params.get("sort") as CatalogSort;
      setSortOrder(catalogSortOptions.includes(requestedSort)?requestedSort:DEFAULT_SORT);
+     setSortPicked(catalogSortOptions.includes(requestedSort));
      const requestedPrice=params.get("price") as PriceFilter;
      setPriceFilter(priceFilterOptions.includes(requestedPrice)?requestedPrice:"all");
      const selected=params.get("category");
@@ -3431,6 +3452,7 @@ for(const p of publishedProducts){
    window.scrollTo({top:0,behavior:reduceMotion?"auto":"smooth"});
  }
  function changeFilters(nextSort:CatalogSort,nextPrice:PriceFilter){
+   if(nextSort!==sortOrder)setSortPicked(true);
    setSortOrder(nextSort);setPriceFilter(nextPrice);setPage(1);
    const url=new URL(window.location.href);
    if(nextSort===DEFAULT_SORT)url.searchParams.delete("sort");
