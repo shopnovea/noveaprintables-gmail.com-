@@ -36,7 +36,12 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
  const [auto,setAuto]=useState(true);
  const [failedFor,setFailedFor]=useState<string|null>(null);
  const [error,setError]=useState("");
- const canRender=!!variantId&&Number.isSafeInteger(variantId)&&variantId>0;
+ // Owner 12/24: Printify draws jewelry previews blank (a plain pendant), so
+ // for jewelry show the product photo plus the design in the piece's shape.
+ const jewelry=/\b(?:necklaces?|bracelets?|earrings?|pendants?|cufflinks?|charms?|lockets?|bangles?|anklets?)\b/i.test(name)&&!/\bkey ?(?:chain|ring)/i.test(name);
+ const shape=/\bheart\b/i.test(name)?"path('M70 129 C28 98 0 70 0 39 C0 17 17 0 38 0 C53 0 64 8 70 21 C76 8 87 0 102 0 C123 0 140 17 140 39 C140 70 112 98 70 129 Z')"
+   :/\b(?:circle|round|oval|birthstone)\b/i.test(name)?"ellipse(50% 50% at 50% 50%)":undefined;
+ const canRender=!jewelry&&!!variantId&&Number.isSafeInteger(variantId)&&variantId>0;
  useEffect(()=>{
    setPlain(null);
    if(!blueprintId||!variantId)return;
@@ -92,7 +97,8 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
  {realUrl&&(stale||making)&&artwork&&<div style={{textAlign:"center",marginTop:8}}>
    <p style={{fontSize:12,fontWeight:700,color:"#652c46",margin:"0 0 4px"}}>Your latest design (the picture above updates in about 20 seconds)</p>
    <img src={artwork} alt="Your latest design" style={{maxWidth:"100%",maxHeight:140,aspectRatio:width/height,objectFit:"contain",background:"repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/16px 16px",borderRadius:6}}/></div>}
- {!realUrl&&!p&&artwork&&<div style={{textAlign:"center",marginTop:8}}><img src={artwork} alt="Your print-ready artwork" style={{maxWidth:"100%",maxHeight:140,aspectRatio:width/height,objectFit:"contain"}}/></div>}
+ {!realUrl&&!p&&artwork&&<div style={{textAlign:"center",marginTop:8}}><img src={artwork} alt="Your print-ready artwork" style={jewelry?{width:140,height:shape?.startsWith("path")?129:140,objectFit:"cover",clipPath:shape,background:"#fff",borderRadius:shape?0:10}:{maxWidth:"100%",maxHeight:140,aspectRatio:width/height,objectFit:"contain"}}/>
+   {jewelry&&<p style={{fontSize:12,color:"#604f55",margin:"4px 0 0"}}>Your design, in the shape of this piece. Our print partner doesn&apos;t make preview photos for jewelry.</p>}</div>}
  {canRender&&artwork&&!realUrl&&<div style={{textAlign:"center",marginTop:10}}>
    <button type="button" onClick={()=>void render()} disabled={making}
      style={{background:"#652c46",color:"#fff",border:0,borderRadius:22,padding:"12px 20px",fontWeight:700,cursor:"pointer",minHeight:44,opacity:making?.7:1}}>

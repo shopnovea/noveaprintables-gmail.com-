@@ -488,6 +488,12 @@ export default function MyOrders() {
                 ? "Your payment and order were recorded. Personalized merchandise is reviewed before production."
                 : "You returned from Stripe. If your payment completed, your order should appear here after confirmation."}
             </p>
+            {/* Owner 12/24: easy second order (until a full cart exists). */}
+            {checkoutOrderRecorded && (
+              <a href="/creative-studio/products" style={{display:"inline-block",background:"#652C46",color:"white",
+                borderRadius:24,padding:"12px 24px",fontWeight:700,textDecoration:"none",marginBottom:4}}>
+                Make another gift →</a>
+            )}
             {!checkoutOrderRecorded && (
               <>
                 <button type="button" onClick={() => setRefreshAttempt(count => count + 1)}
