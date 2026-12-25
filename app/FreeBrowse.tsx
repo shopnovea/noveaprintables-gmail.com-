@@ -52,9 +52,7 @@ export default function FreeBrowse({ sections, title, intro, extra }: {
         border: "1px solid #eadde3", borderRadius: 12, padding: 10, background: "#fff", textAlign: "center", display: "flex", flexDirection: "column", gap: 6 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={cleanPreviewUrl(p.id) || p.image} onError={e => { const im = e.currentTarget; if (!im.dataset.fb) { im.dataset.fb = "1"; im.src = p.image; } }} alt="" loading="lazy" style={{ width: "100%", aspectRatio: "3 / 4", objectFit: "contain", background: "#fff" }} />
-        <span style={{ fontWeight: 700, fontSize: 14 }}>{p.name}</span>
-        {groups.length > 1 && <span style={{ fontSize: 12, color: "#6b5a62" }}>{p.groupName}</span>}
-        <span style={{ color: "#2F6B3E", fontWeight: 700, fontSize: 13 }}>Tap to see it</span>
+        <span style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 16, lineHeight: 1.25 }}>{p.name}</span>
       </button>)}
     </section>
     {open !== null && items[open] && (() => { const p = items[open]; return (
@@ -66,7 +64,7 @@ export default function FreeBrowse({ sections, title, intro, extra }: {
           <div style={{ flex: "1 1 340px", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={cleanPreviewUrl(p.id) || p.image} onError={e => { const im = e.currentTarget; if (!im.dataset.fb) { im.dataset.fb = "1"; im.src = p.image; } }} alt={`${p.name} preview`}
-              style={{ width: "100%", maxHeight: "72vh", objectFit: "contain", border: "1px solid #eadde3", borderRadius: 8, background: "#fff" }} />
+              style={{ width: "100%", maxHeight: "min(72vh, 60svh)", objectFit: "contain", border: "1px solid #eadde3", borderRadius: 8, background: "#fff" }} />
             <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
               <button type="button" onClick={() => setOpen((open - 1 + items.length) % items.length)} aria-label="Previous" style={{ border: "1px solid #E3D6DC", background: "#fff", borderRadius: 20, padding: "6px 14px", cursor: "pointer", color: plum, fontWeight: 700 }}>‹ Prev</button>
               <span style={{ fontSize: 13, color: "#6b5a62" }}>{open + 1} of {items.length}</span>
@@ -76,7 +74,7 @@ export default function FreeBrowse({ sections, title, intro, extra }: {
           <div style={{ flex: "1 1 260px", minWidth: 0, display: "flex", flexDirection: "column", gap: 10, justifyContent: "center" }}>
             <h2 style={{ fontFamily: "Georgia, serif", color: plum, margin: 0, fontSize: 26 }}>{p.name}</h2>
             <span style={{ fontSize: 14, color: "#6b5a62" }}>{p.groupName}</span>
-            {askEmail ? <FreePagesForm key={p.section} want={[p.section as Want]} /> :
+            {askEmail ? <FreePagesForm key={p.section} want={[p.section as Want]} compact /> :
               <button type="button" onClick={() => setAskEmail(true)} style={{ alignSelf: "flex-start", background: plum, color: "#fff", border: "none", borderRadius: 24,
                 padding: "11px 20px", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>Download free</button>}
           </div>

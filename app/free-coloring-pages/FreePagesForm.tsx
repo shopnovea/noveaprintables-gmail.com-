@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import { WANT_OPTIONS, cleanWant, type Want } from "../../lib/free-pages-options";
 const plum = "#652C46";
 const WELCOME_SHOWN = true;
-export default function FreePagesForm({ want: initial = ["coloring"] }: { want?: Want[] }) {
+export default function FreePagesForm({ want: initial = ["coloring"], compact = false }: { want?: Want[]; compact?: boolean }) {
   const [want, setWant] = useState<Want[]>(initial);
   // Coming from Activity Center, Calendars…: start with that kind ticked.
-  useEffect(() => { const w = new URLSearchParams(window.location.search).get("want"); if (w) setWant(cleanWant(w)); }, []);
+  useEffect(() => { if (compact) return; const w = new URLSearchParams(window.location.search).get("want"); if (w) setWant(cleanWant(w)); }, [compact]);
   const [email, setEmail] = useState(""), [news, setNews] = useState(false), [hp, setHp] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle"), [msg, setMsg] = useState("");
   async function submit(e: React.FormEvent) {
@@ -28,7 +28,7 @@ export default function FreePagesForm({ want: initial = ["coloring"] }: { want?:
     <div style={{ marginTop: 10 }}><button type="button" onClick={() => setState("idle")} style={{ background: "none", border: "none", color: plum,
       fontWeight: 700, textDecoration: "underline", cursor: "pointer", fontSize: 15 }}>Want something else too? Pick again</button></div></div>;
   return <form onSubmit={submit} noValidate style={{ maxWidth: 560, margin: "0 auto" }}>
-    <fieldset style={{ border: 0, padding: 0, margin: "0 0 12px" }}>
+    {!compact && <fieldset style={{ border: 0, padding: 0, margin: "0 0 12px" }}>
       <legend style={{ fontWeight: 700, fontSize: 15, margin: "0 auto 8px", textAlign: "center" }}>What would you like?</legend>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
         {WANT_OPTIONS.map(o => { const on = want.includes(o.id);
@@ -37,7 +37,7 @@ export default function FreePagesForm({ want: initial = ["coloring"] }: { want?:
             <input type="checkbox" checked={on} onChange={e => { setWant(w => e.target.checked ? [...w, o.id] : w.filter(x => x !== o.id)); if (state === "error") setState("idle"); }} />
             {o.label} <span style={{ fontWeight: 400, color: "#6b5a62" }}>({o.detail})</span></label>; })}
       </div>
-    </fieldset>
+    </fieldset>}
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
       <label htmlFor="fp-email" style={{ position: "absolute", left: -9999 }}>Email address</label>
       <input id="fp-email" type="email" autoComplete="email" required value={email} onChange={e => { setEmail(e.target.value); if (state === "error") setState("idle"); }}

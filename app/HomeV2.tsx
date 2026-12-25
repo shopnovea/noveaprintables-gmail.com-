@@ -311,6 +311,7 @@ export default function HomeV2(){
       .nh-box-ways small{display:block;color:#4D3A42;font-size:12.5px;line-height:1.35}
       .nh-box-note{margin:0;font-size:14px;line-height:1.45;color:#4D3A42}
       @media(max-width:640px){.nh-show{display:none}}
+      @media(max-width:640px){.nh-boxes{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding-bottom:8px}.nh-boxes>.nh-box{flex:0 0 78%;scroll-snap-align:start}}
       .nh-slide{flex:1 1 380px;min-width:0;display:flex;flex-direction:column;gap:10px}
       .nh-slide-card{position:relative;display:flex;flex-direction:column;aspect-ratio:4/3;background:#FFFFFF;border-radius:18px;overflow:hidden}
       .nh-slide-card img{flex:1 1 auto;min-height:0;width:100%;object-fit:contain;display:block;padding:14px 14px 0;box-sizing:border-box}
