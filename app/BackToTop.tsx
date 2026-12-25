@@ -14,36 +14,39 @@ export default function BackToTop() {
   }, []);
 
   // Product shopping pages provide a larger accessible Back to Top control.
-  if(pathname?.startsWith("/creative-studio/products")) return null;
+  if(pathname==="/creative-studio/products") return null;
 
   return (
     <>
       <style>{`
         .novea-back-to-top {
-          display: none;
+          display: inline-flex;
           position: fixed;
-          right: 16px;
-          bottom: calc(100px + env(safe-area-inset-bottom, 0px));
-          z-index: 40;
-          width: 48px;
-          height: 48px;
-          border: 1px solid #fff;
-          border-radius: 50%;
-          background: #67485c;
+          right: clamp(14px, 3vw, 28px);
+          bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+          z-index: 1200;
+          min-height: 46px;
+          padding: 10px 17px;
+          border: 1px solid #652c46;
+          border-radius: 24px;
+          background: #652c46;
           color: #fff;
-          box-shadow: 0 3px 12px rgba(0,0,0,.2);
+          font-size: 14px;
+          font-weight: 750;
+          box-shadow: 0 5px 18px rgba(46,24,36,.25);
           cursor: pointer;
           align-items: center;
           justify-content: center;
         }
-        @media (max-width: 767px) {
-          .novea-back-to-top { display: flex; }
+        .novea-back-to-top:hover { background: #854260; }
+        @media (max-width: 580px) {
+          .novea-back-to-top { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); right: 12px; min-height: 44px; padding: 9px 14px; font-size: 13px; }
         }
         .novea-back-to-top:focus-visible { outline: 3px solid #b68ba7; outline-offset: 3px; }
       `}</style>
       {visible && (
         <button type="button" className="novea-back-to-top" aria-label="Back to top" title="Back to top" onClick={() => window.scrollTo({ top: 0, behavior: "instant" })}>
-          <span style={{fontSize:13,fontWeight:750}}>Top</span>
+          Back to Top
         </button>
       )}
     </>

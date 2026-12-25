@@ -12,8 +12,7 @@ const CATEGORIES = ["Clothing","Home","Kids","Ornaments","Accessories","Bags","T
 
 const WAYS = [
   {icon:"🎨",title:"Color a design",text:"Pick a NOVÉA coloring page and add your own colors.",cta:"Start coloring",href:"/creative-studio/gallery"},
-  {icon:"✏️",title:"Create your own",text:"Start with a blank canvas: words, names, drawings.",cta:"Start creating",href:"/creative-studio/products"},
-  {icon:"📷",title:"Upload a photo",text:"Use a favorite photo, a child's drawing or your own art.",cta:"Upload",href:"/creative-studio/products"},
+  {icon:"✏️",title:"Create your own",text:"Pick a gift, then add a photo, words or a drawing. A child's art works too.",cta:"Start creating",href:"/creative-studio/products"},
   {icon:"▶",title:"How it works",text:"Short guides to create, save and order your design.",cta:"View guides",href:"/creative-studio/how-to"},
 ];
 

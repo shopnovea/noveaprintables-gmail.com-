@@ -106,6 +106,16 @@ export default function HomeV2(){
       list:pickOrdered([/tote/i,/backpack/i,/pouch/i,/duffel|weekender/i,/drawstring/i],notKidsPets)},
     {title:"Jewelry & keepsakes",href:SHOP+"?category=Jewelry",more:"Shop jewelry",tint:"#FFFFFF",
       list:pickOrdered([/necklace|pendant|locket/i,/bracelet/i,/earring/i,/ornament/i,/keychain/i],i=>!/airtag/i.test(i.title))},
+    {title:"Wall art",href:SHOP+"?category=Art",more:"Shop wall art",tint:"#FFFFFF",
+      list:pickOrdered([/canvas/i,/poster/i,/framed/i,/acrylic|metal|wood/i,/./],i=>i.category==="Wall Art & Posters")},
+    {title:"Phone & tech",href:SHOP+"?category=Tech",more:"Shop phone & tech",tint:"#FFFFFF",
+      list:pickOrdered([/phone case|iphone|samsung/i,/mouse pad/i,/airpods?|earbud/i,/laptop|tablet/i,/charg|cover|sleeve|case/i],i=>/^(?:Phone Cases & Accessories|Mouse Pads|Phone & Tech)$/.test(i.category)||/phone case|mouse pad/i.test(i.title))},
+    {title:"Journals & paper",href:SHOP+"?category=Stationery",more:"Shop journals & paper",tint:"#FFFFFF",
+      list:pickOrdered([/journal|notebook/i,/card/i,/calendar|planner/i,/sticker|bookmark|wrap|paper/i,/./],i=>/^(?:Journals & Notebooks|Gift Wrap & Packaging|Stationery & Gift Wrap|Stationery)$/.test(i.category))},
+    {title:"Kitchen",href:SHOP+"?category=Home",more:"Shop kitchen",tint:"#FFFFFF",
+      list:pickOrdered([/apron/i,/towel/i,/cutting board/i,/placemat|coaster/i,/./],i=>i.category==="Kitchen & Dining"&&!/\bcap\b|hat\b/i.test(i.title))},
+    {title:"Accessories",href:SHOP+"?category=Accessories",more:"Shop accessories",tint:"#FFFFFF",
+      list:pickOrdered([/keychain/i,/hat|cap/i,/sticker|magnet/i,/socks|scarf|bag tag|luggage/i,/./],i=>/^(?:Accessories|Other Gifts)$/.test(i.category)&&notKidsPets(i))},
   ].filter(b=>b.list.length>=2);
 
   const slideCount=slides.length;
