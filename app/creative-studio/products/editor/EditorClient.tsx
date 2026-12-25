@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import Link from "next/link";
 import { DELIVERY } from "../../../../lib/business-info";
@@ -1195,6 +1195,20 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   const active = objects.find(
     (obj) => obj.id === selected
   );
+  // Owner 12/25: picking or unpicking something opens/closes the tool panel
+  // above the design, which made the design jump under the pointer. Keep it
+  // in the same spot on screen by scrolling by the same amount.
+  const anchorTop = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const was = anchorTop.current; anchorTop.current = null;
+    const el = previewRef.current;
+    if (was === null || !el) return;
+    const shift = el.getBoundingClientRect().top - was;
+    if (Math.abs(shift) < 2) return;
+    const box = stickyWorkspaceRef.current;
+    if (box && box.scrollHeight > box.clientHeight + 2 && getComputedStyle(box).overflowY !== "visible") box.scrollTop += shift;
+    else window.scrollBy(0, shift);
+  }, [selected, active?.type]);
 
   const activeIndex = objects.findIndex(
     (obj) => obj.id === selected
@@ -2326,6 +2340,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
 
           <div
             ref={previewRef}
+            onPointerDownCapture={()=>{ anchorTop.current = previewRef.current?.getBoundingClientRect().top ?? null; }}
             tabIndex={0}
             aria-label="Product design workspace"
             className="mouse-pad"
