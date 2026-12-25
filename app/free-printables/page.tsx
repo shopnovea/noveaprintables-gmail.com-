@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { FREE_PRINTABLES } from "../../lib/free-printables";
+import FreeShowcase from "./FreeShowcase";
 
 export const metadata: Metadata = {
   title: "Free Printables | NOVÉA ODELIS",
@@ -168,6 +169,10 @@ const boxes = [
     here: sec.items.length, email: EMAIL[sec.title]?.text ?? "More free by email", note: sec.description,
     images: EMAIL[sec.title]?.images ?? sec.items.map(it => it.preview) })),
 ];
+const showSlides = [
+  ...joy.slice(0, 3).map(p => ({ src: p.image, title: p.name, note: "Joy's Real Handwriting", href: "/cursive-writing-practice?collection=cursive_handwritten" })),
+  ...boxes.slice(1).map(b => ({ src: b.images[1] ?? b.images[0], title: b.title, note: b.email, href: b.href })),
+];
 const cursiveAgeGroups = ["Ages 6–8", "Ages 9–11", "Ages 12+", "Warm-Ups"];
 
 function FreePrintableCard({name,slug,preview,pdf}: {name:string;slug:string;preview:string;pdf:string}) {
@@ -193,38 +198,31 @@ export default function FreePrintablesPage() {
       {/* Site-wide store header now comes from app/SiteHeader.tsx */}
 
       <section className="fp-top" aria-label="Free printables">
-        <div className="fp-wrap">
+        <div className="fp-wrap fp-toprow">
           <div className="fp-offer">
-            <div>
-              <span className="fp-kicker">FREE TO PRINT</span>
-              <h1>Free Printables</h1>
-              <p>Download a few right here, no payment needed. Want the full set? Enter your email and we&apos;ll send you every NOVÉA printable free.</p>
-            </div>
+            <span className="fp-kicker">FREE TO PRINT</span>
+            <h1>Free Printables</h1>
+            <p>Activities, calendars, coloring pages and cursive practice. Download a few right here, or enter your email and we&apos;ll send you the whole set, free.</p>
             <div className="fp-buttons">
               <a className="fp-btn fp-btn-white" href="#free-categories">Browse below</a>
               <a className="fp-btn fp-btn-ghost" href="/free-coloring-pages">Get them all by email</a>
             </div>
           </div>
+          <FreeShowcase slides={showSlides} />
         </div>
-        <div className="fp-wrap" id="free-categories">
-          <div className="fp-list">
-            {boxes.map((b) => (
-              <div key={b.title} className="fp-row">
-                <a href={b.href} className="fp-thumb" aria-hidden="true" tabIndex={-1}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={b.images[0]} alt="" loading="lazy"/>
-                </a>
-                <div className="fp-row-text">
-                  <a href={b.href} className="fp-row-title">{b.title}{b.isNew && <span className="fp-new">NEW</span>}</a>
-                  <span className="fp-row-note">{b.note}</span>
-                  <span className="fp-counts">
-                    {b.here > 0 && <a href={b.href}>{b.here} to download here</a>}
-                    <a href={b.emailHref}>{b.email}</a>
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
+        <div className="fp-wrap fp-boxes" id="free-categories">
+          {boxes.map((b) => (
+            <div key={b.title} className="fp-box">
+              <h2><a href={b.href}>{b.title}</a>{b.isNew && <span className="fp-new">NEW</span>}</h2>
+              <a href={b.href} className="fp-box-grid" aria-hidden="true" tabIndex={-1}>
+                {b.images.slice(0, 4).map((src) =>
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <span key={src} className="fp-box-img"><img src={src} alt="" loading="lazy"/></span>)}
+              </a>
+              <span className="fp-box-note">{b.here > 0 ? `${b.here} to download here · ` : ""}{b.email}</span>
+              <a className="fp-box-more" href={b.here > 0 ? b.href : b.emailHref}>{b.here > 0 ? "See them" : "See Joy's sheets"}</a>
+            </div>
+          ))}
         </div>
       </section>
       <div className="free-collections">
@@ -412,8 +410,8 @@ export default function FreePrintablesPage() {
 
         .fp-top{background:#F4F1EE;text-align:left;padding-bottom:26px}
         .fp-wrap{max-width:1240px;margin:0 auto;padding-left:16px;padding-right:16px}
-        .fp-offer{margin-top:20px;background:#652C46;color:#FFFFFF;border-radius:18px;padding:20px 24px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
-        .fp-offer>div:first-child{flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:6px}
+        .fp-toprow{display:flex;flex-wrap:wrap;gap:14px;padding-top:20px}
+        .fp-offer{flex:1 1 380px;min-width:0;background:#652C46;color:#FFFFFF;border-radius:18px;padding:22px 24px;display:flex;flex-direction:column;justify-content:center;gap:10px}
         .free-page .fp-offer h1{margin:0;color:#FFFFFF;font-size:clamp(28px,3vw,36px);line-height:1.1}
         .fp-offer p{margin:0;color:#F7EAF0;font-size:15px;line-height:1.5}
         .fp-kicker{font-size:12px;font-weight:700;letter-spacing:2px;color:#F3D9E5}
@@ -421,18 +419,29 @@ export default function FreePrintablesPage() {
         .free-page .fp-btn{font-weight:700;padding:11px 22px;border-radius:26px;font-size:15px;display:inline-block}
         .free-page .fp-btn-white{background:#FFFFFF;color:#652C46}
         .free-page .fp-btn-ghost{background:transparent;color:#FFFFFF;border:2px solid #FFFFFF}
-        .fp-list{margin-top:14px;background:#FFFFFF;border-radius:16px;padding:6px 18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
-        .fp-row{display:flex;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid #EFE7EA;min-width:0}
-        .fp-list .fp-row:nth-last-child(-n+2){border-bottom:0}
-        .fp-thumb{flex:0 0 74px;height:96px;background:#F7F4F2;border:1px solid #EEE6E9;border-radius:6px;overflow:hidden;display:block}
-        .fp-thumb img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
-        .fp-row-text{display:flex;flex-direction:column;gap:4px;min-width:0}
-        .free-page .fp-row-title{font-family:Georgia,serif;font-size:19px;color:#652C46;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+        .fp-show{flex:1 1 380px;min-width:0;background:#FFFFFF;border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:6px}
+        .fp-show-card{flex:1;display:flex;align-items:center;gap:16px;min-height:170px}
+        .fp-show-card img{width:38%;max-height:200px;aspect-ratio:3/4;object-fit:cover;object-position:top;border-radius:10px;border:1px solid #EEE6E9;background:#fff}
+        .fp-show-cap{display:flex;flex-direction:column;gap:4px;font-size:17px;color:#2B1D23}
+        .fp-show-cap b{font-family:Georgia,serif;font-weight:normal;font-size:22px;color:#652C46}
+        .fp-show-cap span{font-size:14px;color:#4D3A42}
+        .fp-show-dots{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap}
+        .fp-show-dots button{border:0;background:transparent;cursor:pointer;font-size:24px;color:#652C46;min-width:36px;min-height:36px}
+        .fp-show-dots .fp-dot{min-width:0;min-height:0;width:9px;height:9px;border-radius:50%;background:#CDBFC5;padding:0}
+        .fp-show-dots .fp-dot-on{background:#652C46}
+        @media(max-width:640px){.fp-show{display:none}}
+        .fp-boxes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding-top:14px}
+        @media(max-width:900px){.fp-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @media(max-width:520px){.fp-boxes{grid-template-columns:1fr}}
+        .fp-box{background:#FFFFFF;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+        .free-page .fp-box h2{margin:0;font-size:21px;color:#652C46;display:flex;align-items:center;gap:8px;flex-wrap:wrap;line-height:1.2}
         .fp-new{background:#E9B949;color:#3B2A12;font-family:Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:1px;padding:2px 8px;border-radius:10px}
-        .fp-row-note{font-size:13.5px;line-height:1.4;color:#4D3A42}
-        .fp-counts{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13.5px}
-        .free-page .fp-counts a{font-weight:700;color:#652C46;text-decoration:underline}
-        @media(max-width:800px){.fp-list{grid-template-columns:1fr}.fp-list .fp-row:nth-last-child(2){border-bottom:1px solid #EFE7EA}}
+        .fp-box-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+        @media(max-width:900px){.fp-box-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        .fp-box-img{display:block;aspect-ratio:3/4;background:#F4F1EE;border-radius:10px;overflow:hidden}
+        .fp-box-img img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+        .fp-box-note{font-size:13px;line-height:1.4;color:#4D3A42}
+        .free-page .fp-box-more{margin-top:auto;font-weight:700;color:#652C46}
         .free-page h1,
         .free-page h2,
         .free-page h3 {

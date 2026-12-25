@@ -56,7 +56,8 @@ export default function HomeV2(){
       if(!active||!Array.isArray(d?.items))return;
       setItems((d.items as Item[]).filter(i=>typeof i.title==="string"&&
         typeof i.image==="string"&&/^https:\/\//.test(i.image)&&
-        Number.isSafeInteger(i.priceFromCents)&&(i.priceFromCents as number)>0));
+        Number.isSafeInteger(i.priceFromCents)&&(i.priceFromCents as number)>0&&
+        (i.priceFromCents as number)<=5000)); // owner 12/24: nothing over $50 on the home page
     }).catch(()=>{});
     return()=>{active=false;};
   },[]);
