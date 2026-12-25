@@ -143,6 +143,34 @@ export default function RootLayout({
           </a>
           <OwnerManagementLink />
         </div>
+        <nav
+          aria-label="Store information"
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "center",
+            gap: "8px 20px",
+            padding: "0 16px 18px",
+            background: "#FFFFFF",
+            fontFamily: "Arial, sans-serif",
+            fontSize: 14,
+            lineHeight: 1.5,
+          }}
+        >
+          {[
+            ["Contact Us", "/contact"],
+            ["About Us", "/about"],
+            ["Shipping", "/shipping-policy"],
+            ["Returns & Refunds", "/refund-policy"],
+            ["Privacy Policy", "/privacy-policy"],
+            ["Terms of Use", "/terms-of-use"],
+          ].map(([label, href]) => (
+            <a key={href} href={href} style={{ color: "#652C46", textDecoration: "underline" }}>{label}</a>
+          ))}
+          <span style={{ color: "#6B5A60", flexBasis: "100%", textAlign: "center" }}>
+            © 2026 NOVÉA ODELIS · <a href="mailto:noveaprintables@gmail.com" style={{ color: "#6B5A60" }}>noveaprintables@gmail.com</a>
+          </span>
+        </nav>
         <OwnerPricingSync />
         <NavigationPolish />
         <style>{`header nav a[aria-current="page"],

@@ -24,7 +24,7 @@ export default function NewsletterSignup({ inline = false }: { inline?: boolean 
       <h2 style={{ fontFamily: "Georgia, serif", color: "#652C46", fontSize: 21, margin: "0 0 4px" }}>Join our newsletter</h2>
       <p style={{ margin: "0 0 12px", fontSize: 15 }}>New coloring pages, gift ideas and seasonal printables. Unsubscribe anytime.</p>
       {state === "done" ? (
-        <p role="status" style={{ fontWeight: 700, color: "#652C46", margin: 0 }}>Thank you! You&apos;re on the list. 💜{WELCOME_SHOWN&&<><br/><span style={{fontWeight:400,color:"#2B1D23"}}>🎁 Your first order is 10% off, taken off automatically at checkout.</span></>}</p>
+        <p role="status" style={{ fontWeight: 700, color: "#652C46", margin: 0 }}>Thank you! You&apos;re on the list. 💜{WELCOME_SHOWN&&<><br/><span style={{fontWeight:400,color:"#2B1D23"}}>🎁 Your first order is 10% off on eligible items, taken off automatically at checkout.</span></>}</p>
       ) : (
         <form onSubmit={submit} style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
           <label htmlFor="nl-email" style={{ position: "absolute", left: -9999 }}>Email address</label>

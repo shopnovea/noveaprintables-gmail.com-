@@ -6,7 +6,7 @@ import { COLORING_PRINTABLES } from "./coloring-printables";
 import { paidCursiveSheets } from "./paid-cursive";
 
 export type FreePrintable = { id: string; name: string; image: string; section: "coloring" | "activities" | "cursive" | "calendars";
-  group: string; groupName: string; kind: "file" | "cursive" | "public"; file?: string };
+  group: string; groupName: string; kind: "file" | "cursive" | "public"; file?: string; note?: string };
 
 const ACTIVITY_GROUPS: Array<[string, string]> = [["brain_games", "Brain Games"], ["puzzles_and_mazes", "Puzzles & Mazes"],
   ["little_learners", "Little Learners"], ["word_fun", "Word Fun"], ["creative_activities", "Creative Activities"], ["seasonal_fun", "Seasonal Fun"]];
@@ -30,6 +30,9 @@ const CALENDARS: Array<[string, string, string, string, string]> = [
   ["minimalist", "Minimalist 2027 Calendar", "calendars/NOVEA_2027_Minimalist_Monthly.pdf", "minimalist/", ""],
   ["business", "Small Business 2027 Calendar", "calendars/NOVEA_2027_Small_Business_Calendar.pdf", "", "_business"],
 ];
+/** One line that tells the look-alike calendars apart (owner 12/25). */
+const CALENDAR_NOTES: Record<string, string> = { botanical: "Leaf accents", "color-your-own": "A picture to color each month",
+  family: "Room for family plans", minimalist: "Simple and clean", business: "Goals and promotions" };
 
 export const FREE_PRINTABLES: FreePrintable[] = [
   ...COLORING_PRINTABLES.map(p => ({ id: p.id, name: p.name.replace(/ Coloring (Page|Scene)$/i, ""), image: p.image, section: "coloring" as const,
@@ -44,7 +47,7 @@ export const FREE_PRINTABLES: FreePrintable[] = [
   ...HAND_SHEETS.map(([id, name]) => ({ id: "hand-" + id, name, image: `/cursive-hand/hand_${id}_preview.jpg`,
     section: "cursive" as const, group: "cursive_handwritten", groupName: "Joy's Cursive", kind: "public" as const,
     file: `cursive-hand/hand_${id}.pdf` })),
-  ...CALENDARS.map(([id, name, file, folder, suffix]) => ({ id: "calendar-" + id, name, image: MONTH_PREVIEW(folder, suffix),
+  ...CALENDARS.map(([id, name, file, folder, suffix]) => ({ id: "calendar-" + id, name, image: MONTH_PREVIEW(folder, suffix), note: CALENDAR_NOTES[id],
     section: "calendars" as const, group: "calendars", groupName: "2027 Calendars", kind: "file" as const, file })),
 ];
 export const SECTION_NAMES: Record<FreePrintable["section"], string> = {

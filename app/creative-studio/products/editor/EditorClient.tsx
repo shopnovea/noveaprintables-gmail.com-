@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import Link from "next/link";
+import { DELIVERY } from "../../../../lib/business-info";
 import ColorPicture,{type ColorResult,blankSpotsWhite} from "../../ColorPicture";
 import SplitOptionPicker from "../SplitOptionPicker";
 import {colorNameRgb} from "../../../../lib/color-names";
@@ -2755,15 +2756,16 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
               background:"#f8fbf6",borderRadius:10,color:"#31513b",fontSize:13,
               lineHeight:1.5
             }}>
-              <strong>Delivery options</strong>
-              <p style={{margin:"5px 0 0"}}>If faster
-                shipping is offered, you can choose it at checkout; any extra
-                charge is shown before you pay.</p>
+              <strong>Delivery time</strong>
+              <p style={{margin:"5px 0 0"}}>Made to order. Making: about {DELIVERY.make}.
+                U.S. shipping: about {DELIVERY.ship}. These are estimates and vary by product.
+                If faster shipping is offered, you can choose it at checkout; any extra
+                charge is shown before you pay. <a href="/shipping-policy" style={{color:"#31513b"}}>Shipping details</a></p>
             </div>}
             <p className="note">You're only charged if you complete payment.</p>
             <p className="note" style={{fontWeight:700,color:"#652c46"}}>Need 10 or more? Save 5% on 10 or more.{" "}
               <a href={"/bulk-orders?product="+encodeURIComponent(customerProductName(product.name))+"&option="+encodeURIComponent(product.option)+"&variant="+product.id+(displayPrice!==undefined?"&price="+displayPrice:"")} style={{color:"#652c46"}}>Get a bulk quote</a></p>
-            {WELCOME_SHOWN&&!mousePadCheckout&&<p className="note" style={{margin:"6px 0",color:"#2F5E3B",fontWeight:700}}>🎁 First order? 10% off most items, taken off automatically at checkout.</p>}
+            {WELCOME_SHOWN&&!mousePadCheckout&&<p className="note" style={{margin:"6px 0",color:"#2F5E3B",fontWeight:700}}>🎁 First order? 10% off eligible items, taken off automatically. You&apos;ll see it on the checkout page before you pay. <a href="/shipping-policy#first-order" style={{color:"#2F5E3B",fontWeight:400}}>Details</a></p>}
             <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved || (!mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)))} onClick={() => startCheckout(false)}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
             <p className="note">Secure payment by Stripe.</p>
           </> : <p className="note">Design preview only. Purchasing is not enabled for this product.</p>}

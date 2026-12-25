@@ -70,6 +70,7 @@ export default function FreeBrowse({ sections, title, intro, extra }: {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={cleanPreviewUrl(p.id) || p.image} onError={e => { const im = e.currentTarget; if (!im.dataset.fb) { im.dataset.fb = "1"; im.src = p.image; } }} alt="" loading="lazy" style={{ width: "100%", aspectRatio: "3 / 4", objectFit: "contain", background: "#fff" }} />
         <span style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 16, lineHeight: 1.25 }}>{p.name}</span>
+        {p.note && <span style={{ fontSize: 13, color: "#6b5a62" }}>{p.note}</span>}
       </button></div>; })}
     </section>
     {open !== null && items[open] && (() => { const p = items[open]; return (

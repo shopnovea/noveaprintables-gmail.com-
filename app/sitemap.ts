@@ -33,6 +33,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/privacy-policy",
     "/terms-of-use",
     "/refund-policy",
+    "/shipping-policy",
+    "/contact",
+    "/about",
   ];
 
   return paths.map(path => ({

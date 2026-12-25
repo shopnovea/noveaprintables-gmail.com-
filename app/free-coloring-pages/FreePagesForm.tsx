@@ -24,7 +24,7 @@ export default function FreePagesForm({ want: initial = ["coloring"], compact = 
   }
   if (state === "sent") return <div role="status" style={{ background: "#EEF6EF", border: "1px solid #4F8A5E", borderRadius: 12, padding: 16, maxWidth: 520, margin: "0 auto" }}>
     <b style={{ color: "#2F5E3B" }}>Check your inbox!</b> We sent your download link to <b>{email}</b>. It can take a minute, so check your spam folder too.
-    {WELCOME_SHOWN && <p style={{ margin: "10px 0 0" }}>🎁 <b>Bonus:</b> make a gift from any page, and your first order is <b>10% off</b> automatically at checkout.</p>}
+    {WELCOME_SHOWN && <p style={{ margin: "10px 0 0" }}>🎁 <b>Bonus:</b> make a gift from any page, and your first order is <b>10% off</b> eligible items, automatically at checkout.</p>}
     <div style={{ marginTop: 10 }}><button type="button" onClick={() => setState("idle")} style={{ background: "none", border: "none", color: plum,
       fontWeight: 700, textDecoration: "underline", cursor: "pointer", fontSize: 15 }}>Want something else too? Pick again</button></div></div>;
   return <form onSubmit={submit} noValidate style={{ maxWidth: 560, margin: "0 auto" }}>
