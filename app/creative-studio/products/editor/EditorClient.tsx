@@ -2019,6 +2019,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   // Owner 12/25: save the approved design and put it in the cart instead of
   // paying now. Same checks as checkout run again on the cart page.
   const [cartNote, setCartNote] = useState("");
+  // The print partner's picture of this exact design on the product, once made.
+  const [mockupUrl, setMockupUrl] = useState<string | null>(null);
   // The price the shopper sees on this page (same one checkout re-checks).
   const cartPriceCents = verifiedPreview?.includedBasicUSShipping === true && Number.isSafeInteger(verifiedPreview.itemPriceCents)
     ? verifiedPreview.itemPriceCents : displayPrice;
@@ -2054,8 +2056,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       const result = addToCart({
         productType: checkoutType, variantId: product.id, artworkId: saved.artworkId, artworkHash: saved.artworkHash,
         shippingMethod: String(verifiedPreview?.shippingMethod ?? ""), name: displayName, option: product.option,
-        priceCents: cartPriceCents as number, productImage: product.referenceImage || undefined,
-        designThumb: await designThumbnail(approval.blob), editorHref: window.location.pathname + window.location.search,
+        priceCents: cartPriceCents as number, productImage: mockupUrl || product.referenceImage || undefined,
+        designThumb: mockupUrl ? undefined : await designThumbnail(approval.blob), editorHref: window.location.pathname + window.location.search,
         ...(test ? { test: true } : {}),
       });
       if (!result.ok) throw new Error(result.message);
@@ -2487,7 +2489,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 name={product.name} option={product.option}
                 photo={finalProductPhoto.url}
                 artwork={hasArtwork?livePreview:null}
-                width={PRINT_WIDTH} height={OUTPUT_HEIGHT}/>}
+                width={PRINT_WIDTH} height={OUTPUT_HEIGHT} onPreview={setMockupUrl}/>}
             {/* Owner 12/25: the back choice sits by the preview, where shoppers look. */}
             {foldedPanel&&<label style={{display:"flex",justifyContent:"center",alignItems:"center",gap:8,fontSize:15,fontWeight:700,color:"#652c46",
               margin:"10px 0 0",padding:"10px 12px",background:"#FBF4F7",border:"1px solid #E6D3DC",borderRadius:12,cursor:"pointer"}}>

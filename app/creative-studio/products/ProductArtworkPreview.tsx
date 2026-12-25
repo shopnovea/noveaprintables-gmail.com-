@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 type Placement={x:number;y:number;w:number;h:number;angle?:number;clip?:string};
 function placement(name:string):Placement|null{
  const n=name.toLowerCase();
@@ -21,15 +21,18 @@ function shrink(src:string,max:number):Promise<string>{
  });
 }
 const OWN_PHOTO=/^https:\/\/[a-z0-9.-]+\/storage\/v1\/object\/public\/novea-option-photos\//;
-export default function ProductArtworkPreview({name,option,artwork,photo,width,height,blueprintId,variantId,position}:{
+export default function ProductArtworkPreview({name,option,artwork,photo,width,height,blueprintId,variantId,position,onPreview}:{
  name:string;option:string;artwork:string|null;photo:string|null;width:number;height:number;
- blueprintId?:number|null;variantId?:number;position?:string}){
+ blueprintId?:number|null;variantId?:number;position?:string;
+ /** Owner 12/25: the finished picture of THIS design on the product (for the cart). */
+ onPreview?:(url:string|null)=>void}){
  const [failed,setFailed]=useState<string|null>(null);
  // Plain photo of the exact option (no other people's designs), when made.
  const [plain,setPlain]=useState<string|null>(null);
  // Real Printify render of THIS design on THIS option.
  const [real,setReal]=useState<{url:string;urls?:string[];for:string}|null>(null);
  const [view,setView]=useState(0);
+ const busyTries=useRef(0);
  const [making,setMaking]=useState(false);
  // After the first tap, keep the print-partner picture in step with edits.
  // Show the design on the product by itself (no tap needed), then keep
@@ -69,7 +72,14 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
      const r=await fetch("/api/product-preview",{method:"POST",headers:{"Content-Type":"application/json"},
        body:JSON.stringify({blueprintId,variantId,image,position})});
      const d=await r.json().catch(()=>({}));
+     // Owner 12/25: when another preview is still being made, wait and try again
+     // on its own instead of stopping with a message.
+     if(r.status===429&&d.busy===true&&busyTries.current<10){
+       busyTries.current++;
+       return; // the wait-then-remake step below tries again in a few seconds
+     }
      if(!r.ok||typeof d.url!=="string")throw Error(d.error||"Preview unavailable right now.");
+     busyTries.current=0;
      setReal({url:d.url,urls:Array.isArray(d.urls)?d.urls.filter((u:unknown)=>typeof u==="string"):undefined,for:forKey});setView(0);
    }catch(e){setFailedFor(forKey);setError(e instanceof Error?e.message:"Preview unavailable right now.");}
    finally{setMaking(false);}
@@ -83,6 +93,9 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
    return()=>window.clearTimeout(t);
    // eslint-disable-next-line react-hooks/exhaustive-deps
  },[auto,making,key]);
+ // Tell the page about the finished preview of the current design (null while out of date).
+ const currentPreview=real&&real.for===key?real.url:null;
+ useEffect(()=>{onPreview?.(currentPreview);},[currentPreview,onPreview]);
  const p=placement(name);
  const base=plain??photo;
  const views=realUrl&&real?.urls&&real.urls.length>1&&real.url===realUrl?real.urls:null;
