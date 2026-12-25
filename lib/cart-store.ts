@@ -27,7 +27,7 @@ function write(items: CartItem[]) {
 export function cartCount(items = readCart()) { return items.reduce((t, i) => t + i.quantity, 0); }
 
 /** Adds an item; the same design on the same product just adds 1 to its number. */
-export function addToCart(item: Omit<CartItem, "quantity" | "addedAt">): { ok: boolean; message: string } {
+export function addToCart(item: Omit<CartItem, "quantity" | "addedAt">, quantity = 1): { ok: boolean; message: string } {
   const items = readCart();
   const same = items.find(i => i.productType === item.productType && i.artworkHash === item.artworkHash && !!i.test === !!item.test);
   if (same) {
@@ -37,7 +37,7 @@ export function addToCart(item: Omit<CartItem, "quantity" | "addedAt">): { ok: b
     return { ok: true, message: "Added another one to your cart." };
   }
   if (items.length >= MAX_LINES) return { ok: false, message: `Your cart holds up to ${MAX_LINES} different items. Check out first, then add more.` };
-  items.push({ ...item, quantity: 1, addedAt: Date.now() });
+  items.push({ ...item, quantity: Math.max(1, Math.min(MAX_QTY, quantity)), addedAt: Date.now() });
   write(items);
   return { ok: true, message: "Added to your cart." };
 }
@@ -53,6 +53,14 @@ export function removeFromCart(index: number) {
   write(items);
 }
 export function clearCart() { write([]); }
+/** Removes the item whose "productType|artworkHash" matches (editing from the cart). */
+export function removeCartItemByKey(key: string): number {
+  const items = readCart();
+  const old = items.find(i => i.productType + "|" + i.artworkHash === key);
+  if (!old) return 0;
+  write(items.filter(i => i !== old));
+  return old.quantity;
+}
 
 /** A small picture of the design for the cart page (keeps storage small). */
 export async function designThumbnail(blob: Blob, size = 140): Promise<string | undefined> {

@@ -22,7 +22,7 @@ import { selectedColor,colorSwatchColor } from "../productSelectionColor";
 
 import { supabase } from "../../../../lib/supabase";
 import { uploadApprovedPrintArtwork } from "../../../../lib/upload-approved-print-artwork";
-import { addToCart, designThumbnail } from "../../../../lib/cart-store";
+import { addToCart, designThumbnail, removeCartItemByKey } from "../../../../lib/cart-store";
 import { LARGE_ARTWORK_LIMIT } from "../../../../lib/artwork-limits";
 import {SPECIALTY_EDITOR_OPTIONS} from "../../../../lib/specialty-editor-options";
 import {SPECIALTY_SALE_OPTIONS} from "../../../../lib/specialty-sale-data";
@@ -2026,6 +2026,30 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     ? verifiedPreview.itemPriceCents : displayPrice;
   const cartAllowed = !mousePadCheckout && canCheckout && verifiedPreview?.paidShippingCents === undefined &&
     cartPriceCents !== undefined;
+  // Owner 12/25: tapping a cart item reopens its design, so each cart add also
+  // saves a copy to My Designs (best effort; the cart still works without it).
+  async function saveCartCopy(): Promise<string | null> {
+    try {
+      if (!accountId) return null;
+      const layers = await Promise.all(objects.map(async obj => {
+        if (obj.type !== "photo" || !obj.src || !obj.src.startsWith("blob:")) return {...obj, clearSrc: undefined};
+        const blob = await (await fetch(obj.src)).blob();
+        const src = await new Promise<string>((resolve, reject) => { const r = new FileReader();
+          r.onload = () => resolve(String(r.result)); r.onerror = () => reject(new Error("read")); r.readAsDataURL(blob); });
+        return {...obj, src, clearSrc: undefined};
+      }));
+      const bitmap = await createImageBitmap(await generatePrintArtwork(true));
+      const c = document.createElement("canvas"); c.width = 360; c.height = Math.round(360 / (bitmap.width / bitmap.height));
+      c.getContext("2d")?.drawImage(bitmap, 0, 0, c.width, c.height); bitmap.close();
+      const design_data = {version: 1, format: "keepsake-layers", background, objects: layers, thumbnail: c.toDataURL("image/jpeg", .8)};
+      if (new Blob([JSON.stringify(design_data)]).size > 8 * 1024 * 1024) return null;
+      const title = (designTitle.trim() || defaultTitle) + " (in cart)";
+      const { data, error } = await supabase.from("saved_designs")
+        .insert({ title, design_data, updated_at: new Date().toISOString(), user_id: accountId, product_type: productType })
+        .select("id").single();
+      return error || !data ? null : String(data.id);
+    } catch { return null; }
+  }
   async function addThisToCart(test = false) {
     if (!cartAllowed || (test && !merchTestCheckoutEnabled) || checkoutLock.current || saveLock.current || importing || testingCheckout) return;
     if (!approved || !approval || !proofCurrent) { setCheckoutError("Please confirm your finished design first."); return; }
@@ -2053,15 +2077,23 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           body:JSON.stringify({artworkId:saved.artworkId,productType:checkoutType,designs,priceCents:displayPrice,testMode:test}),
           signal:AbortSignal.timeout(6000)}).catch(()=>null);
       } catch { /* never block */ }
+      const savedCopy = await saveCartCopy();
+      const q = new URLSearchParams(window.location.search);
+      // Editing an item from the cart: replace that item instead of adding another.
+      const replacing = q.get("cartEdit");
+      const keepQty = replacing ? removeCartItemByKey(replacing) : 0;
+      const href = "/creative-studio/products/editor?variant=" + encodeURIComponent(product.id) +
+        (savedCopy ? "&saved=" + encodeURIComponent(savedCopy) : "") +
+        "&cartEdit=" + encodeURIComponent(checkoutType + "|" + saved.artworkHash);
       const result = addToCart({
         productType: checkoutType, variantId: product.id, artworkId: saved.artworkId, artworkHash: saved.artworkHash,
         shippingMethod: String(verifiedPreview?.shippingMethod ?? ""), name: displayName, option: product.option,
         priceCents: cartPriceCents as number, productImage: mockupUrl || product.referenceImage || undefined,
-        designThumb: mockupUrl ? undefined : await designThumbnail(approval.blob), editorHref: window.location.pathname + window.location.search,
+        designThumb: mockupUrl ? undefined : await designThumbnail(approval.blob), editorHref: href,
         ...(test ? { test: true } : {}),
-      });
+      }, keepQty || 1);
       if (!result.ok) throw new Error(result.message);
-      setCartNote(result.message);
+      setCartNote(keepQty ? "Your cart item was updated with this design." : result.message);
     } catch (err) {
       setCheckoutError(err instanceof Error ? err.message : "Couldn't add to cart.");
     } finally {

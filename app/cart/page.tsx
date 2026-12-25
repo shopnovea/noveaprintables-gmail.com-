@@ -75,13 +75,13 @@ export default function CartPage() {
       <ul style={{ listStyle: "none", padding: 0, margin: "16px 0", display: "flex", flexDirection: "column", gap: 12 }}>
         {items.map((it, k) => <li key={it.productType + it.artworkHash} style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap",
           background: "#fff", border: "1px solid " + (problemType === it.productType ? "#B3261E" : "#E6DCE1"), borderRadius: 14, padding: 12 }}>
-          <div style={{ position: "relative", width: 96, height: 96, flex: "0 0 96px", background: "#F4F1EE", borderRadius: 10, overflow: "hidden" }}>
+          <a href={it.editorHref} title="Change this design" style={{ position: "relative", width: 96, height: 96, flex: "0 0 96px", background: "#F4F1EE", borderRadius: 10, overflow: "hidden", display: "block" }}>
             {it.productImage && <img src={it.productImage} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />}
             {it.designThumb && <img src={it.designThumb} alt="Your design" style={{ position: "absolute", right: 4, bottom: 4, width: 42, height: 42,
               objectFit: "contain", background: "#fff", border: "1px solid #ddd", borderRadius: 6 }} />}
-          </div>
+          </a>
           <div style={{ flex: "1 1 220px", minWidth: 0 }}>
-            <b style={{ color: plum }}>{it.name}</b>
+            <a href={it.editorHref} style={{ color: plum, fontWeight: 700, textDecoration: "none" }}>{it.name}</a>
             <div style={{ fontSize: 14, color: "#6B5862" }}>{it.option}</div>
             <div style={{ fontSize: 14 }}>{money(it.priceCents)} each</div>
             {!!it.test !== ownerTest && <div style={{ fontSize: 13, color: "#6B5862", fontStyle: "italic" }}>{it.test ? "Owner test item: only checks out at /cart?test=1" : "Not included in this test checkout"}</div>}
@@ -92,6 +92,7 @@ export default function CartPage() {
               {Array.from({ length: MAX_QTY }, (_, n) => n + 1).map(n => <option key={n} value={n}>{n}</option>)}
             </select></label>
           <div style={{ fontWeight: 700, minWidth: 70, textAlign: "right" }}>{money(it.priceCents * it.quantity)}</div>
+          <a href={it.editorHref} style={{ color: plum, fontSize: 14 }}>Edit design</a>
           <button type="button" onClick={() => removeFromCart(k)} style={{ background: "none", border: 0, color: plum, textDecoration: "underline", cursor: "pointer", fontSize: 14 }}>Remove</button>
         </li>)}
       </ul>
