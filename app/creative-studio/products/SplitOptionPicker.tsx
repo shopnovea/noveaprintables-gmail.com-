@@ -18,8 +18,12 @@ type Row={id:string;label:string};
 const SIZE_ORDER=["XXS","XS","S","M","L","XL","2XL","XXL","3XL","XXXL","4XL","5XL","6XL"];
 const SIZE_RE=/^(?:XXS|XS|S|M|L|XL|XXL|XXXL|[2-6]XL|one size|small|medium|large|x-?large|youth.*|toddler.*|newborn|nb|\d+T|\d+\s*-\s*\d+\s*(?:m|mo|months|y|yrs)|\d+(?:\.\d+)?\s*(?:oz|ml|l|in|inch|inches|cm|mm|"|″|')(?:\b|$).*|\d+(?:\.\d+)?\s*["″]?\s*[x×]\s*\d+.*|\d+\s*(?:pcs?|pieces?|pack|ct)\b.*)$/i;
 const COLOR_WORDS=/\b(?:black|white|navy|blue|red|green|grey|gray|heather|pink|purple|yellow|orange|brown|maroon|burgundy|olive|tan|beige|cream|natural|ivory|sand|charcoal|silver|gold|rose|teal|aqua|mint|lavender|coral|khaki|forest|royal|cardinal|sport|ash|military|lime|peach|mauve|berry|denim|clear|transparent|wood|walnut|oak|bamboo|kelly|irish|daisy|sapphire|azalea|cornsilk|orchid|violet|turquoise|indigo|slate|stone|bone|camel|chocolate|espresso|wine|plum|sky|light|dark|solid|vintage|frost|smoke|graphite|steel|fuchsia|magenta|salmon|mustard|cranberry|pine|hunter|jade|emerald|ruby|caramel)\b/i;
-function nameColumn(values:string[]):"Size"|"Color"|"Style"|"Quantity"{
+// Owner 12/25: ornament shapes (Round, Heart, Star, Snowflake…) were read as
+// colors and shown as colored dots, so shoppers couldn't pick a heart.
+const SHAPE_WORDS=/^(?:round|circle|circular|heart|star|snowflake|oval|square|rectangle|rectangular|bell|tree|christmas tree|stocking|christmas stocking|hexagon|octagon|diamond|teardrop|bone|paw|cross|house|moon|angel|ornament|triangle|arch|cloud)(?:\s*shape)?(?:\b.*)?$/i;
+function nameColumn(values:string[]):"Size"|"Color"|"Style"|"Quantity"|"Shape"{
   const n=values.length||1;
+  if(values.filter(v=>SHAPE_WORDS.test(v.trim())).length/n>=0.5)return "Shape";
   if(values.filter(v=>/^\d+\s*(?:pcs?|pieces?|pack|ct)\b/i.test(v.trim())).length/n>=0.6)return "Quantity";
   if(values.filter(v=>SIZE_RE.test(v.trim())).length/n>=0.6)return "Size";
   if(values.filter(v=>COLOR_WORDS.test(v)||colorNameRgb(v)).length/n>=0.6)return "Color";
@@ -132,10 +136,10 @@ export default function SplitOptionPicker({rows,value,onChange,fallbackLabel}:{
     const ordered=kind==="Size"||kind==="Color"?sortValues(kind,labels):labels;
     const cur=rows.find(r=>r.id===value)?.label??ordered[0];
     if(usesButtons(kind,ordered))return <><style>{choiceCss}</style>
-      <ChoiceGroup name={kind==="Size"||kind==="Color"?kind:fallbackLabel} values={ordered} current={cur} fits={()=>true}
+      <ChoiceGroup name={kind==="Size"||kind==="Color"||kind==="Shape"?kind:fallbackLabel} values={ordered} current={cur} fits={()=>true}
         onPick={v=>{const r=rows.find(x=>x.label===v);if(r)onChange(r.id);}}/></>;
     const orderedRows=ordered.flatMap(l=>rows.filter(r=>r.label===l));
-    return <label style={{display:"block",fontWeight:600,fontSize:15}}>{kind==="Size"?"Size":fallbackLabel}
+    return <label style={{display:"block",fontWeight:600,fontSize:15}}>{kind==="Size"||kind==="Shape"?kind:fallbackLabel}
       <select value={value} onChange={e=>onChange(e.target.value)} style={selectStyle}>
         {orderedRows.map(r=><option key={r.id} value={r.id}>{r.label}</option>)}
       </select></label>;

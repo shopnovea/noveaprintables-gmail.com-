@@ -2241,7 +2241,15 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 <input type="color" aria-label="More text colors" value={/^#[0-9a-f]{6}$/i.test(active.color)?active.color:"#000000"} onChange={e=>updateObject(active.id,{color:e.target.value})}
                   style={{position:"absolute",inset:0,opacity:0,width:"100%",height:"100%",cursor:"pointer"}}/></label>
             </div>}
-            <p className="note" style={{margin:"4px 0 0"}}>Outline, shadow and size: More options → More text styles.</p>
+            {/* Owner 12/25: "where do I change size": right here, with the words. */}
+            <div className="novea-quick-row" aria-label="Text size" style={{alignItems:"center"}}>
+              <b style={{fontSize:14,color:"#652c46"}}>Size</b>
+              <button type="button" aria-label="Smaller text" onClick={()=>updateObject(active.id,{scale:Math.max(1,+(active.scale*0.85).toFixed(2))})} style={{fontWeight:700,minWidth:40}}>A−</button>
+              <input type="range" aria-label="Text size" min={1} max={40} step={0.5} value={Math.min(40,Math.max(1,active.scale))}
+                onChange={e=>updateObject(active.id,{scale:Number(e.target.value)})} style={{flex:"1 1 120px",accentColor:"#652c46"}}/>
+              <button type="button" aria-label="Bigger text" onClick={()=>updateObject(active.id,{scale:Math.min(40,+(active.scale*1.15).toFixed(2))})} style={{fontWeight:700,fontSize:17,minWidth:40}}>A+</button>
+            </div>
+            <p className="note" style={{margin:"4px 0 0"}}>Outline and shadow: More options → More text styles.</p>
           </div>}
 
           <div
