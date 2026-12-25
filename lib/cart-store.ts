@@ -8,6 +8,8 @@ export type CartItem = {
   name: string; option: string; priceCents: number; productImage?: string; designThumb?: string;
   editorHref: string; addedAt: number;
   test?: boolean; // owner practice item (Stripe test card only)
+  /** The design pieces, so "Edit design" can bring the exact design back. */
+  layers?: { objects: unknown[]; background: string; width: number; height: number };
 };
 const KEY = "novea-cart-v1";
 export const CART_EVENT = "novea-cart";

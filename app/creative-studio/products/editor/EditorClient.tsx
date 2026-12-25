@@ -1066,6 +1066,25 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   const [localBackupChecked,setLocalBackupChecked]=useState(false);
   useEffect(() => {
     try {
+      // Owner 12/25: "Edit design" from the cart brings back that exact design.
+      const cartKey = new URLSearchParams(window.location.search).get("cartEdit");
+      const fromCart = cartKey ? readCart().find(i => i.productType + "|" + i.artworkHash === cartKey)?.layers : undefined;
+      if (fromCart && Array.isArray(fromCart.objects) && fromCart.objects.length && fromCart.width > 0 && fromCart.height > 0) {
+        const factor = Math.min(PRINT_WIDTH / fromCart.width, PRINT_HEIGHT / fromCart.height);
+        const layers: DesignObject[] = (fromCart.objects as DesignObject[]).map(o => ({...o,
+          x: 50 + (o.x - 50) * fromCart.width * factor / PRINT_WIDTH,
+          y: 50 + (o.y - 50) * fromCart.height * factor / PRINT_HEIGHT,
+          scale: o.scale * fromCart.width * factor / PRINT_WIDTH,
+          aspect: o.aspect || fromCart.width / fromCart.height }));
+        setObjects(layers);
+        nextId.current = Math.max(0, ...layers.map(o => o.id)) + 1;
+        if (validBackground(fromCart.background)) setBackground(fromCart.background);
+        // The design is back; don't also reopen the saved copy (it would ask to replace).
+        try { const u = new URL(window.location.href); u.searchParams.delete("saved"); window.history.replaceState(null, "", u.toString()); } catch {}
+        setMessage("Your cart design is back. Make changes, then tap Add to cart to update it.");
+        setDraftReady(true);
+        return;
+      }
       const fromStudio = sessionStorage.getItem("novea-studio-product-handoff-v1");
       if (fromStudio && !new URLSearchParams(window.location.search).has("saved")) {
         const transfer = JSON.parse(fromStudio) as {src?:string;width?:number;height?:number;layers?:DesignObject[];background?:string};
@@ -2078,7 +2097,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     cartPriceCents !== undefined;
   // Owner 12/25: tapping a cart item reopens its design, so each cart add also
   // saves a copy to My Designs (best effort; the cart still works without it).
+  const cartLayers = useRef<{objects: unknown[]; background: string; width: number; height: number} | null>(null);
   async function saveCartCopy(): Promise<string | null> {
+    cartLayers.current = null;
     try {
       if (!accountId) return null;
       const layers = await Promise.all(objects.map(async obj => {
@@ -2091,6 +2112,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       const bitmap = await createImageBitmap(await generatePrintArtwork(true));
       const c = document.createElement("canvas"); c.width = 360; c.height = Math.round(360 / (bitmap.width / bitmap.height));
       c.getContext("2d")?.drawImage(bitmap, 0, 0, c.width, c.height); bitmap.close();
+      // Keep the pieces with the cart item too (if small enough for the browser).
+      if (JSON.stringify(layers).length < 1_500_000) cartLayers.current = {objects: layers, background, width: PRINT_WIDTH, height: PRINT_HEIGHT};
       const design_data = {version: 1, format: "keepsake-layers", background, objects: layers, thumbnail: c.toDataURL("image/jpeg", .8)};
       if (new Blob([JSON.stringify(design_data)]).size > 8 * 1024 * 1024) return null;
       const title = (designTitle.trim() || defaultTitle) + " (in cart " + new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + ")";
@@ -2141,10 +2164,11 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         priceCents: cartPriceCents as number, productImage: mockupUrl || product.referenceImage || undefined,
         designThumb: mockupUrl ? undefined : await designThumbnail(approval.blob), editorHref: href,
         ...(test ? { test: true } : {}),
+        ...(cartLayers.current ? { layers: cartLayers.current } : {}),
       }, keepQty || 1);
       if (!result.ok) throw new Error(result.message);
       setCartNote((keepQty ? "Your cart item was updated with this design." : result.message) +
-        (savedCopy ? "" : " (We couldn't save a copy to reopen it from the cart; use Save My Design if you want to edit it later.)"));
+        (savedCopy || cartLayers.current ? "" : " (We couldn't keep a copy to reopen it from the cart; use Save My Design if you want to edit it later.)"));
     } catch (err) {
       setCheckoutError(err instanceof Error ? err.message : "Couldn't add to cart.");
     } finally {
