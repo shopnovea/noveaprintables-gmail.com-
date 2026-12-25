@@ -2,6 +2,7 @@ import { POST as handleVerifiedKeepsakePayment } from "../keepsake-webhook/route
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 /**
  * Compatibility endpoint for NOVÉA's original live Stripe webhook.

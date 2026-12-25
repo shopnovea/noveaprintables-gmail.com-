@@ -2,6 +2,7 @@
 import {useEffect,useState} from "react";
 import {usePathname} from "next/navigation";
 import {supabase} from "../lib/supabase";
+import {readCart,cartCount,CART_EVENT} from "../lib/cart-store";
 
 /** One store header for every customer page: white, search first, a single
  * row of shopping categories. Hidden in owner tools and full-screen editors. */
@@ -28,6 +29,15 @@ const HIDDEN=[/^\/admin/,/^\/creative-studio\/editor/,/^\/creative-studio\/produ
 
 export default function SiteHeader(){
   const path=usePathname()??"/";
+  // Owner 12/25: cart count in the header.
+  const [cartItems,setCartItems]=useState(0);
+  useEffect(()=>{
+    const update=()=>setCartItems(cartCount(readCart()));
+    update();
+    window.addEventListener(CART_EVENT,update);
+    window.addEventListener("storage",update);
+    return()=>{window.removeEventListener(CART_EVENT,update);window.removeEventListener("storage",update);};
+  },[]);
   const [signedIn,setSignedIn]=useState(false);
   useEffect(()=>{
     let active=true;
@@ -65,6 +75,8 @@ export default function SiteHeader(){
       <nav aria-label="Account" style={{display:"flex",gap:14,alignItems:"center",
         fontSize:14,fontWeight:700}}>
         <a href="/creative-studio" style={{color:"#652C46",textDecoration:"none"}}>Creative Studio</a>
+        <a href="/cart" aria-label={"Cart, "+cartItems+" item"+(cartItems===1?"":"s")} style={{color:"#652C46",textDecoration:"none",whiteSpace:"nowrap"}}>
+          🛒 Cart{cartItems>0&&<span style={{marginLeft:4,background:"#652C46",color:"#fff",borderRadius:10,padding:"1px 7px",fontSize:12}}>{cartItems}</span>}</a>
         {/* Owner 12/21: a clear Log in button; once signed in, My account
             (designs and orders live there) and Log out. */}
         {signedIn?<>

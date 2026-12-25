@@ -1,4 +1,5 @@
 import { checkoutTaxCents, stripeFeesCents } from "./stripe-tax";
+import { verifyCartUnit, isCartOrder, stripeBaseId } from "./cart-payment-check";
 import { parseMerchType } from "./merch-product-type";
 import {resolveKeepsakeProduct} from "./baby-kids-product";
 import "server-only";
@@ -103,15 +104,39 @@ async function verifyCapturedPayment(order: Order): Promise<number> {
     throw new Error("Live Stripe verification is not configured.");
   }
   const stripe = new Stripe(key);
+  // Cart orders (owner 12/25) keep "#line.unit" after the Stripe ids.
+  const cart = isCartOrder(order);
   const [session, payment] = await Promise.all([
-    stripe.checkout.sessions.retrieve(order.stripe_session_id),
-    stripe.paymentIntents.retrieve(order.stripe_payment_intent_id, {
+    stripe.checkout.sessions.retrieve(stripeBaseId(order.stripe_session_id)),
+    stripe.paymentIntents.retrieve(stripeBaseId(order.stripe_payment_intent_id), {
       expand: ["latest_charge"],
     }),
   ]);
   const charge = payment.latest_charge;
   const sessionPaymentId = typeof session.payment_intent === "string"
     ? session.payment_intent : session.payment_intent?.id;
+  if (cart) {
+    if (!session.livemode || session.mode !== "payment" || session.status !== "complete" ||
+        session.payment_status !== "paid" || sessionPaymentId !== payment.id ||
+        session.client_reference_id !== order.buyer_id || session.metadata?.cart !== "1" ||
+        session.metadata?.buyer_id !== order.buyer_id || session.metadata?.design_approved !== "true" ||
+        session.metadata?.test_order !== "false" || session.metadata?.order_mode !== "live" ||
+        session.currency !== order.currency || !payment.livemode || payment.status !== "succeeded" ||
+        payment.currency !== order.currency || !charge || typeof charge === "string" ||
+        !charge.paid || !charge.captured || charge.refunded || charge.amount_refunded > 0 || charge.disputed) {
+      throw new Error("Captured live Stripe payment cannot be verified.");
+    }
+    const taxShare = verifyCartUnit(order, session, payment);
+    const [refunds, disputes] = await Promise.all([
+      stripe.refunds.list({ payment_intent: payment.id, limit: 100 }),
+      stripe.disputes.list({ charge: charge.id, limit: 1 }),
+    ]);
+    if (refunds.has_more || refunds.data.some(refund => refund.status !== "failed" && refund.status !== "canceled") ||
+        disputes.data.length > 0) {
+      throw new Error("Payment has a refund or dispute.");
+    }
+    return taxShare;
+  }
   if (!session.livemode || session.mode !== "payment" ||
       session.status !== "complete" || session.payment_status !== "paid" ||
       sessionPaymentId !== payment.id ||

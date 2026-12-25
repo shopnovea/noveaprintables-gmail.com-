@@ -22,6 +22,7 @@ import { selectedColor,colorSwatchColor } from "../productSelectionColor";
 
 import { supabase } from "../../../../lib/supabase";
 import { uploadApprovedPrintArtwork } from "../../../../lib/upload-approved-print-artwork";
+import { addToCart, designThumbnail } from "../../../../lib/cart-store";
 import { LARGE_ARTWORK_LIMIT } from "../../../../lib/artwork-limits";
 import {SPECIALTY_EDITOR_OPTIONS} from "../../../../lib/specialty-editor-options";
 import {SPECIALTY_SALE_OPTIONS} from "../../../../lib/specialty-sale-data";
@@ -1957,6 +1958,55 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     }
   }
 
+  // Owner 12/25: save the approved design and put it in the cart instead of
+  // paying now. Same checks as checkout run again on the cart page.
+  const [cartNote, setCartNote] = useState("");
+  const cartAllowed = !mousePadCheckout && canCheckout && verifiedPreview?.paidShippingCents === undefined &&
+    displayPrice !== undefined;
+  async function addThisToCart(test = false) {
+    if (!cartAllowed || (test && !merchTestCheckoutEnabled) || checkoutLock.current || saveLock.current || importing || testingCheckout) return;
+    if (!approved || !approval || !proofCurrent) { setCheckoutError("Please confirm your finished design first."); return; }
+    if (!objects.some(obj => obj.type === "photo" ? !!obj.src : !!obj.text?.trim())) {
+      setCheckoutError("Please add artwork or text first.");
+      return;
+    }
+    if (!accountEmail) { setCheckoutError("Please sign in through My Designs first."); return; }
+    checkoutLock.current = true;
+    setTestingCheckout(true);
+    setCheckoutError("");
+    setCartNote("");
+    try {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !session?.access_token || session.user.id !== accountId || session.user.email !== accountEmail)
+        throw new Error("Please sign in through My Designs and try again.");
+      const checkoutType = "merch-" + product.id + (pickedSpot ? "-" + pickedSpot.position : "");
+      const saved = await uploadApprovedPrintArtwork(approval.blob, checkoutType, product.id, session.access_token, test);
+      if (saved.success !== true || saved.productType !== checkoutType || saved.testMode !== test || typeof saved.artworkId !== "string" ||
+          typeof saved.artworkHash !== "string" || !/^[0-9a-f]{64}$/.test(saved.artworkHash))
+        throw new Error("Unable to save your design. Please try again.");
+      try {
+        const designs=[...new Set(objects.flatMap(o=>{const m=o.lineArt?.match(/\/designs\/v2\/([a-z0-9-]+)\.png$/);return [...(m?[m[1]]:[]),...(o.readyId?["ready:"+o.readyId]:[])];}))];
+        if(designs.length)await fetch("/api/artwork-designs",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},
+          body:JSON.stringify({artworkId:saved.artworkId,productType:checkoutType,designs,priceCents:displayPrice,testMode:test}),
+          signal:AbortSignal.timeout(6000)}).catch(()=>null);
+      } catch { /* never block */ }
+      const result = addToCart({
+        productType: checkoutType, variantId: product.id, artworkId: saved.artworkId, artworkHash: saved.artworkHash,
+        shippingMethod: String(verifiedPreview?.shippingMethod ?? ""), name: displayName, option: product.option,
+        priceCents: displayPrice as number, productImage: product.referenceImage || undefined,
+        designThumb: await designThumbnail(approval.blob), editorHref: window.location.pathname + window.location.search,
+        ...(test ? { test: true } : {}),
+      });
+      if (!result.ok) throw new Error(result.message);
+      setCartNote(result.message);
+    } catch (err) {
+      setCheckoutError(err instanceof Error ? err.message : "Couldn't add to cart.");
+    } finally {
+      checkoutLock.current = false;
+      setTestingCheckout(false);
+    }
+  }
+
   async function downloadDesign() {
     setExporting(true);
     setError("");
@@ -2767,6 +2817,10 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
               <a href={"/bulk-orders?product="+encodeURIComponent(customerProductName(product.name))+"&option="+encodeURIComponent(product.option)+"&variant="+product.id+(displayPrice!==undefined?"&price="+displayPrice:"")} style={{color:"#652c46"}}>Get a bulk quote</a></p>
             {WELCOME_SHOWN&&!mousePadCheckout&&<p className="note" style={{margin:"6px 0",color:"#2F5E3B",fontWeight:700}}>🎁 First order? 10% off eligible items, taken off automatically. You&apos;ll see it on the checkout page before you pay. <a href="/shipping-policy#first-order" style={{color:"#2F5E3B",fontWeight:400}}>Details</a></p>}
             <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved || (!mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)))} onClick={() => startCheckout(false)}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
+            {cartAllowed&&<button type="button" className="checkout" style={{background:"#fff",color:"#652C46",border:"2px solid #652C46",marginTop:8}}
+              disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved}
+              onClick={() => void addThisToCart()}>{testingCheckout ? "Saving…" : "🛒 Add to cart"}</button>}
+            {cartNote&&<p className="note" role="status" style={{fontWeight:700,color:"#2F5E3B"}}>✓ {cartNote} <a href="/cart" style={{color:"#2F5E3B"}}>View cart &amp; check out</a> · or keep shopping.</p>}
             <p className="note">Secure payment by Stripe.</p>
           </> : <p className="note">Design preview only. Purchasing is not enabled for this product.</p>}
           {!merchTestCheckoutEnabled && testCheckoutNote && !mousePadCheckout && (
@@ -2782,6 +2836,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 onClick={() => startCheckout(true)}>
                 Test Checkout — No Real Charge
               </button>
+              {cartAllowed&&<button className="checkout" type="button" style={{marginTop:8}}
+                disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved}
+                onClick={() => void addThisToCart(true)}>Add to cart (test) — then open /cart?test=1</button>}
               <p className="note">Test orders never enter Printify production.</p>
             </div>
           )}

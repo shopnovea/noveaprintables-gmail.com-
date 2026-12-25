@@ -1,5 +1,6 @@
 
 import { checkoutTaxCents } from "../../../../lib/stripe-tax";
+import { verifyCartUnit, isCartOrder, stripeBaseId } from "../../../../lib/cart-payment-check";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
@@ -216,14 +217,16 @@ export async function POST(request: Request) {
     const stripe = new Stripe(stripeKey);
 
     async function verifyPayment() {
+      // Cart orders (owner 12/25) keep "#line.unit" after the Stripe ids.
+      const cart = isCartOrder(order);
       const session =
         await stripe.checkout.sessions.retrieve(
-          order.stripe_session_id
+          stripeBaseId(order.stripe_session_id)
         );
 
       const payment =
         await stripe.paymentIntents.retrieve(
-          order.stripe_payment_intent_id,
+          stripeBaseId(order.stripe_payment_intent_id),
           {
             expand: ["latest_charge"],
           }
@@ -242,16 +245,18 @@ export async function POST(request: Request) {
         session.payment_status !== "paid" ||
         sessionPaymentId !== payment.id ||
         session.client_reference_id !== order.buyer_id ||
-        session.metadata?.approved_artwork_hash !== hash ||
+        (cart ? (session.metadata?.cart !== "1" || session.metadata?.buyer_id !== order.buyer_id ||
+                 order.approved_artwork_hash !== hash)
+              : session.metadata?.approved_artwork_hash !== hash) ||
         session.metadata?.design_approved !== "true" ||
         session.metadata?.test_order !== "false" ||
-        session.amount_total !== order.amount_paid_cents + checkoutTaxCents(session, order.amount_paid_cents) ||
+        (!cart && session.amount_total !== order.amount_paid_cents + checkoutTaxCents(session, order.amount_paid_cents)) ||
         session.currency !== order.currency ||
         !payment.livemode ||
         payment.status !== "succeeded" ||
-        payment.amount_received !== order.amount_paid_cents + checkoutTaxCents(session, order.amount_paid_cents) ||
+        (!cart && payment.amount_received !== order.amount_paid_cents + checkoutTaxCents(session, order.amount_paid_cents)) ||
         payment.currency !== order.currency ||
-        payment.metadata?.approved_artwork_hash !== hash ||
+        (!cart && payment.metadata?.approved_artwork_hash !== hash) ||
         !charge ||
         typeof charge === "string" ||
         !charge.paid ||
@@ -264,6 +269,8 @@ export async function POST(request: Request) {
           "Live payment verification failed."
         );
       }
+
+      if (cart) verifyCartUnit(order, session, payment);
 
       const refunds = await stripe.refunds.list({
         payment_intent: payment.id,

@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { clearCart } from "../../lib/cart-store";
 import Link from "next/link";
 import { supabase } from "../../lib/supabase";
 import { clearLocalDesign } from "../../lib/local-design-backup";
@@ -320,8 +321,20 @@ export default function MyOrders() {
     }
   }
 
+  // Owner 12/25: once a paid cart's orders show up, empty the cart.
+  useEffect(() => {
+    if (!checkoutSessionId) return;
+    if (!orders.some(order => (order.stripe_session_id ?? "").startsWith(checkoutSessionId + "#"))) return;
+    try {
+      if (window.localStorage.getItem("novea-cart-pending")) {
+        window.localStorage.removeItem("novea-cart-pending");
+        clearCart();
+      }
+    } catch { /* ignore */ }
+  }, [orders, checkoutSessionId]);
   const checkoutOrderRecorded = checkoutSessionId.length > 0 &&
-    orders.some(order => order.stripe_session_id === checkoutSessionId);
+    orders.some(order => order.stripe_session_id === checkoutSessionId ||
+      (order.stripe_session_id ?? "").startsWith(checkoutSessionId + "#"));
   // Open the order the shopper just paid for; others stay folded.
   // Small picture of each order's saved design, so orders are easy to tell apart.
   useEffect(() => {
@@ -354,8 +367,10 @@ export default function MyOrders() {
   }
   useEffect(() => {
     if (autoOpened.current) return;
-    const just = orders.find(order => checkoutSessionId && order.stripe_session_id === checkoutSessionId);
-    if (just) { autoOpened.current = true; setOpenOrders(prev => new Set(prev).add(just.id)); }
+    // A cart payment has one order per item (session id + "#line.unit"); open them all.
+    const just = orders.filter(order => checkoutSessionId && (order.stripe_session_id === checkoutSessionId ||
+      (order.stripe_session_id ?? "").startsWith(checkoutSessionId + "#")));
+    if (just.length) { autoOpened.current = true; setOpenOrders(prev => { const next = new Set(prev); just.forEach(o => next.add(o.id)); return next; }); }
   }, [orders, checkoutSessionId]);
 
   useEffect(() => {

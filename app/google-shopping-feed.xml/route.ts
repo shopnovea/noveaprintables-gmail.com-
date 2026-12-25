@@ -23,13 +23,6 @@ type Entry={variantId:number;title:string;description:string;image:string;url:st
 // the exact current checkout eligibility and all-in US price verification.
 const entries:Entry[] = [
   {
-    "variantId": 71923,
-    "title": "Personalized Photo Mouse Pad – 9 x 8 in",
-    "description": "Personalize a 9 by 8 inch rectangular desk mouse pad with your own picture or design. One custom mouse pad.",
-    "image": "https://images.printify.com/api/catalog/66f500b4ffa7a451b407d272.png",
-    "url": "/creative-studio/products/mouse-pad"
-  },
-  {
     "variantId": 109346,
     "title": "Personalized Ceramic Coaster – Round",
     "description": "Create one round ceramic coaster with your own photo or artwork. Custom printed to order; free standard US shipping.",
@@ -149,7 +142,6 @@ export async function GET(){
     }catch{/* omit unpriced products */}
   }
   for(const conflict of conflicts)prices.delete(conflict);
-  prices.set(71923,1499); // NOVÉA's fixed 9 x 8 inch mouse pad.
 
   const resolved=await Promise.all(entries.map(async entry=>{
     const baseCents=prices.get(entry.variantId);

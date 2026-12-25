@@ -315,15 +315,8 @@ const products: Product[] = [
       "6\" × 6\""
     ]
   },
-  {
-    "category": "Mouse Pads",
-    "title": "Personalized Mouse Pad",
-    "images": ["https://images.printify.com/api/catalog/66f500b4ffa7a451b407d272.png"],
-    "description": "Create a personalized 9 × 8 inch rectangular mouse pad.",
-    "options": [
-      "9 × 8 inches"
-    ]
-  },
+  // Owner 12/25: the older $14.99 Personalized Mouse Pad card is hidden; the newer
+  // "Mouse Pad (Rectangle)" card sells the same pad. Its own page still opens saved designs.
   {
     "category": "Ornaments",
     "title": "Acrylic Ornament with Ribbon",

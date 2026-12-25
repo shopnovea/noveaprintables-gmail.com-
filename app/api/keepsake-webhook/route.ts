@@ -7,9 +7,11 @@ import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 import { KEEPSAKE_PRODUCTS } from "../../../lib/keepsake-config";
 import { recordPaidMerchandise } from "../../../lib/merch-webhook";
+import { recordPaidCart } from "../../../lib/cart-webhook";
 import { notifyPartiesOfNewOrder } from "../../../lib/owner-order-alert";
 
 function reply(data: object, status = 200) {
@@ -89,6 +91,10 @@ export async function POST(request: Request) {
     const eventSession =
       event.data.object as Stripe.Checkout.Session;
 
+    // Cart payments (owner 12/25): several items, recorded one order per unit.
+    if (eventSession.metadata?.cart === "1") {
+      return await recordPaidCart(event,stripe,testMode);
+    }
     if (!!parseMerchType(eventSession.metadata?.product ?? "")) {
       return await recordPaidMerchandise(event,stripe,testMode);
     }
