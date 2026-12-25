@@ -672,7 +672,14 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     return()=>{alive=false;};
   },[product.id]);
   const pickedSpot=chosenSpot&&chosenSpot!==spotInfo.defaultSpot?spotInfo.spots.find(s=>s.position===chosenSpot):undefined;
-  const PRINT_WIDTH=pickedSpot?.width??product.width, PRINT_HEIGHT=pickedSpot?.height??product.height, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
+  // Owner 12/25 (Printify template): the bottle cooler sleeve's strip is the
+  // front panel on top (upright), the round base in the middle, and the
+  // zipper/back panel on the bottom (upside down). Each panel is ~46% of it.
+  // Shoppers design one upright panel; the print file gets it on both halves,
+  // flipped the right way for the front. OUTPUT_HEIGHT is the real file height.
+  const OUTPUT_HEIGHT=pickedSpot?.height??product.height;
+  const foldedPanel=/bottle cooler sleeve/i.test(product.name)&&OUTPUT_HEIGHT>(pickedSpot?.width??product.width)*2.5;
+  const PRINT_WIDTH=pickedSpot?.width??product.width, PRINT_HEIGHT=foldedPanel?Math.round(OUTPUT_HEIGHT*0.46):OUTPUT_HEIGHT, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
   const printSpot=pickedSpot?.position??(typeof (product as {position?:unknown}).position==="string"?(product as {position:string}).position:"");
   // The supplier's 1.5 x 72-inch ribbon area is exceptionally narrow.
   // Magnify only the editing view horizontally; the downloaded and
@@ -1839,8 +1846,27 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       ctx.restore();
     }
 
+    // Folded strip (bottle sleeve): back = panel upright on top, front = the
+    // same panel turned upside down on the bottom half.
+    let output = canvas;
+    if (foldedPanel) {
+      output = document.createElement("canvas");
+      output.width = canvas.width;
+      output.height = Math.max(1, Math.round(OUTPUT_HEIGHT * renderScale));
+      const o = output.getContext("2d");
+      if (!o) throw new Error("Unable to create print artwork.");
+      // The round base in the middle gets the background color, if any.
+      if (background !== "transparent") { o.fillStyle = background; o.fillRect(0, 0, output.width, output.height); }
+      o.drawImage(canvas, 0, 0);
+      o.save();
+      o.translate(output.width, output.height);
+      o.rotate(Math.PI);
+      o.drawImage(canvas, 0, 0);
+      o.restore();
+    }
+
     return new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob((blob) => {
+      output.toBlob((blob) => {
         if (blob) {
           resolve(blob);
         } else {
@@ -2063,7 +2089,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       }, 30000);
 
       setMessage(
-        `Your design is ready! ${PRINT_WIDTH} × ${PRINT_HEIGHT} pixels.`
+        `Your design is ready! ${PRINT_WIDTH} × ${OUTPUT_HEIGHT} pixels.`
       );
     } catch (err) {
       setError(
@@ -2091,7 +2117,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         <section ref={stickyWorkspaceRef} className="preview-section" id="novea-edit-workspace" style={{scrollMarginTop:24,top:stickyWorkspaceTop}}>
           <h2>Your design</h2>
           {printSpot&&<p style={{margin:"-8px 0 12px",textAlign:"center",fontSize:14,color:"#493B43"}}>
-            <b>Prints on: {spotLabel(printSpot)}</b>{" · "}{printInches(PRINT_WIDTH,PRINT_HEIGHT)}</p>}
+            <b>Prints on: {spotLabel(printSpot)}</b>{" · "}{foldedPanel?"front and back: your design prints on both sides":printInches(PRINT_WIDTH,PRINT_HEIGHT)}</p>}
           {spotInfo.spots.length>1&&<div role="group" aria-label="Where should it print?" className="novea-spot-choice">
             <span>Where should it print?</span>
             {spotInfo.spots.map(s=>{const on=(chosenSpot??spotInfo.defaultSpot)===s.position;
@@ -2265,6 +2291,25 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 color:"#8a1f3d",background:"rgba(255,255,255,.85)",padding:"1px 4px",borderRadius:6}}>Handle</span>)}
             </div>}
 
+            {/* Owner 12/25 (Printify templates): wrap-around tumblers have no handle;
+                the middle of the design faces front and the two ends meet at the back. */}
+            {/\btumblers?\b/i.test(product.name)&&!/mug/i.test(product.name)&&PRINT_HEIGHT>0&&PRINT_WIDTH/PRINT_HEIGHT>1.8&&<div aria-hidden="true"
+              style={{position:"absolute",inset:0,pointerEvents:"none",zIndex:501}}>
+              {[[25,"Side"],[50,"Front"],[75,"Side"]].map(([x,l])=>
+                <div key={String(x)} style={{position:"absolute",top:0,bottom:0,left:x+"%",borderLeft:"2px dotted rgba(43,29,35,.45)"}}>
+                  <span style={{position:"absolute",bottom:4,left:0,transform:"translateX(-50%)",whiteSpace:"nowrap",fontSize:11,fontWeight:700,
+                    color:"#652c46",background:"rgba(255,255,255,.85)",padding:"1px 5px",borderRadius:6}}>{String(l)}</span></div>)}
+              {(["left","right"] as const).map(side=><span key={side} style={{position:"absolute",top:4,[side]:4,fontSize:10,fontWeight:700,
+                color:"#8a1f3d",background:"rgba(255,255,255,.85)",padding:"1px 4px",borderRadius:6}}>Back (ends meet)</span>)}
+            </div>}
+            {/* Metal bottle opener: the opener hole (left) and the round spot (right) don't print. */}
+            {/bottle opener/i.test(product.name)&&<div aria-hidden="true" style={{position:"absolute",inset:0,pointerEvents:"none",zIndex:501}}>
+              {[[11,20,"No print"],[79,95,"No print"]].map(([a,b,l])=><div key={String(a)} style={{position:"absolute",top:"10%",bottom:"10%",left:a+"%",width:(Number(b)-Number(a))+"%",
+                background:"repeating-linear-gradient(45deg,rgba(101,44,70,.18) 0 6px,rgba(255,255,255,.35) 6px 12px)",border:"2px dashed rgba(101,44,70,.6)",
+                borderRadius:String(a)==="79"?"50%":"40% 10% 10% 40%",display:"flex",alignItems:"center",justifyContent:"center"}}>
+                <span style={{fontSize:10,fontWeight:700,color:"#8a1f3d",background:"rgba(255,255,255,.85)",padding:"1px 4px",borderRadius:6}}>{String(l)}</span></div>)}
+            </div>}
+
             {objects.map((obj, index) => (
               <div
                 key={obj.id}
@@ -2430,7 +2475,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 name={product.name} option={product.option}
                 photo={finalProductPhoto.url}
                 artwork={hasArtwork?livePreview:null}
-                width={PRINT_WIDTH} height={PRINT_HEIGHT}/>}
+                width={PRINT_WIDTH} height={OUTPUT_HEIGHT}/>}
           </div>
           <section className="novea-product-options" aria-label="Choose product option">
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:10}}>

@@ -238,8 +238,19 @@ export default function ColorPicture({ lineArt, startLayer, title, onDone, onClo
     (e.target as Element).setPointerCapture?.(e.pointerId);
     strokeMask.current = null;
     if (tool === "brush" && inside && ink.current) {
-      const res = fillRegion(ink.current, size.W, size.H, Math.floor(p.y) * size.W + Math.floor(p.x));
-      // Starting on a black line or in an open area: paint freely.
+      const W = size.W, H = size.H, m = ink.current;
+      let start = Math.floor(p.y) * W + Math.floor(p.x);
+      // Started on a black line: use the nearest area next to it (owner 12/25:
+      // strokes that began on a line used to paint everywhere).
+      if (m[start]) {
+        const cx = Math.floor(p.x), cy = Math.floor(p.y); let best = -1, bestD = 1e9;
+        const R = Math.max(6, Math.round(W / 60));
+        for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+          const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= W || y >= H) continue;
+          const q = y * W + x, d = dx * dx + dy * dy; if (!m[q] && d < bestD) { bestD = d; best = q; } }
+        if (best >= 0) start = best;
+      }
+      const res = fillRegion(m, W, H, start);
       if (res !== "outline" && res !== "open") strokeMask.current = res;
     }
     save(); drawing.current = p; stroke(p, p);
