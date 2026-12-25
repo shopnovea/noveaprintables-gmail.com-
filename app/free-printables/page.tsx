@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FREE_PRINTABLES } from "../../lib/free-printables";
 
 export const metadata: Metadata = {
   title: "Free Printables | NOVÉA ODELIS",
@@ -149,6 +150,24 @@ const sections = [
   },
 ];
 
+const anchor = (t: string) => `#${t.toLowerCase().replaceAll(" ", "-")}`;
+const emailOf = (section: string) => FREE_PRINTABLES.filter(p => p.section === section);
+const joy = FREE_PRINTABLES.filter(p => p.group === "cursive_handwritten");
+const EMAIL: Record<string, { text: string; images?: string[] }> = {
+  "Free Activities": { text: `${emailOf("activities").length} more free by email` },
+  "Free Calendar": { text: `${emailOf("calendars").length} full 2027 calendars by email`, images: emailOf("calendars").map(p => p.image) },
+  "Free Christmas Printables": { text: "More coloring pages free by email" },
+  "Free Coloring Pages": { text: "As many as you like, free by email" },
+  "Free Cursive Practice": { text: `${emailOf("cursive").length} more free by email` },
+};
+const boxes = [
+  { title: "Joy's Real Handwriting", isNew: true, href: "/cursive-writing-practice?collection=cursive_handwritten",
+    emailHref: "/cursive-writing-practice?collection=cursive_handwritten", here: 0, email: `${joy.length} sheets, free by email`,
+    note: "Cursive practice made from real handwritten journal pages.", images: joy.slice(0, 4).map(p => p.image) },
+  ...sections.map((sec) => ({ title: sec.title.replace(/^Free /, ""), isNew: false, href: anchor(sec.title), emailHref: "/free-coloring-pages",
+    here: sec.items.length, email: EMAIL[sec.title]?.text ?? "More free by email", note: sec.description,
+    images: EMAIL[sec.title]?.images ?? sec.items.map(it => it.preview) })),
+];
 const cursiveAgeGroups = ["Ages 6–8", "Ages 9–11", "Ages 12+", "Warm-Ups"];
 
 function FreePrintableCard({name,slug,preview,pdf}: {name:string;slug:string;preview:string;pdf:string}) {
@@ -174,40 +193,37 @@ export default function FreePrintablesPage() {
       {/* Site-wide store header now comes from app/SiteHeader.tsx */}
 
       <section className="fp-top" aria-label="Free printables">
-        <div className="fp-wrap fp-toprow">
+        <div className="fp-wrap">
           <div className="fp-offer">
-            <span className="fp-kicker">FREE TO PRINT</span>
-            <h1>Free Printables</h1>
-            <p>Activities, calendars, coloring pages and cursive practice. Download these right here, no payment needed. Want even more? Enter your email and we&apos;ll send you every NOVÉA printable free.</p>
+            <div>
+              <span className="fp-kicker">FREE TO PRINT</span>
+              <h1>Free Printables</h1>
+              <p>Download a few right here, no payment needed. Want the full set? Enter your email and we&apos;ll send you every NOVÉA printable free.</p>
+            </div>
             <div className="fp-buttons">
               <a className="fp-btn fp-btn-white" href="#free-categories">Browse below</a>
               <a className="fp-btn fp-btn-ghost" href="/free-coloring-pages">Get them all by email</a>
             </div>
           </div>
-          <a className="fp-joy" href="/cursive-writing-practice?collection=cursive_handwritten">
-            <span className="fp-kicker fp-kicker-plum">NEW</span>
-            <h2>Joy&apos;s Real Handwriting</h2>
-            <p>Cursive practice sheets made from real handwritten journal pages. Trace every word in Joy&apos;s own hand.</p>
-            <span className="fp-joy-imgs">
-              {["this-is-my-day","sunday-is-my-day","practice-words-1"].map(id=>
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={id} src={`/cursive-hand/hand_${id}_preview.jpg`} alt="" loading="lazy"/>)}
-            </span>
-            <span className="fp-more">See Joy&apos;s sheets</span>
-          </a>
         </div>
         <div className="fp-wrap fp-boxes" id="free-categories">
-          {sections.map((section) => (
-            <a key={section.title} href={`#${section.title.toLowerCase().replaceAll(" ", "-")}`} className="fp-box" style={{ background: section.color }}>
-              <h2>{section.title.replace(/^Free /, "")}</h2>
-              <span className="fp-box-grid">
-                {section.items.slice(0, 4).map((it) =>
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <span key={it.slug} className="fp-box-img"><img src={it.preview} alt="" loading="lazy"/></span>)}
+          {boxes.map((b) => (
+            <div key={b.title} className="fp-box">
+              <a href={b.href} className="fp-box-main">
+                {b.isNew && <span className="fp-new">NEW</span>}
+                <h2>{b.title}</h2>
+                <span className="fp-box-grid">
+                  {b.images.slice(0, 4).map((src) =>
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <span key={src} className="fp-box-img"><img src={src} alt="" loading="lazy"/></span>)}
+                </span>
+                <span className="fp-box-note">{b.note}</span>
+              </a>
+              <span className="fp-counts">
+                {b.here > 0 && <a href={b.href}>{b.here} to download here</a>}
+                <a href={b.emailHref}>{b.email}</a>
               </span>
-              <span className="fp-box-note">{section.description}</span>
-              <span className="fp-more">{section.items.length} free {section.items.length === 1 ? "printable" : "printables"}</span>
-            </a>
+            </div>
           ))}
         </div>
       </section>
@@ -394,32 +410,31 @@ export default function FreePrintablesPage() {
         }
 
 
-        .fp-top{background:#F4F1EE;text-align:left}
+        .fp-top{background:#F4F1EE;text-align:left;padding-bottom:26px}
         .fp-wrap{max-width:1240px;margin:0 auto;padding-left:16px;padding-right:16px}
-        .fp-toprow{display:flex;flex-wrap:wrap;gap:14px;padding-top:20px}
-        .fp-offer{flex:1 1 380px;min-width:0;background:#652C46;color:#FFFFFF;border-radius:18px;padding:22px 24px;display:flex;flex-direction:column;justify-content:center;gap:10px}
-        .free-page .fp-offer h1{margin:0;color:#FFFFFF;font-size:clamp(28px,3vw,38px);line-height:1.1}
+        .fp-offer{margin-top:20px;background:#652C46;color:#FFFFFF;border-radius:18px;padding:20px 24px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+        .fp-offer>div:first-child{flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:6px}
+        .free-page .fp-offer h1{margin:0;color:#FFFFFF;font-size:clamp(28px,3vw,36px);line-height:1.1}
         .fp-offer p{margin:0;color:#F7EAF0;font-size:15px;line-height:1.5}
         .fp-kicker{font-size:12px;font-weight:700;letter-spacing:2px;color:#F3D9E5}
-        .fp-kicker-plum{color:#652C46}
         .fp-buttons{display:flex;gap:12px;flex-wrap:wrap}
         .free-page .fp-btn{font-weight:700;padding:11px 22px;border-radius:26px;font-size:15px;display:inline-block}
         .free-page .fp-btn-white{background:#FFFFFF;color:#652C46}
         .free-page .fp-btn-ghost{background:transparent;color:#FFFFFF;border:2px solid #FFFFFF}
-        .fp-joy{flex:1 1 380px;min-width:0;background:#FFFFFF;border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;gap:8px}
-        .free-page .fp-joy h2{margin:0;font-size:24px;color:#652C46}
-        .fp-joy p{margin:0;font-size:14px;line-height:1.45;color:#4D3A42}
-        .fp-joy-imgs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-        .fp-joy-imgs img{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:top;border-radius:8px;border:1px solid #EEE6E9;background:#fff}
-        .free-page .fp-more{margin-top:auto;font-weight:700;color:#652C46;text-decoration:underline}
-        .fp-boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;padding-top:14px;padding-bottom:24px;scroll-margin-top:20px}
-        .fp-box{border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;transition:transform .2s,box-shadow .2s}
+        .fp-boxes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding-top:14px;scroll-margin-top:20px}
+        .fp-box{background:#FFFFFF;border:1px solid #E8DFE3;border-top:4px solid #652C46;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;transition:transform .2s,box-shadow .2s}
         .fp-box:hover{transform:translateY(-3px);box-shadow:0 8px 20px #492D3520}
-        .free-page .fp-box h2{margin:0;font-size:21px;color:#652C46}
-        .fp-box-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-        .fp-box-img{display:block;aspect-ratio:3/4;background:#FFFFFF;border-radius:10px;overflow:hidden}
+        .fp-box-main{display:flex;flex-direction:column;gap:10px;flex:1}
+        .free-page .fp-box h2{margin:0;font-size:20px;color:#652C46;line-height:1.2}
+        .fp-new{align-self:flex-start;background:#E9B949;color:#3B2A12;font-size:11px;font-weight:700;letter-spacing:1px;padding:3px 9px;border-radius:10px}
+        .fp-box-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+        @media(max-width:900px){.fp-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @media(max-width:560px){.fp-boxes{grid-template-columns:1fr}}
+        .fp-box-img{display:block;aspect-ratio:3/4;background:#F7F4F2;border:1px solid #EEE6E9;border-radius:8px;overflow:hidden}
         .fp-box-img img{width:100%;height:100%;object-fit:contain;display:block}
         .fp-box-note{font-size:13.5px;line-height:1.4;color:#4D3A42}
+        .fp-counts{display:flex;flex-direction:column;gap:4px;font-size:13.5px;border-top:1px solid #EFE7EA;padding-top:8px}
+        .free-page .fp-counts a{font-weight:700;color:#652C46;text-decoration:underline}
         .free-page h1,
         .free-page h2,
         .free-page h3 {
