@@ -2161,9 +2161,14 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       // Editing an item from the cart: replace that item instead of adding another.
       const replacing = q.get("cartEdit");
       const keepQty = replacing ? removeCartItemByKey(replacing) : 0;
-      const href = "/creative-studio/products/editor?variant=" + encodeURIComponent(product.id) +
-        (savedCopy ? "&saved=" + encodeURIComponent(savedCopy) : "") +
-        "&cartEdit=" + encodeURIComponent(checkoutType + "|" + saved.artworkHash);
+      // Keep this page's own link details (newer products need blueprintId,
+      // baby items babyStyle) and add the cart ones.
+      const link = new URL(window.location.href);
+      link.searchParams.set("variant", product.id);
+      if (savedCopy) link.searchParams.set("saved", savedCopy); else link.searchParams.delete("saved");
+      link.searchParams.set("cartEdit", checkoutType + "|" + saved.artworkHash);
+      link.searchParams.delete("checkout");
+      const href = link.pathname + link.search;
       const result = addToCart({
         productType: checkoutType, variantId: product.id, artworkId: saved.artworkId, artworkHash: saved.artworkHash,
         shippingMethod: String(verifiedPreview?.shippingMethod ?? ""), name: displayName, option: product.option,
