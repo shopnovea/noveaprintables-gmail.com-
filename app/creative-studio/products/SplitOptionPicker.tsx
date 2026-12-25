@@ -76,7 +76,10 @@ export function singleColumnKind(labels:string[]){
 const MAX_BUTTONS=16,MAX_LABEL=22,COLORS_FIRST=12;
 function usesButtons(kind:string,values:string[]){
   if(kind==="Color")return true;
-  return values.length<=MAX_BUTTONS&&values.every(v=>v.length<=MAX_LABEL);
+  // Owner 12/24: a long list of style buttons (e.g. 12 birthstones) made
+  // cards uneven, so styles show as buttons only when there are a few.
+  const max=kind==="Size"?MAX_BUTTONS:8;
+  return values.length<=max&&values.every(v=>v.length<=MAX_LABEL);
 }
 function ChoiceGroup({name,values,current,fits,onPick}:{name:string;values:string[];current:string;
   fits:(v:string)=>boolean;onPick:(v:string)=>void}){
