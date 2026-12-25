@@ -23,7 +23,7 @@ const CATEGORIES:Array<{label:string;href:string}>=[
   {label:"Candles",href:"/creative-studio/products?category=Candles"},
   {label:"Free Printables",href:"/free-printables"},
   {label:"Free Coloring Pages",href:"/free-coloring-pages"},
-  {label:"Ready-made Designs",href:"/designs"},
+  // Owner 12/25: Ready-made Designs hidden until artist designs arrive (page kept at /designs).
 ];
 const HIDDEN=[/^\/admin/,/^\/creative-studio\/editor/,/^\/creative-studio\/products\/editor/];
 

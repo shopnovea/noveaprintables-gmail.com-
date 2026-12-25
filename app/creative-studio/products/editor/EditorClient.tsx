@@ -2826,15 +2826,24 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                   />
                 ))}
 
-                <input
-                  type="color"
-                  aria-label="Custom background color"
-                  value={background === "transparent" ? "#ffffff" : background}
-                  onChange={(e) => {
-                    setBackground(e.target.value);
-                    setMessage("");
-                  }}
-                />
+                {/* Owner 12/25: a round rainbow "more colors" button like the text colors,
+                    not a square box; a picked custom color shows as its own dot. */}
+                {background !== "transparent" && !colors.some(c => c.toLowerCase() === background.toLowerCase()) &&
+                  <button type="button" className="swatch" aria-label={`Background ${background}`} aria-pressed={true}
+                    style={{ background, outline: "2px solid #555" }} />}
+                <label title="More colors" className="swatch" style={{ position: "relative", overflow: "hidden", display: "inline-block", cursor: "pointer",
+                  background: "conic-gradient(#e53935,#fdd835,#43a047,#1e88e5,#5e35b1,#e53935)" }}>
+                  <input
+                    type="color"
+                    aria-label="More background colors"
+                    value={background === "transparent" ? "#ffffff" : background}
+                    onChange={(e) => {
+                      setBackground(e.target.value);
+                      setMessage("");
+                    }}
+                    style={{ position: "absolute", inset: 0, opacity: 0, width: "100%", height: "100%", cursor: "pointer" }}
+                  />
+                </label>
               </div>
             </div>
           </details>}
