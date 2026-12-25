@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
@@ -102,6 +103,10 @@ export async function POST(request: Request) {
     title: baseProducts().get(body.blueprintId as number) ?? (typeof body.title === "string" ? body.title.slice(0, 160) : "Product") };
   const hidden = await readHiddenPhotos().catch(() => ({ photos: {} as Record<string, { url: string }> }));
   const hiddenKeys = new Set(Object.values(hidden.photos ?? {}).map(h => photoKey(h.url)));
+  // Owner 12/24: a color copy of a hidden photo is hidden too (the shop
+  // already skips these); copies are named c-<first 20 of sha1(original)>.
+  const hiddenCodes = new Set(Object.values(hidden.photos ?? {}).map(h => typeof h?.url === "string" ? createHash("sha1").update(h.url).digest("hex").slice(0, 20) : ""));
+  const copyOfHidden = (u: string) => { const m = /\/c-([0-9a-f]{20})\.[a-z]+$/i.exec(u.split("?")[0]); return !!m && hiddenCodes.has(m[1]); };
   const urls = new Set<string>();
   try {
     const { token } = getPrintifyConfig();
@@ -124,7 +129,7 @@ export async function POST(request: Request) {
   const found: Array<{ url: string; share: number }> = [];
   const seenKeys = new Set<string>();
   const list = [...urls].filter(u => {
-    if (!allowed(u) || hiddenKeys.has(photoKey(u)) || seenKeys.has(photoKey(u))) return false;
+    if (!allowed(u) || hiddenKeys.has(photoKey(u)) || copyOfHidden(u) || seenKeys.has(photoKey(u))) return false;
     seenKeys.add(photoKey(u)); return true;
   });
   // "all": just list every photo still showing (no scan) for the owner to look over.
