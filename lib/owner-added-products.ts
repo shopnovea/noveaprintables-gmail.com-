@@ -89,7 +89,7 @@ export function guessCategory(title: string): string {
   if (/necklace|bracelet|earring|pendant|charm|cufflink|\bring\b|jewel|anklet|locket|keychain|key ring/.test(t)) return "Accessories";
   if (/\bpet\b|\bdog\b|\bcat\b|collar|leash|bandana/.test(t)) return "Pet Accessories";
   if (/baby|infant|toddler|kids|youth|onesie|bodysuit/.test(t)) return "Baby & Kids";
-  if (/sneaker|shoe|sandal|slide|tee|shirt|hoodie|sweatshirt|jacket|hat|cap|beanie|sock|legging|shorts/.test(t)) return "Clothing";
+  if (/sneaker|shoe|sandal|slide|tee|shirt|hoodie|sweatshirt|jacket|hat|cap|beanie|sock|legging|shorts|pullover|quarter-zip|1\/4-zip|\bvest\b|sweater|polo|crewneck|jogger|sweatpant|windbreaker|anorak|\btank\b|dress|skirt/.test(t)) return "Clothing";
   if (/mug|tumbler|bottle|glass|cup|stein|flask/.test(t)) return "Drinkware";
   if (/cutting board|apron|coaster|placemat|napkin|tray|kitchen|oven/.test(t)) return "Kitchen & Dining";
   if (/puzzle|game|playing card/.test(t)) return "Games & Gifts";

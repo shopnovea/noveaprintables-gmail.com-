@@ -106,6 +106,8 @@ export default function Checks(){
   type Check={blueprintId:number;title:string;ok:boolean;reason?:string;image?:string;category?:string;printer?:string;options?:number;fromCents?:number;toCents?:number};
   const [ticked,setTicked]=useState<Set<number>>(new Set());
   const [pasted,setPasted]=useState("");
+  const [priceCap,setPriceCap]=useState(0); // 0 = any price
+  const [sortLow,setSortLow]=useState(false);
   const [checks,setChecks]=useState<Record<number,Check|"waiting">>({});
   const [approve,setApprove]=useState<Set<number>>(new Set());
   const [addBusy,setAddBusy]=useState(false);
@@ -182,6 +184,10 @@ export default function Checks(){
   const shown=useMemo(()=>{const q=filter.trim().toLowerCase();
     return q?missing.filter(m=>(m.title+" "+m.brand+" "+m.model).toLowerCase().includes(q)):missing;},[missing,filter]);
 
+  // Owner 12/25: price buttons and sort for checked products.
+  const shownChecks=checkRows.flatMap(c=>c==="waiting"?[]:[c])
+    .filter(c=>!priceCap||(c.ok&&(c.fromCents??Infinity)<priceCap))
+    .sort((a,b)=>sortLow?((a.ok?a.fromCents??Infinity:Infinity)-(b.ok?b.fromCents??Infinity:Infinity)):0);
   return <main style={{maxWidth:860,margin:"30px auto",padding:"0 18px",fontFamily:"Arial, sans-serif",color:"#493B43"}}>
     <a href="/admin">← NOVÉA Management</a>
     <h1 style={{color:"#652C46"}}>Store checks</h1>
@@ -273,11 +279,20 @@ export default function Checks(){
           <button type="button" style={{...btn,background:"#2F5E3B",opacity:addBusy||!approve.size?.6:1}} disabled={addBusy||!approve.size} onClick={()=>void addToShop()}>
             Add to shop ({approve.size})</button>
           {checkRows.some(c=>c!=="waiting"&&c.ok)&&<button type="button" style={{...btn,background:"#fff",color:"#2F5E3B",border:"2px solid #2F5E3B"}}
-            onClick={()=>setApprove(new Set(checkRows.flatMap(c=>c!=="waiting"&&c.ok?[c.blueprintId]:[])))}>Tick all ready</button>}
+            onClick={()=>setApprove(new Set(shownChecks.flatMap(c=>c.ok?[c.blueprintId]:[])))}>Tick all ready{priceCap?" (shown)":""}</button>}
         </div>
         {addNote&&<p style={{fontWeight:700}}>{addNote}</p>}
+        {checkRows.some(c=>c!=="waiting"&&c.ok)&&<div role="group" aria-label="Filter by price" style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",margin:"10px 0"}}>
+          <b style={{fontSize:14}}>Show:</b>
+          {([[0,"All prices"],[5000,"Under $50"],[2000,"Under $20"]] as Array<[number,string]>).map(([v,l])=>
+            <button key={v} type="button" aria-pressed={priceCap===v} onClick={()=>setPriceCap(v)}
+              style={{...btn,padding:"6px 12px",background:priceCap===v?"#652C46":"#fff",color:priceCap===v?"#fff":"#652C46",border:"2px solid #652C46"}}>{l}</button>)}
+          <button type="button" aria-pressed={sortLow} onClick={()=>setSortLow(x=>!x)}
+            style={{...btn,padding:"6px 12px",background:sortLow?"#652C46":"#fff",color:sortLow?"#fff":"#652C46",border:"2px solid #652C46"}}>Sort: lowest price first</button>
+          <small style={{color:"#6B5862"}}>{shownChecks.length} shown</small>
+        </div>}
         {checkRows.length>0&&<ul style={{listStyle:"none",padding:0,margin:0,display:"flex",flexDirection:"column",gap:8}}>
-          {checkRows.map(c=>c==="waiting"?null:<li key={c.blueprintId} style={{display:"flex",gap:10,alignItems:"center",background:"white",borderRadius:10,padding:8,border:"1px solid #eee"}}>
+          {shownChecks.map(c=><li key={c.blueprintId} style={{display:"flex",gap:10,alignItems:"center",background:"white",borderRadius:10,padding:8,border:"1px solid #eee"}}>
             {c.ok&&<input type="checkbox" aria-label={"Add "+c.title} checked={approve.has(c.blueprintId)} onChange={()=>setApprove(a=>toggle(a,c.blueprintId))}/>}
             {c.image?<img src={c.image} alt="" width={56} height={56} style={{objectFit:"contain",borderRadius:8,background:"#f4f1ee"}}/>:null}
             <div style={{fontSize:14}}><b>{c.title}</b> <small style={{color:"#8a7a80"}}>#{c.blueprintId}</small><br/>

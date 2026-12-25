@@ -181,7 +181,7 @@ export default function HomeV2(){
             <h2>How it works</h2>
             <div className="nh-box-ways">
               <a href={SHOP}><span aria-hidden="true">1</span><span><b>Pick a gift</b><small>Mug, shirt, blanket and more</small></span></a>
-              <div className="nh-way-step"><span aria-hidden="true">2</span><span><b>Make it yours</b><small><a href={SHOP}>Add a photo or name</a>, or <a href="/creative-studio/gallery">color one of our designs</a></small></span></div>
+              <div className="nh-way-step"><span aria-hidden="true">2</span><span><b>Make it yours</b><small><a href={SHOP}>Add a photo, name or anything you desire</a>, or <a href="/creative-studio/gallery">color one of our designs</a></small></span></div>
               <div className="nh-way-step"><span aria-hidden="true">3</span><span><b>We print and ship it</b><small>Made just for you</small></span></div>
             </div>
           </div>
