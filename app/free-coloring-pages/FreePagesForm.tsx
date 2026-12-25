@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { WANT_OPTIONS, cleanWant, type Want } from "../../lib/free-pages-options";
 const plum = "#652C46";
 const WELCOME_SHOWN = true;
-export default function FreePagesForm({ want: initial = ["coloring"], compact = false }: { want?: Want[]; compact?: boolean }) {
+export default function FreePagesForm({ want: initial = ["coloring"], compact = false, ids }: { want?: Want[]; compact?: boolean; ids?: string[] }) {
   const [want, setWant] = useState<Want[]>(initial);
   // Coming from Activity Center, Calendars…: start with that kind ticked.
   useEffect(() => { if (compact) return; const w = new URLSearchParams(window.location.search).get("want"); if (w) setWant(cleanWant(w)); }, [compact]);
@@ -16,7 +16,7 @@ export default function FreePagesForm({ want: initial = ["coloring"], compact = 
     setState("sending"); setMsg("");
     try {
       const r = await fetch("/api/free-pages/request", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, newsletter: news, website: hp, want }) });
+        body: JSON.stringify({ email, newsletter: news, website: hp, want, ids }) });
       const j = await r.json().catch(() => ({})) as { error?: string };
       if (!r.ok) throw new Error(j.error || "Something went wrong. Please try again.");
       setState("sent");

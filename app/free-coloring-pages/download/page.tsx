@@ -24,6 +24,8 @@ export default function FreePagesDownload() {
     const tok = qs.get("t") || ""; setT(tok);
     // Links sent before the choice existed (no "want") show everything.
     setWant(qs.has("want") ? cleanWant(qs.get("want")) : Object.keys(SECTION_NAMES));
+    const pick = (qs.get("pick") || "").split(",").filter(id => FREE_PRINTABLES.some(p => p.id === id)).slice(0, MAX_PICK);
+    if (pick.length) { setPicked(pick); setNote("Your picks are ticked. Press Download to get them as one PDF, or tick more."); }
     fetch("/api/free-pages/check?t=" + encodeURIComponent(tok), { cache: "no-store" }).then(r => r.json())
       .then((j: { valid?: boolean; pages?: Page[] }) => { if (j.valid && j.pages) setPages(j.pages); else setBad(true); }).catch(() => setBad(true));
   }, []);

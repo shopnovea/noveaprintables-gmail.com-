@@ -21,6 +21,9 @@ export default function FreeBrowse({ sections, title, intro, extra }: {
   }, []);
   const [open, setOpen] = useState<number | null>(null);
   const [askEmail, setAskEmail] = useState(false);
+  const [picks, setPicks] = useState<string[]>([]);
+  const [sendPicks, setSendPicks] = useState(false);
+  const togglePick = (id: string) => setPicks(c => c.includes(id) ? c.filter(x => x !== id) : c.length >= 40 ? c : [...c, id]);
   useEffect(() => { setAskEmail(false); }, [open]);
   useEffect(() => {
     if (open === null) return;
@@ -48,12 +51,16 @@ export default function FreeBrowse({ sections, title, intro, extra }: {
       {chip("all", "All")}{groups.map(g => chip(g.id, g.name))}
     </nav>}
     <section aria-label={title} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(140px,1fr))", gap: 14 }}>
-      {items.map((p, k) => <button type="button" key={p.id} onClick={() => setOpen(k)} aria-label={`View ${p.name}`} style={{ color: "#3a2a31", cursor: "pointer", font: "inherit",
-        border: "1px solid #eadde3", borderRadius: 12, padding: 10, background: "#fff", textAlign: "center", display: "flex", flexDirection: "column", gap: 6 }}>
+      {items.map((p, k) => { const on = picks.includes(p.id); return <div key={p.id} style={{ position: "relative" }}>
+        <button type="button" onClick={() => togglePick(p.id)} aria-pressed={on} aria-label={(on ? "Unpick " : "Pick ") + p.name}
+          style={{ position: "absolute", top: 8, right: 8, zIndex: 2, border: `2px solid ${plum}`, background: on ? plum : "#fff", color: on ? "#fff" : plum,
+            borderRadius: 16, padding: "3px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{on ? "✓ Picked" : "+ Pick"}</button>
+        <button type="button" onClick={() => setOpen(k)} aria-label={`View ${p.name}`} style={{ color: "#3a2a31", cursor: "pointer", font: "inherit", width: "100%", height: "100%",
+        border: on ? `2px solid ${plum}` : "1px solid #eadde3", borderRadius: 12, padding: 10, background: "#fff", textAlign: "center", display: "flex", flexDirection: "column", gap: 6 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={cleanPreviewUrl(p.id) || p.image} onError={e => { const im = e.currentTarget; if (!im.dataset.fb) { im.dataset.fb = "1"; im.src = p.image; } }} alt="" loading="lazy" style={{ width: "100%", aspectRatio: "3 / 4", objectFit: "contain", background: "#fff" }} />
         <span style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 16, lineHeight: 1.25 }}>{p.name}</span>
-      </button>)}
+      </button></div>; })}
     </section>
     {open !== null && items[open] && (() => { const p = items[open]; return (
       <div role="dialog" aria-modal="true" aria-label={p.name} onClick={() => setOpen(null)}
@@ -74,12 +81,29 @@ export default function FreeBrowse({ sections, title, intro, extra }: {
           <div style={{ flex: "1 1 260px", minWidth: 0, display: "flex", flexDirection: "column", gap: 10, justifyContent: "center" }}>
             <h2 style={{ fontFamily: "Georgia, serif", color: plum, margin: 0, fontSize: 26 }}>{p.name}</h2>
             <span style={{ fontSize: 14, color: "#6b5a62" }}>{p.groupName}</span>
-            {askEmail ? <FreePagesForm key={p.section} want={[p.section as Want]} compact /> :
+            <button type="button" onClick={() => togglePick(p.id)} aria-pressed={picks.includes(p.id)} style={{ alignSelf: "flex-start", border: `2px solid ${plum}`,
+              background: picks.includes(p.id) ? plum : "#fff", color: picks.includes(p.id) ? "#fff" : plum, borderRadius: 24, padding: "9px 18px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+              {picks.includes(p.id) ? "✓ Picked" : "+ Add to my picks"}</button>
+            {askEmail ? <FreePagesForm key={p.id} want={[p.section as Want]} ids={picks.includes(p.id) ? picks : [...picks, p.id]} compact /> :
               <button type="button" onClick={() => setAskEmail(true)} style={{ alignSelf: "flex-start", background: plum, color: "#fff", border: "none", borderRadius: 24,
-                padding: "11px 20px", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>Download free</button>}
+                padding: "11px 20px", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>{picks.length && !(picks.length === 1 && picks[0] === p.id) ? `Download free (${picks.includes(p.id) ? picks.length : picks.length + 1})` : "Download free"}</button>}
           </div>
         </div>
       </div>); })()}
-    <p style={{ textAlign: "center", fontSize: 13, color: "#6b5a62", marginTop: 24 }}>Pick what you want and we&apos;ll email you a download link. Your PDFs are ready to print. Free for personal use.</p>
+    {picks.length > 0 && open === null && <div role="region" aria-label="Your picks" style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 900, background: "#fff",
+      borderTop: `2px solid ${plum}`, boxShadow: "0 -4px 16px #0002", padding: "12px 16px" }}>
+      {sendPicks
+        ? <div style={{ maxWidth: 560, margin: "0 auto" }}>
+            <p style={{ margin: "0 0 8px", textAlign: "center", fontWeight: 700 }}>Send my {picks.length} pick{picks.length === 1 ? "" : "s"}</p>
+            <FreePagesForm key={picks.join(",")} want={[...new Set(FREE_PRINTABLES.filter(p => picks.includes(p.id)).map(p => p.section))] as Want[]} ids={picks} compact />
+            <p style={{ textAlign: "center", margin: "6px 0 0" }}><button type="button" onClick={() => setSendPicks(false)} style={{ background: "none", border: "none", color: plum, textDecoration: "underline", fontWeight: 700, cursor: "pointer" }}>Back</button></p>
+          </div>
+        : <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "center" }}>
+            <b>{picks.length} picked</b>
+            <button type="button" onClick={() => setSendPicks(true)} style={{ background: plum, color: "#fff", border: "none", borderRadius: 24, padding: "11px 20px", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>Get my picks free by email</button>
+            <button type="button" onClick={() => { setPicks([]); setSendPicks(false); }} style={{ background: "none", border: "none", color: plum, textDecoration: "underline", fontWeight: 700, cursor: "pointer" }}>Clear</button>
+          </div>}
+    </div>}
+    <p style={{ textAlign: "center", fontSize: 13, color: "#6b5a62", marginTop: 24, marginBottom: picks.length ? 90 : 0 }}>Tap + Pick on the ones you want and we&apos;ll email you a download link. Your PDFs are ready to print. Free for personal use.</p>
   </main>;
 }

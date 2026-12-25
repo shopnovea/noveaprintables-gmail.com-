@@ -106,11 +106,11 @@ export async function listSubscribers(): Promise<Subscriber[]> {
   return out.sort((a, b) => b.joinedAt.localeCompare(a.joinedAt));
 }
 
-export async function sendDownloadEmail(email: string, origin: string, want: Want[] = ["coloring"]) {
+export async function sendDownloadEmail(email: string, origin: string, want: Want[] = ["coloring"], ids: string[] = []) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) throw new Error("Email is not configured.");
   const from = process.env.NOVEA_FREE_PAGES_FROM?.trim() || "NOVÉA ODELIS <hello@mail.noveaodelis.com>";
-  const link = `${origin}/free-coloring-pages/download?want=${want.join(",")}&t=${encodeURIComponent(makeToken("d", email))}`;
+  const link = `${origin}/free-coloring-pages/download?want=${want.join(",")}${ids.length ? "&pick=" + encodeURIComponent(ids.join(",")) : ""}&t=${encodeURIComponent(makeToken("d", email))}`;
   const chosen = WANT_OPTIONS.filter(o => want.includes(o.id)).map(o => o.label.toLowerCase());
   const chosenText = chosen.length > 1 ? chosen.slice(0, -1).join(", ") + " and " + chosen[chosen.length - 1] : chosen[0];
   const unsub = `${origin}/api/free-pages/unsubscribe?t=${encodeURIComponent(makeToken("u", email))}`;
