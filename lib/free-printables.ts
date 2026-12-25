@@ -6,10 +6,20 @@ import { COLORING_PRINTABLES } from "./coloring-printables";
 import { paidCursiveSheets } from "./paid-cursive";
 
 export type FreePrintable = { id: string; name: string; image: string; section: "coloring" | "activities" | "cursive" | "calendars";
-  group: string; groupName: string; kind: "file" | "cursive"; file?: string };
+  group: string; groupName: string; kind: "file" | "cursive" | "public"; file?: string };
 
 const ACTIVITY_GROUPS: Array<[string, string]> = [["brain_games", "Brain Games"], ["puzzles_and_mazes", "Puzzles & Mazes"],
   ["little_learners", "Little Learners"], ["word_fun", "Word Fun"], ["creative_activities", "Creative Activities"], ["seasonal_fun", "Seasonal Fun"]];
+
+/** Handwritten cursive sheets made from a real journal's words (owner, 12/24). PDFs in /public/cursive-hand. */
+const HAND_SHEETS: Array<[string, string]> = [["this-is-my-day", "This is my day"], ["sunday-is-my-day", "Sunday is my day"],
+  ["this-is-my-family", "This is my family"], ["i-wash-and-dry", "I wash and dry"], ["i-fold-them", "I fold them"],
+  ["practice-words-1", "Practice words: day, out, dry"], ["practice-words-2", "Practice words: fold, wash, all"],
+  ["practice-words-3", "Practice words: here, one, keep"],
+  ["happy-birthday-kim", "Happy Birthday Kim"], ["valentines-day", "Valentine's day"], ["merry-christmas", "Merry Christmas"],
+  ["august-is-ginas-month", "August is Gina's month"], ["i-made-toast", "I made toast"], ["i-played-games", "I played games"],
+  ["i-fed-my-cat", "I fed my cat"], ["i-took-a-nap", "I took a nap"], ["let-the-cat-in", "Let the cat in"],
+  ["i-played-with-my-cat", "I played with my cat"], ["practice-words-4", "Practice words: cat, nap, toast"]];
 
 const MONTH_PREVIEW = (folder: string, suffix: string) => `/calendars/${folder}2027_01_January${suffix}_preview.jpg`;
 const CALENDARS: Array<[string, string, string, string, string]> = [
@@ -30,6 +40,9 @@ export const FREE_PRINTABLES: FreePrintable[] = [
   })),
   ...paidCursiveSheets.map(s => ({ id: s.id, name: s.name.replace(/^Cursive:\s*/, ""), image: `/api/paid-cursive-preview?id=${s.id}`,
     section: "cursive" as const, group: "activity_cursive_writing", groupName: "Cursive Writing", kind: "cursive" as const })),
+  ...HAND_SHEETS.map(([id, name]) => ({ id: "hand-" + id, name, image: `/cursive-hand/hand_${id}_preview.jpg`,
+    section: "cursive" as const, group: "cursive_handwritten", groupName: "Joy's Real Handwriting", kind: "public" as const,
+    file: `cursive-hand/hand_${id}.pdf` })),
   ...CALENDARS.map(([id, name, file, folder, suffix]) => ({ id: "calendar-" + id, name, image: MONTH_PREVIEW(folder, suffix),
     section: "calendars" as const, group: "calendars", groupName: "2027 Calendars", kind: "file" as const, file })),
 ];

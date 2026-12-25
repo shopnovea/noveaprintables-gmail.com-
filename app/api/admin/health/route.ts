@@ -91,7 +91,7 @@ async function files(): Promise<Row[]> {
   const need = FREE_PRINTABLES.filter(p => p.kind === "file");
   const missing = need.filter(p => !have.has(p.file!));
   rows.push(missing.length ? { name: "Printable PDFs", state: "bad", detail: `${missing.length} of ${need.length} missing: ` + missing.slice(0, 8).map(p => p.name).join(", ") + (missing.length > 8 ? "…" : "") }
-    : { name: "Printable PDFs", state: "ok", detail: `All ${need.length} free printable PDFs are in storage (plus 20 cursive sheets made on request).` });
+    : { name: "Printable PDFs", state: "ok", detail: `All ${need.length} free printable PDFs are in storage (plus 20 cursive sheets made on request and 19 handwritten cursive sheets on the site).` });
   const { data: prev } = await db.storage.from("novea-option-photos").list("clean-previews", { limit: 1000 });
   const done = new Set((prev ?? []).map(f => f.name.replace(/\.jpg$/, "")));
   const lack = FREE_PRINTABLES.filter(p => !done.has(p.id)).length;

@@ -173,58 +173,44 @@ export default function FreePrintablesPage() {
 
       {/* Site-wide store header now comes from app/SiteHeader.tsx */}
 
-      <div className="back-to-shop-row">
-        <a className="back-to-shop" href="/#shop">Home</a>
-      </div>
-
-      <section className="free-intro">
-        <h1>Free Printables</h1>
-        <p>
-          A little happiness, a gift from us to you. ♡
-        </p>
-        <p><a href="/free-coloring-pages" style={{display:"inline-block",background:"#652C46",color:"#FFFFFF",fontWeight:700,padding:"12px 22px",borderRadius:24,textDecoration:"none"}}>🎨 Get free coloring pages by email, as many as you like</a></p>
-        <p>
-          Discover complimentary activities, calendars and
-          coloring pages. Download, print and enjoy!
-        </p>
-        <p className="free-note">
-          No payment needed. Download these right here, and enter your email
-          to get every other NOVÉA printable free too.
-        </p>
-      </section>
-
-      <div className="free-category-grid" id="free-categories">
-        {sections.map((section) => (
-          <a
-            key={section.title}
-            href={`#${section.title.toLowerCase().replaceAll(" ", "-")}`}
-            className="free-category"
-            style={{ backgroundColor: section.color }}
-          >
-            <span className="free-emoji" aria-hidden="true">
-              {section.emoji}
+      <section className="fp-top" aria-label="Free printables">
+        <div className="fp-wrap fp-toprow">
+          <div className="fp-offer">
+            <span className="fp-kicker">FREE TO PRINT</span>
+            <h1>Free Printables</h1>
+            <p>Activities, calendars, coloring pages and cursive practice. Download these right here, no payment needed. Want even more? Enter your email and we&apos;ll send you every NOVÉA printable free.</p>
+            <div className="fp-buttons">
+              <a className="fp-btn fp-btn-white" href="#free-categories">Browse below</a>
+              <a className="fp-btn fp-btn-ghost" href="/free-coloring-pages">Get them all by email</a>
+            </div>
+          </div>
+          <a className="fp-joy" href="/cursive-writing-practice?collection=cursive_handwritten">
+            <span className="fp-kicker fp-kicker-plum">NEW</span>
+            <h2>Joy&apos;s Real Handwriting</h2>
+            <p>Cursive practice sheets made from real handwritten journal pages. Trace every word in Joy&apos;s own hand.</p>
+            <span className="fp-joy-imgs">
+              {["this-is-my-day","sunday-is-my-day","practice-words-1"].map(id=>
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={id} src={`/cursive-hand/hand_${id}_preview.jpg`} alt="" loading="lazy"/>)}
             </span>
-
-            <h2>{section.title}</h2>
-
-            <p className="category-description">
-              {section.description}
-            </p>
-
-            <p className="free-count">
-              {section.items.length} free{" "}
-              {section.items.length === 1
-                ? "printable"
-                : "printables"}
-            </p>
-
-            <span className="free-button">
-              View Collection
-            </span>
+            <span className="fp-more">See Joy&apos;s sheets</span>
           </a>
-        ))}
-      </div>
-
+        </div>
+        <div className="fp-wrap fp-boxes" id="free-categories">
+          {sections.map((section) => (
+            <a key={section.title} href={`#${section.title.toLowerCase().replaceAll(" ", "-")}`} className="fp-box" style={{ background: section.color }}>
+              <h2>{section.title.replace(/^Free /, "")}</h2>
+              <span className="fp-box-grid">
+                {section.items.slice(0, 4).map((it) =>
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <span key={it.slug} className="fp-box-img"><img src={it.preview} alt="" loading="lazy"/></span>)}
+              </span>
+              <span className="fp-box-note">{section.description}</span>
+              <span className="fp-more">{section.items.length} free {section.items.length === 1 ? "printable" : "printables"}</span>
+            </a>
+          ))}
+        </div>
+      </section>
       <div className="free-collections">
         {sections.map((section) => (
           <section
@@ -238,7 +224,7 @@ export default function FreePrintablesPage() {
 
             {section.title === "Free Cursive Practice" && (
               <p style={{margin:"4px 0 22px",fontSize:15}}>
-                Want more practice? <a href="/cursive-writing-practice" style={{color:"#652C46",fontWeight:700,textDecoration:"underline"}}>Get 20 more cursive worksheets for ages 6–12+</a> free in the Activity Center.
+                Want more practice? <a href="/cursive-writing-practice" style={{color:"#652C46",fontWeight:700,textDecoration:"underline"}}>Get 39 more cursive worksheets, including Joy&apos;s real handwriting</a>, free by email.
               </p>
             )}
 
@@ -407,6 +393,33 @@ export default function FreePrintablesPage() {
           color: #FFFFFF;
         }
 
+
+        .fp-top{background:#F4F1EE;text-align:left}
+        .fp-wrap{max-width:1240px;margin:0 auto;padding-left:16px;padding-right:16px}
+        .fp-toprow{display:flex;flex-wrap:wrap;gap:14px;padding-top:20px}
+        .fp-offer{flex:1 1 380px;min-width:0;background:#652C46;color:#FFFFFF;border-radius:18px;padding:22px 24px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+        .free-page .fp-offer h1{margin:0;color:#FFFFFF;font-size:clamp(28px,3vw,38px);line-height:1.1}
+        .fp-offer p{margin:0;color:#F7EAF0;font-size:15px;line-height:1.5}
+        .fp-kicker{font-size:12px;font-weight:700;letter-spacing:2px;color:#F3D9E5}
+        .fp-kicker-plum{color:#652C46}
+        .fp-buttons{display:flex;gap:12px;flex-wrap:wrap}
+        .free-page .fp-btn{font-weight:700;padding:11px 22px;border-radius:26px;font-size:15px;display:inline-block}
+        .free-page .fp-btn-white{background:#FFFFFF;color:#652C46}
+        .free-page .fp-btn-ghost{background:transparent;color:#FFFFFF;border:2px solid #FFFFFF}
+        .fp-joy{flex:1 1 380px;min-width:0;background:#FFFFFF;border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;gap:8px}
+        .free-page .fp-joy h2{margin:0;font-size:24px;color:#652C46}
+        .fp-joy p{margin:0;font-size:14px;line-height:1.45;color:#4D3A42}
+        .fp-joy-imgs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+        .fp-joy-imgs img{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:top;border-radius:8px;border:1px solid #EEE6E9;background:#fff}
+        .free-page .fp-more{margin-top:auto;font-weight:700;color:#652C46;text-decoration:underline}
+        .fp-boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;padding-top:14px;padding-bottom:24px;scroll-margin-top:20px}
+        .fp-box{border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;transition:transform .2s,box-shadow .2s}
+        .fp-box:hover{transform:translateY(-3px);box-shadow:0 8px 20px #492D3520}
+        .free-page .fp-box h2{margin:0;font-size:21px;color:#652C46}
+        .fp-box-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+        .fp-box-img{display:block;aspect-ratio:3/4;background:#FFFFFF;border-radius:10px;overflow:hidden}
+        .fp-box-img img{width:100%;height:100%;object-fit:contain;display:block}
+        .fp-box-note{font-size:13.5px;line-height:1.4;color:#4D3A42}
         .free-page h1,
         .free-page h2,
         .free-page h3 {

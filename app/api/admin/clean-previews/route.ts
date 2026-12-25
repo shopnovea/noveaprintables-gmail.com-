@@ -45,6 +45,7 @@ export async function POST(request: Request) {
       if (typeof r.body === "string") return ok({ error: "No PDF." }, 500);
       return new NextResponse(new Uint8Array(r.body), { headers: { "Content-Type": "application/pdf", "Cache-Control": "no-store" } });
     }
+    if (p.kind === "public") return ok({ url: "/" + p.file });
     const { data, error } = await db.storage.from("printable-files").createSignedUrl(p.file!, 300);
     if (error || !data?.signedUrl) return ok({ error: "Original PDF not found: " + p.file }, 404);
     return ok({ url: data.signedUrl });

@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { readToken } from "../../../../lib/free-pages";
 import { freePrintable } from "../../../../lib/free-printables";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { createPaidCursive } from "../../learning-sheet/traditional-cursive";
 
 /** Any NOVÉA printable (coloring, activity, cursive, calendar), free for a
@@ -26,6 +28,16 @@ export async function GET(request: Request) {
         "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
     } catch (e) {
       console.error("free cursive failed", p.id, e);
+      return NextResponse.json({ error: "This printable is temporarily unavailable." }, { status: 500 });
+    }
+  }
+  if (p.kind === "public") {
+    try {
+      const body = await readFile(path.join(process.cwd(), "public", p.file!));
+      return new NextResponse(new Uint8Array(body), { headers: { "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+    } catch (e) {
+      console.error("free public printable failed", p.id, e);
       return NextResponse.json({ error: "This printable is temporarily unavailable." }, { status: 500 });
     }
   }

@@ -6,7 +6,7 @@ import FreeBrowse from "../FreeBrowse";
 const url = "https://noveaodelis.com/cursive-writing-practice";
 export const metadata: Metadata = {
   title: "Free Printable Cursive Writing Worksheets for Kids | NOVÉA ODELIS",
-  description: "20 free printable cursive handwriting worksheets for ages 6–8, 9–11 and 12+. Traditional school-style cursive practice, free by email.",
+  description: "39 free printable cursive handwriting worksheets, including sheets in real handwriting. Cursive practice for ages 6–8, 9–11 and 12+, free by email.",
   alternates: { canonical: url }, robots: { index: true, follow: true },
   openGraph: { type: "website", url, siteName: "NOVÉA ODELIS", title: "Free Printable Cursive Writing Worksheets | NOVÉA ODELIS",
     description: "Free cursive word and phrase practice for growing writers, ages 6–8, 9–11 and 12+." },
