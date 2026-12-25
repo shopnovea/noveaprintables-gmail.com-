@@ -155,7 +155,7 @@ const emailOf = (section: string) => FREE_PRINTABLES.filter(p => p.section === s
 const joy = FREE_PRINTABLES.filter(p => p.group === "cursive_handwritten");
 const EMAIL: Record<string, { text: string; images?: string[] }> = {
   "Free Activities": { text: `${emailOf("activities").length} more free by email` },
-  "Free Calendar": { text: `${emailOf("calendars").length} full 2027 calendars by email`, images: emailOf("calendars").map(p => p.image) },
+  "Free Calendar": { text: `${emailOf("calendars").length} full 2027 calendars by email`, images: ["2027_01_January_botanical_preview.jpg", "color-your-own_2027_01_January_preview.jpg", "2027_01_January_family_preview.jpg", "minimalist_2027_01_January_preview.jpg"].map(f => "/calendars/box/" + f) },
   "Free Christmas Printables": { text: "More coloring pages free by email" },
   "Free Coloring Pages": { text: "As many as you like, free by email" },
   "Free Cursive Practice": { text: `${emailOf("cursive").length} more free by email` },
@@ -206,25 +206,25 @@ export default function FreePrintablesPage() {
             </div>
           </div>
         </div>
-        <div className="fp-wrap fp-boxes" id="free-categories">
-          {boxes.map((b) => (
-            <div key={b.title} className="fp-box">
-              <a href={b.href} className="fp-box-main">
-                {b.isNew && <span className="fp-new">NEW</span>}
-                <h2>{b.title}</h2>
-                <span className="fp-box-grid">
-                  {b.images.slice(0, 4).map((src) =>
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <span key={src} className="fp-box-img"><img src={src} alt="" loading="lazy"/></span>)}
-                </span>
-                <span className="fp-box-note">{b.note}</span>
-              </a>
-              <span className="fp-counts">
-                {b.here > 0 && <a href={b.href}>{b.here} to download here</a>}
-                <a href={b.emailHref}>{b.email}</a>
-              </span>
-            </div>
-          ))}
+        <div className="fp-wrap" id="free-categories">
+          <div className="fp-list">
+            {boxes.map((b) => (
+              <div key={b.title} className="fp-row">
+                <a href={b.href} className="fp-thumb" aria-hidden="true" tabIndex={-1}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={b.images[0]} alt="" loading="lazy"/>
+                </a>
+                <div className="fp-row-text">
+                  <a href={b.href} className="fp-row-title">{b.title}{b.isNew && <span className="fp-new">NEW</span>}</a>
+                  <span className="fp-row-note">{b.note}</span>
+                  <span className="fp-counts">
+                    {b.here > 0 && <a href={b.href}>{b.here} to download here</a>}
+                    <a href={b.emailHref}>{b.email}</a>
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
       <div className="free-collections">
@@ -421,20 +421,18 @@ export default function FreePrintablesPage() {
         .free-page .fp-btn{font-weight:700;padding:11px 22px;border-radius:26px;font-size:15px;display:inline-block}
         .free-page .fp-btn-white{background:#FFFFFF;color:#652C46}
         .free-page .fp-btn-ghost{background:transparent;color:#FFFFFF;border:2px solid #FFFFFF}
-        .fp-boxes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding-top:14px;scroll-margin-top:20px}
-        .fp-box{background:#FFFFFF;border:1px solid #E8DFE3;border-top:4px solid #652C46;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;transition:transform .2s,box-shadow .2s}
-        .fp-box:hover{transform:translateY(-3px);box-shadow:0 8px 20px #492D3520}
-        .fp-box-main{display:flex;flex-direction:column;gap:10px;flex:1}
-        .free-page .fp-box h2{margin:0;font-size:20px;color:#652C46;line-height:1.2}
-        .fp-new{align-self:flex-start;background:#E9B949;color:#3B2A12;font-size:11px;font-weight:700;letter-spacing:1px;padding:3px 9px;border-radius:10px}
-        .fp-box-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-        @media(max-width:900px){.fp-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}}
-        @media(max-width:560px){.fp-boxes{grid-template-columns:1fr}}
-        .fp-box-img{display:block;aspect-ratio:3/4;background:#F7F4F2;border:1px solid #EEE6E9;border-radius:8px;overflow:hidden}
-        .fp-box-img img{width:100%;height:100%;object-fit:contain;display:block}
-        .fp-box-note{font-size:13.5px;line-height:1.4;color:#4D3A42}
-        .fp-counts{display:flex;flex-direction:column;gap:4px;font-size:13.5px;border-top:1px solid #EFE7EA;padding-top:8px}
+        .fp-list{margin-top:14px;background:#FFFFFF;border-radius:16px;padding:6px 18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+        .fp-row{display:flex;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid #EFE7EA;min-width:0}
+        .fp-list .fp-row:nth-last-child(-n+2){border-bottom:0}
+        .fp-thumb{flex:0 0 74px;height:96px;background:#F7F4F2;border:1px solid #EEE6E9;border-radius:6px;overflow:hidden;display:block}
+        .fp-thumb img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+        .fp-row-text{display:flex;flex-direction:column;gap:4px;min-width:0}
+        .free-page .fp-row-title{font-family:Georgia,serif;font-size:19px;color:#652C46;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+        .fp-new{background:#E9B949;color:#3B2A12;font-family:Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:1px;padding:2px 8px;border-radius:10px}
+        .fp-row-note{font-size:13.5px;line-height:1.4;color:#4D3A42}
+        .fp-counts{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13.5px}
         .free-page .fp-counts a{font-weight:700;color:#652C46;text-decoration:underline}
+        @media(max-width:800px){.fp-list{grid-template-columns:1fr}.fp-list .fp-row:nth-last-child(2){border-bottom:1px solid #EFE7EA}}
         .free-page h1,
         .free-page h2,
         .free-page h3 {
