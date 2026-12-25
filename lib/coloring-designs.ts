@@ -22,7 +22,7 @@ export const COLORING_DESIGNS: ColoringDesign[] = [
   { id: "cozy-deer-family", name: "Cozy Deer Family", category: "Woodland", image: "/creative-studio/designs/v2/cozy-deer-family.png" },
   { id: "cozy-winter-bunny", name: "Cozy Winter Bunny", category: "Winter", image: "/creative-studio/designs/v2/cozy-winter-bunny.png" },
   // Valentine's pages (owner 12/22)
-  { id: "valentine-puppies-heart-balloon", name: "Puppies with a Heart Balloon", category: "Valentine's", image: "/creative-studio/designs/v2/valentine-puppies-heart-balloon.png" },
+  // Owner 12/25: "Puppies with a Heart Balloon" removed (the white puppy had an extra leg). Its image file stays for saved designs.
   { id: "valentine-heart-mailbox-garden", name: "Heart Mailbox Garden", category: "Valentine's", image: "/creative-studio/designs/v2/valentine-heart-mailbox-garden.png" },
   { id: "valentine-bakery-window", name: "Valentine Bakery Window", category: "Valentine's", image: "/creative-studio/designs/v2/valentine-bakery-window.png" },
   { id: "floral-heart-wreath", name: "Floral Heart Wreath", category: "Valentine's", image: "/creative-studio/designs/v2/floral-heart-wreath.png" },

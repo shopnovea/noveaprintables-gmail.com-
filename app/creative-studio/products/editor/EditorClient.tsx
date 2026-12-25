@@ -789,7 +789,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     v.title===product.name);
   // Anything worn or carried: never print a background box onto the
   // product's own color (only the customer's artwork prints).
-  const wearable=/\b(?:t-?shirts?|tees?|shirts?|hoodies?|sweatshirts?|sweaters?|zip|pullovers?|jackets?|polos?|jerseys?|tanks?|tank tops?|crew ?necks?|v-necks?|raglans?|bodysuits?|onesies?|rompers?|leggings|shorts|joggers|pants|sweatpants|dress(?:es)?|skirts?|caps?|hats?|beanies?|aprons?|bags?|totes?|backpacks?|bandanas?|socks|bibs?|fleece|vests?|cardigans?|scarf|scarves|hip packs?|slings?|duffels?)\b/i.test(product.name);
+  const wearable=/\b(?:t-?shirts?|tees?|shirts?|hoodies?|sweatshirts?|sweaters?|quarter-?zips?|1\/4-?zips?|pullovers?|jackets?|polos?|jerseys?|tanks?|tank tops?|crew ?necks?|v-necks?|raglans?|bodysuits?|onesies?|rompers?|leggings|shorts|joggers|pants|sweatpants|dress(?:es)?|skirts?|caps?|hats?|beanies?|aprons?|bags?|totes?|backpacks?|bandanas?|socks|bibs?|fleece|vests?|cardigans?|scarf|scarves|hip packs?|slings?|duffels?)\b/i.test(product.name);
   const fabricProduct = !!shirtPhoto || isTote || isVerifiedBabyFabric || wearable;
   const shapeText = `${product.name} ${product.option}`.toLowerCase();
   const shape = /heart/.test(shapeText) ? "heart" : /snowflake/.test(shapeText) ? "snowflake" : /stocking/.test(shapeText) ? "stocking" : /tree/.test(shapeText) ? "tree" : /bell/.test(shapeText) ? "bell" : /star/.test(shapeText) ? "star" : /round|circle|keyring tag|soapstone car coaster/.test(shapeText) ? "round" : /oval/.test(shapeText) ? "oval" : "rectangle";

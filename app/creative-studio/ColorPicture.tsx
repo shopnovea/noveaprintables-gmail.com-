@@ -150,6 +150,10 @@ export default function ColorPicture({ lineArt, startLayer, title, onDone, onClo
   const past = useRef<ImageData[]>([]), future = useRef<ImageData[]>([]);
   const [, bump] = useState(0);
   const drawing = useRef<{ x: number; y: number } | null>(null);
+  // Owner 12/25: the brush stays inside the area where a stroke starts (on by default).
+  const [inside, setInside] = useState(true);
+  const strokeMask = useRef<Uint8Array | null>(null);
+  const strokeTemp = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -202,6 +206,28 @@ export default function ColorPicture({ lineArt, startLayer, title, onDone, onClo
   }
   function stroke(a: { x: number; y: number }, b: { x: number; y: number }) {
     const c = ctx(); if (!c || !size) return;
+    const mask = strokeMask.current;
+    if (mask && tool === "brush") {
+      // Paint the segment on a scratch canvas, then copy only pixels inside the area.
+      const { W, H } = size, lw = brush * W / 1000;
+      if (!strokeTemp.current) { strokeTemp.current = document.createElement("canvas"); }
+      const t = strokeTemp.current; if (t.width !== W || t.height !== H) { t.width = W; t.height = H; }
+      const tg = t.getContext("2d", { willReadFrequently: true })!;
+      const x0 = Math.max(0, Math.floor(Math.min(a.x, b.x) - lw)), y0 = Math.max(0, Math.floor(Math.min(a.y, b.y) - lw));
+      const x1 = Math.min(W, Math.ceil(Math.max(a.x, b.x) + lw)), y1 = Math.min(H, Math.ceil(Math.max(a.y, b.y) + lw));
+      const bw = x1 - x0, bh = y1 - y0; if (bw <= 0 || bh <= 0) return;
+      tg.clearRect(x0, y0, bw, bh);
+      tg.save(); tg.lineCap = "round"; tg.lineJoin = "round"; tg.lineWidth = lw; tg.strokeStyle = "#000";
+      tg.beginPath(); tg.moveTo(a.x, a.y); tg.lineTo(b.x + .01, b.y); tg.stroke(); tg.restore();
+      const sd = tg.getImageData(x0, y0, bw, bh).data, img = c.getImageData(x0, y0, bw, bh), d = img.data;
+      const rgb = [parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16)];
+      for (let yy = 0; yy < bh; yy++) for (let xx = 0; xx < bw; xx++) {
+        const i = (yy * bw + xx) * 4; if (sd[i + 3] < 40 || !mask[(y0 + yy) * W + x0 + xx]) continue;
+        d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; d[i + 3] = 255;
+      }
+      c.putImageData(img, x0, y0);
+      return;
+    }
     c.save(); c.lineCap = "round"; c.lineJoin = "round"; c.lineWidth = brush * size.W / 1000;
     c.globalCompositeOperation = tool === "eraser" ? "destination-out" : "source-over";
     c.strokeStyle = color; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x + .01, b.y); c.stroke(); c.restore();
@@ -210,10 +236,16 @@ export default function ColorPicture({ lineArt, startLayer, title, onDone, onClo
     if (!size) return; const p = at(e);
     if (tool === "fill") { fill(p.x, p.y); return; }
     (e.target as Element).setPointerCapture?.(e.pointerId);
+    strokeMask.current = null;
+    if (tool === "brush" && inside && ink.current) {
+      const res = fillRegion(ink.current, size.W, size.H, Math.floor(p.y) * size.W + Math.floor(p.x));
+      // Starting on a black line or in an open area: paint freely.
+      if (res !== "outline" && res !== "open") strokeMask.current = res;
+    }
     save(); drawing.current = p; stroke(p, p);
   };
   const move = (e: React.PointerEvent) => { if (!drawing.current || tool === "fill") return; const p = at(e); stroke(drawing.current, p); drawing.current = p; };
-  const up = () => { drawing.current = null; };
+  const up = () => { drawing.current = null; strokeMask.current = null; };
 
   const render = useCallback(async (): Promise<ColorResult> => {
     const cv = colorCanvas.current, img = lineImg.current; if (!cv || !img || !size) throw new Error("Not ready");
@@ -272,6 +304,8 @@ export default function ColorPicture({ lineArt, startLayer, title, onDone, onClo
               display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0, cursor: "pointer" }}>
             <span style={{ width: d, height: d, borderRadius: "50%", background: tool === "eraser" ? "#bbb" : color }} /></button>)}
         </span>}
+        {tool === "brush" && <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 700, color: plum, marginLeft: 6, cursor: "pointer" }}>
+          <input type="checkbox" checked={inside} onChange={e => setInside(e.target.checked)} style={{ width: 20, height: 20 }} />Stay inside the lines</label>}
       </div>
       <div role="group" aria-label="Blank spots" style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", justifyContent: "center", fontSize: 13 }}>
         <span style={{ fontWeight: 700, color: plum }}>Spots I don&apos;t color:</span>
@@ -292,7 +326,7 @@ export default function ColorPicture({ lineArt, startLayer, title, onDone, onClo
         </label>
       </div>
       <p role="status" style={{ margin: 0, fontSize: 13, minHeight: 16, color: msg ? "#8a1f3d" : "#5E4B52", fontWeight: msg ? 700 : 400 }}>
-        {msg || (tool === "fill" ? `${name}: tap an area to fill it.` : tool === "brush" ? `${name}: draw. The black lines stay on top.` : "Eraser: rub out color.")}</p>
+        {msg || (tool === "fill" ? `${name}: tap an area to fill it.` : tool === "brush" ? (inside ? `${name}: draw. Color stays inside the area where you start.` : `${name}: draw anywhere. The black lines stay on top.`) : "Eraser: rub out color.")}</p>
     </footer>
   </div>;
 }
