@@ -28,7 +28,8 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
  // Plain photo of the exact option (no other people's designs), when made.
  const [plain,setPlain]=useState<string|null>(null);
  // Real Printify render of THIS design on THIS option.
- const [real,setReal]=useState<{url:string;for:string}|null>(null);
+ const [real,setReal]=useState<{url:string;urls?:string[];for:string}|null>(null);
+ const [view,setView]=useState(0);
  const [making,setMaking]=useState(false);
  // After the first tap, keep the print-partner picture in step with edits.
  // Show the design on the product by itself (no tap needed), then keep
@@ -69,7 +70,7 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
        body:JSON.stringify({blueprintId,variantId,image,position})});
      const d=await r.json().catch(()=>({}));
      if(!r.ok||typeof d.url!=="string")throw Error(d.error||"Preview unavailable right now.");
-     setReal({url:d.url,for:forKey});
+     setReal({url:d.url,urls:Array.isArray(d.urls)?d.urls.filter((u:unknown)=>typeof u==="string"):undefined,for:forKey});setView(0);
    }catch(e){setFailedFor(forKey);setError(e instanceof Error?e.message:"Preview unavailable right now.");}
    finally{setMaking(false);}
  }
@@ -84,7 +85,8 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
  },[auto,making,key]);
  const p=placement(name);
  const base=plain??photo;
- const shown=realUrl??base;
+ const views=realUrl&&real?.urls&&real.urls.length>1&&real.url===realUrl?real.urls:null;
+ const shown=(views?views[view%views.length]:realUrl)??base;
  return <div className="novea-universal-review">
  {shown&&failed!==shown?<div style={{display:"flex",justifyContent:"center",background:"#f7f5f1",borderRadius:8,padding:9}}>
  <div style={{position:"relative",display:"inline-block",maxWidth:"100%",lineHeight:0}}>
@@ -92,6 +94,11 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
  {artwork&&canRender&&(making||stale||!realUrl)&&failedFor!==key&&<span role="status" style={{position:"absolute",left:"50%",top:"50%",transform:"translate(-50%,-50%)",background:"#652c46",color:"#fff",padding:"8px 14px",borderRadius:20,fontSize:13,fontWeight:700,lineHeight:1.3,whiteSpace:"nowrap",boxShadow:"0 2px 8px #0003"}}>{making?"Updating preview…":"Preview updates in a moment…"}</span>}
  {!realUrl&&p&&artwork&&<div style={{position:"absolute",left:p.x+"%",top:p.y+"%",width:p.w+"%",height:p.h+"%",transform:"translate(-50%,-50%) rotate("+(p.angle??0)+"deg)",clipPath:p.clip,overflow:"hidden",mixBlendMode:"multiply",pointerEvents:"none"}}><img src={artwork} alt="Approximate design placement" style={{width:"100%",height:"100%",objectFit:"contain"}}/></div>}
  </div></div>:<p>Product photo unavailable.</p>}
+ {views&&!making&&<div role="group" aria-label="Turn the product" style={{display:"flex",justifyContent:"center",alignItems:"center",gap:10,marginTop:8}}>
+   <button type="button" aria-label="Previous view" onClick={()=>setView(v=>(v-1+views.length)%views.length)} style={{width:38,height:38,borderRadius:"50%",border:"2px solid #652c46",background:"#fff",color:"#652c46",fontSize:18,fontWeight:700,cursor:"pointer"}}>‹</button>
+   <span style={{fontSize:13,fontWeight:700,color:"#652c46"}}>Turn it · view {view%views.length+1} of {views.length}</span>
+   <button type="button" aria-label="Next view" onClick={()=>setView(v=>(v+1)%views.length)} style={{width:38,height:38,borderRadius:"50%",border:"2px solid #652c46",background:"#fff",color:"#652c46",fontSize:18,fontWeight:700,cursor:"pointer"}}>›</button>
+ </div>}
  {/* Owner 12/21: taps on Front/Back or See-through/White must show a change
      right away, while the print-partner picture is still being made. */}
  {realUrl&&(stale||making)&&artwork&&<div style={{textAlign:"center",marginTop:8}}>

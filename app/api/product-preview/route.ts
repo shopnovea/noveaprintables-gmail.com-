@@ -104,17 +104,23 @@ export async function POST(request:Request){
       /^https:\/\/[a-z0-9.-]*printify\.com\//.test(im.src)&&im.variant_ids?.includes(vid));
     const best=imgs.find(im=>im.position===spot.position&&im.is_default)??imgs.find(im=>im.position===spot.position)??imgs.find(im=>im.is_default)??imgs[0];
     if(!best?.src)throw Error("Printify hasn't made the preview photo yet. Try again.");
-    let stored="";
-    for(let i=0;i<3&&!stored;i++){
-      const r=await fetch(best.src,{cache:"no-store",signal:AbortSignal.timeout(25000)});
-      const type=(r.headers.get("content-type")??"").split(";")[0].trim();
-      const buf=r.ok&&/^image\/(jpeg|png|webp)$/.test(type)?await r.arrayBuffer():null;
-      if(buf&&buf.byteLength>2048)stored=await storePhoto(admin,
-        "previews/"+randomBytes(10).toString("hex")+(type==="image/png"?".png":".jpg"),buf,type);
-      else await pause(3000);
-    }
+    const keep=async(src:string,tries:number)=>{
+      for(let i=0;i<tries;i++){
+        const r=await fetch(src,{cache:"no-store",signal:AbortSignal.timeout(25000)}).catch(()=>null);
+        const type=(r?.headers.get("content-type")??"").split(";")[0].trim();
+        const buf=r?.ok&&/^image\/(jpeg|png|webp)$/.test(type)?await r.arrayBuffer():null;
+        if(buf&&buf.byteLength>2048)return storePhoto(admin,
+          "previews/"+randomBytes(10).toString("hex")+(type==="image/png"?".png":".jpg"),buf,type);
+        if(i<tries-1)await pause(3000);
+      }
+      return "";
+    };
+    const stored=await keep(best.src,3);
     if(!stored)throw Error("Printify hasn't made the preview photo yet. Try again.");
-    return reply({url:stored,ordersCreated:0});
+    // Owner 12/25: a few more angles so shoppers can turn the product.
+    const more=[...new Set(imgs.map(im=>im.src!).filter(src=>src!==best.src))].slice(0,3);
+    const extra=(await Promise.all(more.map(src=>keep(src,1).catch(()=>"")))).filter(Boolean);
+    return reply({url:stored,urls:[stored,...extra],ordersCreated:0});
   }catch(e){
     return reply({error:(e instanceof Error?e.message:"Preview failed").slice(0,160)},502);
   }finally{

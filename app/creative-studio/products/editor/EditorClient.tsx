@@ -680,6 +680,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   const OUTPUT_HEIGHT=pickedSpot?.height??product.height;
   const foldedPanel=/bottle cooler sleeve/i.test(product.name)&&OUTPUT_HEIGHT>(pickedSpot?.width??product.width)*2.5;
   const PRINT_WIDTH=pickedSpot?.width??product.width, PRINT_HEIGHT=foldedPanel?Math.round(OUTPUT_HEIGHT*0.46):OUTPUT_HEIGHT, RATIO=PRINT_WIDTH/PRINT_HEIGHT;
+  // The back panel is split down the middle by the zipper (owner's Printify
+  // mockups, 12/25), so by default only the front gets the design.
+  const [sleeveBack,setSleeveBack]=useState(false);
   const printSpot=pickedSpot?.position??(typeof (product as {position?:unknown}).position==="string"?(product as {position:string}).position:"");
   // The supplier's 1.5 x 72-inch ribbon area is exceptionally narrow.
   // Magnify only the editing view horizontally; the downloaded and
@@ -1607,26 +1610,20 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       previewRef.current.getBoundingClientRect();
 
     if (d.mode === "move") {
-      updateObject(d.id, {
-        x: Math.max(
-          0,
-          Math.min(
-            100,
-            d.original.x +
-              ((e.clientX - d.startX) / bounds.width) *
-                100
-          )
-        ),
-        y: Math.max(
-          0,
-          Math.min(
-            100,
-            d.original.y +
-              ((e.clientY - d.startY) / bounds.height) *
-                100
-          )
-        ),
-      });
+      const nx = d.original.x + ((e.clientX - d.startX) / bounds.width) * 100;
+      const ny = d.original.y + ((e.clientY - d.startY) / bounds.height) * 100;
+      // Owner 12/25: keep pictures inside the print area. A picture that fits
+      // stays fully inside; one bigger than the area must still cover it.
+      let halfW = 0, halfH = 0;
+      if (d.original.type === "photo") {
+        const wPx = (d.original.scale / 100) * PRINT_WIDTH, hPx = wPx / (d.original.aspect || RATIO);
+        const a = (d.original.rotation * Math.PI) / 180;
+        halfW = (Math.abs(wPx * Math.cos(a)) + Math.abs(hPx * Math.sin(a))) / 2 / PRINT_WIDTH * 100;
+        halfH = (Math.abs(wPx * Math.sin(a)) + Math.abs(hPx * Math.cos(a))) / 2 / PRINT_HEIGHT * 100;
+      }
+      const clamp = (v: number, half: number) => half <= 0 ? Math.max(2, Math.min(98, v))
+        : half <= 50 ? Math.max(half, Math.min(100 - half, v)) : Math.max(100 - half, Math.min(half, v));
+      updateObject(d.id, { x: clamp(nx, halfW), y: clamp(ny, halfH) });
     }
 
     if (d.mode === "resize") {
@@ -1657,8 +1654,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
 
       updateObject(d.id, {
         rotation:
-          d.original.rotation +
-          ((angle - d.angle) * 180) / Math.PI,
+          // Snap to straight when within 6 degrees (owner 12/25: pictures went crooked by accident).
+          ((r: number) => { const n = ((r % 360) + 540) % 360 - 180; for (const t of [-180, -90, 0, 90, 180]) if (Math.abs(n - t) < 6) return t; return n; })(
+            d.original.rotation + ((angle - d.angle) * 180) / Math.PI),
       });
     }
   }
@@ -1846,8 +1844,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       ctx.restore();
     }
 
-    // Folded strip (bottle sleeve): back = panel upright on top, front = the
-    // same panel turned upside down on the bottom half.
+    // Folded strip (bottle sleeve): front = panel upright on top; if chosen,
+    // back = the same panel turned upside down on the bottom.
     let output = canvas;
     if (foldedPanel) {
       output = document.createElement("canvas");
@@ -1858,11 +1856,13 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       // The round base in the middle gets the background color, if any.
       if (background !== "transparent") { o.fillStyle = background; o.fillRect(0, 0, output.width, output.height); }
       o.drawImage(canvas, 0, 0);
-      o.save();
-      o.translate(output.width, output.height);
-      o.rotate(Math.PI);
-      o.drawImage(canvas, 0, 0);
-      o.restore();
+      if (sleeveBack) {
+        o.save();
+        o.translate(output.width, output.height);
+        o.rotate(Math.PI);
+        o.drawImage(canvas, 0, 0);
+        o.restore();
+      }
     }
 
     return new Promise<Blob>((resolve, reject) => {
@@ -1904,7 +1904,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       } catch { if (!cancelled) setLiveError(true); }
     }, 60);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [objects, background, PRINT_WIDTH, PRINT_HEIGHT, product.id]);
+  }, [objects, background, PRINT_WIDTH, PRINT_HEIGHT, product.id, sleeveBack]);
 
   // A single confirmation click also prepares the full-resolution print file.
   // Checkout still requires an approved blob matching the unchanged design.
@@ -2117,7 +2117,10 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         <section ref={stickyWorkspaceRef} className="preview-section" id="novea-edit-workspace" style={{scrollMarginTop:24,top:stickyWorkspaceTop}}>
           <h2>Your design</h2>
           {printSpot&&<p style={{margin:"-8px 0 12px",textAlign:"center",fontSize:14,color:"#493B43"}}>
-            <b>Prints on: {spotLabel(printSpot)}</b>{" · "}{foldedPanel?"front and back: your design prints on both sides":printInches(PRINT_WIDTH,PRINT_HEIGHT)}</p>}
+            <b>Prints on: {spotLabel(printSpot)}</b>{" · "}{foldedPanel?"your design prints on the front":printInches(PRINT_WIDTH,PRINT_HEIGHT)}</p>}
+          {foldedPanel&&<label style={{display:"flex",justifyContent:"center",alignItems:"center",gap:6,fontSize:14,fontWeight:700,color:"#652c46",margin:"0 0 8px",cursor:"pointer"}}>
+            <input type="checkbox" checked={sleeveBack} onChange={e=>{setSleeveBack(e.target.checked);setObjects(o=>[...o]);}} style={{width:18,height:18}}/>
+            Also print it on the back (the zipper runs down the middle)</label>}
           {spotInfo.spots.length>1&&<div role="group" aria-label="Where should it print?" className="novea-spot-choice">
             <span>Where should it print?</span>
             {spotInfo.spots.map(s=>{const on=(chosenSpot??spotInfo.defaultSpot)===s.position;
@@ -2265,10 +2268,18 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
               padding:"3px 10px",borderRadius:12,whiteSpace:"nowrap"}}>{spotLabel(printSpot).toUpperCase()}{/chest/i.test(printSpot)?"":" OF "+(/sweater|cardigan|knit/i.test(product.name)?"SWEATER":"SHIRT")}</span>}
             {/* Safe line (owner, 12/21): 1/4 inch in from the edge of THIS
                 product's print area (300 dpi), so it fits each product. */}
-            {PRINT_WIDTH>0&&PRINT_HEIGHT>0&&<div aria-hidden="true" style={{position:"absolute",pointerEvents:"none",zIndex:500,
+            {PRINT_WIDTH>0&&PRINT_HEIGHT>0&&!foldedPanel&&<div aria-hidden="true" style={{position:"absolute",pointerEvents:"none",zIndex:500,
               left:`${Math.min(20,75/PRINT_WIDTH*100)}%`,right:`${Math.min(20,75/PRINT_WIDTH*100)}%`,
               top:`${Math.min(20,75/PRINT_HEIGHT*100)}%`,bottom:`${Math.min(20,75/PRINT_HEIGHT*100)}%`,
               border:"2px dashed rgba(101,44,70,.55)",borderRadius:2}}/>}
+            {/* Bottle sleeve (Printify template, owner 12/25): the narrow neck is at the
+                top; the safe box sits on the body. Outside it still prints (edges may be
+                cut by seams and curves). */}
+            {foldedPanel&&<div aria-hidden="true" style={{position:"absolute",pointerEvents:"none",zIndex:500,inset:0}}>
+              <div style={{position:"absolute",left:"11%",right:"14%",top:"44%",bottom:"3%",border:"2px dashed rgba(101,44,70,.6)",borderRadius:2}}>
+                <span style={{position:"absolute",top:4,left:4,fontSize:10,fontWeight:700,color:"#652c46",background:"rgba(255,255,255,.85)",padding:"1px 4px",borderRadius:6}}>Names &amp; faces here</span></div>
+              <span style={{position:"absolute",top:6,left:"50%",transform:"translateX(-50%)",fontSize:10,fontWeight:700,color:"#8a1f3d",background:"rgba(255,255,255,.85)",padding:"1px 5px",borderRadius:6,whiteSpace:"nowrap"}}>Neck of the bottle (narrow)</span>
+            </div>}
             {/* Wrap-around mugs (Printify mug template, owner 12/21): the print
                 wraps the mug; the edges meet behind the handle. Dotted lines show
                 what faces you with the handle left, away, and right. */}
@@ -2387,10 +2398,10 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                       )
                     )}
 
-                    <div className="rotate-line" />
+                    <div className={"rotate-line" + (obj.y < 30 ? " rotate-below" : "")} />
 
                     <div
-                      className="rotate-handle"
+                      className={"rotate-handle" + (obj.y < 30 ? " rotate-below" : "")}
                       title="Drag to rotate"
                       onPointerDown={(e) =>
                         startDrag(e, obj, "rotate")
@@ -3164,6 +3175,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           pointer-events: none;
         }
 
+        .rotate-handle.rotate-below { top: auto; bottom: -42px; }
+        .rotate-line.rotate-below { top: auto; bottom: -22px; }
         .rotate-handle {
           position: absolute;
           top: -42px;
