@@ -1064,11 +1064,17 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     } catch {}
   }, [product.id]);
   const [localBackupChecked,setLocalBackupChecked]=useState(false);
+  const [cartBanner,setCartBanner]=useState("");
   useEffect(() => {
     try {
       // Owner 12/25: "Edit design" from the cart brings back that exact design.
       const cartKey = new URLSearchParams(window.location.search).get("cartEdit");
       const fromCart = cartKey ? readCart().find(i => i.productType + "|" + i.artworkHash === cartKey)?.layers : undefined;
+      if (cartKey && !fromCart) {
+        const inCart = readCart().some(i => i.productType + "|" + i.artworkHash === cartKey);
+        setCartBanner(inCart ? "This cart item was added before designs were kept with the cart, so it can't reopen. Remove it from the cart and add it again."
+          : "This item isn't in your cart anymore, so its design couldn't be brought back.");
+      }
       if (fromCart && Array.isArray(fromCart.objects) && fromCart.objects.length && fromCart.width > 0 && fromCart.height > 0) {
         const factor = Math.min(PRINT_WIDTH / fromCart.width, PRINT_HEIGHT / fromCart.height);
         const layers: DesignObject[] = (fromCart.objects as DesignObject[]).map(o => ({...o,
@@ -1081,7 +1087,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         if (validBackground(fromCart.background)) setBackground(fromCart.background);
         // The design is back; don't also reopen the saved copy (it would ask to replace).
         try { const u = new URL(window.location.href); u.searchParams.delete("saved"); window.history.replaceState(null, "", u.toString()); } catch {}
-        setMessage("Your cart design is back. Make changes, then tap Add to cart to update it.");
+        setCartBanner("Your cart design is back. Make changes, then tap Add to cart to update it.");
         setDraftReady(true);
         return;
       }
@@ -2101,7 +2107,6 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   async function saveCartCopy(): Promise<string | null> {
     cartLayers.current = null;
     try {
-      if (!accountId) return null;
       const layers = await Promise.all(objects.map(async obj => {
         if (obj.type !== "photo" || !obj.src || !obj.src.startsWith("blob:")) return {...obj, clearSrc: undefined};
         const blob = await (await fetch(obj.src)).blob();
@@ -2109,14 +2114,15 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           r.onload = () => resolve(String(r.result)); r.onerror = () => reject(new Error("read")); r.readAsDataURL(blob); });
         return {...obj, src, clearSrc: undefined};
       }));
+      // Keep the pieces with the cart item first (if small enough), before anything else can fail.
+      if (JSON.stringify(layers).length < 1_500_000) cartLayers.current = {objects: layers, background, width: PRINT_WIDTH, height: PRINT_HEIGHT};
       const bitmap = await createImageBitmap(await generatePrintArtwork(true));
       const c = document.createElement("canvas"); c.width = 360; c.height = Math.round(360 / (bitmap.width / bitmap.height));
       c.getContext("2d")?.drawImage(bitmap, 0, 0, c.width, c.height); bitmap.close();
-      // Keep the pieces with the cart item too (if small enough for the browser).
-      if (JSON.stringify(layers).length < 1_500_000) cartLayers.current = {objects: layers, background, width: PRINT_WIDTH, height: PRINT_HEIGHT};
       const design_data = {version: 1, format: "keepsake-layers", background, objects: layers, thumbnail: c.toDataURL("image/jpeg", .8)};
       if (new Blob([JSON.stringify(design_data)]).size > 8 * 1024 * 1024) return null;
       const title = (designTitle.trim() || defaultTitle) + " (in cart " + new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + ")";
+      if (!accountId) return null;
       const { data, error } = await supabase.from("saved_designs")
         .insert({ title, design_data, updated_at: new Date().toISOString(), user_id: accountId, product_type: productType })
         .select("id").single();
@@ -2230,6 +2236,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       </header>
       <div className="workspace">
         <section ref={stickyWorkspaceRef} className="preview-section" id="novea-edit-workspace" style={{scrollMarginTop:24,top:stickyWorkspaceTop}}>
+          {cartBanner&&<p role="status" style={{margin:"0 0 10px",padding:"8px 12px",borderRadius:10,background:"#E8F1EA",color:"#2F5E3B",fontWeight:700,fontSize:14,textAlign:"center"}}>{cartBanner}</p>}
           <h2>Your design</h2>
           {printSpot&&<p style={{margin:"-8px 0 12px",textAlign:"center",fontSize:14,color:"#493B43"}}>
             <b>Prints on: {spotLabel(printSpot)}</b>{" · "}{foldedPanel?"your design prints on the front":printInches(PRINT_WIDTH,PRINT_HEIGHT)}</p>}
