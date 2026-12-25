@@ -82,6 +82,32 @@ export default function HomeV2(){
     if(found){slides.push(found);topUsed.add(photo(found));}
   }
 
+  // Owner 12/25: more groups of items under the first row (photos never repeat).
+  // Pick the most giftable kinds first, then fill the rest of the box.
+  const pickOrdered=(res:RegExp[],ok:(i:Item)=>boolean)=>{
+    const out:Item[]=[];const names=new Set<string>();
+    const kind=(i:Item)=>res.findIndex(re=>re.test(i.title));
+    const add=(i:Item)=>{out.push(i);names.add(shortName(i.title));topUsed.add(photo(i));};
+    const fits=(i:Item)=>ok(i)&&kind(i)>=0&&!topUsed.has(photo(i))&&!names.has(shortName(i.title));
+    // One of each kind first, in order; then a second of a kind if room is left.
+    for(const re of res){if(out.length>=4)break;const f=items.find(i=>fits(i)&&kind(i)===res.indexOf(re));if(f)add(f);}
+    for(const i of items){if(out.length>=4)break;if(fits(i)&&out.filter(o=>kind(o)===kind(i)).length<2)add(i);}
+    return out;
+  };
+  const notKidsPets=(i:Item)=>!/\b(?:pet|dog|cat|baby|kids?|toddler|youth|infant)\b/i.test(i.title);
+  const moreBoxes=[
+    {title:"Mugs & drinkware",href:SHOP+"?q=mug",more:"Shop mugs & more",tint:"#FFFFFF",
+      list:pickOrdered([/coffee mug|ceramic mug/i,/tumbler/i,/travel mug/i,/(?:water )?bottle/i,/wine glass|pint glass|drinking glass|can cooler/i],i=>i.category!=="Pet Accessories")},
+    {title:"Clothing",href:SHOP+"?category=Clothing",more:"Shop clothing",tint:"#FFFFFF",
+      list:pickOrdered([/\bt-?shirt|\btee\b/i,/hoodie/i,/crewneck|sweatshirt/i,/long sleeve/i,/beanie/i,/socks|tank|polo|\bcap\b/i],notKidsPets)},
+    {title:"Home decor",href:SHOP+"?category=Home",more:"Shop home decor",tint:"#FFFFFF",
+      list:pickOrdered([/pillow/i,/blanket/i,/\bsign\b/i,/doormat|door mat/i,/canvas print|wall canvas|poster/i,/coaster/i],i=>!/\bcap\b|hat\b/i.test(i.title)&&notKidsPets(i))},
+    {title:"Bags & totes",href:SHOP+"?category=Bags",more:"Shop bags",tint:"#FFFFFF",
+      list:pickOrdered([/tote/i,/backpack/i,/pouch/i,/duffel|weekender/i,/drawstring/i],notKidsPets)},
+    {title:"Jewelry & keepsakes",href:SHOP+"?category=Jewelry",more:"Shop jewelry",tint:"#FFFFFF",
+      list:pickOrdered([/necklace|pendant|locket/i,/bracelet/i,/earring/i,/ornament/i,/keychain/i],i=>!/airtag/i.test(i.title))},
+  ].filter(b=>b.list.length>=2);
+
   const slideCount=slides.length;
   useEffect(()=>{
     if(paused||still||slideCount<2)return;
@@ -142,16 +168,32 @@ export default function HomeV2(){
             <a className="nh-box-more" href={b.href}>{b.more}</a>
           </div>)}
           <div className="nh-box" style={{background:"#FFF6E5"}}>
-            <h2>Three ways to make it yours</h2>
+            <h2>How it works</h2>
             <div className="nh-box-ways">
-              <a href="/creative-studio/gallery"><span aria-hidden="true">🎨</span><span><b>Color a design</b><small>Pick a page and add your colors</small></span></a>
-              <a href="/creative-studio/products"><span aria-hidden="true">📷</span><span><b>Upload a photo</b><small>Pets, family, kids&apos; art</small></span></a>
-              <a href={SHOP}><span aria-hidden="true">🎁</span><span><b>Shop gifts</b><small>Add a name and order</small></span></a>
+              <a href={SHOP}><span aria-hidden="true">1</span><span><b>Pick a gift</b><small>Mug, shirt, blanket and more</small></span></a>
+              <div className="nh-way-step"><span aria-hidden="true">2</span><span><b>Make it yours</b><small><a href={SHOP}>Add a photo or name</a>, or <a href="/creative-studio/gallery">color one of our designs</a></small></span></div>
+              <div className="nh-way-step"><span aria-hidden="true">3</span><span><b>We print and ship it</b><small>Made just for you</small></span></div>
             </div>
           </div>
         </div>
       </div>
     </section>
+
+    {moreBoxes.length>0&&<section className="nh-wrap nh-more-boxes" aria-label="More gift ideas">
+      <div className="nh-boxes">
+        {moreBoxes.map(b=><div key={b.title} className="nh-box" style={{background:b.tint}}>
+          <h2><a href={b.href}>{b.title}</a></h2>
+          <div className="nh-box-grid">
+            {b.list.map(it=><a key={it.blueprintId} href={productHref(it.title)} className="nh-box-item">
+              <span className="nh-box-img"><img src={photo(it)} alt="" loading="lazy"/></span>
+              <span className="nh-box-name">{shortName(it.title)}</span>
+              <span className="nh-box-price">{it.priceVaries?"from ":""}{money(it.priceFromCents as number)}</span>
+            </a>)}
+          </div>
+          <a className="nh-box-more" href={b.href}>{b.more}</a>
+        </div>)}
+      </div>
+    </section>}
 
     <section className="nh-free" aria-labelledby="nh-free-title">
       <div className="nh-wrap nh-free-inner">
@@ -230,6 +272,7 @@ export default function HomeV2(){
       .nh-offer .nh-btn{padding:11px 22px;font-size:15px}
       .nh-offer small{font-size:12px;color:#EBD3DE}
       .nh-btn-ghost{background:transparent;color:#FFFFFF!important;border:2px solid #FFFFFF}
+      .nh-more-boxes{padding:0 16px 22px;margin-top:-6px}
       .nh-boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
       .nh-box{border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
       .nh-hero .nh-box h2{margin:0;font-family:Georgia,'Times New Roman',serif;font-size:21px;color:#652C46}
@@ -244,8 +287,9 @@ export default function HomeV2(){
       .nh-box-color{display:block;aspect-ratio:1/1;background:#FFFFFF;border-radius:10px;overflow:hidden}
       .nh-box-color img{width:100%;height:100%;object-fit:contain;display:block}
       .nh-box-ways{display:flex;flex-direction:column;gap:10px;flex:1}
-      .nh-box-ways a{display:flex;gap:12px;align-items:center;background:#FFFFFF;border-radius:12px;padding:12px;flex:1}
-      .nh-box-ways a>span:first-child{font-size:26px}
+      .nh-box-ways>a,.nh-box-ways>.nh-way-step{display:flex;gap:12px;align-items:center;background:#FFFFFF;border-radius:12px;padding:12px;flex:1}
+      .nh-box-ways>*>span:first-child{flex:0 0 30px;height:30px;border-radius:50%;background:#652C46;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+      .nh-box-ways small a{color:#652C46;text-decoration:underline}
       .nh-box-ways b{display:block;color:#652C46;font-size:15px}
       .nh-box-ways small{display:block;color:#4D3A42;font-size:12.5px;line-height:1.35}
       .nh-box-note{margin:0;font-size:14px;line-height:1.45;color:#4D3A42}
