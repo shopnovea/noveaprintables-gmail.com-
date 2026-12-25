@@ -12,12 +12,13 @@ const ACTIVITY_GROUPS: Array<[string, string]> = [["brain_games", "Brain Games"]
   ["little_learners", "Little Learners"], ["word_fun", "Word Fun"], ["creative_activities", "Creative Activities"], ["seasonal_fun", "Seasonal Fun"]];
 
 /** Handwritten cursive sheets made from a real journal's words (owner, 12/24). PDFs in /public/cursive-hand. */
-const HAND_SHEETS: Array<[string, string]> = [["this-is-my-day", "This is my day"], ["sunday-is-my-day", "Sunday is my day"],
+const HAND_SHEETS: Array<[string, string]> = [["happy-birthday-kim", "Happy Birthday Kim"], ["august-is-ginas-month", "August is Gina's month"],
+  ["this-is-my-day", "This is my day"], ["sunday-is-my-day", "Sunday is my day"],
   ["this-is-my-family", "This is my family"], ["i-wash-and-dry", "I wash and dry"], ["i-fold-them", "I fold them"],
   ["practice-words-1", "Practice words: day, out, dry"], ["practice-words-2", "Practice words: fold, wash, all"],
   ["practice-words-3", "Practice words: here, one, keep"],
-  ["happy-birthday-kim", "Happy Birthday Kim"], ["valentines-day", "Valentine's day"], ["merry-christmas", "Merry Christmas"],
-  ["august-is-ginas-month", "August is Gina's month"], ["i-made-toast", "I made toast"], ["i-played-games", "I played games"],
+  ["valentines-day", "Valentine's day"], ["merry-christmas", "Merry Christmas"],
+  ["i-made-toast", "I made toast"], ["i-played-games", "I played games"],
   ["i-fed-my-cat", "I fed my cat"], ["i-took-a-nap", "I took a nap"], ["let-the-cat-in", "Let the cat in"],
   ["i-played-with-my-cat", "I played with my cat"], ["practice-words-4", "Practice words: cat, nap, toast"]];
 
