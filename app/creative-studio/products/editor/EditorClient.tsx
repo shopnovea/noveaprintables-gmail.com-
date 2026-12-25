@@ -22,7 +22,7 @@ import { selectedColor,colorSwatchColor } from "../productSelectionColor";
 
 import { supabase } from "../../../../lib/supabase";
 import { uploadApprovedPrintArtwork } from "../../../../lib/upload-approved-print-artwork";
-import { addToCart, designThumbnail, removeCartItemByKey } from "../../../../lib/cart-store";
+import { addToCart, designThumbnail, removeCartItemByKey, readCart, cartCount, CART_EVENT } from "../../../../lib/cart-store";
 import { LARGE_ARTWORK_LIMIT } from "../../../../lib/artwork-limits";
 import {SPECIALTY_EDITOR_OPTIONS} from "../../../../lib/specialty-editor-options";
 import {SPECIALTY_SALE_OPTIONS} from "../../../../lib/specialty-sale-data";
@@ -1332,6 +1332,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     if (id && openedLink.current !== id && savedDesigns.some(d => d.id === id && d.product_type === productType)) {
       openedLink.current = id;
       void importSavedDesign(id);
+    } else if (id && openedLink.current !== id && !designsError) {
+      openedLink.current = id;
+      setError("We couldn't find this saved design on this product. Check My Designs.");
     }
   }, [accountId, designsLoading, savedDesigns]);
 
@@ -1460,7 +1463,12 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       setSelected(null);
       setError(""); setMessage("Saved design imported as editable layers.");
     } catch (err) {
-      if (accountRef.current === owner) setDesignsError(err instanceof Error ? err.message : "Unable to import artwork.");
+      if (accountRef.current === owner) {
+        setDesignsError(err instanceof Error ? err.message : "Unable to import artwork.");
+        // Opened from a link (the cart or My Designs): say so where the shopper is looking.
+        if (new URLSearchParams(window.location.search).get("saved") === id)
+          setError("We couldn't reopen this design: " + (err instanceof Error ? err.message : "please try again") + " It's still in My Designs.");
+      }
     } finally { setImporting(false); }
   }
 
@@ -2019,6 +2027,12 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   // Owner 12/25: save the approved design and put it in the cart instead of
   // paying now. Same checks as checkout run again on the cart page.
   const [cartNote, setCartNote] = useState("");
+  const [cartCountNow, setCartCountNow] = useState(0);
+  useEffect(() => {
+    const update = () => setCartCountNow(cartCount(readCart()));
+    update(); window.addEventListener(CART_EVENT, update); window.addEventListener("storage", update);
+    return () => { window.removeEventListener(CART_EVENT, update); window.removeEventListener("storage", update); };
+  }, []);
   // The print partner's picture of this exact design on the product, once made.
   const [mockupUrl, setMockupUrl] = useState<string | null>(null);
   // The price the shopper sees on this page (same one checkout re-checks).
@@ -2043,7 +2057,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       c.getContext("2d")?.drawImage(bitmap, 0, 0, c.width, c.height); bitmap.close();
       const design_data = {version: 1, format: "keepsake-layers", background, objects: layers, thumbnail: c.toDataURL("image/jpeg", .8)};
       if (new Blob([JSON.stringify(design_data)]).size > 8 * 1024 * 1024) return null;
-      const title = (designTitle.trim() || defaultTitle) + " (in cart)";
+      const title = (designTitle.trim() || defaultTitle) + " (in cart " + new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + ")";
       const { data, error } = await supabase.from("saved_designs")
         .insert({ title, design_data, updated_at: new Date().toISOString(), user_id: accountId, product_type: productType })
         .select("id").single();
@@ -2093,7 +2107,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         ...(test ? { test: true } : {}),
       }, keepQty || 1);
       if (!result.ok) throw new Error(result.message);
-      setCartNote(keepQty ? "Your cart item was updated with this design." : result.message);
+      setCartNote((keepQty ? "Your cart item was updated with this design." : result.message) +
+        (savedCopy ? "" : " (We couldn't save a copy to reopen it from the cart; use Save My Design if you want to edit it later.)"));
     } catch (err) {
       setCheckoutError(err instanceof Error ? err.message : "Couldn't add to cart.");
     } finally {
@@ -2147,6 +2162,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         <div className="novea-editor-meta">
           <span>{product.option}</span>
           <strong aria-live="polite">{renderPriceWithGreenShipping(displayPriceText)}</strong>
+          {/* Owner 12/25: the store header is hidden here, so show the cart. */}
+          <a href="/cart" style={{marginLeft:14,color:"#652c46",fontWeight:700,textDecoration:"none",whiteSpace:"nowrap"}}>
+            🛒 Cart{cartCountNow>0&&<span style={{marginLeft:4,background:"#652c46",color:"#fff",borderRadius:10,padding:"1px 7px",fontSize:12}}>{cartCountNow}</span>}</a>
         </div>
         {draftWarning&&<p role="alert">{draftWarning}</p>}
       </header>
