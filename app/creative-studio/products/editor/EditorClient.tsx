@@ -542,7 +542,16 @@ export default function UniversalPage() {
           setBabyEditorOptions([]);setVariant(null);
         }finally{if(active)setReady(true);}
       }else{
-        const blueprintId=Number(params.get("blueprintId"));
+        let blueprintId=Number(params.get("blueprintId"));
+        const editKey=params.get("cartEdit");
+        if(!(blueprintId>0)&&editKey){
+          const item=readCart().find(i=>i.productType+"|"+i.artworkHash===editKey);
+          let fromItem=Number(item?.blueprintId);
+          if(!(fromItem>0)&&item?.editorHref){
+            try{fromItem=Number(new URL(item.editorHref,window.location.origin).searchParams.get("blueprintId"));}catch{}
+          }
+          if(fromItem>0)blueprintId=fromItem;
+        }
         if(id&&/^[1-9][0-9]{1,8}$/.test(id)&&
            Number.isSafeInteger(blueprintId)&&blueprintId>0){
           setReady(false);
@@ -599,6 +608,11 @@ export default function UniversalPage() {
   // The editor displays the same small U.S.-eligible assortment as the shop.
   if(!ready)return <p style={{textAlign:"center"}}>Loading selected product…</p>;
   if(!product)return <div style={{padding:30,textAlign:"center"}}>
+     {typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("cartEdit")
+       ?<p role="status" style={{margin:"0 auto 14px",maxWidth:520,padding:"10px 14px",borderRadius:10,
+          background:"#FBEAEA",color:"#7A2E3A",fontWeight:700}}>
+          We couldn't reopen this cart item. It was added before this fix. Please remove it from
+          your cart, design it again and tap Add to cart. <a href="/cart">Back to cart</a></p>:null}
      <h2>Select a product</h2><p>Choose a product from our organized collection to start designing.</p>
      <Link href="/creative-studio/products">Browse all products</Link>
    </div>;
@@ -2168,6 +2182,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       if (savedCopy) link.searchParams.set("saved", savedCopy); else link.searchParams.delete("saved");
       link.searchParams.set("cartEdit", checkoutType + "|" + saved.artworkHash);
       link.searchParams.delete("checkout");
+      if (expansionBlueprintId) link.searchParams.set("blueprintId", String(expansionBlueprintId));
       const href = link.pathname + link.search;
       const result = addToCart({
         productType: checkoutType, variantId: product.id, artworkId: saved.artworkId, artworkHash: saved.artworkHash,
@@ -2175,6 +2190,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         priceCents: cartPriceCents as number, productImage: mockupUrl || product.referenceImage || undefined,
         designThumb: mockupUrl ? undefined : await designThumbnail(approval.blob), editorHref: href,
         ...(test ? { test: true } : {}),
+        ...(expansionBlueprintId ? { blueprintId: expansionBlueprintId } : {}),
         ...(cartLayers.current ? { layers: cartLayers.current } : {}),
       }, keepQty || 1);
       if (!result.ok) throw new Error(result.message);

@@ -8,6 +8,8 @@ export type CartItem = {
   name: string; option: string; priceCents: number; productImage?: string; designThumb?: string;
   editorHref: string; addedAt: number;
   test?: boolean; // owner practice item (Stripe test card only)
+  /** Product family number newer products need to reopen in the editor. */
+  blueprintId?: number;
   /** The design pieces, so "Edit design" can bring the exact design back. */
   layers?: { objects: unknown[]; background: string; width: number; height: number };
 };
@@ -35,6 +37,12 @@ export function addToCart(item: Omit<CartItem, "quantity" | "addedAt">, quantity
   if (same) {
     if (same.quantity >= MAX_QTY) return { ok: false, message: `You already have ${MAX_QTY} of this in your cart. For 10 or more, ask for a bulk quote.` };
     same.quantity += 1;
+    // Keep the newest way back to the design (older items may lack it).
+    same.editorHref = item.editorHref;
+    if (item.layers) same.layers = item.layers;
+    if (item.blueprintId) same.blueprintId = item.blueprintId;
+    if (item.productImage) same.productImage = item.productImage;
+    if (item.designThumb) same.designThumb = item.designThumb;
     write(items);
     return { ok: true, message: "Added another one to your cart." };
   }
