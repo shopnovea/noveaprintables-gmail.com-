@@ -132,6 +132,29 @@ const colors = [
 
 const textColors = ["#000000", "#FFFFFF", "#555555", "#B8B8B8", "#795548", "#E8D8C3", "#D62828", "#F28C28", "#F4D03F", "#76A66A", "#216B45", "#36B9C5", "#3478D4", "#182B55", "#8954B3", "#E77DA5", "#C39BA7", "#BFD3E3"];
 
+// Owner 12/25: gradient backgrounds (one color fading into another).
+// Stored as "grad:#from:#to:dir" with dir v (top to bottom), h (left to right) or d (diagonal).
+const GRAD_RE = /^grad:(#[0-9a-f]{6}):(#[0-9a-f]{6}):([vhd])$/i;
+function validBackground(v: unknown): v is string {
+  return typeof v === "string" && (v === "transparent" || /^#[0-9a-f]{6}$/i.test(v) || GRAD_RE.test(v));
+}
+function cssBackground(v: string): string {
+  const m = GRAD_RE.exec(v);
+  if (!m) return v;
+  return "linear-gradient(" + (m[3] === "h" ? "to right" : m[3] === "d" ? "to bottom right" : "to bottom") + "," + m[1] + "," + m[2] + ")";
+}
+function paintBackground(ctx: CanvasRenderingContext2D, v: string, w: number, h: number) {
+  if (v === "transparent") return;
+  const m = GRAD_RE.exec(v);
+  if (m) {
+    const g = m[3] === "h" ? ctx.createLinearGradient(0, 0, w, 0) : m[3] === "d" ? ctx.createLinearGradient(0, 0, w, h) : ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, m[1]); g.addColorStop(1, m[2]);
+    ctx.fillStyle = g;
+  } else ctx.fillStyle = v;
+  ctx.fillRect(0, 0, w, h);
+}
+const GRADIENT_PRESETS = ["grad:#F8C8DC:#C3A6D6:v", "grad:#B9D3E3:#CDEBD8:v", "grad:#FFD6A5:#F8A5C2:v", "grad:#FDE68A:#F97316:v", "grad:#A5B4FC:#652C46:v", "grad:#FFFFFF:#B9D3E3:v"];
+
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
@@ -917,7 +940,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   useEffect(() => {
     let active = true;
     setMerchTestCheckoutEnabled(false);
-    if (!accountEmail || mousePadCheckout || displayPrice === undefined)
+    // Owner 12/25: newer products get their price live (no saved price list),
+    // so the owner test box must show for those too.
+    if (!accountEmail || mousePadCheckout || (displayPrice === undefined && !verifiedPreview))
       return () => { active = false; };
     supabase.auth.getSession().then(async ({data:{session}}) => {
       if (!session?.access_token || !active) return;
@@ -930,7 +955,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       if (active) setTestCheckoutNote(result?.enabled !== true && typeof result?.message === "string" ? result.message : "");
     }).catch(() => { if (active) setMerchTestCheckoutEnabled(false); });
     return () => { active = false; };
-  }, [accountEmail, mousePadCheckout, displayPrice]);
+  }, [accountEmail, mousePadCheckout, displayPrice, !!verifiedPreview]);
   // A previous product's print proof must never approve a newly selected variant.
   const layoutRef = useRef({id:product.id,width:PRINT_WIDTH,height:PRINT_HEIGHT});
   const proofCurrent = layoutRef.current.id === product.id &&
@@ -1060,7 +1085,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           }));
           setObjects(layers);
           nextId.current = Math.max(0, ...layers.map(o => o.id)) + 1;
-          setBackground(transfer.background === "transparent" || /^#[0-9a-f]{6}$/i.test(transfer.background ?? "") ? transfer.background! : "transparent");
+          setBackground(validBackground(transfer.background) ? transfer.background : "transparent");
           sessionStorage.removeItem("novea-studio-coloring-handoff-v1");
           sessionStorage.removeItem("novea-studio-ready-handoff-v1");
           sessionStorage.removeItem("novea-studio-product-handoff-v1");
@@ -1107,7 +1132,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           }));
           setObjects(layers);
           nextId.current = Math.max(0, ...layers.map(o => o.id)) + 1;
-          if (d.background === "transparent" || /^#[0-9a-f]{6}$/i.test(d.background)) setBackground(d.background);
+          if (validBackground(d.background)) setBackground(d.background);
         }
       }
     } catch { setDraftWarning("Unable to restore your working design."); }
@@ -1145,7 +1170,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             }));
             setObjects(layers);
             nextId.current=Math.max(0,...layers.map(o=>o.id))+1;
-            if(d.background==="transparent"||/^#[0-9a-f]{6}$/i.test(d.background))
+            if(validBackground(d.background))
               setBackground(d.background);
             setDraftWarning("");
             setMessage("Your previous working design was restored. Review it before checkout.");
@@ -1393,7 +1418,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       if (error || !data) throw new Error("Unable to open this design.");
       const d = data.design_data;
       if (data.product_type === productType) {
-        if (!d || d.version !== 1 || d.format !== "keepsake-layers" || !Array.isArray(d.objects) || !(d.background === "transparent" || /^#[0-9a-f]{6}$/i.test(d.background))) throw new Error("Unsupported product design.");
+        if (!d || d.version !== 1 || d.format !== "keepsake-layers" || !Array.isArray(d.objects) || !validBackground(d.background)) throw new Error("Unsupported product design.");
         const layers: DesignObject[] = d.objects.map((obj: DesignObject) => {
           if (!obj || !["photo", "text"].includes(obj.type) || ![obj.x,obj.y,obj.scale,obj.rotation].every(Number.isFinite) || obj.scale <= 0 || (obj.type === "photo" && !/^data:image\/(png|jpeg|webp);base64,/i.test(obj.src || ""))) throw new Error("Invalid saved layer.");
           return {...obj, id: nextId.current++};
@@ -1733,10 +1758,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
 
-    if (background !== "transparent") {
-      ctx.fillStyle = background;
-      ctx.fillRect(0, 0, PRINT_WIDTH, PRINT_HEIGHT);
-    }
+    paintBackground(ctx, background, PRINT_WIDTH, PRINT_HEIGHT);
 
     await document.fonts.ready;
 
@@ -1862,7 +1884,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       const o = output.getContext("2d");
       if (!o) throw new Error("Unable to create print artwork.");
       // The round base in the middle gets the background color, if any.
-      if (background !== "transparent") { o.fillStyle = background; o.fillRect(0, 0, output.width, output.height); }
+      paintBackground(o, background, output.width, output.height);
       o.drawImage(canvas, 0, 0);
       if (sleeveBack) {
         o.save();
@@ -2307,7 +2329,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             tabIndex={0}
             aria-label="Product design workspace"
             className="mouse-pad"
-            style={{ background: engraved ? "#9b9b9b" : background === "transparent" && fabricProduct ? (isTote ? toteColors(product.option).body : fabricColor(product.option) || "#ffffff") : background,  aspectRatio: RATIO, maxWidth: Math.min(650, 600*RATIO), margin: "auto", borderRadius: 0, transform:ribbonMagnified?"scaleX(8)":undefined, transformOrigin:ribbonMagnified?"center top":undefined }}
+            style={{ background: engraved ? "#9b9b9b" : background === "transparent" && fabricProduct ? (isTote ? toteColors(product.option).body : fabricColor(product.option) || "#ffffff") : cssBackground(background),  aspectRatio: RATIO, maxWidth: Math.min(650, 600*RATIO), margin: "auto", borderRadius: 0, transform:ribbonMagnified?"scaleX(8)":undefined, transformOrigin:ribbonMagnified?"center top":undefined }}
             onDragOver={e => e.preventDefault()}
             onDrop={e => { e.preventDefault(); void uploadArtwork(e.dataTransfer.files[0]); }}
             onPointerDown={() => {
@@ -2878,7 +2900,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
 
                 {/* Owner 12/25: a round rainbow "more colors" button like the text colors,
                     not a square box; a picked custom color shows as its own dot. */}
-                {background !== "transparent" && !colors.some(c => c.toLowerCase() === background.toLowerCase()) &&
+                {background !== "transparent" && !GRAD_RE.test(background) && !colors.some(c => c.toLowerCase() === background.toLowerCase()) &&
                   <button type="button" className="swatch" aria-label={`Background ${background}`} aria-pressed={true}
                     style={{ background, outline: "2px solid #555" }} />}
                 <label title="More colors" className="swatch" style={{ position: "relative", overflow: "hidden", display: "inline-block", cursor: "pointer",
@@ -2895,6 +2917,29 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                   />
                 </label>
               </div>
+              {/* Owner 12/25: gradient = one color fading into another. */}
+              {(()=>{const m=/^grad:(#[0-9a-f]{6}):(#[0-9a-f]{6}):([vhd])$/i.exec(background);
+                const from=m?m[1]:(/^#[0-9a-f]{6}$/i.test(background)?background:"#F8C8DC"), to=m?m[2]:"#C3A6D6", dir=m?m[3]:"v";
+                const set=(f:string,t:string,d:string)=>{setBackground("grad:"+f+":"+t+":"+d);setMessage("");};
+                return <div style={{marginTop:12}}>
+                  <p className="note" style={{margin:"0 0 6px",fontWeight:700}}>Gradient (one color fading into another)</p>
+                  <div className="colors">
+                    {GRADIENT_PRESETS.map(g=><button key={g} type="button" className="swatch" aria-label={"Gradient "+g.slice(5)} aria-pressed={background===g}
+                      style={{background:cssBackground(g),outline:background===g?"2px solid #555":"none"}} onClick={()=>{setBackground(g);setMessage("");}}/>)}
+                  </div>
+                  <div style={{display:"flex",flexWrap:"wrap",gap:10,alignItems:"center",marginTop:8,fontSize:14}}>
+                    <label style={{display:"inline-flex",alignItems:"center",gap:6}}>From
+                      <input type="color" aria-label="Gradient from color" value={from} onChange={e=>set(e.target.value,to,dir)} style={{width:34,height:34}}/></label>
+                    <label style={{display:"inline-flex",alignItems:"center",gap:6}}>To
+                      <input type="color" aria-label="Gradient to color" value={to} onChange={e=>set(from,e.target.value,dir)} style={{width:34,height:34}}/></label>
+                    <span role="group" aria-label="Gradient direction" style={{display:"inline-flex",gap:4}}>
+                      {([["v","↓","Top to bottom"],["h","→","Left to right"],["d","↘","Corner to corner"]] as Array<[string,string,string]>).map(([d,ic,l])=>
+                        <button key={d} type="button" title={l} aria-label={l} aria-pressed={m?dir===d:false} onClick={()=>set(from,to,d)}
+                          style={{minWidth:38,minHeight:34,fontSize:17,fontWeight:700,border:"1px solid #c9bfc4",borderRadius:8,
+                            background:m&&dir===d?"#FBF4F7":"#fff",color:"#652c46",outline:m&&dir===d?"2px solid #652c46":"none"}}>{ic}</button>)}
+                    </span>
+                  </div>
+                </div>;})()}
             </div>
           </details>}
 
