@@ -247,6 +247,13 @@ export default function Checks(){
         <button type="button" style={{...btn,opacity:priceBusy?.6:1}} disabled={priceBusy} onClick={()=>void loadPrices(shown)}>
           {priceBusy?"Checking…":`Show U.S. printers (${shown.length})`}</button>
         {priceNote&&<p style={{fontSize:13,fontWeight:700}}>{priceNote}</p>}
+        <div style={{display:"flex",gap:8,flexWrap:"wrap",margin:"8px 0"}}>
+          <button type="button" style={{...btn,background:"#fff",color:"#652C46",border:"2px solid #652C46"}}
+            onClick={()=>setTicked(t=>new Set([...t,...shown.map(m=>m.blueprintId)]))}>Tick all shown ({shown.length})</button>
+          <button type="button" style={{...btn,background:"#fff",color:"#652C46",border:"2px solid #652C46"}}
+            onClick={()=>setTicked(t=>new Set([...t].filter(id=>!shown.some(m=>m.blueprintId===id))))}>Untick all shown</button>
+          {ticked.size>0&&<span style={{alignSelf:"center",fontSize:13}}>{ticked.size} ticked</span>}
+        </div>
         <ol style={{paddingLeft:22}}>{shown.map(m=>{const p=priceMap[m.blueprintId];return <li key={m.blueprintId} style={{padding:"4px 0"}}>
           <label style={{display:"inline-flex",gap:6,alignItems:"center",cursor:"pointer"}}>
             <input type="checkbox" checked={ticked.has(m.blueprintId)} onChange={()=>setTicked(t=>toggle(t,m.blueprintId))}/>
@@ -265,6 +272,8 @@ export default function Checks(){
             Check prices ({new Set([...ticked,...(pasted.match(/\d{1,7}/g)??[]).map(Number)]).size})</button>
           <button type="button" style={{...btn,background:"#2F5E3B",opacity:addBusy||!approve.size?.6:1}} disabled={addBusy||!approve.size} onClick={()=>void addToShop()}>
             Add to shop ({approve.size})</button>
+          {checkRows.some(c=>c!=="waiting"&&c.ok)&&<button type="button" style={{...btn,background:"#fff",color:"#2F5E3B",border:"2px solid #2F5E3B"}}
+            onClick={()=>setApprove(new Set(checkRows.flatMap(c=>c!=="waiting"&&c.ok?[c.blueprintId]:[])))}>Tick all ready</button>}
         </div>
         {addNote&&<p style={{fontWeight:700}}>{addNote}</p>}
         {checkRows.length>0&&<ul style={{listStyle:"none",padding:0,margin:0,display:"flex",flexDirection:"column",gap:8}}>
