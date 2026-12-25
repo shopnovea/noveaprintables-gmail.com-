@@ -173,23 +173,14 @@ export default function HomeV2(){
             <a className="nh-box-more" href={b.href}>{b.more}</a>
           </div>)}
           <div className="nh-box" style={{background:"#FFF6E5"}}>
-            <h2><a href="/creative-studio/gallery">Color it, gift it</a></h2>
-            <a href="/creative-studio/gallery" className="nh-box-color">
-              <img src="/creative-studio/designs/v2/butterfly-garden.png" alt="Butterfly Garden coloring page"/>
-            </a>
-            <p className="nh-box-note">Color a free page online, then put it on a mug, tote or ornament.</p>
-            <a className="nh-box-more" href="/creative-studio/gallery">Start coloring</a>
+            <h2>Three ways to make it yours</h2>
+            <div className="nh-box-ways">
+              <a href="/creative-studio/gallery"><span aria-hidden="true">🎨</span><span><b>Color a design</b><small>Pick a page and add your colors</small></span></a>
+              <a href="/creative-studio/products"><span aria-hidden="true">📷</span><span><b>Upload a photo</b><small>Pets, family, kids&apos; art</small></span></a>
+              <a href={SHOP}><span aria-hidden="true">🎁</span><span><b>Shop gifts</b><small>Add a name and order</small></span></a>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
-
-    <section className="nh-wrap nh-section" aria-labelledby="nh-ways">
-      <h2 id="nh-ways">Three ways to make it yours</h2>
-      <div className="nh-ways">
-        <a href="/creative-studio/gallery"><span>🎨</span><b>Color a design</b><small>Pick a page and add your colors</small></a>
-        <a href="/creative-studio/products"><span>📷</span><b>Upload a photo</b><small>Pets, family, kids&apos; art</small></a>
-        <a href={SHOP}><span>🎁</span><b>Shop gifts</b><small>Add a name and order</small></a>
       </div>
     </section>
 
@@ -349,6 +340,11 @@ export default function HomeV2(){
       .nh-box-more{margin-top:auto;font-weight:700;color:#652C46!important}
       .nh-box-color{display:block;aspect-ratio:1/1;background:#FFFFFF;border-radius:10px;overflow:hidden}
       .nh-box-color img{width:100%;height:100%;object-fit:contain;display:block}
+      .nh-box-ways{display:flex;flex-direction:column;gap:10px;flex:1}
+      .nh-box-ways a{display:flex;gap:12px;align-items:center;background:#FFFFFF;border-radius:12px;padding:12px;flex:1}
+      .nh-box-ways a>span:first-child{font-size:26px}
+      .nh-box-ways b{display:block;color:#652C46;font-size:15px}
+      .nh-box-ways small{display:block;color:#4D3A42;font-size:12.5px;line-height:1.35}
       .nh-box-note{margin:0;font-size:14px;line-height:1.45;color:#4D3A42}
       @media(max-width:640px){.nh-show{display:none}}
       .nh-slide{flex:1 1 380px;min-width:0;display:flex;flex-direction:column;gap:10px}
