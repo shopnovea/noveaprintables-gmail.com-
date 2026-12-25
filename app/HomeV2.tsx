@@ -6,12 +6,8 @@ import {useEffect,useState} from "react";
 /** NOVÉA homepage v2 (redesign draft, 12/21): coloring and creating first,
  * then products. Products, photos and prices come from the live catalog. */
 import FreePagesForm from "./free-coloring-pages/FreePagesForm";
-import {artCredit,COLORING_DESIGNS} from "../lib/coloring-designs";
 // Owner 12/21: lead with the detailed, grown-up pages ("seems like a child site").
-const COLOR_TODAY:Array<[string,string]>=[["butterfly-garden","Butterfly Garden"],["christmas-bells-and-blooms","Christmas Bells and Blooms"],
-  ["cozy-cat-reading-nook","Cozy Cat Reading Nook"],["snowy-holiday-bakery","Snowy Holiday Bakery"],["cozy-winter-cottage","Cozy Winter Cottage"]];
 // The last tile shows there are more pages (owner, 12/21: a row of 6 looked like the only ones).
-const MORE_PAGES=["new-years-celebration-2026","christmas-tree-companions","winter-woodland-fox","christmas-magic"];
 type Item={blueprintId:number;title:string;category:string;image:string;priceFromCents:number|null;priceVaries?:boolean};
 
 const SHOP="/creative-studio/products";
@@ -21,21 +17,6 @@ const money=(c:number)=>"$"+(c/100).toFixed(2);
 const shortName=(t:string)=>t.replace(/\s*\([^)]*\)/g,"").replace(/,\s*\d+\s*oz\b.*$/i,"").replace(/\s{2,}/g," ").trim()||t;
 
 // Same 12 categories as the shop page, in the same order as its buttons.
-const CATEGORY_CIRCLES:Array<{label:string;category:string;pick:(i:Item)=>boolean}>=[
-  {label:"Clothing",category:"Clothing",pick:i=>i.category==="Clothing"},
-  {label:"Home & Decor",category:"Home",pick:i=>["Home Decor","Kitchen & Dining","Drinkware"].includes(i.category)},
-  {label:"Kids & Baby",category:"Kids",pick:i=>i.category==="Baby & Kids"},
-  {label:"Ornaments",category:"Ornaments",pick:i=>/ornament/i.test(i.title)},
-  {label:"Accessories",category:"Accessories",pick:i=>i.category==="Accessories"&&!/ornament/i.test(i.title)},
-  {label:"Bags & Totes",category:"Bags",pick:i=>i.category==="Tote Bags"},
-  {label:"Phone & Tech",category:"Tech",pick:i=>i.category==="Phone Cases & Accessories"},
-  {label:"Wall Art",category:"Art",pick:i=>i.category==="Wall Art & Posters"},
-  {label:"Pets",category:"Pets",pick:i=>i.category==="Pet Accessories"},
-  {label:"Candles",category:"Candles",pick:i=>/candle/i.test(i.title)},
-  {label:"Journals & Paper",category:"Stationery",pick:i=>i.category==="Journals & Notebooks"},
-  {label:"Games & Puzzles",category:"Games",pick:i=>/puzzle|game|mahjong|cards/i.test(i.title)},
-];
-
 export default function HomeV2(){
   const [items,setItems]=useState<Item[]>([]);
   const [slide,setSlide]=useState(0);
@@ -115,14 +96,6 @@ export default function HomeV2(){
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[slide,slideCount]);
 
-  // Each circle gets a different product photo (an ornament can also be
-  // listed under Accessories, so never reuse a photo already shown).
-  const usedPhotos=new Set<string>();
-  const circles=CATEGORY_CIRCLES.map(c=>{
-    const pick=items.find(i=>c.pick(i)&&!usedPhotos.has(photo(i)));
-    if(pick)usedPhotos.add(photo(pick));
-    return {label:c.label,href:SHOP+"?category="+c.category,image:pick?photo(pick):undefined};
-  });
   // Products that already have option photos come first in each row.
 
   return <main id="home" className="nh">
@@ -180,46 +153,12 @@ export default function HomeV2(){
       </div>
     </section>
 
-    <section className="nh-wrap nh-section" aria-labelledby="nh-color">
-      <div className="nh-row-head"><h2 id="nh-color">Color one today <span className="nh-count">· {COLORING_DESIGNS.length} free pages to pick from</span></h2><a href="/creative-studio/gallery">See all {COLORING_DESIGNS.length}</a></div>
-      <div className="nh-row">
-        {COLOR_TODAY.map(([id,name])=><a key={id} href={"/creative-studio/color?design="+id} className="nh-card">
-          <span className="nh-card-img nh-color-img"><img src={"/creative-studio/designs/v2/"+id+".png"} alt={name+" coloring page"} loading="lazy"/></span>
-          <span className="nh-card-title">{name}</span>
-          {artCredit(id)&&<span style={{fontSize:12,fontStyle:"italic",color:"#652C46"}}>{artCredit(id)}</span>}
-          <span className="nh-card-ship">Color online free</span>
-        </a>)}
-        <a href="/creative-studio/gallery" className="nh-card nh-more-card">
-          <span className="nh-card-img nh-more-grid">{MORE_PAGES.map(id=><img key={id} src={"/creative-studio/designs/v2/"+id+".png"} alt="" loading="lazy"/>)}
-            <span className="nh-more-badge">+{COLORING_DESIGNS.length-COLOR_TODAY.length} more</span></span>
-          <span className="nh-card-title">See all {COLORING_DESIGNS.length} pages</span>
-          <span className="nh-card-ship">Cottages, cats, foxes, fireworks…</span>
-        </a>
-      </div>
-    </section>
-
     <section className="nh-free" aria-labelledby="nh-free-title">
       <div className="nh-wrap nh-free-inner">
         <div><h2 id="nh-free-title">Free printables, your pick</h2><p>As many coloring pages as you like, plus 120 activities, cursive worksheets and 2027 calendars. Pick what you like and we&apos;ll email you a download link.</p></div>
         <div className="nh-free-form"><FreePagesForm/></div>
       </div>
     </section>
-
-    <section className="nh-wrap nh-section" aria-labelledby="nh-cats">
-      <h2 id="nh-cats">Put it on something</h2>
-      <div className="nh-circles">
-        {circles.map(c=><a key={c.label} href={c.href} className="nh-circle">
-          <span className="nh-circle-img">{c.image&&<img src={c.image} alt=""/>}</span>{c.label}</a>)}
-        <a href="/free-printables" className="nh-circle">
-          <span className="nh-circle-img nh-circle-text">Free</span>Printables &amp; Calendars</a>
-        <a href="/creative-studio" className="nh-circle">
-          <span className="nh-circle-img nh-circle-plum">✎</span>Creative Studio</a>
-      </div>
-    </section>
-
-
-
-
 
     <section className="nh-trust" aria-label="Why shop NOVÉA">
       <div className="nh-wrap nh-trust-inner">
