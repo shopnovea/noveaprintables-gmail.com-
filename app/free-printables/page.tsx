@@ -155,23 +155,26 @@ const anchor = (t: string) => `#${t.toLowerCase().replaceAll(" ", "-")}`;
 const emailOf = (section: string) => FREE_PRINTABLES.filter(p => p.section === section);
 const joy = FREE_PRINTABLES.filter(p => p.group === "cursive_handwritten");
 const EMAIL: Record<string, { text: string; images?: string[] }> = {
-  "Free Activities": { text: `${emailOf("activities").length} more free by email` },
-  "Free Calendar": { text: `${emailOf("calendars").length} full 2027 calendars by email`, images: ["2027_01_January_botanical_preview.jpg", "color-your-own_2027_01_January_preview.jpg", "2027_01_January_family_preview.jpg", "minimalist_2027_01_January_preview.jpg"].map(f => "/calendars/box/" + f) },
-  "Free Christmas Printables": { text: "More coloring pages free by email" },
-  "Free Coloring Pages": { text: "As many as you like, free by email" },
-  "Free Cursive Practice": { text: `${emailOf("cursive").length} more free by email` },
+  "Free Activities": { text: `${emailOf("activities").length} free activities and puzzles` },
+  "Free Calendar": { text: `${emailOf("calendars").length} full 2027 calendars to print`, images: ["2027_01_January_botanical_preview.jpg", "color-your-own_2027_01_January_preview.jpg", "2027_01_January_family_preview.jpg", "minimalist_2027_01_January_preview.jpg"].map(f => "/calendars/box/" + f) },
+  "Free Christmas Printables": { text: "Festive pages to color and print" },
+  "Free Coloring Pages": { text: "As many pages as you like, free" },
+  "Free Cursive Practice": { text: `${emailOf("cursive").length} free cursive worksheets` },
 };
+const BROWSE: Record<string, string> = { "Free Activities": "/activity-center", "Free Calendar": "/calendars", "Free Christmas Printables": "/coloring-pages", "Free Coloring Pages": "/coloring-pages", "Free Cursive Practice": "/cursive-writing-practice" };
 const COVER: Record<string, string> = { "Activities": "activities", "Calendar": "calendar", "Christmas Printables": "christmas", "Coloring Pages": "coloring", "Cursive Practice": "cursive" };
 const boxes = [
-  { title: "Joy's Real Handwriting", isNew: true, href: "/cursive-writing-practice?collection=cursive_handwritten",
-    emailHref: "/cursive-writing-practice?collection=cursive_handwritten", here: 0, email: `${joy.length} sheets, free by email`,
+  { title: "Joy's Cursive", isNew: true, href: "/cursive-writing-practice?collection=cursive_handwritten",
+    emailHref: "/cursive-writing-practice?collection=cursive_handwritten", here: 0, email: `${joy.length} free sheets in Joy's own handwriting`,
     note: "Cursive practice made from real handwritten journal pages.", images: joy.slice(0, 4).map(p => p.image), cover: "joy" },
-  ...[...sections].sort((x, y) => Number(y.title === "Free Cursive Practice") - Number(x.title === "Free Cursive Practice")).map((sec) => ({ title: sec.title.replace(/^Free /, ""), isNew: false, href: anchor(sec.title), emailHref: "/free-coloring-pages",
+  ...[...sections].sort((x, y) => Number(y.title === "Free Cursive Practice") - Number(x.title === "Free Cursive Practice")).map((sec) => ({ title: sec.title.replace(/^Free /, ""), isNew: false,
+    // Owner 12/25: boxes open the page that shows every sheet (all 5 calendars, not just the 1 download).
+    href: BROWSE[sec.title] ?? anchor(sec.title), emailHref: BROWSE[sec.title] ?? "/free-coloring-pages",
     here: sec.items.length, email: EMAIL[sec.title]?.text ?? "More free by email", note: sec.description,
     images: EMAIL[sec.title]?.images ?? sec.items.map(it => it.preview), cover: COVER[sec.title.replace(/^Free /, "")] ?? "coloring" })),
 ];
 const showSlides = [
-  ...joy.slice(0, 3).map(p => ({ src: p.image, title: p.name, note: "Joy's Real Handwriting", href: "/cursive-writing-practice?collection=cursive_handwritten" })),
+  ...joy.slice(0, 3).map(p => ({ src: p.image, title: p.name, note: "Joy's Cursive", href: "/cursive-writing-practice?collection=cursive_handwritten" })),
   ...boxes.slice(1).map(b => ({ src: b.images[1] ?? b.images[0], title: b.title, note: b.email, href: b.href })),
 ];
 const cursiveAgeGroups = ["Ages 6–8", "Ages 9–11", "Ages 12+", "Warm-Ups"];
@@ -220,8 +223,8 @@ export default function FreePrintablesPage() {
                 <img src={`/free-covers/${b.cover}.jpg`} alt={b.title} loading="lazy"/>
                 {b.isNew && <span className="fp-new">NEW</span>}
               </a>
-              <span className="fp-box-note">{b.here > 0 ? `${b.here} to download here · ` : ""}{b.email}</span>
-              <a className="fp-box-more" href={b.here > 0 ? b.href : b.emailHref}>{b.here > 0 ? "See them" : "See Joy's sheets"}</a>
+              <span className="fp-box-note">{b.email}</span>
+              <a className="fp-box-more" href={b.here > 0 ? b.href : b.emailHref}>{b.isNew ? "See Joy's sheets" : "See them all"}</a>
             </div>
           ))}
         </div>
@@ -239,7 +242,7 @@ export default function FreePrintablesPage() {
 
             {section.title === "Free Cursive Practice" && (
               <p style={{margin:"4px 0 22px",fontSize:15}}>
-                Want more practice? <a href="/cursive-writing-practice" style={{color:"#652C46",fontWeight:700,textDecoration:"underline"}}>Get 39 more cursive worksheets</a> free by email, including <a href="/cursive-writing-practice?collection=cursive_handwritten" style={{color:"#652C46",fontWeight:700,textDecoration:"underline"}}>Joy&apos;s Real Handwriting</a>.
+                Want more practice? <a href="/cursive-writing-practice" style={{color:"#652C46",fontWeight:700,textDecoration:"underline"}}>Get 39 more cursive worksheets</a> free by email, including <a href="/cursive-writing-practice?collection=cursive_handwritten" style={{color:"#652C46",fontWeight:700,textDecoration:"underline"}}>Joy&apos;s Cursive</a>.
               </p>
             )}
 

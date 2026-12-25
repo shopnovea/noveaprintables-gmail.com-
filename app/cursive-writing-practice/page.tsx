@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function CursiveWritingPractice() {
   return <FreeBrowse sections={["cursive"]} title="Printable Cursive Writing Worksheets, free"
-    intro="Cursive practice that grows with each writer, from everyday words to full sentences. Enter your email and we'll send you a download link, free."
+    intro="Cursive practice that grows with each writer, from everyday words to full sentences."
     extra={<p style={{ fontSize: 14, marginTop: 12 }}>Want to practice right now?{" "}
       <Link href="/free-printables#free-cursive-practice" style={{ color: "#652C46", fontWeight: 700 }}>Try free cursive practice →</Link></p>}/>;
 }

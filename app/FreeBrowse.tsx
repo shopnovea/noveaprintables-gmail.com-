@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { FREE_PRINTABLES, groupsOf, cleanPreviewUrl, type FreePrintable } from "../lib/free-printables";
 import FreePagesForm from "./free-coloring-pages/FreePagesForm";
 import type { Want } from "../lib/free-pages-options";
@@ -10,6 +9,13 @@ import type { Want } from "../lib/free-pages-options";
  * Shows previews; the PDFs come by emailed link from /free-coloring-pages.
  * ?collection=<group id> opens one group (old links keep working). */
 const plum = "#652C46";
+/** Owner 12/25: every free page links to the others and to online coloring. */
+const OTHER_PAGES: { href: string; label: string; sections: FreePrintable["section"][] }[] = [
+  { href: "/coloring-pages", label: "Coloring pages", sections: ["coloring"] },
+  { href: "/activity-center", label: "Activities", sections: ["activities"] },
+  { href: "/cursive-writing-practice", label: "Cursive", sections: ["cursive"] },
+  { href: "/calendars", label: "2027 calendars", sections: ["calendars"] },
+];
 export default function FreeBrowse({ sections, title, intro, extra }: {
   sections: FreePrintable["section"][]; title: string; intro: string; extra?: ReactNode }) {
   const groups = sections.flatMap(s => groupsOf(s));
@@ -42,15 +48,19 @@ export default function FreeBrowse({ sections, title, intro, extra }: {
   return <main style={{ maxWidth: 1180, margin: "0 auto", padding: "28px 16px 60px", color: "#3a2a31", fontFamily: "Arial, sans-serif" }}>
     <section style={{ textAlign: "center", marginBottom: 22 }}>
       <h1 style={{ fontFamily: "Georgia, serif", color: plum, fontSize: 38, margin: "0 0 8px" }}>{title}</h1>
-      <p style={{ fontSize: 17, margin: "0 auto 16px", maxWidth: 660 }}>{intro}</p>
-      <Link href={"/free-coloring-pages?want=" + sections.join(",")} style={{ display: "inline-block", background: plum, color: "#fff", padding: "13px 24px", borderRadius: 26, fontWeight: 700, textDecoration: "none" }}>
-        🎁 Get them free by email</Link>
+      <p style={{ fontSize: 17, margin: "0 auto 8px", maxWidth: 660 }}>{intro}</p>
+      <p style={{ fontSize: 15, margin: "0 auto 4px", color: "#6b5a62" }}>Tap a sheet to see it up close. Tap <b>+ Pick</b> on the ones you want, and we&apos;ll email them to you free.</p>
       {extra}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center", marginTop: 14 }}>
+        <a href="/creative-studio/gallery" style={{ background: plum, color: "#fff", borderRadius: 24, padding: "10px 18px", fontWeight: 700, fontSize: 14, textDecoration: "none" }}>🎨 Get more: color online</a>
+        {OTHER_PAGES.filter(o => !o.sections.every(x => sections.includes(x))).map(o =>
+          <a key={o.href} href={o.href} style={{ border: `2px solid ${plum}`, color: plum, borderRadius: 24, padding: "8px 16px", fontWeight: 700, fontSize: 14, textDecoration: "none", background: "#fff" }}>{o.label}</a>)}
+      </div>
     </section>
     {groups.length > 1 && <nav aria-label="Collections" style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center", marginBottom: 22 }}>
       {chip("all", "All")}{groups.map(g => chip(g.id, g.name))}
     </nav>}
-    <section aria-label={title} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(140px,1fr))", gap: 14 }}>
+    <section aria-label={title} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,250px),1fr))", gap: 18 }}>
       {items.map((p, k) => { const on = picks.includes(p.id); return <div key={p.id} style={{ position: "relative" }}>
         <button type="button" onClick={() => togglePick(p.id)} aria-pressed={on} aria-label={(on ? "Unpick " : "Pick ") + p.name}
           style={{ position: "absolute", top: 8, right: 8, zIndex: 2, border: `2px solid ${plum}`, background: on ? plum : "#fff", color: on ? "#fff" : plum,
@@ -69,14 +79,14 @@ export default function FreeBrowse({ sections, title, intro, extra }: {
           display: "flex", flexWrap: "wrap", gap: 18, padding: 18, position: "relative" }}>
           <button type="button" onClick={() => setOpen(null)} aria-label="Close" style={{ position: "absolute", top: 8, right: 10, border: "none", background: "none", fontSize: 28, cursor: "pointer", color: plum }}>×</button>
           <div style={{ flex: "1 1 340px", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={cleanPreviewUrl(p.id) || p.image} onError={e => { const im = e.currentTarget; if (!im.dataset.fb) { im.dataset.fb = "1"; im.src = p.image; } }} alt={`${p.name} preview`}
-              style={{ width: "100%", maxHeight: "min(72vh, 60svh)", objectFit: "contain", border: "1px solid #eadde3", borderRadius: 8, background: "#fff" }} />
-            <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-              <button type="button" onClick={() => setOpen((open - 1 + items.length) % items.length)} aria-label="Previous" style={{ border: "1px solid #E3D6DC", background: "#fff", borderRadius: 20, padding: "6px 14px", cursor: "pointer", color: plum, fontWeight: 700 }}>‹ Prev</button>
-              <span style={{ fontSize: 13, color: "#6b5a62" }}>{open + 1} of {items.length}</span>
-              <button type="button" onClick={() => setOpen((open + 1) % items.length)} aria-label="Next" style={{ border: "1px solid #E3D6DC", background: "#fff", borderRadius: 20, padding: "6px 14px", cursor: "pointer", color: plum, fontWeight: 700 }}>Next ›</button>
+            <div style={{ position: "relative", width: "100%", display: "flex", justifyContent: "center" }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img key={p.id} src={cleanPreviewUrl(p.id) || p.image} onError={e => { const im = e.currentTarget; if (!im.dataset.fb) { im.dataset.fb = "1"; im.src = p.image; } }} alt={`${p.name} preview`}
+                style={{ width: "100%", maxHeight: "min(72vh, 60svh)", objectFit: "contain", border: "1px solid #eadde3", borderRadius: 8, background: "#fff" }} />
+              <button type="button" onClick={() => setOpen((open - 1 + items.length) % items.length)} aria-label="Previous sheet" style={{ ...{ position: "absolute", top: "50%", transform: "translateY(-50%)", width: 48, height: 48, borderRadius: "50%", border: "none", background: plum, color: "#fff", fontSize: 28, lineHeight: "44px", cursor: "pointer", boxShadow: "0 2px 8px #0003" }, left: 6 }}>‹</button>
+              <button type="button" onClick={() => setOpen((open + 1) % items.length)} aria-label="Next sheet" style={{ ...{ position: "absolute", top: "50%", transform: "translateY(-50%)", width: 48, height: 48, borderRadius: "50%", border: "none", background: plum, color: "#fff", fontSize: 28, lineHeight: "44px", cursor: "pointer", boxShadow: "0 2px 8px #0003" }, right: 6 }}>›</button>
             </div>
+            <span style={{ fontSize: 13, color: "#6b5a62" }}>{open + 1} of {items.length}</span>
           </div>
           <div style={{ flex: "1 1 260px", minWidth: 0, display: "flex", flexDirection: "column", gap: 10, justifyContent: "center" }}>
             <h2 style={{ fontFamily: "Georgia, serif", color: plum, margin: 0, fontSize: 26 }}>{p.name}</h2>
