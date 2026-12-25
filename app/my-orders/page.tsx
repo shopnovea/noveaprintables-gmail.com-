@@ -492,7 +492,7 @@ export default function MyOrders() {
             {checkoutOrderRecorded && (
               <a href="/creative-studio/products" style={{display:"inline-block",background:"#652C46",color:"white",
                 borderRadius:24,padding:"12px 24px",fontWeight:700,textDecoration:"none",marginBottom:4}}>
-                Make another gift →</a>
+                Make another gift</a>
             )}
             {!checkoutOrderRecorded && (
               <>

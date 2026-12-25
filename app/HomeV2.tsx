@@ -90,10 +90,10 @@ export default function HomeV2(){
   const kids=[...firstOf([/onesie|bodysuit/i,/swaddle|blanket/i,/t-?shirt|\btee\b/i,/hoodie|beanie/i],"Baby & Kids")];
   kids.push(...take(i=>i.category==="Baby & Kids",4-kids.length));
   const boxes:Array<{title:string;href:string;more:string;tint:string;list:Item[]}>=[
-    {title:"Valentine's gifts",href:"/valentines-day-gifts",more:"Shop Valentine's →",tint:"#FCE8EF",list:valentine},
-    {title:"Gifts under $20",href:SHOP+"?price=under-20",more:"See all under $20 →",tint:"#FFFFFF",list:underTwenty},
-    {title:"Pet gifts",href:SHOP+"?category=Pets",more:"Shop pet gifts →",tint:"#FFFFFF",list:pets},
-    {title:"For kids & baby",href:SHOP+"?category=Kids",more:"Shop kids & baby →",tint:"#FFFFFF",list:kids},
+    {title:"Valentine's gifts",href:"/valentines-day-gifts",more:"Shop Valentine's",tint:"#FCE8EF",list:valentine},
+    {title:"Gifts under $20",href:SHOP+"?price=under-20",more:"See all under $20",tint:"#FFFFFF",list:underTwenty},
+    {title:"Pet gifts",href:SHOP+"?category=Pets",more:"Shop pet gifts",tint:"#FFFFFF",list:pets},
+    {title:"For kids & baby",href:SHOP+"?category=Kids",more:"Shop kids & baby",tint:"#FFFFFF",list:kids},
   ];
   // Owner 12/24: a scrolling photo box next to the smaller 10% box. A mix of
   // departments, photos not already in the boxes.
@@ -177,7 +177,7 @@ export default function HomeV2(){
               <img src="/creative-studio/designs/v2/butterfly-garden.png" alt="Butterfly Garden coloring page"/>
             </a>
             <p className="nh-box-note">Color a free page online, then put it on a mug, tote or ornament.</p>
-            <a className="nh-box-more" href="/creative-studio/gallery">Start coloring →</a>
+            <a className="nh-box-more" href="/creative-studio/gallery">Start coloring</a>
           </div>
         </div>
       </div>
@@ -204,7 +204,7 @@ export default function HomeV2(){
         <a href="/creative-studio/gallery" className="nh-card nh-more-card">
           <span className="nh-card-img nh-more-grid">{MORE_PAGES.map(id=><img key={id} src={"/creative-studio/designs/v2/"+id+".png"} alt="" loading="lazy"/>)}
             <span className="nh-more-badge">+{COLORING_DESIGNS.length-COLOR_TODAY.length} more</span></span>
-          <span className="nh-card-title">See all {COLORING_DESIGNS.length} pages →</span>
+          <span className="nh-card-title">See all {COLORING_DESIGNS.length} pages</span>
           <span className="nh-card-ship">Cottages, cats, foxes, fireworks…</span>
         </a>
       </div>
@@ -282,7 +282,7 @@ export default function HomeV2(){
         border:"1px solid #EADDE3",borderRadius:14,padding:"14px 18px",background:"#FAF6F8",color:"#2B1D23",textAlign:"center"}}>
         <b style={{fontFamily:"Georgia, serif",color:"#652C46",fontSize:18}}>Are you an artist?</b>
         <span style={{fontSize:15}}>Earn 5% on every sale with your design.</span>
-        <span style={{fontWeight:700,color:"#652C46",textDecoration:"underline"}}>Submit your art →</span>
+        <span style={{fontWeight:700,color:"#652C46",textDecoration:"underline"}}>Submit your art</span>
       </a>
     </section>
 
