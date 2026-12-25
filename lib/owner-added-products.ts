@@ -86,7 +86,7 @@ async function printify<T>(path: string): Promise<T> {
 
 export function guessCategory(title: string): string {
   const t = title.toLowerCase();
-  if (/necklace|bracelet|earring|pendant|charm|cufflink|\bring\b|jewel|anklet|locket|keychain|key ring/.test(t)) return "Accessories";
+  if (/necklace|bracelet|earring|pendant|charm|cufflink|\bring\b(?!-spun)|jewel|anklet|locket|keychain|key ring/.test(t)) return "Accessories";
   if (/\bpet\b|\bdog\b|\bcat\b|collar|leash|bandana/.test(t)) return "Pet Accessories";
   if (/baby|infant|toddler|kids|youth|onesie|bodysuit/.test(t)) return "Baby & Kids";
   if (/sneaker|shoe|sandal|slide|tee|shirt|hoodie|sweatshirt|jacket|hat|cap|beanie|sock|legging|shorts|pullover|quarter-zip|1\/4-zip|\bvest\b|sweater|polo|crewneck|jogger|sweatpant|windbreaker|anorak|\btank\b|dress|skirt/.test(t)) return "Clothing";
