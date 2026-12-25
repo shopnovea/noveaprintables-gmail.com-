@@ -1,4 +1,5 @@
 "use client";
+import NewsletterSignup from "./NewsletterSignup";
 
 import {useEffect,useState} from "react";
 
@@ -33,10 +34,6 @@ const CATEGORY_CIRCLES:Array<{label:string;category:string;pick:(i:Item)=>boolea
   {label:"Candles",category:"Candles",pick:i=>/candle/i.test(i.title)},
   {label:"Journals & Paper",category:"Stationery",pick:i=>i.category==="Journals & Notebooks"},
   {label:"Games & Puzzles",category:"Games",pick:i=>/puzzle|game|mahjong|cards/i.test(i.title)},
-];
-const ROWS:Array<{title:string;pick:(i:Item)=>boolean}>=[
-  {title:"Clothing & accessories",pick:i=>["Clothing","Accessories","Baby & Kids"].includes(i.category)},
-  {title:"For the home",pick:i=>["Home Decor","Kitchen & Dining","Drinkware","Wall Art & Posters"].includes(i.category)},
 ];
 
 export default function HomeV2(){
@@ -127,7 +124,6 @@ export default function HomeV2(){
     return {label:c.label,href:SHOP+"?category="+c.category,image:pick?photo(pick):undefined};
   });
   // Products that already have option photos come first in each row.
-  const rows=ROWS.map(r=>({title:r.title,list:items.filter(r.pick).slice(0,10)})).filter(r=>r.list.length);
 
   return <main id="home" className="nh">
     <section className="nh-hero" aria-label="10% off your first order and featured gifts">
@@ -222,42 +218,8 @@ export default function HomeV2(){
     </section>
 
 
-    {rows.map(r=><section key={r.title} className="nh-wrap nh-section" aria-label={r.title}>
-      <div className="nh-row-head"><h2>{r.title}</h2><a href={SHOP}>See all</a></div>
-      <div className="nh-row">
-        {r.list.map(i=><a key={i.blueprintId} href={productHref(i.title)} className="nh-card">
-          <span className="nh-card-img"><img src={photo(i)} alt="" loading="lazy"/></span>
-          <span className="nh-card-title">{i.title}</span>
-          <span className="nh-card-price">{i.priceVaries?"From ":""}{money(i.priceFromCents as number)}</span>
-        </a>)}
-      </div>
-    </section>)}
 
-    <section className="nh-studio" aria-labelledby="nh-studio-title">
-      <div className="nh-wrap nh-studio-inner">
-        <div>
-          <h2 id="nh-studio-title">Design your own in Creative Studio</h2>
-          <p>Color our artwork, draw something new or upload a photo, then put it on any product. Free, on phone or computer.</p>
-          <a className="nh-btn nh-btn-white" href="/creative-studio">Start creating</a>
-        </div>
-        <ol>
-          <li><b>1</b><span>Make a design</span><small>Color, draw or upload</small></li>
-          <li><b>2</b><span>Pick a product</span><small>See it on the real item</small></li>
-          <li><b>3</b><span>Order</span><small>Shipped free in the U.S.</small></li>
-        </ol>
-      </div>
-    </section>
 
-    <section className="nh-wrap nh-section" aria-labelledby="nh-print">
-      <div className="nh-row-head"><h2 id="nh-print">Free printables: coloring, activities &amp; calendars</h2><a href="/free-printables">See all</a></div>
-      <div className="nh-links">
-        <a href="/free-coloring-pages">Free coloring pages</a>
-        <a href="/coloring-pages">Browse coloring pages</a>
-        <a href="/activity-center">Activity center</a>
-        <a href="/cursive-writing-practice">Cursive worksheets</a>
-        <a href="/calendars">Calendars</a>
-      </div>
-    </section>
 
     <section className="nh-trust" aria-label="Why shop NOVÉA">
       <div className="nh-wrap nh-trust-inner">
@@ -277,6 +239,8 @@ export default function HomeV2(){
         <span style={{fontWeight:700,color:"#652C46",textDecoration:"underline"}}>Submit your art</span>
       </a>
     </section>
+
+    <NewsletterSignup inline />
 
     <footer className="nh-footer">
       <section className="nh-wrap" id="about">
@@ -393,7 +357,7 @@ export default function HomeV2(){
       .nh-ways a{border:2px solid #E3D6DC;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:4px;background:#FBF8F9}
       .nh-ways span{font-size:28px}.nh-ways b{color:#652C46;font-size:18px;font-family:Georgia,'Times New Roman',serif}.nh-ways small{color:#5E4B52;font-size:14px}
       .nh-color-img{background:#FFFFFF;border:1px solid #EADDE3}
-      .nh-free{background:#F4EBEF;margin-top:34px}
+      .nh-free{background:#F4F1EE;margin-top:34px}
       .nh-free-inner{display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between;padding-top:28px;padding-bottom:28px}
       .nh-free-inner>div{flex:1 1 340px;min-width:0}
       .nh-free h2{color:#652C46;font-family:Georgia,'Times New Roman',serif;font-size:28px;margin:0 0 6px}

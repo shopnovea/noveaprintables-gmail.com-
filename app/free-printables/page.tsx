@@ -161,13 +161,14 @@ const EMAIL: Record<string, { text: string; images?: string[] }> = {
   "Free Coloring Pages": { text: "As many as you like, free by email" },
   "Free Cursive Practice": { text: `${emailOf("cursive").length} more free by email` },
 };
+const COVER: Record<string, string> = { "Activities": "activities", "Calendar": "calendar", "Christmas Printables": "christmas", "Coloring Pages": "coloring", "Cursive Practice": "cursive" };
 const boxes = [
   { title: "Joy's Real Handwriting", isNew: true, href: "/cursive-writing-practice?collection=cursive_handwritten",
     emailHref: "/cursive-writing-practice?collection=cursive_handwritten", here: 0, email: `${joy.length} sheets, free by email`,
-    note: "Cursive practice made from real handwritten journal pages.", images: joy.slice(0, 4).map(p => p.image) },
-  ...sections.map((sec) => ({ title: sec.title.replace(/^Free /, ""), isNew: false, href: anchor(sec.title), emailHref: "/free-coloring-pages",
+    note: "Cursive practice made from real handwritten journal pages.", images: joy.slice(0, 4).map(p => p.image), cover: "joy" },
+  ...[...sections].sort((x, y) => Number(y.title === "Free Cursive Practice") - Number(x.title === "Free Cursive Practice")).map((sec) => ({ title: sec.title.replace(/^Free /, ""), isNew: false, href: anchor(sec.title), emailHref: "/free-coloring-pages",
     here: sec.items.length, email: EMAIL[sec.title]?.text ?? "More free by email", note: sec.description,
-    images: EMAIL[sec.title]?.images ?? sec.items.map(it => it.preview) })),
+    images: EMAIL[sec.title]?.images ?? sec.items.map(it => it.preview), cover: COVER[sec.title.replace(/^Free /, "")] ?? "coloring" })),
 ];
 const showSlides = [
   ...joy.slice(0, 3).map(p => ({ src: p.image, title: p.name, note: "Joy's Real Handwriting", href: "/cursive-writing-practice?collection=cursive_handwritten" })),
@@ -213,11 +214,11 @@ export default function FreePrintablesPage() {
         <div className="fp-wrap fp-boxes" id="free-categories">
           {boxes.map((b) => (
             <div key={b.title} className="fp-box">
-              <h2><a href={b.href}>{b.title}</a>{b.isNew && <span className="fp-new">NEW</span>}</h2>
-              <a href={b.href} className="fp-box-grid" aria-hidden="true" tabIndex={-1}>
-                {b.images.slice(0, 4).map((src) =>
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <span key={src} className="fp-box-img"><img src={src} alt="" loading="lazy"/></span>)}
+              <h2 className="fp-sr">{b.title}</h2>
+              <a href={b.href} className="fp-cover">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/free-covers/${b.cover}.jpg`} alt={b.title} loading="lazy"/>
+                {b.isNew && <span className="fp-new">NEW</span>}
               </a>
               <span className="fp-box-note">{b.here > 0 ? `${b.here} to download here · ` : ""}{b.email}</span>
               <a className="fp-box-more" href={b.here > 0 ? b.href : b.emailHref}>{b.here > 0 ? "See them" : "See Joy's sheets"}</a>
@@ -238,7 +239,7 @@ export default function FreePrintablesPage() {
 
             {section.title === "Free Cursive Practice" && (
               <p style={{margin:"4px 0 22px",fontSize:15}}>
-                Want more practice? <a href="/cursive-writing-practice" style={{color:"#652C46",fontWeight:700,textDecoration:"underline"}}>Get 39 more cursive worksheets, including Joy&apos;s real handwriting</a>, free by email.
+                Want more practice? <a href="/cursive-writing-practice" style={{color:"#652C46",fontWeight:700,textDecoration:"underline"}}>Get 39 more cursive worksheets</a> free by email, including <a href="/cursive-writing-practice?collection=cursive_handwritten" style={{color:"#652C46",fontWeight:700,textDecoration:"underline"}}>Joy&apos;s Real Handwriting</a>.
               </p>
             )}
 
@@ -271,17 +272,9 @@ export default function FreePrintablesPage() {
         ))}
       </div>
 
-      <section className="free-love">
-        <h2>♡ Made with Love</h2>
-        <p>
-          All free printables are for personal use.
-          Please do not resell, redistribute or upload
-          the digital files elsewhere.
-        </p>
-        <p>
-          Thank you for supporting NOVÉA ODELIS PRINTABLES!
-        </p>
-      </section>
+      <p className="free-note-line">
+        ♡ Free for personal use. Please don&apos;t resell, share or upload the files elsewhere. Thank you for supporting NOVÉA ODELIS!
+      </p>
 
       <footer className="free-footer">
         <a href="/" className="free-logo">
@@ -435,6 +428,10 @@ export default function FreePrintablesPage() {
         @media(max-width:520px){.fp-boxes{grid-template-columns:1fr}}
         .fp-box{background:#FFFFFF;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
         .free-page .fp-box h2{margin:0;font-size:21px;color:#652C46;display:flex;align-items:center;gap:8px;flex-wrap:wrap;line-height:1.2}
+        .fp-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+        .fp-cover{position:relative;display:block;border-radius:12px;overflow:hidden;aspect-ratio:3/2;background:#F4F1EE}
+        .fp-cover img{width:100%;height:100%;object-fit:cover;display:block}
+        .fp-cover .fp-new{position:absolute;top:10px;right:10px}
         .fp-new{background:#E9B949;color:#3B2A12;font-family:Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:1px;padding:2px 8px;border-radius:10px}
         .fp-box-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
         @media(max-width:900px){.fp-box-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -636,6 +633,7 @@ export default function FreePrintablesPage() {
         }
 
         .free-more,
+        .free-note-line { max-width: 760px; margin: 26px auto; padding: 0 20px; font-size: 13px; color: #6B5A62; text-align: center; }
         .free-love {
           max-width: 760px;
           width: calc(100% - 40px);

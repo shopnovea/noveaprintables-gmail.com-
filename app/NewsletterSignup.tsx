@@ -1,9 +1,11 @@
 "use client";
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 
 /** Small site-wide newsletter sign-up shown above the footer links. */
 const WELCOME_SHOWN = true;
-export default function NewsletterSignup() {
+export default function NewsletterSignup({ inline = false }: { inline?: boolean }) {
+  const path = usePathname();
   const [email, setEmail] = useState(""), [hp, setHp] = useState("");
   const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle"), [msg, setMsg] = useState("");
   async function submit(e: React.FormEvent) {
@@ -15,6 +17,8 @@ export default function NewsletterSignup() {
       setState("done");
     } catch { setState("error"); setMsg("Please try again."); }
   }
+  // The home page shows it above its own footer (owner 12/24); skip the bottom copy there.
+  if (!inline && path === "/") return null;
   return (
     <section aria-label="Newsletter sign-up" style={{ borderTop: "1px solid #E6E1DD", background: "#FAF6F8", padding: "22px 16px", textAlign: "center", color: "#2B1D23" }}>
       <h2 style={{ fontFamily: "Georgia, serif", color: "#652C46", fontSize: 21, margin: "0 0 4px" }}>Join our newsletter</h2>
