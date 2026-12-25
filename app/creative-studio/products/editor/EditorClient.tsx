@@ -2118,9 +2118,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           <h2>Your design</h2>
           {printSpot&&<p style={{margin:"-8px 0 12px",textAlign:"center",fontSize:14,color:"#493B43"}}>
             <b>Prints on: {spotLabel(printSpot)}</b>{" · "}{foldedPanel?"your design prints on the front":printInches(PRINT_WIDTH,PRINT_HEIGHT)}</p>}
-          {foldedPanel&&<label style={{display:"flex",justifyContent:"center",alignItems:"center",gap:6,fontSize:14,fontWeight:700,color:"#652c46",margin:"0 0 8px",cursor:"pointer"}}>
-            <input type="checkbox" checked={sleeveBack} onChange={e=>{setSleeveBack(e.target.checked);setObjects(o=>[...o]);}} style={{width:18,height:18}}/>
-            Also print it on the back (the zipper runs down the middle)</label>}
+
           {spotInfo.spots.length>1&&<div role="group" aria-label="Where should it print?" className="novea-spot-choice">
             <span>Where should it print?</span>
             {spotInfo.spots.map(s=>{const on=(chosenSpot??spotInfo.defaultSpot)===s.position;
@@ -2487,6 +2485,11 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 photo={finalProductPhoto.url}
                 artwork={hasArtwork?livePreview:null}
                 width={PRINT_WIDTH} height={OUTPUT_HEIGHT}/>}
+            {/* Owner 12/25: the back choice sits by the preview, where shoppers look. */}
+            {foldedPanel&&<label style={{display:"flex",justifyContent:"center",alignItems:"center",gap:8,fontSize:15,fontWeight:700,color:"#652c46",
+              margin:"10px 0 0",padding:"10px 12px",background:"#FBF4F7",border:"1px solid #E6D3DC",borderRadius:12,cursor:"pointer"}}>
+              <input type="checkbox" checked={sleeveBack} onChange={e=>{setSleeveBack(e.target.checked);setObjects(o=>[...o]);}} style={{width:20,height:20}}/>
+              <span>Print on the back too<span style={{display:"block",fontSize:12,fontWeight:400,color:"#604f55"}}>The zipper runs down the middle of the back.</span></span></label>}
           </div>
           <section className="novea-product-options" aria-label="Choose product option">
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:10}}>
