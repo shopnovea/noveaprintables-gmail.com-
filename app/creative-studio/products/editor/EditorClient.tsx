@@ -2019,8 +2019,11 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   // Owner 12/25: save the approved design and put it in the cart instead of
   // paying now. Same checks as checkout run again on the cart page.
   const [cartNote, setCartNote] = useState("");
+  // The price the shopper sees on this page (same one checkout re-checks).
+  const cartPriceCents = verifiedPreview?.includedBasicUSShipping === true && Number.isSafeInteger(verifiedPreview.itemPriceCents)
+    ? verifiedPreview.itemPriceCents : displayPrice;
   const cartAllowed = !mousePadCheckout && canCheckout && verifiedPreview?.paidShippingCents === undefined &&
-    displayPrice !== undefined;
+    cartPriceCents !== undefined;
   async function addThisToCart(test = false) {
     if (!cartAllowed || (test && !merchTestCheckoutEnabled) || checkoutLock.current || saveLock.current || importing || testingCheckout) return;
     if (!approved || !approval || !proofCurrent) { setCheckoutError("Please confirm your finished design first."); return; }
@@ -2051,7 +2054,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       const result = addToCart({
         productType: checkoutType, variantId: product.id, artworkId: saved.artworkId, artworkHash: saved.artworkHash,
         shippingMethod: String(verifiedPreview?.shippingMethod ?? ""), name: displayName, option: product.option,
-        priceCents: displayPrice as number, productImage: product.referenceImage || undefined,
+        priceCents: cartPriceCents as number, productImage: product.referenceImage || undefined,
         designThumb: await designThumbnail(approval.blob), editorHref: window.location.pathname + window.location.search,
         ...(test ? { test: true } : {}),
       });
