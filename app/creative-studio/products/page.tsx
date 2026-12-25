@@ -2337,6 +2337,7 @@ const categorySequence:string[] = [
   "Clothing",
   "Games",
   "Home",
+  "Jewelry",
   "Kids",
   "Ornaments",
   "Pets",
@@ -2416,7 +2417,9 @@ const storefrontCategory = (product:Product):string => {
   const name=product.title;
   // Anything made for pets (incl. pet hoodies/tees) goes to Pets; military-style
   // "dog tag" jewelry is not a pet product.
-  if (/\bdog tags?\b/i.test(name)) return "Accessories";
+  // Owner 12/24: a Jewelry button. Keychain charms stay keychains.
+  if (/\b(?:necklaces?|bracelets?|earrings?|pendants?|cufflinks?|anklets?|lockets?|bangles?|jewelry|jewellery|dog tags?)\b/i.test(name)||
+      (/\bcharms?\b/i.test(name)&&!/\bkey ?(?:chain|ring)/i.test(name))) return "Jewelry";
   if (/\b(?:dogs?|cats?|pets?|pupp(?:y|ies))\b/i.test(name) && !/\bdog tags?\b/i.test(name)) return "Pets";
   if (/\bornaments?\b/i.test(name)) return "Ornaments";
   // Anything made for babies or kids (blankets, loveys, bodysuits...)
