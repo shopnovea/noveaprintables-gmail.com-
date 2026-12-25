@@ -856,8 +856,17 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         r.onerror=()=>reject(Error("read"));r.readAsDataURL(blob);});
       if(!src.startsWith("data:image/png;base64,")||src.length>4_500_000)
         throw Error("Your design is too large to move. Download a copy or simplify it.");
-      sessionStorage.setItem("novea-studio-product-handoff-v1",
-        JSON.stringify({src,width:PRINT_WIDTH,height:PRINT_HEIGHT,created:Date.now()}));
+      // Owner 12/25: carry the separate pieces too (text, photos, coloring
+      // page, background), so they stay editable on the next product instead
+      // of becoming one flat picture. Falls back to the flat picture if too big.
+      const base={src,width:PRINT_WIDTH,height:PRINT_HEIGHT,created:Date.now()};
+      const withLayers=JSON.stringify({...base,layers:objects,background:storedBackground});
+      try{
+        if(withLayers.length>4_500_000)throw Error("big");
+        sessionStorage.setItem("novea-studio-product-handoff-v1",withLayers);
+      }catch{
+        sessionStorage.setItem("novea-studio-product-handoff-v1",JSON.stringify(base));
+      }
       window.location.assign("/creative-studio/products?fromStudio=1");
     }catch(e){
       setSwitchError(e instanceof Error&&e.message!=="read"?e.message:"Couldn't move your design. Please try again.");
@@ -1024,7 +1033,30 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     try {
       const fromStudio = sessionStorage.getItem("novea-studio-product-handoff-v1");
       if (fromStudio && !new URLSearchParams(window.location.search).has("saved")) {
-        const transfer = JSON.parse(fromStudio) as {src?:string;width?:number;height?:number};
+        const transfer = JSON.parse(fromStudio) as {src?:string;width?:number;height?:number;layers?:DesignObject[];background?:string};
+        // Pieces carried from another product (owner 12/25): restore them editable.
+        if (Array.isArray(transfer.layers) && transfer.layers.length > 0 && transfer.layers.length <= 60 &&
+            typeof transfer.width === "number" && typeof transfer.height === "number" && transfer.width > 0 && transfer.height > 0 &&
+            transfer.layers.every(o => o && typeof o === "object" && Number.isFinite(o.id) && (o.type === "photo" || o.type === "text") &&
+              Number.isFinite(o.x) && Number.isFinite(o.y) && Number.isFinite(o.scale) &&
+              (o.type !== "photo" || (typeof o.src === "string" && (o.src.startsWith("data:image/") || o.src.startsWith("/") || o.src.startsWith("https://")))))) {
+          const w = transfer.width, h = transfer.height;
+          const factor = Math.min(PRINT_WIDTH / w, PRINT_HEIGHT / h);
+          const layers: DesignObject[] = transfer.layers.map(o => ({...o,
+            x: 50 + (o.x - 50) * w * factor / PRINT_WIDTH,
+            y: 50 + (o.y - 50) * h * factor / PRINT_HEIGHT,
+            scale: o.scale * w * factor / PRINT_WIDTH,
+            aspect: o.aspect || w / h
+          }));
+          setObjects(layers);
+          nextId.current = Math.max(0, ...layers.map(o => o.id)) + 1;
+          setBackground(transfer.background === "transparent" || /^#[0-9a-f]{6}$/i.test(transfer.background ?? "") ? transfer.background! : "transparent");
+          sessionStorage.removeItem("novea-studio-coloring-handoff-v1");
+          sessionStorage.removeItem("novea-studio-ready-handoff-v1");
+          sessionStorage.removeItem("novea-studio-product-handoff-v1");
+          setDraftReady(true);
+          return;
+        }
         if (typeof transfer.src !== "string" || !/^data:image\/png;base64,/.test(transfer.src) ||
             transfer.src.length > 4_500_000 || typeof transfer.width !== "number" || typeof transfer.height !== "number" ||
             !Number.isFinite(transfer.width) || !Number.isFinite(transfer.height) ||
