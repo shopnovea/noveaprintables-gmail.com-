@@ -1,0 +1,56 @@
+/** Little pictures shoppers can add to a design (owner 12/26).
+ * Graphics: Twemoji by Twitter, Inc. and other contributors, CC-BY 4.0
+ * (https://creativecommons.org/licenses/by/4.0/). Credit is on the About page. */
+export type ClipArt = { id: string; label: string; src: string };
+export const CLIP_ART: { group: string; items: ClipArt[] }[] = [
+  { group: "Holiday", items: [
+    { id: "christmas-tree", label: "Christmas tree", src: "/clipart/christmas-tree.png" },
+    { id: "snowman", label: "Snowman", src: "/clipart/snowman.png" },
+    { id: "snowman-snow", label: "Snowman with snow", src: "/clipart/snowman-snow.png" },
+    { id: "santa", label: "Santa", src: "/clipart/santa.png" },
+    { id: "gift", label: "Gift", src: "/clipart/gift.png" },
+    { id: "star", label: "Star", src: "/clipart/star.png" },
+    { id: "snowflake", label: "Snowflake", src: "/clipart/snowflake.png" },
+    { id: "bell", label: "Bell", src: "/clipart/bell.png" },
+    { id: "bow", label: "Bow", src: "/clipart/bow.png" },
+    { id: "mittens", label: "Mittens", src: "/clipart/mittens.png" },
+    { id: "reindeer", label: "Reindeer", src: "/clipart/reindeer.png" },
+    { id: "sparkles", label: "Sparkles", src: "/clipart/sparkles.png" },
+    { id: "candy", label: "Candy", src: "/clipart/candy.png" },
+    { id: "lollipop", label: "Lollipop", src: "/clipart/lollipop.png" },
+  ] },
+  { group: "Love", items: [
+    { id: "heart", label: "Heart", src: "/clipart/heart.png" },
+    { id: "sparkle-heart", label: "Sparkling heart", src: "/clipart/sparkle-heart.png" },
+    { id: "two-hearts", label: "Two hearts", src: "/clipart/two-hearts.png" },
+    { id: "rose", label: "Rose", src: "/clipart/rose.png" },
+  ] },
+  { group: "Cute", items: [
+    { id: "teddy-bear", label: "Teddy bear", src: "/clipart/teddy-bear.png" },
+    { id: "paw", label: "Paw prints", src: "/clipart/paw.png" },
+    { id: "dog", label: "Dog", src: "/clipart/dog.png" },
+    { id: "cat", label: "Cat", src: "/clipart/cat.png" },
+    { id: "bunny", label: "Bunny", src: "/clipart/bunny.png" },
+    { id: "butterfly", label: "Butterfly", src: "/clipart/butterfly.png" },
+    { id: "unicorn", label: "Unicorn", src: "/clipart/unicorn.png" },
+  ] },
+  { group: "Fun", items: [
+    { id: "popcorn", label: "Popcorn", src: "/clipart/popcorn.png" },
+    { id: "cake", label: "Birthday cake", src: "/clipart/cake.png" },
+    { id: "balloon", label: "Balloon", src: "/clipart/balloon.png" },
+    { id: "party", label: "Party", src: "/clipart/party.png" },
+    { id: "crown", label: "Crown", src: "/clipart/crown.png" },
+    { id: "sun", label: "Sun", src: "/clipart/sun.png" },
+    { id: "rainbow", label: "Rainbow", src: "/clipart/rainbow.png" },
+    { id: "blossom", label: "Flower", src: "/clipart/blossom.png" },
+    { id: "sunflower", label: "Sunflower", src: "/clipart/sunflower.png" },
+    { id: "clover", label: "Four-leaf clover", src: "/clipart/clover.png" },
+    { id: "pumpkin", label: "Pumpkin", src: "/clipart/pumpkin.png" },
+    { id: "music", label: "Music note", src: "/clipart/music.png" },
+    { id: "coffee", label: "Coffee", src: "/clipart/coffee.png" },
+    { id: "football", label: "Football", src: "/clipart/football.png" },
+    { id: "baseball", label: "Baseball", src: "/clipart/baseball.png" },
+    { id: "basketball", label: "Basketball", src: "/clipart/basketball.png" },
+    { id: "soccer", label: "Soccer ball", src: "/clipart/soccer.png" },
+  ] },
+];

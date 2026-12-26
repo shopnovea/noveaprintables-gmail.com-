@@ -26,6 +26,8 @@ export default function AboutPage() {
 
       <h2 style={infoHeading}>Questions?</h2>
       <p>Email us at <a href={"mailto:" + BUSINESS.email} style={infoLink}>{BUSINESS.email}</a>. A real person answers every email. More ways to reach us are on our <a href="/contact" style={infoLink}>Contact</a> page.</p>
+
+      <p style={{fontSize:12,color:"#777",marginTop:28}}>Little pictures in our design tool are from Twemoji by Twitter, Inc. and other contributors, used under <a href="https://creativecommons.org/licenses/by/4.0/" style={infoLink} target="_blank" rel="noopener noreferrer">CC-BY 4.0</a>.</p>
     </InfoPage>
   );
 }

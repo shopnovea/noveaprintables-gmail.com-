@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { CLIP_ART } from "../../../../lib/clip-art";
 import type { PointerEvent } from "react";
 import Link from "next/link";
 import { DELIVERY } from "../../../../lib/business-info";
@@ -1647,6 +1648,17 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     setColoring(null);
     trackStudioActivity("coloring-started", true);
   }
+  // Owner 12/26: little pictures (tree, heart, teddy bear…) to add to a design.
+  const [pickingClip, setPickingClip] = useState(false);
+  function addClipArt(src: string) {
+    const id = nextId.current++;
+    const scale = Math.max(10, Math.min(40, 28 * PRINT_HEIGHT / PRINT_WIDTH));
+    // Each new one lands a little to the side so they don't hide each other.
+    const n = objects.filter(o => o.src?.startsWith("/clipart/")).length % 5;
+    const pic: DesignObject = {id, type: "photo", src, x: 50 + [0, -18, 18, -18, 18][n], y: 50 + [0, -18, -18, 18, 18][n], scale, rotation: 0, font: "Arial", color: "#222222",
+      bold: false, italic: false, fit: "contain", aspect: 1};
+    setObjects(prev => [...prev, pic]); setSelected(id); setPickingClip(false);
+  }
   function addText() {
     const id = nextId.current++;
 
@@ -2362,7 +2374,22 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             <button type="button" onClick={()=>setPickingPage(true)}><span aria-hidden="true">🎨</span>Color a NOVÉA design</button>
             <button type="button" onClick={()=>fileRef.current?.click()}><span aria-hidden="true">📷</span>Upload a photo</button>
             <button type="button" onClick={addText}><span aria-hidden="true">✏️</span>Add text</button>
+            <button type="button" aria-expanded={pickingClip} onClick={()=>setPickingClip(v=>!v)}><span aria-hidden="true">🧸</span>Add a little picture</button>
           </div>
+          {pickingClip&&<div className="novea-clip-box" role="dialog" aria-label="Little pictures">
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+              <b style={{color:"#652c46"}}>Tap a picture to add it</b>
+              <button type="button" onClick={()=>setPickingClip(false)} aria-label="Close" style={{border:"none",background:"none",fontSize:20,cursor:"pointer"}}>✕</button>
+            </div>
+            {CLIP_ART.map(g=><div key={g.group}>
+              <p style={{margin:"8px 0 4px",fontSize:13,fontWeight:700,color:"#555"}}>{g.group}</p>
+              <div className="novea-clip-grid">
+                {g.items.map(c=><button key={c.id} type="button" title={c.label} aria-label={c.label} onClick={()=>addClipArt(c.src)}>
+                  <img src={c.src} alt="" width={40} height={40} loading="lazy"/></button>)}
+              </div>
+            </div>)}
+            <p className="note" style={{margin:"8px 0 0"}}>Move, resize and turn it like a photo. Add as many as you like.</p>
+          </div>}
           {(()=>{const pic=(active?.type==="photo"&&active.lineArt?active:null)??[...objects].reverse().find(o=>o.type==="photo"&&o.lineArt);
             if(!pic)return null;
             return <div className="novea-color-bar">
@@ -3336,7 +3363,12 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         .novea-quick-row select { min-height: 38px; border-radius: 8px; border: 1px solid #c9bfc4; padding: 0 8px; font-size: 15px; }
         .novea-quick-row .novea-quick-swatch { width: 30px; min-width: 30px; height: 30px; min-height: 30px; border-radius: 50%; padding: 0; border: 1px solid #b9adb3; }
         .novea-quick-row .novea-quick-swatch[aria-pressed="true"] { border: 3px solid #652c46; }
-        .novea-add-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 12px; }
+        .novea-add-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 4px 0 12px; }
+        @media (max-width: 620px) { .novea-add-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        .novea-clip-box { border: 1px solid #e4d7dd; background: #fffafc; border-radius: 12px; padding: 12px; margin: 0 0 12px; max-height: 360px; overflow: auto; }
+        .novea-clip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+        .novea-clip-grid button { display: flex; align-items: center; justify-content: center; padding: 6px; border: 1px solid #eadfe4; border-radius: 10px; background: #fff; cursor: pointer; }
+        .novea-clip-grid button:hover { border-color: #652c46; }
         .novea-add-row button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px; min-height: 84px;
           border: 2px solid #E3D6DC; border-radius: 14px; background: #FBF8F9; color: #652c46; font-weight: 700; font-size: 15px; cursor: pointer; }
         .novea-add-row button span { font-size: 26px; }
