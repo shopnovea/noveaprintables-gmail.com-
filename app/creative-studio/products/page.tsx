@@ -2996,7 +2996,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p>{/\brugs?\b/i.test(product.title)&&<p style={{fontSize:12,margin:"2px 0 0",color:"#652C46"}}>Shipping added at checkout</p>}</>}
    {chosen&&stockState==="out"?<>
        <p role="status" style={{fontSize:13,fontWeight:700,color:"#8d3f56",margin:"4px 0"}}>This size/color isn't available right now. Please choose another.</p>
-       {ownerBrowser()&&<p style={{fontSize:11,color:"#777",margin:"0 0 4px"}}>Owner note: {stock?.reason??"unknown"}</p>}
+       {ownerBrowser()&&<p style={{fontSize:11,color:"#777",margin:"0 0 4px"}}>Owner note: {({printify_changed_this_option:"Printify changed this option (print size or it's gone)",printify_cost_went_up:"Printify's cost went up, so profit would be under $5",printify_price_template_issue:"Printify price template problem",couldnt_reach_printify:"Couldn't reach Printify right now (try again later)"} as Record<string,string>)[stock?.reason??""]??stock?.reason??"unknown"}</p>}
        <button type="button" className="novea-purchase-link" disabled style={{opacity:.5,cursor:"not-allowed"}}>Customize for Free</button></>
      :chosen&&stockState==="checking"?<button type="button" className="novea-purchase-link" disabled style={{opacity:.7,cursor:"wait"}}>Checking availability…</button>
      :chosen?<Link className="novea-purchase-link" href={"/creative-studio/products/editor?variant="+chosen.variantId+"&blueprintId="+product.blueprintId}>Customize for Free</Link>:<button type="button" className="novea-purchase-link" onClick={()=>{setOptionsRequested(true);onView();}}>Customize for Free</button>}

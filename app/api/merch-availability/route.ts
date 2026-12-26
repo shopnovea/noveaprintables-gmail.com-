@@ -207,6 +207,14 @@ export async function GET(request: Request) {
       title, variantId,
       reason: error instanceof Error ? error.message.slice(0, 160) : "Supplier check unavailable"
     });
-    return unavailable("supplier_check_failed");
+    // Owner 12/26: a plain reason (no costs or supplier details) so the owner
+    // note says WHY an option is withheld.
+    const m = error instanceof Error ? error.message : "";
+    const why = /print area|variant .*changed/i.test(m) ? "printify_changed_this_option"
+      : /exceeded|margin/i.test(m) ? "printify_cost_went_up"
+      : /template/i.test(m) ? "printify_price_template_issue"
+      : /cannot be verified|cannot verify|configuration|unavailable|HTTP|fetch|timeout|abort/i.test(m) ? "couldnt_reach_printify"
+      : "supplier_check_failed";
+    return unavailable(why);
   }
 }
