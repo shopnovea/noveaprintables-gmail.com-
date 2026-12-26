@@ -1,5 +1,5 @@
 import "server-only";
-import {NextResponse} from "next/server";
+import {NextResponse,after} from "next/server";
 import {randomBytes} from "node:crypto";
 import {getPrintifyConfig} from "../../../lib/printify";
 import {optionPhotoTargets} from "../../../lib/novea-expansion-sale";
@@ -96,8 +96,9 @@ export async function POST(request:Request){
     tempId=created.id;
     state.pendingDelete.push(tempId);await writePhotoState(admin,state);
     let product:Shop=created;
-    for(let i=0;i<4&&!(product.images??[]).length;i++){
-      await pause(4000);
+    // Owner 12/26 ("20 seconds is a long time"): ask Printify more often.
+    for(let i=0;i<12&&!(product.images??[]).length;i++){
+      await pause(i<6?1200:2000);
       product=await printify<Shop>("/v1/shops/"+shopId+"/products/"+tempId+".json");
     }
     const imgs=(product.images??[]).filter(im=>typeof im.src==="string"&&
@@ -111,22 +112,28 @@ export async function POST(request:Request){
         const buf=r?.ok&&/^image\/(jpeg|png|webp)$/.test(type)?await r.arrayBuffer():null;
         if(buf&&buf.byteLength>2048)return storePhoto(admin,
           "previews/"+randomBytes(10).toString("hex")+(type==="image/png"?".png":".jpg"),buf,type);
-        if(i<tries-1)await pause(3000);
+        if(i<tries-1)await pause(1500);
       }
       return "";
     };
-    const stored=await keep(best.src,3);
-    if(!stored)throw Error("Printify hasn't made the preview photo yet. Try again.");
     // Owner 12/25: a few more angles so shoppers can turn the product.
+    // All photos are saved at the same time instead of one after another.
     const more=[...new Set(imgs.map(im=>im.src!).filter(src=>src!==best.src))].slice(0,3);
-    const extra=(await Promise.all(more.map(src=>keep(src,1).catch(()=>"")))).filter(Boolean);
+    const [stored,...rest]=await Promise.all([keep(best.src,4),...more.map(src=>keep(src,1).catch(()=>""))]);
+    if(!stored)throw Error("Printify hasn't made the preview photo yet. Try again.");
+    const extra=rest.filter(Boolean);
     return reply({url:stored,urls:[stored,...extra],ordersCreated:0});
   }catch(e){
     return reply({error:(e instanceof Error?e.message:"Preview failed").slice(0,160)},502);
   }finally{
-    if(tempId&&await removeTemp(shopId,tempId))
-      state.pendingDelete=state.pendingDelete.filter(x=>x!==tempId);
-    state.previewLockUntil=0;
-    await writePhotoState(admin,state).catch(()=>{});
+    // Clean-up (removing the temporary Printify item) runs after the
+    // shopper already has the picture, so it no longer adds to the wait.
+    const id=tempId;
+    after(async()=>{
+      if(id&&await removeTemp(shopId,id).catch(()=>false))
+        state.pendingDelete=state.pendingDelete.filter(x=>x!==id);
+      state.previewLockUntil=0;
+      await writePhotoState(admin,state).catch(()=>{});
+    });
   }
 }

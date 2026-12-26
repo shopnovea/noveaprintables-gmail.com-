@@ -89,7 +89,7 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
  // Wait until edits stop for a few seconds, then remake the picture once.
  useEffect(()=>{
    if(!auto||making||!artwork||!canRender||real?.for===key||failedFor===key)return;
-   const t=window.setTimeout(()=>{void render();},3000);
+   const t=window.setTimeout(()=>{void render();},1500);
    return()=>window.clearTimeout(t);
    // eslint-disable-next-line react-hooks/exhaustive-deps
  },[auto,making,key]);
@@ -131,7 +131,7 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
    :realUrl
    ?"Your design on this exact option, rendered by our print partner."
    :p?"Approximate on-product preview. Confirm final placement in the design workspace."
-   :canRender?making?"Putting your design on this product… about 20 seconds.":"Your design will appear on this product a few seconds after you stop editing.":"Product photo and your print-ready artwork."}</p>
+   :canRender?making?"Putting your design on this product… about 10 seconds.":"Your design will appear on this product a few seconds after you stop editing.":"Product photo and your print-ready artwork."}</p>
  {!realUrl&&!plain&&/\//.test(option)&&<p style={{fontSize:12,textAlign:"center",color:"#8a1f3d",margin:"4px 0 0"}}>
    This example photo may show a different color. Yours will be made in {option.split("/").map(x=>x.trim()).find(x=>!/^(?:[2-6]?X{0,4}[SML]|XXS|[0-9]+T?|[0-9]+-[0-9]+M|NB|One size)$/i.test(x))??option}.</p>}
  </div>;
