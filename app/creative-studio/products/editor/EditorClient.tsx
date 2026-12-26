@@ -474,6 +474,8 @@ function printInches(w:number,h:number){
 }
 /** Show the first-order 10% note once it is on for real shoppers. */
 const WELCOME_SHOWN = true;
+/** Read-only copy for the owner print-area check (12/25). */
+export const EDITOR_PRINT_SIZES:ReadonlyArray<{id:string;width:number;height:number;position:string}>=catalog;
 export default function UniversalPage() {
   const [variant,setVariant]=useState<string|null>(null);
   const [ready,setReady]=useState(false);
@@ -2102,6 +2104,22 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   // Owner 12/25: save the approved design and put it in the cart instead of
   // paying now. Same checks as checkout run again on the cart page.
   const [cartNote, setCartNote] = useState("");
+  // Google Merchant Center (12/26, "User cannot complete purchase"): the buy
+  // buttons are always visible and tappable. A missing step is explained and
+  // the shopper is taken to it, instead of a greyed-out button. The same
+  // checks still run before any payment.
+  const [buyHelp, setBuyHelp] = useState("");
+  function buyStepMissing(): boolean {
+    const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!hasArtwork) { setBuyHelp("First add your photo, text or a design."); go("novea-your-design"); return true; }
+    if (!approved) { setBuyHelp("Almost there: check the design confirmation box."); go("novea-confirm-design"); return true; }
+    if (!accountReady) { setBuyHelp("Checking your account… try again in a moment."); return true; }
+    if (!accountEmail) { setBuyHelp("Sign in or create a free account to order. Your design stays on this page."); return true; }
+    if (!mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id))) {
+      setBuyHelp("We're checking today's price. Try again in a few seconds."); return true; }
+    setBuyHelp(""); return false;
+  }
+  useEffect(() => { setBuyHelp(""); }, [hasArtwork, approved, accountEmail]);
   const [cartCountNow, setCartCountNow] = useState(0);
   useEffect(() => {
     const update = () => setCartCountNow(cartCount(readCart()));
@@ -2258,7 +2276,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       <div className="workspace">
         <section ref={stickyWorkspaceRef} className="preview-section" id="novea-edit-workspace" style={{scrollMarginTop:24,top:stickyWorkspaceTop}}>
           {cartBanner&&<p role="status" style={{margin:"0 0 10px",padding:"8px 12px",borderRadius:10,background:"#E8F1EA",color:"#2F5E3B",fontWeight:700,fontSize:14,textAlign:"center"}}>{cartBanner}</p>}
-          <h2>Your design</h2>
+          <h2 id="novea-your-design">Your design</h2>
           {printSpot&&<p style={{margin:"-8px 0 12px",textAlign:"center",fontSize:14,color:"#493B43"}}>
             <b>Prints on: {spotLabel(printSpot)}</b>{" · "}{foldedPanel?"your design prints on the front":printInches(PRINT_WIDTH,PRINT_HEIGHT)}</p>}
 
@@ -3036,7 +3054,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
 
 
           <section className="approval-panel" id="novea-confirm-design" style={{scrollMarginTop:24}}>
-            <h2>Confirm Your Design</h2>
+            <h2 id="novea-confirm-design">Confirm Your Design</h2>
             {ribbonMagnified&&<p className="note" role="note">
               The ribbon print is a continuous 1.5-inch by 72-inch narrow strip.
               The editing workspace was magnified horizontally for easier
@@ -3091,10 +3109,11 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             <p className="note" style={{fontWeight:700,color:"#652c46"}}>Need 10 or more? Save 5% on 10 or more.{" "}
               <a href={"/bulk-orders?product="+encodeURIComponent(customerProductName(product.name))+"&option="+encodeURIComponent(product.option)+"&variant="+product.id+(displayPrice!==undefined?"&price="+displayPrice:"")} style={{color:"#652c46"}}>Get a bulk quote</a></p>
             {WELCOME_SHOWN&&!mousePadCheckout&&<p className="note" style={{margin:"6px 0",color:"#2F5E3B",fontWeight:700}}>🎁 First order? 10% off eligible items, taken off automatically. You&apos;ll see it on the checkout page before you pay. <a href="/shipping-policy#first-order" style={{color:"#2F5E3B",fontWeight:400}}>Details</a></p>}
-            <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved || (!mousePadCheckout && (!shippingPreview || shippingPreview.variantId !== Number(product.id)))} onClick={() => startCheckout(false)}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
+            {buyHelp&&<p className="note" role="alert" style={{fontWeight:700,color:"#8a1f3d"}}>{buyHelp}{!accountEmail&&accountReady&&<>{" "}<a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">Sign in / Create account</a></>}</p>}
+            <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading} onClick={() => { if (!buyStepMissing()) startCheckout(false); }}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
             {cartAllowed&&<button type="button" className="checkout" style={{background:"#fff",color:"#652C46",border:"2px solid #652C46",marginTop:8}}
-              disabled={testingCheckout || saving || importing || proofLoading || !accountReady || !accountEmail || !approved}
-              onClick={() => void addThisToCart()}>{testingCheckout ? "Saving…" : "🛒 Add to cart"}</button>}
+              disabled={testingCheckout || saving || importing || proofLoading}
+              onClick={() => { if (!buyStepMissing()) void addThisToCart(); }}>{testingCheckout ? "Saving…" : "🛒 Add to cart"}</button>}
             {cartNote&&<p className="note" role="status" style={{fontWeight:700,color:"#2F5E3B"}}>✓ {cartNote} <a href="/cart" style={{color:"#2F5E3B"}}>View cart &amp; check out</a> · or keep shopping.</p>}
             <p className="note">Secure payment by Stripe.</p>
           </> : <p className="note">Design preview only. Purchasing is not enabled for this product.</p>}
