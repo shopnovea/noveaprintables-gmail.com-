@@ -2109,6 +2109,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   // the shopper is taken to it, instead of a greyed-out button. The same
   // checks still run before any payment.
   const [buyHelp, setBuyHelp] = useState("");
+  // Owner 12/26: buy more than one of the same design (1–9; 10+ = bulk quote).
+  const [qty, setQty] = useState(1);
   function buyStepMissing(): boolean {
     const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
     if (!hasArtwork) { setBuyHelp("First add your photo, text or a design."); window.scrollTo({ top: 0, behavior: "smooth" }); return true; }
@@ -2120,6 +2122,11 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     setBuyHelp(""); return false;
   }
   useEffect(() => { setBuyHelp(""); }, [hasArtwork, approved, accountEmail]);
+  function buyNow() {
+    if (buyStepMissing()) return;
+    // More than one: they go in the cart and check out together there.
+    if (qty > 1 && cartAllowed) void addThisToCart(false, true); else startCheckout(false);
+  }
   const [cartCountNow, setCartCountNow] = useState(0);
   useEffect(() => {
     const update = () => setCartCountNow(cartCount(readCart()));
@@ -2161,7 +2168,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       return error || !data ? null : String(data.id);
     } catch { return null; }
   }
-  async function addThisToCart(test = false) {
+  async function addThisToCart(test = false, goToCart = false) {
     if (!cartAllowed || (test && !merchTestCheckoutEnabled) || checkoutLock.current || saveLock.current || importing || testingCheckout) return;
     if (!approved || !approval || !proofCurrent) { setCheckoutError("Please confirm your finished design first."); return; }
     if (!objects.some(obj => obj.type === "photo" ? !!obj.src : !!obj.text?.trim())) {
@@ -2210,8 +2217,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         ...(test ? { test: true } : {}),
         ...(expansionBlueprintId ? { blueprintId: expansionBlueprintId } : {}),
         ...(cartLayers.current ? { layers: cartLayers.current } : {}),
-      }, keepQty || 1);
+      }, keepQty || qty);
       if (!result.ok) throw new Error(result.message);
+      if (goToCart) { window.location.href = test ? "/cart?test=1" : "/cart"; return; }
       setCartNote((keepQty ? "Your cart item was updated with this design." : result.message) +
         (savedCopy || cartLayers.current ? "" : " (We couldn't keep a copy to reopen it from the cart; use Save My Design if you want to edit it later.)"));
     } catch (err) {
@@ -2268,7 +2276,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           <span>{product.option}</span>
           <strong aria-live="polite">{renderPriceWithGreenShipping(displayPriceText)}</strong>
           {/* Google Merchant Center 12/26: a clearly visible Buy button at the top. */}
-          {canCheckout&&<button type="button" onClick={()=>{ if(!buyStepMissing()) startCheckout(false); }}
+          {canCheckout&&<button type="button" onClick={buyNow}
             disabled={testingCheckout||saving||importing||proofLoading}
             style={{marginLeft:14,padding:"8px 18px",borderRadius:20,border:"none",background:"#652c46",
               color:"#fff",fontWeight:700,cursor:"pointer",whiteSpace:"nowrap"}}>Buy now</button>}
@@ -3116,10 +3124,18 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
               <a href={"/bulk-orders?product="+encodeURIComponent(customerProductName(product.name))+"&option="+encodeURIComponent(product.option)+"&variant="+product.id+(displayPrice!==undefined?"&price="+displayPrice:"")} style={{color:"#652c46"}}>Get a bulk quote</a></p>
             {WELCOME_SHOWN&&!mousePadCheckout&&<p className="note" style={{margin:"6px 0",color:"#2F5E3B",fontWeight:700}}>🎁 First order? 10% off eligible items, taken off automatically. You&apos;ll see it on the checkout page before you pay. <a href="/shipping-policy#first-order" style={{color:"#2F5E3B",fontWeight:400}}>Details</a></p>}
             {buyHelp&&<p className="note" role="alert" style={{fontWeight:700,color:"#8a1f3d"}}>{buyHelp}{!accountEmail&&accountReady&&<>{" "}<a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">Sign in / Create account</a></>}</p>}
-            <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading} onClick={() => { if (!buyStepMissing()) startCheckout(false); }}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : "Continue to Secure Checkout"}</button>
+            {cartAllowed&&<label style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,margin:"6px 0 10px",fontWeight:700,color:"#652c46"}}>
+              Quantity
+              <select value={qty} onChange={e=>setQty(Number(e.target.value))}
+                style={{padding:"6px 10px",borderRadius:8,border:"1px solid #c9b6bf",fontSize:16}}>
+                {[1,2,3,4,5,6,7,8,9].map(n=><option key={n} value={n}>{n}</option>)}
+              </select>
+              {qty>1&&typeof cartPriceCents==="number"&&<span style={{fontWeight:400,color:"#555"}}>{qty} × {displayMoney(cartPriceCents)} = {displayMoney(cartPriceCents*qty)}</span>}
+            </label>}
+            <button className="checkout" disabled={testingCheckout || saving || importing || proofLoading} onClick={buyNow}>{testingCheckout ? "Saving Artwork / Opening Stripe..." : qty > 1 && cartAllowed ? `Continue to Secure Checkout (${qty})` : "Continue to Secure Checkout"}</button>
             {cartAllowed&&<button type="button" className="checkout" style={{background:"#fff",color:"#652C46",border:"2px solid #652C46",marginTop:8}}
               disabled={testingCheckout || saving || importing || proofLoading}
-              onClick={() => { if (!buyStepMissing()) void addThisToCart(); }}>{testingCheckout ? "Saving…" : "🛒 Add to cart"}</button>}
+              onClick={() => { if (!buyStepMissing()) void addThisToCart(); }}>{testingCheckout ? "Saving…" : qty > 1 ? `🛒 Add ${qty} to cart` : "🛒 Add to cart"}</button>}
             {cartNote&&<p className="note" role="status" style={{fontWeight:700,color:"#2F5E3B"}}>✓ {cartNote} <a href="/cart" style={{color:"#2F5E3B"}}>View cart &amp; check out</a> · or keep shopping.</p>}
             <p className="note">Secure payment by Stripe.</p>
           </> : <p className="note">Design preview only. Purchasing is not enabled for this product.</p>}

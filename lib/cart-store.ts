@@ -36,7 +36,8 @@ export function addToCart(item: Omit<CartItem, "quantity" | "addedAt">, quantity
   const same = items.find(i => i.productType === item.productType && i.artworkHash === item.artworkHash && !!i.test === !!item.test);
   if (same) {
     if (same.quantity >= MAX_QTY) return { ok: false, message: `You already have ${MAX_QTY} of this in your cart. For 10 or more, ask for a bulk quote.` };
-    same.quantity += 1;
+    const before = same.quantity;
+    same.quantity = Math.min(MAX_QTY, before + Math.max(1, Math.round(quantity)));
     // Keep the newest way back to the design (older items may lack it).
     same.editorHref = item.editorHref;
     if (item.layers) same.layers = item.layers;
@@ -44,12 +45,15 @@ export function addToCart(item: Omit<CartItem, "quantity" | "addedAt">, quantity
     if (item.productImage) same.productImage = item.productImage;
     if (item.designThumb) same.designThumb = item.designThumb;
     write(items);
-    return { ok: true, message: "Added another one to your cart." };
+    const added = same.quantity - before;
+    return { ok: true, message: added === 1 ? "Added another one to your cart." :
+      `Added ${added} more to your cart (${same.quantity} in all).` };
   }
   if (items.length >= MAX_LINES) return { ok: false, message: `Your cart holds up to ${MAX_LINES} different items. Check out first, then add more.` };
-  items.push({ ...item, quantity: Math.max(1, Math.min(MAX_QTY, quantity)), addedAt: Date.now() });
+  const qty = Math.max(1, Math.min(MAX_QTY, Math.round(quantity)));
+  items.push({ ...item, quantity: qty, addedAt: Date.now() });
   write(items);
-  return { ok: true, message: "Added to your cart." };
+  return { ok: true, message: qty === 1 ? "Added to your cart." : `Added ${qty} to your cart.` };
 }
 export function setQuantity(index: number, quantity: number) {
   const items = readCart();
