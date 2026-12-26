@@ -2426,6 +2426,25 @@ export default function AdminPage() {
     }
   }
 
+  // Owner 12/26: finish an order held while Printify was still adding tax.
+  const [finishing, setFinishing] = useState<string | null>(null);
+  const [finishMessage, setFinishMessage] = useState<{ orderId: string; message: string; error: boolean } | null>(null);
+  async function finishPrintifyOrder(order: Order) {
+    if (finishing) return;
+    setFinishing(order.id); setFinishMessage(null);
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) throw new Error("Please sign in to your owner account.");
+      const r = await fetch("/api/admin/finish-printify-order", { method: "POST", cache: "no-store",
+        headers: { Authorization: `Bearer ${data.session.access_token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: order.id }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(String(j.error ?? "Couldn't finish this order."));
+      setFinishMessage({ orderId: order.id, message: String(j.message ?? "Done."), error: false });
+    } catch (e) {
+      setFinishMessage({ orderId: order.id, message: e instanceof Error ? e.message : "Couldn't finish this order.", error: true });
+    } finally { setFinishing(null); }
+  }
   async function transferArtwork(order: Order) {
     if (syncing || authorizing || creating || transferring || order.is_test || !order.canTransferArtwork || fulfillmentMode === "disabled") return;
     if (!window.confirm("Transfer the approved customer artwork to Printify? This uploads artwork only and does not create a production order.")) return;
@@ -2582,6 +2601,8 @@ export default function AdminPage() {
         <p style={{display:"flex",flexWrap:"wrap",gap:10,margin:"0 0 18px"}}>
           <a href="/admin/health" style={{background:"#2F6B3E",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>✅ Site check (one button)</a>
           <a href="/admin/checks" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Store checks</a>
+          <a href="/admin/print-areas" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Print area check</a>
+          <a href="/admin/price-preview" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>New prices (Printify + $5)</a>
           <a href="/admin/logo-photos" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Find Printify logo photos</a>
           <a href="/admin/clean-previews" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Clean preview pictures</a>
           <a href="/admin/artists" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Artist submissions</a>
@@ -2855,6 +2876,12 @@ export default function AdminPage() {
                     <strong>Printify Order Creation</strong>
                     <div>Status: {order.fulfillment_status === "created" ? "Created — review in Printify" : order.fulfillment_status === "processing" ? "Creation in progress — review if interrupted" : order.fulfillment_status === "review_required" ? (atPrintify(order) ? "At Printify — " + stageOf(order).toLowerCase() : "Manual review required") : order.fulfillment_status || "not_submitted"}</div>
                     {order.fulfillment_error && !atPrintify(order) && <p role="alert" style={{ color: "#A33" }}>{order.fulfillment_error}</p>}
+                    {order.printify_order_id && order.fulfillment_status === "review_required" && !order.production_authorized_at && !atPrintify(order) && !order.is_test && !order.excludedFromProduction && <div>
+                      <button style={buttonStyle} disabled={finishing !== null} onClick={() => finishPrintifyOrder(order)}>
+                        {finishing === order.id ? "Checking…" : "Finish Printify order"}</button>
+                      <p style={{fontSize:12,color:"#666",margin:"4px 0 0"}}>Checks the payment and Printify&apos;s final cost, then puts it back in line. It never makes a second Printify order.</p>
+                      {finishMessage?.orderId === order.id && <p role="status" style={{ color: finishMessage.error ? "#A33" : "#426747" }}>{finishMessage.message}</p>}
+                    </div>}
                     {order.excludedFromProduction ? <p>Owner verification purchase — Printify order creation permanently disabled.</p> : order.is_test ? <p>Test order — Printify order creation disabled.</p> : order.printify_order_id ? <p>{atPrintify(order) ? "Printify has this order. Nothing to do." : "Printify order already recorded. Review its status before production."}</p> : fulfillmentMode === "disabled" ? <p>Fulfillment is disabled.</p> : order.canCreatePrintifyOrder ? (
                       <button style={buttonStyle} disabled={syncing !== null || authorizing !== null || creating !== null || transferring !== null || approving !== null || ordersLoading} onClick={() => createOrder(order)}>{creating === order.id ? "Creating order..." : "Create Printify Order"}</button>
                     ) : <p>Order creation is not currently available.</p>}

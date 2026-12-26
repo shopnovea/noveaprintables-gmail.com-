@@ -1,6 +1,7 @@
 
 "use client";
 
+import { customerProductName } from "../../lib/customer-product-name";
 import { useEffect, useRef, useState } from "react";
 import { clearCart } from "../../lib/cart-store";
 import Link from "next/link";
@@ -754,7 +755,7 @@ export default function MyOrders() {
                           ? <img src={thumbs[order.id]} alt="Your design" />
                           : <span aria-hidden="true">🎁</span>}</span>
                         <span className="order-summary-name">
-                          {order.product_name?.replace(" · Basic US shipping included","") || "NOVÉA Product"}
+                          {(order.product_name?customerProductName(order.product_name.replace(" · Basic US shipping included","")):"") || "NOVÉA Product"}
                           <small>
                             {order.created_at ? new Date(order.created_at).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}) : ""}
                             {" · "}{orderStatus(order.status)}
@@ -804,32 +805,11 @@ export default function MyOrders() {
 
                       </div>
 
-                      <div className="product-row">
-
-                        <div className="product-icon">
-                          {thumbs[order.id]
-                            ? <img src={thumbs[order.id]} alt="Your design" style={{width:"100%",height:"100%",objectFit:"contain"}} />
-                            : "🎁"}
-                        </div>
-
-                        <div className="product-details">
-
-                          <h3>
-                            {order.product_name?.replace(" · Basic US shipping included","") ||
-                              "NOVÉA Product"}
-                          </h3>
-
-                          <p>
-                            Quantity: {order.quantity ?? 1}
-                          </p>
-
-                        </div>
-
-                        <strong>
-                          {money(basicIncluded ? subtotal+shipping : subtotal)}
-                        </strong>
-
-                      </div>
+                      {/* Owner 12/26: the item is already shown at the top of the
+                          order; repeating it here made one item look like two. */}
+                      <p style={{margin:"10px 0 0",fontWeight:700}}>
+                        Quantity: {order.quantity ?? 1}
+                      </p>
 
                       {order.product_type === "mouse-pad" && (
                         <section style={{margin:"0 0 16px",padding:"12px 16px",background:"#fffaf5",border:"1px solid #e6d5ca",borderRadius:10}}>

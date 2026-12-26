@@ -369,7 +369,15 @@ export async function processAutomaticOrder(db: DB, orderId: string): Promise<Pr
 
         let verified;
         try {
-          verified = await verifyPrintifyOrderCost(saved.data);
+          // Owner 12/26: Printify adds tax a little after the order is made.
+          // Ask again a few times before treating it as "still pending".
+          for (let attempt = 0; ; attempt++) {
+            try { verified = await verifyPrintifyOrderCost(saved.data); break; }
+            catch (e) {
+              if (!(e instanceof PrintifyCostsPending) || attempt >= 2) throw e;
+              await new Promise(r => setTimeout(r, 6000));
+            }
+          }
         } catch (error) {
           if (!(error instanceof PrintifyCostsPending)) throw error;
           // The supplier order exists; Printify is still adding tax. Record it
@@ -380,7 +388,7 @@ export async function processAutomaticOrder(db: DB, orderId: string): Promise<Pr
           }).eq("id", orderId).eq("fulfillment_status", "processing")
             .eq("printify_order_id", printifyOrderId)
             .select("id").maybeSingle();
-          if (waiting.error || !waiting.data) throw new Error("Supplier order could not be recorded.");
+          if (waiting.error || !waiting.data) throw new Error("Printify was still adding tax. In a few minutes, tap \"Finish Printify order\" on the admin page.");
           return { orderId, result: "waiting_for_printify_costs" };
         }
         supplierCostAllowed(saved.data, verified, customerTaxCents);
@@ -497,4 +505,42 @@ export async function processAutomaticOrder(db: DB, orderId: string): Promise<Pr
     }
   }
   return { orderId, result: "already_processed_or_held" };
+}
+
+/** Owner 12/26: finish an order that was held right after its Printify order
+ * was made (Printify was still adding tax). Read-only checks first: paid live
+ * Stripe charge, saved artwork, and Printify's final cost. Then it records the
+ * cost and puts the order back in line; the 15-minute job sends it to
+ * production with all its usual checks. Never creates a new Printify order. */
+export async function finishHeldPrintifyOrder(db: DB, orderId: string): Promise<{ ok: boolean; message: string }> {
+  ensureEnabled();
+  const order = await reload(db, orderId);
+  if (order.id.toLowerCase() === BLOCKED_ORDER || order.is_test !== false || order.status !== "paid" ||
+      order.fulfillment_status !== "review_required" || !order.printify_order_id ||
+      order.printify_external_id !== order.id || order.production_authorized_at || order.fulfillment_submitted_at ||
+      order.artwork_transfer_status !== "uploaded" || !order.printify_artwork_id ||
+      order.product_creation_status !== "created" || !order.printify_product_id || !order.fulfillment_approved_at)
+    return { ok: false, message: "This order can't be finished this way. Check it in Printify." };
+  await approvedFile(db, order);
+  const customerTaxCents = await verifyCapturedPayment(order);
+  let costs;
+  try { costs = await verifyPrintifyOrderCost(order); }
+  catch (e) {
+    if (e instanceof PrintifyCostsPending) return { ok: false, message: "Printify is still adding tax. Try again in a few minutes." };
+    throw e;
+  }
+  supplierCostAllowed(order, costs, customerTaxCents);
+  const done = await db.from("orders").update({
+    fulfillment_status: "created", fulfillment_error: null,
+    printify_shipping_method: costs.shippingMethod,
+    printify_production_cost_cents: costs.productionCostCents,
+    printify_shipping_cost_cents: costs.shippingCostCents,
+    printify_tax_cents: costs.taxCents,
+    printify_total_cost_cents: costs.totalCostCents,
+    updated_at: new Date().toISOString(),
+  }).eq("id", orderId).eq("fulfillment_status", "review_required")
+    .eq("printify_order_id", order.printify_order_id).is("production_authorized_at", null)
+    .select("id").maybeSingle();
+  if (done.error || !done.data) return { ok: false, message: "Couldn't update the order. Nothing was sent. Try again." };
+  return { ok: true, message: "Done. Printify's cost checks out. The order goes to production on the next automatic run (within 15 minutes)." };
 }

@@ -52,7 +52,8 @@ export function notifyPartiesOfNewOrder(order: PaidOrder): void {
       audience: "owner" | "customer",
       subject: string,
       message: string,
-      customHeaders?: Record<string, string>
+      customHeaders?: Record<string, string>,
+      html?: string
     ) {
       try {
         const response = await fetch("https://api.resend.com/emails", {
@@ -62,7 +63,7 @@ export function notifyPartiesOfNewOrder(order: PaidOrder): void {
             "Content-Type": "application/json",
             "Idempotency-Key": "novea-" + audience + "-paid-" + order.orderId
           },
-          body: JSON.stringify({ from, to: [to], subject, text: message, ...(customHeaders ? { headers: customHeaders } : {}) }),
+          body: JSON.stringify({ from, to: [to], subject, text: message, ...(html ? { html } : {}), ...(customHeaders ? { headers: customHeaders } : {}) }),
           cache: "no-store",
           signal: AbortSignal.timeout(10000)
         });
@@ -107,14 +108,34 @@ export function notifyPartiesOfNewOrder(order: PaidOrder): void {
     if (customerOptedIn && customerEmail && links) {
       pending.push(send(customerEmail, "customer",
         "NOVÉA ODELIS — Order " + shortRef + " is confirmed",
-        [
+        customerLines(name, total, order.orderId, links.page).join("\n"),
+        {
+          "List-Unsubscribe": "<" + links.oneClick + ">",
+          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"
+        },
+        customerHtml(customerLines(name, total, order.orderId, links.page), links.page)
+      ));
+    } else if (customerEmail && links) {
+      // A saved opt-out is intentional. Do not send an optional email.
+      console.info("NOVÉA optional customer notification skipped by preference or address verification.");
+    } else {
+      console.warn("NOVÉA customer order email unavailable: missing address or unsubscribe configuration.");
+    }
+
+    await Promise.allSettled(pending);
+  });
+}
+
+/** Customer confirmation lines (plain-text version). */
+function customerLines(name: string, total: string, orderId: string, unsubscribe: string): string[] {
+  return [
           "Thank you for your order from NOVÉA ODELIS!",
           "",
           "We received your payment and saved your approved design.",
           "",
           "Product: " + name,
           "Total paid: " + total,
-          "Order reference: " + order.orderId,
+          "Order reference: " + orderId,
           "Order status: Paid — awaiting production",
           "",
           getFulfillmentMode() === "automatic" ? "The approved design will be automatically checked before printing." : "Your personalized product will be reviewed before it is sent",
@@ -127,21 +148,25 @@ export function notifyPartiesOfNewOrder(order: PaidOrder): void {
           "Thank you for creating with NOVÉA ODELIS!",
           "",
           "Unsubscribe from optional NOVÉA order emails:",
-          links.page,
+          unsubscribe,
           "Essential payment, security, and shipping messages may still be sent."
-        ].join("\n"),
-        {
-          "List-Unsubscribe": "<" + links.oneClick + ">",
-          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"
-        }
-      ));
-    } else if (customerEmail && links) {
-      // A saved opt-out is intentional. Do not send an optional email.
-      console.info("NOVÉA optional customer notification skipped by preference or address verification.");
-    } else {
-      console.warn("NOVÉA customer order email unavailable: missing address or unsubscribe configuration.");
+        ];
+}
+const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/** Same email with real links (owner 12/26: the long unsubscribe address
+ * looked bad, so it's a short "Unsubscribe" link now). */
+function customerHtml(lines: string[], unsubscribe: string): string {
+  const body: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line === unsubscribe) continue;
+    if (line.startsWith("Unsubscribe from optional")) {
+      body.push(`<p style="font-size:12px;color:#777">Don't want optional order emails? <a href="${esc(unsubscribe)}" style="color:#777">Unsubscribe</a>`);
+      continue;
     }
-
-    await Promise.allSettled(pending);
-  });
+    if (line.startsWith("Essential payment")) { body.push(`<br>${esc(line)}</p>`); continue; }
+    if (line === "https://noveaodelis.com/my-orders") { body.push(`<p><a href="https://noveaodelis.com/my-orders" style="color:#652c46;font-weight:bold">View my orders</a></p>`); continue; }
+    body.push(line === "" ? "" : `<p style="margin:0 0 6px">${esc(line)}</p>`);
+  }
+  return `<div style="font-family:Arial,sans-serif;font-size:15px;color:#222;line-height:1.5">${body.join("\n")}</div>`;
 }

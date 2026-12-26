@@ -74,6 +74,19 @@ export function notifyCustomerOfTracking(order: TrackingNotice): void {
            "Essential shipping updates may still be sent when necessary."]
         : [])
     ].join("\n");
+    // Owner 12/26: real links instead of long web addresses.
+    const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const p = (t: string) => `<p style="margin:0 0 6px">${t}</p>`;
+    const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#222;line-height:1.5">` + [
+      p("<b>Good news!</b> Tracking information is now available for your order."),
+      p("Product: " + esc(productName)), p("Order reference: " + esc(order.orderId)),
+      p("Carrier: " + esc(carrier)), p("Tracking number: " + esc(number)),
+      url ? `<p><a href="${esc(url)}" style="color:#652c46;font-weight:bold">Track your package</a></p>` : "",
+      p("The carrier may need some time to display the first tracking scan."),
+      `<p><a href="https://noveaodelis.com/my-orders" style="color:#652c46;font-weight:bold">View my orders</a></p>`,
+      p("Thank you for shopping with NOVÉA ODELIS!"),
+      optionalPreferences ? `<p style="font-size:12px;color:#777">Don't want optional emails? <a href="${esc(optionalPreferences.page)}" style="color:#777">Unsubscribe</a><br>Essential shipping updates may still be sent when necessary.</p>` : "",
+    ].join("\n") + `</div>`;
 
     try {
       const response = await fetch("https://api.resend.com/emails", {
@@ -87,7 +100,8 @@ export function notifyCustomerOfTracking(order: TrackingNotice): void {
           from: sender,
           to: [order.customerEmail],
           subject: "NOVÉA ODELIS — Your package tracking is available",
-          text
+          text,
+          html
         }),
         cache: "no-store",
         signal: AbortSignal.timeout(10000)
