@@ -32,12 +32,13 @@ function store() {
   return createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-type Fields = { kind: "lineart" | "color"; name: string; email: string; credit: string; title: string; note: string; signature: string; type: string; size: number };
+type Fields = { kind: "lineart" | "color"; name: string; email: string; credit: string; title: string; note: string; signature: string; type: string; size: number; payTo: string };
 function readFields(b: Record<string, unknown>): Fields | string {
   const f: Fields = {
     kind: b.kind === "color" ? "color" : "lineart",
     name: txt(b.name, 100), email: txt(b.email, 200).toLowerCase(), credit: txt(b.credit, 80),
     title: txt(b.title, 100), note: txt(b.note, 600), signature: txt(b.signature, 100),
+    payTo: txt(b.payTo, 200),
     type: typeof b.type === "string" ? b.type : "", size: Number(b.size),
   };
   if (f.name.length < 2) return "Please enter your name.";
@@ -92,7 +93,7 @@ export async function POST(request: Request) {
   }
   const at = new Date().toISOString();
   const record = {
-    id, at, status: "new", kind: f.kind, name: f.name, email: f.email, credit: f.credit || f.name, title: f.title, note: f.note,
+    id, at, status: "new", kind: f.kind, name: f.name, email: f.email, credit: f.credit || f.name, title: f.title, note: f.note, payTo: f.payTo,
     file: path, type: f.type, size: f.size, agreementVersion: AGREEMENT_VERSION, share: ARTIST_SHARE,
     signedAs: f.signature, confirmed: { adult18UsResident: true, ownWork: true, agreed: true },
     ipHash: hash((request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() + "novea"),
@@ -101,17 +102,27 @@ export async function POST(request: Request) {
     new Blob([JSON.stringify(record, null, 2)], { type: "application/json" }), { contentType: "application/json", upsert: false });
   if (saveError) return out({ error: "Could not save your submission. Please try again." }, 503);
 
-  await sendOwnerAlert("New artist submission: " + f.title,
+  // Owner 12/26: several pictures can be sent at once. Each is saved as its
+  // own submission; the emails go out once, with the last picture, listing all.
+  const quiet = body.quiet === true;
+  const batch = Array.isArray(body.batchTitles)
+    ? (body.batchTitles as unknown[]).slice(0, 10).map(t => txt(t, 100)).filter(t => t.length >= 2) : [];
+  const titles = batch.length > 1 ? batch : [f.title];
+  const list = titles.map(t => `"${t}"`).join(", ");
+  if (quiet) return out({ success: true, id });
+
+  await sendOwnerAlert(titles.length > 1 ? `New artist submissions (${titles.length}): ${f.name}` : "New artist submission: " + f.title,
+    titles.length > 1 ? `${f.name} <${f.email}> sent ${titles.length} pictures: ${list}.\nCredit as: ${record.credit}\nSigned the Artist Agreement v${AGREEMENT_VERSION}.\n\nReview them at https://noveaodelis.com/admin/artists` :
     `${f.name} <${f.email}> sent "${f.title}", ${f.kind === "color" ? "a finished color design" : "line art for coloring"} (${Math.round(f.size / 1024)} KB, ${f.type}).\nCredit as: ${record.credit}\nNote: ${f.note || "(none)"}\nSigned the Artist Agreement v${AGREEMENT_VERSION}.\n\nReview it at https://noveaodelis.com/admin/artists`, "artist-" + id);
 
   // The artist's copy of what they signed.
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (apiKey) {
     const from = process.env.NOVEA_FREE_PAGES_FROM?.trim() || "NOVÉA ODELIS <hello@mail.noveaodelis.com>";
-    const text = `Hi ${f.name},\n\nThank you for sending "${f.title}" to NOVÉA ODELIS! We review every picture and will email you either way.\n\nHere is a copy of the agreement you signed on ${at.slice(0, 10)} as "${f.signature}":\n\n${agreementText()}\n\nNOVÉA ODELIS · noveaodelis.com`;
+    const text = `Hi ${f.name},\n\nThank you for sending ${titles.length > 1 ? titles.length + " pictures (" + list + ")" : '"' + f.title + '"'} to NOVÉA ODELIS! We review every picture and will email you either way.\n\nHere is a copy of the agreement you signed on ${at.slice(0, 10)} as "${f.signature}":\n\n${agreementText()}\n\nNOVÉA ODELIS · noveaodelis.com`;
     await fetch("https://api.resend.com/emails", {
       method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": "novea-artist-copy-" + id },
-      body: JSON.stringify({ from, to: [f.email], subject: "We got your art: " + f.title, text }),
+      body: JSON.stringify({ from, to: [f.email], subject: titles.length > 1 ? `We got your ${titles.length} pictures` : "We got your art: " + f.title, text }),
       signal: AbortSignal.timeout(10000),
     }).catch(() => null);
   }
