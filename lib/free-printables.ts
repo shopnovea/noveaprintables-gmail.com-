@@ -17,7 +17,8 @@ const HAND_SHEETS: Array<[string, string]> = [["happy-birthday-kim", "Happy Birt
   ["this-is-my-family", "This is my family"], ["i-wash-and-dry", "I wash and dry"], ["i-fold-them", "I fold them"],
   ["practice-words-1", "Practice words: day, out, dry"], ["practice-words-2", "Practice words: fold, wash, all"],
   ["practice-words-3", "Practice words: here, one, keep"],
-  ["valentines-day", "Valentine's day"], ["merry-christmas", "Merry Christmas"],
+  // Owner 12/26: "Valentine's day" taken out for now (choppy capital D); files kept.
+  ["merry-christmas", "Merry Christmas"],
   ["i-made-toast", "I made toast"], ["i-played-games", "I played games"],
   ["i-fed-my-cat", "I fed my cat"], ["i-took-a-nap", "I took a nap"], ["let-the-cat-in", "Let the cat in"],
   ["i-played-with-my-cat", "I played with my cat"], ["practice-words-4", "Practice words: cat, nap, toast"],
