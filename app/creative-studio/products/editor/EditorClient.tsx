@@ -85,6 +85,8 @@ type DesignObject = {
   align?: "left" | "center" | "right";
   outline?: boolean;
   shadow?: boolean;
+  /** Curved text (owner 12/26): -100 smile … 0 straight … 100 arch. One line only. */
+  curve?: number;
   /** NOVÉA coloring page this photo was colored from (re-color any time). */
   lineArt?: string;
   /** Same picture with see-through blank spots, and whether white is showing (session only). */
@@ -154,6 +156,35 @@ function paintBackground(ctx: CanvasRenderingContext2D, v: string, w: number, h:
   ctx.fillRect(0, 0, w, h);
 }
 const GRADIENT_PRESETS = ["grad:#F8C8DC:#C3A6D6:v", "grad:#B9D3E3:#CDEBD8:v", "grad:#FFD6A5:#F8A5C2:v", "grad:#FDE68A:#F97316:v", "grad:#A5B4FC:#652C46:v", "grad:#FFFFFF:#B9D3E3:v"];
+
+/** Curved text layout, used by BOTH the screen and the print file so they
+ * match. widths = each letter's width at size 1. Returns letter centers and
+ * turn (radians) at size 1, plus the box around them. */
+function curveLayout(widths: number[], curve: number) {
+  const total = widths.reduce((a, b) => a + b, 0) || 1;
+  const theta = Math.max(0.05, Math.abs(curve) / 100 * Math.PI * 1.6); // up to ~290°
+  const R = total / theta, arch = curve > 0;
+  let run = 0;
+  const pts = widths.map(w => {
+    const a = (run + w / 2) / R - theta / 2; run += w;
+    const x = R * Math.sin(a), lift = R * (1 - Math.cos(a));
+    return { x, y: arch ? lift : -lift, r: arch ? a : -a };
+  });
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+  const pad = 0.6, midY = (Math.min(...ys) + Math.max(...ys)) / 2;
+  pts.forEach(p => { p.y -= midY; });
+  return { pts, width: Math.max(...xs) - Math.min(...xs) + pad * 2, height: Math.max(...ys) - Math.min(...ys) + pad * 2 };
+}
+let curveMeasureCtx: CanvasRenderingContext2D | null = null;
+function letterWidths(chars: string[], font: string, bold: boolean, italic: boolean) {
+  if (!curveMeasureCtx && typeof document !== "undefined") curveMeasureCtx = document.createElement("canvas").getContext("2d");
+  const ctx = curveMeasureCtx;
+  if (!ctx) return chars.map(() => 0.55);
+  ctx.font = `${italic ? "italic " : ""}${bold ? "bold " : ""}100px "${font}"`;
+  return chars.map(ch => ctx.measureText(ch).width / 100);
+}
+const isCurved = (obj: { type: string; text?: string; curve?: number }) =>
+  obj.type === "text" && !!obj.text && !obj.text.includes("\n") && Math.abs(obj.curve ?? 0) >= 3;
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -1885,6 +1916,26 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
 
+        if (isCurved(obj)) {
+          const chars = Array.from(obj.text);
+          const lay = curveLayout(letterWidths(chars, obj.font, obj.bold, obj.italic), obj.curve as number);
+          if (!engraved && obj.textBackground && obj.textBackground !== "transparent") {
+            ctx.fillStyle = obj.textBackground;
+            ctx.fillRect(-lay.width*fontSize/2, -lay.height*fontSize/2, lay.width*fontSize, lay.height*fontSize);
+            ctx.fillStyle = obj.color;
+          }
+          if (obj.shadow) { ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = fontSize*.08; ctx.shadowOffsetX = fontSize*.06; ctx.shadowOffsetY = fontSize*.06; }
+          chars.forEach((ch, k) => {
+            const p = lay.pts[k];
+            ctx.save(); ctx.translate(p.x*fontSize, p.y*fontSize); ctx.rotate(p.r);
+            if (obj.outline) { ctx.strokeStyle = obj.color.toLowerCase() === "#000000" ? "white" : "black"; ctx.lineWidth = fontSize*.05; ctx.strokeText(ch, 0, 0); }
+            ctx.fillText(ch, 0, 0);
+            ctx.restore();
+          });
+          ctx.restore();
+          continue;
+        }
+
         if (obj.textWidthRatio) {
           const width = fontSize * obj.textWidthRatio;
           ctx.textAlign = obj.align || "center";
@@ -2419,6 +2470,17 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 onChange={e=>updateObject(active.id,{scale:Number(e.target.value)})} style={{flex:"1 1 120px",accentColor:"#652c46"}}/>
               <button type="button" aria-label="Bigger text" onClick={()=>updateObject(active.id,{scale:Math.min(40,+(active.scale*1.15).toFixed(2))})} style={{fontWeight:700,fontSize:17,minWidth:40}}>A+</button>
             </div>
+            {/* Owner 12/26: curved text. */}
+            <div className="novea-quick-row" aria-label="Curve text" style={{alignItems:"center",flexWrap:"wrap"}}>
+              <b style={{fontSize:14,color:"#652c46"}}>Curve</b>
+              {([["Straight",0],["Arch ⌒",45],["Smile ⌣",-45],["Circle ◯",100]] as const).map(([label,v])=>
+                <button key={label} type="button" aria-pressed={Math.round(active.curve??0)===v}
+                  onClick={()=>updateObject(active.id,{curve:v})}
+                  style={{fontWeight:Math.round(active.curve??0)===v?700:400,minWidth:40}}>{label}</button>)}
+              <input type="range" aria-label="How much to curve" min={-100} max={100} step={1} value={Math.max(-100,Math.min(100,active.curve??0))}
+                onChange={e=>updateObject(active.id,{curve:Number(e.target.value)})} style={{flex:"1 1 120px",accentColor:"#652c46"}}/>
+            </div>
+            {Math.abs(active.curve??0)>=3&&active.text?.includes("\n")&&<p className="note" style={{margin:"2px 0 0"}}>Curve works on one line of words.</p>}
             <p className="note" style={{margin:"4px 0 0"}}>Outline and shadow: More options → More text styles.</p>
           </div>}
 
@@ -2556,6 +2618,14 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                     style={{ objectFit: obj.fit, transform: `scale(${obj.flipX ? -1 : 1}, ${obj.flipY ? -1 : 1})` }}
                   />
                 ) : (
+                  isCurved(obj) ? (()=>{
+                    const chars = Array.from(obj.text as string);
+                    const lay = curveLayout(letterWidths(chars, obj.font, obj.bold, obj.italic), obj.curve as number);
+                    return <span aria-label={obj.text} style={{position:"relative",display:"block",width:lay.width+"em",height:lay.height+"em",lineHeight:1}}>
+                      {chars.map((ch,k)=><span key={k} aria-hidden="true" style={{position:"absolute",left:`calc(50% + ${lay.pts[k].x}em)`,top:`calc(50% + ${lay.pts[k].y}em)`,
+                        transform:`translate(-50%,-50%) rotate(${lay.pts[k].r}rad)`,whiteSpace:"pre"}}>{ch}</span>)}
+                    </span>;
+                  })() :
                   <span
                     className={
                       !obj.text ? "empty-text" : ""
