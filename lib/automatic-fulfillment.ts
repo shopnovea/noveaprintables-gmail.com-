@@ -183,15 +183,21 @@ async function hold(db: DB, order: Order, reason: string): Promise<Progress> {
     fulfillment_error: reason.slice(0, 250),
     updated_at: new Date().toISOString(),
   }).eq("id", order.id).in("fulfillment_status", ["not_submitted", "created"]);
-  // Tell the owner right away; one email per order and reason.
+  await alertHold(order, reason);
+  return { orderId: order.id, result: "review_required" };
+}
+/** Tell the owner right away about ANY held order (owner 12/26); one email
+ * per order and reason. */
+async function alertHold(order: Order, reason: string) {
   try {
     const ref = "#" + String(order.id).slice(0, 8).toUpperCase();
+    const finish = /Printify was still adding tax|Finish Printify order/.test(reason)
+      ? "\n\nTo fix: open your admin page, find this order and tap \"Finish Printify order\" (or approve it in Printify, not both)." : "";
     await sendOwnerAlert("NOVÉA: order " + ref + " is on hold for you",
       "Automatic fulfillment paused order " + ref + " (" + String(order.product_name ?? "merchandise") + ").\n\n" +
-      "Reason: " + reason + "\n\nOpen your admin page (Orders) to review it. Nothing was sent to production.",
+      "Reason: " + reason + finish + "\n\nOpen your admin page (Orders) to review it. Nothing new was sent to production.",
       "order-hold-" + order.id + "-" + reason.length);
   } catch { /* the hold itself is what matters */ }
-  return { orderId: order.id, result: "review_required" };
 }
 
 async function claim(db: DB, fn: string, id: string): Promise<boolean> {
@@ -285,6 +291,7 @@ export async function processAutomaticOrder(db: DB, orderId: string): Promise<Pr
           fulfillment_error: "Artwork transfer needs owner review before a retry.",
           updated_at: new Date().toISOString(),
         }).eq("id", orderId).eq("artwork_transfer_status", "uploading");
+        await alertHold(order, "Artwork transfer to Printify needs review.");
         return { orderId, result: "artwork_review_required" };
       }
       order = await reload(db, orderId);
@@ -329,6 +336,7 @@ export async function processAutomaticOrder(db: DB, orderId: string): Promise<Pr
           fulfillment_error: "Personalized product creation needs owner review.",
           updated_at: new Date().toISOString(),
         }).eq("id", orderId).eq("product_creation_status", "creating");
+        await alertHold(order, "Making the personalized Printify product needs review.");
         return { orderId, result: "product_review_required" };
       }
       order = await reload(db, orderId);
@@ -413,6 +421,7 @@ export async function processAutomaticOrder(db: DB, orderId: string): Promise<Pr
             (failure instanceof Error && failure.message ? " Reason: " + failure.message.slice(0, 200) : ""),
           updated_at: new Date().toISOString(),
         }).eq("id", orderId).eq("fulfillment_status", "processing");
+        await alertHold(order, "Printify order or final supplier cost requires review." + (failure instanceof Error && failure.message ? " Reason: " + failure.message.slice(0, 200) : ""));
         return { orderId, result: "supplier_review_required" };
       }
       order = await reload(db, orderId);
@@ -501,6 +510,7 @@ export async function processAutomaticOrder(db: DB, orderId: string): Promise<Pr
         fulfillment_error: "Production submission may have reached Printify. Check Printify before any retry.",
         updated_at: new Date().toISOString(),
       }).eq("id", orderId).eq("fulfillment_status", "authorizing");
+      await alertHold(order, "Sending to production may have reached Printify. Check the order in Printify before doing anything.");
       return { orderId, result: "production_review_required" };
     }
   }
