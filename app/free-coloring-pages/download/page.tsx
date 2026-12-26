@@ -19,13 +19,16 @@ export default function FreePagesDownload() {
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(""), [note, setNote] = useState("");
   const [group, setGroup] = useState("all");
+  // Owner 12/26: the email link shows just the pages they asked for; the
+  // rest stay one tap away.
+  const [asked, setAsked] = useState<string[]>([]), [showAll, setShowAll] = useState(false);
   useEffect(() => {
     const qs = new URLSearchParams(window.location.search);
     const tok = qs.get("t") || ""; setT(tok);
     // Links sent before the choice existed (no "want") show everything.
     setWant(qs.has("want") ? cleanWant(qs.get("want")) : Object.keys(SECTION_NAMES));
     const pick = (qs.get("pick") || "").split(",").filter(id => FREE_PRINTABLES.some(p => p.id === id)).slice(0, MAX_PICK);
-    if (pick.length) { setPicked(pick); setNote("Your picks are ticked. Press Download to get them as one PDF, or tick more."); }
+    if (pick.length) { setPicked(pick); setAsked(pick); setNote("Your picks are ticked. Press Download to get them as one PDF."); }
     fetch("/api/free-pages/check?t=" + encodeURIComponent(tok), { cache: "no-store" }).then(r => r.json())
       .then((j: { valid?: boolean; pages?: Page[] }) => { if (j.valid && j.pages) setPages(j.pages); else setBad(true); }).catch(() => setBad(true));
   }, []);
@@ -106,7 +109,15 @@ export default function FreePagesDownload() {
     {bad && <div style={{ textAlign: "center" }}><p>This download link has expired or isn&apos;t valid.</p>
       <Link href="/free-coloring-pages" style={{ color: plum, fontWeight: 700 }}>Get a new link →</Link></div>}
     {!bad && !pages && <p role="status" style={{ textAlign: "center" }}>Loading…</p>}
-    {pages && <>
+    {pages && asked.length > 0 && !showAll && <>
+      <p style={{ textAlign: "center", margin: "0 0 18px" }}>Here are the pages you picked. Tap <b>Download selected</b> to get them as one PDF, or <b>Download PDF</b> for one.</p>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(150px,1fr))", gap: 12 }}>
+        {FREE_PRINTABLES.filter(p => asked.includes(p.id)).map(itemOf).map(i => card(i))}</div>
+      <p style={{ textAlign: "center", marginTop: 26 }}>
+        <button type="button" onClick={() => setShowAll(true)} style={{ background: "none", border: `2px solid ${plum}`, color: plum,
+          borderRadius: 22, padding: "10px 18px", fontWeight: 700, cursor: "pointer" }}>See more free pages</button></p>
+    </>}
+    {pages && (asked.length === 0 || showAll) && <>
       <p style={{ textAlign: "center", margin: "0 0 6px" }}>Tap <b>Download PDF</b> for one, or tick the boxes (or <b>Select all</b>) and download them together as one PDF.</p>
       {/* Categories (owner, 12/21): show one group at a time, or everything. */}
       <nav aria-label="Categories" style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center", margin: "16px 0 4px" }}>
