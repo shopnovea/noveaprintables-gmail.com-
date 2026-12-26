@@ -20,7 +20,11 @@ const HAND_SHEETS: Array<[string, string]> = [["happy-birthday-kim", "Happy Birt
   ["valentines-day", "Valentine's day"], ["merry-christmas", "Merry Christmas"],
   ["i-made-toast", "I made toast"], ["i-played-games", "I played games"],
   ["i-fed-my-cat", "I fed my cat"], ["i-took-a-nap", "I took a nap"], ["let-the-cat-in", "Let the cat in"],
-  ["i-played-with-my-cat", "I played with my cat"], ["practice-words-4", "Practice words: cat, nap, toast"]];
+  ["i-played-with-my-cat", "I played with my cat"], ["practice-words-4", "Practice words: cat, nap, toast"],
+  // Owner 12/26: happy sentences made only from words in Joy's journals.
+  ["happy-sunday", "Happy Sunday"], ["i-played-games-with-my-family", "I played games with my family"],
+  ["i-made-toast-for-my-sister", "I made toast for my sister"], ["i-called-my-sister", "I called my sister"],
+  ["sunday-is-family-day", "Sunday is family day"], ["i-played-with-my-cat-all-day", "I played with my cat all day"]];
 
 const MONTH_PREVIEW = (folder: string, suffix: string) => `/calendars/${folder}2027_01_January${suffix}_preview.jpg`;
 const CALENDARS: Array<[string, string, string, string, string]> = [
