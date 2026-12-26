@@ -2111,7 +2111,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   const [buyHelp, setBuyHelp] = useState("");
   function buyStepMissing(): boolean {
     const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-    if (!hasArtwork) { setBuyHelp("First add your photo, text or a design."); go("novea-your-design"); return true; }
+    if (!hasArtwork) { setBuyHelp("First add your photo, text or a design."); window.scrollTo({ top: 0, behavior: "smooth" }); return true; }
     if (!approved) { setBuyHelp("Almost there: check the design confirmation box."); go("novea-confirm-design"); return true; }
     if (!accountReady) { setBuyHelp("Checking your account… try again in a moment."); return true; }
     if (!accountEmail) { setBuyHelp("Sign in or create a free account to order. Your design stays on this page."); return true; }
@@ -2267,11 +2267,17 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         <div className="novea-editor-meta">
           <span>{product.option}</span>
           <strong aria-live="polite">{renderPriceWithGreenShipping(displayPriceText)}</strong>
+          {/* Google Merchant Center 12/26: a clearly visible Buy button at the top. */}
+          {canCheckout&&<button type="button" onClick={()=>{ if(!buyStepMissing()) startCheckout(false); }}
+            disabled={testingCheckout||saving||importing||proofLoading}
+            style={{marginLeft:14,padding:"8px 18px",borderRadius:20,border:"none",background:"#652c46",
+              color:"#fff",fontWeight:700,cursor:"pointer",whiteSpace:"nowrap"}}>Buy now</button>}
           {/* Owner 12/25: the store header is hidden here, so show the cart. */}
           <a href="/cart" style={{marginLeft:14,color:"#652c46",fontWeight:700,textDecoration:"none",whiteSpace:"nowrap"}}>
             🛒 Cart{cartCountNow>0&&<span style={{marginLeft:4,background:"#652c46",color:"#fff",borderRadius:10,padding:"1px 7px",fontSize:12}}>{cartCountNow}</span>}</a>
         </div>
         {draftWarning&&<p role="alert">{draftWarning}</p>}
+        {buyHelp&&<p role="alert" style={{margin:"8px 0 0",fontWeight:700,color:"#8a1f3d"}}>{buyHelp}{!accountEmail&&accountReady&&<>{" "}<a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">Sign in / Create account</a></>}</p>}
       </header>
       <div className="workspace">
         <section ref={stickyWorkspaceRef} className="preview-section" id="novea-edit-workspace" style={{scrollMarginTop:24,top:stickyWorkspaceTop}}>
