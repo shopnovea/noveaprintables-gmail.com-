@@ -90,6 +90,9 @@ type DesignObject = {
   shape?: string;
   /** The picture before its background was removed (owner 12/27), for undo. */
   origSrc?: string;
+  /** Owner 12/27: side tabs trim a picture. Untrimmed picture + share cut off each side [left, top, right, bottom]. */
+  fullSrc?: string;
+  crop?: [number, number, number, number];
   /** Text box width in em (owner 12/27): words wrap to fit; letters keep their size. */
   wrapEm?: number;
   /** Thickness slider for frames and lines (owner 12/27), 1 = normal. */
@@ -219,6 +222,17 @@ const SHAPES: ShapeDef[] = [
 /** Owner 12/27 ("can we make pictures transparent"): remove a plain
  * background (white or any solid color) by filling in from the edges.
  * Returns a see-through PNG, or null if the edges aren't one plain color. */
+/** Cut the trimmed part out of a picture (owner 12/27: side tabs trim pictures). */
+function cropPicture(img: CanvasImageSource, W: number, H: number, c: [number, number, number, number], maxSide = 0, jpeg = false): string {
+  const sw = W * (1 - c[0] - c[2]), sh = H * (1 - c[1] - c[3]);
+  const k = maxSide > 0 ? Math.min(1, maxSide / Math.max(sw, sh)) : 1;
+  const cv = document.createElement("canvas");
+  cv.width = Math.max(1, Math.round(sw * k)); cv.height = Math.max(1, Math.round(sh * k));
+  const ctx = cv.getContext("2d"); if (!ctx) return "";
+  ctx.drawImage(img, W * c[0], H * c[1], sw, sh, 0, 0, cv.width, cv.height);
+  return cv.toDataURL(jpeg ? "image/jpeg" : "image/png", .9);
+}
+
 async function removePlainBackground(src: string): Promise<string | null> {
   const img = new Image(); img.crossOrigin = "anonymous";
   await new Promise<void>((ok, bad) => { img.onload = () => ok(); img.onerror = () => bad(new Error("load")); img.src = src; });
@@ -1218,6 +1232,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   const fileRef = useRef<HTMLInputElement>(null);
   const nextId = useRef(1);
   const drag = useRef<DragState | null>(null);
+  // Picture being trimmed by a side tab: the untrimmed image and a small copy for the live view.
+  const trim = useRef<{ id: number; img: HTMLImageElement; W: number; H: number; small: HTMLCanvasElement; frame: number; last?: [number, number, number, number] } | null>(null);
   const draggedLayer = useRef<number | null>(null);
   const imageUrls = useRef<string[]>([]);
 
@@ -1332,7 +1348,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   useEffect(() => {
     if (!draftReady) return;
     try {
-      sessionStorage.setItem(draftKey, JSON.stringify({productId: product.id, objects: objects.map(o => ({...o, clearSrc: undefined})), background: storedBackground, width: PRINT_WIDTH, height: PRINT_HEIGHT}));
+      sessionStorage.setItem(draftKey, JSON.stringify({productId: product.id, objects: objects.map(o => ({...o, clearSrc: undefined, fullSrc: undefined})), background: storedBackground, width: PRINT_WIDTH, height: PRINT_HEIGHT}));
       setDraftWarning("");
     } catch { try { sessionStorage.removeItem(draftKey); } catch {} setDraftWarning("Your working design is too large or browser storage is unavailable. Save your design before switching products or refreshing."); }
   }, [draftReady, objects, storedBackground, PRINT_WIDTH, PRINT_HEIGHT]);
@@ -1588,7 +1604,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     setSaving(true); setError(""); setMessage("");
     try {
       const layers = await Promise.all(objects.map(async obj => {
-        if (obj.type !== "photo" || !obj.src || !obj.src.startsWith("blob:")) return {...obj, clearSrc: undefined};
+        if (obj.type !== "photo" || !obj.src || !obj.src.startsWith("blob:")) return {...obj, clearSrc: undefined, fullSrc: undefined};
         const blob = await (await fetch(obj.src)).blob();
         const src = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
@@ -1596,7 +1612,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           reader.onerror = () => reject(new Error("Unable to save photo."));
           reader.readAsDataURL(blob);
         });
-        return {...obj, src};
+        return {...obj, src, fullSrc: undefined};
       }));
       const blob = await generatePrintArtwork();
       const bitmap = await createImageBitmap(blob);
@@ -1879,6 +1895,19 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     };
 
     e.currentTarget.setPointerCapture(e.pointerId);
+    trim.current = null;
+    if ((mode === "stretchX" || mode === "stretchY") && obj.type === "photo" && !obj.shape && obj.src) {
+      const img = new Image();
+      img.onload = () => {
+        if (drag.current?.id !== obj.id) return;
+        const W = img.naturalWidth, H = img.naturalHeight, k = Math.min(1, 900 / Math.max(W, H));
+        const small = document.createElement("canvas");
+        small.width = Math.max(1, Math.round(W * k)); small.height = Math.max(1, Math.round(H * k));
+        small.getContext("2d")?.drawImage(img, 0, 0, small.width, small.height);
+        trim.current = { id: obj.id, img, W, H, small, frame: 0 };
+      };
+      img.src = obj.fullSrc || obj.src;
+    }
   }
 
   function moveDrag(e: PointerEvent<HTMLElement>) {
@@ -1950,6 +1979,45 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           x: o.x + shift * Math.cos(a) / bounds.width * 100, y: o.y + shift * Math.sin(a) / bounds.height * 100 });
       }
     }
+    if ((d.mode === "stretchX" || d.mode === "stretchY") && d.original.type === "photo" && !d.original.shape) {
+      // Owner 12/27: side tabs trim a picture (or bring a trimmed part back); the other side stays put.
+      const t = trim.current;
+      if (t && t.id === d.id) {
+        const o = d.original, c0 = o.crop ?? [0, 0, 0, 0];
+        const a = (o.rotation * Math.PI) / 180;
+        const local = (cx: number, cy: number) => {
+          const dx = cx - d.centerX, dy = cy - d.centerY;
+          return { x: dx * Math.cos(a) + dy * Math.sin(a), y: -dx * Math.sin(a) + dy * Math.cos(a) };
+        };
+        const now = local(e.clientX, e.clientY), was = local(d.startX, d.startY);
+        const k = PRINT_WIDTH / bounds.width;
+        const wPx = (o.scale / 100) * PRINT_WIDTH, hPx = wPx / (o.aspect || 1);
+        const s = wPx / (t.W * (1 - c0[0] - c0[2])); // print px per picture px
+        const c: [number, number, number, number] = [...c0];
+        let shiftX = 0, shiftY = 0;
+        if (d.mode === "stretchX") {
+          const side = was.x >= 0 ? 1 : -1, grow = side * (now.x - was.x) * k;
+          const i = (side > 0) !== !!o.flipX ? 2 : 0; // right edge, or left edge
+          c[i] = Math.max(0, Math.min(1 - c[2 - i] - .05, c0[i] - grow / (s * t.W)));
+          shiftX = side * (t.W * (1 - c[0] - c[2]) * s - wPx) / 2;
+        } else {
+          const side = was.y >= 0 ? 1 : -1, grow = side * (now.y - was.y) * k;
+          const i = (side > 0) !== !!o.flipY ? 3 : 1; // bottom edge, or top edge
+          c[i] = Math.max(0, Math.min(1 - c[4 - i] - .05, c0[i] - grow / (s * t.H)));
+          shiftY = side * (t.H * (1 - c[1] - c[3]) * s - hPx) / 2;
+        }
+        const newW = t.W * (1 - c[0] - c[2]) * s, newH = t.H * (1 - c[1] - c[3]) * s;
+        const gx = shiftX * Math.cos(a) - shiftY * Math.sin(a), gy = shiftX * Math.sin(a) + shiftY * Math.cos(a);
+        t.last = c;
+        cancelAnimationFrame(t.frame);
+        t.frame = requestAnimationFrame(() => {
+          const src = cropPicture(t.small, t.small.width, t.small.height, c, 0, false);
+          if (src) updateObject(d.id, { fullSrc: o.fullSrc || o.src, crop: c, src,
+            scale: Math.max(3, Math.min(300, newW / PRINT_WIDTH * 100)), aspect: newW / newH, fit: "contain",
+            x: o.x + gx / PRINT_WIDTH * 100, y: o.y + gy / PRINT_HEIGHT * 100 });
+        });
+      }
+    }
     if ((d.mode === "stretchX" || d.mode === "stretchY") && d.original.shape) {
       // Owner 12/27: only the side you drag moves; the other side stays put.
       const a = (d.original.rotation * Math.PI) / 180;
@@ -1996,6 +2064,18 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   function stopDrag() {
     const d = drag.current;
     drag.current = null;
+    const t = trim.current;
+    trim.current = null;
+    if (d && t && t.last && t.id === d.id) {
+      const c = t.last;
+      cancelAnimationFrame(t.frame);
+      requestAnimationFrame(() => {
+        const untrimmed = !c.some(v => v > 0);
+        const src = untrimmed ? (d.original.fullSrc || d.original.src) : cropPicture(t.img, t.W, t.H, c, 4000);
+        if (src) setObjects(prev => prev.map(o => o.id === d.id ? { ...o, src,
+          ...(untrimmed ? { fullSrc: undefined, crop: undefined } : {}) } : o));
+      });
+    }
     // Redraw a stretched shape once more at full sharpness.
     if (d && (d.mode === "stretchX" || d.mode === "stretchY") && d.original.shape) {
       setObjects(prev => prev.map(o => o.id === d.id && o.shape ? { ...o, src: shapePng(o.shape, o.color, 1200, o.aspect, o.strokePct ? o.strokePct / o.scale : undefined, o.thickness ?? 1) || o.src } : o));
@@ -2647,12 +2727,14 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           </div>}
           {active?.type==="photo"&&!active.shape&&!active.lineArt&&<div aria-label="Picture background" style={{display:"flex",justifyContent:"center",margin:"4px auto 8px"}}>
             {active.origSrc
-              ? <button type="button" onClick={()=>updateObject(active.id,{src:active.origSrc,origSrc:undefined})}
+              ? <button type="button" onClick={()=>{const id=active.id,back=active.origSrc as string,im=new Image();
+                  im.onload=()=>updateObject(id,{src:back,origSrc:undefined,fullSrc:undefined,crop:undefined,aspect:im.naturalWidth/Math.max(1,im.naturalHeight)});
+                  im.src=back;}}
                   style={{minHeight:40,padding:"8px 14px",borderRadius:10,border:"1px solid #652c46",fontWeight:700,background:"#fff",color:"#652c46",cursor:"pointer"}}>
                   Put the background back</button>
               : <button type="button" disabled={bgBusy} onClick={async()=>{setBgBusy(true);setMessage("");
                   try{const out=await removePlainBackground(active.src as string);
-                    if(out)updateObject(active.id,{origSrc:active.src,src:out});
+                    if(out)updateObject(active.id,{origSrc:active.src,src:out,fullSrc:undefined,crop:undefined});
                     else setMessage("This picture's background isn't one plain color, so it can't be removed automatically. Try a photo on a white or plain background.");}
                   catch{setMessage("Couldn't remove the background from this picture.");}
                   finally{setBgBusy(false);}}}
@@ -2940,9 +3022,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                       )
                     )}
 
-                    {(obj.shape || obj.type === "text") && (obj.shape ? ["ml","mr","mt","mb"] as const : ["ml","mr"] as const).map(side =>
+                    {(obj.shape || obj.type === "text" || (obj.type === "photo" && obj.fit === "contain" && !obj.clearSrc && !obj.lineArt)) && (obj.type !== "text" ? ["ml","mr","mt","mb"] as const : ["ml","mr"] as const).map(side =>
                       <div key={side} className={`handle side ${side}`}
-                        title={obj.type === "text" ? (isCurved(obj) ? "Drag out for a gentler curve" : "Drag to make the text box wider or narrower") : side === "ml" || side === "mr" ? "Drag to stretch sideways" : "Drag to stretch up or down"}
+                        title={obj.type === "text" ? (isCurved(obj) ? "Drag out for a gentler curve" : "Drag to make the text box wider or narrower") : !obj.shape ? "Drag in to trim the picture, out to bring it back" : side === "ml" || side === "mr" ? "Drag to stretch sideways" : "Drag to stretch up or down"}
                         onPointerDown={(e) => startDrag(e, obj, side === "ml" || side === "mr" ? "stretchX" : "stretchY")} />)}
 
                     <div className={"rotate-line" + (obj.y < 30 ? " rotate-below" : "")} />
@@ -2967,7 +3049,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             choose a picture with a see-through background (no box behind it).</p>}
           <p className="note">
             Keep names, faces and important parts inside the dashed line; the edges may be trimmed.
-            <br/>Drag to move · corners to resize · side tabs stretch frames, lines and text · ↻ to rotate. Print colors may vary slightly.
+            <br/>Drag to move · corners to resize · side tabs trim pictures and stretch frames, lines and text · ↻ to rotate. Print colors may vary slightly.
           </p>
 
           {/* Save, download and start over, tucked into one small area. */}
