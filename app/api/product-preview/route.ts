@@ -101,8 +101,11 @@ export async function POST(request:Request){
       await pause(i<6?1200:2000);
       product=await printify<Shop>("/v1/shops/"+shopId+"/products/"+tempId+".json");
     }
-    const imgs=(product.images??[]).filter(im=>typeof im.src==="string"&&
-      /^https:\/\/[a-z0-9.-]*printify\.com\//.test(im.src)&&im.variant_ids?.includes(vid));
+    const okSrc=(im:{src?:string})=>typeof im.src==="string"&&/^https:\/\/[a-z0-9.-]*printify\.com\//.test(im.src);
+    let imgs=(product.images??[]).filter(im=>okSrc(im)&&im.variant_ids?.map(Number).includes(vid));
+    // Owner 12/27: some products (like the key holder) list their photos
+    // without this option's number. Use their photos instead of failing.
+    if(!imgs.length)imgs=(product.images??[]).filter(okSrc);
     const best=imgs.find(im=>im.position===spot.position&&im.is_default)??imgs.find(im=>im.position===spot.position)??imgs.find(im=>im.is_default)??imgs[0];
     if(!best?.src)throw Error("Printify hasn't made the preview photo yet. Try again.");
     const keep=async(src:string,tries:number)=>{
@@ -120,7 +123,7 @@ export async function POST(request:Request){
     // All photos are saved at the same time instead of one after another.
     const more=[...new Set(imgs.map(im=>im.src!).filter(src=>src!==best.src))].slice(0,3);
     const [stored,...rest]=await Promise.all([keep(best.src,7),...more.map(src=>keep(src,1).catch(()=>""))]);
-    if(!stored)throw Error("Printify hasn't made the preview photo yet. Try again.");
+    if(!stored)throw Error("Printify made the photo but it did not download. Try again.");
     const extra=rest.filter(Boolean);
     return reply({url:stored,urls:[stored,...extra],ordersCreated:0});
   }catch(e){

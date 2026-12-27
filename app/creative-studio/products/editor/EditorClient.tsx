@@ -88,6 +88,8 @@ type DesignObject = {
   shadow?: boolean;
   /** Frame, line or box (owner 12/27); drawn in obj.color. */
   shape?: string;
+  /** The picture before its background was removed (owner 12/27), for undo. */
+  origSrc?: string;
   /** Text box width in em (owner 12/27): words wrap to fit; letters keep their size. */
   wrapEm?: number;
   /** Frame line thickness as % of the print width, kept while stretching. */
@@ -129,18 +131,12 @@ const fonts = [
   "Brush Script MT",
 ];
 
-const colors = [
-  "#ffffff",
-  "#F4F2F0",
-  "#BFD3E3",
-  "#EADCE5",
-  "#DCE5D5",
-  "#E8C9B5",
-  "#DCD4E8",
-  "#000000",
-];
+/** One color set for text, frames/lines/boxes and backgrounds (owner 12/27:
+ * "they should all be uniform"). */
+const NOVEA_PALETTE = ["#000000","#ffffff","#d32f2f","#f28c28","#f2c94c","#6aa36f","#1f6b3a","#3a7bd5","#1d2b53","#8e5bbf","#e07baa","#7a5548","#652c46","#c9a14a"];
+const colors = NOVEA_PALETTE;
 
-const textColors = ["#000000", "#FFFFFF", "#555555", "#B8B8B8", "#795548", "#E8D8C3", "#D62828", "#F28C28", "#F4D03F", "#76A66A", "#216B45", "#36B9C5", "#3478D4", "#182B55", "#8954B3", "#E77DA5", "#C39BA7", "#BFD3E3"];
+const textColors = NOVEA_PALETTE;
 
 // Owner 12/25: gradient backgrounds (one color fading into another).
 // Stored as "grad:#from:#to:dir" with dir v (top to bottom), h (left to right) or d (diagonal).
@@ -163,7 +159,7 @@ function paintBackground(ctx: CanvasRenderingContext2D, v: string, w: number, h:
   } else ctx.fillStyle = v;
   ctx.fillRect(0, 0, w, h);
 }
-const GRADIENT_PRESETS = ["grad:#F8C8DC:#C3A6D6:v", "grad:#B9D3E3:#CDEBD8:v", "grad:#FFD6A5:#F8A5C2:v", "grad:#FDE68A:#F97316:v", "grad:#A5B4FC:#652C46:v", "grad:#FFFFFF:#B9D3E3:v"];
+const GRADIENT_PRESETS = ["grad:#f2c94c:#f28c28:v", "grad:#e07baa:#652c46:v", "grad:#3a7bd5:#1d2b53:v", "grad:#6aa36f:#1f6b3a:v", "grad:#8e5bbf:#e07baa:v", "grad:#ffffff:#3a7bd5:v", "grad:#ffffff:#e07baa:v", "grad:#c9a14a:#7a5548:v"];
 
 /** Curved text layout, used by BOTH the screen and the print file so they
  * match. widths = each letter's width at size 1. Returns letter centers and
@@ -196,7 +192,7 @@ const isCurved = (obj: { type: string; text?: string; curve?: number }) =>
 
 /** Frames, lines and boxes (owner 12/27). Each is drawn as a see-through
  * picture in the chosen color, so it moves, resizes and prints like a photo. */
-const SHAPE_COLORS = ["#000000","#ffffff","#d32f2f","#f28c28","#f2c94c","#6aa36f","#1f6b3a","#3a7bd5","#1d2b53","#8e5bbf","#e07baa","#7a5548","#652c46","#c9a14a"];
+const SHAPE_COLORS = NOVEA_PALETTE;
 type ShapeDef = { kind: string; label: string; group: "Frames" | "Lines" | "Boxes"; aspect: number };
 const SHAPES: ShapeDef[] = [
   { kind: "frame-square", label: "Square frame", group: "Frames", aspect: 1 },
@@ -218,6 +214,43 @@ const SHAPES: ShapeDef[] = [
   { kind: "box-circle", label: "Circle", group: "Boxes", aspect: 1 },
   { kind: "box-banner", label: "Banner", group: "Boxes", aspect: 3.2 },
 ];
+/** Owner 12/27 ("can we make pictures transparent"): remove a plain
+ * background (white or any solid color) by filling in from the edges.
+ * Returns a see-through PNG, or null if the edges aren't one plain color. */
+async function removePlainBackground(src: string): Promise<string | null> {
+  const img = new Image(); img.crossOrigin = "anonymous";
+  await new Promise<void>((ok, bad) => { img.onload = () => ok(); img.onerror = () => bad(new Error("load")); img.src = src; });
+  const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d", { willReadFrequently: true }); if (!g) return null;
+  g.drawImage(img, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h), px = d.data;
+  // Background color = the most common color along the edges.
+  const counts = new Map<number, number>(); const edge: number[] = [];
+  for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y++) edge.push(y * w, y * w + w - 1);
+  for (const i of edge) { const q = ((px[i*4] >> 4) << 8) | ((px[i*4+1] >> 4) << 4) | (px[i*4+2] >> 4); counts.set(q, (counts.get(q) ?? 0) + 1); }
+  let best = 0, bestN = 0; for (const [q, n] of counts) if (n > bestN) { best = q; bestN = n; }
+  if (bestN < edge.length * 0.35) return null;
+  const br = ((best >> 8) & 15) * 16 + 8, bg = ((best >> 4) & 15) * 16 + 8, bb = (best & 15) * 16 + 8;
+  const dist = (i: number) => Math.hypot(px[i*4] - br, px[i*4+1] - bg, px[i*4+2] - bb);
+  const TOL = 46, SOFT = 90;
+  const seen = new Uint8Array(w * h), stack: number[] = [];
+  for (const i of edge) if (!seen[i] && dist(i) < TOL) { seen[i] = 1; stack.push(i); }
+  let removed = 0;
+  while (stack.length) {
+    const i = stack.pop() as number; px[i*4+3] = 0; removed++;
+    const x = i % w, y = (i - x) / w;
+    for (const n of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1])
+      if (n >= 0 && !seen[n]) { if (dist(n) < TOL) { seen[n] = 1; stack.push(n); } else seen[n] = 2; }
+  }
+  if (removed < w * h * 0.03) return null;
+  // Soften the edge where the picture meets the removed background.
+  for (let i = 0; i < w * h; i++) if (seen[i] === 2) { const t = dist(i); if (t < SOFT) px[i*4+3] = Math.min(px[i*4+3], Math.round(255 * (t - TOL) / (SOFT - TOL))); }
+  g.putImageData(d, 0, 0);
+  return c.toDataURL("image/png");
+}
 function shapePng(kind: string, color: string, base = 1200, aspect?: number, strokeOfWidth?: number): string {
   const def = SHAPES.find(x => x.kind === kind); if (!def || typeof document === "undefined") return "";
   const ar = aspect && aspect > 0 ? aspect : def.aspect;
@@ -1740,6 +1773,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     setObjects(prev => [...prev, pic]); setSelected(id); setPickingClip(false);
   }
   const [pickingShape, setPickingShape] = useState(false);
+  const [bgBusy, setBgBusy] = useState(false);
   const [shapeColor, setShapeColor] = useState("#652c46");
   function addShape(kind: string) {
     const def = SHAPES.find(x => x.kind === kind); if (!def) return;
@@ -1891,24 +1925,40 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         // Never narrower than the longest word, so words don't break apart.
         const o = d.original, longest = Math.max(1, ...(o.text ?? "").split(/\s+/).filter(Boolean)
           .map(w => letterWidths(Array.from(w), o.font, o.bold, o.italic).reduce((x, y) => x + y, 0)));
-        updateObject(d.id, { wrapEm: Math.max(longest * 1.04 + .1, d.startWidthEm * ratio) });
+        const side = lx(d.startX, d.startY) >= 0 ? 1 : -1;
+        const emPx = Math.max(1, (o.scale / 100) * bounds.width);
+        const wrapEm = Math.max(longest * 1.04 + .1, d.startWidthEm + side * (lx(e.clientX, e.clientY) - lx(d.startX, d.startY)) / emPx);
+        const shift = side * (wrapEm - d.startWidthEm) * emPx / 2; // screen px along the text
+        updateObject(d.id, { wrapEm,
+          x: o.x + shift * Math.cos(a) / bounds.width * 100, y: o.y + shift * Math.sin(a) / bounds.height * 100 });
       }
     }
     if ((d.mode === "stretchX" || d.mode === "stretchY") && d.original.shape) {
+      // Owner 12/27: only the side you drag moves; the other side stays put.
       const a = (d.original.rotation * Math.PI) / 180;
       const local = (cx: number, cy: number) => {
         const dx = cx - d.centerX, dy = cy - d.centerY;
         return { x: dx * Math.cos(a) + dy * Math.sin(a), y: -dx * Math.sin(a) + dy * Math.cos(a) };
       };
       const now = local(e.clientX, e.clientY), was = local(d.startX, d.startY);
+      const k = PRINT_WIDTH / bounds.width; // print pixels per screen pixel
       const wPx = (d.original.scale / 100) * PRINT_WIDTH, hPx = wPx / (d.original.aspect || 1);
-      let newW = wPx, newH = hPx;
-      if (d.mode === "stretchX") newW = Math.max(PRINT_WIDTH * .03, wPx * Math.abs(now.x) / Math.max(1, Math.abs(was.x)));
-      else newH = Math.max(PRINT_HEIGHT * .02, hPx * Math.abs(now.y) / Math.max(1, Math.abs(was.y)));
+      let newW = wPx, newH = hPx, shiftX = 0, shiftY = 0;
+      if (d.mode === "stretchX") {
+        const side = was.x >= 0 ? 1 : -1;
+        newW = Math.max(PRINT_WIDTH * .03, wPx + side * (now.x - was.x) * k);
+        shiftX = side * (newW - wPx) / 2;
+      } else {
+        const side = was.y >= 0 ? 1 : -1;
+        newH = Math.max(PRINT_HEIGHT * .02, hPx + side * (now.y - was.y) * k);
+        shiftY = side * (newH - hPx) / 2;
+      }
       const scale = Math.max(3, Math.min(300, newW / PRINT_WIDTH * 100));
       const aspect = Math.max(.05, Math.min(40, (scale / 100 * PRINT_WIDTH) / newH));
-      const src = shapePng(d.original.shape, d.original.color, 900, aspect, d.original.strokePct ? d.original.strokePct / scale * (aspect >= 1 ? 1 : 1) : undefined);
-      if (src) updateObject(d.id, { scale, aspect, src });
+      const gx = shiftX * Math.cos(a) - shiftY * Math.sin(a), gy = shiftX * Math.sin(a) + shiftY * Math.cos(a);
+      const src = shapePng(d.original.shape, d.original.color, 900, aspect, d.original.strokePct ? d.original.strokePct / scale : undefined);
+      if (src) updateObject(d.id, { scale, aspect, src,
+        x: d.original.x + gx / PRINT_WIDTH * 100, y: d.original.y + gy / PRINT_HEIGHT * 100 });
     }
 
     if (d.mode === "rotate") {
@@ -2570,6 +2620,20 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
               onClick={()=>{const src=shapePng(active.shape as string,c,1200,active.aspect,active.strokePct?active.strokePct/active.scale:undefined); if(src)updateObject(active.id,{color:c,src});}}
               style={{width:26,height:26,borderRadius:"50%",background:c,border:active.color===c?"3px solid #652c46":"1px solid #bbb",cursor:"pointer",padding:0}}/>)}
           </div>}
+          {active?.type==="photo"&&!active.shape&&!active.lineArt&&<div aria-label="Picture background" style={{display:"flex",justifyContent:"center",margin:"4px auto 8px"}}>
+            {active.origSrc
+              ? <button type="button" onClick={()=>updateObject(active.id,{src:active.origSrc,origSrc:undefined})}
+                  style={{minHeight:40,padding:"8px 14px",borderRadius:10,border:"1px solid #652c46",fontWeight:700,background:"#fff",color:"#652c46",cursor:"pointer"}}>
+                  Put the background back</button>
+              : <button type="button" disabled={bgBusy} onClick={async()=>{setBgBusy(true);setMessage("");
+                  try{const out=await removePlainBackground(active.src as string);
+                    if(out)updateObject(active.id,{origSrc:active.src,src:out});
+                    else setMessage("This picture's background isn't one plain color, so it can't be removed automatically. Try a photo on a white or plain background.");}
+                  catch{setMessage("Couldn't remove the background from this picture.");}
+                  finally{setBgBusy(false);}}}
+                  style={{minHeight:40,padding:"8px 14px",borderRadius:10,border:"1px solid #652c46",fontWeight:700,background:"#fff",color:"#652c46",cursor:"pointer"}}>
+                  {bgBusy?"Removing…":"✨ Remove background (make see-through)"}</button>}
+          </div>}
           {placementPhoto&&active?.type==="photo"&&!active.shape&&<div aria-label="Photo placement options" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:9,margin:"4px auto 8px"}}>
               <button type="button" disabled={importing || testingCheckout}
                 onClick={() => { void applyPhotoPlacement("cover"); }}
@@ -2649,7 +2713,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             </div>}
             {engraved ? <p className="note" style={{margin:"4px 0 0"}}>Engraved in one metal tone, so there&apos;s no color to pick.</p> :
             <div className="novea-quick-row" aria-label="Text color">
-              {["#000000","#FFFFFF","#D62828","#F28C28","#F4D03F","#76A66A","#216B45","#3478D4","#182B55","#8954B3","#E77DA5","#795548"].map(c=><button key={c} type="button" aria-label={"Text color "+c} aria-pressed={active.color.toLowerCase()===c.toLowerCase()}
+              {NOVEA_PALETTE.map(c=><button key={c} type="button" aria-label={"Text color "+c} aria-pressed={active.color.toLowerCase()===c.toLowerCase()}
                 onClick={()=>updateObject(active.id,{color:c})} className="novea-quick-swatch" style={{background:c}}/>)}
               <label title="More colors" className="novea-quick-swatch" style={{position:"relative",overflow:"hidden",display:"inline-block",cursor:"pointer",
                 background:"conic-gradient(#e53935,#fdd835,#43a047,#1e88e5,#5e35b1,#e53935)"}}>
