@@ -301,6 +301,24 @@ function readyTextScale(text: string, max: number, widthPct: number): number {
   return Math.max(1, Math.min(max, widthPct / (0.56 * Math.max(3, text.length))));
 }
 
+/** Owner 12/27: keep only the drawn lines of a picture (white and light gray become see-through),
+ * so colors filled under the lines show. Used for "Color in this picture". */
+async function linesOnly(src: string): Promise<string> {
+  const img = await loadImage(src);
+  const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+  const g = c.getContext("2d", { willReadFrequently: true }); if (!g) return src;
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const light = Math.min(px[i], px[i + 1], px[i + 2]);
+    px[i + 3] = light >= 235 ? 0 : Math.round(255 * Math.min(1, (235 - light) / 120));
+  }
+  g.putImageData(d, 0, 0);
+  return c.toDataURL("image/png");
+}
+
 /** Cut the trimmed part out of a picture (owner 12/27: side tabs trim pictures). */
 function cropPicture(img: CanvasImageSource, W: number, H: number, c: [number, number, number, number], maxSide = 0, jpeg = false): string {
   const sw = W * (1 - c[0] - c[2]), sh = H * (1 - c[1] - c[3]);
@@ -1927,8 +1945,18 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   useEffect(() => { setShirtGuideMissing(false); }, [product.id]);
   // Designs the owner pulled in from Printify (owner 12/27).
   const [pulled, setPulled] = useState<PulledDesign[]>([]);
-  useEffect(() => { void loadPulledDesigns().then(setPulled); }, []);
-  const allReady: ReadyDef[] = [...READY_DESIGNS, ...pulled.filter((d, i) => !d.designHash || pulled.findIndex(x => x.designHash === d.designHash) === i).map(d => ({ id: "p-" + d.id, label: d.title, icon: "", name: "",
+  useEffect(() => { void loadPulledDesigns().then(async list => {
+    // Owner 12/27: the same design pulled from several products shows once. Older entries have no
+    // saved fingerprint, so compare a tiny copy of each picture here.
+    const tiny = async (src: string) => { try { const im = await loadImage(src); const c = document.createElement("canvas"); c.width = 12; c.height = 12;
+      const g = c.getContext("2d"); if (!g) return ""; g.drawImage(im, 0, 0, 12, 12);
+      const d = g.getImageData(0, 0, 12, 12).data; let out = ""; for (let i = 0; i < d.length; i += 4) out += (d[i] + d[i + 1] + d[i + 2] + d[i + 3] > 640 ? "1" : "0"); return out; } catch { return ""; } };
+    const marked = await Promise.all(list.map(async d => d.designHash ? d : { ...d, designHash: (await tiny(d.design)) || undefined }));
+    setPulled(marked);
+  }); }, []);
+  const allReady: ReadyDef[] = [...READY_DESIGNS, ...pulled.filter((d, i) => !d.designHash || pulled.findIndex(x => x.designHash === d.designHash) === i).map(d => ({ id: "p-" + d.id,
+    // Name the design, not the product it was made on.
+    label: d.title.replace(/,?\s*(cotton canvas|t-?shirt|tee|sweatshirt|hoodie|coffee mug|accent mug|mug|candle|tote bag|tote|sticker|tumbler|pillow|ornament)\b.*$/i, "").trim() || d.title, icon: "", name: "",
     group: "More designs", thumb: d.design, pieces: [{ kind: "art" as const, src: d.design, aspect: d.aspect, slots: [] }] }))];
   function applyReady(id: string) {
     const t = allReady.find(r => r.id === id); if (!t) return;
@@ -2920,7 +2948,11 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           {/* Owner 12/27: color in any line drawing (e.g. a graduation cap), not only NOVÉA pages. */}
           {active?.type==="photo"&&!active.lineArt&&!active.shape&&active.src&&!/^\/(clipart|ready)\//.test(active.src)&&
             <div className="novea-color-bar"><button type="button" className="novea-keep-coloring"
-              onClick={()=>setColoring({objId:active.id,lineArt:active.src as string,title:"Your picture"})}>
+              onClick={async()=>{
+                // A drawing on a white background would hide the colors; make the white see-through first (owner 12/27).
+                const id=active.id;let art=active.src as string;
+                try{art=await linesOnly(art);}catch{/* use as is */}
+                setColoring({objId:id,lineArt:art,title:"Your picture"});}}>
               🎨 Color in this picture</button>
               <span style={{fontSize:13,color:"#555"}}>Best for black-and-white drawings, like a cap or an outline.</span></div>}
           {(()=>{const pic=(active?.type==="photo"&&active.lineArt?active:null)??[...objects].reverse().find(o=>o.type==="photo"&&o.lineArt);

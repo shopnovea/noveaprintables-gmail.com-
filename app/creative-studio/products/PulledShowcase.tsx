@@ -43,3 +43,20 @@ export default function PulledShowcase({ query = "", onOpen }: { query?: string;
     </div>
   </section>;
 }
+
+/** Owner 12/27: her Printify mockups also show on that same product, after its plain photos. */
+let mockupCache: Record<number, string[]> | null = null;
+let mockupWait: Promise<Record<number, string[]>> | null = null;
+export function usePulledMockups(blueprintId?: number): string[] {
+  const [map, setMap] = useState<Record<number, string[]>>(mockupCache ?? {});
+  useEffect(() => {
+    if (mockupCache) return;
+    mockupWait ??= loadPulledDesigns().then(list => {
+      const m: Record<number, string[]> = {};
+      for (const d of list) if (d.blueprintId && d.mockups.length) (m[d.blueprintId] ??= []).push(...d.mockups);
+      mockupCache = m; return m;
+    });
+    void mockupWait.then(setMap);
+  }, []);
+  return blueprintId ? map[blueprintId] ?? [] : [];
+}

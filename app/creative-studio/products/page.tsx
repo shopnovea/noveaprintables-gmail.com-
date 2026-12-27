@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState ,useRef} from "
 import { photoKey } from "../../../lib/photo-key";
 import { supabase } from "../../../lib/supabase";
 import Link from "next/link";
-import PulledShowcase from "./PulledShowcase";
+import PulledShowcase, { usePulledMockups } from "./PulledShowcase";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {isHiddenProduct,isHiddenTitle} from "../../../lib/hidden-products";
 import {NOV_FIVE_DOLLAR_PRICE_QUOTES} from "../../../lib/nov-archived-288-prices";
@@ -2674,8 +2674,9 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
     return()=>controller.abort();
   },[product.blueprintId]);
   const hiddenPhotos=useContext(HiddenPhotosContext);
-  const gallery=visiblePhotos(skipOwnerHiddenPhoto(product.title,uniquePhotos((details?.images?.length?details.images:product.images).filter(src=>typeof src==="string"&&
-    src.startsWith("https://images.printify.com/")))),hiddenPhotos.keys,hiddenPhotos.first[product.title]);
+  const ownMockups=usePulledMockups(product.blueprintId);
+  const gallery=[...visiblePhotos(skipOwnerHiddenPhoto(product.title,uniquePhotos((details?.images?.length?details.images:product.images).filter(src=>typeof src==="string"&&
+    src.startsWith("https://images.printify.com/")))),hiddenPhotos.keys,hiddenPhotos.first[product.title]),...ownMockups];
   const chosen=Math.min(selectedImage,Math.max(0,gallery.length-1));
   const chosenReady=readyOptions.find(p=>p.variantId===selectedOptionId);
   return <div className="novea-browse-detail">
@@ -2803,7 +2804,8 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  },[photosPending,product.blueprintId]);
  // Once the real-photo list arrives it replaces the saved photo, which can
  // be one of Printify's flat drawings.
- const fullGallery=visiblePhotos(skipOwnerHiddenPhoto(product.title,uniquePhotos(details?.images?.length?details.images:product.images)),hiddenPhotos.keys,hiddenPhotos.first[product.title]);
+ const ownMockups=usePulledMockups(product.blueprintId);
+ const fullGallery=[...visiblePhotos(skipOwnerHiddenPhoto(product.title,uniquePhotos(details?.images?.length?details.images:product.images)),hiddenPhotos.keys,hiddenPhotos.first[product.title]),...ownMockups];
  // Owner 12/22 (Bib Apron): only one option is for sale and its photo was picked
  // from the catalog BY COLOR, so the other catalog photos show colors that
  // can't be bought. Show just the photo of the one that can.
