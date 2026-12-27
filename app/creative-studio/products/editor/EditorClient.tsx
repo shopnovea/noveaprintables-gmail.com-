@@ -88,6 +88,8 @@ type DesignObject = {
   shadow?: boolean;
   /** Frame, line or box (owner 12/27); drawn in obj.color. */
   shape?: string;
+  /** Frame line thickness as % of the print width, kept while stretching. */
+  strokePct?: number;
   /** Curved text (owner 12/26): -100 smile … 0 straight … 100 arch. One line only. */
   curve?: number;
   /** NOVÉA coloring page this photo was colored from (re-color any time). */
@@ -101,7 +103,7 @@ type DesignObject = {
 
 type DragState = {
   id: number;
-  mode: "move" | "resize" | "rotate";
+  mode: "move" | "resize" | "rotate" | "stretchX" | "stretchY";
   startX: number;
   startY: number;
   centerX: number;
@@ -213,13 +215,15 @@ const SHAPES: ShapeDef[] = [
   { kind: "box-circle", label: "Circle", group: "Boxes", aspect: 1 },
   { kind: "box-banner", label: "Banner", group: "Boxes", aspect: 3.2 },
 ];
-function shapePng(kind: string, color: string, base = 1200): string {
+function shapePng(kind: string, color: string, base = 1200, aspect?: number, strokeOfWidth?: number): string {
   const def = SHAPES.find(x => x.kind === kind); if (!def || typeof document === "undefined") return "";
-  const w = base, h = Math.max(24, Math.round(base / def.aspect));
+  const ar = aspect && aspect > 0 ? aspect : def.aspect;
+  // Keep strokes the same thickness however the shape is stretched.
+  const w = ar >= 1 ? base : Math.max(24, Math.round(base * ar)), h = ar >= 1 ? Math.max(24, Math.round(base / ar)) : base;
   const c = document.createElement("canvas"); c.width = w; c.height = h;
   const g = c.getContext("2d"); if (!g) return "";
   g.strokeStyle = color; g.fillStyle = color; g.lineCap = "round"; g.lineJoin = "round";
-  const t = Math.max(6, Math.round(Math.min(w, h) * 0.035)), m = t;
+  const t = strokeOfWidth ? Math.max(3, strokeOfWidth * w) : Math.max(6, Math.round(Math.min(w, h) * 0.035)), m = t;
   const rr = (x: number, y: number, ww: number, hh: number, r: number) => { g.beginPath(); g.roundRect(x, y, ww, hh, r); };
   switch (kind) {
     case "frame-square": case "frame-rect": g.lineWidth = t; g.strokeRect(m, m, w - 2 * m, h - 2 * m); break;
@@ -1728,8 +1732,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     const id = nextId.current++;
     const big = def.group === "Frames";
     const scale = def.group === "Lines" ? 70 : big ? Math.max(20, Math.min(80, 70 * def.aspect * PRINT_HEIGHT / PRINT_WIDTH)) : 35;
+    const strokePct = scale * Math.max(6, Math.round(Math.min(1200, 1200 / def.aspect) * 0.035)) / 1200;
     const pic: DesignObject = {id, type: "photo", src, x: 50, y: 50, scale, rotation: 0, font: "Arial", color: shapeColor,
-      bold: false, italic: false, fit: "contain", aspect: def.aspect, shape: kind};
+      bold: false, italic: false, fit: "contain", aspect: def.aspect, shape: kind, strokePct};
     setObjects(prev => [...prev, pic]); setSelected(id); setPickingShape(false);
   }
   function addText() {
@@ -1769,7 +1774,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   function startDrag(
     e: PointerEvent<HTMLElement>,
     obj: DesignObject,
-    mode: "move" | "resize" | "rotate"
+    mode: "move" | "resize" | "rotate" | "stretchX" | "stretchY"
   ) {
     e.preventDefault();
     e.stopPropagation();
@@ -1839,15 +1844,36 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       const scale =
         d.original.scale * (distance / d.distance);
 
-      updateObject(d.id, {
-        scale: Math.max(
+      const nextScale = Math.max(
           d.original.type === "text" ? 1 : 5,
           Math.min(
             d.original.type === "text" ? 40 : 300,
             scale
           )
-        ),
+        );
+      updateObject(d.id, {
+        scale: nextScale,
+        // A frame resized by its corners gets thicker or thinner with it.
+        ...(d.original.strokePct ? { strokePct: d.original.strokePct * nextScale / d.original.scale } : {}),
       });
+    }
+
+    // Owner 12/27: frames, lines and boxes stretch sideways or up/down only.
+    if ((d.mode === "stretchX" || d.mode === "stretchY") && d.original.shape) {
+      const a = (d.original.rotation * Math.PI) / 180;
+      const local = (cx: number, cy: number) => {
+        const dx = cx - d.centerX, dy = cy - d.centerY;
+        return { x: dx * Math.cos(a) + dy * Math.sin(a), y: -dx * Math.sin(a) + dy * Math.cos(a) };
+      };
+      const now = local(e.clientX, e.clientY), was = local(d.startX, d.startY);
+      const wPx = (d.original.scale / 100) * PRINT_WIDTH, hPx = wPx / (d.original.aspect || 1);
+      let newW = wPx, newH = hPx;
+      if (d.mode === "stretchX") newW = Math.max(PRINT_WIDTH * .03, wPx * Math.abs(now.x) / Math.max(1, Math.abs(was.x)));
+      else newH = Math.max(PRINT_HEIGHT * .02, hPx * Math.abs(now.y) / Math.max(1, Math.abs(was.y)));
+      const scale = Math.max(3, Math.min(300, newW / PRINT_WIDTH * 100));
+      const aspect = Math.max(.05, Math.min(40, (scale / 100 * PRINT_WIDTH) / newH));
+      const src = shapePng(d.original.shape, d.original.color, 900, aspect, d.original.strokePct ? d.original.strokePct / scale * (aspect >= 1 ? 1 : 1) : undefined);
+      if (src) updateObject(d.id, { scale, aspect, src });
     }
 
     if (d.mode === "rotate") {
@@ -1866,7 +1892,12 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   }
 
   function stopDrag() {
+    const d = drag.current;
     drag.current = null;
+    // Redraw a stretched shape once more at full sharpness.
+    if (d && (d.mode === "stretchX" || d.mode === "stretchY") && d.original.shape) {
+      setObjects(prev => prev.map(o => o.id === d.id && o.shape ? { ...o, src: shapePng(o.shape, o.color, 1200, o.aspect, o.strokePct ? o.strokePct / o.scale : undefined) || o.src } : o));
+    }
   }
 
   function editText(id: number) {
@@ -2498,7 +2529,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           {active?.type==="photo"&&active.shape&&<div aria-label="Shape color" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",alignItems:"center",gap:6,margin:"4px auto 8px"}}>
             <b style={{fontSize:14,color:"#652c46"}}>Color</b>
             {SHAPE_COLORS.map(c=><button key={c} type="button" aria-label={"Color "+c} aria-pressed={active.color===c}
-              onClick={()=>{const src=shapePng(active.shape as string,c); if(src)updateObject(active.id,{color:c,src});}}
+              onClick={()=>{const src=shapePng(active.shape as string,c,1200,active.aspect,active.strokePct?active.strokePct/active.scale:undefined); if(src)updateObject(active.id,{color:c,src});}}
               style={{width:26,height:26,borderRadius:"50%",background:c,border:active.color===c?"3px solid #652c46":"1px solid #bbb",cursor:"pointer",padding:0}}/>)}
           </div>}
           {placementPhoto&&active?.type==="photo"&&!active.shape&&<div aria-label="Photo placement options" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:9,margin:"4px auto 8px"}}>
@@ -2775,6 +2806,11 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                       )
                     )}
 
+                    {obj.shape && (["ml","mr","mt","mb"] as const).map(side =>
+                      <div key={side} className={`handle side ${side}`}
+                        title={side === "ml" || side === "mr" ? "Drag to stretch sideways" : "Drag to stretch up or down"}
+                        onPointerDown={(e) => startDrag(e, obj, side === "ml" || side === "mr" ? "stretchX" : "stretchY")} />)}
+
                     <div className={"rotate-line" + (obj.y < 30 ? " rotate-below" : "")} />
 
                     <div
@@ -2797,7 +2833,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             choose a picture with a see-through background (no box behind it).</p>}
           <p className="note">
             Keep names, faces and important parts inside the dashed line; the edges may be trimmed.
-            <br/>Drag to move · corners to resize · ↻ to rotate. Print colors may vary slightly.
+            <br/>Drag to move · corners to resize · side tabs stretch frames and lines · ↻ to rotate. Print colors may vary slightly.
           </p>
 
           {/* Save, download and start over, tucked into one small area. */}
@@ -3593,6 +3629,15 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           right: -7px;
           cursor: nwse-resize;
         }
+
+        /* Owner 12/27: side handles stretch frames, lines and boxes one way. */
+        .handle.side { border-radius: 7px; background: #eaf3fb; }
+        .ml, .mr { top: 50%; width: 12px; height: 26px; margin-top: -13px; cursor: ew-resize; }
+        .ml { left: -6px; }
+        .mr { right: -6px; }
+        .mt, .mb { left: 50%; width: 26px; height: 12px; margin-left: -13px; cursor: ns-resize; }
+        .mt { top: -6px; }
+        .mb { bottom: -6px; }
 
         .rotate-line {
           position: absolute;
