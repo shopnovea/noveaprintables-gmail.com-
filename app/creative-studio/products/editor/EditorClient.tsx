@@ -88,6 +88,8 @@ type DesignObject = {
   shadow?: boolean;
   /** Frame, line or box (owner 12/27); drawn in obj.color. */
   shape?: string;
+  /** Text box width in em (owner 12/27): words wrap to fit; letters keep their size. */
+  wrapEm?: number;
   /** Frame line thickness as % of the print width, kept while stretching. */
   strokePct?: number;
   /** Curved text (owner 12/26): -100 smile … 0 straight … 100 arch. One line only. */
@@ -111,6 +113,7 @@ type DragState = {
   distance: number;
   angle: number;
   original: DesignObject;
+  startWidthEm?: number;
 };
 
 const fonts = [
@@ -1337,6 +1340,12 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   // above the design, which made the design jump under the pointer. Keep it
   // in the same spot on screen by scrolling by the same amount.
   const anchorTop = useRef<number | null>(null);
+  const toolsRef = useRef<HTMLDivElement | null>(null);
+  const [toolsMinH, setToolsMinH] = useState(0);
+  useLayoutEffect(() => {
+    const h = toolsRef.current?.scrollHeight ?? 0;
+    if (h > toolsMinH) setToolsMinH(h);
+  });
   useLayoutEffect(() => {
     const was = anchorTop.current; anchorTop.current = null;
     const el = previewRef.current;
@@ -1360,6 +1369,12 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     };
   }, []);
 
+  // Owner 12/27: blank text boxes left behind (from tapping Add text) are
+  // cleared when something else is picked, so the layer list stays tidy.
+  useEffect(() => {
+    setObjects(prev => prev.some(o => o.type === "text" && !o.text?.trim() && o.id !== selected)
+      ? prev.filter(o => !(o.type === "text" && !o.text?.trim() && o.id !== selected)) : prev);
+  }, [selected]);
   function selectObject(id: number) {
     setSelected(id);
     previewRef.current?.focus({
@@ -1735,7 +1750,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     const strokePct = scale * Math.max(6, Math.round(Math.min(1200, 1200 / def.aspect) * 0.035)) / 1200;
     const pic: DesignObject = {id, type: "photo", src, x: 50, y: 50, scale, rotation: 0, font: "Arial", color: shapeColor,
       bold: false, italic: false, fit: "contain", aspect: def.aspect, shape: kind, strokePct};
-    setObjects(prev => [...prev, pic]); setSelected(id); setPickingShape(false);
+    // Frames, lines and boxes go to the back, so words and photos stay on top and easy to tap.
+    setObjects(prev => [pic, ...prev]); setSelected(id); setPickingShape(false);
   }
   function addText() {
     const id = nextId.current++;
@@ -1805,6 +1821,10 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       distance: Math.max(1, Math.hypot(dx, dy)),
       angle: Math.atan2(dy, dx),
       original: { ...obj },
+      // Text box width at the start, in em (for the side tabs on text).
+      startWidthEm: (() => { const box = (e.currentTarget as HTMLElement).closest(".text-object") as HTMLElement | null;
+        if (!box) return undefined; const fs = parseFloat(getComputedStyle(box).fontSize) || 1;
+        return box.getBoundingClientRect().width / fs; })(),
     };
 
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -1859,6 +1879,21 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     }
 
     // Owner 12/27: frames, lines and boxes stretch sideways or up/down only.
+    if (d.mode === "stretchX" && d.original.type === "text") {
+      const a = (d.original.rotation * Math.PI) / 180;
+      const lx = (cx: number, cy: number) => (cx - d.centerX) * Math.cos(a) + (cy - d.centerY) * Math.sin(a);
+      const ratio = Math.abs(lx(e.clientX, e.clientY)) / Math.max(1, Math.abs(lx(d.startX, d.startY)));
+      if (isCurved(d.original)) {
+        // Wider = gentler curve; narrower = more curved.
+        const c = d.original.curve as number, mag = Math.max(3, Math.min(100, Math.abs(c) / Math.max(.2, ratio)));
+        updateObject(d.id, { curve: Math.sign(c) * mag });
+      } else if (d.startWidthEm) {
+        // Never narrower than the longest word, so words don't break apart.
+        const o = d.original, longest = Math.max(1, ...(o.text ?? "").split(/\s+/).filter(Boolean)
+          .map(w => letterWidths(Array.from(w), o.font, o.bold, o.italic).reduce((x, y) => x + y, 0)));
+        updateObject(d.id, { wrapEm: Math.max(longest * 1.04 + .1, d.startWidthEm * ratio) });
+      }
+    }
     if ((d.mode === "stretchX" || d.mode === "stretchY") && d.original.shape) {
       const a = (d.original.rotation * Math.PI) / 180;
       const local = (cx: number, cy: number) => {
@@ -2070,7 +2105,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         const lines = wrapText(
           ctx,
           obj.text,
-          PRINT_WIDTH * 0.95
+          obj.wrapEm ? Math.min(PRINT_WIDTH * 0.95, fontSize * obj.wrapEm) : PRINT_WIDTH * 0.95
         );
 
         const lineHeight = fontSize * 1.2;
@@ -2526,6 +2561,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                     const src=v?await blankSpotsWhite(pic.clearSrc,pic.lineArt):pic.clearSrc;updateObject(pic.id,{src,blankWhite:v});}}>{l}</button>)}
               </span>}
             </div>;})()}
+          {/* Owner 12/27: the tools above keep their tallest height, so the
+              design area doesn't jump when switching between text and shapes. */}
+          <div ref={toolsRef} style={{minHeight: toolsMinH || undefined}}>
           {active?.type==="photo"&&active.shape&&<div aria-label="Shape color" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",alignItems:"center",gap:6,margin:"4px auto 8px"}}>
             <b style={{fontSize:14,color:"#652c46"}}>Color</b>
             {SHAPE_COLORS.map(c=><button key={c} type="button" aria-label={"Color "+c} aria-pressed={active.color===c}
@@ -2640,6 +2678,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             <p className="note" style={{margin:"4px 0 0"}}>Outline and shadow: More options → More text styles.</p>
           </div>}
 
+          </div>
           <div
             ref={previewRef}
             onPointerDownCapture={()=>{ anchorTop.current = previewRef.current?.getBoundingClientRect().top ?? null; }}
@@ -2739,7 +2778,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                   width:
                     obj.type === "photo"
                       ? `${obj.scale}%`
-                      : "max-content",
+                      : obj.wrapEm && !isCurved(obj) ? `${obj.wrapEm}em` : "max-content",
+                  overflowWrap: obj.type === "text" && obj.wrapEm && !isCurved(obj) ? "normal" : undefined,
                   aspectRatio: obj.type === "photo" ? (obj.aspect || RATIO) : undefined,
                   height: obj.type === "photo" ? `${obj.scale * RATIO / (obj.aspect || RATIO)}%` : undefined,
                   fontSize: `${obj.scale}cqw`,
@@ -2806,9 +2846,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                       )
                     )}
 
-                    {obj.shape && (["ml","mr","mt","mb"] as const).map(side =>
+                    {(obj.shape || obj.type === "text") && (obj.shape ? ["ml","mr","mt","mb"] as const : ["ml","mr"] as const).map(side =>
                       <div key={side} className={`handle side ${side}`}
-                        title={side === "ml" || side === "mr" ? "Drag to stretch sideways" : "Drag to stretch up or down"}
+                        title={obj.type === "text" ? (isCurved(obj) ? "Drag out for a gentler curve" : "Drag to make the text box wider or narrower") : side === "ml" || side === "mr" ? "Drag to stretch sideways" : "Drag to stretch up or down"}
                         onPointerDown={(e) => startDrag(e, obj, side === "ml" || side === "mr" ? "stretchX" : "stretchY")} />)}
 
                     <div className={"rotate-line" + (obj.y < 30 ? " rotate-below" : "")} />
@@ -2833,7 +2873,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             choose a picture with a see-through background (no box behind it).</p>}
           <p className="note">
             Keep names, faces and important parts inside the dashed line; the edges may be trimmed.
-            <br/>Drag to move · corners to resize · side tabs stretch frames and lines · ↻ to rotate. Print colors may vary slightly.
+            <br/>Drag to move · corners to resize · side tabs stretch frames, lines and text · ↻ to rotate. Print colors may vary slightly.
           </p>
 
           {/* Save, download and start over, tucked into one small area. */}
