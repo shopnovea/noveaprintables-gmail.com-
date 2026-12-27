@@ -2598,28 +2598,57 @@ export default function AdminPage() {
         <a href="/">Home</a>
 
         <h1>NOVÉA Management</h1>
-        <p style={{display:"flex",flexWrap:"wrap",gap:10,margin:"0 0 18px"}}>
-          <a href="/admin/health" style={{background:"#2F6B3E",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>✅ Site check (one button)</a>
-          <a href="/admin/checks" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Store checks</a>
-          <a href="/admin/print-areas" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Print area check</a>
-          <a href="/admin/price-preview" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>New prices (Printify + $5)</a>
-          <a href="/admin/logo-photos" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Find Printify logo photos</a>
-          <a href="/admin/clean-previews" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Clean preview pictures</a>
-          <a href="/admin/printify-pull" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Pull designs from Printify</a>
-          <a href="/admin/artists" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Artist submissions</a>
-          <a href="/admin/bulk-requests" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Bulk order requests</a>
-          <a href="/admin/artist-earnings" style={{background:"#652C46",color:"#fff",padding:"9px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Artist earnings</a>
-          <a href="/admin/fix-product" style={{background:"#fff",color:"#652C46",border:"2px solid #652C46",padding:"7px 14px",borderRadius:18,fontWeight:700,textDecoration:"none"}}>Fix a product / change prices</a>
-        </p>
+        {/* Owner 12/27: one simple menu instead of many buttons. Old setup tools stay hidden. */}
+        <nav aria-label="Management menu" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12,margin:"0 0 18px"}}>
+          {([
+            ["📦 Orders",[["Your paid orders","#live-orders-queue"],["Order management","#order-management"],["Bulk order requests","/admin/bulk-requests"]]],
+            ["💲 Products & prices",[["Fix a product / change prices","/admin/fix-product"],["Shop check","/admin/shop-check"],["Low profits & new products","/admin/checks"],["Price & Activate Everything","#price-everything"],["Check all product prices","/admin/fixed-prices"],["Hidden products & photos","#hidden-items"]]],
+            ["🎨 Designs & photos",[["Pull designs from Printify","/admin/printify-pull"],["Find Printify logo photos","/admin/logo-photos"],["Clean preview pictures","/admin/clean-previews"]]],
+            ["🖌️ Artists",[["Artist submissions","/admin/artists"],["Artist earnings","/admin/artist-earnings"]]],
+            ["✅ Checks (safe, only look)",[["Site check (one button)","/admin/health"],["Store checks","/admin/checks"]]],
+          ] as Array<[string,Array<[string,string]>]>).map(([group,links])=>
+            <div key={group} style={{background:"#fff",border:"1px solid #E6D6DD",borderRadius:12,padding:"12px 14px"}}>
+              <b style={{display:"block",color:"#652C46",marginBottom:6}}>{group}</b>
+              {links.map(([label,href])=><a key={label} href={href}
+                style={{display:"block",padding:"6px 0",color:"#2B1D23",fontWeight:600,textDecoration:"none",borderTop:"1px solid #F2E8EC"}}>{label} →</a>)}
+            </div>)}
+        </nav>
+        <section style={panelStyle} aria-labelledby="live-orders-queue">
+          <h2 id="live-orders-queue">Your paid orders</h2>
+          <p>Good orders go to Printify automatically. If something looks wrong (artwork, address, payment or cost), the order waits here and you get an email.</p>
+          <button type="button" style={buttonStyle}
+            disabled={ordersLoading}
+            onClick={() => {
+              setFilter("all");
+              void loadOrders();
+              document.getElementById("order-management")?.scrollIntoView({behavior:"smooth",block:"start"});
+            }}>
+            {ordersLoading ? "Loading paid orders..." : "Show my paid orders"}
+          </button>
+          {ordersLoaded && (
+            <p role="status" style={{fontWeight:700,color:"#652C46",marginBottom:0}}>
+              {orders.filter(needsYou).length}
+              {" "}paid order(s) waiting for you
+              {orders.filter(o=>!o.is_test&&atPrintify(o)&&!delivered(o)).length>0&&<> · {orders.filter(o=>!o.is_test&&atPrintify(o)&&!delivered(o)).length} at Printify (nothing to do)</>}.
+            </p>
+          )}
+          <p style={{fontSize:13,lineHeight:1.7,color:"#604F55"}}>
+            For an order that's waiting: check the picture and address, approve it, then send it to Printify.
+            The last step can charge your Printify card. Test orders are never made.
+          </p>
+          <a href="/creative-studio/products" style={{color:"#652C46",fontWeight:700}}>
+            See the shop as customers do
+          </a>
+        </section>
         <p style={{background:"#EEF6EF",border:"1px solid #4F8A5E",borderRadius:10,padding:"10px 12px",margin:"0 0 10px",fontSize:14}}>
           <b>✅ Safe to press anytime:</b> Site check and Store checks only look. They never change anything.</p>
         <p role="note" style={{background:"#FDECEF",border:"2px solid #8a1f3d",borderRadius:10,padding:"10px 12px",margin:"0 0 18px",fontSize:15,color:"#5c1428"}}>
           <b>⚠️ Everything below this line can make changes</b> (hide or show products and photos, set prices, turn products on).
           Read the confirmation before saying yes. If you&apos;re not sure, ask first.</p>
-        <HiddenPhotosPanel/>
-        <HiddenProductsPanel/>
+        <div id="hidden-items"><HiddenPhotosPanel/>
+        <HiddenProductsPanel/></div>
         <section style={{...panelStyle,background:"#EEF6EF",border:"2px solid #4F8A5E"}}>
-          <h2 style={{marginTop:0,color:"#2F5E3B"}}>Price &amp; Activate Everything</h2>
+          <h2 id="price-everything" style={{marginTop:0,color:"#2F5E3B"}}>Price &amp; Activate Everything</h2>
           <p>One click: turns on every already-priced product, then checks U.S. suppliers,
             reads real Printify costs for every size and color, sets $5-profit prices with
             free U.S. shipping included, and turns on checkout for everything that passes.
@@ -2647,33 +2676,7 @@ export default function AdminPage() {
             Check All Product Prices &amp; Find Missing Prices
           </a>
         </section>
-        <section style={panelStyle} aria-labelledby="live-orders-queue">
-          <h2 id="live-orders-queue">Your paid orders</h2>
-          <p>Good orders go to Printify automatically. If something looks wrong (artwork, address, payment or cost), the order waits here and you get an email.</p>
-          <button type="button" style={buttonStyle}
-            disabled={ordersLoading}
-            onClick={() => {
-              setFilter("all");
-              void loadOrders();
-              document.getElementById("order-management")?.scrollIntoView({behavior:"smooth",block:"start"});
-            }}>
-            {ordersLoading ? "Loading paid orders..." : "Show my paid orders"}
-          </button>
-          {ordersLoaded && (
-            <p role="status" style={{fontWeight:700,color:"#652C46",marginBottom:0}}>
-              {orders.filter(needsYou).length}
-              {" "}paid order(s) waiting for you
-              {orders.filter(o=>!o.is_test&&atPrintify(o)&&!delivered(o)).length>0&&<> · {orders.filter(o=>!o.is_test&&atPrintify(o)&&!delivered(o)).length} at Printify (nothing to do)</>}.
-            </p>
-          )}
-          <p style={{fontSize:13,lineHeight:1.7,color:"#604F55"}}>
-            For an order that's waiting: check the picture and address, approve it, then send it to Printify.
-            The last step can charge your Printify card. Test orders are never made.
-          </p>
-          <a href="/creative-studio/products" style={{color:"#652C46",fontWeight:700}}>
-            See the shop as customers do
-          </a>
-        </section>        <section style={{
+        <section style={{
           ...panelStyle,
           background: "#E0E6D9"
         }}>

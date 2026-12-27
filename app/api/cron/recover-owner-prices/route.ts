@@ -105,7 +105,12 @@ async function get<T>(path:string):Promise<T>{
         cache:"no-store",signal:AbortSignal.timeout(16000)
       });
       if(r.ok)return await r.json() as T;
-      last="Supplier response HTTP "+r.status;
+      // Owner 12/27: say which Printify step failed, so a stuck product can be traced.
+      const what=/\/catalog\/blueprints\/\d+\/print_providers\/\d+\/variants/.test(path)?"Printify's list of sizes/colors":
+        /\/catalog\/.*shipping/.test(path)?"Printify shipping prices":/\/catalog\//.test(path)?"Printify catalog":
+        /\/shops\/\d+\/products\/[a-f0-9]+/.test(path)?"your hidden DO NOT PRINT price-check product in Printify":
+        /\/shops\/\d+\/products/.test(path)?"your Printify product list":"Printify";
+      last="Supplier response HTTP "+r.status+" while reading "+what;
       if(![429,500,502,503,504].includes(r.status))break;
       const wait=Number(r.headers.get("retry-after"));
       await new Promise(resolve=>setTimeout(resolve,

@@ -42,10 +42,12 @@ function readPrintifyPlacement(markup:string):Placement|null{
 }
 export default function PrintifyShirtPreview({
   name,option,variantId,fallbackPhoto,exactColorPhoto=false,
-  preferCatalogPhoto=false,babyKids=false,artwork=null,
+  preferCatalogPhoto=false,babyKids=false,artwork=null,onGuideMissing,
 }:{
   name:string;option:string;variantId:number|string|null;fallbackPhoto:string|null;
   exactColorPhoto?:boolean;preferCatalogPhoto?:boolean;babyKids?:boolean;artwork?:string|null;
+  /** Owner 12/27: tell the editor when this shirt has no placement guide, so it can show Printify's real photo instead. */
+  onGuideMissing?:(missing:boolean)=>void;
 }){
   // Printify option labels read "Size / Color"; show the real color for any
   // garment, and never "Not specified" when the label simply has no color.
@@ -60,6 +62,7 @@ export default function PrintifyShirtPreview({
   const [placement,setPlacement]=useState<Placement|null>(null);
   const [loadingGuide,setLoadingGuide]=useState(false);
   const [guideUnavailable,setGuideUnavailable]=useState(false);
+  useEffect(()=>{onGuideMissing?.(guideUnavailable);},[guideUnavailable,onGuideMissing]);
   const canLookUp=Number.isSafeInteger(id)&&id>0;
   const printAreaUrl=babyKids
     ?"/api/baby-kids/variant-photo?variantId="+id+"&format=guide"

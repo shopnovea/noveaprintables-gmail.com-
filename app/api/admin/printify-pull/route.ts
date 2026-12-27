@@ -1,5 +1,6 @@
 import "server-only";
 import { NextResponse } from "next/server";
+import { createHash } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { getPrintifyConfig } from "../../../../lib/printify";
 import { printify } from "../../../../lib/option-photo-job";
@@ -165,6 +166,7 @@ export async function POST(request: Request) {
     }
     const variantId = (p.variants ?? []).find(v => v.is_enabled && v.id)?.id;
     const entry: PulledDesign = { id: productId, title: p.title.slice(0, 120), design: designUrl, aspect,
+      designHash: createHash("sha1").update(design.bytes).digest("hex"),
       mockups, variantId, blueprintId: p.blueprint_id, showInShop: mockups.length > 0, added: new Date().toISOString() };
     const index = await readIndex(db);
     await writeIndex(db, [entry, ...index.filter(d => d.id !== productId)].slice(0, 200));

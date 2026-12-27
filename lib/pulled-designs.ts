@@ -5,6 +5,7 @@ export type PulledDesign = {
   title: string;
   design: string;        // public picture of the design (see-through PNG when Printify has one)
   aspect: number;        // width / height of the design
+  designHash?: string;   // same picture on several products = same hash
   mockups: string[];     // public product photos (first one is the main photo)
   variantId?: number;    // first option of that product, for the shop link
   blueprintId?: number;

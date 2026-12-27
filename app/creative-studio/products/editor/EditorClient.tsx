@@ -145,6 +145,10 @@ const fonts = [
   "Palatino Linotype",
   "Brush Script MT",
   "Lobster",
+  "Bebas Neue",
+  "Pacifico",
+  "Oswald",
+  "Playfair Display",
 ];
 
 /** One color set for text, frames/lines/boxes and backgrounds (owner 12/27:
@@ -235,7 +239,9 @@ const SHAPES: ShapeDef[] = [
  * Returns a see-through PNG, or null if the edges aren't one plain color. */
 /** Ready-made designs: shopper only types a name (owner 12/27). Sizes are shares of the print height. */
 type ReadyPiece =
-  | { kind: "text"; text: string; y: number; h: number; color?: string; italic?: boolean; curve?: number; font?: string }
+  | { kind: "text"; text: string; y: number; h: number; color?: string; italic?: boolean; curve?: number; font?: string;
+      /** Word styles (owner 12/27): shopper types her own words in this line. */
+      key?: string; label?: string; bold?: boolean; shadow?: boolean }
   | { kind: "frame"; shape: string; w: number; hh: number; color?: string }
   /** Owner's own artwork (made with ChatGPT, 12/27), with the name spot given as shares of the picture. */
   | { kind: "art"; src: string; aspect: number; slots: { key: string; label: string; def: string; x: number; y: number; w: number; h: number; color: string; font: string }[] };
@@ -258,6 +264,31 @@ const READY_DESIGNS: ReadyDef[] = [
     { kind: "text", text: "Home Sweet Home", y: 30, h: .11, curve: 35, italic: true },
     { kind: "text", text: "The {name} Family", y: 58, h: .13 },
     { kind: "text", text: "est. 2026", y: 76, h: .065, color: "#8a6a3a" } ] },
+  // Owner 12/27: word styles — shoppers type their own words, the style sets the look. Our own designs; free OFL fonts.
+  { id: "w-stacked", label: "Stacked", icon: "", name: "", group: "Word styles", pieces: [
+    { kind: "text", key: "top", label: "Top line", text: "THE BEST", y: 31, h: .08, font: "Oswald", bold: true, color: "#652c46" },
+    { kind: "text", key: "main", label: "Big word", text: "BIRTHDAY", y: 50, h: .22, font: "Bebas Neue", color: "#2b1d23" },
+    { kind: "text", key: "bottom", label: "Bottom line", text: "ever", y: 70, h: .11, font: "Lobster", color: "#c8202a" } ] },
+  { id: "w-script", label: "Script & caps", icon: "", name: "", group: "Word styles", pieces: [
+    { kind: "text", key: "main", label: "Big words", text: "Sweet Dreams", y: 45, h: .2, font: "Pacifico", color: "#652c46" },
+    { kind: "text", key: "bottom", label: "Small line", text: "MADE WITH LOVE", y: 67, h: .065, font: "Oswald", bold: true, color: "#2b1d23" } ] },
+  { id: "w-arch", label: "Arch", icon: "", name: "", group: "Word styles", pieces: [
+    { kind: "text", key: "top", label: "Arched line", text: "HAPPY BIRTHDAY", y: 31, h: .1, curve: 45, font: "Playfair Display", bold: true, color: "#652c46" },
+    { kind: "text", key: "main", label: "Big word", text: "EMMA", y: 56, h: .22, font: "Bebas Neue", color: "#2b1d23" },
+    { kind: "text", key: "bottom", label: "Bottom line", text: "est. 2019", y: 75, h: .07, font: "Playfair Display", bold: true, italic: true, color: "#652c46" } ] },
+  { id: "w-badge", label: "Circle badge", icon: "", name: "", group: "Word styles", pieces: [
+    { kind: "text", key: "top", label: "Top curve", text: "LOVE YOU MORE", y: 30, h: .085, curve: 70, font: "Oswald", bold: true, color: "#2b1d23" },
+    { kind: "text", key: "main", label: "Middle word", text: "Mom", y: 52, h: .19, font: "Pacifico", color: "#c8202a" },
+    { kind: "text", key: "bottom", label: "Bottom curve", text: "SINCE 1990", y: 74, h: .075, curve: -70, font: "Oswald", bold: true, color: "#2b1d23" } ] },
+  { id: "w-elegant", label: "Elegant", icon: "", name: "", group: "Word styles", pieces: [
+    { kind: "text", key: "main", label: "Big word", text: "Johnson", y: 46, h: .2, font: "Playfair Display", bold: true, italic: true, color: "#652c46" },
+    { kind: "text", key: "bottom", label: "Small line", text: "EST. 2027", y: 64, h: .06, font: "Oswald", bold: true, color: "#8a6a3a" } ] },
+  { id: "w-retro", label: "Retro", icon: "", name: "", group: "Word styles", pieces: [
+    { kind: "text", key: "top", label: "Small top line", text: "60 YEARS", y: 26, h: .065, font: "Oswald", bold: true, color: "#2b1d23" },
+    { kind: "text", key: "main", label: "First big word", text: "CERTIFIED", y: 43, h: .17, font: "Bebas Neue", shadow: true, color: "#c8202a" },
+    { kind: "text", key: "second", label: "Second big word", text: "CLASSIC", y: 62, h: .17, font: "Bebas Neue", shadow: true, color: "#c8202a" } ] },
+  { id: "w-one", label: "One line", icon: "", name: "", group: "Word styles", pieces: [
+    { kind: "text", key: "main", label: "Your words", text: "Your words", y: 50, h: .2, font: "Pacifico", color: "#652c46" } ] },
 ];
 /** Text size (share of print width) that fits: wanted height h, but never wider than 86% of the area. */
 function readyTextScale(text: string, max: number, widthPct: number): number {
@@ -1885,10 +1916,13 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   }
   const [readyVals, setReadyVals] = useState<Record<string, string>>({});
   const [pickingReady, setPickingReady] = useState(false);
+  // Owner 12/27: a shirt with no placement guide shows Printify's real mockup instead of "not available".
+  const [shirtGuideMissing, setShirtGuideMissing] = useState(false);
+  useEffect(() => { setShirtGuideMissing(false); }, [product.id]);
   // Designs the owner pulled in from Printify (owner 12/27).
   const [pulled, setPulled] = useState<PulledDesign[]>([]);
   useEffect(() => { void loadPulledDesigns().then(setPulled); }, []);
-  const allReady: ReadyDef[] = [...READY_DESIGNS, ...pulled.map(d => ({ id: "p-" + d.id, label: d.title, icon: "", name: "",
+  const allReady: ReadyDef[] = [...READY_DESIGNS, ...pulled.filter((d, i) => !d.designHash || pulled.findIndex(x => x.designHash === d.designHash) === i).map(d => ({ id: "p-" + d.id, label: d.title, icon: "", name: "",
     group: "More designs", thumb: d.design, pieces: [{ kind: "art" as const, src: d.design, aspect: d.aspect, slots: [] }] }))];
   function applyReady(id: string) {
     const t = allReady.find(r => r.id === id); if (!t) return;
@@ -1919,9 +1953,12 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         if (src) list.unshift({ id: oid, type: "photo", src, x: 50, y: 50, scale, rotation: 0, font: "Arial", color,
           bold: false, italic: false, fit: "contain", aspect, shape: p.shape, strokePct });
       } else {
-        const text = p.text.replace("{name}", name);
+        const text = p.key ? p.text : p.text.replace("{name}", name);
+        if (p.key) vals[p.key] = p.text;
         list.push({ id: oid, type: "text", text, x: 50, y: p.y, scale: readyTextScale(text, p.h * 100 * R, 86), rotation: 0,
-          font: p.font ?? "Georgia", color: p.color ?? plum, bold: true, italic: !!p.italic, fit: "contain",
+          font: p.font ?? "Georgia", color: p.color ?? plum, bold: p.bold ?? !p.key, italic: !!p.italic, fit: "contain",
+          ...(p.shadow ? { shadow: true } : {}),
+          ...(p.key ? { nameTpl: "{name}", nameMax: p.h * 100 * R, nameW: 86, nameKey: p.key, nameLabel: p.label ?? "Words" } : {}),
           ...(p.curve ? { curve: p.curve } : {}), ...(p.text.includes("{name}") ? { nameTpl: p.text, nameMax: p.h * 100 * R, nameW: 86, nameKey: "name", nameLabel: "Family name" } : {}) });
       }
     }
@@ -2815,6 +2852,10 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 {allReady.filter(r=>(r.group??"Occasions")===gr).map(r=>{const art=r.pieces.find(x=>x.kind==="art");
                   return <button key={r.id} type="button" onClick={()=>applyReady(r.id)} title={r.label}>
                     {art&&art.kind==="art"?<img src={r.thumb??art.src} alt="" loading="lazy"/>
+                      :r.group==="Word styles"?<span className="novea-ready-style" aria-hidden="true">
+                        {r.pieces.map((x,k)=>x.kind==="text"?<span key={k} style={{fontFamily:`"${x.font}", Georgia, serif`,fontSize:Math.max(9,Math.round(x.h*120)),
+                          fontWeight:x.bold?700:400,fontStyle:x.italic?"italic":"normal",color:x.color,lineHeight:1.05,whiteSpace:"nowrap",
+                          textShadow:x.shadow?"1px 1px 0 rgba(0,0,0,.35)":undefined}}>{x.text}</span>:null)}</span>
                       :<span className="novea-ready-word" aria-hidden="true">The Johnson Family</span>}
                     <span>{r.icon?r.icon+" ":""}{r.label}</span></button>;})}
               </div>
@@ -3267,7 +3308,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 ? "Your Design on the Shirt"
                 : "Your Design & Product Preview"}
             </h3>
-            {(!!shirtPhoto||isVerifiedBabyFabric)&&!pickedSpot
+            {(!!shirtPhoto||isVerifiedBabyFabric)&&!pickedSpot&&!(shirtGuideMissing&&hasArtwork)
               ?<>
                 <div style={{position:"relative",height:320,
                   background:"#f7f5f1",borderRadius:10,overflow:"hidden"}}>
@@ -3276,7 +3317,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                     variantId={product.id} fallbackPhoto={finalProductPhoto.url}
                     exactColorPhoto={finalProductPhoto.kind==="exact"}
                     babyKids={isVerifiedBabyFabric}
-                    artwork={hasArtwork?livePreview:null}/>
+                    artwork={hasArtwork?livePreview:null} onGuideMissing={setShirtGuideMissing}/>
                 </div>
                 <p className="novea-preview-note">
                   Move or resize your artwork on the left to preview its placement here.
@@ -3893,9 +3934,15 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         .novea-quick-row .novea-quick-swatch { width: 30px; min-width: 30px; height: 30px; min-height: 30px; border-radius: 50%; padding: 0; border: 1px solid #b9adb3; }
         .novea-quick-row .novea-quick-swatch[aria-pressed="true"] { border: 3px solid #652c46; }
         @font-face { font-family: "Lobster"; src: url("/fonts/lobster.woff2") format("woff2"); font-display: swap; }
+        @font-face { font-family: "Bebas Neue"; src: url("/fonts/bebas-neue.woff2") format("woff2"); font-display: swap; }
+        @font-face { font-family: "Pacifico"; src: url("/fonts/pacifico.woff2") format("woff2"); font-display: swap; }
+        @font-face { font-family: "Oswald"; src: url("/fonts/oswald-bold.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+        @font-face { font-family: "Playfair Display"; src: url("/fonts/playfair-bold.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+        @font-face { font-family: "Playfair Display"; src: url("/fonts/playfair-bold-italic.woff2") format("woff2"); font-weight: 400 900; font-style: italic; font-display: swap; }
         .novea-ready-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
         .novea-ready-grid button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border: 1px solid #e3d3da; border-radius: 10px; background: #fff; cursor: pointer; font-weight: 700; color: #652c46; font-size: 13px; }
         .novea-ready-grid img { width: 100%; height: 90px; object-fit: contain; }
+        .novea-ready-style { height: 90px; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; background: #fff; }
         .novea-ready-word { height: 90px; display: flex; align-items: center; justify-content: center; text-align: center; font-family: Georgia, serif; font-weight: 700; font-size: 15px; border: 3px double #652c46; padding: 4px; box-sizing: border-box; width: 100%; }
         .novea-add-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 4px 0 12px; }
         @media (max-width: 760px) { .novea-add-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
