@@ -141,8 +141,8 @@ export async function POST(request: Request) {
       if (design) break;
       lastWhy = "Printify's design picture didn't download.";
     }
-    if (!design) return reply({ error: lastWhy + " Nothing was added." }, 409);
-
+    // Owner 12/27: words typed with Printify's own text tool have no picture file to copy.
+    // Then only the product photos are added (no ready design).
     const folder = `${READY_FOLDER}/${productId}`;
     const put = async (name: string, f: { bytes: Uint8Array; type: string }) => {
       const path = `${folder}/${name}.${ext(f.type)}`;
@@ -151,8 +151,8 @@ export async function POST(request: Request) {
       if (error) throw Error("Could not save a picture: " + error.message.slice(0, 120));
       return `${url}/storage/v1/object/public/${OPTION_PHOTO_BUCKET}/${path}?v=${Date.now()}`;
     };
-    const designUrl = await put("design", design);
-    const size = pngSize(design.bytes);
+    const designUrl = design ? await put("design", design) : "";
+    const size = design ? pngSize(design.bytes) : null;
     const fromPrintify = imgs[0]?.width && imgs[0]?.height ? imgs[0].width / imgs[0].height : 1;
     const aspect = size ? size.w / size.h : fromPrintify;
 
@@ -166,11 +166,13 @@ export async function POST(request: Request) {
     }
     const variantId = (p.variants ?? []).find(v => v.is_enabled && v.id)?.id;
     const entry: PulledDesign = { id: productId, title: p.title.slice(0, 120), design: designUrl, aspect,
-      designHash: createHash("sha1").update(design.bytes).digest("hex"),
+      designHash: design ? createHash("sha1").update(design.bytes).digest("hex") : undefined,
       mockups, variantId, blueprintId: p.blueprint_id, showInShop: mockups.length > 0, added: new Date().toISOString() };
+    if (!design && !mockups.length) return reply({ error: lastWhy + " Its product photos didn't download either. Nothing was added." }, 409);
     const index = await readIndex(db);
     await writeIndex(db, [entry, ...index.filter(d => d.id !== productId)].slice(0, 200));
     return reply({ success: true, entry, message: `Added "${entry.title}" with ${mockups.length} product photo${mockups.length === 1 ? "" : "s"}.` +
+      (design ? "" : " Its words were made with Printify's text tool, so there's no design picture to reuse; only the photos were added.") +
       (mockups.length ? "" : " Printify's product photos didn't download, so it shows as a design only.") });
   } catch (e) {
     return reply({ error: (e instanceof Error ? e.message.slice(0, 200) : "Something went wrong") + " Nothing was changed in Printify." }, 502);

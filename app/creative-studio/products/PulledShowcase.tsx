@@ -56,7 +56,7 @@ export function usePulledMockups(blueprintId?: number): string[] {
       const m: Record<number, string[]> = {};
       for (const d of list) {
         if (d.blueprintId && d.mockups.length) (m[d.blueprintId] ??= []).push(...d.mockups);
-        for (const u of d.mockups) designByMockup[u] = d.design;
+        if (d.design) for (const u of d.mockups) designByMockup[u] = d.design;
       }
       mockupCache = m; return m;
     });

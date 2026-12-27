@@ -40,8 +40,8 @@ export default function PrintifyPull() {
     <p><a href="/admin" style={{ color: plum }}>← NOVÉA Management</a></p>
     <h1 style={{ fontFamily: "Georgia, serif", color: plum }}>Pull designs from Printify</h1>
     <p style={{ lineHeight: 1.6 }}>Make a product in Printify and click <b>Save products</b> (no need to publish). It shows up here.
-      Tap <b>Use on my site</b> to copy its design and product photos. Shoppers can then put that design on any product,
-      and the photos show in a &quot;New designs&quot; row on your shop page. Printify is only read; nothing there changes.</p>
+      Tap <b>Use on my site</b> and wait up to a minute: its product photos are added to that same product in your shop,
+      and its design goes into Ready designs so shoppers can put it on anything. Printify is only read; nothing there changes.</p>
     {msg && <p role="status" style={{ background: "#EEF7EE", padding: 10, borderRadius: 8 }}>{msg}</p>}
     {err && <p role="alert" style={{ background: "#FBECEF", color: "#8a1f3d", padding: 10, borderRadius: 8, fontWeight: 700 }}>{err}</p>}
     {onSite.length > 0 && <section style={{ margin: "18px 0" }}>
@@ -51,7 +51,7 @@ export default function PrintifyPull() {
         <b style={{ flex: "1 1 200px" }}>{d.title}</b>
         <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
           <input type="checkbox" checked={d.showInShop} disabled={!d.mockups.length || !!busy}
-            onChange={e => void act("shop", d.id, { showInShop: e.target.checked })} />Show photos on shop page</label>
+            onChange={e => void act("shop", d.id, { showInShop: e.target.checked })} />Show photos on the product</label>
         <button type="button" style={btn(true)} disabled={!!busy} onClick={() => void act("remove", d.id)}>Remove from site</button>
       </div>)}
     </section>}

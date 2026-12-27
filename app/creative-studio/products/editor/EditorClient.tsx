@@ -1951,7 +1951,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     const tiny = async (src: string) => { try { const im = await loadImage(src); const c = document.createElement("canvas"); c.width = 12; c.height = 12;
       const g = c.getContext("2d"); if (!g) return ""; g.drawImage(im, 0, 0, 12, 12);
       const d = g.getImageData(0, 0, 12, 12).data; let out = ""; for (let i = 0; i < d.length; i += 4) out += (d[i] + d[i + 1] + d[i + 2] + d[i + 3] > 640 ? "1" : "0"); return out; } catch { return ""; } };
-    const marked = await Promise.all(list.map(async d => d.designHash ? d : { ...d, designHash: (await tiny(d.design)) || undefined }));
+    const marked = await Promise.all(list.filter(d => d.design).map(async d => d.designHash ? d : { ...d, designHash: (await tiny(d.design)) || undefined }));
     setPulled(marked);
   }); }, []);
   const allReady: ReadyDef[] = [...READY_DESIGNS, ...pulled.filter((d, i) => !d.designHash || pulled.findIndex(x => x.designHash === d.designHash) === i).map(d => ({ id: "p-" + d.id,

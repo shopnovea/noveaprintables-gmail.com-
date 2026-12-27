@@ -26,6 +26,6 @@ export async function loadPulledDesigns(): Promise<PulledDesign[]> {
     const list = await r.json();
     return Array.isArray(list) ? list.filter((d): d is PulledDesign =>
       d && typeof d.id === "string" && typeof d.title === "string" && typeof d.design === "string" &&
-      /^https:\/\//.test(d.design) && Number.isFinite(d.aspect) && d.aspect > 0 && Array.isArray(d.mockups)) : [];
+      (d.design === "" || /^https:\/\//.test(d.design)) && Number.isFinite(d.aspect) && d.aspect > 0 && Array.isArray(d.mockups)) : [];
   } catch { return []; }
 }
