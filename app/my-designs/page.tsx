@@ -12,6 +12,7 @@ type Design = {
   product_type: string | null;
   updated_at: string;
   thumbnail?: string | null;
+  blueprint?: string | null;
 };
 
 export default function MyDesigns() {
@@ -86,7 +87,7 @@ export default function MyDesigns() {
       const { data, error } = await supabase
         .from("saved_designs")
         .select(
-          "id, title, product_type, updated_at, thumbnail:design_data->>thumbnail"
+          "id, title, product_type, updated_at, thumbnail:design_data->>thumbnail, blueprint:design_data->>blueprintId"
         )
         .eq("user_id", user!.id)
         .order("updated_at", { ascending: false });
@@ -326,7 +327,9 @@ export default function MyDesigns() {
     // Keep the original variant and the saved record together when reopening.
     const variant = /^keepsake-([1-9]\d*)$/.exec(design.product_type ?? "");
     if (variant) {
-      return `/creative-studio/products/editor?variant=${encodeURIComponent(variant[1])}&saved=${encodeURIComponent(design.id)}`;
+      // Newer products also need their product number (owner 12/27).
+      const bp = /^[1-9]\d{0,6}$/.test(design.blueprint ?? "") ? `&blueprintId=${design.blueprint}` : "";
+      return `/creative-studio/products/editor?variant=${encodeURIComponent(variant[1])}${bp}&saved=${encodeURIComponent(design.id)}`;
     }
 
     // Older records without an identifiable variant cannot safely be reopened

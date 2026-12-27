@@ -574,3 +574,12 @@ export async function ownerPriceView(title:string){
       savedCostCents:s.manufacturingCostCents,shippingCents:s.basicUSShippingCents,
       shopperPaysShipping:s.shopperPaysShipping===true}))};
 }
+
+/** Owner 12/27: which newer product a supplier option belongs to, so an old
+ * saved design or cart link without the product number still reopens. */
+export async function expansionBlueprintForVariant(variantId:number):Promise<number|null>{
+  const snap=await snapshot();if(!snap)return null;
+  const hits=Object.entries(snap.priceReviews).filter(([,q])=>q?.status==="PRICE_PROPOSAL_READY"&&
+    Array.isArray(q.samples)&&q.samples.some(s=>s.variantId===variantId)).map(([bp])=>Number(bp));
+  return hits.length===1&&Number.isSafeInteger(hits[0])?hits[0]:null;
+}

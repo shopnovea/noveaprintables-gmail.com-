@@ -762,6 +762,14 @@ export default function UniversalPage() {
           }
           if(fromItem>0)blueprintId=fromItem;
         }
+        // Owner 12/27: an old saved design or link may lack the product number; look it up.
+        if(!(blueprintId>0)&&id&&/^[1-9][0-9]{1,8}$/.test(id)&&!catalog.some(p=>p.id===id)){
+          try{
+            const r=await fetch("/api/expansion-blueprint-for-variant?variantId="+id);
+            const j=r.ok?await r.json():null;
+            if(Number.isSafeInteger(j?.blueprintId)&&j.blueprintId>0)blueprintId=j.blueprintId;
+          }catch{/* fall back to the product list */}
+        }
         if(id&&/^[1-9][0-9]{1,8}$/.test(id)&&
            Number.isSafeInteger(blueprintId)&&blueprintId>0){
           setReady(false);
@@ -1608,7 +1616,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         try {
           const { data, error } = await supabase.from("saved_designs")
             .select("id,title,product_type,thumbnail:design_data->>thumbnail")
-            .eq("user_id", accountId).in("product_type", ["creative-studio", productType])
+            // Owner 12/27: show designs saved on ANY product, so one made on a tumbler can go on this item too.
+            .eq("user_id", accountId).or("product_type.eq.creative-studio,product_type.like.keepsake-%")
             .order("updated_at", { ascending: false });
           if (error) throw error;
           if (!cancelled) setSavedDesigns(data ?? []);
@@ -1665,7 +1674,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       const ctx = canvas.getContext("2d");
       if (!ctx) { bitmap.close(); throw new Error("Unable to create thumbnail."); }
       ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height); bitmap.close();
-      const design_data = {version: 1, format: "keepsake-layers", background, objects: layers, thumbnail: canvas.toDataURL("image/jpeg", .8)};
+      const design_data = {version: 1, format: "keepsake-layers", background, objects: layers, thumbnail: canvas.toDataURL("image/jpeg", .8), ...(expansionBlueprintId ? {blueprintId: expansionBlueprintId} : {})};
       if (new Blob([JSON.stringify(design_data)]).size > 8 * 1024 * 1024) throw new Error("Design is too large to save. Try smaller photos.");
       if (accountRef.current !== owner) throw new Error("Account changed. Please try again.");
       const values = {title, design_data, updated_at: new Date().toISOString()};
@@ -1691,20 +1700,22 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     try {
       const { data, error } = await supabase.from("saved_designs")
         .select("design_data,title,product_type").eq("id", id).eq("user_id", owner)
-        .in("product_type", ["creative-studio", productType]).single();
+        .or("product_type.eq.creative-studio,product_type.like.keepsake-%").single();
       if (error || !data) throw new Error("Unable to open this design.");
       const d = data.design_data;
-      if (data.product_type === productType) {
+      const sameProduct = data.product_type === productType;
+      if (sameProduct || /^keepsake-/.test(data.product_type)) {
         if (!d || d.version !== 1 || d.format !== "keepsake-layers" || !Array.isArray(d.objects) || !validBackground(d.background)) throw new Error("Unsupported product design.");
         const layers: DesignObject[] = d.objects.map((obj: DesignObject) => {
-          if (!obj || !["photo", "text"].includes(obj.type) || ![obj.x,obj.y,obj.scale,obj.rotation].every(Number.isFinite) || obj.scale <= 0 || (obj.type === "photo" && !/^data:image\/(png|jpeg|webp);base64,/i.test(obj.src || ""))) throw new Error("Invalid saved layer.");
+          if (!obj || !["photo", "text"].includes(obj.type) || ![obj.x,obj.y,obj.scale,obj.rotation].every(Number.isFinite) || obj.scale <= 0 || (obj.type === "photo" && !/^(data:image\/(png|jpeg|webp);base64,|\/(clipart|ready)\/[a-z0-9-]+\.(png|webp)$|https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\/novea-option-photos\/)/i.test(obj.src || ""))) throw new Error("Invalid saved layer.");
           return {...obj, id: nextId.current++};
         });
         if (accountRef.current !== owner) return;
         if (objects.length && !window.confirm("Replace the current product design?")) return;
         setObjects(layers); setBackground(d.background); setSelected(null);
-        setSavedId(id); setDesignTitle(data.title || defaultTitle);
-        setError(""); setMessage("Product design reopened for editing.");
+        // A design from another product is copied; saving makes a new one for this product.
+        setSavedId(sameProduct ? id : null); setDesignTitle(data.title || defaultTitle);
+        setError(""); setMessage(sameProduct ? "Product design reopened for editing." : "Design copied from your other product. Check the placement, then save.");
         return;
       }
       if (!d || d.version !== 1 || !Array.isArray(d.items) || !Number.isInteger(d.w) || !Number.isInteger(d.h) || d.w < 1 || d.h < 1 || d.w > 1200 || d.h > 1200 || typeof d.ink !== "string") throw new Error("Unsupported saved design.");
@@ -2628,7 +2639,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       const bitmap = await createImageBitmap(await generatePrintArtwork(true));
       const c = document.createElement("canvas"); c.width = 360; c.height = Math.round(360 / (bitmap.width / bitmap.height));
       c.getContext("2d")?.drawImage(bitmap, 0, 0, c.width, c.height); bitmap.close();
-      const design_data = {version: 1, format: "keepsake-layers", background, objects: layers, thumbnail: c.toDataURL("image/jpeg", .8)};
+      const design_data = {version: 1, format: "keepsake-layers", background, objects: layers, thumbnail: c.toDataURL("image/jpeg", .8), ...(expansionBlueprintId ? {blueprintId: expansionBlueprintId} : {})};
       if (new Blob([JSON.stringify(design_data)]).size > 8 * 1024 * 1024) return null;
       const title = (designTitle.trim() || defaultTitle) + " (in cart " + new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + ")";
       if (!accountId) return null;

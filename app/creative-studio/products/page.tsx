@@ -3548,7 +3548,7 @@ for(const p of publishedProducts){
      <p>Free customization · Most items ship free · Pay only when you order</p>
      {fromStudio&&<p role="status" className="novea-studio-message">Your Creative Studio artwork is ready. Pick the product you'd like to personalize.</p>}
    </header>
-   {!fromStudio&&<PulledShowcase/>}
+   {!fromStudio&&(category==="All"&&priceFilter==="all"||searchQuery.trim())&&<PulledShowcase query={searchQuery}/>}
    <nav className="novea-chips" aria-label="Shop by category">
      {/* Categories first; All / price buttons start their own line below. */}
      {/* Owner 12/24: no counts on the buttons (small numbers looked empty). */}
