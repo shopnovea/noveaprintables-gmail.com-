@@ -137,7 +137,7 @@ export async function POST(request: Request) {
     const folder = `${READY_FOLDER}/${productId}`;
     const put = async (name: string, f: { bytes: Uint8Array; type: string }) => {
       const path = `${folder}/${name}.${ext(f.type)}`;
-      const { error } = await db.storage.from(OPTION_PHOTO_BUCKET).upload(path, new Blob([f.bytes], { type: f.type }),
+      const { error } = await db.storage.from(OPTION_PHOTO_BUCKET).upload(path, Buffer.from(f.bytes),
         { upsert: true, contentType: f.type, cacheControl: "31536000" });
       if (error) throw Error("Could not save a picture: " + error.message.slice(0, 120));
       return `${url}/storage/v1/object/public/${OPTION_PHOTO_BUCKET}/${path}?v=${Date.now()}`;
