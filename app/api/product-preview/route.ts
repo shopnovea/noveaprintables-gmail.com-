@@ -67,6 +67,7 @@ export async function POST(request:Request){
   state.previewLockUntil=Date.now()+90000;await writePhotoState(admin,state);
   const {shopId}=getPrintifyConfig();
   let tempId="";
+  let uploadId="";
   try{
     await ensurePhotoBucket(admin);
     const raw=await printify<CatalogVariant[]|{variants?:CatalogVariant[]}>(
@@ -83,6 +84,7 @@ export async function POST(request:Request){
       body:{file_name:"novea-preview-"+randomBytes(6).toString("hex")+"."+(m[1]==="png"?"png":"jpg"),
         contents:m[2]}});
     if(!upload.id)throw Error("Printify did not accept the artwork.");
+    uploadId=upload.id;
     const created=await printify<Shop>("/v1/shops/"+shopId+"/products.json",{method:"POST",body:{
       title:"NOVÉA PREVIEW TEMP — "+target.blueprintId+"-"+vid,visible:false,
       description:"Temporary NOVÉA customer preview. Never publish, order or print. Removed automatically.",
@@ -144,8 +146,11 @@ export async function POST(request:Request){
   }finally{
     // Clean-up (removing the temporary Printify item) runs after the
     // shopper already has the picture, so it no longer adds to the wait.
-    const id=tempId;
+    const id=tempId, up=uploadId;
     after(async()=>{
+      // Owner 12/27: archive the small preview picture so Printify's
+      // My files doesn't fill up. Real order files are never touched.
+      if(up)await printify("/v1/uploads/"+up+"/archive.json",{method:"POST"}).catch(()=>null);
       if(id&&await removeTemp(shopId,id).catch(()=>false))
         state.pendingDelete=state.pendingDelete.filter(x=>x!==id);
       state.previewLockUntil=0;
