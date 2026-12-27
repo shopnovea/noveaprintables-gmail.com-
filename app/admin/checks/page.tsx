@@ -241,7 +241,7 @@ export default function Checks(){
     </section>
 
     <section style={box}>
-      <h2 style={{marginTop:0}}>Find and add Printify products</h2>
+      <h2 id="add-products" style={{marginTop:0}}>Find and add Printify products</h2>
       <p>Compares Printify&apos;s whole catalog with your shop. Narrow the list (e.g. mug), then press <b>Show U.S. printers</b> to see which products a U.S. printer makes. Printify doesn&apos;t share prices here: tell Claude a product&apos;s name and Claude will check its cost and a $5-profit price before adding it.</p>
       <button type="button" style={{...btn,opacity:newBusy?.6:1}} disabled={newBusy} onClick={()=>void findNew()}>
         {newBusy?"Checking…":"Find new products"}</button>

@@ -5,7 +5,7 @@ import { loadPulledDesigns, type PulledDesign } from "../../../lib/pulled-design
 /** Owner 12/27: "New designs" row on the shop page, from designs she pulled in
  * from Printify. Tapping one puts the design on whichever product the shopper picks. */
 const plum = "#652C46";
-export default function PulledShowcase({ query = "" }: { query?: string }) {
+export default function PulledShowcase({ query = "", onOpen }: { query?: string; onOpen?: (blueprintId: number) => boolean }) {
   const [list, setList] = useState<PulledDesign[]>([]);
   const [busy, setBusy] = useState(""), [error, setError] = useState("");
   useEffect(() => { void loadPulledDesigns().then(l => setList(l.filter(d => d.showInShop && d.mockups.length))); }, []);
@@ -24,10 +24,10 @@ export default function PulledShowcase({ query = "" }: { query?: string }) {
       sessionStorage.setItem("novea-studio-product-handoff-v1", JSON.stringify({ src, width: c.width, height: c.height, created: Date.now() }));
       sessionStorage.removeItem("novea-studio-coloring-handoff-v1");
       sessionStorage.removeItem("novea-studio-ready-handoff-v1");
-      // Owner 12/27: tapping the T-shirt photo should open the T-shirt, not the product list.
-      window.location.assign(d.variantId && d.blueprintId
-        ? `/creative-studio/products/editor?variant=${d.variantId}&blueprintId=${d.blueprintId}`
-        : "/creative-studio/products?fromStudio=1");
+      // Owner 12/27: open that product's details first (photos, sizes, price); the design waits
+      // and appears when the shopper taps Customize. Otherwise pick a product from the list.
+      if (d.blueprintId && onOpen?.(d.blueprintId)) { setBusy(""); return; }
+      window.location.assign("/creative-studio/products?fromStudio=1");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not open this design."); setBusy(""); }
   }
   return <section aria-label="New designs" style={{ margin: "6px 0 18px" }}>

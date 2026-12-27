@@ -2602,7 +2602,7 @@ export default function AdminPage() {
         <nav aria-label="Management menu" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12,margin:"0 0 18px"}}>
           {([
             ["📦 Orders",[["Your paid orders","#live-orders-queue"],["Order management","#order-management"],["Bulk order requests","/admin/bulk-requests"]]],
-            ["💲 Products & prices",[["Fix a product / change prices","/admin/fix-product"],["Shop check","/admin/shop-check"],["Low profits & new products","/admin/checks"],["Price & Activate Everything","#price-everything"],["Check all product prices","/admin/fixed-prices"],["Hidden products & photos","#hidden-items"]]],
+            ["💲 Products & prices",[["Find & add Printify products","/admin/checks#add-products"],["Fix a product / change prices","/admin/fix-product"],["Shop check","/admin/shop-check"],["Low profits & new products","/admin/checks"],["Price & Activate Everything","#price-everything"],["Check all product prices","/admin/fixed-prices"],["Hidden products & photos","#hidden-items"]]],
             ["🎨 Designs & photos",[["Pull designs from Printify","/admin/printify-pull"],["Find Printify logo photos","/admin/logo-photos"],["Clean preview pictures","/admin/clean-previews"]]],
             ["🖌️ Artists",[["Artist submissions","/admin/artists"],["Artist earnings","/admin/artist-earnings"]]],
             ["✅ Checks (safe, only look)",[["Site check (one button)","/admin/health"],["Store checks","/admin/checks"],["Products with no photos","/admin/no-photos"]]],

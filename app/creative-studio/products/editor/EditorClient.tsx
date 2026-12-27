@@ -241,7 +241,8 @@ const SHAPES: ShapeDef[] = [
 type ReadyPiece =
   | { kind: "text"; text: string; y: number; h: number; color?: string; italic?: boolean; curve?: number; font?: string;
       /** Word styles (owner 12/27): shopper types her own words in this line. */
-      key?: string; label?: string; bold?: boolean; shadow?: boolean }
+      key?: string; label?: string; bold?: boolean; shadow?: boolean; def?: string; w?: number }
+  | { kind: "clip"; src: string; x: number; y: number; h: number }
   | { kind: "frame"; shape: string; w: number; hh: number; color?: string }
   /** Owner's own artwork (made with ChatGPT, 12/27), with the name spot given as shares of the picture. */
   | { kind: "art"; src: string; aspect: number; slots: { key: string; label: string; def: string; x: number; y: number; w: number; h: number; color: string; font: string }[] };
@@ -259,10 +260,15 @@ const READY_DESIGNS: ReadyDef[] = [
   { id: "anniversary", label: "Anniversary", icon: "💍", name: "", pieces: [
     { kind: "art", src: "/ready/anniversary-hearts.webp", aspect: 1336 / 1177,
       slots: [{ key: "years", label: "Number of years", def: "25", x: .43, y: .636, w: .12, h: .085, color: "#9c1430", font: "Lobster" }] } ] },
+  { id: "grad", label: "Graduation", icon: "🎓", name: "", thumb: "/ready/grad-cap.png", pieces: [
+    { kind: "clip", src: "/ready/grad-cap.png", x: 50, y: 22, h: .24 },
+    { kind: "text", key: "top", label: "Top line", text: "Congrats", y: 44, h: .12, font: "Pacifico", color: "#652c46" },
+    { kind: "text", key: "name", label: "Grad's name", text: "EMMA", y: 62, h: .19, font: "Bebas Neue", color: "#2b1d23" },
+    { kind: "text", key: "year", label: "Class of (year)", text: "CLASS OF {name}", def: "2027", y: 79, h: .075, font: "Oswald", bold: true, color: "#b8860b" } ] },
   { id: "family", label: "Family name", icon: "🏡", name: "Johnson", pieces: [
     { kind: "frame", shape: "frame-double", w: .82, hh: .78 },
-    { kind: "text", text: "Home Sweet Home", y: 30, h: .11, curve: 35, italic: true },
-    { kind: "text", text: "The {name} Family", y: 58, h: .13 },
+    { kind: "text", text: "Home Sweet Home", y: 31, h: .09, curve: 35, italic: true, w: .62 },
+    { kind: "text", text: "The {name} Family", y: 56, h: .12, w: .66 },
     { kind: "text", text: "est. 2026", y: 76, h: .065, color: "#8a6a3a" } ] },
   // Owner 12/27: word styles — shoppers type their own words, the style sets the look. Our own designs; free OFL fonts.
   { id: "w-stacked", label: "Stacked", icon: "", name: "", group: "Word styles", pieces: [
@@ -1930,12 +1936,17 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     if (objects.length && !window.confirm("Replace your current design with this ready-made one?")) return;
     const R = PRINT_HEIGHT / PRINT_WIDTH, plum = "#652c46", name = t.name || "Johnson", list: DesignObject[] = [];
     const vals: Record<string, string> = {};
+    // Fit inside the dashed safe line (1/4 inch in, at most 20% per side), on any product shape.
+    const fitW = 100 - 2 * Math.min(20, 75 / PRINT_WIDTH * 100) - 3, fitH = 100 - 2 * Math.min(20, 75 / PRINT_HEIGHT * 100) - 3;
+    const ky = fitH / 100, inY = (y: number) => 50 + (y - 50) * ky;
     for (const p of t.pieces) {
       const oid = nextId.current++;
-      if (p.kind === "art") {
-        // Fit the picture inside the print area, then put the name on its name spot.
-        // Fit inside the dashed safe line (1/4 inch in, at most 20% per side).
-        const fitW = 100 - 2 * Math.min(20, 75 / PRINT_WIDTH * 100) - 3, fitH = 100 - 2 * Math.min(20, 75 / PRINT_HEIGHT * 100) - 3;
+      if (p.kind === "clip") {
+        const ar = 900 / 640;
+        list.push({ id: oid, type: "photo", src: p.src, x: 50 + (p.x - 50) * fitW / 100, y: inY(p.y), scale: Math.max(4, Math.min(fitW * .6, p.h * ky * 100 * R * ar)),
+          rotation: 0, font: "Arial", color: "#222222", bold: false, italic: false, fit: "contain", aspect: ar });
+      } else if (p.kind === "art") {
+        // Fit the picture inside the safe line, then put the name on its name spot.
         const scale = Math.min(fitW, fitH * p.aspect * R), artH = scale / (p.aspect * R);
         list.push({ id: oid, type: "photo", src: p.src, x: 50, y: 50, scale, rotation: 0, font: "Arial", color: "#222222",
           bold: false, italic: false, fit: "contain", aspect: p.aspect });
@@ -1947,19 +1958,22 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             fit: "contain", nameTpl: "{name}", nameMax, nameW, nameKey: n.key, nameLabel: n.label });
         }
       } else if (p.kind === "frame") {
-        const aspect = p.w / (p.hh * R), scale = p.w * 100;
+        const aspect = (p.w * fitW / 100) / (p.hh * ky * R), scale = p.w * fitW;
         const strokePct = scale * Math.max(6, Math.round(Math.min(1200, 1200 / aspect) * 0.035)) / 1200;
         const color = p.color ?? plum, src = shapePng(p.shape, color, 1200, aspect, strokePct / scale);
         if (src) list.unshift({ id: oid, type: "photo", src, x: 50, y: 50, scale, rotation: 0, font: "Arial", color,
           bold: false, italic: false, fit: "contain", aspect, shape: p.shape, strokePct });
       } else {
-        const text = p.key ? p.text : p.text.replace("{name}", name);
-        if (p.key) vals[p.key] = p.text;
-        list.push({ id: oid, type: "text", text, x: 50, y: p.y, scale: readyTextScale(text, p.h * 100 * R, 86), rotation: 0,
+        const tpl = p.key && p.text.includes("{name}") ? p.text : p.key ? "{name}" : "";
+        const keyVal = p.key ? (p.def ?? p.text) : "";
+        const text = p.key ? tpl.replace("{name}", keyVal) : p.text.replace("{name}", name);
+        if (p.key) vals[p.key] = keyVal;
+        const maxS = p.h * ky * 100 * R, wide = (p.w ?? 1) * fitW - 2;
+        list.push({ id: oid, type: "text", text, x: 50, y: inY(p.y), scale: readyTextScale(text, maxS, wide), rotation: 0,
           font: p.font ?? "Georgia", color: p.color ?? plum, bold: p.bold ?? !p.key, italic: !!p.italic, fit: "contain",
           ...(p.shadow ? { shadow: true } : {}),
-          ...(p.key ? { nameTpl: "{name}", nameMax: p.h * 100 * R, nameW: 86, nameKey: p.key, nameLabel: p.label ?? "Words" } : {}),
-          ...(p.curve ? { curve: p.curve } : {}), ...(p.text.includes("{name}") ? { nameTpl: p.text, nameMax: p.h * 100 * R, nameW: 86, nameKey: "name", nameLabel: "Family name" } : {}) });
+          ...(p.key ? { nameTpl: tpl, nameMax: maxS, nameW: wide, nameKey: p.key, nameLabel: p.label ?? "Words" } : {}),
+          ...(p.curve ? { curve: p.curve } : {}), ...(!p.key && p.text.includes("{name}") ? { nameTpl: p.text, nameMax: maxS, nameW: wide, nameKey: "name", nameLabel: "Family name" } : {}) });
       }
     }
     if (list.some(o => o.nameKey === "name" && o.nameLabel === "Family name")) vals.name = name;
@@ -2851,7 +2865,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
               <div className="novea-ready-grid">
                 {allReady.filter(r=>(r.group??"Occasions")===gr).map(r=>{const art=r.pieces.find(x=>x.kind==="art");
                   return <button key={r.id} type="button" onClick={()=>applyReady(r.id)} title={r.label}>
-                    {art&&art.kind==="art"?<img src={r.thumb??art.src} alt="" loading="lazy"/>
+                    {r.thumb||(art&&art.kind==="art")?<img src={r.thumb??(art&&art.kind==="art"?art.src:"")} alt="" loading="lazy"/>
                       :r.group==="Word styles"?<span className="novea-ready-style" aria-hidden="true">
                         {r.pieces.map((x,k)=>x.kind==="text"?<span key={k} style={{fontFamily:`"${x.font}", Georgia, serif`,fontSize:Math.max(9,Math.round(x.h*120)),
                           fontWeight:x.bold?700:400,fontStyle:x.italic?"italic":"normal",color:x.color,lineHeight:1.05,whiteSpace:"nowrap",
