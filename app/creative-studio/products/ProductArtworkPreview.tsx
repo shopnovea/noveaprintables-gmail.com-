@@ -33,6 +33,7 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
  const [real,setReal]=useState<{url:string;urls?:string[];for:string}|null>(null);
  const [view,setView]=useState(0);
  const busyTries=useRef(0);
+ const notReady=useRef(0);
  const [making,setMaking]=useState(false);
  // After the first tap, keep the print-partner picture in step with edits.
  // Show the design on the product by itself (no tap needed), then keep
@@ -78,7 +79,14 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
        busyTries.current++;
        return; // the wait-then-remake step below tries again in a few seconds
      }
+     // Owner 12/27: Printify sometimes needs a few more seconds for its photo.
+     // Try again on its own (twice) before showing a message.
+     if(!r.ok&&/hasn't made the preview photo yet/i.test(String(d.error??""))&&notReady.current<2){
+       notReady.current++;
+       return;
+     }
      if(!r.ok||typeof d.url!=="string")throw Error(d.error||"Preview unavailable right now.");
+     notReady.current=0;
      busyTries.current=0;
      setReal({url:d.url,urls:Array.isArray(d.urls)?d.urls.filter((u:unknown)=>typeof u==="string"):undefined,for:forKey});setView(0);
    }catch(e){setFailedFor(forKey);setError(e instanceof Error?e.message:"Preview unavailable right now.");}

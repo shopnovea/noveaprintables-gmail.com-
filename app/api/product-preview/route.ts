@@ -119,7 +119,7 @@ export async function POST(request:Request){
     // Owner 12/25: a few more angles so shoppers can turn the product.
     // All photos are saved at the same time instead of one after another.
     const more=[...new Set(imgs.map(im=>im.src!).filter(src=>src!==best.src))].slice(0,3);
-    const [stored,...rest]=await Promise.all([keep(best.src,4),...more.map(src=>keep(src,1).catch(()=>""))]);
+    const [stored,...rest]=await Promise.all([keep(best.src,7),...more.map(src=>keep(src,1).catch(()=>""))]);
     if(!stored)throw Error("Printify hasn't made the preview photo yet. Try again.");
     const extra=rest.filter(Boolean);
     return reply({url:stored,urls:[stored,...extra],ordersCreated:0});

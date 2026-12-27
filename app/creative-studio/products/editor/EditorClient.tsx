@@ -86,6 +86,8 @@ type DesignObject = {
   align?: "left" | "center" | "right";
   outline?: boolean;
   shadow?: boolean;
+  /** Frame, line or box (owner 12/27); drawn in obj.color. */
+  shape?: string;
   /** Curved text (owner 12/26): -100 smile … 0 straight … 100 arch. One line only. */
   curve?: number;
   /** NOVÉA coloring page this photo was colored from (re-color any time). */
@@ -186,6 +188,65 @@ function letterWidths(chars: string[], font: string, bold: boolean, italic: bool
 }
 const isCurved = (obj: { type: string; text?: string; curve?: number }) =>
   obj.type === "text" && !!obj.text && !obj.text.includes("\n") && Math.abs(obj.curve ?? 0) >= 3;
+
+/** Frames, lines and boxes (owner 12/27). Each is drawn as a see-through
+ * picture in the chosen color, so it moves, resizes and prints like a photo. */
+const SHAPE_COLORS = ["#000000","#ffffff","#d32f2f","#f28c28","#f2c94c","#6aa36f","#1f6b3a","#3a7bd5","#1d2b53","#8e5bbf","#e07baa","#7a5548","#652c46","#c9a14a"];
+type ShapeDef = { kind: string; label: string; group: "Frames" | "Lines" | "Boxes"; aspect: number };
+const SHAPES: ShapeDef[] = [
+  { kind: "frame-square", label: "Square frame", group: "Frames", aspect: 1 },
+  { kind: "frame-rect", label: "Wide frame", group: "Frames", aspect: 1.4 },
+  { kind: "frame-rounded", label: "Rounded frame", group: "Frames", aspect: 1.4 },
+  { kind: "frame-double", label: "Double frame", group: "Frames", aspect: 1.4 },
+  { kind: "frame-dotted", label: "Dotted frame", group: "Frames", aspect: 1.4 },
+  { kind: "frame-circle", label: "Circle frame", group: "Frames", aspect: 1 },
+  { kind: "frame-oval", label: "Oval frame", group: "Frames", aspect: 1.4 },
+  { kind: "frame-corners", label: "Corner frame", group: "Frames", aspect: 1.4 },
+  { kind: "line", label: "Line", group: "Lines", aspect: 12 },
+  { kind: "line-thick", label: "Thick line", group: "Lines", aspect: 12 },
+  { kind: "line-dashed", label: "Dashed line", group: "Lines", aspect: 12 },
+  { kind: "line-dotted", label: "Dotted line", group: "Lines", aspect: 12 },
+  { kind: "line-wavy", label: "Wavy line", group: "Lines", aspect: 8 },
+  { kind: "line-double", label: "Double line", group: "Lines", aspect: 12 },
+  { kind: "box", label: "Box", group: "Boxes", aspect: 1.4 },
+  { kind: "box-rounded", label: "Rounded box", group: "Boxes", aspect: 1.4 },
+  { kind: "box-circle", label: "Circle", group: "Boxes", aspect: 1 },
+  { kind: "box-banner", label: "Banner", group: "Boxes", aspect: 3.2 },
+];
+function shapePng(kind: string, color: string, base = 1200): string {
+  const def = SHAPES.find(x => x.kind === kind); if (!def || typeof document === "undefined") return "";
+  const w = base, h = Math.max(24, Math.round(base / def.aspect));
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"); if (!g) return "";
+  g.strokeStyle = color; g.fillStyle = color; g.lineCap = "round"; g.lineJoin = "round";
+  const t = Math.max(6, Math.round(Math.min(w, h) * 0.035)), m = t;
+  const rr = (x: number, y: number, ww: number, hh: number, r: number) => { g.beginPath(); g.roundRect(x, y, ww, hh, r); };
+  switch (kind) {
+    case "frame-square": case "frame-rect": g.lineWidth = t; g.strokeRect(m, m, w - 2 * m, h - 2 * m); break;
+    case "frame-rounded": g.lineWidth = t; rr(m, m, w - 2 * m, h - 2 * m, h * .12); g.stroke(); break;
+    case "frame-double": g.lineWidth = t * .7; g.strokeRect(m, m, w - 2 * m, h - 2 * m); g.strokeRect(m + t * 2.4, m + t * 2.4, w - 2 * m - t * 4.8, h - 2 * m - t * 4.8); break;
+    case "frame-dotted": g.lineWidth = t; g.setLineDash([0.1, t * 2.4]); rr(m, m, w - 2 * m, h - 2 * m, h * .06); g.stroke(); g.setLineDash([]); break;
+    case "frame-circle": case "frame-oval": g.lineWidth = t; g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - m, h / 2 - m, 0, 0, Math.PI * 2); g.stroke(); break;
+    case "frame-corners": { g.lineWidth = t; const L = Math.min(w, h) * .28;
+      for (const [x, y, dx, dy] of [[m, m, 1, 1], [w - m, m, -1, 1], [m, h - m, 1, -1], [w - m, h - m, -1, -1]]) {
+        g.beginPath(); g.moveTo(x, y + dy * L); g.lineTo(x, y); g.lineTo(x + dx * L, y); g.stroke(); } break; }
+    case "line": case "line-thick": case "line-dashed": case "line-dotted": {
+      g.lineWidth = kind === "line-thick" ? h * .55 : h * .28;
+      if (kind === "line-dashed") g.setLineDash([h * 1.6, h * 1.1]);
+      if (kind === "line-dotted") g.setLineDash([0.1, h * .9]);
+      g.beginPath(); g.moveTo(h * .4, h / 2); g.lineTo(w - h * .4, h / 2); g.stroke(); g.setLineDash([]); break; }
+    case "line-double": g.lineWidth = h * .16; for (const y of [h * .28, h * .72]) { g.beginPath(); g.moveTo(h * .3, y); g.lineTo(w - h * .3, y); g.stroke(); } break;
+    case "line-wavy": { g.lineWidth = h * .14; g.beginPath(); const amp = h * .3, waves = 6;
+      for (let x = h * .3; x <= w - h * .3; x += 4) { const y = h / 2 + Math.sin((x / (w - h * .6)) * waves * Math.PI * 2) * amp; x === h * .3 ? g.moveTo(x, y) : g.lineTo(x, y); }
+      g.stroke(); break; }
+    case "box": g.fillRect(0, 0, w, h); break;
+    case "box-rounded": rr(0, 0, w, h, h * .16); g.fill(); break;
+    case "box-circle": g.beginPath(); g.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); g.fill(); break;
+    case "box-banner": { g.beginPath(); const n = h * .35;
+      g.moveTo(0, 0); g.lineTo(w, 0); g.lineTo(w - n, h / 2); g.lineTo(w, h); g.lineTo(0, h); g.lineTo(n, h / 2); g.closePath(); g.fill(); break; }
+  }
+  return c.toDataURL("image/png");
+}
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -1659,6 +1720,18 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       bold: false, italic: false, fit: "contain", aspect: 1};
     setObjects(prev => [...prev, pic]); setSelected(id); setPickingClip(false);
   }
+  const [pickingShape, setPickingShape] = useState(false);
+  const [shapeColor, setShapeColor] = useState("#652c46");
+  function addShape(kind: string) {
+    const def = SHAPES.find(x => x.kind === kind); if (!def) return;
+    const src = shapePng(kind, shapeColor); if (!src) return;
+    const id = nextId.current++;
+    const big = def.group === "Frames";
+    const scale = def.group === "Lines" ? 70 : big ? Math.max(20, Math.min(80, 70 * def.aspect * PRINT_HEIGHT / PRINT_WIDTH)) : 35;
+    const pic: DesignObject = {id, type: "photo", src, x: 50, y: 50, scale, rotation: 0, font: "Arial", color: shapeColor,
+      bold: false, italic: false, fit: "contain", aspect: def.aspect, shape: kind};
+    setObjects(prev => [...prev, pic]); setSelected(id); setPickingShape(false);
+  }
   function addText() {
     const id = nextId.current++;
 
@@ -2374,8 +2447,27 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             <button type="button" onClick={()=>setPickingPage(true)}><span aria-hidden="true">🎨</span>Color a NOVÉA design</button>
             <button type="button" onClick={()=>fileRef.current?.click()}><span aria-hidden="true">📷</span>Upload a photo</button>
             <button type="button" onClick={addText}><span aria-hidden="true">✏️</span>Add text</button>
-            <button type="button" aria-expanded={pickingClip} onClick={()=>setPickingClip(v=>!v)}><span aria-hidden="true">🧸</span>Add a little picture</button>
+            <button type="button" aria-expanded={pickingClip} onClick={()=>{setPickingClip(v=>!v);setPickingShape(false);}}><span aria-hidden="true">🧸</span>Add a little picture</button>
+            <button type="button" aria-expanded={pickingShape} onClick={()=>{setPickingShape(v=>!v);setPickingClip(false);}}><span aria-hidden="true">🔲</span>Frames, lines &amp; boxes</button>
           </div>
+          {pickingShape&&<div className="novea-clip-box" role="dialog" aria-label="Frames, lines and boxes">
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+              <b style={{color:"#652c46"}}>Pick a color, then tap a shape</b>
+              <button type="button" onClick={()=>setPickingShape(false)} aria-label="Close" style={{border:"none",background:"none",fontSize:20,cursor:"pointer"}}>✕</button>
+            </div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:6,margin:"8px 0"}}>
+              {SHAPE_COLORS.map(c=><button key={c} type="button" aria-label={"Color "+c} aria-pressed={shapeColor===c} onClick={()=>setShapeColor(c)}
+                style={{width:28,height:28,borderRadius:"50%",background:c,border:shapeColor===c?"3px solid #652c46":"1px solid #bbb",cursor:"pointer",padding:0}}/>)}
+            </div>
+            {(["Frames","Lines","Boxes"] as const).map(gr=><div key={gr}>
+              <p style={{margin:"8px 0 4px",fontSize:13,fontWeight:700,color:"#555"}}>{gr}</p>
+              <div className="novea-clip-grid">
+                {SHAPES.filter(x=>x.group===gr).map(x=><button key={x.kind} type="button" title={x.label} aria-label={x.label} onClick={()=>addShape(x.kind)}>
+                  <img src={shapePng(x.kind, shapeColor === "#ffffff" ? "#cccccc" : shapeColor, 160)} alt="" style={{width:44,height:44,objectFit:"contain"}}/></button>)}
+              </div>
+            </div>)}
+            <p className="note" style={{margin:"8px 0 0"}}>Move, resize and turn it like a photo. Put a frame around a photo, or text on a box.</p>
+          </div>}
           {pickingClip&&<div className="novea-clip-box" role="dialog" aria-label="Little pictures">
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
               <b style={{color:"#652c46"}}>Tap a picture to add it</b>
@@ -2403,7 +2495,13 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                     const src=v?await blankSpotsWhite(pic.clearSrc,pic.lineArt):pic.clearSrc;updateObject(pic.id,{src,blankWhite:v});}}>{l}</button>)}
               </span>}
             </div>;})()}
-          {placementPhoto&&active?.type==="photo"&&<div aria-label="Photo placement options" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:9,margin:"4px auto 8px"}}>
+          {active?.type==="photo"&&active.shape&&<div aria-label="Shape color" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",alignItems:"center",gap:6,margin:"4px auto 8px"}}>
+            <b style={{fontSize:14,color:"#652c46"}}>Color</b>
+            {SHAPE_COLORS.map(c=><button key={c} type="button" aria-label={"Color "+c} aria-pressed={active.color===c}
+              onClick={()=>{const src=shapePng(active.shape as string,c); if(src)updateObject(active.id,{color:c,src});}}
+              style={{width:26,height:26,borderRadius:"50%",background:c,border:active.color===c?"3px solid #652c46":"1px solid #bbb",cursor:"pointer",padding:0}}/>)}
+          </div>}
+          {placementPhoto&&active?.type==="photo"&&!active.shape&&<div aria-label="Photo placement options" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:9,margin:"4px auto 8px"}}>
               <button type="button" disabled={importing || testingCheckout}
                 onClick={() => { void applyPhotoPlacement("cover"); }}
                 style={{flex:"1 1 150px",maxWidth:220,minHeight:42,padding:"9px 12px",borderRadius:10,border:"1px solid #652c46",fontWeight:700,background:placementPhoto?.fit === "cover" ? "#652c46" : "#fff",color:placementPhoto?.fit === "cover" ? "#fff" : "#652c46",cursor:"pointer"}}>
@@ -3363,8 +3461,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         .novea-quick-row select { min-height: 38px; border-radius: 8px; border: 1px solid #c9bfc4; padding: 0 8px; font-size: 15px; }
         .novea-quick-row .novea-quick-swatch { width: 30px; min-width: 30px; height: 30px; min-height: 30px; border-radius: 50%; padding: 0; border: 1px solid #b9adb3; }
         .novea-quick-row .novea-quick-swatch[aria-pressed="true"] { border: 3px solid #652c46; }
-        .novea-add-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 4px 0 12px; }
-        @media (max-width: 620px) { .novea-add-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        .novea-add-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 4px 0 12px; }
+        @media (max-width: 760px) { .novea-add-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+        @media (max-width: 480px) { .novea-add-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         .novea-clip-box { border: 1px solid #e4d7dd; background: #fffafc; border-radius: 12px; padding: 12px; margin: 0 0 12px; max-height: 360px; overflow: auto; }
         .novea-clip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
         .novea-clip-grid button { display: flex; align-items: center; justify-content: center; padding: 6px; border: 1px solid #eadfe4; border-radius: 10px; background: #fff; cursor: pointer; }
