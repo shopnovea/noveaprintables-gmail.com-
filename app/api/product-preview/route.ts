@@ -131,7 +131,11 @@ export async function POST(request:Request){
     // Owner 12/25: a few more angles so shoppers can turn the product.
     // All photos are saved at the same time instead of one after another.
     const more=[...new Set(imgs.map(im=>im.src!).filter(src=>src!==best.src))].slice(0,3);
-    const [stored,...rest]=await Promise.all([keep(best.src,10),...more.map(src=>keep(src,1).catch(()=>""))]);
+    const [first,...rest]=await Promise.all([keep(best.src,6),...more.map(src=>keep(src,2).catch(()=>""))]);
+    // Owner 12/27: Printify's photo maker sometimes errors (HTTP 500) on one
+    // camera angle for a product (the key holder). Use another angle instead.
+    const stored=first||rest.find(Boolean)||"";
+    if(!first&&stored)rest.splice(rest.indexOf(stored),1);
     if(!stored)throw Error("Printify made the photo but it did not download. Try again. ("+lastTry+")");
     const extra=rest.filter(Boolean);
     return reply({url:stored,urls:[stored,...extra],ordersCreated:0});
