@@ -108,15 +108,20 @@ export async function POST(request:Request){
     if(!imgs.length)imgs=(product.images??[]).filter(okSrc);
     const best=imgs.find(im=>im.position===spot.position&&im.is_default)??imgs.find(im=>im.position===spot.position)??imgs.find(im=>im.is_default)??imgs[0];
     if(!best?.src)throw Error("Printify hasn't made the preview photo yet. Try again.");
+    let lastTry="";
     const keep=async(src:string,tries:number)=>{
       for(let i=0;i<tries;i++){
-        const r=await fetch(src,{cache:"no-store",redirect:"follow",signal:AbortSignal.timeout(25000)}).catch(()=>null);
+        const r=await fetch(src,{cache:"no-store",redirect:"follow",signal:AbortSignal.timeout(25000),
+          headers:{Accept:"image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8",
+            "User-Agent":"Mozilla/5.0 (compatible; NOVEA-preview/1.0; +https://noveaodelis.com)"}}).catch((e:unknown)=>{
+          lastTry=e instanceof Error?e.name:"network";return null;});
         // Owner 12/27: Printify sometimes labels its photos oddly (e.g. image/jpg
         // or octet-stream). Go by the picture's own first bytes instead.
         const buf=r?.ok?await r.arrayBuffer().catch(()=>null):null;
         const b=buf?new Uint8Array(buf.slice(0,12)):null;
         const type=!b?"":b[0]===0xFF&&b[1]===0xD8?"image/jpeg":b[0]===0x89&&b[1]===0x50&&b[2]===0x4E&&b[3]===0x47?"image/png"
           :b[0]===0x52&&b[1]===0x49&&b[2]===0x46&&b[3]===0x46&&b[8]===0x57&&b[9]===0x45?"image/webp":"";
+        if(r)lastTry="HTTP "+r.status+" · "+((r.headers.get("content-type")??"?").split(";")[0])+" · "+(buf?.byteLength??0)+" bytes";
         if(buf&&type&&buf.byteLength>2048)return storePhoto(admin,
           "previews/"+randomBytes(10).toString("hex")+(type==="image/png"?".png":type==="image/webp"?".webp":".jpg"),buf,type);
         if(i<tries-1)await pause(i<4?1500:2500);
@@ -127,7 +132,7 @@ export async function POST(request:Request){
     // All photos are saved at the same time instead of one after another.
     const more=[...new Set(imgs.map(im=>im.src!).filter(src=>src!==best.src))].slice(0,3);
     const [stored,...rest]=await Promise.all([keep(best.src,10),...more.map(src=>keep(src,1).catch(()=>""))]);
-    if(!stored)throw Error("Printify made the photo but it did not download. Try again.");
+    if(!stored)throw Error("Printify made the photo but it did not download. Try again. ("+lastTry+")");
     const extra=rest.filter(Boolean);
     return reply({url:stored,urls:[stored,...extra],ordersCreated:0});
   }catch(e){
