@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState ,useRef} from "
 import { photoKey } from "../../../lib/photo-key";
 import { supabase } from "../../../lib/supabase";
 import Link from "next/link";
-import { usePulledMockups } from "./PulledShowcase";
+import { usePulledMockups, designForMockup, startWithDesign } from "./PulledShowcase";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {isHiddenProduct,isHiddenTitle} from "../../../lib/hidden-products";
 import {NOV_FIVE_DOLLAR_PRICE_QUOTES} from "../../../lib/nov-archived-288-prices";
@@ -2716,6 +2716,11 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
           className="novea-purchase-link">
           Customize for Free
         </Link>}
+        {chosenReady&&product.blueprintId&&!selectedOut&&designForMockup(gallery[chosen])&&<button type="button" className="novea-purchase-link"
+          style={{background:"#fff",color:"#652c46",border:"2px solid #652c46"}}
+          onClick={async()=>{try{await startWithDesign(designForMockup(gallery[chosen]) as string);}catch{/* open plain */}
+            window.location.assign("/creative-studio/products/editor?variant="+chosenReady.variantId+"&blueprintId="+product.blueprintId);}}>
+          ✨ Customize this design</button>}
       </div>}
       {optionsLoading&&<p style={{fontSize:13}}>Checking exact U.S. supplier options…</p>}
       {!quote&&!chosenReady&&<p className="novea-browse-detail-quote">Price being researched · not yet orderable.</p>}
@@ -3002,6 +3007,10 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
        {ownerBrowser()&&<p style={{fontSize:11,color:"#777",margin:"0 0 4px"}}>Owner note: {({printify_changed_this_option:"Printify changed this option (print size or it's gone)",printify_cost_went_up:"Printify's cost went up, so profit would be under $5",printify_price_template_issue:"Printify price template problem",couldnt_reach_printify:"Couldn't reach Printify right now (try again later)"} as Record<string,string>)[stock?.reason??""]??stock?.reason??"unknown"}</p>}
        <button type="button" className="novea-purchase-link" disabled style={{opacity:.5,cursor:"not-allowed"}}>Customize for Free</button></>
      :chosen&&stockState==="checking"?<button type="button" className="novea-purchase-link" disabled style={{opacity:.7,cursor:"wait"}}>Checking availability…</button>
+     :chosen&&designForMockup(shownPhoto)?<button type="button" className="novea-purchase-link" onClick={async()=>{
+       // Owner 12/27: showing her mockup photo → start with that design.
+       try{await startWithDesign(designForMockup(shownPhoto) as string);}catch{/* open plain */}
+       window.location.assign("/creative-studio/products/editor?variant="+chosen.variantId+"&blueprintId="+product.blueprintId);}}>✨ Customize this design</button>
      :chosen?<Link className="novea-purchase-link" href={"/creative-studio/products/editor?variant="+chosen.variantId+"&blueprintId="+product.blueprintId}>Customize for Free</Link>:<button type="button" className="novea-purchase-link" onClick={()=>{setOptionsRequested(true);onView();}}>Customize for Free</button>}
  </div></SharedCatalogCard>;
 }

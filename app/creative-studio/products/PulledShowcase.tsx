@@ -46,6 +46,7 @@ export default function PulledShowcase({ query = "", onOpen }: { query?: string;
 
 /** Owner 12/27: her Printify mockups also show on that same product, after its plain photos. */
 let mockupCache: Record<number, string[]> | null = null;
+const designByMockup: Record<string, string> = {};
 let mockupWait: Promise<Record<number, string[]>> | null = null;
 export function usePulledMockups(blueprintId?: number): string[] {
   const [map, setMap] = useState<Record<number, string[]>>(mockupCache ?? {});
@@ -53,10 +54,27 @@ export function usePulledMockups(blueprintId?: number): string[] {
     if (mockupCache) return;
     mockupWait ??= loadPulledDesigns().then(list => {
       const m: Record<number, string[]> = {};
-      for (const d of list) if (d.blueprintId && d.mockups.length) (m[d.blueprintId] ??= []).push(...d.mockups);
+      for (const d of list) {
+        if (d.blueprintId && d.mockups.length) (m[d.blueprintId] ??= []).push(...d.mockups);
+        for (const u of d.mockups) designByMockup[u] = d.design;
+      }
       mockupCache = m; return m;
     });
     void mockupWait.then(setMap);
   }, []);
   return blueprintId ? map[blueprintId] ?? [] : [];
+}
+
+/** Owner 12/27: the design behind one of her mockup photos (so shoppers can customize it). */
+export function designForMockup(url?: string | null): string | undefined {
+  return url ? designByMockup[url] : undefined;
+}
+/** Hand the design to the editor; it appears there when the product opens. */
+export async function startWithDesign(design: string): Promise<void> {
+  const img = new Image(); img.crossOrigin = "anonymous"; img.src = design; await img.decode();
+  const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+  c.getContext("2d")!.drawImage(img, 0, 0);
+  sessionStorage.setItem("novea-studio-product-handoff-v1", JSON.stringify({ src: c.toDataURL("image/png"), width: c.width, height: c.height, created: Date.now() }));
+  sessionStorage.removeItem("novea-studio-coloring-handoff-v1");
+  sessionStorage.removeItem("novea-studio-ready-handoff-v1");
 }
