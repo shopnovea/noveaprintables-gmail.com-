@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState ,useRef} from "
 import { photoKey } from "../../../lib/photo-key";
 import { supabase } from "../../../lib/supabase";
 import Link from "next/link";
+import PulledShowcase from "./PulledShowcase";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {isHiddenProduct,isHiddenTitle} from "../../../lib/hidden-products";
 import {NOV_FIVE_DOLLAR_PRICE_QUOTES} from "../../../lib/nov-archived-288-prices";
@@ -3547,6 +3548,7 @@ for(const p of publishedProducts){
      <p>Free customization · Most items ship free · Pay only when you order</p>
      {fromStudio&&<p role="status" className="novea-studio-message">Your Creative Studio artwork is ready. Pick the product you'd like to personalize.</p>}
    </header>
+   {!fromStudio&&<PulledShowcase/>}
    <nav className="novea-chips" aria-label="Shop by category">
      {/* Categories first; All / price buttons start their own line below. */}
      {/* Owner 12/24: no counts on the buttons (small numbers looked empty). */}

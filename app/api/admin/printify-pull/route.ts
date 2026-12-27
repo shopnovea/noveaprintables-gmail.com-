@@ -1,0 +1,168 @@
+import "server-only";
+import { NextResponse } from "next/server";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { getPrintifyConfig } from "../../../../lib/printify";
+import { printify } from "../../../../lib/option-photo-job";
+import { ensurePhotoBucket, OPTION_PHOTO_BUCKET } from "../../../../lib/option-photos";
+import { READY_FOLDER, type PulledDesign } from "../../../../lib/pulled-designs";
+
+/** Owner only (12/27): read the products she saved in Printify and copy a
+ * product's design and mockup photos onto the site as a ready design.
+ * Read-only on Printify: nothing is published, ordered, changed or deleted there. */
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 120;
+const reply = (j: unknown, status = 200) => NextResponse.json(j, { status, headers: { "Cache-Control": "no-store" } });
+
+type PImage = { src?: string; is_default?: boolean; position?: string; variant_ids?: number[] };
+type PPlace = { position?: string; images?: { id?: string; width?: number; height?: number; src?: string }[] };
+type PProduct = { id?: string; title?: string; blueprint_id?: number; created_at?: string; images?: PImage[];
+  variants?: { id?: number; is_enabled?: boolean }[]; print_areas?: { variant_ids?: number[]; placeholders?: PPlace[] }[] };
+
+async function owner(request: Request) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const ownerEmail = process.env.KEEPSAKE_OWNER_EMAIL?.trim().toLowerCase();
+  const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!url || !anon || !service || !ownerEmail) return { error: reply({ error: "Not configured." }, 503) };
+  if (!token) return { error: reply({ error: "Please sign in." }, 401) };
+  const auth = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: { user }, error } = await auth.auth.getUser(token);
+  if (error || !user?.email_confirmed_at || user.email?.trim().toLowerCase() !== ownerEmail) return { error: reply({ error: "Access denied." }, 403) };
+  return { db: createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } }), url };
+}
+
+// Site-made helper products in Printify that are not the owner's designs.
+const internal = (t: string) => /DO NOT PRINT|^NOVÉA (INTERNAL|PRIVATE)|novea-preview|^NOVEA-TEMP/i.test(t);
+
+async function savedProducts(shopId: string): Promise<PProduct[]> {
+  const out: PProduct[] = [];
+  for (let page = 1; page <= 12; page++) {
+    const r = await printify<{ data?: PProduct[]; last_page?: number }>(`/v1/shops/${shopId}/products.json?limit=50&page=${page}`);
+    for (const p of r.data ?? []) if (p.id && p.title && !internal(p.title)) out.push(p);
+    if (!r.last_page || page >= r.last_page) break;
+  }
+  return out;
+}
+
+async function readIndex(db: SupabaseClient): Promise<PulledDesign[]> {
+  const { data } = await db.storage.from(OPTION_PHOTO_BUCKET).download(`${READY_FOLDER}/index.json`);
+  if (!data) return [];
+  try { const j = JSON.parse(await data.text()); return Array.isArray(j) ? j : []; } catch { return []; }
+}
+async function writeIndex(db: SupabaseClient, list: PulledDesign[]) {
+  const { error } = await db.storage.from(OPTION_PHOTO_BUCKET).upload(`${READY_FOLDER}/index.json`,
+    new Blob([JSON.stringify(list)], { type: "application/json" }), { upsert: true, contentType: "application/json", cacheControl: "60" });
+  if (error) throw Error("Could not save the list: " + error.message.slice(0, 120));
+}
+
+/** Download a picture from Printify the way a browser would. */
+async function grab(src: string): Promise<{ bytes: Uint8Array; type: string } | null> {
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await fetch(src, { cache: "no-store", signal: AbortSignal.timeout(25000), headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36",
+        Accept: "image/avif,image/webp,image/png,image/jpeg,*/*" } });
+      if (r.ok) {
+        const bytes = new Uint8Array(await r.arrayBuffer());
+        const type = bytes[0] === 0x89 ? "image/png" : bytes[0] === 0xff ? "image/jpeg" : bytes[8] === 0x57 ? "image/webp" : "";
+        if (type && bytes.length > 500 && bytes.length < 6_000_000) return { bytes, type };
+      }
+    } catch { /* try again */ }
+    await new Promise(res => setTimeout(res, 1500));
+  }
+  return null;
+}
+const ext = (t: string) => t === "image/png" ? "png" : t === "image/webp" ? "webp" : "jpg";
+
+function pngSize(b: Uint8Array): { w: number; h: number } | null {
+  if (b[0] !== 0x89 || b.length < 24) return null;
+  const v = new DataView(b.buffer, b.byteOffset);
+  return { w: v.getUint32(16), h: v.getUint32(20) };
+}
+
+export async function POST(request: Request) {
+  const o = await owner(request);
+  if ("error" in o) return o.error;
+  const { db, url } = o;
+  const body = await request.json().catch(() => ({})) as { action?: unknown; productId?: unknown; showInShop?: unknown };
+  let shopId = "";
+  try { shopId = getPrintifyConfig().shopId; } catch { return reply({ error: "Printify is not set up." }, 503); }
+
+  try {
+    if (body.action === "list") {
+      const [products, index] = await Promise.all([savedProducts(shopId), readIndex(db)]);
+      return reply({ products: products.map(p => ({ id: p.id, title: p.title, created: p.created_at ?? "",
+        photo: (p.images ?? []).find(i => i.is_default)?.src ?? p.images?.[0]?.src ?? "",
+        onSite: index.some(d => d.id === p.id) })), onSite: index });
+    }
+    const productId = typeof body.productId === "string" && /^[a-f0-9]{24}$/i.test(body.productId) ? body.productId : "";
+    if (!productId) return reply({ error: "Pick a product." }, 400);
+
+    if (body.action === "remove") {
+      const index = await readIndex(db);
+      await writeIndex(db, index.filter(d => d.id !== productId));
+      return reply({ success: true, message: "Removed from your site. (Printify was not changed.)" });
+    }
+    if (body.action === "shop") {
+      const index = await readIndex(db);
+      await writeIndex(db, index.map(d => d.id === productId ? { ...d, showInShop: !!body.showInShop } : d));
+      return reply({ success: true });
+    }
+    if (body.action !== "use") return reply({ error: "Unknown action." }, 400);
+
+    const p = await printify<PProduct>(`/v1/shops/${shopId}/products/${productId}.json`);
+    if (!p.id || !p.title || internal(p.title)) return reply({ error: "That product can't be used." }, 400);
+    await ensurePhotoBucket(db);
+
+    // The design: the biggest picture placed on the product (front first).
+    const places = (p.print_areas ?? []).flatMap(a => a.placeholders ?? []);
+    const imgs = [...places.filter(x => x.position === "front"), ...places.filter(x => x.position !== "front")]
+      .flatMap(x => x.images ?? []).filter(i => i.id);
+    let design: { bytes: Uint8Array; type: string } | null = null;
+    let lastWhy = "Printify didn't list a design picture on this product.";
+    for (const im of imgs) {
+      let src = im.src ?? "";
+      if (!src) {
+        const up = await printify<{ preview_url?: string }>(`/v1/uploads/${im.id}.json`).catch(() => null);
+        src = up?.preview_url ?? "";
+      }
+      if (!src) { lastWhy = "Printify didn't give a link to the design picture."; continue; }
+      design = await grab(src);
+      if (design) break;
+      lastWhy = "Printify's design picture didn't download.";
+    }
+    if (!design) return reply({ error: lastWhy + " Nothing was added." }, 409);
+
+    const folder = `${READY_FOLDER}/${productId}`;
+    const put = async (name: string, f: { bytes: Uint8Array; type: string }) => {
+      const path = `${folder}/${name}.${ext(f.type)}`;
+      const { error } = await db.storage.from(OPTION_PHOTO_BUCKET).upload(path, new Blob([f.bytes], { type: f.type }),
+        { upsert: true, contentType: f.type, cacheControl: "31536000" });
+      if (error) throw Error("Could not save a picture: " + error.message.slice(0, 120));
+      return `${url}/storage/v1/object/public/${OPTION_PHOTO_BUCKET}/${path}?v=${Date.now()}`;
+    };
+    const designUrl = await put("design", design);
+    const size = pngSize(design.bytes);
+    const fromPrintify = imgs[0]?.width && imgs[0]?.height ? imgs[0].width / imgs[0].height : 1;
+    const aspect = size ? size.w / size.h : fromPrintify;
+
+    // Mockup photos: the main one first, up to 6.
+    const photos = [...(p.images ?? []).filter(i => i.is_default), ...(p.images ?? []).filter(i => !i.is_default)]
+      .map(i => i.src).filter((s): s is string => !!s && /^https:\/\//.test(s));
+    const mockups: string[] = [];
+    for (const [n, src] of [...new Set(photos)].slice(0, 6).entries()) {
+      const f = await grab(src);
+      if (f) mockups.push(await put("mockup-" + n, f));
+    }
+    const variantId = (p.variants ?? []).find(v => v.is_enabled && v.id)?.id;
+    const entry: PulledDesign = { id: productId, title: p.title.slice(0, 120), design: designUrl, aspect,
+      mockups, variantId, blueprintId: p.blueprint_id, showInShop: mockups.length > 0, added: new Date().toISOString() };
+    const index = await readIndex(db);
+    await writeIndex(db, [entry, ...index.filter(d => d.id !== productId)].slice(0, 200));
+    return reply({ success: true, entry, message: `Added "${entry.title}" with ${mockups.length} product photo${mockups.length === 1 ? "" : "s"}.` +
+      (mockups.length ? "" : " Printify's product photos didn't download, so it shows as a design only.") });
+  } catch (e) {
+    return reply({ error: (e instanceof Error ? e.message.slice(0, 200) : "Something went wrong") + " Nothing was changed in Printify." }, 502);
+  }
+}

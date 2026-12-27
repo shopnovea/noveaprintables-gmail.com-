@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { loadPulledDesigns, type PulledDesign } from "../../../../lib/pulled-designs";
 import { CLIP_ART } from "../../../../lib/clip-art";
 import type { PointerEvent } from "react";
 import Link from "next/link";
@@ -238,9 +239,8 @@ type ReadyPiece =
   | { kind: "frame"; shape: string; w: number; hh: number; color?: string }
   /** Owner's own artwork (made with ChatGPT, 12/27), with the name spot given as shares of the picture. */
   | { kind: "art"; src: string; aspect: number; slots: { key: string; label: string; def: string; x: number; y: number; w: number; h: number; color: string; font: string }[] };
-/** Waiting for the owner's go before shoppers see it. */
-const SHOW_READY_DESIGNS = false;
-const READY_DESIGNS: { id: string; label: string; icon: string; name: string; pieces: ReadyPiece[] }[] = [
+type ReadyDef = { id: string; label: string; icon: string; name: string; group?: string; thumb?: string; pieces: ReadyPiece[] };
+const READY_DESIGNS: ReadyDef[] = [
   { id: "birthday", label: "Birthday", icon: "🎂", name: "", pieces: [
     { kind: "art", src: "/ready/birthday-floral.webp", aspect: 1345 / 1170,
       slots: [{ key: "name", label: "Name", def: "Emma", x: .505, y: .727, w: .42, h: .1, color: "#8b1734", font: "Lobster" }] } ] },
@@ -364,6 +364,8 @@ function shapePng(kind: string, color: string, base = 1200, aspect?: number, str
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
+    // Pictures saved on the web (ready designs) must load with permission, or printing fails.
+    if (/^https?:/i.test(src)) image.crossOrigin = "anonymous";
     image.onload = () => resolve(image);
     image.onerror = () =>
       reject(new Error("Unable to load artwork."));
@@ -1863,8 +1865,15 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     setObjects(prev => [pic, ...prev]); setSelected(id); setPickingShape(false);
   }
   const [readyVals, setReadyVals] = useState<Record<string, string>>({});
+  const [pickingReady, setPickingReady] = useState(false);
+  // Designs the owner pulled in from Printify (owner 12/27).
+  const [pulled, setPulled] = useState<PulledDesign[]>([]);
+  useEffect(() => { void loadPulledDesigns().then(setPulled); }, []);
+  const allReady: ReadyDef[] = [...READY_DESIGNS, ...pulled.map(d => ({ id: "p-" + d.id, label: d.title, icon: "", name: "",
+    group: "More designs", thumb: d.design, pieces: [{ kind: "art" as const, src: d.design, aspect: d.aspect, slots: [] }] }))];
   function applyReady(id: string) {
-    const t = READY_DESIGNS.find(r => r.id === id); if (!t) return;
+    const t = allReady.find(r => r.id === id); if (!t) return;
+    setPickingReady(false);
     if (objects.length && !window.confirm("Replace your current design with this ready-made one?")) return;
     const R = PRINT_HEIGHT / PRINT_WIDTH, plum = "#652c46", name = t.name || "Johnson", list: DesignObject[] = [];
     const vals: Record<string, string> = {};
@@ -2767,15 +2776,32 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             the confirmed artwork prints at the original narrow proportions,
             not at this magnification. Review the printed proof carefully.
           </p>}
-          {/* Owner 12/27: ready-made designs, the shopper just types a name. */}
-          {SHOW_READY_DESIGNS&&<div className="novea-ready" aria-label="Ready-made designs" style={{border:"1px solid #e3d3da",background:"#fbf6f8",borderRadius:12,padding:"10px 12px",margin:"0 0 10px"}}>
-            <b style={{display:"block",textAlign:"center",color:"#652c46",marginBottom:8}}>✨ Quick start: pick a ready design, then personalize it</b>
-            <div style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:8}}>
-              {READY_DESIGNS.map(r=><button key={r.id} type="button" onClick={()=>applyReady(r.id)}
-                style={{minHeight:40,padding:"6px 12px",borderRadius:20,border:"1px solid #652c46",background:"#fff",color:"#652c46",fontWeight:700,cursor:"pointer"}}>
-                <span aria-hidden="true">{r.icon} </span>{r.label}</button>)}
+          {/* One row of big "add" buttons (owner, 12/21: the tool wasn't user friendly). */}
+          <div className="novea-add-row" aria-label="Add to your design">
+            <button type="button" onClick={()=>setPickingPage(true)}><span aria-hidden="true">🎨</span>Color a NOVÉA design</button>
+            <button type="button" onClick={()=>fileRef.current?.click()}><span aria-hidden="true">📷</span>Upload a photo</button>
+            <button type="button" onClick={addText}><span aria-hidden="true">✏️</span>Add text</button>
+            <button type="button" aria-expanded={pickingClip} onClick={()=>{setPickingClip(v=>!v);setPickingShape(false);setPickingReady(false);}}><span aria-hidden="true">🧸</span>Add a little picture</button>
+            <button type="button" aria-expanded={pickingShape} onClick={()=>{setPickingShape(v=>!v);setPickingClip(false);setPickingReady(false);}}><span aria-hidden="true">🔲</span>Frames, lines &amp; boxes</button>
+            <button type="button" aria-expanded={pickingReady} onClick={()=>{setPickingReady(v=>!v);setPickingClip(false);setPickingShape(false);}}><span aria-hidden="true">✨</span>Ready designs</button>
+          </div>
+          {pickingReady&&<div className="novea-clip-box" role="dialog" aria-label="Ready designs">
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+              <b style={{color:"#652c46"}}>Tap a design, then personalize it</b>
+              <button type="button" onClick={()=>setPickingReady(false)} aria-label="Close" style={{border:"none",background:"none",fontSize:20,cursor:"pointer"}}>✕</button>
             </div>
-            {objects.some(o=>o.nameTpl)&&<div style={{marginTop:10,textAlign:"center"}}>
+            {[...new Set(allReady.map(r=>r.group??"Occasions"))].map(gr=><div key={gr}>
+              <p style={{margin:"8px 0 4px",fontSize:13,fontWeight:700,color:"#555"}}>{gr}</p>
+              <div className="novea-ready-grid">
+                {allReady.filter(r=>(r.group??"Occasions")===gr).map(r=>{const art=r.pieces.find(x=>x.kind==="art");
+                  return <button key={r.id} type="button" onClick={()=>applyReady(r.id)} title={r.label}>
+                    {art&&art.kind==="art"?<img src={r.thumb??art.src} alt="" loading="lazy"/>
+                      :<span className="novea-ready-word" aria-hidden="true">The Johnson Family</span>}
+                    <span>{r.icon?r.icon+" ":""}{r.label}</span></button>;})}
+              </div>
+            </div>)}
+          </div>}
+          <div aria-live="polite">{objects.some(o=>o.nameTpl)&&<div style={{margin:"0 0 10px",padding:"10px 12px",border:"1px solid #e3d3da",background:"#fbf6f8",borderRadius:12,textAlign:"center"}}>
               <b style={{display:"block",color:"#652c46",marginBottom:6}}>Personalize</b>
               {[...new Map(objects.filter(o=>o.nameTpl).map(o=>[o.nameKey??"name",o.nameLabel??"Name"])).entries()].map(([key,label])=>
                 <label key={key} style={{display:"flex",flexWrap:"wrap",alignItems:"center",justifyContent:"center",gap:8,margin:"4px 0",fontWeight:600,color:"#652c46"}}>
@@ -2784,16 +2810,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                     onChange={e=>changeReadyName(key,e.target.value)}
                     style={{minHeight:40,padding:"6px 10px",borderRadius:8,border:"1px solid #652c46",fontSize:16,width:key==="years"?90:230}}/>
                 </label>)}
-            </div>}
-          </div>}
-          {/* One row of big "add" buttons (owner, 12/21: the tool wasn't user friendly). */}
-          <div className="novea-add-row" aria-label="Add to your design">
-            <button type="button" onClick={()=>setPickingPage(true)}><span aria-hidden="true">🎨</span>Color a NOVÉA design</button>
-            <button type="button" onClick={()=>fileRef.current?.click()}><span aria-hidden="true">📷</span>Upload a photo</button>
-            <button type="button" onClick={addText}><span aria-hidden="true">✏️</span>Add text</button>
-            <button type="button" aria-expanded={pickingClip} onClick={()=>{setPickingClip(v=>!v);setPickingShape(false);}}><span aria-hidden="true">🧸</span>Add a little picture</button>
-            <button type="button" aria-expanded={pickingShape} onClick={()=>{setPickingShape(v=>!v);setPickingClip(false);}}><span aria-hidden="true">🔲</span>Frames, lines &amp; boxes</button>
-          </div>
+            </div>}</div>
           {pickingShape&&<div className="novea-clip-box" role="dialog" aria-label="Frames, lines and boxes">
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
               <b style={{color:"#652c46"}}>Pick a color, then tap a shape</b>
@@ -3180,7 +3197,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             choose a picture with a see-through background (no box behind it).</p>}
           <p className="note">
             Keep names, faces and important parts inside the dashed line; the edges may be trimmed.
-            <br/>Drag to move · corners to resize · side tabs trim pictures and stretch frames, lines and text · ↻ to rotate. Print colors may vary slightly.
+            <br/>Drag to move · corners to resize · side tabs trim or stretch pictures, frames, lines and text · ↻ to rotate. Print colors may vary slightly.
           </p>
 
           {/* Save, download and start over, tucked into one small area. */}
@@ -3845,7 +3862,11 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         .novea-quick-row .novea-quick-swatch { width: 30px; min-width: 30px; height: 30px; min-height: 30px; border-radius: 50%; padding: 0; border: 1px solid #b9adb3; }
         .novea-quick-row .novea-quick-swatch[aria-pressed="true"] { border: 3px solid #652c46; }
         @font-face { font-family: "Lobster"; src: url("/fonts/lobster.woff2") format("woff2"); font-display: swap; }
-        .novea-add-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 4px 0 12px; }
+        .novea-ready-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+        .novea-ready-grid button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border: 1px solid #e3d3da; border-radius: 10px; background: #fff; cursor: pointer; font-weight: 700; color: #652c46; font-size: 13px; }
+        .novea-ready-grid img { width: 100%; height: 90px; object-fit: contain; }
+        .novea-ready-word { height: 90px; display: flex; align-items: center; justify-content: center; text-align: center; font-family: Georgia, serif; font-weight: 700; font-size: 15px; border: 3px double #652c46; padding: 4px; box-sizing: border-box; width: 100%; }
+        .novea-add-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 4px 0 12px; }
         @media (max-width: 760px) { .novea-add-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
         @media (max-width: 480px) { .novea-add-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         .novea-clip-box { border: 1px solid #e4d7dd; background: #fffafc; border-radius: 12px; padding: 12px; margin: 0 0 12px; max-height: 360px; overflow: auto; }

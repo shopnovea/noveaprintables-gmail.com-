@@ -1,0 +1,30 @@
+/** Ready designs the owner pulled in from her saved Printify products (owner 12/27).
+ * Stored as public files: novea-option-photos/ready-designs/index.json plus pictures. */
+export type PulledDesign = {
+  id: string;            // Printify product id
+  title: string;
+  design: string;        // public picture of the design (see-through PNG when Printify has one)
+  aspect: number;        // width / height of the design
+  mockups: string[];     // public product photos (first one is the main photo)
+  variantId?: number;    // first option of that product, for the shop link
+  blueprintId?: number;
+  showInShop: boolean;
+  added: string;
+};
+export const READY_FOLDER = "ready-designs";
+export function readyIndexUrl(): string {
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  return base ? `${base}/storage/v1/object/public/novea-option-photos/${READY_FOLDER}/index.json` : "";
+}
+export async function loadPulledDesigns(): Promise<PulledDesign[]> {
+  const url = readyIndexUrl();
+  if (!url) return [];
+  try {
+    const r = await fetch(url + "?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" });
+    if (!r.ok) return [];
+    const list = await r.json();
+    return Array.isArray(list) ? list.filter((d): d is PulledDesign =>
+      d && typeof d.id === "string" && typeof d.title === "string" && typeof d.design === "string" &&
+      /^https:\/\//.test(d.design) && Number.isFinite(d.aspect) && d.aspect > 0 && Array.isArray(d.mockups)) : [];
+  } catch { return []; }
+}

@@ -1,0 +1,39 @@
+"use client";
+import { useEffect, useState } from "react";
+import { loadPulledDesigns, type PulledDesign } from "../../../lib/pulled-designs";
+
+/** Owner 12/27: "New designs" row on the shop page, from designs she pulled in
+ * from Printify. Tapping one puts the design on whichever product the shopper picks. */
+const plum = "#652C46";
+export default function PulledShowcase() {
+  const [list, setList] = useState<PulledDesign[]>([]);
+  const [busy, setBusy] = useState(""), [error, setError] = useState("");
+  useEffect(() => { void loadPulledDesigns().then(l => setList(l.filter(d => d.showInShop && d.mockups.length))); }, []);
+  if (!list.length) return null;
+  async function use(d: PulledDesign) {
+    setBusy(d.id); setError("");
+    try {
+      const img = new Image(); img.crossOrigin = "anonymous"; img.src = d.design; await img.decode();
+      const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      c.getContext("2d")!.drawImage(img, 0, 0);
+      const src = c.toDataURL("image/png");
+      if (src.length > 4_500_000) throw Error("This design is too large to open. Please try another.");
+      sessionStorage.setItem("novea-studio-product-handoff-v1", JSON.stringify({ src, width: c.width, height: c.height, created: Date.now() }));
+      sessionStorage.removeItem("novea-studio-coloring-handoff-v1");
+      sessionStorage.removeItem("novea-studio-ready-handoff-v1");
+      window.location.assign("/creative-studio/products?fromStudio=1");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not open this design."); setBusy(""); }
+  }
+  return <section aria-label="New designs" style={{ margin: "6px 0 18px" }}>
+    <h2 style={{ fontFamily: "Georgia, serif", color: plum, margin: "0 0 4px", fontSize: 22 }}>New designs</h2>
+    <p style={{ margin: "0 0 10px", fontSize: 14 }}>Tap one, then pick the product you&apos;d like it on.</p>
+    {error && <p role="alert" style={{ color: "#8a1f3d", fontWeight: 700 }}>{error}</p>}
+    <div style={{ display: "grid", gridAutoFlow: "column", gridAutoColumns: "minmax(150px,190px)", gap: 12, overflowX: "auto", paddingBottom: 6 }}>
+      {list.map(d => <button key={d.id} type="button" onClick={() => void use(d)} disabled={!!busy}
+        style={{ display: "flex", flexDirection: "column", gap: 6, padding: 0, border: "1px solid #EADDE3", borderRadius: 12, background: "#fff", cursor: "pointer", overflow: "hidden", textAlign: "left", opacity: busy && busy !== d.id ? .6 : 1 }}>
+        <img src={d.mockups[0]} alt="" loading="lazy" style={{ width: "100%", aspectRatio: "1/1", objectFit: "cover", background: "#F4F2F0" }} />
+        <span style={{ padding: "0 10px 10px", fontSize: 13, fontWeight: 700, color: "#2B1D23" }}>{busy === d.id ? "Opening…" : d.title}</span>
+      </button>)}
+    </div>
+  </section>;
+}
