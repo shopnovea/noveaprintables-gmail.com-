@@ -35,14 +35,21 @@ async function owner(request: Request) {
 // Site-made helper products in Printify that are not the owner's designs.
 const internal = (t: string) => /DO NOT PRINT|^NOVÉA (INTERNAL|PRIVATE)|novea-preview|^NOVEA-TEMP/i.test(t);
 
-async function savedProducts(shopId: string): Promise<PProduct[]> {
+async function savedProducts(shopId: string): Promise<{ list: PProduct[]; missed: number }> {
+  // Printify lists newest first; small pages, and a page that errors is skipped (12/27: HTTP 500 on big pages).
   const out: PProduct[] = [];
-  for (let page = 1; page <= 12; page++) {
-    const r = await printify<{ data?: PProduct[]; last_page?: number }>(`/v1/shops/${shopId}/products.json?limit=50&page=${page}`);
+  let missed = 0;
+  for (let page = 1; page <= 8; page++) {
+    let r: { data?: PProduct[]; last_page?: number } | null = null;
+    for (const limit of [10, 5]) {
+      r = await printify<{ data?: PProduct[]; last_page?: number }>(`/v1/shops/${shopId}/products.json?limit=${limit}&page=${limit === 10 ? page : page * 2 - 1}`).catch(() => null);
+      if (r) break;
+    }
+    if (!r) { missed++; if (missed >= 3) break; continue; }
     for (const p of r.data ?? []) if (p.id && p.title && !internal(p.title)) out.push(p);
     if (!r.last_page || page >= r.last_page) break;
   }
-  return out;
+  return { list: out, missed };
 }
 
 async function readIndex(db: SupabaseClient): Promise<PulledDesign[]> {
@@ -91,8 +98,9 @@ export async function POST(request: Request) {
 
   try {
     if (body.action === "list") {
-      const [products, index] = await Promise.all([savedProducts(shopId), readIndex(db)]);
-      return reply({ products: products.map(p => ({ id: p.id, title: p.title, created: p.created_at ?? "",
+      const [{ list: products, missed }, index] = await Promise.all([savedProducts(shopId), readIndex(db)]);
+      if (!products.length && missed) return reply({ error: "Printify isn't answering right now (it sent an error). Try again in a few minutes." }, 502);
+      return reply({ missed, products: products.map(p => ({ id: p.id, title: p.title, created: p.created_at ?? "",
         photo: (p.images ?? []).find(i => i.is_default)?.src ?? p.images?.[0]?.src ?? "",
         onSite: index.some(d => d.id === p.id) })), onSite: index });
     }
