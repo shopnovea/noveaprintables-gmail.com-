@@ -110,19 +110,23 @@ export async function POST(request:Request){
     if(!best?.src)throw Error("Printify hasn't made the preview photo yet. Try again.");
     const keep=async(src:string,tries:number)=>{
       for(let i=0;i<tries;i++){
-        const r=await fetch(src,{cache:"no-store",signal:AbortSignal.timeout(25000)}).catch(()=>null);
-        const type=(r?.headers.get("content-type")??"").split(";")[0].trim();
-        const buf=r?.ok&&/^image\/(jpeg|png|webp)$/.test(type)?await r.arrayBuffer():null;
-        if(buf&&buf.byteLength>2048)return storePhoto(admin,
-          "previews/"+randomBytes(10).toString("hex")+(type==="image/png"?".png":".jpg"),buf,type);
-        if(i<tries-1)await pause(1500);
+        const r=await fetch(src,{cache:"no-store",redirect:"follow",signal:AbortSignal.timeout(25000)}).catch(()=>null);
+        // Owner 12/27: Printify sometimes labels its photos oddly (e.g. image/jpg
+        // or octet-stream). Go by the picture's own first bytes instead.
+        const buf=r?.ok?await r.arrayBuffer().catch(()=>null):null;
+        const b=buf?new Uint8Array(buf.slice(0,12)):null;
+        const type=!b?"":b[0]===0xFF&&b[1]===0xD8?"image/jpeg":b[0]===0x89&&b[1]===0x50&&b[2]===0x4E&&b[3]===0x47?"image/png"
+          :b[0]===0x52&&b[1]===0x49&&b[2]===0x46&&b[3]===0x46&&b[8]===0x57&&b[9]===0x45?"image/webp":"";
+        if(buf&&type&&buf.byteLength>2048)return storePhoto(admin,
+          "previews/"+randomBytes(10).toString("hex")+(type==="image/png"?".png":type==="image/webp"?".webp":".jpg"),buf,type);
+        if(i<tries-1)await pause(i<4?1500:2500);
       }
       return "";
     };
     // Owner 12/25: a few more angles so shoppers can turn the product.
     // All photos are saved at the same time instead of one after another.
     const more=[...new Set(imgs.map(im=>im.src!).filter(src=>src!==best.src))].slice(0,3);
-    const [stored,...rest]=await Promise.all([keep(best.src,7),...more.map(src=>keep(src,1).catch(()=>""))]);
+    const [stored,...rest]=await Promise.all([keep(best.src,10),...more.map(src=>keep(src,1).catch(()=>""))]);
     if(!stored)throw Error("Printify made the photo but it did not download. Try again.");
     const extra=rest.filter(Boolean);
     return reply({url:stored,urls:[stored,...extra],ordersCreated:0});

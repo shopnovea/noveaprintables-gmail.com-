@@ -81,7 +81,7 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
      }
      // Owner 12/27: Printify sometimes needs a few more seconds for its photo.
      // Try again on its own (twice) before showing a message.
-     if(!r.ok&&/hasn't made the preview photo yet/i.test(String(d.error??""))&&notReady.current<2){
+     if(!r.ok&&/hasn't made the preview photo yet|did not download/i.test(String(d.error??""))&&notReady.current<2){
        notReady.current++;
        return;
      }

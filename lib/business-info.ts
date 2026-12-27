@@ -19,4 +19,4 @@ export const DELIVERY = {
 };
 
 export const FIRST_ORDER_TERMS =
-  "10% off your first order on eligible items, one item per checkout. You'll see the discount on the checkout page before you pay. Not available on rugs, the mouse pad, bulk orders or a few low-priced items.";
+  "10% off your first order on eligible items, including everything in your cart. You'll see the discount on the checkout page before you pay. Not available on rugs, the mouse pad, bulk orders or a few low-priced items.";

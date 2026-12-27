@@ -92,6 +92,8 @@ type DesignObject = {
   origSrc?: string;
   /** Text box width in em (owner 12/27): words wrap to fit; letters keep their size. */
   wrapEm?: number;
+  /** Thickness slider for frames and lines (owner 12/27), 1 = normal. */
+  thickness?: number;
   /** Frame line thickness as % of the print width, kept while stretching. */
   strokePct?: number;
   /** Curved text (owner 12/26): -100 smile … 0 straight … 100 arch. One line only. */
@@ -265,7 +267,7 @@ async function removePlainBackground(src: string): Promise<string | null> {
   g.putImageData(d, 0, 0);
   return c.toDataURL("image/png");
 }
-function shapePng(kind: string, color: string, base = 1200, aspect?: number, strokeOfWidth?: number): string {
+function shapePng(kind: string, color: string, base = 1200, aspect?: number, strokeOfWidth?: number, thick = 1): string {
   const def = SHAPES.find(x => x.kind === kind); if (!def || typeof document === "undefined") return "";
   const ar = aspect && aspect > 0 ? aspect : def.aspect;
   // Keep strokes the same thickness however the shape is stretched.
@@ -273,7 +275,8 @@ function shapePng(kind: string, color: string, base = 1200, aspect?: number, str
   const c = document.createElement("canvas"); c.width = w; c.height = h;
   const g = c.getContext("2d"); if (!g) return "";
   g.strokeStyle = color; g.fillStyle = color; g.lineCap = "round"; g.lineJoin = "round";
-  const t = strokeOfWidth ? Math.max(3, strokeOfWidth * w) : Math.max(6, Math.round(Math.min(w, h) * 0.035)), m = t;
+  // thick (owner 12/27): thinner or thicker lines, 0.3x to 3x.
+  const t = Math.min(Math.min(w, h) * .45, (strokeOfWidth ? Math.max(3, strokeOfWidth * w) : Math.max(6, Math.round(Math.min(w, h) * 0.035))) * thick), m = t / 2 + 1;
   const rr = (x: number, y: number, ww: number, hh: number, r: number) => { g.beginPath(); g.roundRect(x, y, ww, hh, r); };
   switch (kind) {
     case "frame-square": case "frame-rect": g.lineWidth = t; g.strokeRect(m, m, w - 2 * m, h - 2 * m); break;
@@ -285,12 +288,12 @@ function shapePng(kind: string, color: string, base = 1200, aspect?: number, str
       for (const [x, y, dx, dy] of [[m, m, 1, 1], [w - m, m, -1, 1], [m, h - m, 1, -1], [w - m, h - m, -1, -1]]) {
         g.beginPath(); g.moveTo(x, y + dy * L); g.lineTo(x, y); g.lineTo(x + dx * L, y); g.stroke(); } break; }
     case "line": case "line-thick": case "line-dashed": case "line-dotted": {
-      g.lineWidth = kind === "line-thick" ? h * .55 : h * .28;
+      g.lineWidth = Math.min(h * .95, (kind === "line-thick" ? h * .55 : h * .28) * thick);
       if (kind === "line-dashed") g.setLineDash([h * 1.6, h * 1.1]);
       if (kind === "line-dotted") g.setLineDash([0.1, h * .9]);
       g.beginPath(); g.moveTo(h * .4, h / 2); g.lineTo(w - h * .4, h / 2); g.stroke(); g.setLineDash([]); break; }
-    case "line-double": g.lineWidth = h * .16; for (const y of [h * .28, h * .72]) { g.beginPath(); g.moveTo(h * .3, y); g.lineTo(w - h * .3, y); g.stroke(); } break;
-    case "line-wavy": { g.lineWidth = h * .14; g.beginPath(); const amp = h * .3, waves = 6;
+    case "line-double": g.lineWidth = Math.min(h * .4, h * .16 * thick); for (const y of [h * .28, h * .72]) { g.beginPath(); g.moveTo(h * .3, y); g.lineTo(w - h * .3, y); g.stroke(); } break;
+    case "line-wavy": { g.lineWidth = Math.min(h * .5, h * .14 * thick); g.beginPath(); const amp = h * .3, waves = 6;
       for (let x = h * .3; x <= w - h * .3; x += 4) { const y = h / 2 + Math.sin((x / (w - h * .6)) * waves * Math.PI * 2) * amp; x === h * .3 ? g.moveTo(x, y) : g.lineTo(x, y); }
       g.stroke(); break; }
     case "box": g.fillRect(0, 0, w, h); break;
@@ -1970,7 +1973,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       const scale = Math.max(3, Math.min(300, newW / PRINT_WIDTH * 100));
       const aspect = Math.max(.05, Math.min(40, (scale / 100 * PRINT_WIDTH) / newH));
       const gx = shiftX * Math.cos(a) - shiftY * Math.sin(a), gy = shiftX * Math.sin(a) + shiftY * Math.cos(a);
-      const src = shapePng(d.original.shape, d.original.color, 900, aspect, d.original.strokePct ? d.original.strokePct / scale : undefined);
+      const src = shapePng(d.original.shape, d.original.color, 900, aspect, d.original.strokePct ? d.original.strokePct / scale : undefined, d.original.thickness ?? 1);
       if (src) updateObject(d.id, { scale, aspect, src,
         x: d.original.x + gx / PRINT_WIDTH * 100, y: d.original.y + gy / PRINT_HEIGHT * 100 });
     }
@@ -1995,7 +1998,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     drag.current = null;
     // Redraw a stretched shape once more at full sharpness.
     if (d && (d.mode === "stretchX" || d.mode === "stretchY") && d.original.shape) {
-      setObjects(prev => prev.map(o => o.id === d.id && o.shape ? { ...o, src: shapePng(o.shape, o.color, 1200, o.aspect, o.strokePct ? o.strokePct / o.scale : undefined) || o.src } : o));
+      setObjects(prev => prev.map(o => o.id === d.id && o.shape ? { ...o, src: shapePng(o.shape, o.color, 1200, o.aspect, o.strokePct ? o.strokePct / o.scale : undefined, o.thickness ?? 1) || o.src } : o));
     }
   }
 
@@ -2631,8 +2634,16 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           {active?.type==="photo"&&active.shape&&<div aria-label="Shape color" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",alignItems:"center",gap:6,margin:"4px auto 8px"}}>
             <b style={{fontSize:14,color:"#652c46"}}>Color</b>
             {SHAPE_COLORS.map(c=><button key={c} type="button" aria-label={"Color "+c} aria-pressed={active.color===c}
-              onClick={()=>{const src=shapePng(active.shape as string,c,1200,active.aspect,active.strokePct?active.strokePct/active.scale:undefined); if(src)updateObject(active.id,{color:c,src});}}
+              onClick={()=>{const src=shapePng(active.shape as string,c,1200,active.aspect,active.strokePct?active.strokePct/active.scale:undefined,active.thickness??1); if(src)updateObject(active.id,{color:c,src});}}
               style={{width:26,height:26,borderRadius:"50%",background:c,border:active.color===c?"3px solid #652c46":"1px solid #bbb",cursor:"pointer",padding:0}}/>)}
+            {!/^box/.test(active.shape)&&<label style={{display:"flex",alignItems:"center",gap:8,flex:"1 1 100%",justifyContent:"center",marginTop:4}}>
+              <b style={{fontSize:14,color:"#652c46"}}>Thickness</b>
+              <span aria-hidden="true">thin</span>
+              <input type="range" min={0.3} max={3} step={0.05} value={active.thickness??1} aria-label="Line thickness"
+                onChange={e=>{const k=Number(e.target.value);const src=shapePng(active.shape as string,active.color,1200,active.aspect,active.strokePct?active.strokePct/active.scale:undefined,k);
+                  if(src)updateObject(active.id,{thickness:k,src});}} style={{width:200,accentColor:"#652c46"}}/>
+              <span aria-hidden="true">thick</span>
+            </label>}
           </div>}
           {active?.type==="photo"&&!active.shape&&!active.lineArt&&<div aria-label="Picture background" style={{display:"flex",justifyContent:"center",margin:"4px auto 8px"}}>
             {active.origSrc
