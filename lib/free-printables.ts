@@ -49,7 +49,7 @@ export const FREE_PRINTABLES: FreePrintable[] = [
   })),
   ...paidCursiveSheets.map(s => ({ id: s.id, name: s.name.replace(/^Cursive:\s*/, ""), image: `/api/paid-cursive-preview?id=${s.id}`,
     section: "cursive" as const, group: "activity_cursive_writing", groupName: "More Cursive Writing", kind: "cursive" as const })),
-  ...HAND_SHEETS.map(([id, name]) => ({ id: "hand-" + id, name, image: `/cursive-hand/hand_${id}_preview.jpg`,
+  ...HAND_SHEETS.map(([id, name]) => ({ id: "hand-" + id, name, image: `/cursive-hand/hand_${id}_preview.jpg?v=20261226`,
     section: "cursive" as const, group: "cursive_handwritten", groupName: "Joy's Cursive", kind: "public" as const,
     file: `cursive-hand/hand_${id}.pdf` })),
   ...CALENDARS.map(([id, name, file, folder, suffix]) => ({ id: "calendar-" + id, name, image: MONTH_PREVIEW(folder, suffix), note: CALENDAR_NOTES[id],
@@ -65,6 +65,9 @@ export function groupsOf(section: FreePrintable["section"]) {
 /** Clean preview made by the owner tool (/admin/clean-previews); pages fall
  * back to the marked preview when it doesn't exist yet. */
 export function cleanPreviewUrl(id: string) {
+  // Joy's Cursive previews are made clean already, and the saved copies were
+  // older (owner 12/26: lines now go down the whole page).
+  if (id.startsWith("hand-")) return "";
   const base = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/$/, "");
   return base ? `${base}/storage/v1/object/public/novea-option-photos/clean-previews/${encodeURIComponent(id)}.jpg` : "";
 }
