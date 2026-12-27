@@ -1692,6 +1692,14 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     } finally { saveLock.current = false; setSaving(false); }
   }
 
+  async function deleteSavedDesign(id: string, title: string) {
+    if (!accountId || !window.confirm(`Delete "${title || "Untitled Design"}" for good? This can't be undone.`)) return;
+    const { error } = await supabase.from("saved_designs").delete().eq("id", id).eq("user_id", accountId);
+    if (error) { setDesignsError("Couldn't delete that design. Please try again."); return; }
+    setSavedDesigns(prev => prev.filter(d => d.id !== id));
+    if (savedId === id) setSavedId(null);
+  }
+
   async function importSavedDesign(id: string) {
     if (importing || saveLock.current || checkoutLock.current || !accountId) return;
     const owner = accountId;
@@ -1836,7 +1844,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     const job = coloring; if (!job) return;
     const aspect = r.width / r.height;
     if (job.objId !== undefined) {
-      setObjects(prev => prev.map(o => o.id === job.objId ? {...o, src: r.src, aspect, lineArt: job.lineArt, clearSrc: r.clearSrc, blankWhite: r.blankWhite} : o));
+      setObjects(prev => prev.map(o => o.id === job.objId ? {...o, src: r.src, aspect, lineArt: job.lineArt, clearSrc: r.clearSrc, blankWhite: r.blankWhite, fullSrc: undefined, crop: undefined} : o));
       setSelected(job.objId);
     } else {
       const id = nextId.current++;
@@ -2854,6 +2862,12 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             </div>)}
             <p className="note" style={{margin:"8px 0 0"}}>Move, resize and turn it like a photo. Add as many as you like.</p>
           </div>}
+          {/* Owner 12/27: color in any line drawing (e.g. a graduation cap), not only NOVÉA pages. */}
+          {active?.type==="photo"&&!active.lineArt&&!active.shape&&active.src&&!/^\/(clipart|ready)\//.test(active.src)&&
+            <div className="novea-color-bar"><button type="button" className="novea-keep-coloring"
+              onClick={()=>setColoring({objId:active.id,lineArt:active.src as string,title:"Your picture"})}>
+              🎨 Color in this picture</button>
+              <span style={{fontSize:13,color:"#555"}}>Best for black-and-white drawings, like a cap or an outline.</span></div>}
           {(()=>{const pic=(active?.type==="photo"&&active.lineArt?active:null)??[...objects].reverse().find(o=>o.type==="photo"&&o.lineArt);
             if(!pic)return null;
             return <div className="novea-color-bar">
@@ -3377,11 +3391,17 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                   {savedDesigns.length === 0 && !designsError && <p>No saved designs yet. <a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">Open My Designs</a>.</p>}
                   <div className="saved-grid">
                     {savedDesigns.map(design => (
-                      <button key={design.id} className="saved-card" disabled={importing} onClick={() => importSavedDesign(design.id)}>
+                      <div key={design.id} style={{display:"flex",flexDirection:"column",gap:4}}>
+                      <button className="saved-card" disabled={importing} onClick={() => importSavedDesign(design.id)}>
                         {design.thumbnail && /^data:image\/(png|jpeg|webp);base64,/.test(design.thumbnail) ? <img src={design.thumbnail} alt="" /> : <span className="saved-placeholder">Saved artwork</span>}
                         <strong>{design.title || "Untitled Design"}</strong>
                         <span>{design.product_type === productType ? "Edit product design" : "Use this design"}</span>
                       </button>
+                      {/* Owner 12/27: delete a saved design right from this list. */}
+                      <button type="button" disabled={importing} onClick={() => void deleteSavedDesign(design.id, design.title)}
+                        style={{alignSelf:"center",background:"none",border:"none",color:"#a3324d",textDecoration:"underline",cursor:"pointer",fontSize:13,padding:"2px 6px"}}>
+                        Delete</button>
+                      </div>
                     ))}
                   </div>
                   {importing && <p role="status">Preparing your artwork...</p>}
