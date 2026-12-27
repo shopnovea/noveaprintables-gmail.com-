@@ -1906,7 +1906,15 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         small.getContext("2d")?.drawImage(img, 0, 0, small.width, small.height);
         trim.current = { id: obj.id, img, W, H, small, frame: 0 };
       };
-      img.src = obj.fullSrc || obj.src;
+      // A picture saved on the web (cart, saved designs) has to be copied
+      // into the page first, or the browser won't let us cut it.
+      const from = obj.fullSrc || obj.src;
+      img.onerror = () => setMessage("This picture couldn't be trimmed. Try uploading it again.");
+      if (/^https?:/i.test(from)) {
+        fetch(from).then(r => { if (!r.ok) throw Error(); return r.blob(); })
+          .then(bl => { img.src = URL.createObjectURL(bl); })
+          .catch(() => { img.crossOrigin = "anonymous"; img.src = from; });
+      } else img.src = from;
     }
   }
 
@@ -2011,7 +2019,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         t.last = c;
         cancelAnimationFrame(t.frame);
         t.frame = requestAnimationFrame(() => {
-          const src = cropPicture(t.small, t.small.width, t.small.height, c, 0, false);
+          let src = "";
+          try { src = cropPicture(t.small, t.small.width, t.small.height, c, 0, false); }
+          catch { trim.current = null; setMessage("This picture couldn't be trimmed. Try uploading it again."); return; }
           if (src) updateObject(d.id, { fullSrc: o.fullSrc || o.src, crop: c, src,
             scale: Math.max(3, Math.min(300, newW / PRINT_WIDTH * 100)), aspect: newW / newH, fit: "contain",
             x: o.x + gx / PRINT_WIDTH * 100, y: o.y + gy / PRINT_HEIGHT * 100 });
@@ -2071,7 +2081,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       cancelAnimationFrame(t.frame);
       requestAnimationFrame(() => {
         const untrimmed = !c.some(v => v > 0);
-        const src = untrimmed ? (d.original.fullSrc || d.original.src) : cropPicture(t.img, t.W, t.H, c, 4000);
+        let src: string | undefined = "";
+        try { src = untrimmed ? (d.original.fullSrc || d.original.src) : cropPicture(t.img, t.W, t.H, c, 4000); } catch { src = ""; }
         if (src) setObjects(prev => prev.map(o => o.id === d.id ? { ...o, src,
           ...(untrimmed ? { fullSrc: undefined, crop: undefined } : {}) } : o));
       });
