@@ -49,7 +49,7 @@ export const FREE_PRINTABLES: FreePrintable[] = [
   })),
   ...paidCursiveSheets.map(s => ({ id: s.id, name: s.name.replace(/^Cursive:\s*/, ""), image: `/api/paid-cursive-preview?id=${s.id}`,
     section: "cursive" as const, group: "activity_cursive_writing", groupName: "More Cursive Writing", kind: "cursive" as const })),
-  ...HAND_SHEETS.map(([id, name]) => ({ id: "hand-" + id, name, image: `/cursive-hand/hand_${id}_preview.jpg?v=20261226`,
+  ...HAND_SHEETS.map(([id, name]) => ({ id: "hand-" + id, name, image: `/cursive-hand/hand_${id}_preview.jpg?v=20261227`,
     section: "cursive" as const, group: "cursive_handwritten", groupName: "Joy's Cursive", kind: "public" as const,
     file: `cursive-hand/hand_${id}.pdf` })),
   ...CALENDARS.map(([id, name, file, folder, suffix]) => ({ id: "calendar-" + id, name, image: MONTH_PREVIEW(folder, suffix), note: CALENDAR_NOTES[id],
