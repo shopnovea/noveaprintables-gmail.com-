@@ -246,6 +246,20 @@ async function removePlainBackground(src: string): Promise<string | null> {
       if (n >= 0 && !seen[n]) { if (dist(n) < TOL) { seen[n] = 1; stack.push(n); } else seen[n] = 2; }
   }
   if (removed < w * h * 0.03) return null;
+  // Background caught inside the picture (between leaves, under a stem):
+  // larger patches of the same color are removed too; tiny ones stay.
+  const inner = new Int32Array(w * h).fill(-1), minArea = Math.max(60, w * h * 0.0015);
+  for (let s0 = 0; s0 < w * h; s0++) {
+    if (seen[s0] || inner[s0] >= 0 || dist(s0) >= TOL * 0.8) continue;
+    const patch: number[] = [s0]; inner[s0] = s0;
+    for (let q = 0; q < patch.length; q++) {
+      const i = patch[q], x = i % w, y = (i - x) / w;
+      for (const n of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1])
+        if (n >= 0 && !seen[n] && inner[n] < 0 && dist(n) < TOL * 0.8) { inner[n] = s0; patch.push(n); }
+    }
+    if (patch.length >= minArea) for (const i of patch) { px[i*4+3] = 0; seen[i] = 1; }
+  }
+  for (let i = 0; i < w * h; i++) if (!seen[i] && i % w > 0 && seen[i-1] === 1) seen[i] = seen[i] || 2;
   // Soften the edge where the picture meets the removed background.
   for (let i = 0; i < w * h; i++) if (seen[i] === 2) { const t = dist(i); if (t < SOFT) px[i*4+3] = Math.min(px[i*4+3], Math.round(255 * (t - TOL) / (SOFT - TOL))); }
   g.putImageData(d, 0, 0);
@@ -2835,7 +2849,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                   selected === obj.id ? "active" : ""
                 }`}
                 style={{
-                  zIndex: index + 1,
+                  // Owner 12/27: the picked item comes to the front while you edit
+                  // it, so its corners and turn handle are never hidden.
+                  zIndex: selected === obj.id ? 900 : index + 1,
                   left: `${obj.x}%`,
                   top: `${obj.y}%`,
                   transform: `translate(-50%, -50%) rotate(${obj.rotation}deg)`,
@@ -2844,6 +2860,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                       ? `${obj.scale}%`
                       : obj.wrapEm && !isCurved(obj) ? `${obj.wrapEm}em` : "max-content",
                   overflowWrap: obj.type === "text" && obj.wrapEm && !isCurved(obj) ? "normal" : undefined,
+                  // Owner 12/27: the empty space inside curved words lets taps
+                  // through to the picture underneath; only the letters grab.
+                  pointerEvents: isCurved(obj) ? "none" : undefined,
                   aspectRatio: obj.type === "photo" ? (obj.aspect || RATIO) : undefined,
                   height: obj.type === "photo" ? `${obj.scale * RATIO / (obj.aspect || RATIO)}%` : undefined,
                   fontSize: `${obj.scale}cqw`,
@@ -2882,7 +2901,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                     const chars = Array.from(obj.text as string);
                     const lay = curveLayout(letterWidths(chars, obj.font, obj.bold, obj.italic), obj.curve as number);
                     return <span aria-label={obj.text} style={{position:"relative",display:"block",width:lay.width+"em",height:lay.height+"em",lineHeight:1}}>
-                      {chars.map((ch,k)=><span key={k} aria-hidden="true" style={{position:"absolute",left:`calc(50% + ${lay.pts[k].x}em)`,top:`calc(50% + ${lay.pts[k].y}em)`,
+                      {chars.map((ch,k)=><span key={k} aria-hidden="true" style={{pointerEvents:"auto",padding:"0 .08em",position:"absolute",left:`calc(50% + ${lay.pts[k].x}em)`,top:`calc(50% + ${lay.pts[k].y}em)`,
                         transform:`translate(-50%,-50%) rotate(${lay.pts[k].r}rad)`,whiteSpace:"pre"}}>{ch}</span>)}
                     </span>;
                   })() :
@@ -3698,6 +3717,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           box-shadow: 0 0 0 3px white;
         }
 
+        .handle, .rotate-handle { pointer-events: auto; }
         .handle {
           position: absolute;
           width: 14px;
