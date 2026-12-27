@@ -12,7 +12,7 @@ async function ownerPost(json: unknown) {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw Error("Sign in to NOVÉA Management first.");
-  const r = await fetch("/api/admin/printify-pull", { method: "POST", cache: "no-store",
+  const r = await fetch("/api/admin/printify-pull", { method: "POST", cache: "no-store", signal: AbortSignal.timeout(115000),
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify(json) });
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw Error(String((body as { error?: string }).error ?? "HTTP " + r.status));
@@ -22,6 +22,8 @@ async function ownerPost(json: unknown) {
 export default function PrintifyPull() {
   const [rows, setRows] = useState<Row[] | null>(null), [onSite, setOnSite] = useState<OnSite[]>([]);
   const [busy, setBusy] = useState(""), [msg, setMsg] = useState(""), [err, setErr] = useState("");
+  // Owner 12/27: show the result right under the button she tapped (the top of the page was out of view).
+  const [cardNote, setCardNote] = useState<Record<string, { ok: boolean; text: string }>>({});
   async function load() {
     setErr("");
     try { const r = await ownerPost({ action: "list" }); setRows(r.products as Row[]); setOnSite(r.onSite as OnSite[]); }
@@ -30,8 +32,10 @@ export default function PrintifyPull() {
   useEffect(() => { void load(); }, []);
   async function act(action: string, productId: string, extra: Record<string, unknown> = {}) {
     setBusy(productId + action); setMsg(""); setErr("");
-    try { const r = await ownerPost({ action, productId, ...extra }); setMsg(String(r.message ?? "Done.")); await load(); }
-    catch (e) { setErr(e instanceof Error ? e.message : "Failed."); }
+    try { const r = await ownerPost({ action, productId, ...extra }); const t = String(r.message ?? "Done.");
+      setMsg(t); setCardNote(n => ({ ...n, [productId]: { ok: true, text: t } })); await load(); }
+    catch (e) { const t = e instanceof Error ? (/HTTP 50[24]|time|abort/i.test(e.message + e.name) ? "Printify took too long to answer. Nothing was added. Try again in a minute." : e.message) : "Failed.";
+      setErr(t); setCardNote(n => ({ ...n, [productId]: { ok: false, text: t } })); }
     finally { setBusy(""); }
   }
   const btn = (on: boolean) => ({ background: on ? "#fff" : plum, color: on ? plum : "#fff", border: `1px solid ${plum}`, borderRadius: 20,
@@ -65,6 +69,7 @@ export default function PrintifyPull() {
           <b style={{ fontSize: 14 }}>{r.title}</b>
           <button type="button" style={btn(r.onSite)} disabled={!!busy} onClick={() => void act("use", r.id)}>
             {busy === r.id + "use" ? "Copying… (up to a minute)" : r.onSite ? "Update on my site" : "Use on my site"}</button>
+          {cardNote[r.id] && <p role="status" style={{ margin: 0, fontSize: 13, fontWeight: 700, color: cardNote[r.id].ok ? "#2F6B3E" : "#8a1f3d" }}>{cardNote[r.id].text}</p>}
         </div>)}
       </div>}
   </main>;

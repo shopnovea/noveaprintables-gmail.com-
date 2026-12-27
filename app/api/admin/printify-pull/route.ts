@@ -66,9 +66,10 @@ async function writeIndex(db: SupabaseClient, list: PulledDesign[]) {
 
 /** Download a picture from Printify the way a browser would. */
 async function grab(src: string): Promise<{ bytes: Uint8Array; type: string } | null> {
-  for (let i = 0; i < 3; i++) {
+  // Owner 12/27: keep it quick so the page always gets an answer (it used to wait minutes and show nothing).
+  for (let i = 0; i < 2; i++) {
     try {
-      const r = await fetch(src, { cache: "no-store", signal: AbortSignal.timeout(25000), headers: {
+      const r = await fetch(src, { cache: "no-store", signal: AbortSignal.timeout(12000), headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36",
         Accept: "image/avif,image/webp,image/png,image/jpeg,*/*" } });
       if (r.ok) {
@@ -77,7 +78,7 @@ async function grab(src: string): Promise<{ bytes: Uint8Array; type: string } | 
         if (type && bytes.length > 500 && bytes.length < 6_000_000) return { bytes, type };
       }
     } catch { /* try again */ }
-    await new Promise(res => setTimeout(res, 1500));
+    await new Promise(res => setTimeout(res, 800));
   }
   return null;
 }
@@ -159,11 +160,11 @@ export async function POST(request: Request) {
     // Mockup photos: the main one first, up to 6.
     const photos = [...(p.images ?? []).filter(i => i.is_default), ...(p.images ?? []).filter(i => !i.is_default)]
       .map(i => i.src).filter((s): s is string => !!s && /^https:\/\//.test(s));
-    const mockups: string[] = [];
-    for (const [n, src] of [...new Set(photos)].slice(0, 6).entries()) {
-      const f = await grab(src);
-      if (f) mockups.push(await put("mockup-" + n, f));
-    }
+    // All photos at once (up to 5), not one after another.
+    const got = await Promise.all([...new Set(photos)].slice(0, 5).map(async (src, n) => {
+      const f = await grab(src); return f ? await put("mockup-" + n, f) : "";
+    }));
+    const mockups = got.filter(Boolean);
     const variantId = (p.variants ?? []).find(v => v.is_enabled && v.id)?.id;
     const entry: PulledDesign = { id: productId, title: p.title.slice(0, 120), design: designUrl, aspect,
       designHash: design ? createHash("sha1").update(design.bytes).digest("hex") : undefined,
