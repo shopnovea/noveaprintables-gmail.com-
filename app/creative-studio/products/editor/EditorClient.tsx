@@ -78,7 +78,8 @@ type DesignObject = {
   textBackground?: string;
   bold: boolean;
   italic: boolean;
-  fit: "cover" | "contain";
+  /** fill = stretched to the box (owner 12/27: side tabs can stretch a picture). */
+  fit: "cover" | "contain" | "fill";
   aspect?: number;
   flipX?: boolean;
   flipY?: boolean;
@@ -92,6 +93,14 @@ type DesignObject = {
   origSrc?: string;
   /** Owner 12/27: side tabs trim a picture. Untrimmed picture + share cut off each side [left, top, right, bottom]. */
   fullSrc?: string;
+  /** Ready-made design (owner 12/27): this text follows the shopper's name, e.g. "The {name} Family". */
+  nameTpl?: string;
+  /** Biggest text size for the name, and the widest it may get (% of print width). */
+  nameMax?: number;
+  nameW?: number;
+  /** Which personalize box fills this text, and that box's label. */
+  nameKey?: string;
+  nameLabel?: string;
   crop?: [number, number, number, number];
   /** Text box width in em (owner 12/27): words wrap to fit; letters keep their size. */
   wrapEm?: number;
@@ -134,6 +143,7 @@ const fonts = [
   "Comic Sans MS",
   "Palatino Linotype",
   "Brush Script MT",
+  "Lobster",
 ];
 
 /** One color set for text, frames/lines/boxes and backgrounds (owner 12/27:
@@ -222,6 +232,38 @@ const SHAPES: ShapeDef[] = [
 /** Owner 12/27 ("can we make pictures transparent"): remove a plain
  * background (white or any solid color) by filling in from the edges.
  * Returns a see-through PNG, or null if the edges aren't one plain color. */
+/** Ready-made designs: shopper only types a name (owner 12/27). Sizes are shares of the print height. */
+type ReadyPiece =
+  | { kind: "text"; text: string; y: number; h: number; color?: string; italic?: boolean; curve?: number; font?: string }
+  | { kind: "frame"; shape: string; w: number; hh: number; color?: string }
+  /** Owner's own artwork (made with ChatGPT, 12/27), with the name spot given as shares of the picture. */
+  | { kind: "art"; src: string; aspect: number; slots: { key: string; label: string; def: string; x: number; y: number; w: number; h: number; color: string; font: string }[] };
+/** Waiting for the owner's go before shoppers see it. */
+const SHOW_READY_DESIGNS = false;
+const READY_DESIGNS: { id: string; label: string; icon: string; name: string; pieces: ReadyPiece[] }[] = [
+  { id: "birthday", label: "Birthday", icon: "🎂", name: "", pieces: [
+    { kind: "art", src: "/ready/birthday-floral.webp", aspect: 1345 / 1170,
+      slots: [{ key: "name", label: "Name", def: "Emma", x: .505, y: .727, w: .42, h: .1, color: "#8b1734", font: "Lobster" }] } ] },
+  { id: "teacher", label: "Teacher", icon: "🍎", name: "", pieces: [
+    { kind: "art", src: "/ready/teacher-chalkboard.webp", aspect: 977 / 666,
+      slots: [{ key: "name", label: "Teacher's name", def: "Mrs. Smith", x: .502, y: .813, w: .44, h: .11, color: "#c8202a", font: "Lobster" }] } ] },
+  { id: "mom", label: "Mom", icon: "💐", name: "", pieces: [
+    { kind: "art", src: "/ready/mom-celebration.webp", aspect: 2122 / 741,
+      slots: [{ key: "msg", label: "Message (optional)", def: "Love, Emma & Jack", x: .5, y: .772, w: .2, h: .075, color: "#a4134d", font: "Lobster" }] } ] },
+  { id: "anniversary", label: "Anniversary", icon: "💍", name: "", pieces: [
+    { kind: "art", src: "/ready/anniversary-hearts.webp", aspect: 1336 / 1177,
+      slots: [{ key: "years", label: "Number of years", def: "25", x: .43, y: .636, w: .12, h: .085, color: "#9c1430", font: "Lobster" }] } ] },
+  { id: "family", label: "Family name", icon: "🏡", name: "Johnson", pieces: [
+    { kind: "frame", shape: "frame-double", w: .82, hh: .78 },
+    { kind: "text", text: "Home Sweet Home", y: 30, h: .11, curve: 35, italic: true },
+    { kind: "text", text: "The {name} Family", y: 58, h: .13 },
+    { kind: "text", text: "est. 2026", y: 76, h: .065, color: "#8a6a3a" } ] },
+];
+/** Text size (share of print width) that fits: wanted height h, but never wider than 86% of the area. */
+function readyTextScale(text: string, max: number, widthPct: number): number {
+  return Math.max(1, Math.min(max, widthPct / (0.56 * Math.max(3, text.length))));
+}
+
 /** Cut the trimmed part out of a picture (owner 12/27: side tabs trim pictures). */
 function cropPicture(img: CanvasImageSource, W: number, H: number, c: [number, number, number, number], maxSide = 0, jpeg = false): string {
   const sw = W * (1 - c[0] - c[2]), sh = H * (1 - c[1] - c[3]);
@@ -1820,6 +1862,51 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     // Frames, lines and boxes go to the back, so words and photos stay on top and easy to tap.
     setObjects(prev => [pic, ...prev]); setSelected(id); setPickingShape(false);
   }
+  const [readyVals, setReadyVals] = useState<Record<string, string>>({});
+  function applyReady(id: string) {
+    const t = READY_DESIGNS.find(r => r.id === id); if (!t) return;
+    if (objects.length && !window.confirm("Replace your current design with this ready-made one?")) return;
+    const R = PRINT_HEIGHT / PRINT_WIDTH, plum = "#652c46", name = t.name || "Johnson", list: DesignObject[] = [];
+    const vals: Record<string, string> = {};
+    for (const p of t.pieces) {
+      const oid = nextId.current++;
+      if (p.kind === "art") {
+        // Fit the picture inside the print area, then put the name on its name spot.
+        // Fit inside the dashed safe line (1/4 inch in, at most 20% per side).
+        const fitW = 100 - 2 * Math.min(20, 75 / PRINT_WIDTH * 100) - 3, fitH = 100 - 2 * Math.min(20, 75 / PRINT_HEIGHT * 100) - 3;
+        const scale = Math.min(fitW, fitH * p.aspect * R), artH = scale / (p.aspect * R);
+        list.push({ id: oid, type: "photo", src: p.src, x: 50, y: 50, scale, rotation: 0, font: "Arial", color: "#222222",
+          bold: false, italic: false, fit: "contain", aspect: p.aspect });
+        for (const n of p.slots) {
+          const nameMax = n.h * scale / p.aspect, nameW = n.w * scale;
+          vals[n.key] = n.def;
+          list.push({ id: nextId.current++, type: "text", text: n.def, x: 50 + (n.x - .5) * scale, y: 50 + (n.y - .5) * artH,
+            scale: readyTextScale(n.def, nameMax, nameW), rotation: 0, font: n.font, color: n.color, bold: false, italic: false,
+            fit: "contain", nameTpl: "{name}", nameMax, nameW, nameKey: n.key, nameLabel: n.label });
+        }
+      } else if (p.kind === "frame") {
+        const aspect = p.w / (p.hh * R), scale = p.w * 100;
+        const strokePct = scale * Math.max(6, Math.round(Math.min(1200, 1200 / aspect) * 0.035)) / 1200;
+        const color = p.color ?? plum, src = shapePng(p.shape, color, 1200, aspect, strokePct / scale);
+        if (src) list.unshift({ id: oid, type: "photo", src, x: 50, y: 50, scale, rotation: 0, font: "Arial", color,
+          bold: false, italic: false, fit: "contain", aspect, shape: p.shape, strokePct });
+      } else {
+        const text = p.text.replace("{name}", name);
+        list.push({ id: oid, type: "text", text, x: 50, y: p.y, scale: readyTextScale(text, p.h * 100 * R, 86), rotation: 0,
+          font: p.font ?? "Georgia", color: p.color ?? plum, bold: true, italic: !!p.italic, fit: "contain",
+          ...(p.curve ? { curve: p.curve } : {}), ...(p.text.includes("{name}") ? { nameTpl: p.text, nameMax: p.h * 100 * R, nameW: 86, nameKey: "name", nameLabel: "Family name" } : {}) });
+      }
+    }
+    if (list.some(o => o.nameKey === "name" && o.nameLabel === "Family name")) vals.name = name;
+    setObjects(list); setSelected(null); setReadyVals(vals);
+    setMessage("Use the Personalize box under the ready-made designs. You can still move or change anything.");
+  }
+  function changeReadyName(key: string, v: string) {
+    setReadyVals(prev => ({ ...prev, [key]: v }));
+    const name = v.trim() || " ";
+    setObjects(prev => prev.map(o => o.nameTpl && (o.nameKey ?? "name") === key ? { ...o, text: o.nameTpl.replace("{name}", name),
+      scale: readyTextScale(o.nameTpl.replace("{name}", name), o.nameMax ?? 10, o.nameW ?? 86) } : o));
+  }
   function addText() {
     const id = nextId.current++;
 
@@ -2000,21 +2087,34 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         const now = local(e.clientX, e.clientY), was = local(d.startX, d.startY);
         const k = PRINT_WIDTH / bounds.width;
         const wPx = (o.scale / 100) * PRINT_WIDTH, hPx = wPx / (o.aspect || 1);
-        const s = wPx / (t.W * (1 - c0[0] - c0[2])); // print px per picture px
+        const visW = t.W * (1 - c0[0] - c0[2]), visH = t.H * (1 - c0[1] - c0[3]);
+        const kx = wPx / visW, ky = hPx / visH; // print px per picture px, each way
         const c: [number, number, number, number] = [...c0];
-        let shiftX = 0, shiftY = 0;
-        if (d.mode === "stretchX") {
-          const side = was.x >= 0 ? 1 : -1, grow = side * (now.x - was.x) * k;
-          const i = (side > 0) !== !!o.flipX ? 2 : 0; // right edge, or left edge
-          c[i] = Math.max(0, Math.min(1 - c[2 - i] - .05, c0[i] - grow / (s * t.W)));
-          shiftX = side * (t.W * (1 - c[0] - c[2]) * s - wPx) / 2;
-        } else {
-          const side = was.y >= 0 ? 1 : -1, grow = side * (now.y - was.y) * k;
-          const i = (side > 0) !== !!o.flipY ? 3 : 1; // bottom edge, or top edge
-          c[i] = Math.max(0, Math.min(1 - c[4 - i] - .05, c0[i] - grow / (s * t.H)));
-          shiftY = side * (t.H * (1 - c[1] - c[3]) * s - hPx) / 2;
-        }
-        const newW = t.W * (1 - c[0] - c[2]) * s, newH = t.H * (1 - c[1] - c[3]) * s;
+        let newW = wPx, newH = hPx, shiftX = 0, shiftY = 0;
+        // Owner 12/27 "both": drag in = un-stretch first, then trim; drag out = bring trimmed part back, then stretch.
+        const axis = (horiz: boolean) => {
+          const side = (horiz ? was.x : was.y) >= 0 ? 1 : -1;
+          let g = side * ((horiz ? now.x - was.x : now.y - was.y)) * k;
+          const flip = horiz ? !!o.flipX : !!o.flipY;
+          const i = horiz ? ((side > 0) !== flip ? 2 : 0) : ((side > 0) !== flip ? 3 : 1);
+          const j = horiz ? 2 - i : 4 - i, span = horiz ? t.W : t.H;
+          const size = horiz ? wPx : hPx, myK = horiz ? kx : ky, otherK = horiz ? ky : kx, vis = horiz ? visW : visH;
+          let out = size;
+          if (g > 0) {
+            const use = Math.min(g, c0[i] * span * myK);
+            c[i] = c0[i] - use / (myK * span); g -= use; out = size + use + g;
+          } else {
+            g = -g;
+            const extra = Math.max(0, size - vis * otherK), use = Math.min(g, extra);
+            g -= use;
+            c[i] = Math.min(1 - c[j] - .05, c0[i] + g / (otherK * span));
+            out = size - use - (c[i] - c0[i]) * otherK * span;
+          }
+          out = Math.max((horiz ? PRINT_WIDTH : PRINT_HEIGHT) * .03, out);
+          if (horiz) { newW = out; shiftX = side * (out - size) / 2; } else { newH = out; shiftY = side * (out - size) / 2; }
+        };
+        axis(d.mode === "stretchX");
+        const stretched = Math.abs((newW / (t.W * (1 - c[0] - c[2]))) / (newH / (t.H * (1 - c[1] - c[3]))) - 1) > .01;
         const gx = shiftX * Math.cos(a) - shiftY * Math.sin(a), gy = shiftX * Math.sin(a) + shiftY * Math.cos(a);
         t.last = c;
         cancelAnimationFrame(t.frame);
@@ -2023,7 +2123,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           try { src = cropPicture(t.small, t.small.width, t.small.height, c, 0, false); }
           catch { trim.current = null; setMessage("This picture couldn't be trimmed. Try uploading it again."); return; }
           if (src) updateObject(d.id, { fullSrc: o.fullSrc || o.src, crop: c, src,
-            scale: Math.max(3, Math.min(300, newW / PRINT_WIDTH * 100)), aspect: newW / newH, fit: "contain",
+            scale: Math.max(3, Math.min(300, newW / PRINT_WIDTH * 100)), aspect: newW / newH, fit: stretched ? "fill" : "contain",
             x: o.x + gx / PRINT_WIDTH * 100, y: o.y + gy / PRINT_HEIGHT * 100 });
         });
       }
@@ -2185,11 +2285,12 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                 boxHeight / image.naturalHeight
               );
 
+        // A stretched picture fills its box exactly.
         const imageWidth =
-          image.naturalWidth * imageRatio;
+          obj.fit === "fill" ? boxWidth : image.naturalWidth * imageRatio;
 
         const imageHeight =
-          image.naturalHeight * imageRatio;
+          obj.fit === "fill" ? boxHeight : image.naturalHeight * imageRatio;
 
         ctx.beginPath();
 
@@ -2666,6 +2767,25 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             the confirmed artwork prints at the original narrow proportions,
             not at this magnification. Review the printed proof carefully.
           </p>}
+          {/* Owner 12/27: ready-made designs, the shopper just types a name. */}
+          {SHOW_READY_DESIGNS&&<div className="novea-ready" aria-label="Ready-made designs" style={{border:"1px solid #e3d3da",background:"#fbf6f8",borderRadius:12,padding:"10px 12px",margin:"0 0 10px"}}>
+            <b style={{display:"block",textAlign:"center",color:"#652c46",marginBottom:8}}>✨ Quick start: pick a ready design, then personalize it</b>
+            <div style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:8}}>
+              {READY_DESIGNS.map(r=><button key={r.id} type="button" onClick={()=>applyReady(r.id)}
+                style={{minHeight:40,padding:"6px 12px",borderRadius:20,border:"1px solid #652c46",background:"#fff",color:"#652c46",fontWeight:700,cursor:"pointer"}}>
+                <span aria-hidden="true">{r.icon} </span>{r.label}</button>)}
+            </div>
+            {objects.some(o=>o.nameTpl)&&<div style={{marginTop:10,textAlign:"center"}}>
+              <b style={{display:"block",color:"#652c46",marginBottom:6}}>Personalize</b>
+              {[...new Map(objects.filter(o=>o.nameTpl).map(o=>[o.nameKey??"name",o.nameLabel??"Name"])).entries()].map(([key,label])=>
+                <label key={key} style={{display:"flex",flexWrap:"wrap",alignItems:"center",justifyContent:"center",gap:8,margin:"4px 0",fontWeight:600,color:"#652c46"}}>
+                  {label}
+                  <input type="text" value={readyVals[key]??""} maxLength={key==="years"?4:28} inputMode={key==="years"?"numeric":undefined}
+                    onChange={e=>changeReadyName(key,e.target.value)}
+                    style={{minHeight:40,padding:"6px 10px",borderRadius:8,border:"1px solid #652c46",fontSize:16,width:key==="years"?90:230}}/>
+                </label>)}
+            </div>}
+          </div>}
           {/* One row of big "add" buttons (owner, 12/21: the tool wasn't user friendly). */}
           <div className="novea-add-row" aria-label="Add to your design">
             <button type="button" onClick={()=>setPickingPage(true)}><span aria-hidden="true">🎨</span>Color a NOVÉA design</button>
@@ -3033,9 +3153,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                       )
                     )}
 
-                    {(obj.shape || obj.type === "text" || (obj.type === "photo" && obj.fit === "contain" && !obj.clearSrc && !obj.lineArt)) && (obj.type !== "text" ? ["ml","mr","mt","mb"] as const : ["ml","mr"] as const).map(side =>
+                    {(obj.shape || obj.type === "text" || (obj.type === "photo" && obj.fit !== "cover" && !obj.clearSrc && !obj.lineArt)) && (obj.type !== "text" ? ["ml","mr","mt","mb"] as const : ["ml","mr"] as const).map(side =>
                       <div key={side} className={`handle side ${side}`}
-                        title={obj.type === "text" ? (isCurved(obj) ? "Drag out for a gentler curve" : "Drag to make the text box wider or narrower") : !obj.shape ? "Drag in to trim the picture, out to bring it back" : side === "ml" || side === "mr" ? "Drag to stretch sideways" : "Drag to stretch up or down"}
+                        title={obj.type === "text" ? (isCurved(obj) ? "Drag out for a gentler curve" : "Drag to make the text box wider or narrower") : !obj.shape ? "Drag in to trim, drag out to stretch" : side === "ml" || side === "mr" ? "Drag to stretch sideways" : "Drag to stretch up or down"}
                         onPointerDown={(e) => startDrag(e, obj, side === "ml" || side === "mr" ? "stretchX" : "stretchY")} />)}
 
                     <div className={"rotate-line" + (obj.y < 30 ? " rotate-below" : "")} />
@@ -3724,6 +3844,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         .novea-quick-row select { min-height: 38px; border-radius: 8px; border: 1px solid #c9bfc4; padding: 0 8px; font-size: 15px; }
         .novea-quick-row .novea-quick-swatch { width: 30px; min-width: 30px; height: 30px; min-height: 30px; border-radius: 50%; padding: 0; border: 1px solid #b9adb3; }
         .novea-quick-row .novea-quick-swatch[aria-pressed="true"] { border: 3px solid #652c46; }
+        @font-face { font-family: "Lobster"; src: url("/fonts/lobster.woff2") format("woff2"); font-display: swap; }
         .novea-add-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 4px 0 12px; }
         @media (max-width: 760px) { .novea-add-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
         @media (max-width: 480px) { .novea-add-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
