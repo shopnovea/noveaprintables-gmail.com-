@@ -247,7 +247,7 @@ type ReadyPiece =
   | { kind: "clip"; src: string; x: number; y: number; h: number }
   | { kind: "frame"; shape: string; w: number; hh: number; color?: string }
   /** Owner's own artwork (made with ChatGPT, 12/27), with the name spot given as shares of the picture. */
-  | { kind: "art"; src: string; aspect: number; slots: { key: string; label: string; def: string; x: number; y: number; w: number; h: number; color: string; font: string }[] };
+  | { kind: "art"; src: string; aspect: number; hand?: boolean; slots: { key: string; label: string; def: string; x: number; y: number; w: number; h: number; color: string; font: string }[] };
 type ReadyDef = { id: string; label: string; icon: string; name: string; group?: string; thumb?: string; pieces: ReadyPiece[] };
 const READY_DESIGNS: ReadyDef[] = [
   { id: "birthday", label: "Birthday", icon: "🎂", name: "", pieces: [
@@ -273,6 +273,15 @@ const READY_DESIGNS: ReadyDef[] = [
     { kind: "text", text: "The {name} Family", y: 56, h: .12, w: .66 },
     { kind: "text", text: "est. 2026", y: 76, h: .065, color: "#8a6a3a" } ] },
   // Owner 12/27: word styles — shoppers type their own words, the style sets the look. Our own designs; free OFL fonts.
+  // Owner 12/28: Joy's own handwriting from her letters (ink only; ink color can be changed).
+  { id: "joy-thank-need-mom", label: "Thank you · Mom", icon: "", name: "", group: "Joy's handwriting", pieces: [
+    { kind: "art", src: "/ready/joy-thank-need-mom.png", aspect: 1260 / 729, hand: true, slots: [] } ] },
+  { id: "joy-thank", label: "Thank-you", icon: "", name: "", group: "Joy's handwriting", pieces: [
+    { kind: "art", src: "/ready/joy-thank.png", aspect: 1260 / 280, hand: true, slots: [] } ] },
+  { id: "joy-need", label: "need you", icon: "", name: "", group: "Joy's handwriting", pieces: [
+    { kind: "art", src: "/ready/joy-need.png", aspect: 1092 / 232, hand: true, slots: [] } ] },
+  { id: "joy-mom", label: "Mom", icon: "", name: "", group: "Joy's handwriting", pieces: [
+    { kind: "art", src: "/ready/joy-mom.png", aspect: 722 / 207, hand: true, slots: [] } ] },
   { id: "w-stacked", label: "Stacked", icon: "", name: "", group: "Word styles", pieces: [
     { kind: "text", key: "top", label: "Top line", text: "THE BEST", y: 31, h: .08, font: "Oswald", bold: true, color: "#652c46" },
     { kind: "text", key: "main", label: "Big word", text: "BIRTHDAY", y: 50, h: .22, font: "Bebas Neue", color: "#2b1d23" },
@@ -2057,8 +2066,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       } else if (p.kind === "art") {
         // Fit the picture inside the safe line, then put the name on its name spot.
         const scale = Math.min(fitW, fitH * p.aspect * R), artH = scale / (p.aspect * R);
-        list.push({ id: oid, type: "photo", src: p.src, x: 50, y: 50, scale, rotation: 0, font: "Arial", color: "#222222",
-          bold: false, italic: false, fit: "contain", aspect: p.aspect });
+        list.push({ id: oid, type: "photo", src: p.src, x: 50, y: 50, scale, rotation: 0, font: "Arial", color: p.hand ? "#1f2f5c" : "#222222",
+          bold: false, italic: false, fit: "contain", aspect: p.aspect, ...(p.hand ? { hand: true } : {}) });
         for (const n of p.slots) {
           const nameMax = n.h * scale / p.aspect, nameW = n.w * scale;
           vals[n.key] = n.def;
@@ -2086,8 +2095,10 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       }
     }
     if (list.some(o => o.nameKey === "name" && o.nameLabel === "Family name")) vals.name = name;
-    setObjects(list); setSelected(null); setReadyVals(vals);
-    setMessage("Use the Personalize box under the ready-made designs. You can still move or change anything.");
+    const handObj = list.find(o => o.hand);
+    setObjects(list); setSelected(handObj ? handObj.id : null); setReadyVals(vals);
+    setMessage(handObj ? "Pick an ink color above the design, or drag and resize it. You can add text too."
+      : "Use the Personalize box under the ready-made designs. You can still move or change anything.");
   }
   function changeReadyName(key: string, v: string) {
     setReadyVals(prev => ({ ...prev, [key]: v }));
