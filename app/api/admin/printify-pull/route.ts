@@ -96,6 +96,9 @@ async function grab(src: string): Promise<{ bytes: Uint8Array; type: string } | 
   }
   return null;
 }
+/** "im-a-big-sister_2.png" → "Im A Big Sister" (Printify library file names). */
+const prettyName = (f: string) => f.replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[_-]+/g, " ").replace(/\s*\(?\d+\)?\s*$/, "")
+  .replace(/\s+/g, " ").trim().replace(/\b\w/g, c => c.toUpperCase()).slice(0, 80);
 const ext = (t: string) => t === "image/png" ? "png" : t === "image/webp" ? "webp" : "jpg";
 
 function pngSize(b: Uint8Array): { w: number; h: number } | null {
@@ -120,7 +123,41 @@ export async function POST(request: Request) {
         photo: (p.images ?? []).find(i => i.is_default)?.src ?? p.images?.[0]?.src ?? "",
         onSite: index.some(d => d.id === p.id) })), onSite: index });
     }
-    const productId = typeof body.productId === "string" && /^[a-f0-9]{24}$/i.test(body.productId) ? body.productId : "";
+    // Owner 12/28: pictures in her Printify "My library" (uploads) can go into Ready designs.
+    if (body.action === "library") {
+      type Up = { id?: string; file_name?: string; width?: number; height?: number; mime_type?: string; preview_url?: string; upload_time?: string };
+      const ups: Up[] = [];
+      for (let page = 1; page <= 5; page++) {
+        const r = await printify<{ data?: Up[]; last_page?: number }>(`/v1/uploads.json?limit=50&page=${page}`).catch(() => null);
+        if (!r) break;
+        ups.push(...(r.data ?? []));
+        if (!r.last_page || page >= r.last_page) break;
+      }
+      const index = await readIndex(db);
+      return reply({ uploads: ups.filter(u => u.id && /^https:\/\//.test(u.preview_url ?? "") && !/^novea[-_]|preview/i.test(u.file_name ?? ""))
+        .map(u => ({ id: u.id, name: prettyName(u.file_name ?? ""), photo: u.preview_url, added: index.some(d => d.id === "lib-" + u.id) })) });
+    }
+    if (body.action === "libuse") {
+      const uploadId = typeof body.productId === "string" && /^[a-f0-9]{24}$/i.test(body.productId) ? body.productId : "";
+      if (!uploadId) return reply({ error: "Pick a picture." }, 400);
+      const up = await printify<{ id?: string; file_name?: string; width?: number; height?: number; preview_url?: string }>(`/v1/uploads/${uploadId}.json`);
+      if (!up.preview_url) return reply({ error: "Printify didn't give a link to that picture." }, 409);
+      const f = await grab(up.preview_url);
+      if (!f) return reply({ error: "That picture didn't download from Printify. Try again in a minute." }, 502);
+      await ensurePhotoBucket(db);
+      const path = `${READY_FOLDER}/lib-${uploadId}/design.${ext(f.type)}`;
+      const { error } = await db.storage.from(OPTION_PHOTO_BUCKET).upload(path, Buffer.from(f.bytes), { upsert: true, contentType: f.type, cacheControl: "31536000" });
+      if (error) throw Error("Could not save the picture: " + error.message.slice(0, 120));
+      const size = pngSize(f.bytes);
+      const aspect = size ? size.w / size.h : up.width && up.height ? up.width / up.height : 1;
+      const entry: PulledDesign = { id: "lib-" + uploadId, title: prettyName(up.file_name ?? "") || "Design",
+        design: `${url}/storage/v1/object/public/${OPTION_PHOTO_BUCKET}/${path}?v=${Date.now()}`, aspect,
+        designHash: createHash("sha1").update(f.bytes).digest("hex"), mockups: [], showInShop: false, added: new Date().toISOString() };
+      const index = await readIndex(db);
+      await writeIndex(db, [entry, ...index.filter(d => d.id !== entry.id)].slice(0, 300));
+      return reply({ success: true, message: `Added "${entry.title}" to Ready designs.` });
+    }
+    const productId = typeof body.productId === "string" && /^(lib-)?[a-f0-9]{24}$/i.test(body.productId) ? body.productId : "";
     if (!productId) return reply({ error: "Pick a product." }, 400);
 
     if (body.action === "remove") {
@@ -133,7 +170,7 @@ export async function POST(request: Request) {
       await writeIndex(db, index.map(d => d.id === productId ? { ...d, showInShop: !!body.showInShop } : d));
       return reply({ success: true });
     }
-    if (body.action !== "use") return reply({ error: "Unknown action." }, 400);
+    if (body.action !== "use" || productId.startsWith("lib-")) return reply({ error: "Unknown action." }, 400);
 
     const p = await printify<PProduct>(`/v1/shops/${shopId}/products/${productId}.json`);
     if (!p.id || !p.title || internal(p.title)) return reply({ error: "That product can't be used." }, 400);

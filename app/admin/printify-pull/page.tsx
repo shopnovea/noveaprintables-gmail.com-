@@ -24,6 +24,15 @@ export default function PrintifyPull() {
   const [busy, setBusy] = useState(""), [msg, setMsg] = useState(""), [err, setErr] = useState("");
   // Owner 12/27: show the result right under the button she tapped (the top of the page was out of view).
   const [cardNote, setCardNote] = useState<Record<string, { ok: boolean; text: string }>>({});
+  // Owner 12/28: her Printify "My library" pictures → Ready designs.
+  const [lib, setLib] = useState<{ id: string; name: string; photo: string; added: boolean }[] | null>(null);
+  const [libLoading, setLibLoading] = useState(false);
+  async function loadLib() {
+    setLibLoading(true); setErr("");
+    try { const r = await ownerPost({ action: "library" }); setLib(r.uploads as typeof lib); }
+    catch (e) { setErr(e instanceof Error ? e.message : "Could not load your library."); }
+    finally { setLibLoading(false); }
+  }
   async function load() {
     setErr("");
     try { const r = await ownerPost({ action: "list" }); setRows(r.products as Row[]); setOnSite(r.onSite as OnSite[]); }
@@ -33,7 +42,8 @@ export default function PrintifyPull() {
   async function act(action: string, productId: string, extra: Record<string, unknown> = {}) {
     setBusy(productId + action); setMsg(""); setErr("");
     try { const r = await ownerPost({ action, productId, ...extra }); const t = String(r.message ?? "Done.");
-      setMsg(t); setCardNote(n => ({ ...n, [productId]: { ok: true, text: t } })); await load(); }
+      setMsg(t); setCardNote(n => ({ ...n, [productId]: { ok: true, text: t } }));
+      if (action === "libuse") setLib(l => l ? l.map(x => x.id === productId ? { ...x, added: true } : x) : l); else await load(); }
     catch (e) { const t = e instanceof Error ? (/HTTP 50[24]|time|abort/i.test(e.message + e.name) ? "Printify took too long to answer. Nothing was added. Try again in a minute." : e.message) : "Failed.";
       setErr(t); setCardNote(n => ({ ...n, [productId]: { ok: false, text: t } })); }
     finally { setBusy(""); }
@@ -59,6 +69,21 @@ export default function PrintifyPull() {
         <button type="button" style={btn(true)} disabled={!!busy} onClick={() => void act("remove", d.id)}>Remove from site</button>
       </div>)}
     </section>}
+    <section style={{ margin: "18px 0", padding: 14, background: "#FBF7F8", borderRadius: 12 }}>
+      <h2 style={{ fontFamily: "Georgia, serif", color: plum, marginTop: 0 }}>Your Printify library</h2>
+      <p style={{ margin: "0 0 10px" }}>Pictures you uploaded or made in Printify (My library). Tap <b>Add to Ready designs</b> and shoppers can put it on any product.</p>
+      {lib === null ? <button type="button" style={btn(false)} disabled={libLoading} onClick={() => void loadLib()}>{libLoading ? "Loading your library…" : "Show my library"}</button> :
+        lib.length === 0 ? <p>No pictures found in your Printify library.</p> :
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(150px,1fr))", gap: 12 }}>
+          {lib.map(u => <div key={u.id} style={{ border: "1px solid #EADDE3", borderRadius: 12, padding: 8, display: "flex", flexDirection: "column", gap: 6, background: "#fff" }}>
+            <img src={u.photo} alt="" loading="lazy" style={{ width: "100%", aspectRatio: "1/1", objectFit: "contain", background: "repeating-conic-gradient(#f2f2f2 0 25%,#fff 0 50%) 0 0/16px 16px", borderRadius: 8 }} />
+            <b style={{ fontSize: 13 }}>{u.name || "Design"}</b>
+            <button type="button" style={btn(u.added)} disabled={!!busy} onClick={() => void act("libuse", u.id)}>
+              {busy === u.id + "libuse" ? "Adding…" : u.added ? "Added ✓ (add again)" : "Add to Ready designs"}</button>
+            {cardNote[u.id] && <p role="status" style={{ margin: 0, fontSize: 12, fontWeight: 700, color: cardNote[u.id].ok ? "#2F6B3E" : "#8a1f3d" }}>{cardNote[u.id].text}</p>}
+          </div>)}
+        </div>}
+    </section>
     <h2 style={{ fontFamily: "Georgia, serif", color: plum }}>Saved in Printify</h2>
     {rows === null ? <p>Loading your Printify products… (this can take a few seconds)</p> :
       rows.length === 0 ? <p>No saved products found. In Printify, finish a product and click Save products.</p> :
