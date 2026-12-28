@@ -274,8 +274,6 @@ const READY_DESIGNS: ReadyDef[] = [
     { kind: "text", text: "est. 2026", y: 76, h: .065, color: "#8a6a3a" } ] },
   // Owner 12/27: word styles — shoppers type their own words, the style sets the look. Our own designs; free OFL fonts.
   // Owner 12/28: Joy's own handwriting from her letters (ink only; ink color can be changed).
-  { id: "joy-thank-need-mom", label: "Thank you · Mom", icon: "", name: "", group: "Joy's handwriting", pieces: [
-    { kind: "art", src: "/ready/joy-thank-need-mom.png", aspect: 2851 / 1841, hand: true, slots: [] } ] },
   { id: "joy-thank", label: "Thank-you", icon: "", name: "", group: "Joy's handwriting", pieces: [
     { kind: "art", src: "/ready/joy-thank.png", aspect: 2800 / 625, hand: true, slots: [] } ] },
   { id: "joy-need", label: "need you", icon: "", name: "", group: "Joy's handwriting", pieces: [
