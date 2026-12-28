@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, Fragment } from "react";
 import { loadPulledDesigns, type PulledDesign } from "../../../../lib/pulled-designs";
 import { CLIP_ART } from "../../../../lib/clip-art";
 import type { PointerEvent } from "react";
@@ -1998,7 +1998,25 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   const [pickingReady, setPickingReady] = useState(false);
   // Owner 12/28: "Add handwriting" (photo of handwriting → ink only, pick a color).
   const handRef = useRef<HTMLInputElement>(null);
-  const [hand, setHand] = useState<{ mask: string; aspect: number; color: string; preview: string } | null>(null);
+  const [hand, setHand] = useState<{ mask: string; aspect: number; color: string; preview: string; src?: string } | null>(null);
+  // Owner 12/28 "we should be able to crop this": pick the part of the photo to use.
+  const [handCrop, setHandCrop] = useState<[number, number, number, number]>([0, 0, 0, 0]); // left, top, right, bottom (% cut)
+  const [cropping, setCropping] = useState(false);
+  async function applyHandCrop() {
+    if (!hand?.src) return;
+    setHandBusy(true);
+    try {
+      const img = await loadImage(hand.src);
+      const [l, t, r, b] = handCrop, W = img.naturalWidth, H = img.naturalHeight;
+      const cv = document.createElement("canvas");
+      cv.width = Math.max(1, Math.round(W * (1 - (l + r) / 100))); cv.height = Math.max(1, Math.round(H * (1 - (t + b) / 100)));
+      const cg = cv.getContext("2d"); if (!cg) return;
+      cg.drawImage(img, W * l / 100, H * t / 100, cv.width, cv.height, 0, 0, cv.width, cv.height);
+      const m = await handwritingMask(cv.toDataURL("image/jpeg", .95));
+      if (!m) { setError("No writing found in that part. Make the box bigger."); return; }
+      setHand({ ...hand, ...m, preview: await inkColor(m.mask, hand.color) }); setCropping(false);
+    } finally { setHandBusy(false); }
+  }
   const [handBusy, setHandBusy] = useState(false);
   async function readHandwriting(file?: File) {
     if (handRef.current) handRef.current.value = "";
@@ -2008,7 +2026,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       const src = await new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(new Error("read")); r.readAsDataURL(file); });
       const m = await handwritingMask(src);
       if (!m) { setError("We couldn't find writing in that photo. Try a closer photo of dark ink on light paper."); return; }
-      setHand({ ...m, color: INKS[0][1], preview: await inkColor(m.mask, INKS[0][1]) });
+      setHandCrop([0, 0, 0, 0]); setCropping(true);
+      setHand({ ...m, src, color: INKS[0][1], preview: await inkColor(m.mask, INKS[0][1]) });
     } catch { setError("Unable to open this photo. Try another PNG, JPG or WebP image."); }
     finally { setHandBusy(false); }
   }
@@ -2977,17 +2996,38 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           </div>
           {hand&&<div className="novea-clip-box" role="dialog" aria-label="Add handwriting">
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-              <b style={{color:"#652c46"}}>Pick an ink color</b>
+              <b style={{color:"#652c46"}}>{cropping?"Crop your photo":"Pick an ink color"}</b>
               <button type="button" onClick={()=>setHand(null)} aria-label="Close" style={{border:"none",background:"none",fontSize:20,cursor:"pointer"}}>✕</button>
             </div>
+            {cropping&&hand.src?<div style={{margin:"8px 0"}}>
+              <p style={{margin:"0 0 6px",fontSize:13}}>Slide to keep only the words you want, then tap <b>Use this part</b>.</p>
+              <div style={{position:"relative",display:"inline-block",maxWidth:"100%",overflow:"hidden",borderRadius:6}}>
+                <img src={hand.src} alt="Your photo" style={{display:"block",maxWidth:"100%",maxHeight:260}}/>
+                <div style={{position:"absolute",left:handCrop[0]+"%",top:handCrop[1]+"%",right:handCrop[2]+"%",bottom:handCrop[3]+"%",
+                  border:"3px solid #652c46",boxShadow:"0 0 0 9999px rgba(0,0,0,.45)",pointerEvents:"none"}}/>
+              </div>
+              <div style={{display:"grid",gridTemplateColumns:"auto 1fr",gap:"4px 10px",alignItems:"center",fontSize:13,marginTop:8}}>
+                {(["Left","Top","Right","Bottom"] as const).map((lab,i)=><Fragment key={lab}>
+                  <label htmlFor={"hc"+i}>{lab}</label>
+                  <input id={"hc"+i} type="range" min={0} max={90} value={handCrop[i]} onChange={e=>{const v=Number(e.target.value);
+                    setHandCrop(c=>{const n=[...c] as [number,number,number,number];const other=n[i%2===0?(i===0?2:0):(i===1?3:1)];n[i]=Math.min(v,95-other);return n;});}}/>
+                </Fragment>)}
+              </div>
+              <div style={{display:"flex",gap:8,marginTop:8}}>
+                <button type="button" disabled={handBusy} onClick={()=>void applyHandCrop()} style={{background:"#652c46",color:"#fff",border:"none",borderRadius:20,padding:"8px 16px",fontWeight:700,cursor:"pointer"}}>{handBusy?"Working…":"Use this part"}</button>
+                <button type="button" onClick={()=>setCropping(false)} style={{background:"#fff",color:"#652c46",border:"1px solid #652c46",borderRadius:20,padding:"8px 16px",fontWeight:700,cursor:"pointer"}}>Cancel</button>
+              </div>
+            </div>:<>
             <div style={{background:hand.color==="#ffffff"?"#555":"repeating-conic-gradient(#f2f2f2 0 25%,#fff 0 50%) 0 0/16px 16px",borderRadius:10,padding:10,margin:"8px 0",textAlign:"center"}}>
               <img src={hand.preview} alt="Your handwriting" style={{maxWidth:"100%",maxHeight:180,objectFit:"contain"}}/>
             </div>
-            <div style={{display:"flex",flexWrap:"wrap",gap:8,alignItems:"center"}}>
+            {hand.src&&<button type="button" onClick={()=>setCropping(true)} style={{background:"#fff",color:"#652c46",border:"1px solid #652c46",borderRadius:20,padding:"6px 14px",fontWeight:700,cursor:"pointer",marginBottom:8}}>✂️ Crop: pick which words to use</button>}
+            </>}
+            {!cropping&&<div style={{display:"flex",flexWrap:"wrap",gap:8,alignItems:"center"}}>
               {INKS.map(([name,c])=><button key={c} type="button" title={name} aria-label={name+" ink"} aria-pressed={hand.color===c} onClick={()=>void pickInk(c)}
                 style={{width:32,height:32,borderRadius:"50%",background:c,cursor:"pointer",border:hand.color===c?"3px solid #652c46":"1px solid #bbb",boxShadow:hand.color===c?"0 0 0 2px #fff inset":"none"}}/>)}
               <button type="button" onClick={addHandwriting} style={{marginLeft:"auto",background:"#652c46",color:"#fff",border:"none",borderRadius:20,padding:"8px 18px",fontWeight:700,cursor:"pointer"}}>Add to design</button>
-            </div>
+            </div>}
             <p style={{fontSize:12,margin:"8px 0 0",color:"#555"}}>Tip: a bright, close photo of dark ink on plain paper works best.</p>
           </div>}
           {pickingReady&&<div className="novea-clip-box" role="dialog" aria-label="Ready designs">
