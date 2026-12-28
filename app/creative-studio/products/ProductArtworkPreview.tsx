@@ -1,4 +1,5 @@
 "use client";
+import type React from "react";
 import {useEffect,useRef,useState} from "react";
 type Placement={x:number;y:number;w:number;h:number;angle?:number;clip?:string};
 function placement(name:string):Placement|null{
@@ -125,8 +126,30 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
  {realUrl&&(stale||making)&&artwork&&<div style={{textAlign:"center",marginTop:8}}>
    <p style={{fontSize:12,fontWeight:700,color:"#652c46",margin:"0 0 4px"}}>Your latest design (the picture above updates in about 20 seconds)</p>
    <img src={artwork} alt="Your latest design" style={{maxWidth:"100%",maxHeight:140,aspectRatio:width/height,objectFit:"contain",background:"repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/16px 16px",borderRadius:6}}/></div>}
- {!realUrl&&!p&&artwork&&<div style={{textAlign:"center",marginTop:8}}><img src={artwork} alt="Your print-ready artwork" style={jewelry?{width:140,height:shape?.startsWith("path")?129:140,objectFit:"cover",clipPath:shape,background:"#fff",borderRadius:shape?0:10}:{maxWidth:"100%",maxHeight:140,aspectRatio:width/height,objectFit:"contain"}}/>
-   {jewelry&&<p style={{fontSize:12,color:"#604f55",margin:"4px 0 0"}}>Your design, in the shape of this piece. Our print partner doesn&apos;t make preview photos for jewelry.</p>}</div>}
+ {!realUrl&&!p&&artwork&&!jewelry&&<div style={{textAlign:"center",marginTop:8}}><img src={artwork} alt="Your print-ready artwork" style={{maxWidth:"100%",maxHeight:140,aspectRatio:width/height,objectFit:"contain"}}/></div>}
+ {/* Owner 12/28 "I can't see Buddy on the product": jewelry shows the design engraved on a
+     piece in the chosen metal, since the print partner makes no jewelry photos. */}
+ {!realUrl&&!p&&artwork&&jewelry&&(()=>{
+   const o=option.toLowerCase();
+   const metal=/rose/.test(o)?{plate:"linear-gradient(135deg,#f1c4b3,#d99a86 55%,#f3cfc0)",ink:"#8a4e3e"}
+     :/gold/.test(o)?{plate:"linear-gradient(135deg,#f6dc8c,#d4a537 55%,#f8e3a0)",ink:"#7a5a14"}
+     :/black|pvd/.test(o)?{plate:"linear-gradient(135deg,#3a3a3a,#161616 55%,#444)",ink:"#d9d9d9"}
+     :/rainbow|multi/.test(o)?{plate:"linear-gradient(135deg,#7fd3e8,#b58be0 35%,#f09ac0 65%,#f2d27a)",ink:"#3b3b3b"}
+     :{plate:"linear-gradient(135deg,#f2f2f2,#b9bcc0 55%,#e8e8e8)",ink:"#4a4d52"};
+   const round=!!shape, w=round?150:Math.min(300,Math.max(160,width/height*48)), h=round?(shape?.startsWith("path")?139:150):Math.max(40,w*height/width);
+   const mask:React.CSSProperties={WebkitMaskImage:`url(${artwork})`,maskImage:`url(${artwork})`,WebkitMaskSize:"contain",maskSize:"contain",
+     WebkitMaskRepeat:"no-repeat",maskRepeat:"no-repeat",WebkitMaskPosition:"center",maskPosition:"center"};
+   return <div style={{textAlign:"center",marginTop:8}}>
+     <div style={{display:"inline-block",padding:"18px 26px 22px",background:"#fff",borderRadius:12}}>
+       {!round&&<svg width={w+40} height={26} style={{display:"block",margin:"0 auto -2px"}} aria-hidden="true">
+         <path d={`M2 0 Q 14 24 22 24 M${w+38} 0 Q ${w+26} 24 ${w+18} 24`} stroke="#b9a37a" strokeWidth={2} fill="none" strokeDasharray="3 2"/></svg>}
+       <div role="img" aria-label={"Your design engraved on the "+name} style={{position:"relative",width:w,height:h,margin:"0 auto",background:metal.plate,
+         borderRadius:round?0:6,clipPath:shape,boxShadow:"0 2px 6px #0003, inset 0 1px 0 #fff6"}}>
+         <div style={{position:"absolute",inset:"8%",background:metal.ink,...mask}}/>
+       </div>
+     </div>
+     <p style={{fontSize:12,color:"#604f55",margin:"4px 0 0"}}>How your engraving will look on this piece (a drawing; our print partner doesn&apos;t make jewelry photos).</p></div>;
+ })()}
  {canRender&&artwork&&!realUrl&&<div style={{textAlign:"center",marginTop:10}}>
    <button type="button" onClick={()=>void render()} disabled={making}
      style={{background:"#652c46",color:"#fff",border:0,borderRadius:22,padding:"12px 20px",fontWeight:700,cursor:"pointer",minHeight:44,opacity:making?.7:1}}>

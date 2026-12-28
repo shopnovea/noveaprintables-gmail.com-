@@ -2973,7 +2973,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             </div>;})()}
           {/* Owner 12/27: the tools above keep their tallest height, so the
               design area doesn't jump when switching between text and shapes. */}
-          <div ref={toolsRef} style={{minHeight: toolsMinH || undefined}}>
+          {/* Owner 12/28: no held height (it left big empty gaps); the scroll anchor keeps the design steady. */}
+          <div ref={toolsRef}>
           {active?.type==="photo"&&active.shape&&<div aria-label="Shape color" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",alignItems:"center",gap:6,margin:"4px auto 8px"}}>
             <b style={{fontSize:14,color:"#652c46"}}>Color</b>
             {SHAPE_COLORS.map(c=><button key={c} type="button" aria-label={"Color "+c} aria-pressed={active.color===c}
