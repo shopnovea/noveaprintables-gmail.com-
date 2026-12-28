@@ -134,18 +134,28 @@ async function optionalShipping(path:string):Promise<Rates|null>{
 async function inventory(){
   const {shopId}=getPrintifyConfig();
   const path="/v1/shops/"+shopId+"/products.json?page=";
-  const first=await get<Listing>(path+"1&limit=50");
-  const last=first.last_page??0;
-  if(!Array.isArray(first.data)||!Number.isSafeInteger(last)||
-     last<1||last>MAX_PRINTIFY_PAGES)throw Error("Supplier shop inventory is incomplete.");
-  const records=[...first.data];
-  for(let i=2;i<=last;i+=6){
-    const pages=await Promise.all(Array.from({length:Math.min(6,last-i+1)},
-      (_,j)=>get<Listing>(path+(i+j)+"&limit=50")));
-    if(pages.some(p=>!Array.isArray(p.data)||p.last_page!==last))
-      throw Error("Supplier inventory changed between pages.");
-    for(const p of pages)records.push(...p.data!);
+  // Owner 12/28: Printify answers HTTP 500 on big pages of this large shop
+  // ("while reading your Printify product list"), so fall back to smaller pages.
+  let records:NonNullable<Listing["data"]>=[];
+  let lastError:unknown=null;
+  for(const limit of [50,20,10]){
+    try{
+      const first=await get<Listing>(path+"1&limit="+limit);
+      const last=first.last_page??0;
+      if(!Array.isArray(first.data)||!Number.isSafeInteger(last)||
+         last<1||last>MAX_PRINTIFY_PAGES*(50/limit))throw Error("Supplier shop inventory is incomplete.");
+      const got=[...first.data];
+      for(let i=2;i<=last;i+=6){
+        const pages=await Promise.all(Array.from({length:Math.min(6,last-i+1)},
+          (_,j)=>get<Listing>(path+(i+j)+"&limit="+limit)));
+        if(pages.some(p=>!Array.isArray(p.data)||p.last_page!==last))
+          throw Error("Supplier inventory changed between pages.");
+        for(const p of pages)got.push(...p.data!);
+      }
+      records=got;lastError=null;break;
+    }catch(e){lastError=e;}
   }
+  if(lastError)throw lastError;
   const matched=records.flatMap(p=>{
     if(p.visible!==false||typeof p.id!=="string"||
        !/^[a-zA-Z0-9]{12,64}$/.test(p.id)||
