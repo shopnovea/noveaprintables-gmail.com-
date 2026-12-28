@@ -92,12 +92,14 @@ export function guessCategory(title: string): string {
   if (/sneaker|shoe|sandal|slide|tee|shirt|hoodie|sweatshirt|jacket|hat|cap|beanie|sock|legging|shorts|pullover|quarter-zip|1\/4-zip|\bvest\b|sweater|polo|crewneck|jogger|sweatpant|windbreaker|anorak|\btank\b|dress|skirt/.test(t)) return "Clothing";
   if (/mug|tumbler|bottle|glass|cup|stein|flask/.test(t)) return "Drinkware";
   if (/cutting board|apron|coaster|placemat|napkin|tray|kitchen|oven/.test(t)) return "Kitchen & Dining";
+  // Owner 12/28: "pillowcase" went to Phone Cases and "canvas pillowcase" to
+  // Wall Art. Pillows, blankets and the like are checked first now.
+  if (/blanket|pillow|rug|towel|curtain|\bmats?\b|candle holder|ornament|decor/.test(t)) return "Home Decor";
   if (/puzzle|game|playing card/.test(t)) return "Games & Gifts";
   if (/tote|bag|pouch|backpack|duffel|wallet|purse/.test(t)) return "Tote Bags";
   if (/poster|canvas|print|frame|tapestry|wall/.test(t)) return "Wall Art & Posters";
   if (/journal|notebook|calendar|planner|card|sticker/.test(t)) return "Journals & Notebooks";
-  if (/phone|case|airpod|mouse pad|laptop/.test(t)) return "Phone Cases & Accessories";
-  if (/blanket|pillow|rug|towel|curtain|mat|candle holder|ornament|decor/.test(t)) return "Home Decor";
+  if (/phone|\bcases?\b|airpod|mouse pad|laptop/.test(t)) return "Phone Cases & Accessories";
   return "Other Gifts";
 }
 function minRetail(cost: number, ship: number): number | null {
