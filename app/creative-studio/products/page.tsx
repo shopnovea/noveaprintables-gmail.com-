@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState ,useRef} from "
 import { photoKey } from "../../../lib/photo-key";
 import { supabase } from "../../../lib/supabase";
 import Link from "next/link";
-import { usePulledMockups, designForMockup, startWithDesign } from "./PulledShowcase";
+import { usePulledMockups, usePulledTitles, designForMockup, startWithDesign } from "./PulledShowcase";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {isHiddenProduct,isHiddenTitle} from "../../../lib/hidden-products";
 import {NOV_FIVE_DOLLAR_PRICE_QUOTES} from "../../../lib/nov-archived-288-prices";
@@ -3169,6 +3169,11 @@ function matchesCatalogSearch(p:Product,query:string){
 export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
  const [searchQuery,setSearchQuery]=useState("");
+ // Owner 12/28: products with her own designs also match the design's name (e.g. "valentine").
+ const pulledTitles=usePulledTitles();
+ const designMatch=(p:Product)=>{const t=(p.blueprintId&&pulledTitles[p.blueprintId]||"").toLowerCase();
+   const words=normalizeCatalogSearch(searchQuery).split(/\s+/).filter(w=>w.length>2).map(w=>w.replace(/s$/,""));
+   return !!t&&words.length>0&&words.every(w=>t.includes(w));};
  const [sortOrder,setSortOrder]=useState<CatalogSort>(DEFAULT_SORT);
  const [sortPicked,setSortPicked]=useState(false);
  const [priceFilter,setPriceFilter]=useState<PriceFilter>("all");
@@ -3364,7 +3369,7 @@ for(const p of publishedProducts){
  const sortedProducts=catalogDisplayProducts
    .filter(p=>!hiddenId(p))
    .filter(p=>category==="All"||storefrontCategory(p)===category)
-   .filter(p=>matchesCatalogSearch(p,searchQuery))
+   .filter(p=>matchesCatalogSearch(p,searchQuery)||designMatch(p))
    .filter(p=>{
      if(!needRetailPrices||priceFilter==="all")return true;
      const cents=catalogRetailPrice(p,retailPrices);

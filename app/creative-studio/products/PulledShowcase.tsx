@@ -78,3 +78,14 @@ export async function startWithDesign(design: string): Promise<void> {
   sessionStorage.removeItem("novea-studio-coloring-handoff-v1");
   sessionStorage.removeItem("novea-studio-ready-handoff-v1");
 }
+
+/** Owner 12/28: names of her pulled designs per product, so searching "valentine" finds those products. */
+export function usePulledTitles(): Record<number, string> {
+  const [titles, setTitles] = useState<Record<number, string>>({});
+  useEffect(() => { void loadPulledDesigns().then(list => {
+    const m: Record<number, string> = {};
+    for (const d of list) if (d.blueprintId) m[d.blueprintId] = ((m[d.blueprintId] ?? "") + " " + d.title).trim();
+    setTitles(m);
+  }); }, []);
+  return titles;
+}
