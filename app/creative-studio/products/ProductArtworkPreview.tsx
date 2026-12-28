@@ -49,7 +49,8 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
    :/\b(?:circle|round|oval|birthstone)\b/i.test(name)?"ellipse(50% 50% at 50% 50%)":undefined;
  // Owner 12/28: Printify does make jewelry previews (her screenshot), so ask for them too;
  // the engraved drawing shows until the real photo arrives, or if Printify can't make one.
- const canRender=!!variantId&&Number.isSafeInteger(variantId)&&variantId>0;
+ // Printify's jewelry photos only come in stainless steel, so gold/rose/black/rainbow use the drawing.
+ const canRender=(!jewelry||!/gold|rose|black|pvd|rainbow|multi/i.test(option))&&!!variantId&&Number.isSafeInteger(variantId)&&variantId>0;
  useEffect(()=>{
    setPlain(null);
    if(!blueprintId||!variantId)return;
@@ -150,7 +151,7 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
          <div style={{position:"absolute",inset:"8%",background:metal.ink,...mask}}/>
        </div>
      </div>
-     <p style={{fontSize:12,color:"#604f55",margin:"4px 0 0"}}>How your engraving will look (a drawing). The photo above updates with your design in a moment.</p></div>;
+     <p style={{fontSize:12,color:"#604f55",margin:"4px 0 0"}}>How your engraving will look on this color (a drawing; our print partner only has photos for stainless steel).</p></div>;
  })()}
  {canRender&&artwork&&!realUrl&&<div style={{textAlign:"center",marginTop:10}}>
    <button type="button" onClick={()=>void render()} disabled={making}
