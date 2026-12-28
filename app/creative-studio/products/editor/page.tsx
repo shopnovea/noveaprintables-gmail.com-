@@ -38,7 +38,10 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
     : /^[1-9][0-9]{0,6}$/.test(bp) ? `${path}?blueprintId=${bp}`
     : path;
   const entry = feedEntry(q);
-  if (!entry) return { alternates: { canonical } };
+  // Owner 12/28 (Search Console "Duplicate without user-selected canonical"):
+  // design pages look alike to Google, so only the Google Shopping products
+  // are listed in search. Links are still followed.
+  if (!entry) return { alternates: { canonical }, robots: { index: false, follow: true } };
   return { alternates: { canonical }, title: entry.title + " | NOVÉA ODELIS", description: entry.description,
     openGraph: { title: entry.title, description: entry.description, images: [entry.image], type: "website" } };
 }
