@@ -21,6 +21,19 @@ function shrink(src:string,max:number):Promise<string>{
    img.src=src;
  });
 }
+/** Engraving tone for each metal (owner 12/28). */
+function metalLook(option:string){
+ const o=option.toLowerCase();
+ return /rose/.test(o)?{plate:"linear-gradient(135deg,#f1c4b3,#d99a86 55%,#f3cfc0)",ink:"#8a4e3e"}
+   :/gold/.test(o)?{plate:"linear-gradient(135deg,#f6dc8c,#d4a537 55%,#f8e3a0)",ink:"#7a5a14"}
+   :/black|pvd/.test(o)?{plate:"linear-gradient(135deg,#3a3a3a,#161616 55%,#444)",ink:"#d9d9d9"}
+   :/rainbow|multi/.test(o)?{plate:"linear-gradient(135deg,#7fd3e8,#b58be0 35%,#f09ac0 65%,#f2d27a)",ink:"#3b3b3b"}
+   :{plate:"linear-gradient(135deg,#f2f2f2,#b9bcc0 55%,#e8e8e8)",ink:"#4a4d52"};
+}
+/** Where the engraving sits on the product photo (left of the paw cut-out on the bar necklace). */
+function engraveSpot(name:string){
+ return /\bbar\b/i.test(name)&&/necklace/i.test(name)?{x:44,y:71.3,w:43,h:6.4}:null;
+}
 const OWN_PHOTO=/^https:\/\/[a-z0-9.-]+\/storage\/v1\/object\/public\/novea-option-photos\//;
 export default function ProductArtworkPreview({name,option,artwork,photo,width,height,blueprintId,variantId,position,onPreview}:{
  name:string;option:string;artwork:string|null;photo:string|null;width:number;height:number;
@@ -117,6 +130,10 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
  <div style={{position:"relative",display:"inline-block",maxWidth:"100%",lineHeight:0}}>
  <img src={shown} alt={realUrl?"Your design on the "+name:name+" product photo"} onError={()=>setFailed(shown)} style={{display:"block",maxWidth:"100%",maxHeight:340,width:"auto",height:"auto",opacity:realUrl&&(stale||making)?.45:1,transition:"opacity .2s"}}/>
  {artwork&&canRender&&(making||stale||!realUrl)&&failedFor!==key&&<span role="status" style={{position:"absolute",left:"50%",top:"50%",transform:"translate(-50%,-50%)",background:"#652c46",color:"#fff",padding:"8px 14px",borderRadius:20,fontSize:13,fontWeight:700,lineHeight:1.3,whiteSpace:"nowrap",boxShadow:"0 2px 8px #0003"}}>{making?"Updating preview…":"Preview updates in a moment…"}</span>}
+ {!realUrl&&jewelry&&artwork&&engraveSpot(name)&&(()=>{const e=engraveSpot(name)!;const m=metalLook(option);
+   return <div aria-hidden="true" style={{position:"absolute",left:e.x+"%",top:e.y+"%",width:e.w+"%",height:e.h+"%",transform:"translate(-50%,-50%)",pointerEvents:"none",
+     background:m.ink,WebkitMaskImage:`url(${artwork})`,maskImage:`url(${artwork})`,WebkitMaskSize:"contain",maskSize:"contain",
+     WebkitMaskRepeat:"no-repeat",maskRepeat:"no-repeat",WebkitMaskPosition:"center",maskPosition:"center"}}/>;})()}
  {!realUrl&&p&&artwork&&<div style={{position:"absolute",left:p.x+"%",top:p.y+"%",width:p.w+"%",height:p.h+"%",transform:"translate(-50%,-50%) rotate("+(p.angle??0)+"deg)",clipPath:p.clip,overflow:"hidden",mixBlendMode:"multiply",pointerEvents:"none"}}><img src={artwork} alt="Approximate design placement" style={{width:"100%",height:"100%",objectFit:"contain"}}/></div>}
  </div></div>:<p>Product photo unavailable.</p>}
  {views&&!making&&<div role="group" aria-label="Turn the product" style={{display:"flex",justifyContent:"center",alignItems:"center",gap:10,marginTop:8}}>
@@ -132,7 +149,7 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
  {!realUrl&&!p&&artwork&&!jewelry&&<div style={{textAlign:"center",marginTop:8}}><img src={artwork} alt="Your print-ready artwork" style={{maxWidth:"100%",maxHeight:140,aspectRatio:width/height,objectFit:"contain"}}/></div>}
  {/* Owner 12/28 "I can't see Buddy on the product": jewelry shows the design engraved on a
      piece in the chosen metal, since the print partner makes no jewelry photos. */}
- {!realUrl&&!p&&artwork&&jewelry&&(()=>{
+ {!realUrl&&!p&&artwork&&jewelry&&!engraveSpot(name)&&(()=>{
    const o=option.toLowerCase();
    const metal=/rose/.test(o)?{plate:"linear-gradient(135deg,#f1c4b3,#d99a86 55%,#f3cfc0)",ink:"#8a4e3e"}
      :/gold/.test(o)?{plate:"linear-gradient(135deg,#f6dc8c,#d4a537 55%,#f8e3a0)",ink:"#7a5a14"}
