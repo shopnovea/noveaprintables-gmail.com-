@@ -82,8 +82,11 @@ function usesButtons(kind:string,values:string[]){
   if(kind==="Color")return true;
   // Owner 12/24: a long list of style buttons (e.g. 12 birthstones) made
   // cards uneven, so styles show as buttons only when there are a few.
-  const max=kind==="Size"?MAX_BUTTONS:8;
-  return values.length<=max&&values.every(v=>v.length<=MAX_LABEL);
+  // Owner 12/28: long size lists (banners, posters, wall art) are a dropdown.
+  // Clothing sizes (S, M, L, XL…) stay buttons; a few short sizes stay buttons.
+  if(kind==="Size")return values.length<=4&&values.every(v=>v.length<=MAX_LABEL)||
+    values.length<=MAX_BUTTONS&&values.every(v=>v.trim().length<=5);
+  return values.length<=6&&values.every(v=>v.length<=MAX_LABEL);
 }
 function ChoiceGroup({name,values,current,fits,onPick}:{name:string;values:string[];current:string;
   fits:(v:string)=>boolean;onPick:(v:string)=>void}){
