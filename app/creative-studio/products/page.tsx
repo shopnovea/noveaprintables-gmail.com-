@@ -3170,7 +3170,10 @@ function matchesCatalogSearch(p:Product,query:string){
    [/\b(?:shirts?|tees?|tops?|blouses?)\b/,"top tops"] ] as const;
  let hay=normalizeCatalogSearch([customerProductName(p.title),p.title,storefrontCategory(p),p.category,p.brand??"",...p.options].join(" "));
  for(const [pattern,words] of aliases)if(pattern.test(hay))hay+=" "+words;
- return normalizeCatalogSearch(query).split(/\s+/).filter(Boolean).every(term=>hay.includes(term)|| (term.length>3&&term.endsWith("s")&&hay.includes(term.slice(0,-1))));
+ // Owner 12/28: "pet" found "comPETitor". Words must START with what was typed.
+ const words=hay.split(/\s+/).filter(Boolean);
+ const has=(t:string)=>words.some(w=>w.startsWith(t));
+ return normalizeCatalogSearch(query).split(/\s+/).filter(Boolean).every(term=>has(term)|| (term.length>3&&term.endsWith("s")&&has(term.slice(0,-1))));
 }
 export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
