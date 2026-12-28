@@ -1,4 +1,5 @@
 import "server-only";
+import {footwearPlacement} from "../../../lib/footwear-print";
 import {NextResponse,after} from "next/server";
 import {randomBytes} from "node:crypto";
 import {getPrintifyConfig} from "../../../lib/printify";
@@ -80,6 +81,9 @@ export async function POST(request:Request){
     const wanted=typeof body.position==="string"?body.position:"";
     const spot=spots.find(p=>p.position===wanted)??spots.find(p=>p.position==="front")??spots[0];
     if(!spot)return reply({error:"This option has no printable area."},422);
+    // Shoes: both shoes, right way up (owner 12/27).
+    const bpTitle=await printify<{title?:string}>("/v1/catalog/blueprints/"+target.blueprintId+".json").then(b=>b.title??"").catch(()=>"");
+    const shoe=footwearPlacement(bpTitle,spots.map(p=>p.position as string),spot.position as string);
     const upload=await printify<{id?:string}>("/v1/uploads/images.json",{method:"POST",
       body:{file_name:"novea-preview-"+randomBytes(6).toString("hex")+"."+(m[1]==="png"?"png":"jpg"),
         contents:m[2]}});
@@ -90,9 +94,9 @@ export async function POST(request:Request){
       description:"Temporary NOVÉA customer preview. Never publish, order or print. Removed automatically.",
       blueprint_id:target.blueprintId,print_provider_id:target.providerId,
       variants:[{id:vid,price:19999,is_enabled:true}],
-      print_areas:[{variant_ids:[vid],placeholders:[{position:spot.position,
+      print_areas:[{variant_ids:[vid],placeholders:(shoe?.positions??[spot.position as string]).map(position=>({position,
         ...(spot.decoration_method?{decoration_method:spot.decoration_method}:{}),
-        images:[{id:upload.id,x:0.5,y:0.5,scale:1,angle:0}]}]}]
+        images:[{id:upload.id,x:0.5,y:0.5,scale:1,angle:shoe?.angle??0}]}))}]
     }});
     if(typeof created.id!=="string")throw Error("Printify did not create the preview.");
     tempId=created.id;

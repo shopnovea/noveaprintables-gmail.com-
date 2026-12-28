@@ -1,5 +1,6 @@
 import {resolveKeepsakeProduct} from "./baby-kids-product";
 import "server-only";
+import { footwearPlacement } from "./footwear-print";
 
 import {
   getPrintifyConfig,
@@ -93,6 +94,18 @@ export async function createPersonalizedProduct(
 
   const { shopId } = getPrintifyConfig();
 
+  // Shoes (owner 12/27): the design prints on both shoes, right way up on slides.
+  let positions = product.printPositions ?? [product.printPosition];
+  let angle = 0;
+  try {
+    const catalog = await printifyRequest<{ variants?: { id: number; placeholders?: { position?: string }[] }[] } | { id: number; placeholders?: { position?: string }[] }[]>(
+      `/catalog/blueprints/${product.blueprintId}/print_providers/${product.providerId}/variants.json`);
+    const list = Array.isArray(catalog) ? catalog : catalog.variants ?? [];
+    const all = (list.find(v => v.id === product.variantId)?.placeholders ?? []).map(p => p.position ?? "").filter(Boolean);
+    const shoe = footwearPlacement(product.name, all, positions[0]);
+    if (shoe) { positions = shoe.positions; angle = shoe.angle; }
+  } catch { /* keep the normal print spot */ }
+
   const result =
     await printifyRequest<PrintifyProduct>(
       `/shops/${shopId}/products.json`,
@@ -125,11 +138,11 @@ export async function createPersonalizedProduct(
         print_areas: [
           {
             variant_ids: [product.variantId],
-            placeholders: (product.printPositions??[product.printPosition]).map(
+            placeholders: positions.map(
               position=>({
                 position,
                 ...(product.decorationMethod?{decoration_method:product.decorationMethod}:{}),
-                images:[{id:artwork.id,x:0.5,y:0.5,scale:1,angle:0}]
+                images:[{id:artwork.id,x:0.5,y:0.5,scale:1,angle}]
               })
             ),
           },
