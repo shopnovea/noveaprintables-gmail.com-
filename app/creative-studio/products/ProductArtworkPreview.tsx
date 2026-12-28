@@ -47,7 +47,9 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
  const jewelry=/\b(?:necklaces?|bracelets?|earrings?|pendants?|cufflinks?|charms?|lockets?|bangles?|anklets?)\b/i.test(name)&&!/\bkey ?(?:chain|ring)/i.test(name);
  const shape=/\bheart\b/i.test(name)?"path('M70 129 C28 98 0 70 0 39 C0 17 17 0 38 0 C53 0 64 8 70 21 C76 8 87 0 102 0 C123 0 140 17 140 39 C140 70 112 98 70 129 Z')"
    :/\b(?:circle|round|oval|birthstone)\b/i.test(name)?"ellipse(50% 50% at 50% 50%)":undefined;
- const canRender=!jewelry&&!!variantId&&Number.isSafeInteger(variantId)&&variantId>0;
+ // Owner 12/28: Printify does make jewelry previews (her screenshot), so ask for them too;
+ // the engraved drawing shows until the real photo arrives, or if Printify can't make one.
+ const canRender=!!variantId&&Number.isSafeInteger(variantId)&&variantId>0;
  useEffect(()=>{
    setPlain(null);
    if(!blueprintId||!variantId)return;
@@ -148,7 +150,7 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
          <div style={{position:"absolute",inset:"8%",background:metal.ink,...mask}}/>
        </div>
      </div>
-     <p style={{fontSize:12,color:"#604f55",margin:"4px 0 0"}}>How your engraving will look on this piece (a drawing; our print partner doesn&apos;t make jewelry photos).</p></div>;
+     <p style={{fontSize:12,color:"#604f55",margin:"4px 0 0"}}>How your engraving will look (a drawing). The photo above updates with your design in a moment.</p></div>;
  })()}
  {canRender&&artwork&&!realUrl&&<div style={{textAlign:"center",marginTop:10}}>
    <button type="button" onClick={()=>void render()} disabled={making}
