@@ -686,7 +686,13 @@ async function recover(request:Request){
       if(!Number.isSafeInteger(only)||only<=0)return response({error:"Invalid product"},400);
       // Always re-read the shop for a single fix, so a deleted record is
       // dropped (and rebuilt by the owner tool) and a new one is found.
-      idx={records:await inventory()};await save(admin,INDEX,idx);
+      // Owner 12/28: Printify keeps answering HTTP 500 on its full product
+      // list. If the full read fails, use the last saved list for this one
+      // product instead of stopping.
+      try{idx={records:await inventory()};await save(admin,INDEX,idx);}
+      catch(error){
+        if(!idx?.records?.some(e=>e.blueprintId===only))throw error;
+      }
       const entries=idx.records.filter(e=>e.blueprintId===only);
       if(!entries.length)return response({success:true,single:true,found:false,reports:[],
         ordersCreated:0});
