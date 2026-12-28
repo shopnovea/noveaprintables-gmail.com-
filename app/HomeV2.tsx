@@ -2,13 +2,14 @@
 import NewsletterSignup from "./NewsletterSignup";
 
 import {useEffect,useState} from "react";
+import {loadPulledDesigns,type PulledDesign} from "../lib/pulled-designs";
 
 /** NOVÉA homepage v2 (redesign draft, 12/21): coloring and creating first,
  * then products. Products, photos and prices come from the live catalog. */
 import FreePagesForm from "./free-coloring-pages/FreePagesForm";
 // Owner 12/21: lead with the detailed, grown-up pages ("seems like a child site").
 // The last tile shows there are more pages (owner, 12/21: a row of 6 looked like the only ones).
-type Item={blueprintId:number;title:string;category:string;image:string;priceFromCents:number|null;priceVaries?:boolean};
+type Item={blueprintId:number;title:string;category:string;image:string;priceFromCents:number|null;priceVaries?:boolean;label?:string};
 
 const SHOP="/creative-studio/products";
 const productHref=(title:string)=>SHOP+"?q="+encodeURIComponent(title);
@@ -39,6 +40,8 @@ export default function HomeV2(){
     }).catch(()=>{});
     return()=>{active=false;};
   },[]);
+  const [pulled,setPulled]=useState<PulledDesign[]>([]);
+  useEffect(()=>{void loadPulledDesigns().then(setPulled);},[]);
   // Listings use Printify's professional catalog photos.
   const photo=(i:Item)=>i.image;
 
@@ -56,7 +59,13 @@ export default function HomeV2(){
   };
   const firstOf=(res:RegExp[],cat?:string)=>res.map(re=>items.find(i=>re.test(i.title)&&(!cat||i.category===cat)&&!topUsed.has(photo(i))))
     .flatMap(i=>{if(!i)return [];topUsed.add(photo(i));return [i];});
-  const valentine=firstOf([/mug/i,/puzzle/i,/blanket/i,/candle/i,/pillow/i]).slice(0,4);
+  // Owner 12/28: her own Valentine's products (made in Printify) come first, with her photos.
+  const mine:Item[]=pulled.filter(d=>/valentin/i.test(d.title)&&d.mockups[0]).flatMap(d=>{
+    const base=items.find(i=>i.blueprintId===d.blueprintId);
+    if(!base||topUsed.has(d.mockups[0]))return [];
+    topUsed.add(d.mockups[0]);return [{...base,image:d.mockups[0],label:d.title}];
+  }).filter((it,k,a)=>a.findIndex(x=>x.blueprintId===it.blueprintId)===k);
+  const valentine=[...mine,...firstOf([/mug/i,/puzzle/i,/blanket/i,/candle/i,/pillow/i])].slice(0,4);
   const underTwenty:Item[]=[];
   for(const it of items){
     if(underTwenty.length>=4)break;
@@ -171,7 +180,7 @@ export default function HomeV2(){
               {(b.list.length?b.list:[null,null,null,null]).map((it,k)=>it?
                 <a key={it.blueprintId} href={productHref(it.title)} className="nh-box-item">
                   <span className="nh-box-img"><img src={photo(it)} alt="" loading="lazy"/></span>
-                  <span className="nh-box-name">{shortName(it.title)}</span>
+                  <span className="nh-box-name">{shortName(it.label??it.title)}</span>
                   <span className="nh-box-price">{it.priceVaries?"from ":""}{money(it.priceFromCents as number)}</span>
                 </a>:<span key={k} className="nh-box-img nh-box-wait" aria-hidden="true"/>)}
             </div>
