@@ -1578,7 +1578,10 @@ type HiddenPhotosApi={keys:Set<string>;hide:(url:string,title:string)=>Promise<v
 const HiddenPhotosContext=createContext<HiddenPhotosApi>({keys:new Set(),hide:async()=>{},first:{},makeFirst:async()=>{},noColor:new Set(),setColorPhotos:async()=>{}});
 /** Drop hidden photos (always keep at least one) and put the owner's chosen
  * first photo first. Display only. */
-function visiblePhotos(list:string[],keys:Set<string>,firstKey?:string):string[]{
+function visiblePhotos(all:string[],keys:Set<string>,firstKey?:string):string[]{
+  // Owner 12/28: the same picture listed twice showed twice; keep one.
+  const seen=new Set<string>();
+  const list=all.filter(u=>{const k=photoKey(u);if(seen.has(k))return false;seen.add(k);return true;});
   const kept=keys.size?list.filter(u=>!keys.has(photoKey(u))):list;
   const out=kept.length?kept:list.slice(0,1);
   if(!firstKey)return out;
@@ -2979,8 +2982,10 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      const cols=split?lookColumns(split):[];
      const lookOf=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>cols[c]).join("/"):sizesOnly||finishOnly?"":o;
      const sizeOf=(o:string)=>split?o.split(" / ").map(x=>x.trim()).filter((_,c)=>split.names[c]?.startsWith("Size")).join("/"):"";
-     const colorStops=optionThumbs.length?1:0;
-     const lead=colorStops===0&&exactPhoto&&!rest.includes(exactPhoto)&&exactPhoto!==firstUrl?1:0;
+     // Owner 12/28: her "Make first" photo was also the color photo, so the
+     // same picture showed twice (and hiding one hid both). Show it once.
+     const colorStops=optionThumbs.length&&!(firstUrl&&exactPhoto&&photoKey(exactPhoto)===firstKey)?1:0;
+     const lead=colorStops===0&&exactPhoto&&!rest.includes(exactPhoto)&&photoKey(exactPhoto)!==firstKey?1:0;
      const count=pin+colorStops+lead+steps.length;
      const index=photo===-1||(photo===null&&ownerFirst&&firstUrl)?0:photo===-2?pin:photo!==null?pin+colorStops+lead+photo:
        pin+(colorStops?0:lead?0:Math.max(0,steps.indexOf(shownPhoto??"")));
