@@ -118,6 +118,8 @@ type DesignObject = {
   blankWhite?: boolean;
   /** Ready-made artist design this picture came from (artist sales tracking). */
   readyId?: string;
+  /** Handwriting added with "Add handwriting" (owner 12/28): ink only, recolorable. */
+  hand?: boolean;
 };
 
 type DragState = {
@@ -318,6 +320,53 @@ async function linesOnly(src: string): Promise<string> {
   g.putImageData(d, 0, 0);
   return c.toDataURL("image/png");
 }
+
+/** Owner 12/28 "Add handwriting": a photo of handwriting on paper becomes ink only.
+ * The paper (even with uneven light) turns see-through; returns a gray mask
+ * (black ink with see-through), cropped to the writing. */
+async function handwritingMask(src: string): Promise<{ mask: string; aspect: number } | null> {
+  const img = await loadImage(src);
+  const k = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
+  const W = Math.max(1, Math.round(img.naturalWidth * k)), H = Math.max(1, Math.round(img.naturalHeight * k));
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d", { willReadFrequently: true }); if (!g) return null;
+  g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H);
+  // Paper brightness around each spot: a heavily blurred small copy.
+  const sw = Math.max(1, Math.round(W / 24)), sh = Math.max(1, Math.round(H / 24));
+  const s = document.createElement("canvas"); s.width = sw; s.height = sh;
+  const sg = s.getContext("2d", { willReadFrequently: true }); if (!sg) return null;
+  sg.filter = "blur(2px)"; sg.drawImage(c, 0, 0, sw, sh);
+  const b = document.createElement("canvas"); b.width = W; b.height = H;
+  const bg = b.getContext("2d", { willReadFrequently: true }); if (!bg) return null;
+  bg.imageSmoothingQuality = "high"; bg.drawImage(s, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H), px = d.data, paper = bg.getImageData(0, 0, W, H).data;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let i = 0, p = 0; i < px.length; i += 4, p++) {
+    const v = 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2];
+    const pv = Math.max(v, 0.3 * paper[i] + 0.59 * paper[i + 1] + 0.11 * paper[i + 2], 40);
+    const ink = (pv - v) / pv;                     // 0 = paper, 1 = darkest ink
+    const a = Math.round(255 * Math.max(0, Math.min(1, (ink - 0.14) / 0.26)));
+    px[i] = px[i + 1] = px[i + 2] = 0; px[i + 3] = a;
+    if (a > 60) { const x = p % W, y = (p / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) return null;
+  g.putImageData(d, 0, 0);
+  const pad = Math.round(Math.max(W, H) * 0.02);
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(W - 1, x1 + pad); y1 = Math.min(H - 1, y1 + pad);
+  const o = document.createElement("canvas"); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+  const og = o.getContext("2d"); if (!og) return null;
+  og.drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+  return { mask: o.toDataURL("image/png"), aspect: o.width / o.height };
+}
+/** Paint the handwriting mask in an ink color. */
+async function inkColor(mask: string, color: string): Promise<string> {
+  const img = await loadImage(mask);
+  const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const g = c.getContext("2d"); if (!g) return mask;
+  g.drawImage(img, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+  return c.toDataURL("image/png");
+}
+const INKS: [string, string][] = [["Black", "#1b1b1b"], ["Navy", "#1f2f5c"], ["Brown", "#5a3a22"], ["Plum", "#652c46"], ["Red", "#b3202a"], ["Gold", "#b8892e"], ["White", "#ffffff"]];
 
 /** Cut the trimmed part out of a picture (owner 12/27: side tabs trim pictures). */
 function cropPicture(img: CanvasImageSource, W: number, H: number, c: [number, number, number, number], maxSide = 0, jpeg = false): string {
@@ -1940,6 +1989,35 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   }
   const [readyVals, setReadyVals] = useState<Record<string, string>>({});
   const [pickingReady, setPickingReady] = useState(false);
+  // Owner 12/28: "Add handwriting" (photo of handwriting → ink only, pick a color).
+  const handRef = useRef<HTMLInputElement>(null);
+  const [hand, setHand] = useState<{ mask: string; aspect: number; color: string; preview: string } | null>(null);
+  const [handBusy, setHandBusy] = useState(false);
+  async function readHandwriting(file?: File) {
+    if (handRef.current) handRef.current.value = "";
+    if (!file) return;
+    setError(""); setMessage(""); setHandBusy(true);
+    try {
+      const src = await new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(new Error("read")); r.readAsDataURL(file); });
+      const m = await handwritingMask(src);
+      if (!m) { setError("We couldn't find writing in that photo. Try a closer photo of dark ink on light paper."); return; }
+      setHand({ ...m, color: INKS[0][1], preview: await inkColor(m.mask, INKS[0][1]) });
+    } catch { setError("Unable to open this photo. Try another PNG, JPG or WebP image."); }
+    finally { setHandBusy(false); }
+  }
+  async function pickInk(color: string) {
+    if (!hand) return;
+    setHand({ ...hand, color, preview: await inkColor(hand.mask, color) });
+  }
+  function addHandwriting() {
+    if (!hand) return;
+    const id = nextId.current++;
+    const fitScale = 80 * Math.min(1, hand.aspect / RATIO);
+    const photo: DesignObject = { id, type: "photo", src: hand.preview, x: 50, y: 50, scale: fitScale, rotation: 0, font: "Arial",
+      color: hand.color, bold: false, italic: false, fit: "contain", aspect: hand.aspect, hand: true };
+    setObjects(previous => [...previous, photo]); selectObject(id); setHand(null);
+    setMessage("Handwriting added. Drag it to move, or use the corners to resize.");
+  }
   // Owner 12/27: after a big picker (Ready designs, pictures, frames) closes, let the space shrink back.
   const anyPicker = pickingReady || pickingClip || pickingShape;
   useEffect(() => { if (!anyPicker) setToolsMinH(0); }, [anyPicker]);
@@ -2885,7 +2963,24 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             <button type="button" aria-expanded={pickingClip} onClick={()=>{setPickingClip(v=>!v);setPickingShape(false);setPickingReady(false);}}><span aria-hidden="true">🧸</span>Add a little picture</button>
             <button type="button" aria-expanded={pickingShape} onClick={()=>{setPickingShape(v=>!v);setPickingClip(false);setPickingReady(false);}}><span aria-hidden="true">🔲</span>Frames, lines &amp; boxes</button>
             <button type="button" aria-expanded={pickingReady} onClick={()=>{setPickingReady(v=>!v);setPickingClip(false);setPickingShape(false);}}><span aria-hidden="true">✨</span>Ready designs</button>
+            <button type="button" disabled={handBusy} onClick={()=>handRef.current?.click()}><span aria-hidden="true">✍️</span>{handBusy?"Reading…":"Add handwriting"}</button>
+            <input ref={handRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e=>void readHandwriting(e.target.files?.[0])}/>
           </div>
+          {hand&&<div className="novea-clip-box" role="dialog" aria-label="Add handwriting">
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+              <b style={{color:"#652c46"}}>Pick an ink color</b>
+              <button type="button" onClick={()=>setHand(null)} aria-label="Close" style={{border:"none",background:"none",fontSize:20,cursor:"pointer"}}>✕</button>
+            </div>
+            <div style={{background:hand.color==="#ffffff"?"#555":"repeating-conic-gradient(#f2f2f2 0 25%,#fff 0 50%) 0 0/16px 16px",borderRadius:10,padding:10,margin:"8px 0",textAlign:"center"}}>
+              <img src={hand.preview} alt="Your handwriting" style={{maxWidth:"100%",maxHeight:180,objectFit:"contain"}}/>
+            </div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:8,alignItems:"center"}}>
+              {INKS.map(([name,c])=><button key={c} type="button" title={name} aria-label={name+" ink"} aria-pressed={hand.color===c} onClick={()=>void pickInk(c)}
+                style={{width:32,height:32,borderRadius:"50%",background:c,cursor:"pointer",border:hand.color===c?"3px solid #652c46":"1px solid #bbb",boxShadow:hand.color===c?"0 0 0 2px #fff inset":"none"}}/>)}
+              <button type="button" onClick={addHandwriting} style={{marginLeft:"auto",background:"#652c46",color:"#fff",border:"none",borderRadius:20,padding:"8px 18px",fontWeight:700,cursor:"pointer"}}>Add to design</button>
+            </div>
+            <p style={{fontSize:12,margin:"8px 0 0",color:"#555"}}>Tip: a bright, close photo of dark ink on plain paper works best.</p>
+          </div>}
           {pickingReady&&<div className="novea-clip-box" role="dialog" aria-label="Ready designs">
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
               <b style={{color:"#652c46"}}>Tap a design, then personalize it</b>
@@ -2949,7 +3044,14 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             <p className="note" style={{margin:"8px 0 0"}}>Move, resize and turn it like a photo. Add as many as you like.</p>
           </div>}
           {/* Owner 12/27: color in any line drawing (e.g. a graduation cap), not only NOVÉA pages. */}
-          {active?.type==="photo"&&!active.lineArt&&!active.shape&&active.src&&!/^\/(clipart|ready)\//.test(active.src)&&
+          {active?.type==="photo"&&active.hand&&active.src&&<div style={{display:"flex",flexWrap:"wrap",gap:8,alignItems:"center",justifyContent:"center",margin:"4px 0 10px"}}>
+            <b style={{color:"#652c46"}}>Ink color:</b>
+            {INKS.map(([name,c])=><button key={c} type="button" title={name} aria-label={name+" ink"} aria-pressed={active.color===c}
+              onClick={async()=>{const id=active.id;const src=await inkColor(active.src as string,c);
+                setObjects(prev=>prev.map(o=>o.id===id?{...o,src,color:c}:o));}}
+              style={{width:28,height:28,borderRadius:"50%",background:c,cursor:"pointer",border:active.color===c?"3px solid #652c46":"1px solid #bbb"}}/>)}
+          </div>}
+          {active?.type==="photo"&&!active.lineArt&&!active.hand&&!active.shape&&active.src&&!/^\/(clipart|ready)\//.test(active.src)&&
             <div className="novea-color-bar"><button type="button" className="novea-keep-coloring"
               onClick={async()=>{
                 // A drawing on a white background would hide the colors; make the white see-through first (owner 12/27).
@@ -2989,7 +3091,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
               <span aria-hidden="true">thick</span>
             </label>}
           </div>}
-          {active?.type==="photo"&&!active.shape&&!active.lineArt&&<div aria-label="Picture background" style={{display:"flex",justifyContent:"center",margin:"4px auto 8px"}}>
+          {active?.type==="photo"&&!active.shape&&!active.lineArt&&!active.hand&&<div aria-label="Picture background" style={{display:"flex",justifyContent:"center",margin:"4px auto 8px"}}>
             {active.origSrc
               ? <button type="button" onClick={()=>{const id=active.id,back=active.origSrc as string,im=new Image();
                   im.onload=()=>updateObject(id,{src:back,origSrc:undefined,fullSrc:undefined,crop:undefined,aspect:im.naturalWidth/Math.max(1,im.naturalHeight)});
@@ -3994,7 +4096,8 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         .novea-ready-grid img { width: 100%; height: 90px; object-fit: contain; }
         .novea-ready-style { height: 90px; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; background: #fff; }
         .novea-ready-word { height: 90px; display: flex; align-items: center; justify-content: center; text-align: center; font-family: Georgia, serif; font-weight: 700; font-size: 15px; border: 3px double #652c46; padding: 4px; box-sizing: border-box; width: 100%; }
-        .novea-add-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 4px 0 12px; }
+        .novea-add-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin: 4px 0 12px; }
+        @media (max-width: 1100px) { .novea-add-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
         @media (max-width: 760px) { .novea-add-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
         @media (max-width: 480px) { .novea-add-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         .novea-clip-box { border: 1px solid #e4d7dd; background: #fffafc; border-radius: 12px; padding: 12px; margin: 0 0 12px; max-height: 360px; overflow: auto; }
