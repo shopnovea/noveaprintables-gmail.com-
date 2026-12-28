@@ -4136,6 +4136,15 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         .mt, .mb { left: 50%; width: 26px; height: 12px; margin-left: -13px; cursor: ns-resize; }
         .mt { top: -6px; }
         .mb { bottom: -6px; }
+        /* Owner 12/28: side tabs were hard to grab on a phone — bigger tabs and a
+           much bigger invisible touch area around every handle. */
+        @media (pointer: coarse) {
+          .handle::after { content: ""; position: absolute; inset: -14px; }
+          .handle.ml, .handle.mr { width: 18px; height: 40px; margin-top: -20px; }
+          .handle.ml { left: -9px; } .handle.mr { right: -9px; }
+          .handle.mt, .handle.mb { width: 40px; height: 18px; margin-left: -20px; }
+          .handle.mt { top: -9px; } .handle.mb { bottom: -9px; }
+        }
 
         .rotate-line {
           position: absolute;

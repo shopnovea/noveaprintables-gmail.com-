@@ -2440,7 +2440,8 @@ type PageSize=typeof pageSizeOptions[number];
 type CatalogSort="featured"|"price-low"|"price-high"|"name-asc"|"name-desc";
 type PriceFilter="all"|"under-40"|"under-20"|"20-to-35"|"35-plus";
 // Shoppers see each category from lowest to highest price by default.
-const DEFAULT_SORT:CatalogSort="price-low";
+// Owner 12/28: products show by category first (was lowest price first).
+const DEFAULT_SORT:CatalogSort="featured";
 const catalogSortOptions:CatalogSort[]=["featured","price-low","price-high","name-asc","name-desc"];
 const priceFilterOptions:PriceFilter[]=["all","under-40","under-20","20-to-35","35-plus"];
 const nameComparer=new Intl.Collator("en-US",{numeric:true,sensitivity:"base"});
@@ -3169,6 +3170,8 @@ function matchesCatalogSearch(p:Product,query:string){
 export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
  const [searchQuery,setSearchQuery]=useState("");
+ const [narrow,setNarrow]=useState(false);
+ useEffect(()=>{setNarrow(window.matchMedia("(max-width:700px)").matches);},[]);
  // Owner 12/28: products with her own designs also match the design's name (e.g. "valentine").
  const pulledTitles=usePulledTitles();
  const designMatch=(p:Product)=>{const t=(p.blueprintId&&pulledTitles[p.blueprintId]||"").toLowerCase();
@@ -3599,6 +3602,9 @@ for(const p of publishedProducts){
        </div>
        {category!=="All"&&<button type="button" onClick={()=>navigate("All",1)}>View all products </button>}
      </div>
+     {/* Owner 12/28: on phones the sort and filter boxes fold into one button. */}
+     <details className="novea-filter-fold" open={!narrow}>
+     <summary className="novea-filter-summary">Sort &amp; filter</summary>
      <div className="novea-filter-bar" aria-label="Product filters and sorting">
        <label>Sort by
          <select aria-label="Sort products" value={sortOrder}
@@ -3629,6 +3635,7 @@ for(const p of publishedProducts){
        {(sortOrder!==DEFAULT_SORT||priceFilter!=="all")&&
          <button type="button" onClick={()=>changeFilters(DEFAULT_SORT,"all")}>Clear filters</button>}
      </div>
+     </details>
      {needRetailPrices&&priceStatus==="error"&&
        <div className="novea-empty-results" role="alert">
          Accurate prices couldn't be checked. No incorrect price order is being shown.
@@ -3757,6 +3764,9 @@ for(const p of publishedProducts){
       .novea-category{margin:26px 0 43px}
       .novea-section-title{display:flex;justify-content:space-between;gap:15px;align-items:end;flex-wrap:wrap;margin:0 0 18px}
       .novea-section-title p{font-size:13px;color:#604f55;margin:0}
+      .novea-filter-summary{display:none}
+      @media (max-width:700px){.novea-filter-summary{display:inline-block;cursor:pointer;list-style:none;margin:0 0 10px;padding:9px 16px;border:2px solid #652C46;border-radius:20px;color:#652C46;font-weight:700}
+        .novea-filter-summary::-webkit-details-marker{display:none}}
       .novea-filter-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:0 0 21px;padding:14px;background:#F4F2F0;border:1px solid #E6E1DD;border-radius:12px}
       .novea-filter-bar label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:750;color:#652c46;flex:1 1 190px;max-width:320px}
       .novea-filter-bar select{width:100%;font-size:16px;min-height:44px;border:1px solid #bda8b0;background:#fff;color:#393531;border-radius:9px;padding:9px 12px}

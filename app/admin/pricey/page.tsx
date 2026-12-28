@@ -8,15 +8,15 @@ type Item = { blueprintId: number; title: string; category: string; image: strin
 const plum = "#652C46";
 // Kind of item → most shoppers won't pay more than this (starting price, dollars).
 const LIMITS: [RegExp, number, string][] = [
+  [/\b(ornaments?)\b/i, 22, "ornaments"],
   [/\b(shorts?|joggers?|sweatpants?|leggings?|pants)\b/i, 35, "shorts & pants"],
   [/\b(hoodie|sweatshirt|crewneck|pullover|zip)\b/i, 50, "hoodies & sweatshirts"],
   [/\b(polo|button|blouse|jacket|vest|cardigan|sweater)\b/i, 45, "polos, jackets & sweaters"],
   [/\b(tee|t-shirt|shirt|tank|top|onesie|bodysuit)\b/i, 32, "tees & tops"],
   [/\b(mug|cup)\b/i, 25, "mugs"],
-  [/\b(tumbler|bottle|flask|glass)\b/i, 35, "tumblers & bottles"],
+  [/\b(tumbler|bottle|flask|wine glass|pint glass)\b/i, 35, "tumblers & bottles"],
   [/\b(tote|bag|backpack|pouch)\b/i, 35, "bags"],
   [/\b(phone|case|airpods?)\b/i, 30, "phone cases"],
-  [/\b(ornament)\b/i, 22, "ornaments"],
   [/\b(sticker|magnet|pin|keychain|key ?ring)\b/i, 12, "small items"],
   [/\b(candle)\b/i, 35, "candles"],
   [/\b(necklace|bracelet|earrings?|ring|pendant|jewelry)\b/i, 45, "jewelry"],
