@@ -1,4 +1,5 @@
 "use client";
+import { noAop } from "../../../lib/customer-facing-text";
 import { createContext, useContext, useEffect, useMemo, useState ,useRef} from "react";
 import { photoKey } from "../../../lib/photo-key";
 import { supabase } from "../../../lib/supabase";
@@ -2735,7 +2736,7 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
       {loading&&<p role="status">Loading product specifications…</p>}
       {details?.description&&<section>
         <h4>Product details</h4>
-        <p style={{whiteSpace:"pre-line"}}>{details.description}</p>
+        <p style={{whiteSpace:"pre-line"}}>{noAop(details.description)}</p>
       </section>}
       {!!details?.features?.length&&<section>
         <h4>Features</h4>
@@ -3054,7 +3055,8 @@ function safeOptionPhotos(raw:unknown):Record<string,string>{
  * approved-SKU and financial validation before any purchase.
  */
 /** Supplier description as plain paragraphs (supplier text may carry HTML). */
-function descriptionParagraphs(raw:string|undefined):string[]{
+function descriptionParagraphs(rawIn:string|undefined):string[]{
+  const raw=rawIn?noAop(rawIn):rawIn;
   if(!raw)return [];
   const text=raw.replace(/<\s*br\s*\/?>/gi,"\n").replace(/<\/(?:p|li|div|h[1-6])>/gi,"\n\n")
     .replace(/<li[^>]*>/gi,"• ").replace(/<[^>]+>/g,"")

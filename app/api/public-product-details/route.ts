@@ -2,7 +2,7 @@ import "server-only";
 import {NextResponse} from "next/server";
 import {getPrintifyConfig} from "../../../lib/printify";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
-import {customerFacing} from "../../../lib/customer-facing-text";
+import {customerFacing,noAop} from "../../../lib/customer-facing-text";
 import {realPhotosOnly,photoStats} from "../../../lib/real-photos";
 import {expansionCatalogOptions} from "../../../lib/novea-expansion-sale";
 
@@ -80,7 +80,7 @@ export async function GET(request:Request){
     const details=customerFacing(safeText(item.description,4800));
     const features=Array.isArray(item.features)
       ?(item.features as SupplierFeature[]).slice(0,12).map(x=>({
-        title:safeText(x?.name,120),details:customerFacing(safeText(x?.description,450))
+        title:noAop(safeText(x?.name,120)),details:customerFacing(safeText(x?.description,450))
       })).filter(x=>x.title)
       :[];
     const care=Array.isArray(item.care_instructions)
@@ -92,7 +92,7 @@ export async function GET(request:Request){
       ?(await realPhotosOnly([...new Set(item.images.filter(officialPhoto))].slice(0,30))).slice(0,16)
       :[];
     return NextResponse.json({
-      blueprintId,title:selected.title||safeText(item.title,120),description:details||null,
+      blueprintId,title:noAop(selected.title||safeText(item.title,120)),description:details||null,
       brand:safeText(item.brand,100)||selected.brand,
       model:safeText(item.model,100)||null,
       features,care,images,
