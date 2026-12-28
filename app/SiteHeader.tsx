@@ -74,6 +74,7 @@ export default function SiteHeader(){
       </form>
       <nav className="nh-acct" aria-label="Account" style={{display:"flex",gap:14,alignItems:"center",
         fontSize:14,fontWeight:700}}>
+        <a href="/originals" className="nh-studio" style={{color:"#652C46",textDecoration:"none"}}>Originals</a>
         <a href="/creative-studio" className="nh-studio" style={{color:"#652C46",textDecoration:"none"}}>Creative Studio</a>
         <a href="/cart" aria-label={"Cart, "+cartItems+" item"+(cartItems===1?"":"s")} style={{color:"#652C46",textDecoration:"none",whiteSpace:"nowrap"}}>
           🛒 Cart{cartItems>0&&<span style={{marginLeft:4,background:"#652C46",color:"#fff",borderRadius:10,padding:"1px 7px",fontSize:12}}>{cartItems}</span>}</a>

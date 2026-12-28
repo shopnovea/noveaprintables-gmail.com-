@@ -24,6 +24,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/free-coloring-pages",
     "/bulk-orders",
     "/valentines-day-gifts",
+    "/originals",
     "/artists",
     "/artists/agreement",
     // Each online coloring page (owner 12/22: get new pages found by Google).
