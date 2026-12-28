@@ -1940,6 +1940,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   }
   const [readyVals, setReadyVals] = useState<Record<string, string>>({});
   const [pickingReady, setPickingReady] = useState(false);
+  // Owner 12/27: after a big picker (Ready designs, pictures, frames) closes, let the space shrink back.
+  const anyPicker = pickingReady || pickingClip || pickingShape;
+  useEffect(() => { if (!anyPicker) setToolsMinH(0); }, [anyPicker]);
   // Owner 12/27: a shirt with no placement guide shows Printify's real mockup instead of "not available".
   const [shirtGuideMissing, setShirtGuideMissing] = useState(false);
   useEffect(() => { setShirtGuideMissing(false); }, [product.id]);

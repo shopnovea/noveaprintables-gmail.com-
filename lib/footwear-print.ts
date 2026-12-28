@@ -5,7 +5,8 @@ export const FOOTWEAR = /\b(sneakers?|shoes?|slides?|sandals?|flip[ -]?flops?|cl
 
 export function footwearPlacement(title: string, allPositions: string[], chosen: string): { positions: string[]; angle: number } | null {
   if (!FOOTWEAR.test(title)) return null;
-  const angle = /\bslides?\b/i.test(title) ? 180 : 0;
+  // Strap footwear (slides, sandals): Printify's strap template is upside down for the wearer.
+  const angle = /\b(slides?|sandals?)\b/i.test(title) ? 180 : 0;
   if (!/left|right/.test(chosen)) return angle ? { positions: [chosen], angle } : null;
   const mirror = chosen.replace(/left/g, "\u0000").replace(/right/g, "left").replace(/\u0000/g, "right");
   const positions = allPositions.includes(mirror) && mirror !== chosen ? [chosen, mirror] : [chosen];
