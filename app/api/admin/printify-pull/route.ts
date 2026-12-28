@@ -48,7 +48,10 @@ async function savedProducts(shopId: string): Promise<{ list: PProduct[]; missed
   const get = (limit: number, page: number) =>
     printify<Page>(`/v1/shops/${shopId}/products.json?limit=${limit}&page=${page}`).catch(() => null);
   const add = (r: Page | null) => { for (const p of r?.data ?? []) if (p.id && p.title && !internal(p.title)) out.push(p); };
-  for (let page = 1; page <= 8; page++) {
+  // Owner 12/28 ("baby girl is not there"): design previews also make (hidden)
+  // Printify products, and a busy day of previews filled all 8 pages read
+  // before. Keep reading until 60 real products are found (up to 40 pages).
+  for (let page = 1; page <= 40 && out.length < 60; page++) {
     const r = await get(10, page);
     if (r) { add(r); if (!r.last_page || page >= r.last_page) break; continue; }
     let gotAny = false;
