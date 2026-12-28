@@ -40,16 +40,27 @@ async function savedProducts(shopId: string): Promise<{ list: PProduct[]; missed
   // Printify lists newest first; small pages, and a page that errors is skipped (12/27: HTTP 500 on big pages).
   const out: PProduct[] = [];
   let missed = 0;
+  // Owner 12/28: "Big Sister won't come over". When a 10-item page failed, only
+  // the first 5 were read again, so up to 5 products went missing. Now each
+  // failed page is read again in 5s, and a failed 5 is read one by one, so only
+  // a single broken product can ever be skipped.
+  type Page = { data?: PProduct[]; last_page?: number };
+  const get = (limit: number, page: number) =>
+    printify<Page>(`/v1/shops/${shopId}/products.json?limit=${limit}&page=${page}`).catch(() => null);
+  const add = (r: Page | null) => { for (const p of r?.data ?? []) if (p.id && p.title && !internal(p.title)) out.push(p); };
   for (let page = 1; page <= 8; page++) {
-    let r: { data?: PProduct[]; last_page?: number } | null = null;
-    for (const limit of [10, 5]) {
-      r = await printify<{ data?: PProduct[]; last_page?: number }>(`/v1/shops/${shopId}/products.json?limit=${limit}&page=${limit === 10 ? page : page * 2 - 1}`).catch(() => null);
-      if (r) break;
+    const r = await get(10, page);
+    if (r) { add(r); if (!r.last_page || page >= r.last_page) break; continue; }
+    let gotAny = false;
+    for (const half of [page * 2 - 1, page * 2]) {
+      const h = await get(5, half);
+      if (h) { add(h); gotAny = true; continue; }
+      for (let k = 1; k <= 5; k++) { const one = await get(1, (half - 1) * 5 + k); if (one) { add(one); gotAny = true; } else missed++; }
     }
-    if (!r) { missed++; if (missed >= 3) break; continue; }
-    for (const p of r.data ?? []) if (p.id && p.title && !internal(p.title)) out.push(p);
-    if (!r.last_page || page >= r.last_page) break;
+    if (!gotAny && ++missed >= 3) break;
   }
+  const seen = new Set<string>();
+  for (let i = out.length - 1; i >= 0; i--) { if (seen.has(out[i].id)) out.splice(i, 1); else seen.add(out[i].id); }
   return { list: out, missed };
 }
 
