@@ -275,13 +275,13 @@ const READY_DESIGNS: ReadyDef[] = [
   // Owner 12/27: word styles — shoppers type their own words, the style sets the look. Our own designs; free OFL fonts.
   // Owner 12/28: Joy's own handwriting from her letters (ink only; ink color can be changed).
   { id: "joy-thank-need-mom", label: "Thank you · Mom", icon: "", name: "", group: "Joy's handwriting", pieces: [
-    { kind: "art", src: "/ready/joy-thank-need-mom.png", aspect: 1260 / 729, hand: true, slots: [] } ] },
+    { kind: "art", src: "/ready/joy-thank-need-mom.png", aspect: 2851 / 1841, hand: true, slots: [] } ] },
   { id: "joy-thank", label: "Thank-you", icon: "", name: "", group: "Joy's handwriting", pieces: [
-    { kind: "art", src: "/ready/joy-thank.png", aspect: 1260 / 280, hand: true, slots: [] } ] },
+    { kind: "art", src: "/ready/joy-thank.png", aspect: 2800 / 625, hand: true, slots: [] } ] },
   { id: "joy-need", label: "need you", icon: "", name: "", group: "Joy's handwriting", pieces: [
-    { kind: "art", src: "/ready/joy-need.png", aspect: 1092 / 232, hand: true, slots: [] } ] },
+    { kind: "art", src: "/ready/joy-need.png", aspect: 2851 / 583, hand: true, slots: [] } ] },
   { id: "joy-mom", label: "Mom", icon: "", name: "", group: "Joy's handwriting", pieces: [
-    { kind: "art", src: "/ready/joy-mom.png", aspect: 722 / 207, hand: true, slots: [] } ] },
+    { kind: "art", src: "/ready/joy-mom.png", aspect: 1978 / 613, hand: true, slots: [] } ] },
   { id: "w-stacked", label: "Stacked", icon: "", name: "", group: "Word styles", pieces: [
     { kind: "text", key: "top", label: "Top line", text: "THE BEST", y: 31, h: .08, font: "Oswald", bold: true, color: "#652c46" },
     { kind: "text", key: "main", label: "Big word", text: "BIRTHDAY", y: 50, h: .22, font: "Bebas Neue", color: "#2b1d23" },
