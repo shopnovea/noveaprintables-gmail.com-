@@ -52,16 +52,16 @@ export default function SiteHeader(){
       fontWeight:700,padding:"7px 12px",letterSpacing:.3}}>
       🎁 10% off your first order · Free U.S. shipping on most items · Free customization
     </div>
-    <div className="nh-top" style={{maxWidth:1240,margin:"0 auto",padding:"12px 16px",display:"flex",
+    <div className="sh-top" style={{maxWidth:1240,margin:"0 auto",padding:"12px 16px",display:"flex",
       flexWrap:"wrap",alignItems:"center",gap:"10px 18px"}}>
-      <a href="/" className="nh-logo" aria-label="NOVÉA ODELIS home" style={{textDecoration:"none",color:"#652C46",
+      <a href="/" className="sh-logo" aria-label="NOVÉA ODELIS home" style={{textDecoration:"none",color:"#652C46",
         display:"flex",flexDirection:"column",alignItems:"center",lineHeight:1}}>
         {/* paddingLeft balances the trailing letter-spacing so both lines are truly centered */}
         <span style={{fontFamily:"Georgia, 'Times New Roman', serif",fontWeight:700,fontSize:24,
           letterSpacing:1,paddingLeft:1}}>NOVÉA ODELIS</span>
         <span style={{fontSize:10,letterSpacing:3,paddingLeft:3,marginTop:3,color:"#7E6470"}}>PERSONALIZED GIFTS</span>
       </a>
-      <form className="nh-search" action="/creative-studio/products" method="get" role="search"
+      <form className="sh-search" action="/creative-studio/products" method="get" role="search"
         style={{flex:"1 1 320px",minWidth:0,display:"flex"}}>
         <label htmlFor="novea-site-search" style={{position:"absolute",left:-9999}}>Search products</label>
         <input id="novea-site-search" name="q" type="search"
@@ -72,10 +72,10 @@ export default function SiteHeader(){
           background:"#652C46",color:"#FFFFFF",fontWeight:700,padding:"0 18px",fontSize:15,
           cursor:"pointer"}}>Search</button>
       </form>
-      <nav className="nh-acct" aria-label="Account" style={{display:"flex",gap:14,alignItems:"center",
+      <nav className="sh-acct" aria-label="Account" style={{display:"flex",gap:14,alignItems:"center",
         fontSize:14,fontWeight:700}}>
-        <a href="/originals" className="nh-studio" style={{color:"#652C46",textDecoration:"none"}}>Originals</a>
-        <a href="/creative-studio" className="nh-studio" style={{color:"#652C46",textDecoration:"none"}}>Creative Studio</a>
+        <a href="/originals" className="sh-studio" style={{color:"#652C46",textDecoration:"none"}}>Originals</a>
+        <a href="/creative-studio" className="sh-studio" style={{color:"#652C46",textDecoration:"none"}}>Creative Studio</a>
         <a href="/cart" aria-label={"Cart, "+cartItems+" item"+(cartItems===1?"":"s")} style={{color:"#652C46",textDecoration:"none",whiteSpace:"nowrap"}}>
           🛒 Cart{cartItems>0&&<span style={{marginLeft:4,background:"#652C46",color:"#fff",borderRadius:10,padding:"1px 7px",fontSize:12}}>{cartItems}</span>}</a>
         {/* Owner 12/21: a clear Log in button; once signed in, My account
@@ -102,14 +102,14 @@ export default function SiteHeader(){
       .novea-site-header nav[aria-label="Account"] a.novea-login{background:#652C46!important;color:#fff!important;display:inline-block}
       /* Owner 12/28 "This is mobile": logo and account on one line, search below, less height. */
       @media (max-width:700px){
-        .novea-site-header .nh-top{display:grid!important;grid-template-columns:auto 1fr;gap:8px 10px!important;padding:8px 12px!important}
-        .novea-site-header .nh-logo{grid-row:1}
-        .novea-site-header .nh-logo span:first-child{font-size:19px!important}
-        .novea-site-header .nh-acct{grid-row:1;justify-self:end;gap:10px!important;font-size:13px!important}
-        .novea-site-header .nh-acct button,.novea-site-header .nh-acct a.novea-login{padding:4px 10px!important;font-size:12px!important}
-        .novea-site-header .nh-studio{display:none}
-        .novea-site-header .nh-search{grid-column:1/-1;grid-row:2}
-        .novea-site-header .nh-search input,.novea-site-header .nh-search button{height:40px!important}
+        .novea-site-header .sh-top{display:grid!important;grid-template-columns:auto 1fr;gap:8px 10px!important;padding:8px 12px!important}
+        .novea-site-header .sh-logo{grid-row:1}
+        .novea-site-header .sh-logo span:first-child{font-size:19px!important}
+        .novea-site-header .sh-acct{grid-row:1;justify-self:end;gap:10px!important;font-size:13px!important}
+        .novea-site-header .sh-acct button,.novea-site-header .sh-acct a.novea-login{padding:4px 10px!important;font-size:12px!important}
+        .novea-site-header .sh-studio{display:none}
+        .novea-site-header .sh-search{grid-column:1/-1;grid-row:2}
+        .novea-site-header .sh-search input,.novea-site-header .sh-search button{height:40px!important}
         .novea-site-header>div:first-child{font-size:11px!important;padding:5px 8px!important}
         .novea-cat-nav{padding-bottom:6px!important}
       }`}</style>
