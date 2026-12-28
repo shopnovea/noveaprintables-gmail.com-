@@ -3171,6 +3171,8 @@ export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
  const [searchQuery,setSearchQuery]=useState("");
  const [narrow,setNarrow]=useState(false);
+ const [isOwnerView,setIsOwnerView]=useState(false);
+ useEffect(()=>{setIsOwnerView(ownerBrowser());},[]);
  useEffect(()=>{setNarrow(window.matchMedia("(max-width:700px)").matches);},[]);
  // Owner 12/28: products with her own designs also match the design's name (e.g. "valentine").
  const pulledTitles=usePulledTitles();
@@ -3595,7 +3597,8 @@ for(const p of publishedProducts){
          {category!=="All"&&<h2>{categoryName(category)}</h2>}
          <p role="status" aria-live="polite">
            {priceResultsReady
-             ?`${filteredProducts.length} product${filteredProducts.length===1?"":"s"}${totalPages>1?` · page ${currentPage} of ${totalPages}`:""}`
+             // Owner 12/28: the product count shows to the owner only; shoppers see the page number.
+             ?`${isOwnerView?`${filteredProducts.length} product${filteredProducts.length===1?"":"s"}`:""}${totalPages>1?`${isOwnerView?" · ":""}page ${currentPage} of ${totalPages}`:""}`
              :"Loading prices…"}
          </p>
          {shopListNote&&<p style={{fontSize:12,color:shopListNote.startsWith("✓")?"#2F5E3B":"#8a1f3d",margin:"2px 0 0"}}>Owner: {shopListNote}</p>}
