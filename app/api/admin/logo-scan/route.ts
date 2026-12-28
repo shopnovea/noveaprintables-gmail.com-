@@ -1,4 +1,5 @@
 import "server-only";
+import { ownerAddedNewestFirst } from "../../../../lib/owner-added-products";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
@@ -76,6 +77,13 @@ async function greenScore(url: string) {
   return { share, box, n };
 }
 
+// Owner 12/28: products she added most recently are checked (and listed) first.
+async function newestFirst<T extends { blueprintId: number }>(list: T[]): Promise<T[]> {
+  const order = await ownerAddedNewestFirst().catch(() => [] as number[]);
+  const rank = new Map(order.map((id, i) => [id, i]));
+  return list.map((p, i) => ({ p, i })).sort((a, b) =>
+    (rank.get(a.p.blueprintId) ?? 1e9) - (rank.get(b.p.blueprintId) ?? 1e9) || a.i - b.i).map(x => x.p);
+}
 export async function POST(request: Request) {
   if (!(await ownerAuthorized(request))) return out({ error: "Sign in to NOVÉA Management first." }, 401);
   let body: { action?: string; blueprintId?: number; title?: string; image?: string; any?: boolean; all?: boolean } = {};
@@ -94,9 +102,9 @@ export async function POST(request: Request) {
         if (gone.has(c.blueprintId) || seen.has(c.blueprintId)) continue;
         seen.set(c.blueprintId, { blueprintId: c.blueprintId, title: c.title, image: c.image || undefined });
       }
-      return out({ products: [...seen.values()], shopCards: saved.list.length, noId, savedAt: saved.at });
+      return out({ products: await newestFirst([...seen.values()]), shopCards: saved.list.length, noId, savedAt: saved.at });
     }
-    return out({ products: (await products(new URL(request.url).origin)).filter(x => !gone.has(x.blueprintId)), fallback: true });
+    return out({ products: await newestFirst((await products(new URL(request.url).origin)).filter(x => !gone.has(x.blueprintId))), fallback: true });
   }
   if (!Number.isSafeInteger(body.blueprintId)) return out({ error: "Unknown product." }, 400);
   const p = { blueprintId: body.blueprintId as number,

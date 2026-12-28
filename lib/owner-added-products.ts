@@ -84,6 +84,12 @@ async function printify<T>(path: string): Promise<T> {
   throw Error(last);
 }
 
+/** Products the owner added, newest first (the list keeps adding order). */
+export async function ownerAddedNewestFirst(): Promise<number[]> {
+  const added = await readFile(OWNER_ADDED_PATH).catch(() => null);
+  return (added?.items ?? []).map(s => s.blueprintId).reverse();
+}
+
 export function guessCategory(title: string): string {
   const t = title.toLowerCase();
   if (/necklace|bracelet|earring|pendant|charm|cufflink|\bring\b(?!-spun)|jewel|anklet|locket|keychain|key ring/.test(t)) return "Accessories";
