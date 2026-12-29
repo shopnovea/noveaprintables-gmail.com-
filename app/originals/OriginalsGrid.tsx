@@ -32,11 +32,11 @@ export default function OriginalsGrid() {
   return <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(180px,1fr))", gap: 14, alignItems: "stretch" }}>
     {list.map(d => <button key={d.id} type="button" onClick={() => void open(d)} disabled={!!busy}
       style={{ display: "flex", flexDirection: "column", gap: 6, padding: 0, border: "1px solid #EADDE3", borderRadius: 14, background: "#fff",
-        cursor: "pointer", overflow: "hidden", textAlign: "left", opacity: busy && busy !== d.id ? .6 : 1, font: "inherit" }}>
+        cursor: "pointer", overflow: "hidden", textAlign: "left", font: "inherit" }}>
       <img src={d.mockups[0]} alt={shortName(d)} loading="lazy" style={{ width: "100%", aspectRatio: "1/1", objectFit: "contain", background: "#F7F5F3", padding: 6, boxSizing: "border-box" }} />
       <span style={{ padding: "0 12px", fontSize: 14, fontWeight: 700, color: "#2B1D23", lineHeight: 1.3, minHeight: "2.6em",
-        display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{busy === d.id ? "Opening…" : shortName(d)}</span>
-      <span style={{ margin: "auto 12px 12px", color: plum, fontWeight: 700, fontSize: 13 }}>Personalize it →</span>
+        display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{shortName(d)}</span>
+      <span style={{ margin: "auto 12px 12px", color: plum, fontWeight: 700, fontSize: 13 }}>{busy === d.id ? "Opening…" : "Personalize it →"}</span>
     </button>)}
   </div>;
 }
