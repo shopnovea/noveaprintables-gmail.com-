@@ -2810,7 +2810,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     if (quickDone.current || !draftReady || !objects.length) return;
     if (new URLSearchParams(window.location.search).get("quick") !== "1") return;
     quickDone.current = true;
-    setBuyHelp("Your picture is on it! Check the box to confirm, then tap Add to cart.");
+    setBuyHelp("Your picture is on it! Pick your size and color, check the box to confirm, then tap Add to cart.");
     const t = setTimeout(() => document.getElementById("novea-confirm-design")?.scrollIntoView({ behavior: "smooth", block: "start" }), 900);
     return () => clearTimeout(t);
   }, [draftReady, objects.length]);
