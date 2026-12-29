@@ -165,6 +165,12 @@ export async function POST(request: Request) {
       await writeIndex(db, index.filter(d => d.id !== productId));
       return reply({ success: true, message: "Removed from your site. (Printify was not changed.)" });
     }
+    if (body.action === "ready") {
+      const readyId = typeof body.readyId === "string" && /^[a-z0-9-]{2,60}$/.test(body.readyId) ? body.readyId : "";
+      const index = await readIndex(db);
+      await writeIndex(db, index.map(d => d.id === productId ? { ...d, readyId: readyId || undefined } : d));
+      return reply({ success: true });
+    }
     if (body.action === "shop") {
       const index = await readIndex(db);
       await writeIndex(db, index.map(d => d.id === productId ? { ...d, showInShop: !!body.showInShop } : d));

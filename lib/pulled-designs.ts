@@ -1,6 +1,8 @@
 /** Ready designs the owner pulled in from her saved Printify products (owner 12/27).
  * Stored as public files: novea-option-photos/ready-designs/index.json plus pictures. */
 export type PulledDesign = {
+  /** Opens as this personalizable ready design instead of the flat picture. */
+  readyId?: string;
   id: string;            // Printify product id
   title: string;
   design: string;        // public picture of the design (see-through PNG when Printify has one)

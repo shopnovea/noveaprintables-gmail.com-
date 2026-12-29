@@ -56,7 +56,7 @@ export function usePulledMockups(blueprintId?: number): string[] {
       const m: Record<number, string[]> = {};
       for (const d of list) {
         if (d.blueprintId && d.mockups.length) (m[d.blueprintId] ??= []).push(...d.mockups);
-        if (d.design) for (const u of d.mockups) designByMockup[u] = d.design;
+        if (d.readyId || d.design) for (const u of d.mockups) designByMockup[u] = d.readyId ? "ready:" + d.readyId : d.design;
       }
       mockupCache = m; return m;
     });
@@ -71,6 +71,12 @@ export function designForMockup(url?: string | null): string | undefined {
 }
 /** Hand the design to the editor; it appears there when the product opens. */
 export async function startWithDesign(design: string): Promise<void> {
+  // Owner 12/29: a product set to open as a personalizable ready design.
+  if (design.startsWith("ready:")) {
+    sessionStorage.removeItem("novea-studio-product-handoff-v1");
+    sessionStorage.setItem("novea-open-ready-v1", design.slice(6));
+    return;
+  }
   const img = new Image(); img.crossOrigin = "anonymous"; img.src = design; await img.decode();
   const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
   c.getContext("2d")!.drawImage(img, 0, 0);

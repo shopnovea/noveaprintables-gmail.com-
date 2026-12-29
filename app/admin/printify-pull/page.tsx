@@ -1,11 +1,12 @@
 "use client";
+import { PERSONALIZE_DESIGNS } from "../../../lib/personalize-designs";
 import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 
 /** Owner tool (12/27): bring designs she made and saved in Printify onto the site.
  * Printify is only read; nothing is published, ordered or changed there. */
 type Row = { id: string; title: string; created: string; photo: string; onSite: boolean };
-type OnSite = { id: string; title: string; design: string; mockups: string[]; showInShop: boolean };
+type OnSite = { id: string; title: string; design: string; mockups: string[]; showInShop: boolean; readyId?: string };
 const plum = "#652C46";
 
 async function ownerPost(json: unknown) {
@@ -66,6 +67,12 @@ export default function PrintifyPull() {
         <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
           <input type="checkbox" checked={d.showInShop} disabled={!d.mockups.length || !!busy}
             onChange={e => void act("shop", d.id, { showInShop: e.target.checked })} />Show photos on the product</label>
+        <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 14 }}>Opens as
+          <select value={d.readyId ?? ""} disabled={!!busy} onChange={e => void act("ready", d.id, { readyId: e.target.value })}
+            style={{ padding: "6px 8px", borderRadius: 8, border: "1px solid #ccc", maxWidth: 260 }}>
+            <option value="">This picture (as is)</option>
+            {PERSONALIZE_DESIGNS.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
+          </select></label>
         <button type="button" style={btn(true)} disabled={!!busy} onClick={() => void act("remove", d.id)}>Remove from site</button>
       </div>)}
     </section>}

@@ -261,6 +261,16 @@ const READY_DESIGNS: ReadyDef[] = [
   { id: "engaged-back", label: "Our Next Chapter", icon: "💍", name: "", pieces: [
     { kind: "art", src: "/ready/engaged-back.webp", aspect: 1065 / 1477,
       slots: [{ key: "names", label: "Your names", def: "Emma & James", x: .5, y: .79, w: .62, h: .09, color: "#3b2418", font: "Great Vibes" }] } ] },
+  { id: "wedding-lantern", label: "Wedding · lantern", icon: "💒", name: "", pieces: [
+    { kind: "art", src: "/ready/wedding-lantern.webp", aspect: 1087 / 1446,
+      slots: [{ key: "names", label: "Your names", def: "Emily & James", x: .5, y: .5, w: .62, h: .085, color: "#7a1229", font: "Great Vibes" },
+        { key: "date", label: "Date", def: "Saturday, May 23, 2027", x: .5, y: .625, w: .5, h: .035, color: "#5b1a24", font: "Georgia" },
+        { key: "place", label: "Place", def: "The Willow Creek Barn · Riverdale, NY", x: .5, y: .672, w: .58, h: .033, color: "#5b1a24", font: "Georgia" }] } ] },
+  { id: "wedding-hydrangea", label: "Wedding · hydrangea", icon: "💒", name: "", pieces: [
+    { kind: "art", src: "/ready/wedding-hydrangea.webp", aspect: 1122 / 1402,
+      slots: [{ key: "names", label: "Your names", def: "Emily & James", x: .5, y: .45, w: .6, h: .085, color: "#1f3d22", font: "Great Vibes" },
+        { key: "date", label: "Date", def: "Saturday, May 23, 2027", x: .5, y: .64, w: .5, h: .035, color: "#2f3a2a", font: "Georgia" },
+        { key: "place", label: "Place", def: "The Willow Creek Barn · Riverdale, NY", x: .5, y: .69, w: .56, h: .033, color: "#2f3a2a", font: "Georgia" }] } ] },
   { id: "teacher", label: "Teacher", icon: "🍎", name: "", pieces: [
     { kind: "art", src: "/ready/teacher-chalkboard.webp", aspect: 977 / 666,
       slots: [{ key: "name", label: "Teacher's name", def: "Mrs. Smith", x: .502, y: .813, w: .44, h: .11, color: "#c8202a", font: "Lobster" }] } ] },
@@ -2812,6 +2822,16 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   // the shopper is taken to it, instead of a greyed-out button. The same
   // checks still run before any payment.
   const [buyHelp, setBuyHelp] = useState("");
+  // Owner 12/29: Originals can open straight into a personalizable design (?ready=).
+  const readyParamDone = useRef(false);
+  useEffect(() => {
+    if (readyParamDone.current || !draftReady) return;
+    readyParamDone.current = true;
+    let r = new URLSearchParams(window.location.search).get("ready");
+    try { const k = sessionStorage.getItem("novea-open-ready-v1"); if (k) { r = r || k; sessionStorage.removeItem("novea-open-ready-v1"); } } catch { /* ignore */ }
+    if (r && READY_DESIGNS.some(d => d.id === r)) applyReady(r);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftReady]);
   // Owner 12/29 (option A): arrived from "Add to cart" in the gift picker.
   const quickDone = useRef(false);
   useEffect(() => {

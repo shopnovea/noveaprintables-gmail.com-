@@ -17,7 +17,7 @@ export default function OriginalsGrid() {
   if (!list.length) return <p style={{ textAlign: "center" }}>New designs are on the way. Check back soon!</p>;
   async function open(d: PulledDesign) {
     setBusy(d.id);
-    try { if (d.design) await startWithDesign(d.design); } catch { /* open plain */ }
+    try { if (d.readyId) await startWithDesign("ready:" + d.readyId); else if (d.design) await startWithDesign(d.design); } catch { /* open plain */ }
     window.location.assign(d.variantId && d.blueprintId
       ? `/creative-studio/products/editor?variant=${d.variantId}&blueprintId=${d.blueprintId}`
       : "/creative-studio/products?q=" + encodeURIComponent(d.title));
