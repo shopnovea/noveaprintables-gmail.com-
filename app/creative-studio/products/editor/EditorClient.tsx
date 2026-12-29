@@ -2554,6 +2554,23 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     });
   }
 
+  // Owner 12/29 "the drag buttons are behind the scenes": when a picture is bigger
+  // than the print area, its corner squares sit at the visible edge instead.
+  function cornerInside(obj: DesignObject, corner: string): React.CSSProperties | undefined {
+    if (obj.type !== "photo" || Math.abs(((obj.rotation % 360) + 360) % 360) > 0.5) return undefined;
+    const w = obj.scale, h = obj.scale * RATIO / (obj.aspect || RATIO);
+    if (!(w > 0 && h > 0)) return undefined;
+    const over = (edge: number, size: number) => edge < 0 ? (-edge / size) * 100 : 0;
+    const left = over(obj.x - w / 2, w), right = over(100 - (obj.x + w / 2), w);
+    const top = over(obj.y - h / 2, h), bottom = over(100 - (obj.y + h / 2), h);
+    const st: React.CSSProperties = {};
+    if (corner[0] === "t" && top) st.top = `calc(${top}% + 2px)`;
+    if (corner[0] === "b" && bottom) st.bottom = `calc(${bottom}% + 2px)`;
+    if (corner[1] === "l" && left) st.left = `calc(${left}% + 2px)`;
+    if (corner[1] === "r" && right) st.right = `calc(${right}% + 2px)`;
+    return Object.keys(st).length ? st : undefined;
+  }
+
   async function renderArtwork(preview: boolean, objs: DesignObject[], bg: string): Promise<Blob> {
     const canvas = document.createElement("canvas");
 
@@ -3519,9 +3536,10 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                   selected === obj.id ? "active" : ""
                 }`}
                 style={{
-                  // Owner 12/27: the picked item comes to the front while you edit
-                  // it, so its corners and turn handle are never hidden.
-                  zIndex: selected === obj.id ? 900 : index + 1,
+                  // Owner 12/27: the picked item comes to the front while you edit it.
+                  // Owner 12/29: but a picture never covers the words on top of it
+                  // (her names vanished when she tapped the wedding picture).
+                  zIndex: selected === obj.id && !objects.slice(index + 1).some(o => o.type === "text") ? 900 : index + 1,
                   left: `${obj.x}%`,
                   top: `${obj.y}%`,
                   transform: `translate(-50%, -50%) rotate(${obj.rotation}deg)`,
@@ -3591,6 +3609,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
                         <div
                           key={corner}
                           className={`handle ${corner}`}
+                          style={cornerInside(obj, corner)}
                           title="Drag to resize"
                           onPointerDown={(e) =>
                             startDrag(e, obj, "resize")
