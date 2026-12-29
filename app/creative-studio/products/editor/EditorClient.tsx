@@ -2804,6 +2804,16 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   // the shopper is taken to it, instead of a greyed-out button. The same
   // checks still run before any payment.
   const [buyHelp, setBuyHelp] = useState("");
+  // Owner 12/29 (option A): arrived from "Add to cart" in the gift picker.
+  const quickDone = useRef(false);
+  useEffect(() => {
+    if (quickDone.current || !draftReady || !objects.length) return;
+    if (new URLSearchParams(window.location.search).get("quick") !== "1") return;
+    quickDone.current = true;
+    setBuyHelp("Your picture is on it! Check the box to confirm, then tap Add to cart.");
+    const t = setTimeout(() => document.getElementById("novea-confirm-design")?.scrollIntoView({ behavior: "smooth", block: "start" }), 900);
+    return () => clearTimeout(t);
+  }, [draftReady, objects.length]);
   // Owner 12/26: buy more than one of the same design (1–9; 10+ = bulk quote).
   const [qty, setQty] = useState(1);
   function buyStepMissing(): boolean {

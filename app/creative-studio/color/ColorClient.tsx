@@ -38,13 +38,13 @@ export default function ColorPage() {
     if (r.src.length > 4_500_000) throw new Error("This picture is too large to move. Try downloading it instead.");
     setPicked(r);
   }
-  async function toProduct(r: ColorResult, search?: string) {
+  async function toProduct(r: ColorResult, search?: string, quick = false) {
     if (r.src.length > 4_500_000) throw new Error("This picture is too large to move. Try downloading it instead.");
     sessionStorage.setItem(HANDOFF, JSON.stringify({ src: r.src, width: r.width, height: r.height, created: Date.now() }));
     // Lets the product tool keep coloring the same page (best effort: storage can be full).
     try { sessionStorage.setItem(HANDOFF_COLORING, JSON.stringify({ lineArt: d!.image, title: d!.name, blankWhite: r.blankWhite, clearSrc: r.blankWhite ? r.clearSrc : undefined })); }
     catch { try { sessionStorage.removeItem(HANDOFF_COLORING); } catch { /* ignore */ } }
-    window.location.assign("/creative-studio/products?fromStudio=1" + (search ? "&q=" + encodeURIComponent(search) : ""));
+    window.location.assign("/creative-studio/products?fromStudio=1" + (search ? "&q=" + encodeURIComponent(search) : "") + (quick ? "&quick=1" : ""));
   }
   async function download(render: () => Promise<ColorResult>) {
     const r = await render(); void keep(r);
@@ -53,7 +53,7 @@ export default function ColorPage() {
     const g = c.getContext("2d")!; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0);
     const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = `NOVEA-${d!.id}.png`; a.click();
   }
-  return <>{picked && <LooksGreatOn result={picked} onPick={s => void toProduct(picked, s)} onAll={() => void toProduct(picked)} onBack={() => setPicked(null)} />}
+  return <>{picked && <LooksGreatOn result={picked} onPick={s => void toProduct(picked, s)} onAll={() => void toProduct(picked)} onBack={() => setPicked(null)} onQuick={s => void toProduct(picked, s, true)} />}
   <ColorPicture lineArt={d.image} startLayer={saved.layer} startWhite={saved.white} title={d.name+(artCredit(d.id)?" · "+artCredit(d.id):"")} doneLabel="🎁 Put it on a gift" onDone={showGifts}
     onClose={() => window.location.assign("/creative-studio/gallery")}
     extra={render => <>

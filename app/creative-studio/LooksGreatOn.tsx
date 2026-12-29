@@ -38,21 +38,28 @@ function Mock({ kind, src }: { kind: string; src: string }) {
     <circle cx="100" cy="112" r="58" fill="none" stroke="#d9d2d5" strokeWidth="2" /></svg>;
 }
 
-export default function LooksGreatOn({ result, onPick, onAll, onBack }: {
+export default function LooksGreatOn({ result, onPick, onAll, onBack, onQuick }: {
   result: ColorResult; onPick: (search: string) => void; onAll: () => void; onBack: () => void;
+  /** Owner 12/29 (option A): straight to the product with the picture on it, at the add-to-cart step. */
+  onQuick?: (search: string) => void;
 }) {
   return <div role="dialog" aria-modal="true" aria-label="Pick a gift for your picture"
     style={{ position: "fixed", inset: 0, zIndex: 1100, background: "rgba(43,29,35,.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 14, fontFamily: "Arial, sans-serif" }}>
     <div style={{ background: "#fff", borderRadius: 18, width: "min(760px,100%)", maxHeight: "94vh", overflow: "auto", padding: "20px 18px 18px", color: "#2B1D23" }}>
       <h2 style={{ fontFamily: "Georgia, serif", color: plum, margin: "0 0 4px", fontSize: 26, textAlign: "center" }}>Looks great on…</h2>
-      <p style={{ margin: "0 0 16px", textAlign: "center", fontSize: 15 }}>Pick a gift. Your colors come with you, and you can add a name next.</p>
+      <p style={{ margin: "0 0 16px", textAlign: "center", fontSize: 15 }}>Tap Add to cart, or More choices for other styles. Your colors come with you.</p>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 12 }}>
-        {LOOKS_GREAT_ON.map(p => <button key={p.key} type="button" onClick={() => onPick(p.search)}
-          style={{ border: "1px solid #EADDE3", borderRadius: 14, background: "#FAF6F8", padding: "10px 10px 12px", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 6, font: "inherit", color: "inherit" }}>
-          <span style={{ width: "100%", aspectRatio: "1/1", display: "block" }}><Mock kind={p.key} src={result.src} /></span>
+        {LOOKS_GREAT_ON.map(p => <div key={p.key}
+          style={{ border: "1px solid #EADDE3", borderRadius: 14, background: "#FAF6F8", padding: "10px 10px 12px", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+          <button type="button" onClick={() => onPick(p.search)} aria-label={"Customize a " + p.label}
+            style={{ border: 0, background: "none", padding: 0, width: "100%", cursor: "pointer" }}>
+            <span style={{ width: "100%", aspectRatio: "1/1", display: "block" }}><Mock kind={p.key} src={result.src} /></span></button>
           <b style={{ fontSize: 16 }}>{p.label}</b>
-          <span style={{ background: plum, color: "#fff", borderRadius: 18, padding: "7px 14px", fontWeight: 700, fontSize: 14 }}>Customize</span>
-        </button>)}
+          {onQuick && <button type="button" onClick={() => onQuick(p.search)}
+            style={{ background: plum, color: "#fff", border: 0, borderRadius: 18, padding: "8px 14px", fontWeight: 700, fontSize: 14, cursor: "pointer", width: "100%" }}>🛒 Add to cart</button>}
+          <button type="button" onClick={() => onPick(p.search)}
+            style={{ background: "#fff", color: plum, border: `1px solid ${plum}`, borderRadius: 18, padding: "7px 14px", fontWeight: 700, fontSize: 13, cursor: "pointer", width: "100%" }}>More choices</button>
+        </div>)}
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center", marginTop: 16 }}>
         <button type="button" onClick={onAll} style={{ background: "#fff", color: plum, border: `2px solid ${plum}`, borderRadius: 22, padding: "10px 18px", fontWeight: 700, cursor: "pointer" }}>See all gifts</button>

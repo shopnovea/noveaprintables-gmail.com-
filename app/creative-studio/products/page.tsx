@@ -3448,6 +3448,15 @@ for(const p of publishedProducts){
    function syncFromUrl(){
      const params=new URLSearchParams(window.location.search);
      setFromStudio(params.get("fromStudio")==="1");
+     // Owner 12/29 (option A): "Add to cart" from the gift picker opens the
+     // first matching product straight away, at the add-to-cart step.
+     if(params.get("fromStudio")==="1"&&params.get("quick")==="1"){
+       let tries=0;const t=setInterval(()=>{
+         const a=document.querySelector<HTMLAnchorElement>("a.novea-purchase-link[href*='editor?variant=']");
+         if(a){clearInterval(t);window.location.replace(a.getAttribute("href")+"&quick=1");}
+         else if(++tries>160)clearInterval(t);
+       },250);
+     }
      // Site-wide header search sends ?q=… here.
      const q=params.get("q");
      if(q!==null)setSearchQuery(q.slice(0,80));
