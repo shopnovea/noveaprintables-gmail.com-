@@ -208,9 +208,21 @@ export async function POST(request: Request) {
     const fromPrintify = imgs[0]?.width && imgs[0]?.height ? imgs[0].width / imgs[0].height : 1;
     const aspect = size ? size.w / size.h : fromPrintify;
 
-    // Mockup photos: the main one first, up to 6.
-    const photos = [...(p.images ?? []).filter(i => i.is_default), ...(p.images ?? []).filter(i => !i.is_default)]
-      .map(i => i.src).filter((s): s is string => !!s && /^https:\/\//.test(s));
+    // Mockup photos: the main one first. Owner 12/29 (wedding invitation): Printify
+    // has one photo per size/color, so the first 5 were all the same front.
+    // Take one photo per camera view (front, back, side…), from the main
+    // size/color first, then other views.
+    const all = (p.images ?? []).filter(i => i.src && /^https:\/\//.test(i.src));
+    const main = all.find(i => i.is_default) ?? all[0];
+    const mainVariants = new Set(main?.variant_ids ?? []);
+    const sameVariant = (i: PImage) => (i.variant_ids ?? []).some(v => mainVariants.has(v));
+    const ordered = [...(main ? [main] : []), ...all.filter(i => i !== main && sameVariant(i)), ...all.filter(i => i !== main && !sameVariant(i))];
+    const view = (i: PImage) => {
+      try { const u = new URL(i.src as string); return u.searchParams.get("camera_label") || (u.pathname.split("/")[4] ?? "") || i.position || i.src as string; }
+      catch { return i.position || (i.src as string); }
+    };
+    const seenView = new Set<string>(); const photos: string[] = [];
+    for (const i of ordered) { const k = view(i); if (seenView.has(k)) continue; seenView.add(k); photos.push(i.src as string); }
     // All photos at once (up to 5), not one after another.
     const got = await Promise.all([...new Set(photos)].slice(0, 5).map(async (src, n) => {
       const f = await grab(src); return f ? await put("mockup-" + n, f) : "";
