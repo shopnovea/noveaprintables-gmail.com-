@@ -92,3 +92,28 @@ export async function uploadApprovedArtwork(
 
   return result;
 }
+
+/** Owner 12/29 Front & back cards: the approved file is both sides stacked
+ * (front on top). Each half goes to Printify as its own exact-size image, so
+ * every side is placed the same proven way (centered, scale 1). */
+export async function uploadDuplexSides(
+  orderId: string, bytes: Buffer, approvedHash: string, expectedWidth: number, expectedHeight: number
+): Promise<{ front: string; back: string }> {
+  if (getFulfillmentMode() === "disabled") throw new Error("Fulfillment is disabled.");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId)) throw new Error("Invalid order ID.");
+  if (createHash("sha256").update(bytes).digest("hex") !== approvedHash) throw new Error("Artwork does not match customer approval.");
+  if (bytes.length < 33 || bytes.readUInt32BE(16) !== expectedWidth || bytes.readUInt32BE(20) !== expectedHeight || expectedHeight % 2 !== 0)
+    throw new Error("Invalid artwork dimensions.");
+  const sharp = (await import("sharp")).default;
+  const half = expectedHeight / 2;
+  const out: Record<"front" | "back", string> = { front: "", back: "" };
+  for (const [side, top] of [["front", 0], ["back", half]] as const) {
+    const png = await sharp(bytes).extract({ left: 0, top, width: expectedWidth, height: half }).png().toBuffer();
+    const r = await printifyRequest<ArtworkUpload>("/uploads/images.json", "POST",
+      { file_name: `NOVEA-${orderId}-${side}.png`, contents: png.toString("base64") });
+    if (!r?.id || r.width !== expectedWidth || r.height !== half || r.mime_type !== "image/png")
+      throw new Error("Printify artwork verification failed.");
+    out[side] = r.id;
+  }
+  return out;
+}

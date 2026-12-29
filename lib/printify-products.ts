@@ -17,6 +17,8 @@ type ProductRequest = {
   orderId: string;
   productType: string;
   artworkId: string;
+  /** Front & back cards (owner 12/29): Printify uploads of each half. */
+  duplexSides?: { front: string; back: string };
 };
 
 type PrintifyArtwork = {
@@ -92,6 +94,19 @@ export async function createPersonalizedProduct(
     );
   }
 
+  // Front & back cards need both halves, each the size of one side.
+  let duplexSides: { front: string; back: string } | null = null;
+  if (product.duplex) {
+    const sides = request.duplexSides;
+    if (!sides?.front || !sides?.back) throw new Error("Both card sides are required.");
+    for (const id of [sides.front, sides.back]) {
+      const up = await printifyRequest<PrintifyArtwork>(`/uploads/${encodeURIComponent(id)}.json`);
+      if (up.id !== id || up.width !== product.printWidth || up.height !== product.printHeight / 2 || up.mime_type !== "image/png")
+        throw new Error("Card side artwork could not be verified.");
+    }
+    duplexSides = sides;
+  }
+
   const { shopId } = getPrintifyConfig();
 
   // Shoes (owner 12/27): the design prints on both shoes, right way up on slides.
@@ -138,15 +153,13 @@ export async function createPersonalizedProduct(
         print_areas: [
           {
             variant_ids: [product.variantId],
-            // Front & back (owner 12/29): the file is both sides stacked, front
-            // on top. It's as wide as the card and twice as tall, so centering
-            // it on the card's bottom edge shows the top half (front), and on
-            // the top edge shows the bottom half (back).
+            // Front & back (owner 12/29): each half of the approved file was
+            // uploaded on its own; each prints centered on its side.
             placeholders: product.duplex
               ? (["front","back"] as const).map(position=>({
                   position,
                   ...(product.decorationMethod?{decoration_method:product.decorationMethod}:{}),
-                  images:[{id:artwork.id,x:0.5,y:position==="front"?1:0,scale:1,angle:0}]
+                  images:[{id:duplexSides![position],x:0.5,y:0.5,scale:1,angle:0}]
                 }))
               : positions.map(
               position=>({

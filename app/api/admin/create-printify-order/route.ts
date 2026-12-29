@@ -10,6 +10,8 @@ import {
 import {
   createPersonalizedProduct,
 } from "../../../../lib/printify-products";
+import { uploadDuplexSides } from "../../../../lib/printify-artwork";
+import { parseMerchType, DUPLEX_SPOT } from "../../../../lib/merch-product-type";
 
 import {
   createPrintifyOrder,
@@ -294,12 +296,21 @@ export async function POST(request: Request) {
           );
         }
 
+        // Front & back cards (owner 12/29): send each side as its own picture.
+        let duplexSides: { front: string; back: string } | undefined;
+        if (parseMerchType(reservedProduct.product_type)?.spot === DUPLEX_SPOT) {
+          const file = await admin.storage.from("customer-artwork").download(reservedProduct.artwork_path);
+          if (file.error || !file.data) throw new Error("Approved artwork is unavailable.");
+          duplexSides = await uploadDuplexSides(orderId, Buffer.from(await file.data.arrayBuffer()),
+            reservedProduct.approved_artwork_hash, reservedProduct.print_width, reservedProduct.print_height);
+        }
         const personalized =
           await createPersonalizedProduct({
             orderId,
             productType: reservedProduct.product_type,
             artworkId:
               reservedProduct.printify_artwork_id,
+            ...(duplexSides ? { duplexSides } : {}),
           });
 
         printifyProductId = personalized.id;

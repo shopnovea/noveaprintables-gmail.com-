@@ -1,6 +1,6 @@
 import { checkoutTaxCents, stripeFeesCents } from "./stripe-tax";
 import { verifyCartUnit, isCartOrder, stripeBaseId } from "./cart-payment-check";
-import { parseMerchType } from "./merch-product-type";
+import { parseMerchType, DUPLEX_SPOT } from "./merch-product-type";
 import {resolveKeepsakeProduct} from "./baby-kids-product";
 import "server-only";
 
@@ -9,7 +9,7 @@ import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { LARGE_ARTWORK_LIMIT } from "./artwork-limits";
 import { getFulfillmentMode, getKeepsakeProduct, verifyFulfillmentCost } from "./keepsake-config";
-import { uploadApprovedArtwork } from "./printify-artwork";
+import { uploadApprovedArtwork, uploadDuplexSides } from "./printify-artwork";
 import { createPersonalizedProduct } from "./printify-products";
 import { sendOwnerAlert } from "./owner-alerts";
 import { createPrintifyOrder, verifyPrintifyOrderCost, authorizePrintifyProduction, PrintifyCostsPending } from "./printify-orders";
@@ -313,9 +313,14 @@ export async function processAutomaticOrder(db: DB, orderId: string): Promise<Pr
             reserved.approved_artwork_hash !== order.approved_artwork_hash) {
           throw new Error("Product reservation mismatch.");
         }
+        // Front & back cards (owner 12/29): send each side as its own picture.
+        const duplexSides = parseMerchType(order.product_type)?.spot === DUPLEX_SPOT
+          ? await uploadDuplexSides(orderId, await approvedFile(db, order), order.approved_artwork_hash, order.print_width, order.print_height)
+          : undefined;
         const product = await createPersonalizedProduct({
           orderId, productType: order.product_type,
           artworkId: order.printify_artwork_id,
+          ...(duplexSides ? { duplexSides } : {}),
         });
         createdId = product.id;
         const now = new Date().toISOString();
