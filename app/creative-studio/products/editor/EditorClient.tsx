@@ -1481,6 +1481,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   const [cartBanner,setCartBanner]=useState("");
   useEffect(() => {
     try {
+      // Owner 12/29: set when a design was tapped (Originals / shop); read once here.
+      const skipDraft = sessionStorage.getItem("novea-skip-draft-v1") === "1";
+      sessionStorage.removeItem("novea-skip-draft-v1");
       // Owner 12/25: "Edit design" from the cart brings back that exact design.
       const cartKey = new URLSearchParams(window.location.search).get("cartEdit");
       const fromCart = cartKey ? readCart().find(i => i.productType + "|" + i.artworkHash === cartKey)?.layers : undefined;
@@ -1557,7 +1560,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         setDraftReady(true);
         return;
       }
-      const raw = sessionStorage.getItem(draftKey);
+      const raw = skipDraft ? null : sessionStorage.getItem(draftKey);
       if (raw && !new URLSearchParams(window.location.search).has("saved")) {
         const d = JSON.parse(raw);
         // Only bring back a design that was being made on THIS product.

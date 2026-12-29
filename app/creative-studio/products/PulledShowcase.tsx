@@ -71,6 +71,9 @@ export function designForMockup(url?: string | null): string | undefined {
 }
 /** Hand the design to the editor; it appears there when the product opens. */
 export async function startWithDesign(design: string): Promise<void> {
+  // Owner 12/29: tapping a design must open THAT design, never an older
+  // unfinished one left on the same product.
+  try { sessionStorage.setItem("novea-skip-draft-v1", "1"); } catch { /* ignore */ }
   // Owner 12/29: a product set to open as a personalizable ready design.
   if (design.startsWith("ready:")) {
     sessionStorage.removeItem("novea-studio-product-handoff-v1");
