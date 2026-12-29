@@ -37,6 +37,8 @@ export type KeepsakeProduct = {
   shippingPreference: "cheapest";
   printPosition: string;
   printPositions?: string[];
+  /** Owner 12/29: one print file holds the front (top half) and back (bottom half). */
+  duplex?: boolean;
   decorationMethod?:string;
   basicShippingMethod?: "economy" | "standard";
   enabled: boolean;

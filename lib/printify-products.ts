@@ -138,7 +138,17 @@ export async function createPersonalizedProduct(
         print_areas: [
           {
             variant_ids: [product.variantId],
-            placeholders: positions.map(
+            // Front & back (owner 12/29): the file is both sides stacked, front
+            // on top. It's as wide as the card and twice as tall, so centering
+            // it on the card's bottom edge shows the top half (front), and on
+            // the top edge shows the bottom half (back).
+            placeholders: product.duplex
+              ? (["front","back"] as const).map(position=>({
+                  position,
+                  ...(product.decorationMethod?{decoration_method:product.decorationMethod}:{}),
+                  images:[{id:artwork.id,x:0.5,y:position==="front"?1:0,scale:1,angle:0}]
+                }))
+              : positions.map(
               position=>({
                 position,
                 ...(product.decorationMethod?{decoration_method:product.decorationMethod}:{}),

@@ -25,3 +25,12 @@ export function spotName(position: string) {
   if (/left_?chest|chest_?left/.test(p)) return "Left chest";
   return p.replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
 }
+
+/** Owner 12/29: paper cards and invitations print on BOTH sides at no extra
+ * Printify cost. Only these offer "Front & back", and only when Printify lists
+ * a front and a back of the same size for the exact option. */
+export const DUPLEX_SPOT = "duplex";
+export function duplexRule(title: string): boolean {
+  if (/\b(?:playing|trading|tarot|gift cards?|card holders?|card cases?|phone|wallet)\b/i.test(title)) return false;
+  return /\b(?:post ?cards?|greeting cards?|invitations?|note ?cards?|flat cards?|folded cards?|thank you cards?|cards?)\b/i.test(title);
+}

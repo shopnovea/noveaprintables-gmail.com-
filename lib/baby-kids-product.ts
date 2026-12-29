@@ -125,6 +125,7 @@ function expansionKeepsake(expansion:NonNullable<Awaited<ReturnType<typeof resol
     quantity:1,approvalVersion:"1",maxFulfillmentCostCents:maximum,
     shippingPreference:"cheapest",printPosition:expansion.printPosition,
     printPositions:expansion.printPositions,
+    ...(expansion.duplex?{duplex:true}:{}),
     decorationMethod:expansion.decorationMethod,
     basicShippingMethod:expansion.shippingMethod,enabled:true
    };
@@ -132,12 +133,14 @@ function expansionKeepsake(expansion:NonNullable<Awaited<ReturnType<typeof resol
 
 /** Print spots a customer may pick for this exact option (owner, 12/21),
  * or [] when the product prints in one fixed spot. Read-only. */
-export async function customerSpotChoices(id:number):Promise<{defaultSpot:string;spots:Array<{position:string;width:number;height:number}>}>{
+export async function customerSpotChoices(id:number):Promise<{defaultSpot:string;spots:Array<{position:string;width:number;height:number}>;duplex?:{width:number;height:number}}>{
  const none={defaultSpot:"",spots:[]};
  if(longSleeveReplacementSku(id)||youthCompetitorSku(id)||budgetGarmentSku(id))return none;
  try{getKeepsakeProduct("merch-"+id);return none;}catch{/* not fixed */}
  if(await resolveBabyKidsVariant(id))return none;
  const sku=await resolveExpansionSku(id).catch(()=>null);
+ // Owner 12/29: cards with a same-size back can be designed Front & back.
+ if(sku?.duplexSize)return {defaultSpot:sku.printPosition,spots:[],duplex:sku.duplexSize};
  if(!sku?.spotChoices||sku.spotChoices.length<2)return none;
  return {defaultSpot:sku.printPosition,spots:sku.spotChoices};
 }

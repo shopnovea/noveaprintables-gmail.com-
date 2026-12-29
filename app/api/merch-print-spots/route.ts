@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   if (!/^[1-9][0-9]{1,8}$/.test(raw)) return NextResponse.json({ spots: [] }, { status: 400 });
   try {
     const r = await customerSpotChoices(Number(raw));
-    return NextResponse.json({ defaultSpot: r.defaultSpot, spots: r.spots.map(s => ({ ...s, label: spotName(s.position) })) },
+    return NextResponse.json({ defaultSpot: r.defaultSpot, spots: r.spots.map(s => ({ ...s, label: spotName(s.position) })), ...(r.duplex ? { duplex: r.duplex } : {}) },
       { headers: { "Cache-Control": "public, max-age=300" } });
   } catch { return NextResponse.json({ spots: [] }, { headers: { "Cache-Control": "no-store" } }); }
 }

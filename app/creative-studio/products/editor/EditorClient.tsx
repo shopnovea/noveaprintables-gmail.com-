@@ -1064,16 +1064,21 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   // Customer-chosen print spot (owner, 12/21): front or back on tees,
   // sweatshirts and hoodies; front or left chest on sweaters. The server
   // decides which spots this exact option allows and re-checks at checkout.
-  const [spotInfo,setSpotInfo]=useState<{defaultSpot:string;spots:Array<{position:string;width:number;height:number;label:string}>}>({defaultSpot:"",spots:[]});
+  const [spotInfo,setSpotInfo]=useState<{defaultSpot:string;spots:Array<{position:string;width:number;height:number;label:string}>;duplex?:{width:number;height:number}}>({defaultSpot:"",spots:[]});
   const [chosenSpot,setChosenSpot]=useState<string|null>(null);
   useEffect(()=>{
     let alive=true;setSpotInfo({defaultSpot:"",spots:[]});setChosenSpot(null);
     if(!/^[1-9][0-9]{1,8}$/.test(String(product.id)))return;
     fetch("/api/merch-print-spots?variantId="+product.id).then(r=>r.ok?r.json():null)
-      .then(j=>{if(alive&&j&&Array.isArray(j.spots)&&j.spots.length>1)setSpotInfo(j);}).catch(()=>{});
+      .then(j=>{if(alive&&j&&Array.isArray(j.spots)&&(j.spots.length>1||(j.duplex&&j.duplex.width>0)))setSpotInfo(j);}).catch(()=>{});
     return()=>{alive=false;};
   },[product.id]);
   const pickedSpot=chosenSpot&&chosenSpot!==spotInfo.defaultSpot?spotInfo.spots.find(s=>s.position===chosenSpot):undefined;
+  // Owner 12/29: Front & back for cards. The side not on screen waits here.
+  const duplexSize=spotInfo.duplex;
+  const [side,setSide]=useState<"front"|"back">("front");
+  const [otherSide,setOtherSide]=useState<{objects:DesignObject[];background:string}>({objects:[],background:"transparent"});
+  useEffect(()=>{setSide("front");setOtherSide({objects:[],background:"transparent"});},[product.id]);
   // Owner 12/25 (Printify template): the bottle cooler sleeve's strip is the
   // front panel on top (upright), the round base in the middle, and the
   // zipper/back panel on the bottom (upside down). Each panel is ~46% of it.
@@ -1253,6 +1258,17 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   const [proofLoading, setProofLoading] = useState(false);
   useEffect(() => () => { if (proof) URL.revokeObjectURL(proof.url); }, [proof]);
   const hasArtwork = objects.some(obj => obj.type === "photo" ? !!obj.src : !!obj.text?.trim());
+  // Owner 12/29: the back counts only when it has something on it.
+  const filled = (list: DesignObject[]) => list.some(obj => obj.type === "photo" ? !!obj.src : !!obj.text?.trim());
+  const backObjects = side === "back" ? objects : otherSide.objects;
+  const frontObjects = side === "front" ? objects : otherSide.objects;
+  const duplexActive = !!duplexSize && filled(backObjects);
+  function switchSide(to: "front" | "back") {
+    if (to === side) return;
+    setOtherSide({ objects, background: storedBackground });
+    setObjects(otherSide.objects); setBackground(otherSide.background);
+    setSelected(null); setSide(to);
+  }
   // "Change product": carry this design to any other product, the same way
   // Creative Studio hands artwork to the shop.
   const [switchingProduct,setSwitchingProduct]=useState(false);
@@ -1539,6 +1555,13 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           setObjects(layers);
           nextId.current = Math.max(0, ...layers.map(o => o.id)) + 1;
           if (validBackground(d.background)) setBackground(d.background);
+          if (d.back && Array.isArray(d.back.objects) && d.back.objects.length) {
+            const backLayers: DesignObject[] = d.back.objects.map((o: DesignObject) => ({...o,
+              x: 50 + (o.x - 50) * d.width * factor / PRINT_WIDTH, y: 50 + (o.y - 50) * d.height * factor / PRINT_HEIGHT,
+              scale: o.scale * d.width * factor / PRINT_WIDTH, aspect: o.aspect || d.width / d.height }));
+            setOtherSide({ objects: backLayers, background: validBackground(d.back.background) ? d.back.background : "transparent" });
+            nextId.current = Math.max(nextId.current, ...backLayers.map(o => o.id + 1));
+          }
         }
       }
     } catch { setDraftWarning("Unable to restore your working design."); }
@@ -1547,10 +1570,15 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   useEffect(() => {
     if (!draftReady) return;
     try {
-      sessionStorage.setItem(draftKey, JSON.stringify({productId: product.id, objects: objects.map(o => ({...o, clearSrc: undefined, fullSrc: undefined})), background: storedBackground, width: PRINT_WIDTH, height: PRINT_HEIGHT}));
+      // Owner 12/29: keep both sides of a Front & back card.
+      const strip = (l: DesignObject[]) => l.map(o => ({...o, clearSrc: undefined, fullSrc: undefined}));
+      const frontBg = side === "front" ? storedBackground : otherSide.background, backBg = side === "back" ? storedBackground : otherSide.background;
+      sessionStorage.setItem(draftKey, JSON.stringify({productId: product.id, objects: strip(frontObjects), background: frontBg,
+        ...(backObjects.length ? {back: {objects: strip(backObjects), background: backBg}} : {}), width: PRINT_WIDTH, height: PRINT_HEIGHT}));
       setDraftWarning("");
     } catch { try { sessionStorage.removeItem(draftKey); } catch {} setDraftWarning("Your working design is too large or browser storage is unavailable. Save your design before switching products or refreshing."); }
-  }, [draftReady, objects, storedBackground, PRINT_WIDTH, PRINT_HEIGHT]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftReady, objects, storedBackground, PRINT_WIDTH, PRINT_HEIGHT, side, otherSide]);
 
   useEffect(()=>{
     if(!draftReady)return;
@@ -1803,7 +1831,16 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     saveLock.current = true;
     setSaving(true); setError(""); setMessage("");
     try {
-      const layers = await Promise.all(objects.map(async obj => {
+      // Owner 12/29: a Front & back card saves both sides (front first).
+      const savable = (list: DesignObject[]) => Promise.all(list.map(async obj => {
+        if (obj.type !== "photo" || !obj.src || !obj.src.startsWith("blob:")) return {...obj, clearSrc: undefined, fullSrc: undefined};
+        const b = await (await fetch(obj.src)).blob();
+        const src = await new Promise<string>((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result)); r.onerror = () => reject(new Error("Unable to save photo.")); r.readAsDataURL(b); });
+        return {...obj, src, fullSrc: undefined};
+      }));
+      const backSave = duplexSize && filled(backObjects) ? { objects: await savable(backObjects), background: side === "back" ? storedBackground : otherSide.background } : null;
+      const frontBackground = side === "front" ? background : otherSide.background;
+      const layers = await Promise.all(frontObjects.map(async obj => {
         if (obj.type !== "photo" || !obj.src || !obj.src.startsWith("blob:")) return {...obj, clearSrc: undefined, fullSrc: undefined};
         const blob = await (await fetch(obj.src)).blob();
         const src = await new Promise<string>((resolve, reject) => {
@@ -1821,7 +1858,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       const ctx = canvas.getContext("2d");
       if (!ctx) { bitmap.close(); throw new Error("Unable to create thumbnail."); }
       ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height); bitmap.close();
-      const design_data = {version: 1, format: "keepsake-layers", background, objects: layers, thumbnail: canvas.toDataURL("image/jpeg", .8), ...(expansionBlueprintId ? {blueprintId: expansionBlueprintId} : {})};
+      const design_data = {version: 1, format: "keepsake-layers", background: frontBackground, objects: layers, ...(backSave ? {back: backSave} : {}), thumbnail: canvas.toDataURL("image/jpeg", .8), ...(expansionBlueprintId ? {blueprintId: expansionBlueprintId} : {})};
       if (new Blob([JSON.stringify(design_data)]).size > 8 * 1024 * 1024) throw new Error("Design is too large to save. Try smaller photos.");
       if (accountRef.current !== owner) throw new Error("Account changed. Please try again.");
       const values = {title, design_data, updated_at: new Date().toISOString()};
@@ -1867,7 +1904,10 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         });
         if (accountRef.current !== owner) return;
         if (objects.length && !window.confirm("Replace the current product design?")) return;
-        setObjects(layers); setBackground(d.background); setSelected(null);
+        setObjects(layers); setBackground(d.background); setSelected(null); setSide("front");
+        const backIn = d.back && Array.isArray(d.back.objects) ? (d.back.objects as DesignObject[]).filter(o => o && ["photo","text"].includes(o.type) && [o.x,o.y,o.scale,o.rotation].every(Number.isFinite) && o.scale > 0 &&
+          (o.type !== "photo" || (typeof o.src === "string" && /^(data:image\/(png|jpeg|webp);base64,|\/)/.test(o.src)))).map(o => ({...o, id: nextId.current++})) : [];
+        setOtherSide({ objects: backIn, background: d.back && validBackground(d.back.background) ? d.back.background : "transparent" });
         // A design from another product is copied; saving makes a new one for this product.
         setSavedId(sameProduct ? id : null); setDesignTitle(data.title || defaultTitle);
         setError(""); setMessage(sameProduct ? "Product design reopened for editing." : "Design copied from your other product. Check the placement, then save.");
@@ -2494,7 +2534,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     });
   }
 
-  async function generatePrintArtwork(preview = false): Promise<Blob> {
+  async function renderArtwork(preview: boolean, objs: DesignObject[], bg: string): Promise<Blob> {
     const canvas = document.createElement("canvas");
 
     const renderScale = preview ? Math.min(1, 480 / Math.max(PRINT_WIDTH, PRINT_HEIGHT)) : 1;
@@ -2511,11 +2551,11 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
 
-    paintBackground(ctx, background, PRINT_WIDTH, PRINT_HEIGHT);
+    paintBackground(ctx, bg, PRINT_WIDTH, PRINT_HEIGHT);
 
     await document.fonts.ready;
 
-    for (const obj of objects) {
+    for (const obj of objs) {
       const x = (obj.x / 100) * PRINT_WIDTH;
       const y = (obj.y / 100) * PRINT_HEIGHT;
 
@@ -2658,7 +2698,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       const o = output.getContext("2d");
       if (!o) throw new Error("Unable to create print artwork.");
       // The round base in the middle gets the background color, if any.
-      paintBackground(o, background, output.width, output.height);
+      paintBackground(o, bg, output.width, output.height);
       o.drawImage(canvas, 0, 0);
       if (sleeveBack) {
         o.save();
@@ -2681,6 +2721,19 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       }, "image/png");
     });
   }
+  // Owner 12/29 Front & back: the print file is both sides stacked, front on top.
+  async function generatePrintArtwork(preview = false): Promise<Blob> {
+    if (preview || !duplexActive) return renderArtwork(preview, objects, background);
+    const front = side === "front" ? { o: objects, b: background } : { o: otherSide.objects, b: otherSide.background };
+    const back = side === "back" ? { o: objects, b: background } : { o: otherSide.objects, b: otherSide.background };
+    const [fb, bb] = await Promise.all([renderArtwork(false, front.o, front.b), renderArtwork(false, back.o, back.b)]);
+    const [fi, bi] = await Promise.all([createImageBitmap(fb), createImageBitmap(bb)]);
+    const c = document.createElement("canvas"); c.width = fi.width; c.height = fi.height * 2;
+    const g = c.getContext("2d"); if (!g) { fi.close(); bi.close(); throw new Error("Unable to create print artwork."); }
+    g.drawImage(fi, 0, 0); g.drawImage(bi, 0, fi.height, fi.width, fi.height); fi.close(); bi.close();
+    return await new Promise<Blob>((ok, bad) => c.toBlob(b => b ? ok(b) : bad(new Error("Unable to create print artwork.")), "image/png"));
+  }
+
 
   const [livePreview, setLivePreview] = useState<string | null>(null);
   const [liveError, setLiveError] = useState(false);
@@ -2741,7 +2794,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         (testCheckout && !merchTestCheckoutEnabled) || testingCheckout ||
         checkoutLock.current || saveLock.current || importing) return;
     if (!approved || !approval || !proofCurrent) { setCheckoutError("Please confirm your finished design first."); return; }
-    if (!objects.some(obj => obj.type === "photo" ? !!obj.src : !!obj.text?.trim())) {
+    if (!filled(frontObjects) && !filled(backObjects)) {
       setCheckoutError("Please add artwork or text before checkout.");
       return;
     }
@@ -2759,7 +2812,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       }
       const authorization = `Bearer ${session.access_token}`;
       const blob = approval.blob;
-      const checkoutType = mousePadCheckout ? "mouse-pad" : "merch-" + product.id + (pickedSpot ? "-" + pickedSpot.position : "");
+      const checkoutType = mousePadCheckout ? "mouse-pad" : "merch-" + product.id + (duplexActive ? "-duplex" : pickedSpot ? "-" + pickedSpot.position : "");
       const saved = await uploadApprovedPrintArtwork(
         blob,checkoutType,product.id,session.access_token,testCheckout
       );
@@ -2910,7 +2963,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   async function addThisToCart(test = false, goToCart = false) {
     if (!cartAllowed || (test && !merchTestCheckoutEnabled) || checkoutLock.current || saveLock.current || importing || testingCheckout) return;
     if (!approved || !approval || !proofCurrent) { setCheckoutError("Please confirm your finished design first."); return; }
-    if (!objects.some(obj => obj.type === "photo" ? !!obj.src : !!obj.text?.trim())) {
+    if (!filled(frontObjects) && !filled(backObjects)) {
       setCheckoutError("Please add artwork or text first.");
       return;
     }
@@ -2923,7 +2976,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
       if (sessionError || !session?.access_token || session.user.id !== accountId || session.user.email !== accountEmail)
         throw new Error("Please sign in through My Designs and try again.");
-      const checkoutType = "merch-" + product.id + (pickedSpot ? "-" + pickedSpot.position : "");
+      const checkoutType = "merch-" + product.id + (duplexActive ? "-duplex" : pickedSpot ? "-" + pickedSpot.position : "");
       const saved = await uploadApprovedPrintArtwork(approval.blob, checkoutType, product.id, session.access_token, test);
       if (saved.success !== true || saved.productType !== checkoutType || saved.testMode !== test || typeof saved.artworkId !== "string" ||
           typeof saved.artworkHash !== "string" || !/^[0-9a-f]{64}$/.test(saved.artworkHash))
@@ -3031,8 +3084,15 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           {cartBanner&&<p role="status" style={{margin:"0 0 10px",padding:"8px 12px",borderRadius:10,background:"#E8F1EA",color:"#2F5E3B",fontWeight:700,fontSize:14,textAlign:"center"}}>{cartBanner}</p>}
           <h2 id="novea-your-design">Your design</h2>
           {printSpot&&<p style={{margin:"-8px 0 12px",textAlign:"center",fontSize:14,color:"#493B43"}}>
-            <b>Prints on: {spotLabel(printSpot)}</b>{" · "}{foldedPanel?"your design prints on the front":printInches(PRINT_WIDTH,PRINT_HEIGHT)}</p>}
+            <b>Prints on: {duplexSize?(side==="back"?"Back":"Front"):spotLabel(printSpot)}</b>{" · "}{foldedPanel?"your design prints on the front":printInches(PRINT_WIDTH,PRINT_HEIGHT)}</p>}
 
+          {duplexSize&&<div role="group" aria-label="Which side are you designing?" className="novea-spot-choice">
+            <span>Design the:</span>
+            {(["front","back"] as const).map(sd=><button key={sd} type="button" aria-pressed={side===sd} onClick={()=>switchSide(sd)}>
+              {sd==="front"?"Front":"Back"}{sd==="back"&&!filled(backObjects)?" (optional)":""}</button>)}
+          </div>}
+          {duplexSize&&side==="back"&&<p className="note" role="note" style={{textAlign:"center",margin:"-4px 0 10px"}}>
+            You're designing the <b>back</b>. Leave it empty for a blank back. Printing the back is free.</p>}
           {spotInfo.spots.length>1&&<div role="group" aria-label="Where should it print?" className="novea-spot-choice">
             <span>Where should it print?</span>
             {spotInfo.spots.map(s=>{const on=(chosenSpot??spotInfo.defaultSpot)===s.position;
@@ -3588,7 +3648,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
               </>
               :<ProductArtworkPreview
                 blueprintId={expansionBlueprintId} variantId={Number(product.id)}
-                position={printSpot}
+                position={duplexSize&&side==="back"?"back":printSpot}
                 name={product.name} option={product.option}
                 photo={finalProductPhoto.url}
                 artwork={hasArtwork?livePreview:null}

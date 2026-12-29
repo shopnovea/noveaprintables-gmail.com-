@@ -1,5 +1,5 @@
 import "server-only";
-import {customerSpotRule} from "./merch-product-type";
+import {customerSpotRule,duplexRule,DUPLEX_SPOT} from "./merch-product-type";
 import {getPrintifyConfig} from "./printify";
 import {requireUSPrintifyProvider} from "./us-supplier-only";
 import type {ApprovedMerchSku} from "./keepsake-approved-merch";
@@ -289,7 +289,7 @@ function primaryArea<T extends {position?:string;width?:number;height?:number}>(
 export let expansionReason="";
 /** spot: a customer-chosen print spot (see lib/merch-product-type). It must be
  * one of this variant's approved areas AND allowed for this kind of product. */
-export async function resolveExpansionSku(variantId:number,spot:string|null=null):Promise<(ApprovedMerchSku&{spotChoices?:Array<{position:string;width:number;height:number}>})|null>{
+export async function resolveExpansionSku(variantId:number,spot:string|null=null):Promise<(ApprovedMerchSku&{spotChoices?:Array<{position:string;width:number;height:number}>;duplex?:boolean;duplexSize?:{width:number;height:number}})|null>{
   expansionReason="";
   if(!Number.isSafeInteger(variantId)||variantId<=0){expansionReason="bad_id";return null;}
   const snap=await snapshot();if(!snap){expansionReason="no_snapshot";return null;}
@@ -362,8 +362,16 @@ export async function resolveExpansionSku(variantId:number,spot:string|null=null
   const spotPool=[...approvedAreas,...valid.filter(v=>!approvedAreas.some(a=>a.position===v.position))];
   const spotChoices=rule?spotPool.filter(a=>rule.test(a.position!))
     .map(a=>({position:a.position!,width:a.width!,height:a.height!})):[];
-  if(spot&&!spotChoices.some(c=>c.position===spot)){expansionReason="spot_not_allowed";return null;}
-  const selectedPosition=spot??savedSpot??(verifiedFront?"front":null);
+  // Owner 12/29: Front & back for cards ("back is free"). One print file holds
+  // both sides stacked (front on top); fulfillment shows each half on its side.
+  const duplexFront=spotPool.find(a=>a.position==="front"),duplexBack=spotPool.find(a=>a.position==="back");
+  const duplexOk=duplexRule(item.title)&&!!duplexFront&&!!duplexBack&&
+    duplexFront.width===duplexBack.width&&duplexFront.height===duplexBack.height&&
+    (duplexFront.decoration_method??"")===(duplexBack.decoration_method??"");
+  const duplex=duplexOk?{width:duplexFront!.width!,height:duplexFront!.height!}:undefined;
+  if(spot===DUPLEX_SPOT&&!duplex){expansionReason="spot_not_allowed";return null;}
+  if(spot&&spot!==DUPLEX_SPOT&&!spotChoices.some(c=>c.position===spot)){expansionReason="spot_not_allowed";return null;}
+  const selectedPosition=spot===DUPLEX_SPOT?"front":spot??savedSpot??(verifiedFront?"front":null);
   const preferred=selectedPosition?
     (spot?spotPool:approvedAreas).filter(v=>v.position===selectedPosition):approvedAreas;
   if(selectedPosition&&preferred.length!==1){expansionReason="print_position";return null;}
@@ -400,12 +408,14 @@ export async function resolveExpansionSku(variantId:number,spot:string|null=null
   // Standard rate at checkout. Small rug sizes stay free shipping.
   const itemPrice=shopperPays?sample.proposedRetailCents:sample.proposedRetailCents-shipping;
   if(itemPrice<100){expansionReason="price_low";return null;}
+  const isDuplex=spot===DUPLEX_SPOT&&!!duplex;
   return{
     title:item.title,variantId,option:sample.option,
     blueprintId:item.blueprintId,providerId:q.providerId,
     providerName:q.providerName||"Verified U.S. supplier",
-    printPosition:first.position!,printWidth:first.width!,printHeight:first.height!,
-    ...(selectedAreas.length>1?{printPositions:selectedAreas.map(v=>v.position!)}:{}),
+    printPosition:first.position!,printWidth:first.width!,printHeight:isDuplex?first.height!*2:first.height!,
+    ...(isDuplex?{printPositions:["front","back"],duplex:true}:selectedAreas.length>1?{printPositions:selectedAreas.map(v=>v.position!)}:{}),
+    ...(duplex?{duplexSize:duplex}:{}),
     ...(first.decoration_method?{decorationMethod:first.decoration_method}:{}),
     itemPriceCents:itemPrice,productionCostCents:currentCost,
     shippingMethod:shipRate.method,estimatedShippingCents:shopperPays?0:shipping,
