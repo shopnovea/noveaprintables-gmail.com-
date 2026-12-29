@@ -70,13 +70,21 @@ async function savedProducts(shopId: string): Promise<{ list: PProduct[]; missed
 }
 
 async function readIndex(db: SupabaseClient): Promise<PulledDesign[]> {
+  // Owner 12/29: "Opens as" picks didn't stick: a cached copy of the list was read,
+  // so the next save wrote the old list back. Always read the newest copy.
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (base) {
+    const r = await fetch(`${base}/storage/v1/object/public/${OPTION_PHOTO_BUCKET}/${READY_FOLDER}/index.json?fresh=${Date.now()}`,
+      { cache: "no-store", headers: { "Cache-Control": "no-cache" } }).catch(() => null);
+    if (r?.ok) { try { const j = await r.json(); if (Array.isArray(j)) return j; } catch { /* use the other way */ } }
+  }
   const { data } = await db.storage.from(OPTION_PHOTO_BUCKET).download(`${READY_FOLDER}/index.json`);
   if (!data) return [];
   try { const j = JSON.parse(await data.text()); return Array.isArray(j) ? j : []; } catch { return []; }
 }
 async function writeIndex(db: SupabaseClient, list: PulledDesign[]) {
   const { error } = await db.storage.from(OPTION_PHOTO_BUCKET).upload(`${READY_FOLDER}/index.json`,
-    new Blob([JSON.stringify(list)], { type: "application/json" }), { upsert: true, contentType: "application/json", cacheControl: "60" });
+    new Blob([JSON.stringify(list)], { type: "application/json" }), { upsert: true, contentType: "application/json", cacheControl: "10" });
   if (error) throw Error("Could not save the list: " + error.message.slice(0, 120));
 }
 
@@ -177,7 +185,7 @@ export async function POST(request: Request) {
       const readyId = typeof body.readyId === "string" && /^[a-z0-9-]{2,60}$/.test(body.readyId) ? body.readyId : "";
       const index = await readIndex(db);
       await writeIndex(db, index.map(d => d.id === productId ? { ...d, readyId: readyId || undefined } : d));
-      return reply({ success: true });
+      return reply({ success: true, message: "Saved ✓" });
     }
     if (body.action === "shop") {
       const index = await readIndex(db);

@@ -44,7 +44,12 @@ export default function PrintifyPull() {
     setBusy(productId + action); setMsg(""); setErr("");
     try { const r = await ownerPost({ action, productId, ...extra }); const t = String(r.message ?? "Done.");
       setMsg(t); setCardNote(n => ({ ...n, [productId]: { ok: true, text: t } }));
-      if (action === "libuse") setLib(l => l ? l.map(x => x.id === productId ? { ...x, added: true } : x) : l); else await load(); }
+      if (action === "libuse") setLib(l => l ? l.map(x => x.id === productId ? { ...x, added: true } : x) : l);
+      // Owner 12/29: small changes save in place; the page doesn't reload and jump around.
+      else if (action === "ready" || action === "name" || action === "shop")
+        setOnSite(list => list.map(x => x.id !== productId ? x : action === "ready" ? { ...x, readyId: (extra.readyId as string) || undefined }
+          : action === "name" ? { ...x, designName: (extra.designName as string) || undefined } : { ...x, showInShop: !!extra.showInShop }));
+      else await load(); }
     catch (e) { const t = e instanceof Error ? (/HTTP 50[24]|time|abort/i.test(e.message + e.name) ? "Printify took too long to answer. Nothing was added. Try again in a minute." : e.message) : "Failed.";
       setErr(t); setCardNote(n => ({ ...n, [productId]: { ok: false, text: t } })); }
     finally { setBusy(""); }
@@ -66,19 +71,19 @@ export default function PrintifyPull() {
         <div style={{ flex: "1 1 220px", display: "flex", flexDirection: "column", gap: 4 }}>
           <b>{d.title}</b>
           <label style={{ fontSize: 13, display: "flex", gap: 6, alignItems: "center" }}>Design name
-            <input defaultValue={d.designName ?? ""} placeholder="e.g. Wedding lantern" maxLength={60} disabled={!!busy}
+            <input defaultValue={d.designName ?? ""} placeholder="e.g. Wedding lantern" maxLength={60} disabled={busy.startsWith(d.id)}
               onBlur={e => { const v = e.target.value.trim(); if (v !== (d.designName ?? "")) void act("name", d.id, { designName: v }); }}
               style={{ padding: "5px 8px", borderRadius: 8, border: "1px solid #ccc", flex: 1, minWidth: 0 }} /></label>
         </div>
         <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <input type="checkbox" checked={d.showInShop} disabled={!d.mockups.length || !!busy}
+          <input type="checkbox" checked={d.showInShop} disabled={!d.mockups.length || busy.startsWith(d.id)}
             onChange={e => void act("shop", d.id, { showInShop: e.target.checked })} />Show photos on the product</label>
         <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 14 }}>Opens as
-          <select value={d.readyId ?? ""} disabled={!!busy} onChange={e => void act("ready", d.id, { readyId: e.target.value })}
+          <select value={d.readyId ?? ""} disabled={busy.startsWith(d.id)} onChange={e => void act("ready", d.id, { readyId: e.target.value })}
             style={{ padding: "6px 8px", borderRadius: 8, border: "1px solid #ccc", maxWidth: 260 }}>
             <option value="">This picture (as is)</option>
             {PERSONALIZE_DESIGNS.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
-          </select></label>
+          </select>{busy === d.id + "ready" ? <span style={{ fontSize: 12 }}>Saving…</span> : cardNote[d.id]?.ok && cardNote[d.id]?.text === "Saved ✓" ? <span style={{ fontSize: 12, color: "#2e7d32", fontWeight: 700 }}>Saved ✓</span> : null}</label>
         <button type="button" style={btn(true)} disabled={!!busy} onClick={() => void act("remove", d.id)}>Remove from site</button>
       </div>)}
     </section>}
