@@ -151,6 +151,7 @@ const fonts = [
   "Pacifico",
   "Oswald",
   "Playfair Display",
+  "Great Vibes",
 ];
 
 /** One color set for text, frames/lines/boxes and backgrounds (owner 12/27:
@@ -253,6 +254,13 @@ const READY_DESIGNS: ReadyDef[] = [
   { id: "birthday", label: "Birthday", icon: "🎂", name: "", pieces: [
     { kind: "art", src: "/ready/birthday-floral.webp", aspect: 1345 / 1170,
       slots: [{ key: "name", label: "Name", def: "Emma", x: .505, y: .727, w: .42, h: .1, color: "#8b1734", font: "Lobster" }] } ] },
+  // Owner 12/29: her engagement card, front and back, with a name box.
+  { id: "engaged-front", label: "We're Engaged!", icon: "💍", name: "", pieces: [
+    { kind: "art", src: "/ready/engaged-front.webp", aspect: 1065 / 1477,
+      slots: [{ key: "names", label: "Your names", def: "Emma & James", x: .5, y: .815, w: .66, h: .1, color: "#7a1c2e", font: "Great Vibes" }] } ] },
+  { id: "engaged-back", label: "Our Next Chapter", icon: "💍", name: "", pieces: [
+    { kind: "art", src: "/ready/engaged-back.webp", aspect: 1065 / 1477,
+      slots: [{ key: "names", label: "Your names", def: "Emma & James", x: .5, y: .79, w: .62, h: .09, color: "#3b2418", font: "Great Vibes" }] } ] },
   { id: "teacher", label: "Teacher", icon: "🍎", name: "", pieces: [
     { kind: "art", src: "/ready/teacher-chalkboard.webp", aspect: 977 / 666,
       slots: [{ key: "name", label: "Teacher's name", def: "Mrs. Smith", x: .502, y: .813, w: .44, h: .11, color: "#c8202a", font: "Lobster" }] } ] },
@@ -4165,6 +4173,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         @font-face { font-family: "Lobster"; src: url("/fonts/lobster.woff2") format("woff2"); font-display: swap; }
         @font-face { font-family: "Bebas Neue"; src: url("/fonts/bebas-neue.woff2") format("woff2"); font-display: swap; }
         @font-face { font-family: "Pacifico"; src: url("/fonts/pacifico.woff2") format("woff2"); font-display: swap; }
+        @font-face { font-family: "Great Vibes"; src: url("/fonts/great-vibes.woff2") format("woff2"); font-display: swap; }
         @font-face { font-family: "Oswald"; src: url("/fonts/oswald-bold.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
         @font-face { font-family: "Playfair Display"; src: url("/fonts/playfair-bold.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
         @font-face { font-family: "Playfair Display"; src: url("/fonts/playfair-bold-italic.woff2") format("woff2"); font-weight: 400 900; font-style: italic; font-display: swap; }
