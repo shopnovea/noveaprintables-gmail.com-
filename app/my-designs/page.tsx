@@ -13,6 +13,7 @@ type Design = {
   updated_at: string;
   thumbnail?: string | null;
   blueprint?: string | null;
+  coloring?: string | null;
 };
 
 export default function MyDesigns() {
@@ -87,7 +88,7 @@ export default function MyDesigns() {
       const { data, error } = await supabase
         .from("saved_designs")
         .select(
-          "id, title, product_type, updated_at, thumbnail:design_data->>thumbnail, blueprint:design_data->>blueprintId"
+          "id, title, product_type, updated_at, thumbnail:design_data->>thumbnail, blueprint:design_data->>blueprintId, coloring:design_data->>design"
         )
         .eq("user_id", user!.id)
         .order("updated_at", { ascending: false });
@@ -294,6 +295,7 @@ export default function MyDesigns() {
   function categoryName(type: string | null) {
     const names: Record<string, string> = {
       "creative-studio": "Creative Studio",
+      "coloring": "Coloring page",
       "mouse-pad": "Mouse Pad",
       "magnet": "Magnet",
       "puzzle": "Puzzle",
@@ -312,6 +314,11 @@ export default function MyDesigns() {
   }
 
   function editLink(design: Design) {
+    // Owner 12/29: colorings saved from the coloring page reopen there.
+    if (design.product_type === "coloring") {
+      const page = design.coloring && /^[a-z0-9-]{2,80}$/.test(design.coloring) ? design.coloring : null;
+      return page ? `/creative-studio/color?design=${encodeURIComponent(page)}&saved=${encodeURIComponent(design.id)}` : null;
+    }
     if (design.product_type === "mouse-pad") {
       return `/creative-studio/products/mouse-pad?saved=${encodeURIComponent(design.id)}`;
     }

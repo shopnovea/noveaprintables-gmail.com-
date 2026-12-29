@@ -6,6 +6,46 @@ import ColorPicture, { type ColorResult } from "../ColorPicture";
 import LooksGreatOn from "../LooksGreatOn";
 import { coloringDesign, artCredit } from "../../../lib/coloring-designs";
 import { saveColoring, loadColoring } from "../../../lib/coloring-progress";
+import { supabase } from "../../../lib/supabase";
+
+/** Owner 12/29: signed-in shoppers also get their coloring in My Designs. */
+const ACCOUNT_ROW = "novea-coloring-row-";
+async function thumbOf(src: string) {
+  const img = new Image(); img.src = src; await img.decode();
+  const c = document.createElement("canvas"); c.width = 360; c.height = Math.max(1, Math.round(360 * img.height / img.width));
+  const g = c.getContext("2d")!; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", .8);
+}
+async function saveToAccount(id: string, title: string, r: ColorResult): Promise<"saved" | "signed-out" | "failed"> {
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.user) return "signed-out";
+    const design_data = { version: 1, format: "coloring", design: id, layer: r.colorLayer, white: r.blankWhite, thumbnail: await thumbOf(r.src) };
+    if (new Blob([JSON.stringify(design_data)]).size > 8 * 1024 * 1024) return "failed";
+    const now = new Date().toISOString();
+    const known = localStorage.getItem(ACCOUNT_ROW + id);
+    if (known) {
+      const { data, error } = await supabase.from("saved_designs").update({ design_data, updated_at: now })
+        .eq("id", known).eq("user_id", session.user.id).select("id");
+      if (!error && data?.length) return "saved";
+    }
+    const { data, error } = await supabase.from("saved_designs")
+      .insert({ title: title + " (coloring)", design_data, updated_at: now, user_id: session.user.id, product_type: "coloring" })
+      .select("id").single();
+    if (error || !data) return "failed";
+    try { localStorage.setItem(ACCOUNT_ROW + id, String(data.id)); } catch { /* ignore */ }
+    return "saved";
+  } catch { return "failed"; }
+}
+async function loadFromAccount(rowId: string, id: string): Promise<{ layer: string; white: boolean } | null> {
+  try {
+    const { data } = await supabase.from("saved_designs").select("design_data").eq("id", rowId).single();
+    const d = data?.design_data as { format?: string; design?: string; layer?: string; white?: boolean } | undefined;
+    if (d?.format !== "coloring" || d.design !== id || typeof d.layer !== "string" || !d.layer.startsWith("data:image/")) return null;
+    try { localStorage.setItem(ACCOUNT_ROW + id, rowId); } catch { /* ignore */ }
+    return { layer: d.layer, white: d.white === true };
+  } catch { return null; }
+}
 
 const HANDOFF = "novea-studio-product-handoff-v1";
 const HANDOFF_COLORING = "novea-studio-coloring-handoff-v1";
@@ -17,8 +57,12 @@ export default function ColorPage() {
   const [saved, setSaved] = useState<{ layer?: string; white?: boolean } | null>(null);
   const [saveNote, setSaveNote] = useState("");
   useEffect(() => {
-    const key = new URLSearchParams(window.location.search).get("design") || "";
-    void (key ? loadColoring(key) : Promise.resolve(null)).then(p => { setSaved(p ? { layer: p.layer, white: p.white } : {}); setId(key); });
+    const q = new URLSearchParams(window.location.search), key = q.get("design") || "", row = q.get("saved") || "";
+    void (async () => {
+      const fromAccount = key && /^[0-9a-f-]{36}$/i.test(row) ? await loadFromAccount(row, key) : null;
+      const p = fromAccount ?? (key ? await loadColoring(key) : null);
+      setSaved(p ? { layer: p.layer, white: p.white } : {}); setId(key);
+    })();
   }, []);
   if (id === null || saved === null) return null;
   const d = coloringDesign(id);
@@ -30,8 +74,11 @@ export default function ColorPage() {
   async function keep(r: ColorResult) { return saveColoring(id as string, r.colorLayer, r.blankWhite); }
   async function saveNow(render: () => Promise<ColorResult>) {
     setSaveNote("Saving…");
-    const ok = await keep(await render());
-    setSaveNote(ok ? "Saved ✓ It will be here when you come back." : "Couldn't save in this browser. Use Download to keep a copy.");
+    const r = await render();
+    const [ok, acct] = await Promise.all([keep(r), saveToAccount(id as string, coloringDesign(id as string)?.name ?? "Coloring", r)]);
+    setSaveNote(acct === "saved" ? "Saved ✓ It's in My Designs too, on any device."
+      : ok && acct === "signed-out" ? "Saved ✓ on this device. Log in to keep it in My Designs too."
+      : ok ? "Saved ✓ on this device. (My Designs didn't take it this time. Try Save again later.)" : "Couldn't save. Use Download to keep a copy.");
   }
   async function showGifts(r: ColorResult) {
     void keep(r);
