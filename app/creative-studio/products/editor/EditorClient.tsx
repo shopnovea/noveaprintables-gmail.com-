@@ -271,6 +271,23 @@ const READY_DESIGNS: ReadyDef[] = [
       slots: [{ key: "names", label: "Your names", def: "Emily & James", x: .5, y: .45, w: .6, h: .085, color: "#1f3d22", font: "Great Vibes" },
         { key: "date", label: "Date", def: "Saturday, May 23, 2027", x: .5, y: .64, w: .5, h: .035, color: "#2f3a2a", font: "Georgia" },
         { key: "place", label: "Place", def: "The Willow Creek Barn · Riverdale, NY", x: .5, y: .69, w: .56, h: .033, color: "#2f3a2a", font: "Georgia" }] } ] },
+  // Owner 12/29: the backs of both wedding invitations (Wedding Details).
+  { id: "wedding-lantern-back", label: "Wedding details · lantern", icon: "💒", name: "", pieces: [
+    { kind: "art", src: "/ready/wedding-lantern-back.webp", aspect: 1088 / 1446,
+      slots: [{ key: "title", label: "Heading", def: "Wedding Details", x: .5, y: .2, w: .5, h: 0.109, color: "#7a1229", font: "Great Vibes" },
+        { key: "date", label: "Date & time", def: "Saturday, May 23, 2027 · 4:00 PM", x: .5, y: .32, w: .62, h: 0.042, color: "#5b1a24", font: "Georgia" },
+        { key: "venue", label: "Venue", def: "The Willow Creek Barn", x: .5, y: .38, w: .5, h: 0.047, color: "#5b1a24", font: "Georgia" },
+        { key: "address", label: "Address", def: "123 Country Lane, Riverdale, NY", x: .5, y: .425, w: .55, h: 0.036, color: "#5b1a24", font: "Georgia" },
+        { key: "reception", label: "Reception line", def: "Reception to follow", x: .5, y: .49, w: .42, h: 0.07, color: "#7a1229", font: "Great Vibes" },
+        { key: "rsvp", label: "RSVP", def: "Kindly RSVP by May 1 · (555) 123-4567", x: .5, y: .565, w: .6, h: 0.036, color: "#5b1a24", font: "Georgia" }] } ] },
+  { id: "wedding-hydrangea-back", label: "Wedding details · hydrangea", icon: "💒", name: "", pieces: [
+    { kind: "art", src: "/ready/wedding-hydrangea-back.webp", aspect: 1122 / 1402,
+      slots: [{ key: "title", label: "Heading", def: "Wedding Details", x: .5, y: .24, w: .48, h: 0.102, color: "#1f3d22", font: "Great Vibes" },
+        { key: "date", label: "Date & time", def: "Saturday, May 23, 2027 · 4:00 PM", x: .5, y: .36, w: .56, h: 0.039, color: "#2f3a2a", font: "Georgia" },
+        { key: "venue", label: "Venue", def: "The Willow Creek Barn", x: .5, y: .42, w: .46, h: 0.044, color: "#2f3a2a", font: "Georgia" },
+        { key: "address", label: "Address", def: "123 Country Lane, Riverdale, NY", x: .5, y: .465, w: .5, h: 0.035, color: "#2f3a2a", font: "Georgia" },
+        { key: "reception", label: "Reception line", def: "Reception to follow", x: .5, y: .53, w: .4, h: 0.067, color: "#1f3d22", font: "Great Vibes" },
+        { key: "rsvp", label: "RSVP", def: "Kindly RSVP by May 1 · (555) 123-4567", x: .5, y: .605, w: .56, h: 0.035, color: "#2f3a2a", font: "Georgia" }] } ] },
   { id: "teacher", label: "Teacher", icon: "🍎", name: "", pieces: [
     { kind: "art", src: "/ready/teacher-chalkboard.webp", aspect: 977 / 666,
       slots: [{ key: "name", label: "Teacher's name", def: "Mrs. Smith", x: .502, y: .813, w: .44, h: .11, color: "#c8202a", font: "Lobster" }] } ] },
@@ -3177,7 +3194,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
               {[...new Map(objects.filter(o=>o.nameTpl).map(o=>[o.nameKey??"name",o.nameLabel??"Name"])).entries()].map(([key,label])=>
                 <label key={key} style={{display:"flex",flexWrap:"wrap",alignItems:"center",justifyContent:"center",gap:8,margin:"4px 0",fontWeight:600,color:"#652c46"}}>
                   {label}
-                  <input type="text" value={readyVals[key]??""} maxLength={key==="years"?4:28} inputMode={key==="years"?"numeric":undefined}
+                  <input type="text" value={readyVals[key]??""} maxLength={key==="years"?4:48} inputMode={key==="years"?"numeric":undefined}
                     onChange={e=>changeReadyName(key,e.target.value)}
                     style={{minHeight:40,padding:"6px 10px",borderRadius:8,border:"1px solid #652c46",fontSize:16,width:key==="years"?90:230}}/>
                 </label>)}
