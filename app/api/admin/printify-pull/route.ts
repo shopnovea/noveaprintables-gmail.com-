@@ -111,7 +111,7 @@ export async function POST(request: Request) {
   const o = await owner(request);
   if ("error" in o) return o.error;
   const { db, url } = o;
-  const body = await request.json().catch(() => ({})) as { action?: unknown; productId?: unknown; showInShop?: unknown };
+  const body = await request.json().catch(() => ({})) as { action?: unknown; productId?: unknown; showInShop?: unknown; readyId?: unknown };
   let shopId = "";
   try { shopId = getPrintifyConfig().shopId; } catch { return reply({ error: "Printify is not set up." }, 503); }
 
