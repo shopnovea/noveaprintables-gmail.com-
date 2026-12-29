@@ -2094,12 +2094,18 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     const tiny = async (src: string) => { try { const im = await loadImage(src); const c = document.createElement("canvas"); c.width = 12; c.height = 12;
       const g = c.getContext("2d"); if (!g) return ""; g.drawImage(im, 0, 0, 12, 12);
       const d = g.getImageData(0, 0, 12, 12).data; let out = ""; for (let i = 0; i < d.length; i += 4) out += (d[i] + d[i + 1] + d[i + 2] + d[i + 3] > 640 ? "1" : "0"); return out; } catch { return ""; } };
-    const marked = await Promise.all(list.filter(d => d.design).map(async d => d.designHash ? d : { ...d, designHash: (await tiny(d.design)) || undefined }));
+    // Owner 12/29: a design that opens as a name-box design is listed there instead.
+    // The real picture shape decides its size, so it always fits inside the dashed line.
+    const shape = async (src: string) => { try { const im = await loadImage(src); return im.naturalWidth && im.naturalHeight ? im.naturalWidth / im.naturalHeight : 0; } catch { return 0; } };
+    const marked = await Promise.all(list.filter(d => d.design && !d.readyId).map(async d => {
+      const a = await shape(d.design);
+      return { ...d, aspect: a || d.aspect, designHash: d.designHash || (await tiny(d.design)) || undefined };
+    }));
     setPulled(marked);
   }); }, []);
   const allReady: ReadyDef[] = [...READY_DESIGNS, ...pulled.filter((d, i) => !d.designHash || pulled.findIndex(x => x.designHash === d.designHash) === i).map(d => ({ id: "p-" + d.id,
     // Name the design, not the product it was made on.
-    label: d.title.replace(/,?\s*(cotton canvas|t-?shirt|tee|sweatshirt|hoodie|coffee mug|accent mug|mug|candle|tote bag|tote|sticker|tumbler|pillow|ornament)\b.*$/i, "").trim() || d.title, icon: "", name: "",
+    label: d.designName?.trim() || d.title.replace(/,?\s*(cotton canvas|t-?shirt|tee|sweatshirt|hoodie|coffee mug|accent mug|mug|candle|tote bag|tote|sticker|tumbler|pillow|ornament)\b.*$/i, "").trim() || d.title, icon: "", name: "",
     group: "More designs", thumb: d.design, pieces: [{ kind: "art" as const, src: d.design, aspect: d.aspect, slots: [] }] }))];
   function applyReady(id: string) {
     const t = allReady.find(r => r.id === id); if (!t) return;

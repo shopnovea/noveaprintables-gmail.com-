@@ -111,7 +111,7 @@ export async function POST(request: Request) {
   const o = await owner(request);
   if ("error" in o) return o.error;
   const { db, url } = o;
-  const body = await request.json().catch(() => ({})) as { action?: unknown; productId?: unknown; showInShop?: unknown; readyId?: unknown };
+  const body = await request.json().catch(() => ({})) as { action?: unknown; productId?: unknown; showInShop?: unknown; readyId?: unknown; designName?: unknown };
   let shopId = "";
   try { shopId = getPrintifyConfig().shopId; } catch { return reply({ error: "Printify is not set up." }, 503); }
 
@@ -164,6 +164,12 @@ export async function POST(request: Request) {
       const index = await readIndex(db);
       await writeIndex(db, index.filter(d => d.id !== productId));
       return reply({ success: true, message: "Removed from your site. (Printify was not changed.)" });
+    }
+    if (body.action === "name") {
+      const designName = typeof body.designName === "string" ? body.designName.replace(/[<>]/g, "").trim().slice(0, 60) : "";
+      const index = await readIndex(db);
+      await writeIndex(db, index.map(d => d.id === productId ? { ...d, designName: designName || undefined } : d));
+      return reply({ success: true, message: designName ? `Named "${designName}".` : "Name cleared." });
     }
     if (body.action === "ready") {
       const readyId = typeof body.readyId === "string" && /^[a-z0-9-]{2,60}$/.test(body.readyId) ? body.readyId : "";

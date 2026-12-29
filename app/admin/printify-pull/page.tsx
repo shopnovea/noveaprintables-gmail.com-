@@ -6,7 +6,7 @@ import { supabase } from "../../../lib/supabase";
 /** Owner tool (12/27): bring designs she made and saved in Printify onto the site.
  * Printify is only read; nothing is published, ordered or changed there. */
 type Row = { id: string; title: string; created: string; photo: string; onSite: boolean };
-type OnSite = { id: string; title: string; design: string; mockups: string[]; showInShop: boolean; readyId?: string };
+type OnSite = { id: string; title: string; design: string; mockups: string[]; showInShop: boolean; readyId?: string; designName?: string };
 const plum = "#652C46";
 
 async function ownerPost(json: unknown) {
@@ -63,7 +63,13 @@ export default function PrintifyPull() {
       <h2 style={{ fontFamily: "Georgia, serif", color: plum }}>On your site now</h2>
       {onSite.map(d => <div key={d.id} style={{ display: "flex", gap: 12, alignItems: "center", borderBottom: "1px solid #eee", padding: "8px 0", flexWrap: "wrap" }}>
         <img src={d.design} alt="" style={{ width: 70, height: 70, objectFit: "contain", background: "#F4F2F0", borderRadius: 8 }} />
-        <b style={{ flex: "1 1 200px" }}>{d.title}</b>
+        <div style={{ flex: "1 1 220px", display: "flex", flexDirection: "column", gap: 4 }}>
+          <b>{d.title}</b>
+          <label style={{ fontSize: 13, display: "flex", gap: 6, alignItems: "center" }}>Design name
+            <input defaultValue={d.designName ?? ""} placeholder="e.g. Wedding lantern" maxLength={60} disabled={!!busy}
+              onBlur={e => { const v = e.target.value.trim(); if (v !== (d.designName ?? "")) void act("name", d.id, { designName: v }); }}
+              style={{ padding: "5px 8px", borderRadius: 8, border: "1px solid #ccc", flex: 1, minWidth: 0 }} /></label>
+        </div>
         <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
           <input type="checkbox" checked={d.showInShop} disabled={!d.mockups.length || !!busy}
             onChange={e => void act("shop", d.id, { showInShop: e.target.checked })} />Show photos on the product</label>
