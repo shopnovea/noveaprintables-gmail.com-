@@ -35,8 +35,10 @@ function engraveSpot(name:string){
  return /\bbar\b/i.test(name)&&/necklace/i.test(name)?{x:44,y:71.3,w:43,h:6.4}:null;
 }
 const OWN_PHOTO=/^https:\/\/[a-z0-9.-]+\/storage\/v1\/object\/public\/novea-option-photos\//;
-export default function ProductArtworkPreview({name,option,artwork,photo,width,height,blueprintId,variantId,position,onPreview}:{
+export default function ProductArtworkPreview({name,option,artwork,backArtwork,startView,photo,width,height,blueprintId,variantId,position,onPreview}:{
  name:string;option:string;artwork:string|null;photo:string|null;width:number;height:number;
+ /** Owner 12/29: Front & back items: the back design (view 2). */
+ backArtwork?:string|null;startView?:number;
  blueprintId?:number|null;variantId?:number;position?:string;
  /** Owner 12/25: the finished picture of THIS design on the product (for the cart). */
  onPreview?:(url:string|null)=>void}){
@@ -47,6 +49,9 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
  const [real,setReal]=useState<{url:string;urls?:string[];for:string}|null>(null);
  const [view,setView]=useState(0);
  const busyTries=useRef(0);
+ // Owner 12/29: while designing the back, show the back view (view 2).
+ const startRef=useRef(startView??0);startRef.current=startView??0;
+ useEffect(()=>{setView(startView??0);},[startView]);
  const notReady=useRef(0);
  const [making,setMaking]=useState(false);
  // After the first tap, keep the print-partner picture in step with edits.
@@ -77,7 +82,7 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
  // A picture made for another color/size or print spot is never shown
  // (owner, 12/21: an old Cardinal render replaced the Atomic Blue one).
  const optionKey=String(variantId)+"@"+(position??"");
- const key=optionKey+":"+(artwork?artwork.length+artwork.slice(-40):"");
+ const key=optionKey+":"+(artwork?artwork.length+artwork.slice(-40):"")+(backArtwork?"|"+backArtwork.length+backArtwork.slice(-40):"");
  const realUrl=real&&(real.for===key||(auto&&real.for.startsWith(optionKey+":")))?real.url:null;
  const stale=!!real&&real.for!==key;
  async function render(){
@@ -87,8 +92,9 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
    try{
      // Keep uploads well under the server's request limit.
      const image=artwork.length<3_000_000?artwork:await shrink(artwork,1600);
+     const backImage=!backArtwork?undefined:backArtwork.length<3_000_000?backArtwork:await shrink(backArtwork,1600);
      const r=await fetch("/api/product-preview",{method:"POST",headers:{"Content-Type":"application/json"},
-       body:JSON.stringify({blueprintId,variantId,image,position})});
+       body:JSON.stringify({blueprintId,variantId,image,position,backImage})});
      const d=await r.json().catch(()=>({}));
      // Owner 12/25: when another preview is still being made, wait and try again
      // on its own instead of stopping with a message.
@@ -105,7 +111,7 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
      if(!r.ok||typeof d.url!=="string")throw Error(d.error||"Preview unavailable right now.");
      notReady.current=0;
      busyTries.current=0;
-     setReal({url:d.url,urls:Array.isArray(d.urls)?d.urls.filter((u:unknown)=>typeof u==="string"):undefined,for:forKey});setView(0);
+     setReal({url:d.url,urls:Array.isArray(d.urls)?d.urls.filter((u:unknown)=>typeof u==="string"):undefined,for:forKey});setView(startRef.current);
    }catch(e){setFailedFor(forKey);setError(e instanceof Error?e.message:"Preview unavailable right now.");}
    finally{setMaking(false);}
  }
@@ -114,7 +120,7 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
  // Wait until edits stop for a few seconds, then remake the picture once.
  useEffect(()=>{
    if(!auto||making||!artwork||!canRender||real?.for===key||failedFor===key)return;
-   const t=window.setTimeout(()=>{void render();},1500);
+   const t=window.setTimeout(()=>{void render();},2500);
    return()=>window.clearTimeout(t);
    // eslint-disable-next-line react-hooks/exhaustive-deps
  },[auto,making,key]);
@@ -128,24 +134,19 @@ export default function ProductArtworkPreview({name,option,artwork,photo,width,h
  return <div className="novea-universal-review">
  {shown&&failed!==shown?<div style={{display:"flex",justifyContent:"center",background:"#f7f5f1",borderRadius:8,padding:9}}>
  <div style={{position:"relative",display:"inline-block",maxWidth:"100%",lineHeight:0}}>
- <img src={shown} alt={realUrl?"Your design on the "+name:name+" product photo"} onError={()=>setFailed(shown)} style={{display:"block",maxWidth:"100%",maxHeight:340,width:"auto",height:"auto",opacity:realUrl&&(stale||making)?.45:1,transition:"opacity .2s"}}/>
- {artwork&&canRender&&(making||stale||!realUrl)&&failedFor!==key&&<span role="status" style={{position:"absolute",left:"50%",top:"50%",transform:"translate(-50%,-50%)",background:"#652c46",color:"#fff",padding:"8px 14px",borderRadius:20,fontSize:13,fontWeight:700,lineHeight:1.3,whiteSpace:"nowrap",boxShadow:"0 2px 8px #0003"}}>{making?"Updating preview…":"Preview updates in a moment…"}</span>}
+ <img src={shown} alt={realUrl?"Your design on the "+name:name+" product photo"} onError={()=>setFailed(shown)} style={{display:"block",maxWidth:"100%",maxHeight:340,width:"auto",height:"auto",opacity:1}}/>
+ {artwork&&canRender&&(making||stale||!realUrl)&&failedFor!==key&&<span role="status" style={{position:"absolute",left:"50%",top:6,transform:"translateX(-50%)",background:"#652c46e6",color:"#fff",padding:"5px 12px",borderRadius:20,fontSize:12,fontWeight:700,lineHeight:1.3,whiteSpace:"nowrap",boxShadow:"0 2px 8px #0003"}}>{making?"Updating preview…":"Preview updates in a moment…"}</span>}
  {!realUrl&&jewelry&&artwork&&engraveSpot(name)&&(()=>{const e=engraveSpot(name)!;const m=metalLook(option);
    return <div aria-hidden="true" style={{position:"absolute",left:e.x+"%",top:e.y+"%",width:e.w+"%",height:e.h+"%",transform:"translate(-50%,-50%)",pointerEvents:"none",
      background:m.ink,WebkitMaskImage:`url(${artwork})`,maskImage:`url(${artwork})`,WebkitMaskSize:"contain",maskSize:"contain",
      WebkitMaskRepeat:"no-repeat",maskRepeat:"no-repeat",WebkitMaskPosition:"center",maskPosition:"center"}}/>;})()}
  {!realUrl&&p&&artwork&&<div style={{position:"absolute",left:p.x+"%",top:p.y+"%",width:p.w+"%",height:p.h+"%",transform:"translate(-50%,-50%) rotate("+(p.angle??0)+"deg)",clipPath:p.clip,overflow:"hidden",mixBlendMode:"multiply",pointerEvents:"none"}}><img src={artwork} alt="Approximate design placement" style={{width:"100%",height:"100%",objectFit:"contain"}}/></div>}
  </div></div>:<p>Product photo unavailable.</p>}
- {views&&!making&&<div role="group" aria-label="Turn the product" style={{display:"flex",justifyContent:"center",alignItems:"center",gap:10,marginTop:8}}>
+ {views&&<div role="group" aria-label="Turn the product" style={{display:"flex",justifyContent:"center",alignItems:"center",gap:10,marginTop:8}}>
    <button type="button" aria-label="Previous view" onClick={()=>setView(v=>(v-1+views.length)%views.length)} style={{width:38,height:38,borderRadius:"50%",border:"2px solid #652c46",background:"#fff",color:"#652c46",fontSize:18,fontWeight:700,cursor:"pointer"}}>‹</button>
-   <span style={{fontSize:13,fontWeight:700,color:"#652c46"}}>Turn it · view {view%views.length+1} of {views.length}</span>
+   <span style={{fontSize:13,fontWeight:700,color:"#652c46"}}>{backArtwork&&views.length>=2&&view%views.length<2?(view%views.length===0?"Front":"Back")+" · ":"Turn it · "}view {view%views.length+1} of {views.length}</span>
    <button type="button" aria-label="Next view" onClick={()=>setView(v=>(v+1)%views.length)} style={{width:38,height:38,borderRadius:"50%",border:"2px solid #652c46",background:"#fff",color:"#652c46",fontSize:18,fontWeight:700,cursor:"pointer"}}>›</button>
  </div>}
- {/* Owner 12/21: taps on Front/Back or See-through/White must show a change
-     right away, while the print-partner picture is still being made. */}
- {realUrl&&(stale||making)&&artwork&&<div style={{textAlign:"center",marginTop:8}}>
-   <p style={{fontSize:12,fontWeight:700,color:"#652c46",margin:"0 0 4px"}}>Your latest design (the picture above updates in about 20 seconds)</p>
-   <img src={artwork} alt="Your latest design" style={{maxWidth:"100%",maxHeight:140,aspectRatio:width/height,objectFit:"contain",background:"repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/16px 16px",borderRadius:6}}/></div>}
  {!realUrl&&!p&&artwork&&!jewelry&&<div style={{textAlign:"center",marginTop:8}}><img src={artwork} alt="Your print-ready artwork" style={{maxWidth:"100%",maxHeight:140,aspectRatio:width/height,objectFit:"contain"}}/></div>}
  {/* Owner 12/28 "I can't see Buddy on the product": jewelry shows the design engraved on a
      piece in the chosen metal, since the print partner makes no jewelry photos. */}

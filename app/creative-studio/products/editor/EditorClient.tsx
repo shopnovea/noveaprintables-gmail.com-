@@ -2783,6 +2783,26 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [objects, background, PRINT_WIDTH, PRINT_HEIGHT, product.id, sleeveBack]);
 
+  // Owner 12/29: Front & back items show the front as view 1 and the back as view 2.
+  const [liveOther, setLiveOther] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    if (!duplexSize || !filled(otherSide.objects)) { setLiveOther(null); return; }
+    const timer = window.setTimeout(async () => {
+      try {
+        const blob = await renderArtwork(true, otherSide.objects, otherSide.background);
+        const reader = new FileReader();
+        reader.onload = () => { if (!cancelled) setLiveOther(String(reader.result)); };
+        reader.readAsDataURL(blob);
+      } catch { /* the side being edited still shows */ }
+    }, 60);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [otherSide, duplexSize, PRINT_WIDTH, PRINT_HEIGHT, product.id]);
+  const thisSideArt = hasArtwork ? livePreview : null;
+  const frontArt = !duplexSize ? thisSideArt : side === "front" ? thisSideArt : liveOther;
+  const backArt = duplexSize ? (side === "back" ? thisSideArt : liveOther) : null;
+
   // A single confirmation click also prepares the full-resolution print file.
   // Checkout still requires an approved blob matching the unchanged design.
   async function confirmDesign(checked: boolean) {
@@ -3133,7 +3153,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             <button type="button" aria-expanded={pickingClip} onClick={()=>{setPickingClip(v=>!v);setPickingShape(false);setPickingReady(false);}}><span aria-hidden="true">🧸</span>Add a little picture</button>
             <button type="button" aria-expanded={pickingShape} onClick={()=>{setPickingShape(v=>!v);setPickingClip(false);setPickingReady(false);}}><span aria-hidden="true">🔲</span>Frames, lines &amp; boxes</button>
             <button type="button" aria-expanded={pickingReady} onClick={()=>{setPickingReady(v=>!v);setPickingClip(false);setPickingShape(false);}}><span aria-hidden="true">✨</span>Ready designs</button>
-            <button type="button" disabled={handBusy} onClick={()=>handRef.current?.click()}><span aria-hidden="true">✍️</span>{handBusy?"Reading…":"Add handwriting"}</button>
+            <button type="button" disabled={handBusy} onClick={()=>handRef.current?.click()}><span aria-hidden="true">✍️</span>{handBusy?"Reading…":"Add hand\u00ADwriting"}</button>
             <input ref={handRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e=>void readHandwriting(e.target.files?.[0])}/>
           </div>
           {hand&&<div className="novea-clip-box" role="dialog" aria-label="Add handwriting" style={{maxHeight:"none"}}>
@@ -3668,10 +3688,12 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
               </>
               :<ProductArtworkPreview
                 blueprintId={expansionBlueprintId} variantId={Number(product.id)}
-                position={duplexSize&&side==="back"?"back":printSpot}
+                position={duplexSize?(frontArt?"front":"back"):printSpot}
                 name={product.name} option={product.option}
                 photo={finalProductPhoto.url}
-                artwork={hasArtwork?livePreview:null}
+                artwork={duplexSize?(frontArt??backArt):hasArtwork?livePreview:null}
+                backArtwork={duplexSize&&frontArt?backArt:null}
+                startView={duplexSize&&side==="back"&&frontArt&&backArt?1:0}
                 width={PRINT_WIDTH} height={OUTPUT_HEIGHT} onPreview={setMockupUrl}/>}
             {/* Owner 12/25: the back choice sits by the preview, where shoppers look. */}
             {foldedPanel&&<label style={{display:"flex",justifyContent:"center",alignItems:"center",gap:8,fontSize:15,fontWeight:700,color:"#652c46",
@@ -4288,7 +4310,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         .novea-ready-grid img { width: 100%; height: 90px; object-fit: contain; }
         .novea-ready-style { height: 90px; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; background: #fff; }
         .novea-ready-word { height: 90px; display: flex; align-items: center; justify-content: center; text-align: center; font-family: Georgia, serif; font-weight: 700; font-size: 15px; border: 3px double #652c46; padding: 4px; box-sizing: border-box; width: 100%; }
-        .novea-add-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin: 4px 0 12px; }
+        .novea-add-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px; margin: 4px 0 10px; }
         @media (max-width: 1100px) { .novea-add-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
         @media (max-width: 760px) { .novea-add-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
         @media (max-width: 480px) { .novea-add-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -4296,9 +4318,10 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         .novea-clip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
         .novea-clip-grid button { display: flex; align-items: center; justify-content: center; padding: 6px; border: 1px solid #eadfe4; border-radius: 10px; background: #fff; cursor: pointer; }
         .novea-clip-grid button:hover { border-color: #652c46; }
-        .novea-add-row button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px; min-height: 84px;
-          border: 2px solid #E3D6DC; border-radius: 14px; background: #FBF8F9; color: #652c46; font-weight: 700; font-size: 15px; cursor: pointer; }
-        .novea-add-row button span { font-size: 26px; }
+        .novea-add-row button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 4px; min-height: 64px;
+          border: 2px solid #E3D6DC; border-radius: 14px; background: #FBF8F9; color: #652c46; font-weight: 700; font-size: 13px; line-height: 1.15; cursor: pointer;
+          min-width: 0; hyphens: manual; text-align: center; }
+        .novea-add-row button span { font-size: 22px; line-height: 1; }
         .novea-add-row button:hover { border-color: #652c46; background: #fff; }
         .novea-save-area summary { cursor: pointer; font-weight: 700; color: #652c46; text-align: center; padding: 8px; }
         .novea-page-picker { position: fixed; inset: 0; z-index: 900; background: rgba(43,29,35,.55); display: flex; align-items: center; justify-content: center; padding: 14px; }
@@ -4307,7 +4330,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         .novea-page-picker li button { width: 100%; border: 1px solid #eadde3; border-radius: 12px; background: #fff; padding: 8px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; align-items: center; color: #3a2a31; font-weight: 700; font-size: 13px; }
         .novea-page-picker li button:hover { border-color: #652c46; }
         .novea-page-picker img { width: 100%; aspect-ratio: 3 / 4; object-fit: contain; }
-        @media (max-width: 420px) { .novea-add-row button { font-size: 13px; min-height: 76px; } }
+        @media (max-width: 420px) { .novea-add-row button { font-size: 13px; min-height: 60px; } }
 
         .preview-toolbar {
           display: flex;

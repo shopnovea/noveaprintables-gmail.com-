@@ -37,13 +37,17 @@ type Shop={id?:string;visible?:boolean;
 export async function POST(request:Request){
   const admin=serviceStorage();
   if(!admin)return reply({error:"Preview unavailable"},503);
-  let body:{blueprintId?:unknown;variantId?:unknown;image?:unknown;position?:unknown};
+  let body:{blueprintId?:unknown;variantId?:unknown;image?:unknown;position?:unknown;backImage?:unknown};
   try{body=await request.json();}catch{return reply({error:"Invalid request"},400);}
   const bp=Number(body.blueprintId),vid=Number(body.variantId);
   const image=typeof body.image==="string"?body.image:"";
   const m=image.match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/);
   if(!Number.isSafeInteger(vid)||vid<=0||!m||m[2].length>8_000_000)
     return reply({error:"Invalid request"},400);
+  // Owner 12/29: Front & back items send the back design too (view 2).
+  const backRaw=typeof body.backImage==="string"?body.backImage:"";
+  const bm=backRaw.match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/);
+  if(backRaw&&(!bm||bm[2].length>8_000_000))return reply({error:"Invalid request"},400);
   // Find the exact product the same way checkout does, for both the newer
   // catalog and the older product lists.
   let target:{blueprintId:number;providerId:number}|null=null;
@@ -69,6 +73,7 @@ export async function POST(request:Request){
   const {shopId}=getPrintifyConfig();
   let tempId="";
   let uploadId="";
+  const extraUploads:string[]=[];
   try{
     await ensurePhotoBucket(admin);
     const raw=await printify<CatalogVariant[]|{variants?:CatalogVariant[]}>(
@@ -89,14 +94,23 @@ export async function POST(request:Request){
         contents:m[2]}});
     if(!upload.id)throw Error("Printify did not accept the artwork.");
     uploadId=upload.id;
+    const backSpot=bm&&!shoe&&spot.position==="front"?spots.find(p=>p.position==="back"):undefined;
+    let backUploadId="";
+    if(backSpot&&bm){
+      const b=await printify<{id?:string}>("/v1/uploads/images.json",{method:"POST",
+        body:{file_name:"novea-preview-"+randomBytes(6).toString("hex")+"."+(bm[1]==="png"?"png":"jpg"),contents:bm[2]}});
+      if(b.id){backUploadId=b.id;extraUploads.push(b.id);}
+    }
     const created=await printify<Shop>("/v1/shops/"+shopId+"/products.json",{method:"POST",body:{
       title:"NOVÉA PREVIEW TEMP — "+target.blueprintId+"-"+vid,visible:false,
       description:"Temporary NOVÉA customer preview. Never publish, order or print. Removed automatically.",
       blueprint_id:target.blueprintId,print_provider_id:target.providerId,
       variants:[{id:vid,price:19999,is_enabled:true}],
-      print_areas:[{variant_ids:[vid],placeholders:(shoe?.positions??[spot.position as string]).map(position=>({position,
+      print_areas:[{variant_ids:[vid],placeholders:[...(shoe?.positions??[spot.position as string]).map(position=>({position,
         ...(spot.decoration_method?{decoration_method:spot.decoration_method}:{}),
-        images:[{id:upload.id,x:0.5,y:0.5,scale:1,angle:shoe?.angle??0}]}))}]
+        images:[{id:upload.id,x:0.5,y:0.5,scale:1,angle:shoe?.angle??0}]})),
+        ...(backSpot&&backUploadId?[{position:"back",...(backSpot.decoration_method?{decoration_method:backSpot.decoration_method}:{}),
+          images:[{id:backUploadId,x:0.5,y:0.5,scale:1,angle:0}]}]:[])]}]
     }});
     if(typeof created.id!=="string")throw Error("Printify did not create the preview.");
     tempId=created.id;
@@ -136,7 +150,9 @@ export async function POST(request:Request){
     };
     // Owner 12/25: a few more angles so shoppers can turn the product.
     // All photos are saved at the same time instead of one after another.
-    const more=[...new Set(imgs.map(im=>im.src!).filter(src=>src!==best.src))].slice(0,3);
+    // Front & back: the back photo comes right after the front (view 2).
+    const backPhoto=backUploadId?(imgs.find(im=>im.position==="back"&&im.src!==best.src)?.src):undefined;
+    const more=[...new Set([...(backPhoto?[backPhoto]:[]),...imgs.map(im=>im.src!)].filter(src=>src!==best.src))].slice(0,3);
     const [first,...rest]=await Promise.all([keep(best.src,6),...more.map(src=>keep(src,2).catch(()=>""))]);
     // Owner 12/27: Printify's photo maker sometimes errors (HTTP 500) on one
     // camera angle for a product (the key holder). Use another angle instead.
@@ -155,6 +171,7 @@ export async function POST(request:Request){
       // Owner 12/27: archive the small preview picture so Printify's
       // My files doesn't fill up. Real order files are never touched.
       if(up)await printify("/v1/uploads/"+up+"/archive.json",{method:"POST"}).catch(()=>null);
+      for(const x of extraUploads)await printify("/v1/uploads/"+x+"/archive.json",{method:"POST"}).catch(()=>null);
       if(id&&await removeTemp(shopId,id).catch(()=>false))
         state.pendingDelete=state.pendingDelete.filter(x=>x!==id);
       state.previewLockUntil=0;
