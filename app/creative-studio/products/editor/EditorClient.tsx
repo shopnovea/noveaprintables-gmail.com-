@@ -1094,7 +1094,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   // Owner 12/29: Front & back for cards. The side not on screen waits here.
   const duplexSize=spotInfo.duplex;
   const [side,setSide]=useState<"front"|"back">("front");
-  const [otherSide,setOtherSide]=useState<{objects:DesignObject[];background:string}>({objects:[],background:"transparent"});
+  const [otherSide,setOtherSide]=useState<{objects:DesignObject[];background:string;vals?:Record<string,string>}>({objects:[],background:"transparent"});
   useEffect(()=>{setSide("front");setOtherSide({objects:[],background:"transparent"});},[product.id]);
   // Owner 12/25 (Printify template): the bottle cooler sleeve's strip is the
   // front panel on top (upright), the round base in the middle, and the
@@ -1282,8 +1282,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   const duplexActive = !!duplexSize && filled(backObjects);
   function switchSide(to: "front" | "back") {
     if (to === side) return;
-    setOtherSide({ objects, background: storedBackground });
-    setObjects(otherSide.objects); setBackground(otherSide.background);
+    // Owner 12/29: each side keeps its own Personalize boxes (names on the front, details on the back).
+    setOtherSide({ objects, background: storedBackground, vals: readyVals });
+    setObjects(otherSide.objects); setBackground(otherSide.background); setReadyVals(otherSide.vals ?? {});
     setSelected(null); setSide(to);
   }
   // "Change product": carry this design to any other product, the same way
@@ -2167,10 +2168,33 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     // Name the design, not the product it was made on.
     label: d.designName?.trim() || d.title.replace(/,?\s*(cotton canvas|t-?shirt|tee|sweatshirt|hoodie|coffee mug|accent mug|mug|candle|tote bag|tote|sticker|tumbler|pillow|ornament)\b.*$/i, "").trim() || d.title, icon: "", name: "",
     group: "More designs", thumb: d.design, pieces: [{ kind: "art" as const, src: d.design, aspect: d.aspect, slots: [] }] }))];
+  // Owner 12/29: cards with a matching back fill both sides.
+  const READY_PAIR: Record<string, string> = { "engaged-front": "engaged-back", "wedding-lantern": "wedding-lantern-back",
+    "wedding-hydrangea": "wedding-hydrangea-back", "engaged-back": "engaged-front", "wedding-lantern-back": "wedding-lantern",
+    "wedding-hydrangea-back": "wedding-hydrangea" };
+  const [pairPending, setPairPending] = useState<string | null>(null);
+  useEffect(() => {
+    if (!pairPending || !duplexSize) return;
+    const t = allReady.find(r => r.id === pairPending); setPairPending(null);
+    if (!t || filled(otherSide.objects)) return;
+    const b = buildReady(t);
+    setOtherSide({ objects: b.list, background: "transparent", vals: b.vals });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pairPending, duplexSize]);
   function applyReady(id: string) {
     const t = allReady.find(r => r.id === id); if (!t) return;
     setPickingReady(false);
     if (objects.length && !window.confirm("Replace your current design with this ready-made one?")) return;
+    const { list, vals } = buildReady(t);
+    const pair = READY_PAIR[t.id];
+    if (pair && !filled(otherSide.objects)) setPairPending(pair);
+    const handObj = list.find(o => o.hand);
+    setObjects(list); setSelected(handObj ? handObj.id : null); setReadyVals(vals);
+    setMessage(handObj ? "Pick an ink color above the design, or drag and resize it. You can add text too."
+      : pair && duplexSize ? "Use the Personalize box under the ready-made designs. The other side is filled in too: tap " + (side === "front" ? "Back" : "Front") + " at the top to change it."
+      : "Use the Personalize box under the ready-made designs. You can still move or change anything.");
+  }
+  function buildReady(t: ReadyDef): { list: DesignObject[]; vals: Record<string, string> } {
     const R = PRINT_HEIGHT / PRINT_WIDTH, plum = "#652c46", name = t.name || "Johnson", list: DesignObject[] = [];
     const vals: Record<string, string> = {};
     // Fit inside the dashed safe line (1/4 inch in, at most 20% per side), on any product shape.
@@ -2214,10 +2238,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       }
     }
     if (list.some(o => o.nameKey === "name" && o.nameLabel === "Family name")) vals.name = name;
-    const handObj = list.find(o => o.hand);
-    setObjects(list); setSelected(handObj ? handObj.id : null); setReadyVals(vals);
-    setMessage(handObj ? "Pick an ink color above the design, or drag and resize it. You can add text too."
-      : "Use the Personalize box under the ready-made designs. You can still move or change anything.");
+    return { list, vals };
   }
   function changeReadyName(key: string, v: string) {
     setReadyVals(prev => ({ ...prev, [key]: v }));
