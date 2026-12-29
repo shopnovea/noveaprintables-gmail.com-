@@ -34,7 +34,9 @@ async function owner(request: Request) {
 }
 
 // Site-made helper products in Printify that are not the owner's designs.
-const internal = (t: string) => /DO NOT PRINT|^NOVÉA (INTERNAL|PRIVATE)|novea-preview|^NOVEA-TEMP/i.test(t);
+// Owner 12/29: products made for orders ("NOVÉA Personalized … - <order number>")
+// and preview copies are not designs to pull in.
+const internal = (t: string) => /DO NOT PRINT|^NOVÉA (INTERNAL|PRIVATE|PREVIEW)|novea-preview|^NOVEA-TEMP|^NOVÉA Personalized .* - [0-9a-f]{8}-[0-9a-f]{4}-/i.test(t);
 
 async function savedProducts(shopId: string): Promise<{ list: PProduct[]; missed: number }> {
   // Printify lists newest first; small pages, and a page that errors is skipped (12/27: HTTP 500 on big pages).
