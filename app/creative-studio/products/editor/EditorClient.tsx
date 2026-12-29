@@ -338,21 +338,39 @@ async function handwritingMask(src: string): Promise<{ mask: string; aspect: num
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const g = c.getContext("2d", { willReadFrequently: true }); if (!g) return null;
   g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H);
-  // Paper brightness around each spot: a heavily blurred small copy.
-  const sw = Math.max(1, Math.round(W / 24)), sh = Math.max(1, Math.round(H / 24));
+  // Paper brightness around each spot, worked out by hand (owner 12/28: iPhone
+  // Safari ignores canvas blur, so the ink counted as "paper" and came out dotted).
+  const sw = Math.max(4, Math.round(W / 24)), sh = Math.max(4, Math.round(H / 24));
   const s = document.createElement("canvas"); s.width = sw; s.height = sh;
   const sg = s.getContext("2d", { willReadFrequently: true }); if (!sg) return null;
-  sg.filter = "blur(2px)"; sg.drawImage(c, 0, 0, sw, sh);
-  const b = document.createElement("canvas"); b.width = W; b.height = H;
-  const bg = b.getContext("2d", { willReadFrequently: true }); if (!bg) return null;
-  bg.imageSmoothingQuality = "high"; bg.drawImage(s, 0, 0, W, H);
-  const d = g.getImageData(0, 0, W, H), px = d.data, paper = bg.getImageData(0, 0, W, H).data;
+  sg.imageSmoothingEnabled = true; sg.imageSmoothingQuality = "high"; sg.drawImage(c, 0, 0, sw, sh);
+  const sd = sg.getImageData(0, 0, sw, sh).data;
+  let S = new Float32Array(sw * sh);
+  for (let i = 0; i < S.length; i++) S[i] = 0.3 * sd[i * 4] + 0.59 * sd[i * 4 + 1] + 0.11 * sd[i * 4 + 2];
+  const pass = (fn: (vals: number[]) => number, rad: number) => {
+    const out = new Float32Array(S.length);
+    for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+      const vals: number[] = [];
+      for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+        const xx = Math.min(sw - 1, Math.max(0, x + dx)), yy = Math.min(sh - 1, Math.max(0, y + dy)); vals.push(S[yy * sw + xx]); }
+      out[y * sw + x] = fn(vals);
+    }
+    S = out;
+  };
+  pass(v => Math.max(...v), 2);                              // ink is darker than paper: keep the paper
+  pass(v => v.reduce((a, b) => a + b, 0) / v.length, 1);     // soften
+  const paperAt = (x: number, y: number) => {
+    const fx = Math.min(sw - 1.001, Math.max(0, x / W * sw - .5)), fy = Math.min(sh - 1.001, Math.max(0, y / H * sh - .5));
+    const ix = Math.floor(fx), iy = Math.floor(fy), ax = fx - ix, ay = fy - iy, i0 = iy * sw + ix;
+    return (S[i0] * (1 - ax) + S[i0 + 1] * ax) * (1 - ay) + (S[i0 + sw] * (1 - ax) + S[i0 + sw + 1] * ax) * ay;
+  };
+  const d = g.getImageData(0, 0, W, H), px = d.data;
   let x0 = W, y0 = H, x1 = -1, y1 = -1;
   for (let i = 0, p = 0; i < px.length; i += 4, p++) {
     const v = 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2];
-    const pv = Math.max(v, 0.3 * paper[i] + 0.59 * paper[i + 1] + 0.11 * paper[i + 2], 40);
+    const pv = Math.max(v, paperAt(p % W, (p / W) | 0), 40);
     const ink = (pv - v) / pv;                     // 0 = paper, 1 = darkest ink
-    const a = Math.round(255 * Math.max(0, Math.min(1, (ink - 0.14) / 0.26)));
+    const a = Math.round(255 * Math.max(0, Math.min(1, (ink - 0.19) / 0.24)));
     px[i] = px[i + 1] = px[i + 2] = 0; px[i + 3] = a;
     if (a > 60) { const x = p % W, y = (p / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   }
@@ -2994,7 +3012,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             <button type="button" disabled={handBusy} onClick={()=>handRef.current?.click()}><span aria-hidden="true">✍️</span>{handBusy?"Reading…":"Add handwriting"}</button>
             <input ref={handRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e=>void readHandwriting(e.target.files?.[0])}/>
           </div>
-          {hand&&<div className="novea-clip-box" role="dialog" aria-label="Add handwriting">
+          {hand&&<div className="novea-clip-box" role="dialog" aria-label="Add handwriting" style={{maxHeight:"none"}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
               <b style={{color:"#652c46"}}>{cropping?"Crop your photo":"Pick an ink color"}</b>
               <button type="button" onClick={()=>setHand(null)} aria-label="Close" style={{border:"none",background:"none",fontSize:20,cursor:"pointer"}}>✕</button>
@@ -3002,7 +3020,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             {cropping&&hand.src?<div style={{margin:"8px 0"}}>
               <p style={{margin:"0 0 6px",fontSize:13}}>Slide to keep only the words you want, then tap <b>Use this part</b>.</p>
               <div style={{position:"relative",display:"inline-block",maxWidth:"100%",overflow:"hidden",borderRadius:6}}>
-                <img src={hand.src} alt="Your photo" style={{display:"block",maxWidth:"100%",maxHeight:260}}/>
+                <img src={hand.src} alt="Your photo" style={{display:"block",maxWidth:"100%",maxHeight:220}}/>
                 <div style={{position:"absolute",left:handCrop[0]+"%",top:handCrop[1]+"%",right:handCrop[2]+"%",bottom:handCrop[3]+"%",
                   border:"3px solid #652c46",boxShadow:"0 0 0 9999px rgba(0,0,0,.45)",pointerEvents:"none"}}/>
               </div>
@@ -3319,7 +3337,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             </div>}
             {/mug/i.test(product.name)&&PRINT_HEIGHT>0&&PRINT_WIDTH/PRINT_HEIGHT>1.8&&<div aria-hidden="true"
               style={{position:"absolute",inset:0,pointerEvents:"none",zIndex:501}}>
-              {[[20.7,"Handle on left"],[50,"Front (handle behind)"],[79.3,"Handle on right"]].map(([x,l])=>
+              {[[20.7,"Handle left"],[50,"Front"],[79.3,"Handle right"]].map(([x,l])=>
                 <div key={String(l)} style={{position:"absolute",top:0,bottom:0,left:x+"%",borderLeft:"2px dotted rgba(43,29,35,.45)"}}>
                   <span style={{position:"absolute",bottom:4,left:0,transform:"translateX(-50%)",whiteSpace:"nowrap",fontSize:11,fontWeight:700,
                     color:"#652c46",background:"rgba(255,255,255,.85)",padding:"1px 5px",borderRadius:6}}>{String(l)}</span></div>)}
