@@ -18,6 +18,11 @@ const escapeXml = (value:string|number) => String(value).replace(/[&<>"']/g, c =
 ));
 import {GOOGLE_FEED_ENTRIES as entries} from "../../lib/google-feed-entries";
 
+// Owner 12/30: pictures come from our own site so Google can load them (see app/feed-image).
+const feedImage=(url:string)=>{
+  const m=url.match(/^https:\/\/images\.printify\.com\/([0-9a-f]{24})$/);
+  return m?SITE+"/feed-image/"+m[1]+".jpg":url;
+};
 type Availability={available?:boolean;variantId?:number;itemPriceCents?:number;includedBasicUSShipping?:boolean};
 async function currentAvailability(variantId:number):Promise<Availability|null> {
   try{
@@ -71,7 +76,7 @@ export async function GET(){
     "    <g:title>"+escapeXml(entry.title)+"</g:title>",
     "    <g:description>"+escapeXml(entry.description)+"</g:description>",
     "    <g:link>"+escapeXml(SITE+entry.url)+"</g:link>",
-    "    <g:image_link>"+escapeXml(entry.image)+"</g:image_link>",
+    "    <g:image_link>"+escapeXml(feedImage(entry.image))+"</g:image_link>",
     "    <g:availability>"+(inStock?"in_stock":"out_of_stock")+"</g:availability>",
     "    <g:condition>new</g:condition>",
     "    <g:price>"+(priceCents/100).toFixed(2)+" USD</g:price>",
