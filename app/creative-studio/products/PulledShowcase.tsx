@@ -81,9 +81,17 @@ export async function startWithDesign(design: string): Promise<void> {
     return;
   }
   const img = new Image(); img.crossOrigin = "anonymous"; img.src = design; await img.decode();
-  const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
-  c.getContext("2d")!.drawImage(img, 0, 0);
-  sessionStorage.setItem("novea-studio-product-handoff-v1", JSON.stringify({ src: c.toDataURL("image/png"), width: c.width, height: c.height, created: Date.now() }));
+  const w = img.naturalWidth, h = img.naturalHeight;
+  // Owner 12/30: big photos (her truck puzzle) were too large to hand over, so the
+  // product opened blank. Big ones go by link instead, at full print quality.
+  let src = "";
+  if (w * h <= 4_000_000) {
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    c.getContext("2d")!.drawImage(img, 0, 0);
+    src = c.toDataURL("image/png");
+  }
+  if (!src || src.length > 4_400_000) src = design;
+  sessionStorage.setItem("novea-studio-product-handoff-v1", JSON.stringify({ src, width: w, height: h, created: Date.now() }));
   sessionStorage.removeItem("novea-studio-coloring-handoff-v1");
   sessionStorage.removeItem("novea-studio-ready-handoff-v1");
 }

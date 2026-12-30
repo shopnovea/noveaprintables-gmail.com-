@@ -1539,10 +1539,13 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
           setDraftReady(true);
           return;
         }
-        if (typeof transfer.src !== "string" || !/^data:image\/png;base64,/.test(transfer.src) ||
+        // Owner 12/30: big designs from her Printify products come by link (our own storage).
+        const linkedDesign = typeof transfer.src === "string" &&
+          /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/novea-option-photos\//.test(transfer.src);
+        if (typeof transfer.src !== "string" || !(linkedDesign || /^data:image\/png;base64,/.test(transfer.src)) ||
             transfer.src.length > 4_500_000 || typeof transfer.width !== "number" || typeof transfer.height !== "number" ||
             !Number.isFinite(transfer.width) || !Number.isFinite(transfer.height) ||
-            transfer.width < 1 || transfer.height < 1 || transfer.width > 5000 || transfer.height > 5000)
+            transfer.width < 1 || transfer.height < 1 || transfer.width > (linkedDesign ? 20000 : 5000) || transfer.height > (linkedDesign ? 20000 : 5000))
           throw new Error("Transferred artwork is invalid.");
         const aspect = transfer.width / transfer.height;
         const scale = Math.max(10,Math.min(92,92 * aspect * PRINT_HEIGHT / PRINT_WIDTH));
