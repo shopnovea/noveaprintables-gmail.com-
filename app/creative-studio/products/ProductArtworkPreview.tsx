@@ -53,6 +53,7 @@ export default function ProductArtworkPreview({name,option,artwork,backArtwork,s
  const startRef=useRef(startView??0);startRef.current=startView??0;
  useEffect(()=>{setView(startView??0);},[startView]);
  const notReady=useRef(0);
+ const [photoShape,setPhotoShape]=useState<"wide"|"tall"|"square"|null>(null);
  const [making,setMaking]=useState(false);
  // After the first tap, keep the print-partner picture in step with edits.
  // Show the design on the product by itself (no tap needed), then keep
@@ -134,10 +135,18 @@ export default function ProductArtworkPreview({name,option,artwork,backArtwork,s
  const base=plain??photo;
  const views=realUrl&&real?.urls&&real.urls.length>1&&real.url===realUrl?real.urls:null;
  const shown=(views?views[view%views.length]:realUrl)??base;
+ // Owner 12/30: a vertical design must not sit on a sideways example photo (and the other way).
+ // Until the real picture is ready, show the design itself in its own shape instead.
+ const designTall=height>width*1.1, designWide=width>height*1.1;
+ const shapeClash=!realUrl&&!p&&!jewelry&&!!artwork&&!!photoShape&&((designTall&&photoShape==="wide")||(designWide&&photoShape==="tall"));
  return <div className="novea-universal-review">
- {shown&&failed!==shown?<div style={{display:"flex",justifyContent:"center",background:"#f7f5f1",borderRadius:8,padding:9}}>
+ {shapeClash&&<div style={{display:"flex",justifyContent:"center",background:"#f7f5f1",borderRadius:8,padding:14}}>
+   <img src={artwork!} alt={"Your design on the "+name} style={{display:"block",maxWidth:"100%",maxHeight:320,aspectRatio:width/height,objectFit:"contain",
+     background:"#fff",boxShadow:"0 4px 14px #0002",borderRadius:2}}/></div>}
+ {shown&&failed!==shown?<div style={{display:shapeClash?"none":"flex",justifyContent:"center",background:"#f7f5f1",borderRadius:8,padding:9}}>
  <div style={{position:"relative",display:"inline-block",maxWidth:"100%",lineHeight:0}}>
- <img src={shown} alt={realUrl?"Your design on the "+name:name+" product photo"} onError={()=>setFailed(shown)} style={{display:"block",maxWidth:"100%",maxHeight:340,width:"auto",height:"auto",opacity:1}}/>
+ <img src={shown} alt={realUrl?"Your design on the "+name:name+" product photo"} onError={()=>setFailed(shown)}
+   onLoad={e=>{if(shown===base){const im=e.currentTarget;setPhotoShape(im.naturalWidth>im.naturalHeight*1.1?"wide":im.naturalHeight>im.naturalWidth*1.1?"tall":"square");}}} style={{display:"block",maxWidth:"100%",maxHeight:340,width:"auto",height:"auto",opacity:1}}/>
  {artwork&&canRender&&(making||stale||!realUrl)&&failedFor!==key&&<span role="status" style={{position:"absolute",left:"50%",top:6,transform:"translateX(-50%)",background:"#652c46e6",color:"#fff",padding:"5px 12px",borderRadius:20,fontSize:12,fontWeight:700,lineHeight:1.3,whiteSpace:"nowrap",boxShadow:"0 2px 8px #0003"}}>{making?"Updating preview…":"Preview updates in a moment…"}</span>}
  {!realUrl&&jewelry&&artwork&&engraveSpot(name)&&(()=>{const e=engraveSpot(name)!;const m=metalLook(option);
    return <div aria-hidden="true" style={{position:"absolute",left:e.x+"%",top:e.y+"%",width:e.w+"%",height:e.h+"%",transform:"translate(-50%,-50%)",pointerEvents:"none",
@@ -150,7 +159,7 @@ export default function ProductArtworkPreview({name,option,artwork,backArtwork,s
    <span style={{fontSize:13,fontWeight:700,color:"#652c46"}}>{backArtwork&&views.length>=2&&view%views.length<2?(view%views.length===0?"Front":"Back")+" · ":"Turn it · "}view {view%views.length+1} of {views.length}</span>
    <button type="button" aria-label="Next view" onClick={()=>setView(v=>(v+1)%views.length)} style={{width:38,height:38,borderRadius:"50%",border:"2px solid #652c46",background:"#fff",color:"#652c46",fontSize:18,fontWeight:700,cursor:"pointer"}}>›</button>
  </div>}
- {!realUrl&&!p&&artwork&&!jewelry&&<div style={{textAlign:"center",marginTop:8}}><img src={artwork} alt="Your print-ready artwork" style={{maxWidth:"100%",maxHeight:140,aspectRatio:width/height,objectFit:"contain"}}/></div>}
+ {!realUrl&&!p&&artwork&&!jewelry&&!shapeClash&&<div style={{textAlign:"center",marginTop:8}}><img src={artwork} alt="Your print-ready artwork" style={{maxWidth:"100%",maxHeight:140,aspectRatio:width/height,objectFit:"contain"}}/></div>}
  {/* Owner 12/28 "I can't see Buddy on the product": jewelry shows the design engraved on a
      piece in the chosen metal, since the print partner makes no jewelry photos. */}
  {!realUrl&&!p&&artwork&&jewelry&&!engraveSpot(name)&&(()=>{
