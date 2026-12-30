@@ -16,7 +16,7 @@ export const maxDuration = 120;
 const reply = (j: unknown, status = 200) => NextResponse.json(j, { status, headers: { "Cache-Control": "no-store" } });
 
 type PImage = { src?: string; is_default?: boolean; position?: string; variant_ids?: number[] };
-type PPlace = { position?: string; images?: { id?: string; width?: number; height?: number; src?: string }[] };
+type PPlace = { position?: string; images?: { id?: string; width?: number; height?: number; src?: string; x?: number; y?: number; scale?: number; angle?: number }[] };
 type PProduct = { id?: string; title?: string; blueprint_id?: number; created_at?: string; images?: PImage[];
   variants?: { id?: number; is_enabled?: boolean }[]; print_areas?: { variant_ids?: number[]; placeholders?: PPlace[] }[] };
 
@@ -205,6 +205,7 @@ export async function POST(request: Request) {
     const imgs = [...places.filter(x => x.position === "front"), ...places.filter(x => x.position !== "front")]
       .flatMap(x => x.images ?? []).filter(i => i.id);
     let design: { bytes: Uint8Array; type: string } | null = null;
+    let usedImg: (typeof imgs)[number] | null = null;
     let lastWhy = "Printify didn't list a design picture on this product.";
     for (const im of imgs) {
       let src = im.src ?? "";
@@ -214,12 +215,12 @@ export async function POST(request: Request) {
       }
       if (!src) { lastWhy = "Printify didn't give a link to the design picture."; continue; }
       design = await grab(src);
-      if (design) break;
+      if (design) { usedImg = im; break; }
       // Then Printify's own copy of the upload, if the first link didn't work.
       if (im.id) {
         const up = await printify<{ preview_url?: string }>(`/v1/uploads/${im.id}.json`).catch(() => null);
         if (up?.preview_url && up.preview_url !== src) design = await grab(up.preview_url);
-        if (design) break;
+        if (design) { usedImg = im; break; }
       }
       lastWhy = "Printify's design picture didn't download.";
     }
@@ -263,6 +264,9 @@ export async function POST(request: Request) {
       designHash: design ? createHash("sha1").update(design.bytes).digest("hex") : undefined,
       mockups, variantId, blueprintId: p.blueprint_id, showInShop: mockups.length > 0, added: new Date().toISOString() };
     if (!design && !mockups.length) return reply({ error: lastWhy + " Its product photos didn't download either. Nothing was added." }, 409);
+    if (usedImg && [usedImg.x, usedImg.y, usedImg.scale].every(v => typeof v === "number" && Number.isFinite(v)) && (usedImg.scale as number) > 0)
+      entry.place = { x: usedImg.x as number, y: usedImg.y as number, scale: usedImg.scale as number,
+        angle: typeof usedImg.angle === "number" && Number.isFinite(usedImg.angle) ? usedImg.angle : 0 };
     const index = await readIndex(db);
     // Owner 12/30: "Update on my site" keeps her "Opens as", design name, place and show/hide choice.
     const old = index.find(d => d.id === productId);

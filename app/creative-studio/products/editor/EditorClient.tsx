@@ -1515,7 +1515,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       }
       const fromStudio = sessionStorage.getItem("novea-studio-product-handoff-v1");
       if (fromStudio && !new URLSearchParams(window.location.search).has("saved")) {
-        const transfer = JSON.parse(fromStudio) as {src?:string;width?:number;height?:number;layers?:DesignObject[];background?:string};
+        const transfer = JSON.parse(fromStudio) as {src?:string;width?:number;height?:number;layers?:DesignObject[];background?:string;place?:{x?:number;y?:number;scale?:number;angle?:number}};
         // Pieces carried from another product (owner 12/25): restore them editable.
         if (Array.isArray(transfer.layers) && transfer.layers.length > 0 && transfer.layers.length <= 60 &&
             typeof transfer.width === "number" && typeof transfer.height === "number" && transfer.width > 0 && transfer.height > 0 &&
@@ -1551,6 +1551,15 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         const scale = Math.max(10,Math.min(92,92 * aspect * PRINT_HEIGHT / PRINT_WIDTH));
         const photo:DesignObject = {id:1,type:"photo",src:transfer.src,x:50,y:50,scale,rotation:0,
           font:"Arial",color:"#222222",bold:false,italic:false,fit:"contain",aspect};
+        // Owner 12/30: open her Printify designs in the same spot she put them (mug heart by the handle).
+        const pl = transfer.place;
+        if (pl && [pl.x, pl.y, pl.scale].every(v => typeof v === "number" && Number.isFinite(v)) &&
+            (pl.x as number) >= -0.5 && (pl.x as number) <= 1.5 && (pl.y as number) >= -0.5 && (pl.y as number) <= 1.5 &&
+            (pl.scale as number) > 0.02 && (pl.scale as number) <= 4) {
+          photo.x = (pl.x as number) * 100; photo.y = (pl.y as number) * 100;
+          photo.scale = Math.min(400, (pl.scale as number) * 100);
+          photo.rotation = typeof pl.angle === "number" && Number.isFinite(pl.angle) ? pl.angle : 0;
+        }
         try { const c = JSON.parse(sessionStorage.getItem("novea-studio-coloring-handoff-v1") || "null") as {lineArt?:string;clearSrc?:string;blankWhite?:boolean}|null;
           if (c && typeof c.lineArt === "string" && /^\/creative-studio\/designs\/v2\/[a-z0-9-]+\.png$/.test(c.lineArt)) {
             photo.lineArt = c.lineArt; photo.blankWhite = c.blankWhite === true;

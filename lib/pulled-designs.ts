@@ -15,6 +15,9 @@ export type PulledDesign = {
   blueprintId?: number;
   showInShop: boolean;
   added: string;
+  /** Owner 12/30: where she placed the design in Printify (center 0-1, scale = share of the
+   *  print area's width, angle in degrees), so it opens in the same spot (her mug's heart by the handle). */
+  place?: { x: number; y: number; scale: number; angle: number };
 };
 export const READY_FOLDER = "ready-designs";
 export function readyIndexUrl(): string {
