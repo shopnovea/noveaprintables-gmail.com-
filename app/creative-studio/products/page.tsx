@@ -3170,7 +3170,7 @@ function matchesCatalogSearch(p:Product,query:string){
    [/\b(?:caps?|hats?|beanies?|visors?|bucket)\b/,"hat hats cap caps beanie"],
    [/\b(?:aprons?)\b/,"apron aprons cooking"],
    [/\b(?:shirts?|tees?|tops?|blouses?)\b/,"top tops"] ] as const;
- let hay=normalizeCatalogSearch([customerProductName(p.title),p.title,storefrontCategory(p),p.category,p.brand??"",...p.options].join(" "));
+ let hay=normalizeCatalogSearch([customerProductName(p.title),customerProductName(p.title)===p.title.replace(/\bWindow\s+(?=Tie[- ]?Dye)/i,"")?"":p.title,storefrontCategory(p),p.category,p.brand??"",...p.options].join(" "));
  for(const [pattern,words] of aliases)if(pattern.test(hay))hay+=" "+words;
  // Owner 12/28: "pet" found "comPETitor". Words must START with what was typed.
  const words=hay.split(/\s+/).filter(Boolean);

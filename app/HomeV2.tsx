@@ -15,7 +15,7 @@ const SHOP="/creative-studio/products";
 const productHref=(title:string)=>SHOP+"?q="+encodeURIComponent(title);
 const money=(c:number)=>"$"+(c/100).toFixed(2);
 // Friendlier names on the home page boxes: "Accent Coffee Mug (11, 15oz)" → "Accent Coffee Mug".
-const shortName=(t:string)=>t.replace(/\s*\([^)]*\)/g,"").replace(/,\s*\d+\s*oz\b.*$/i,"").replace(/\s{2,}/g," ").trim()||t;
+const shortName=(t:string)=>t.replace(/\bWindow\s+(?=Tie[- ]?Dye)/i,"").replace(/\s*\([^)]*\)/g,"").replace(/,\s*\d+\s*oz\b.*$/i,"").replace(/\s{2,}/g," ").trim()||t;
 
 // Same 12 categories as the shop page, in the same order as its buttons.
 // Owner 12/30: category boxes turn through their items like the photo slideshow:
