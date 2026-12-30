@@ -117,7 +117,8 @@ export async function POST(request:Request){
     state.pendingDelete.push(tempId);await writePhotoState(admin,state);
     let product:Shop=created;
     // Owner 12/26 ("20 seconds is a long time"): ask Printify more often.
-    for(let i=0;i<12&&!(product.images??[]).length;i++){
+    // Owner 12/30: some products (like the 8.5x11 clear prints) take longer; wait up to ~35 s.
+    for(let i=0;i<20&&!(product.images??[]).length;i++){
       await pause(i<6?1200:2000);
       product=await printify<Shop>("/v1/shops/"+shopId+"/products/"+tempId+".json");
     }

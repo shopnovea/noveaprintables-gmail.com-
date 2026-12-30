@@ -104,7 +104,7 @@ export default function ProductArtworkPreview({name,option,artwork,backArtwork,s
      }
      // Owner 12/27: Printify sometimes needs a few more seconds for its photo.
      // Try again on its own (twice) before showing a message.
-     if(!r.ok&&/hasn't made the preview photo yet|did not download/i.test(String(d.error??""))&&notReady.current<2){
+     if(!r.ok&&/hasn't made the preview photo yet|did not download/i.test(String(d.error??""))&&notReady.current<4){
        notReady.current++;
        return;
      }
@@ -112,7 +112,10 @@ export default function ProductArtworkPreview({name,option,artwork,backArtwork,s
      notReady.current=0;
      busyTries.current=0;
      setReal({url:d.url,urls:Array.isArray(d.urls)?d.urls.filter((u:unknown)=>typeof u==="string"):undefined,for:forKey});setView(startRef.current);
-   }catch(e){setFailedFor(forKey);setError(e instanceof Error?e.message:"Preview unavailable right now.");}
+   }catch{
+     // Owner 12/30: shoppers never see supplier names or technical messages.
+     setFailedFor(forKey);setError("The product picture isn't ready yet. Tap \u201cSee my design on the product\u201d to try again. You can still add it to your cart.");
+   }
    finally{setMaking(false);}
  }
  // Artwork removed: never keep showing the old design on the product.

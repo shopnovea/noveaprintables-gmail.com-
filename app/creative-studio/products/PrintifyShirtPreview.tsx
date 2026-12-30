@@ -125,7 +125,7 @@ export default function PrintifyShirtPreview({
           <div style={{position:"relative",aspectRatio:placement.viewWidth/placement.viewHeight,
             height:"100%",width:"auto",maxHeight:"100%",maxWidth:"100%",minWidth:0,
             flex:"0 1 auto"}}>
-            <img src={printAreaUrl} alt={"Printify garment guide for "+name+" — "+option}
+            <img src={printAreaUrl} alt={"Print area guide for "+name+" — "+option}
               style={{display:"block",height:"100%",width:"100%",objectFit:"fill"}}/>
             <div style={{position:"absolute",
               left:(placement.x/placement.viewWidth*100)+"%",
@@ -140,8 +140,8 @@ export default function PrintifyShirtPreview({
         </div>
         :source&&photoFailed!==source
           ?<img src={source} alt={exact
-            ?"Printify supplier photograph matched to "+name+" in "+color
-            :"Printify product example for "+name+"; selected color: "+color}
+            ?"Product photo of "+name+" in "+color
+            :"Product example for "+name+"; selected color: "+color}
             onError={()=>setPhotoFailed(source)}
             style={{width:"100%",height:"100%",maxWidth:"100%",maxHeight:"100%",
               objectFit:"contain",objectPosition:"center"}}/>

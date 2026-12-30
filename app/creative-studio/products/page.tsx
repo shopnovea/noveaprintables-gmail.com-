@@ -2044,7 +2044,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
           preferCatalogPhoto={photoIndex!==null} babyKids={true}/>
         :photo&&!photoFailed
         ?<img src={photo}
-          alt={p.title+" — genuine Printify supplier product photograph"}
+          alt={p.title+" — product photo"}
           loading="lazy" onError={()=>setPhotoFailed(true)}
           style={{width:"100%",height:"100%",objectFit:"contain",
             objectPosition:"center",maxWidth:"100%",maxHeight:"100%"}}/>
@@ -2215,7 +2215,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
         </p>
         :galleryIndex!==null&&images[galleryIndex]
           ?<img src={images[galleryIndex]}
-            alt={p.title+" — Printify supplier photo "+(galleryIndex+1)}
+            alt={p.title+" — product photo "+(galleryIndex+1)}
             loading="lazy" onError={()=>setPhotoFailed(true)}/>
           :useShapePhoto&&variant
             ?<RealOrnamentPhoto title={p.title} option={variant.option}/>
@@ -2751,7 +2751,7 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
       {!loading&&!details?.description&&!details?.features?.length&&
         <p>Detailed supplier specifications are not available for this style.</p>}
       {!chosenReady&&<p className="novea-browse-pending">
-        {quote?.kind==="public"?"This public-catalog estimate is based on Printify starting prices. Actual NOVÉA manufacturing and shipping charges may differ. ":""}
+        {quote?.kind==="public"?"This estimate is based on starting prices. Actual NOVÉA manufacturing and shipping charges may differ. ":""}
         {quote?.kind==="owner"?"The NOVÉA owner cost audit supplied the lowest price for this style, not the full size/color price schedule. ":""}
         NOVÉA will enable customization and checkout only after the exact
         U.S. supplier option, manufacturing cost and finished price are approved.
