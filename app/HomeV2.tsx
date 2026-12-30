@@ -18,6 +18,36 @@ const money=(c:number)=>"$"+(c/100).toFixed(2);
 const shortName=(t:string)=>t.replace(/\s*\([^)]*\)/g,"").replace(/,\s*\d+\s*oz\b.*$/i,"").replace(/\s{2,}/g," ").trim()||t;
 
 // Same 12 categories as the shop page, in the same order as its buttons.
+// Owner 12/30: category boxes turn through their items like the photo slideshow:
+// 4 at a time, every few seconds, with ‹ › and dots. Stops while the mouse is on it.
+function BoxPager({list,still,delay,name}:{list:Item[];still:boolean;delay:number;name:string}){
+  const pages=list.length>=8?Math.floor(list.length/4):1;
+  const [pg,setPg]=useState(0);
+  const [hold,setHold]=useState(false);
+  useEffect(()=>{
+    if(still||hold||pages<2)return;
+    let t=0;
+    const s=window.setTimeout(()=>{t=window.setInterval(()=>setPg(p=>(p+1)%pages),5000);},delay);
+    return()=>{window.clearTimeout(s);window.clearInterval(t);};
+  },[still,hold,pages,delay]);
+  const shown=list.slice((pg%pages)*4,(pg%pages)*4+4);
+  return <div onMouseEnter={()=>setHold(true)} onMouseLeave={()=>setHold(false)} onFocus={()=>setHold(true)} onBlur={()=>setHold(false)}>
+    <div className="nh-box-grid nh-box-fade" key={pg%pages}>
+      {shown.map(it=><a key={it.blueprintId+":"+it.image} href={productHref(it.title)} className="nh-box-item">
+        <span className="nh-box-img"><img src={it.image} alt="" loading="lazy"/></span>
+        <span className="nh-box-name">{shortName(it.label??it.title)}</span>
+        <span className="nh-box-price">{it.priceVaries?"from ":""}{money(it.priceFromCents as number)}</span>
+      </a>)}
+    </div>
+    {pages>1&&<div className="nh-show-dots nh-box-dots">
+      <button type="button" aria-label={"Previous "+name} onClick={()=>setPg(p=>(p-1+pages)%pages)}>‹</button>
+      {Array.from({length:pages},(_,k)=><button key={k} type="button" aria-label={name+" page "+(k+1)} aria-current={k===pg%pages}
+        className={k===pg%pages?"nh-dot nh-dot-on":"nh-dot"} onClick={()=>setPg(k)}/>)}
+      <button type="button" aria-label={"Next "+name} onClick={()=>setPg(p=>(p+1)%pages)}>›</button>
+    </div>}
+  </div>;
+}
+
 export default function HomeV2(){
   const [items,setItems]=useState<Item[]>([]);
   const [slide,setSlide]=useState(0);
@@ -68,15 +98,15 @@ export default function HomeV2(){
   const valentine=[...mine,...firstOf([/mug/i,/puzzle/i,/blanket/i,/candle/i,/pillow/i])].slice(0,4);
   const underTwenty:Item[]=[];
   for(const it of items){
-    if(underTwenty.length>=4)break;
-    if((it.priceFromCents??99999)>2000||topUsed.has(photo(it))||underTwenty.some(u=>u.category===it.category))continue;
+    if(underTwenty.length>=8)break;
+    if((it.priceFromCents??99999)>2000||topUsed.has(photo(it))||underTwenty.filter(u=>u.category===it.category).length>=(underTwenty.length<4?1:2))continue;
     underTwenty.push(it);topUsed.add(photo(it));
   }
   // Most giftable first, then anything else in the group.
   const pets=[...firstOf([/bandana/i,/bowl/i,/\bbed\b/i,/collar|tag/i],"Pet Accessories")];
-  pets.push(...take(i=>i.category==="Pet Accessories"&&/\b(?:pet|dog|cat)\b/i.test(i.title),4-pets.length));
+  pets.push(...take(i=>i.category==="Pet Accessories"&&/\b(?:pet|dog|cat)\b/i.test(i.title),8-pets.length));
   const kids=[...firstOf([/onesie|bodysuit/i,/swaddle|blanket/i,/t-?shirt|\btee\b/i,/hoodie|beanie/i],"Baby & Kids")];
-  kids.push(...take(i=>i.category==="Baby & Kids",4-kids.length));
+  kids.push(...take(i=>i.category==="Baby & Kids",8-kids.length));
   const boxes:Array<{title:string;href:string;more:string;tint:string;list:Item[]}>=[
     {title:"Valentine's gifts",href:"/valentines-day-gifts",more:"Shop Valentine's",tint:"#FCE8EF",list:valentine},
     {title:"Gifts under $20",href:SHOP+"?price=under-20",more:"See all under $20",tint:"#FFFFFF",list:underTwenty},
@@ -93,6 +123,8 @@ export default function HomeV2(){
 
   // Owner 12/25: more groups of items under the first row (photos never repeat).
   // Pick the most giftable kinds first, then fill the rest of the box.
+  // Owner 12/30: each box turns through more items like the photo slideshow (4 at a time).
+  const PER_BOX=12;
   const pickOrdered=(res:RegExp[],ok:(i:Item)=>boolean)=>{
     const out:Item[]=[];const names=new Set<string>();
     const kind=(i:Item)=>res.findIndex(re=>re.test(i.title));
@@ -101,6 +133,8 @@ export default function HomeV2(){
     // One of each kind first, in order; then a second of a kind if room is left.
     for(const re of res){if(out.length>=4)break;const f=items.find(i=>fits(i)&&kind(i)===res.indexOf(re));if(f)add(f);}
     for(const i of items){if(out.length>=4)break;if(fits(i)&&out.filter(o=>kind(o)===kind(i)).length<2)add(i);}
+    // More pages: any other fitting item, at most 3 of one kind.
+    for(const i of items){if(out.length>=PER_BOX)break;if(fits(i)&&out.filter(o=>kind(o)===kind(i)).length<3)add(i);}
     return out;
   };
   const notKidsPets=(i:Item)=>!/\b(?:pet|dog|cat|baby|kids?|toddler|youth|infant)\b/i.test(i.title);
@@ -176,14 +210,10 @@ export default function HomeV2(){
         <div className="nh-boxes">
           {boxes.map(b=><div key={b.title} className="nh-box" style={{background:b.tint}}>
             <h2><a href={b.href}>{b.title}</a></h2>
+            {b.list.length?<BoxPager list={b.list} still={still} delay={600*boxes.indexOf(b)} name={b.title}/>:
             <div className="nh-box-grid">
-              {(b.list.length?b.list:[null,null,null,null]).map((it,k)=>it?
-                <a key={it.blueprintId} href={productHref(it.title)} className="nh-box-item">
-                  <span className="nh-box-img"><img src={photo(it)} alt="" loading="lazy"/></span>
-                  <span className="nh-box-name">{shortName(it.label??it.title)}</span>
-                  <span className="nh-box-price">{it.priceVaries?"from ":""}{money(it.priceFromCents as number)}</span>
-                </a>:<span key={k} className="nh-box-img nh-box-wait" aria-hidden="true"/>)}
-            </div>
+              {[0,1,2,3].map(k=><span key={k} className="nh-box-img nh-box-wait" aria-hidden="true"/>)}
+            </div>}
             <a className="nh-box-more" href={b.href}>{b.more}</a>
           </div>)}
           <div className="nh-box" style={{background:"#FFF6E5"}}>
@@ -202,13 +232,7 @@ export default function HomeV2(){
       <div className="nh-boxes">
         {moreBoxes.map(b=><div key={b.title} className="nh-box" style={{background:b.tint}}>
           <h2><a href={b.href}>{b.title}</a></h2>
-          <div className="nh-box-grid">
-            {b.list.map(it=><a key={it.blueprintId} href={productHref(it.title)} className="nh-box-item">
-              <span className="nh-box-img"><img src={photo(it)} alt="" loading="lazy"/></span>
-              <span className="nh-box-name">{shortName(it.title)}</span>
-              <span className="nh-box-price">{it.priceVaries?"from ":""}{money(it.priceFromCents as number)}</span>
-            </a>)}
-          </div>
+          <BoxPager list={b.list} still={still} delay={2400+700*moreBoxes.indexOf(b)} name={b.title}/>
           <a className="nh-box-more" href={b.href}>{b.more}</a>
         </div>)}
       </div>
@@ -296,6 +320,10 @@ export default function HomeV2(){
       .nh-box{border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
       .nh-hero .nh-box h2{margin:0;font-family:Georgia,'Times New Roman',serif;font-size:21px;color:#652C46}
       .nh-box-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+      .nh-box-fade{animation:nhBoxFade .45s ease}
+      @keyframes nhBoxFade{from{opacity:.25}to{opacity:1}}
+      @media (prefers-reduced-motion: reduce){.nh-box-fade{animation:none}}
+      .nh-box-dots{margin-top:2px}.nh-box-dots button{min-width:30px;min-height:30px;font-size:20px}
       .nh-box-item{display:flex;flex-direction:column;gap:3px;min-width:0}
       .nh-box-img{display:block;aspect-ratio:1/1;background:#F4F1EE;border-radius:10px;overflow:hidden}
       .nh-box-img img{width:100%;height:100%;object-fit:contain;display:block}
