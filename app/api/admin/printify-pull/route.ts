@@ -93,13 +93,15 @@ async function grab(src: string): Promise<{ bytes: Uint8Array; type: string } | 
   // Owner 12/27: keep it quick so the page always gets an answer (it used to wait minutes and show nothing).
   for (let i = 0; i < 2; i++) {
     try {
-      const r = await fetch(src, { cache: "no-store", signal: AbortSignal.timeout(12000), headers: {
+      const r = await fetch(src, { cache: "no-store", signal: AbortSignal.timeout(25000), headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36",
         Accept: "image/avif,image/webp,image/png,image/jpeg,*/*" } });
       if (r.ok) {
         const bytes = new Uint8Array(await r.arrayBuffer());
         const type = bytes[0] === 0x89 ? "image/png" : bytes[0] === 0xff ? "image/jpeg" : bytes[8] === 0x57 ? "image/webp" : "";
-        if (type && bytes.length > 500 && bytes.length < 6_000_000) return { bytes, type };
+        // Owner 12/30: big photos (her truck puzzle) were over the old 6 MB limit, so the
+        // design never copied over and the card opened blank.
+        if (type && bytes.length > 500 && bytes.length < 25_000_000) return { bytes, type };
       }
     } catch { /* try again */ }
     await new Promise(res => setTimeout(res, 800));
@@ -213,6 +215,12 @@ export async function POST(request: Request) {
       if (!src) { lastWhy = "Printify didn't give a link to the design picture."; continue; }
       design = await grab(src);
       if (design) break;
+      // Then Printify's own copy of the upload, if the first link didn't work.
+      if (im.id) {
+        const up = await printify<{ preview_url?: string }>(`/v1/uploads/${im.id}.json`).catch(() => null);
+        if (up?.preview_url && up.preview_url !== src) design = await grab(up.preview_url);
+        if (design) break;
+      }
       lastWhy = "Printify's design picture didn't download.";
     }
     // Owner 12/27: words typed with Printify's own text tool have no picture file to copy.
@@ -256,6 +264,14 @@ export async function POST(request: Request) {
       mockups, variantId, blueprintId: p.blueprint_id, showInShop: mockups.length > 0, added: new Date().toISOString() };
     if (!design && !mockups.length) return reply({ error: lastWhy + " Its product photos didn't download either. Nothing was added." }, 409);
     const index = await readIndex(db);
+    // Owner 12/30: "Update on my site" keeps her "Opens as", design name, place and show/hide choice.
+    const old = index.find(d => d.id === productId);
+    if (old) {
+      if (old.readyId) entry.readyId = old.readyId;
+      if (old.designName) entry.designName = old.designName;
+      if (old.showInShop === false) entry.showInShop = false;
+      if (old.added) entry.added = old.added;
+    }
     await writeIndex(db, [entry, ...index.filter(d => d.id !== productId)].slice(0, 200));
     return reply({ success: true, entry, message: `Added "${entry.title}" with ${mockups.length} product photo${mockups.length === 1 ? "" : "s"}.` +
       (design ? "" : " Its words were made with Printify's text tool, so there's no design picture to reuse; only the photos were added.") +
