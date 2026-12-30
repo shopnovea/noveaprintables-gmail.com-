@@ -1472,6 +1472,9 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
 
   // Store a return-after-login backup outside the current tab.
   const draftKey = "novea-keepsake-working-draft-v1";
+  // Owner 12/30: a design picked on Originals or the shop must never be replaced by an
+  // older unfinished one (her truck and license plate kept coming back).
+  const skipDraftRef = useRef(false);
   useEffect(() => {
     try {
       window.localStorage.setItem("novea-return-to-design-v1",
@@ -1484,6 +1487,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     try {
       // Owner 12/29: set when a design was tapped (Originals / shop); read once here.
       const skipDraft = sessionStorage.getItem("novea-skip-draft-v1") === "1";
+      skipDraftRef.current = skipDraft;
       sessionStorage.removeItem("novea-skip-draft-v1");
       // Owner 12/25: "Edit design" from the cart brings back that exact design.
       const cartKey = new URLSearchParams(window.location.search).get("cartEdit");
@@ -1605,7 +1609,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     if(!draftReady)return;
     let active=true;
     const saved=new URLSearchParams(window.location.search).has("saved");
-    if(saved){setLocalBackupChecked(true);return;}
+    if(saved||skipDraftRef.current){setLocalBackupChecked(true);return;}
     void (async()=>{
       try{
         // The existing tab draft restores first. If that tab was closed or

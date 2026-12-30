@@ -49,6 +49,9 @@ export default function OriginalsGrid() {
   if (!list.length) return <p style={{ textAlign: "center" }}>New designs are on the way. Check back soon!</p>;
   async function open(d: PulledDesign) {
     setBusy(d.id);
+    // Owner 12/30: never bring back an older unfinished design (her truck and
+    // license plate came back). Cards with no saved design open clean too.
+    try { sessionStorage.setItem("novea-skip-draft-v1", "1"); } catch { /* ignore */ }
     try { if (d.readyId) await startWithDesign("ready:" + d.readyId); else if (d.design) await startWithDesign(d.design); } catch { /* open plain */ }
     window.location.assign(d.variantId && d.blueprintId
       ? `/creative-studio/products/editor?variant=${d.variantId}&blueprintId=${d.blueprintId}`
