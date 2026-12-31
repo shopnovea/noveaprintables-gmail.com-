@@ -11,6 +11,24 @@ const COUNTRY: Record<string, string> = { US: "United States", USA: "United Stat
 export default function PrintLocations() {
   const [list, setList] = useState<P[] | null>(null), [counts, setCounts] = useState<Record<string, number>>({});
   const [err, setErr] = useState("");
+  // Owner 12/31: which of these could move to a U.S. print shop (looks only; nothing switches).
+  const [usOpt, setUsOpt] = useState<Record<number, { ok: boolean; us: string[] }>>({}), [checking, setChecking] = useState("");
+  async function checkUS() {
+    const ids = (list ?? []).filter(p => p.us !== true).map(p => p.blueprintId);
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) { setErr("Sign in to NOVÉA Management first."); return; }
+    for (let k = 0; k < ids.length; k += 20) {
+      setChecking(`Checking ${Math.min(k + 20, ids.length)} of ${ids.length}…`);
+      try {
+        const r = await fetch("/api/admin/print-locations", { method: "POST", cache: "no-store",
+          headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ action: "usOptions", ids: ids.slice(k, k + 20) }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok) setUsOpt(m => { const n = { ...m }; for (const x of j.results as Array<{ blueprintId: number; ok: boolean; us: string[] }>) n[x.blueprintId] = x; return n; });
+      } catch { /* the rest still run */ }
+    }
+    setChecking("");
+  }
   async function load() {
     setErr(""); setList(null);
     try {
@@ -38,13 +56,22 @@ export default function PrintLocations() {
         {" "}· Total: {counts.total ?? 0}</p>
       {shown.length === 0 ? <p style={{ background: "#EEF7EE", padding: 12, borderRadius: 8, fontWeight: 700 }}>🇺🇸 Every product in this list is printed in the U.S.</p> :
       <><p>These products are printed <b>outside the U.S.</b> (or the country couldn&apos;t be checked yet):</p>
+      <p><button type="button" disabled={!!checking} onClick={() => void checkUS()}
+        style={{ background: plum, color: "#fff", border: 0, borderRadius: 20, padding: "10px 16px", fontWeight: 700, cursor: "pointer" }}>
+        {checking || "Check which can move to a U.S. print shop"}</button></p>
+      {Object.keys(usOpt).length > 0 && (() => { const done = shown.filter(p => usOpt[p.blueprintId]?.ok);
+        const can = done.filter(p => usOpt[p.blueprintId].us.length).length;
+        return <p style={{ fontSize: 17 }}><b style={{ color: "#2F6B3E" }}>Can move to a U.S. shop: {can}</b> · <b>No U.S. shop (stays as is): {done.length - can}</b>
+          {done.length < shown.length ? <> · Not checked yet: {shown.length - done.length}</> : null}</p>; })()}
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
         <thead><tr style={{ textAlign: "left", background: plum, color: "#fff" }}>
-          <th style={{ padding: 8 }}>Product</th><th style={{ padding: 8 }}>Category</th><th style={{ padding: 8 }}>Print shop</th><th style={{ padding: 8 }}>Country</th></tr></thead>
+          <th style={{ padding: 8 }}>Product</th><th style={{ padding: 8 }}>Category</th><th style={{ padding: 8 }}>Print shop</th><th style={{ padding: 8 }}>Country</th><th style={{ padding: 8 }}>U.S. option</th></tr></thead>
         <tbody>{shown.map(p => <tr key={p.blueprintId} style={{ borderBottom: "1px solid #eee", background: p.us === false ? "#FFF4F4" : undefined }}>
           <td style={{ padding: 8 }}>{p.title}</td><td style={{ padding: 8 }}>{p.category}</td><td style={{ padding: 8 }}>{p.printShop}</td>
           <td style={{ padding: 8, fontWeight: 700, color: p.us ? "#2F6B3E" : p.us === false ? "#8a1f3d" : "#555" }}>
-            {p.us ? "🇺🇸 " : ""}{p.country ? COUNTRY[p.country] ?? p.country : "Not sure yet"}</td></tr>)}</tbody>
+            {p.us ? "🇺🇸 " : ""}{p.country ? COUNTRY[p.country] ?? p.country : "Not sure yet"}</td>
+          <td style={{ padding: 8, fontSize: 13 }}>{!usOpt[p.blueprintId] ? "—" : !usOpt[p.blueprintId].ok ? "Couldn't check" :
+            usOpt[p.blueprintId].us.length ? <b style={{ color: "#2F6B3E" }}>🇺🇸 Yes: {usOpt[p.blueprintId].us.slice(0, 2).join(", ")}{usOpt[p.blueprintId].us.length > 2 ? " +" + (usOpt[p.blueprintId].us.length - 2) : ""}</b> : "No U.S. shop"}</td></tr>)}</tbody>
       </table></>}
       <p style={{ fontSize: 13, color: "#7A6A70", marginTop: 14 }}>This covers the products in your main shop list. A few special products (like some keepsakes) are set up separately and may not appear here.</p>
     </>}

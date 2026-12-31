@@ -26,10 +26,54 @@ async function ownerAuthorized(request: Request) {
 }
 
 const countryCache = new Map<number, { country: string; name: string; at: number }>();
+const isUSCountry = (c: string) => c === "US" || c === "USA" || c === "UNITED STATES";
+
+/** Owner 12/31: for products printed outside the U.S., which U.S. print shops also make them.
+ *  Only looks; nothing is switched. */
+async function usOptions(raw: unknown) {
+  const ids = (Array.isArray(raw) ? raw : []).filter((x): x is number => Number.isSafeInteger(x) && (x as number) > 0).slice(0, 40);
+  if (!ids.length) return NextResponse.json({ error: "No products." }, { status: 400, headers: noStore });
+  const { token } = getPrintifyConfig();
+  const get = async <T,>(path: string): Promise<T> => {
+    const r = await fetch("https://api.printify.com/v1" + path,
+      { headers: { Authorization: "Bearer " + token, Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(12000) });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return await r.json() as T;
+  };
+  const country = async (id: number, title = "") => {
+    const c = countryCache.get(id);
+    if (c && Date.now() - c.at < 6 * 3600_000) return c.country;
+    try {
+      const p = await get<{ title?: string; location?: { country?: string } }>("/catalog/print_providers/" + id + ".json");
+      const v = String(p.location?.country ?? "").toUpperCase();
+      countryCache.set(id, { country: v, name: String(p.title ?? title), at: Date.now() }); return v;
+    } catch { return ""; }
+  };
+  const started = Date.now();
+  const out: Array<{ blueprintId: number; ok: boolean; us: string[] }> = [];
+  let i = 0;
+  async function worker() {
+    while (i < ids.length && Date.now() - started < 48000) {
+      const id = ids[i++];
+      try {
+        const providers = (await get<Array<{ id?: number; title?: string }>>("/catalog/blueprints/" + id + "/print_providers.json"))
+          .filter(p => Number.isSafeInteger(p.id));
+        const us: string[] = [];
+        for (const p of providers) if (isUSCountry(await country(p.id as number, p.title))) us.push(String(p.title ?? "U.S. print shop"));
+        out.push({ blueprintId: id, ok: true, us });
+      } catch { out.push({ blueprintId: id, ok: false, us: [] }); }
+    }
+  }
+  await Promise.all(Array.from({ length: 4 }, worker));
+  return NextResponse.json({ results: out }, { headers: noStore });
+}
 
 export async function POST(request: Request) {
   if (!(await ownerAuthorized(request)))
     return NextResponse.json({ error: "Sign in to NOVÉA Management first." }, { status: 401, headers: noStore });
+  let body: { action?: unknown; ids?: unknown } = {};
+  try { body = await request.json(); } catch { /* list */ }
+  if (body.action === "usOptions") return usOptions(body.ids);
   const [rows, hidden] = await Promise.all([expansionPrintShops(), hiddenProductIds().catch(() => new Set<number>())]);
   if (!rows.length) return NextResponse.json({ error: "The product list didn't load. Try again in a minute." }, { status: 503, headers: noStore });
   const { token } = getPrintifyConfig();
