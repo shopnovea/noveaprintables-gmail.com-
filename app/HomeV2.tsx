@@ -1,4 +1,5 @@
 "use client";
+import { UsaFlag } from "./UsaBadge";
 import NewsletterSignup from "./NewsletterSignup";
 
 import {useEffect,useState} from "react";
@@ -249,7 +250,7 @@ export default function HomeV2(){
       <div className="nh-wrap nh-trust-inner">
         <div><b>Most items ship free</b><span>Shipping is built into the price</span></div>
         <div><b>Free customization</b><span>No design fees, ever</span></div>
-        <div><b>Made to order</b><span>Printed just for you</span></div>
+        <div><b style={{display:"inline-flex",alignItems:"center",gap:6}}><UsaFlag size={19}/>Printed in the USA</b><span>Made to order, just for you</span></div>
         <div><b>Bulk orders</b><span>5% off 10 or more. <a href="/bulk-orders" style={{textDecoration:"underline"}}>Get a quote</a></span></div>
       </div>
     </section>

@@ -1,4 +1,5 @@
 "use client";
+import { UsaFlag } from "./UsaBadge";
 import {useEffect,useState} from "react";
 import {usePathname} from "next/navigation";
 import {supabase} from "../lib/supabase";
@@ -50,7 +51,8 @@ export default function SiteHeader(){
     borderBottom:"1px solid #E9E3E6",fontFamily:"Arial, sans-serif",position:"relative",zIndex:20}}>
     <div style={{background:"#652C46",color:"#FFFFFF",textAlign:"center",fontSize:13,
       fontWeight:700,padding:"7px 12px",letterSpacing:.3}}>
-      🎁 10% off your first order · Free U.S. shipping on most items · Free customization
+      🎁 10% off your first order · Free U.S. shipping on most items · Free customization ·{" "}
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 5, verticalAlign: "-1px" }}><UsaFlag size={17} />Printed in the USA</span>
     </div>
     <div className="sh-top" style={{maxWidth:1240,margin:"0 auto",padding:"12px 16px",display:"flex",
       flexWrap:"wrap",alignItems:"center",gap:"10px 18px"}}>

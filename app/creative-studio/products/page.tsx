@@ -1,4 +1,5 @@
 "use client";
+import UsaBadge from "../../UsaBadge";
 import { noAop } from "../../../lib/customer-facing-text";
 import { createContext, useContext, useEffect, useMemo, useState ,useRef} from "react";
 import { photoKey } from "../../../lib/photo-key";
@@ -1801,7 +1802,7 @@ function ProductCard({product:p,stylePicker,toteSizePicker}:{product:Product;sty
        largeApparelSize?"Not available to order":"Price temporarily unavailable"}
    {isWooden&&<span style={{fontSize:13,fontWeight:600,marginLeft:8}}>for ONE ornament</span>}
  </p>
- {displayedPrice!==null&&<p style={{fontSize:12,margin:"4px 0 0",fontWeight:650,color:"#652C46"}}>Finished personalized product · No design fee</p>}{/\brugs?\b/i.test(p.title)&&<p style={{fontSize:12,margin:"2px 0 0",color:"#652C46"}}>Shipping added at checkout</p>}
+ {displayedPrice!==null&&<p style={{fontSize:12,margin:"4px 0 0",fontWeight:650,color:"#652C46"}}>Finished personalized product · No design fee</p>}<UsaBadge blueprintId={p.blueprintId}/>{/\brugs?\b/i.test(p.title)&&<p style={{fontSize:12,margin:"2px 0 0",color:"#652C46"}}>Shipping added at checkout</p>}
  {largeApparelSize&&!canOrder&&!priceLoading&&<p role="status" style={{
    fontSize:13,lineHeight:1.5,color:"#604F55",margin:"5px 0 0"
  }}>
@@ -2151,7 +2152,7 @@ function NewArrivalProductCard({product:p}:{product:Product}) {
           price!==null?priceLabel(price):
           checking?"Checking approved price…":"Price not currently available"}
       </p>
-      {price!==null&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}{/\brugs?\b/i.test(p.title)&&<p style={{fontSize:12,margin:"2px 0 0",color:"#652C46"}}>Shipping added at checkout</p>}
+      {price!==null&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}<UsaBadge blueprintId={p.blueprintId}/>{/\brugs?\b/i.test(p.title)&&<p style={{fontSize:12,margin:"2px 0 0",color:"#652C46"}}>Shipping added at checkout</p>}
       {price!==null&&!fixedPriceReady&&<p className="novea-specialty-status">Availability is checked again before payment.</p>}
       {fixedPriceReady
         ?null
@@ -2306,7 +2307,7 @@ function SpecialtyProductCard({product:p}:{product:Product}){
         {variant
           ?priceLabel(verifiedCatalogPrices.get(selected)??variant.retailCents):"Price not approved"}
       </p>
-      {variant&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}{/\brugs?\b/i.test(p.title)&&<p style={{fontSize:12,margin:"2px 0 0",color:"#652C46"}}>Shipping added at checkout</p>}
+      {variant&&<p className="novea-specialty-status" style={{fontWeight:700,color:"#652C46"}}>Finished personalized product · No design fee</p>}<UsaBadge blueprintId={p.blueprintId}/>{/\brugs?\b/i.test(p.title)&&<p style={{fontSize:12,margin:"2px 0 0",color:"#652C46"}}>Shipping added at checkout</p>}
       {variant&&<p className="novea-specialty-status">
         Supplier availability is confirmed at checkout.
       </p>}
@@ -3009,7 +3010,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      onChange={id=>{setSelected(Number(id));setPhoto(null);setUserPicked(true);}}/>}
    {cardDetails}
    <div className="novea-card-purchase"><p className="novea-specialty-price">{cents?"$"+(cents/100).toFixed(2):"Price temporarily unavailable"}</p>
-   {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p>{/\brugs?\b/i.test(product.title)&&<p style={{fontSize:12,margin:"2px 0 0",color:"#652C46"}}>Shipping added at checkout</p>}</>}
+   {cents&&<><p style={{fontSize:12,fontWeight:700,margin:"4px 0"}}>Finished personalized product · No design fee</p><UsaBadge blueprintId={product.blueprintId}/>{/\brugs?\b/i.test(product.title)&&<p style={{fontSize:12,margin:"2px 0 0",color:"#652C46"}}>Shipping added at checkout</p>}</>}
    {chosen&&stockState==="out"?<>
        <p role="status" style={{fontSize:13,fontWeight:700,color:"#8d3f56",margin:"4px 0"}}>This size/color isn't available right now. Please choose another.</p>
        {ownerBrowser()&&<p style={{fontSize:11,color:"#777",margin:"0 0 4px"}}>Owner note: {({printify_changed_this_option:"Printify changed this option (print size or it's gone)",printify_cost_went_up:"Printify's cost went up, so profit would be under $5",printify_price_template_issue:"Printify price template problem",couldnt_reach_printify:"Couldn't reach Printify right now (try again later)"} as Record<string,string>)[stock?.reason??""]??stock?.reason??"unknown"}</p>}
