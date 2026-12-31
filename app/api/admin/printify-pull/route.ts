@@ -82,6 +82,25 @@ async function readIndex(db: SupabaseClient): Promise<PulledDesign[]> {
   if (!data) return [];
   try { const j = JSON.parse(await data.text()); return Array.isArray(j) ? j : []; } catch { return []; }
 }
+// Owner 12/31: items she hid from this page (Printify itself is never changed).
+async function readHidden(db: SupabaseClient): Promise<string[]> {
+  const ok = (j: unknown) => Array.isArray(j) ? j.filter((x): x is string => typeof x === "string") : [];
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (base) {
+    const r = await fetch(`${base}/storage/v1/object/public/${OPTION_PHOTO_BUCKET}/${READY_FOLDER}/hidden-on-pull-page.json?fresh=${Date.now()}`,
+      { cache: "no-store", headers: { "Cache-Control": "no-cache" } }).catch(() => null);
+    if (r?.ok) { try { return ok(await r.json()); } catch { /* use the other way */ } }
+    if (r?.status === 400 || r?.status === 404) return [];
+  }
+  const { data } = await db.storage.from(OPTION_PHOTO_BUCKET).download(`${READY_FOLDER}/hidden-on-pull-page.json`);
+  if (!data) return [];
+  try { return ok(JSON.parse(await data.text())); } catch { return []; }
+}
+async function writeHidden(db: SupabaseClient, ids: string[]) {
+  const { error } = await db.storage.from(OPTION_PHOTO_BUCKET).upload(`${READY_FOLDER}/hidden-on-pull-page.json`,
+    new Blob([JSON.stringify(ids.slice(0, 2000))], { type: "application/json" }), { upsert: true, contentType: "application/json", cacheControl: "10" });
+  if (error) throw Error("Could not save: " + error.message.slice(0, 120));
+}
 async function writeIndex(db: SupabaseClient, list: PulledDesign[]) {
   const { error } = await db.storage.from(OPTION_PHOTO_BUCKET).upload(`${READY_FOLDER}/index.json`,
     new Blob([JSON.stringify(list)], { type: "application/json" }), { upsert: true, contentType: "application/json", cacheControl: "10" });
@@ -123,17 +142,25 @@ export async function POST(request: Request) {
   const o = await owner(request);
   if ("error" in o) return o.error;
   const { db, url } = o;
-  const body = await request.json().catch(() => ({})) as { action?: unknown; productId?: unknown; showInShop?: unknown; readyId?: unknown; designName?: unknown };
+  const body = await request.json().catch(() => ({})) as { action?: unknown; productId?: unknown; showInShop?: unknown; readyId?: unknown; designName?: unknown; hidden?: unknown };
   let shopId = "";
   try { shopId = getPrintifyConfig().shopId; } catch { return reply({ error: "Printify is not set up." }, 503); }
 
   try {
     if (body.action === "list") {
-      const [{ list: products, missed }, index] = await Promise.all([savedProducts(shopId), readIndex(db)]);
+      const [{ list: products, missed }, index, hidden] = await Promise.all([savedProducts(shopId), readIndex(db), readHidden(db)]);
       if (!products.length && missed) return reply({ error: "Printify isn't answering right now (it sent an error). Try again in a few minutes." }, 502);
       return reply({ missed, products: products.map(p => ({ id: p.id, title: p.title, created: p.created_at ?? "",
         photo: (p.images ?? []).find(i => i.is_default)?.src ?? p.images?.[0]?.src ?? "",
-        onSite: index.some(d => d.id === p.id) })), onSite: index });
+        onSite: index.some(d => d.id === p.id) })), onSite: index, hidden });
+    }
+    if (body.action === "hide") {
+      const id = String(body.productId ?? "");
+      if (!/^(?:lib-)?[0-9a-f]{24}$/i.test(id)) return reply({ error: "Unknown item." }, 400);
+      const now = await readHidden(db);
+      const next = body.hidden === false ? now.filter(x => x !== id) : [id, ...now.filter(x => x !== id)];
+      await writeHidden(db, next);
+      return reply({ success: true, hidden: next, message: body.hidden === false ? "Showing it again." : "Hidden from this page. Nothing changed in Printify." });
     }
     // Owner 12/28: pictures in her Printify "My library" (uploads) can go into Ready designs.
     if (body.action === "library") {

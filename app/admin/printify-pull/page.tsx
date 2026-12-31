@@ -28,6 +28,16 @@ export default function PrintifyPull() {
   // Owner 12/28: her Printify "My library" pictures → Ready designs.
   const [lib, setLib] = useState<{ id: string; name: string; photo: string; added: boolean }[] | null>(null);
   const [libLoading, setLibLoading] = useState(false);
+  // Owner 12/31: hide items she doesn't want on this page (Printify is not changed).
+  const [hidden, setHidden] = useState<string[]>([]), [showHidden, setShowHidden] = useState(false);
+  async function hide(id: string, on: boolean) {
+    setHidden(h => on ? [id, ...h.filter(x => x !== id)] : h.filter(x => x !== id));
+    try { const r = await ownerPost({ action: "hide", productId: id, hidden: on }); if (Array.isArray(r.hidden)) setHidden(r.hidden as string[]); }
+    catch (e) { setErr(e instanceof Error ? e.message : "Could not save."); }
+  }
+  const hideBtn = (id: string) => <button type="button" onClick={() => void hide(id, !hidden.includes(id))}
+    style={{ background: "none", border: "none", color: "#7A6A70", textDecoration: "underline", cursor: "pointer", fontSize: 13, padding: 2 }}>
+    {hidden.includes(id) ? "Show on this page again" : "Hide from this page"}</button>;
   async function loadLib() {
     setLibLoading(true); setErr("");
     try { const r = await ownerPost({ action: "library" }); setLib(r.uploads as typeof lib); }
@@ -36,7 +46,8 @@ export default function PrintifyPull() {
   }
   async function load() {
     setErr("");
-    try { const r = await ownerPost({ action: "list" }); setRows(r.products as Row[]); setOnSite(r.onSite as OnSite[]); }
+    try { const r = await ownerPost({ action: "list" }); setRows(r.products as Row[]); setOnSite(r.onSite as OnSite[]);
+      if (Array.isArray(r.hidden)) setHidden(r.hidden as string[]); }
     catch (e) { setErr(e instanceof Error ? e.message : "Could not load."); setRows([]); }
   }
   useEffect(() => { void load(); }, []);
@@ -93,26 +104,30 @@ export default function PrintifyPull() {
       {lib === null ? <button type="button" style={btn(false)} disabled={libLoading} onClick={() => void loadLib()}>{libLoading ? "Loading your library…" : "Show my library"}</button> :
         lib.length === 0 ? <p>No pictures found in your Printify library.</p> :
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(150px,1fr))", gap: 12 }}>
-          {lib.map(u => <div key={u.id} style={{ border: "1px solid #EADDE3", borderRadius: 12, padding: 8, display: "flex", flexDirection: "column", gap: 6, background: "#fff" }}>
+          {lib.filter(u => showHidden || !hidden.includes("lib-" + u.id)).map(u => <div key={u.id} style={{ border: "1px solid #EADDE3", borderRadius: 12, padding: 8, display: "flex", flexDirection: "column", gap: 6, background: "#fff" }}>
             <img src={u.photo} alt="" loading="lazy" style={{ width: "100%", aspectRatio: "1/1", objectFit: "contain", background: "repeating-conic-gradient(#f2f2f2 0 25%,#fff 0 50%) 0 0/16px 16px", borderRadius: 8 }} />
             <b style={{ fontSize: 13 }}>{u.name || "Design"}</b>
             <button type="button" style={btn(u.added)} disabled={!!busy} onClick={() => void act("libuse", u.id)}>
               {busy === u.id + "libuse" ? "Adding…" : u.added ? "Added ✓ (add again)" : "Add to Ready designs"}</button>
             {cardNote[u.id] && <p role="status" style={{ margin: 0, fontSize: 12, fontWeight: 700, color: cardNote[u.id].ok ? "#2F6B3E" : "#8a1f3d" }}>{cardNote[u.id].text}</p>}
+            {hideBtn("lib-" + u.id)}
           </div>)}
         </div>}
     </section>
     <h2 style={{ fontFamily: "Georgia, serif", color: plum }}>Saved in Printify</h2>
+    {hidden.length > 0 && <p><label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 14 }}>
+      <input type="checkbox" checked={showHidden} onChange={e => setShowHidden(e.target.checked)} />Show hidden items ({hidden.length})</label></p>}
     {rows === null ? <p>Loading your Printify products… (this can take a few seconds)</p> :
       rows.length === 0 ? <p>No saved products found. In Printify, finish a product and click Save products.</p> :
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(200px,1fr))", gap: 16 }}>
-        {rows.map(r => <div key={r.id} style={{ border: "1px solid #EADDE3", borderRadius: 12, padding: 10, display: "flex", flexDirection: "column", gap: 6 }}>
+        {rows.filter(r => showHidden || !hidden.includes(r.id)).map(r => <div key={r.id} style={{ border: "1px solid #EADDE3", borderRadius: 12, padding: 10, display: "flex", flexDirection: "column", gap: 6 }}>
           {r.photo ? <img src={r.photo} alt="" style={{ width: "100%", aspectRatio: "1/1", objectFit: "contain", background: "#F4F2F0", borderRadius: 8 }} />
             : <div style={{ aspectRatio: "1/1", background: "#F4F2F0", borderRadius: 8 }} />}
           <b style={{ fontSize: 14 }}>{r.title}</b>
           <button type="button" style={btn(r.onSite)} disabled={!!busy} onClick={() => void act("use", r.id)}>
             {busy === r.id + "use" ? "Copying… (up to a minute)" : r.onSite ? "Update on my site" : "Use on my site"}</button>
           {cardNote[r.id] && <p role="status" style={{ margin: 0, fontSize: 13, fontWeight: 700, color: cardNote[r.id].ok ? "#2F6B3E" : "#8a1f3d" }}>{cardNote[r.id].text}</p>}
+          {hideBtn(r.id)}
         </div>)}
       </div>}
   </main>;
