@@ -30,6 +30,15 @@ export default function PrintifyPull() {
   const [libLoading, setLibLoading] = useState(false);
   // Owner 12/31: hide items she doesn't want on this page (Printify is not changed).
   const [hidden, setHidden] = useState<string[]>([]), [showHidden, setShowHidden] = useState(false);
+  // Owner 12/31: fold "On your site now" and "Saved in Printify" open or closed (remembered on this device).
+  const [fold, setFold] = useState<Record<string, boolean>>({});
+  useEffect(() => { try { setFold(JSON.parse(localStorage.getItem("novea-pull-fold") || "{}")); } catch { /* ignore */ } }, []);
+  const toggle = (k: string) => setFold(f => { const n = { ...f, [k]: !f[k] }; try { localStorage.setItem("novea-pull-fold", JSON.stringify(n)); } catch { /* ignore */ } return n; });
+  const foldHead = (k: string, label: string, count: number) => <h2 style={{ fontFamily: "Georgia, serif", color: plum, margin: "18px 0 8px" }}>
+    <button type="button" onClick={() => toggle(k)} aria-expanded={!fold[k]}
+      style={{ background: "none", border: 0, padding: 0, font: "inherit", color: "inherit", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
+      <span aria-hidden="true" style={{ fontSize: 18, width: 18 }}>{fold[k] ? "▸" : "▾"}</span>{label} <span style={{ fontSize: 15, color: "#7A6A70", fontWeight: 400 }}>({count}) · {fold[k] ? "show" : "hide"}</span>
+    </button></h2>;
   async function hide(id: string, on: boolean) {
     setHidden(h => on ? [id, ...h.filter(x => x !== id)] : h.filter(x => x !== id));
     try { const r = await ownerPost({ action: "hide", productId: id, hidden: on }); if (Array.isArray(r.hidden)) setHidden(r.hidden as string[]); }
@@ -76,8 +85,8 @@ export default function PrintifyPull() {
     {msg && <p role="status" style={{ background: "#EEF7EE", padding: 10, borderRadius: 8 }}>{msg}</p>}
     {err && <p role="alert" style={{ background: "#FBECEF", color: "#8a1f3d", padding: 10, borderRadius: 8, fontWeight: 700 }}>{err}</p>}
     {onSite.length > 0 && <section style={{ margin: "18px 0" }}>
-      <h2 style={{ fontFamily: "Georgia, serif", color: plum }}>On your site now</h2>
-      {onSite.map(d => <div key={d.id} style={{ display: "flex", gap: 12, alignItems: "center", borderBottom: "1px solid #eee", padding: "8px 0", flexWrap: "wrap" }}>
+      {foldHead("onSite", "On your site now", onSite.length)}
+      {!fold.onSite && onSite.map(d => <div key={d.id} style={{ display: "flex", gap: 12, alignItems: "center", borderBottom: "1px solid #eee", padding: "8px 0", flexWrap: "wrap" }}>
         <img src={d.design} alt="" style={{ width: 70, height: 70, objectFit: "contain", background: "#F4F2F0", borderRadius: 8 }} />
         <div style={{ flex: "1 1 220px", display: "flex", flexDirection: "column", gap: 4 }}>
           <b>{d.title}</b>
@@ -114,7 +123,8 @@ export default function PrintifyPull() {
           </div>)}
         </div>}
     </section>
-    <h2 style={{ fontFamily: "Georgia, serif", color: plum }}>Saved in Printify</h2>
+    {foldHead("saved", "Saved in Printify", rows?.filter(r => showHidden || !hidden.includes(r.id)).length ?? 0)}
+    {!fold.saved && <>
     {hidden.length > 0 && <p><label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 14 }}>
       <input type="checkbox" checked={showHidden} onChange={e => setShowHidden(e.target.checked)} />Show hidden items ({hidden.length})</label></p>}
     {rows === null ? <p>Loading your Printify products… (this can take a few seconds)</p> :
@@ -130,5 +140,6 @@ export default function PrintifyPull() {
           {hideBtn(r.id)}
         </div>)}
       </div>}
+    </>}
   </main>;
 }
