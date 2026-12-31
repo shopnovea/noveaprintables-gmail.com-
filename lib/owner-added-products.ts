@@ -330,7 +330,8 @@ export async function confirmProviderSwitch(id: number, current: { title: string
   const pending = await readFile(SWITCH_PENDING_PATH);
   const review = pending?.priceReviews[String(id)];
   if (!review || review.status !== "PRICE_PROPOSAL_READY" || !review.samples.length) throw Error("Check the U.S. print shop first.");
-  if (review.title !== current.title) throw Error("The product name doesn't match; ask Claude.");
+  // Owner 12/31: Printify's name can differ from the shop's name (Pewter Snowflake); the shop's name stays.
+  if (review.blueprintId !== id) throw Error("That's a different product; ask Claude.");
   const norm = (t: string) => t.toLowerCase().replace(/\s+/g, " ").trim();
   const old = new Map(current.samples.map(s => [norm(s.option), s.proposedRetailCents]));
   const raised: Array<{ option: string; from: number; to: number }> = [];
@@ -347,9 +348,9 @@ export async function confirmProviderSwitch(id: number, current: { title: string
     return s;
   });
   const live = (await readFile(PROVIDER_SWITCH_PATH).catch(() => null)) ?? { ...empty(), kind: "NOVEA_PROVIDER_SWITCHES" };
-  const final = { ...review, samples, ...(current.minBase ? { registeredBasePriceCents: current.minBase } : {}) } as Review & { registeredBasePriceCents?: number };
+  const final = { ...review, title: current.title, samples, ...(current.minBase ? { registeredBasePriceCents: current.minBase } : {}) } as Review & { registeredBasePriceCents?: number };
   live.priceReviews[String(id)] = final;
   live.items = live.items.filter(x => x.blueprintId !== id);
   await writeFile(PROVIDER_SWITCH_PATH, live);
-  return { title: review.title, printer: review.providerName, kept, raised, added };
+  return { title: current.title, printer: review.providerName, kept, raised, added };
 }
