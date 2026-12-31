@@ -16,7 +16,8 @@ export const maxDuration = 120;
 const reply = (j: unknown, status = 200) => NextResponse.json(j, { status, headers: { "Cache-Control": "no-store" } });
 
 type PImage = { src?: string; is_default?: boolean; position?: string; variant_ids?: number[] };
-type PPlace = { position?: string; images?: { id?: string; width?: number; height?: number; src?: string; x?: number; y?: number; scale?: number; angle?: number }[] };
+type PPlace = { position?: string; images?: { id?: string; width?: number; height?: number; src?: string; x?: number; y?: number; scale?: number; angle?: number;
+  type?: string; input_text?: string; text?: string; font_family?: string; font_color?: string }[] };
 type PProduct = { id?: string; title?: string; blueprint_id?: number; created_at?: string; images?: PImage[];
   variants?: { id?: number; is_enabled?: boolean }[]; print_areas?: { variant_ids?: number[]; placeholders?: PPlace[] }[] };
 
@@ -293,6 +294,16 @@ export async function POST(request: Request) {
       designHash: design ? createHash("sha1").update(design.bytes).digest("hex") : undefined,
       mockups, variantId, blueprintId: p.blueprint_id, showInShop: mockups.length > 0, added: new Date().toISOString() };
     if (!design && !mockups.length) return reply({ error: lastWhy + " Its product photos didn't download either. Nothing was added." }, 409);
+    // Owner 12/31: words typed with Printify's text tool come over as text (her tank top's "She said I'll cut your bangs").
+    const sameSpot = places.find(x => (x.images ?? []).some(i => i === usedImg)) ?? places.find(x => x.position === "front") ?? places[0];
+    const texts = (sameSpot?.images ?? []).map(i => {
+      const t = typeof i.input_text === "string" ? i.input_text : typeof i.text === "string" ? i.text : "";
+      const num = (v: unknown, d: number) => typeof v === "number" && Number.isFinite(v) ? v : d;
+      return t.trim() ? { text: t.slice(0, 300), x: num(i.x, .5), y: num(i.y, .5), scale: num(i.scale, .5), angle: num(i.angle, 0),
+        font: typeof i.font_family === "string" ? i.font_family.slice(0, 60) : undefined,
+        color: typeof i.font_color === "string" && /^#[0-9a-f]{3,8}$/i.test(i.font_color) ? i.font_color : undefined } : null;
+    }).filter((t): t is NonNullable<typeof t> => !!t).slice(0, 12);
+    if (texts.length) entry.texts = texts;
     if (usedImg && [usedImg.x, usedImg.y, usedImg.scale].every(v => typeof v === "number" && Number.isFinite(v)) && (usedImg.scale as number) > 0)
       entry.place = { x: usedImg.x as number, y: usedImg.y as number, scale: usedImg.scale as number,
         angle: typeof usedImg.angle === "number" && Number.isFinite(usedImg.angle) ? usedImg.angle : 0 };
@@ -307,6 +318,7 @@ export async function POST(request: Request) {
     }
     await writeIndex(db, [entry, ...index.filter(d => d.id !== productId)].slice(0, 200));
     return reply({ success: true, entry, message: `Added "${entry.title}" with ${mockups.length} product photo${mockups.length === 1 ? "" : "s"}.` +
+      (texts.length ? ` Words brought over: ${texts.length}.` : "") +
       (design ? "" : " Its words were made with Printify's text tool, so there's no design picture to reuse; only the photos were added.") +
       (mockups.length ? "" : " Printify's product photos didn't download, so it shows as a design only.") });
   } catch (e) {

@@ -52,7 +52,7 @@ export default function OriginalsGrid() {
     // Owner 12/30: never bring back an older unfinished design (her truck and
     // license plate came back). Cards with no saved design open clean too.
     try { sessionStorage.setItem("novea-skip-draft-v1", "1"); } catch { /* ignore */ }
-    try { if (d.readyId) await startWithDesign("ready:" + d.readyId); else if (d.design) await startWithDesign(d.design, d.place); } catch { /* open plain */ }
+    try { if (d.readyId) await startWithDesign("ready:" + d.readyId); else if (d.design) await startWithDesign(d.design, d.place, d.texts); } catch { /* open plain */ }
     window.location.assign(d.variantId && d.blueprintId
       ? `/creative-studio/products/editor?variant=${d.variantId}&blueprintId=${d.blueprintId}`
       : "/creative-studio/products?q=" + encodeURIComponent(d.title));

@@ -1520,7 +1520,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       }
       const fromStudio = sessionStorage.getItem("novea-studio-product-handoff-v1");
       if (fromStudio && !new URLSearchParams(window.location.search).has("saved")) {
-        const transfer = JSON.parse(fromStudio) as {src?:string;width?:number;height?:number;layers?:DesignObject[];background?:string;place?:{x?:number;y?:number;scale?:number;angle?:number}};
+        const transfer = JSON.parse(fromStudio) as {src?:string;width?:number;height?:number;layers?:DesignObject[];background?:string;place?:{x?:number;y?:number;scale?:number;angle?:number};texts?:Array<{text?:unknown;x?:unknown;y?:unknown;scale?:unknown;angle?:unknown;font?:unknown;color?:unknown}>};
         // Pieces carried from another product (owner 12/25): restore them editable.
         if (Array.isArray(transfer.layers) && transfer.layers.length > 0 && transfer.layers.length <= 60 &&
             typeof transfer.width === "number" && typeof transfer.height === "number" && transfer.width > 0 && transfer.height > 0 &&
@@ -1575,8 +1575,20 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         try { const rd = JSON.parse(sessionStorage.getItem("novea-studio-ready-handoff-v1") || "null") as {readyId?:string}|null;
           if (rd && typeof rd.readyId === "string" && /^[a-z0-9-]{2,60}$/.test(rd.readyId)) photo.readyId = rd.readyId; } catch {}
         sessionStorage.removeItem("novea-studio-ready-handoff-v1");
-        setObjects([photo]);
-        nextId.current = 2;
+        // Owner 12/31: her Printify words come over as text she (and shoppers) can edit.
+        const words:DesignObject[]=[];
+        if (Array.isArray(transfer.texts)) for (const t of transfer.texts.slice(0,12)) {
+          const n=(v:unknown,d:number)=>typeof v==="number"&&Number.isFinite(v)?v:d;
+          if (typeof t.text!=="string"||!t.text.trim()) continue;
+          const lines=t.text.split(/\r?\n/); const longest=Math.max(...lines.map(l=>l.length));
+          const widthPct=Math.min(100,Math.max(5,n(t.scale,.5)*100));
+          words.push({id:2+words.length,type:"text",text:t.text.slice(0,300),x:Math.min(100,Math.max(0,n(t.x,.5)*100)),y:Math.min(100,Math.max(0,n(t.y,.5)*100)),
+            scale:readyTextScale(lines[0]&&longest?"x".repeat(longest):t.text,14,widthPct),rotation:n(t.angle,0),
+            font:typeof t.font==="string"&&t.font?t.font:"Arial",color:typeof t.color==="string"&&/^#[0-9a-f]{3,8}$/i.test(t.color)?t.color:"#222222",
+            bold:false,italic:false,fit:"contain"});
+        }
+        setObjects([photo,...words]);
+        nextId.current = 2 + words.length;
         setBackground("transparent");
         sessionStorage.removeItem("novea-studio-product-handoff-v1");
         setDraftReady(true);

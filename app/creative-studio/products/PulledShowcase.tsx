@@ -50,6 +50,7 @@ export default function PulledShowcase({ query = "", onOpen }: { query?: string;
 let mockupCache: Record<number, string[]> | null = null;
 const designByMockup: Record<string, string> = {};
 const placeByDesign: Record<string, NonNullable<PulledDesign["place"]>> = {};
+const textsByDesign: Record<string, NonNullable<PulledDesign["texts"]>> = {};
 let mockupWait: Promise<Record<number, string[]>> | null = null;
 export function usePulledMockups(blueprintId?: number): string[] {
   const [map, setMap] = useState<Record<number, string[]>>(mockupCache ?? {});
@@ -66,6 +67,7 @@ export function usePulledMockups(blueprintId?: number): string[] {
         if (shown && d.blueprintId && d.mockups.length) (m[d.blueprintId] ??= []).push(...d.mockups);
         if (d.readyId || d.design) for (const u of d.mockups) designByMockup[u] = d.readyId ? "ready:" + d.readyId : d.design;
         if (d.design && d.place) placeByDesign[d.design] = d.place;
+        if (d.design && d.texts?.length) textsByDesign[d.design] = d.texts;
       }
       mockupCache = m; return m;
     });
@@ -79,8 +81,9 @@ export function designForMockup(url?: string | null): string | undefined {
   return url ? designByMockup[url] : undefined;
 }
 /** Hand the design to the editor; it appears there when the product opens. */
-export async function startWithDesign(design: string, place?: PulledDesign["place"]): Promise<void> {
+export async function startWithDesign(design: string, place?: PulledDesign["place"], texts?: PulledDesign["texts"]): Promise<void> {
   place = place ?? placeByDesign[design];
+  texts = texts ?? textsByDesign[design];
   // Owner 12/29: tapping a design must open THAT design, never an older
   // unfinished one left on the same product.
   try { sessionStorage.setItem("novea-skip-draft-v1", "1"); } catch { /* ignore */ }
@@ -101,7 +104,7 @@ export async function startWithDesign(design: string, place?: PulledDesign["plac
     src = c.toDataURL("image/png");
   }
   if (!src || src.length > 4_400_000) src = design;
-  sessionStorage.setItem("novea-studio-product-handoff-v1", JSON.stringify({ src, width: w, height: h, created: Date.now(), place }));
+  sessionStorage.setItem("novea-studio-product-handoff-v1", JSON.stringify({ src, width: w, height: h, created: Date.now(), place, texts }));
   sessionStorage.removeItem("novea-studio-coloring-handoff-v1");
   sessionStorage.removeItem("novea-studio-ready-handoff-v1");
 }

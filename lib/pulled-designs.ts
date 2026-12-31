@@ -18,6 +18,8 @@ export type PulledDesign = {
   /** Owner 12/30: where she placed the design in Printify (center 0-1, scale = share of the
    *  print area's width, angle in degrees), so it opens in the same spot (her mug's heart by the handle). */
   place?: { x: number; y: number; scale: number; angle: number };
+  /** Owner 12/31: words she typed with Printify's text tool, so they come over as editable text. */
+  texts?: { text: string; x: number; y: number; scale: number; angle: number; font?: string; color?: string }[];
 };
 export const READY_FOLDER = "ready-designs";
 export function readyIndexUrl(): string {
