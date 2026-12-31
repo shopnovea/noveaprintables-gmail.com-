@@ -69,7 +69,7 @@ async function snapshot():Promise<Snapshot|null>{
       return await response.json() as Snapshot;
     }catch{return null;}
   }
-  const [rawOwner,rawRecovered,extra,ownerAdded]=await Promise.all([read(PRICE_PATH),read(RECOVERED_PATH),read("internal/owner-pricing/expansion-106.json"),read("internal/owner-pricing/owner-added.json")]);
+  const [rawOwner,rawRecovered,extra,ownerAdded,switches]=await Promise.all([read(PRICE_PATH),read(RECOVERED_PATH),read("internal/owner-pricing/expansion-106.json"),read("internal/owner-pricing/owner-added.json"),read("internal/owner-pricing/provider-switches.json")]);
   const owner=validOwner(rawOwner)?rawOwner:null;
   const recovered=validRecovered(rawRecovered)?rawRecovered:null;
   let result:Snapshot|null=owner??recovered;
@@ -157,6 +157,15 @@ async function snapshot():Promise<Snapshot|null>{
       items.push(p);priceReviews[String(p.blueprintId)]=q;ids.add(p.blueprintId);titles.add(p.title.toLowerCase());q.samples.forEach(v=>variants.add(v.variantId));
     }
     result={...result,items,priceReviews};
+  }
+  // Owner 12/31: products she moved to a U.S. print shop (same product, same name).
+  if(result&&switches?.kind==="NOVEA_PROVIDER_SWITCHES"&&switches.priceReviews){
+    const priceReviews={...result.priceReviews};
+    for(const [id,q] of Object.entries(switches.priceReviews)){
+      const item=result.items.find(p=>String(p.blueprintId)===id);
+      if(item&&readyReview(q)&&q.title===item.title&&String(q.blueprintId)===id)priceReviews[id]=q;
+    }
+    result={...result,priceReviews};
   }
   // Owner price changes (Change prices tool) on single options. The style's
   // earlier minimum base stays valid as its registration marker, so the
@@ -563,6 +572,14 @@ export async function pinterestExpansionRows(){
 
 /** Change prices tool: forget the 25-second copy so a saved price shows now. */
 export function clearExpansionPriceCache(){cached=null;}
+/** Owner 12/31: current options and prices of one product (for moving it to a U.S. print shop). */
+export async function expansionCurrentReview(blueprintId:number){
+  const snap=await snapshot(); const item=snap?.items.find(x=>x.blueprintId===blueprintId);
+  const q=snap?.priceReviews[String(blueprintId)];
+  if(!item||!q||!Array.isArray(q.samples))return null;
+  return {title:item.title,providerId:q.providerId,providerName:q.providerName,
+    samples:q.samples.map(s=>({option:s.option,proposedRetailCents:s.proposedRetailCents})),minBase:await expansionStyleMinimumBase(item.title)};
+}
 /** Owner 12/31: which Printify print shop each shop product uses (for "Where is each product printed?"). */
 export async function expansionPrintShops():Promise<Array<{blueprintId:number;title:string;category:string;providerId:number;providerName:string}>>{
   const s=await snapshot(); if(!s)return [];

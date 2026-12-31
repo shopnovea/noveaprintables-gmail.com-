@@ -13,6 +13,23 @@ export default function PrintLocations() {
   const [err, setErr] = useState("");
   // Owner 12/31: which of these could move to a U.S. print shop (looks only; nothing switches).
   const [usOpt, setUsOpt] = useState<Record<number, { ok: boolean; us: string[] }>>({}), [checking, setChecking] = useState("");
+  // Owner 12/31: move a product to its U.S. print shop (check costs, then confirm).
+  const [sw, setSw] = useState<Record<number, { busy?: string; check?: { from: string; printer: string; options: number; now: { low: number; high: number }; usLowest: { low: number; high: number } }; done?: string; err?: string }>>({});
+  async function switchStep(id: number, step: "switchCheck" | "switchConfirm") {
+    setSw(m => ({ ...m, [id]: { ...m[id], busy: step === "switchCheck" ? "Checking costs… (up to a minute)" : "Switching…", err: undefined } }));
+    try {
+      const { data } = await supabase.auth.getSession();
+      const r = await fetch("/api/admin/print-locations", { method: "POST", cache: "no-store",
+        headers: { Authorization: "Bearer " + (data.session?.access_token ?? ""), "Content-Type": "application/json" }, body: JSON.stringify({ action: step, id }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw Error(j.error ?? "HTTP " + r.status);
+      if (step === "switchCheck") setSw(m => ({ ...m, [id]: { check: j } }));
+      else setSw(m => ({ ...m, [id]: { done: `Switched to ${j.printer} 🇺🇸. Prices kept on ${j.kept} option${j.kept === 1 ? "" : "s"}` +
+        (j.raised?.length ? `; raised on ${j.raised.length} (to keep your $5 profit): ` + (j.raised as Array<{ option: string; from: number; to: number }>).map(x => `${x.option} $${(x.from / 100).toFixed(2)} → $${(x.to / 100).toFixed(2)}`).join(", ") : "") +
+        (j.added ? `; ${j.added} new option${j.added === 1 ? "" : "s"}.` : ".") } }));
+    } catch (e) { setSw(m => ({ ...m, [id]: { ...m[id], busy: undefined, err: e instanceof Error ? e.message : "Failed." } })); }
+  }
+  const $ = (c: number) => "$" + (c / 100).toFixed(2);
   async function checkUS() {
     const ids = (list ?? []).filter(p => p.us !== true).map(p => p.blueprintId);
     const { data } = await supabase.auth.getSession();
@@ -71,7 +88,17 @@ export default function PrintLocations() {
           <td style={{ padding: 8, fontWeight: 700, color: p.us ? "#2F6B3E" : p.us === false ? "#8a1f3d" : "#555" }}>
             {p.us ? "🇺🇸 " : ""}{p.country ? COUNTRY[p.country] ?? p.country : "Not sure yet"}</td>
           <td style={{ padding: 8, fontSize: 13 }}>{!usOpt[p.blueprintId] ? "—" : !usOpt[p.blueprintId].ok ? "Couldn't check" :
-            usOpt[p.blueprintId].us.length ? <b style={{ color: "#2F6B3E" }}>🇺🇸 Yes: {usOpt[p.blueprintId].us.slice(0, 2).join(", ")}{usOpt[p.blueprintId].us.length > 2 ? " +" + (usOpt[p.blueprintId].us.length - 2) : ""}</b> : "No U.S. shop"}</td></tr>)}</tbody>
+            usOpt[p.blueprintId].us.length ? <div><b style={{ color: "#2F6B3E" }}>🇺🇸 Yes: {usOpt[p.blueprintId].us.slice(0, 2).join(", ")}{usOpt[p.blueprintId].us.length > 2 ? " +" + (usOpt[p.blueprintId].us.length - 2) : ""}</b>
+              {(() => { const st = sw[p.blueprintId] ?? {};
+                if (st.done) return <p style={{ color: "#2F6B3E", fontWeight: 700, margin: "6px 0 0" }}>{st.done}</p>;
+                return <div style={{ marginTop: 6 }}>
+                  {st.check && <p style={{ margin: "0 0 6px" }}>Now: {$(st.check.now.low)}{st.check.now.high !== st.check.now.low ? "–" + $(st.check.now.high) : ""} from {st.check.from}.<br />
+                    {st.check.printer} 🇺🇸 lowest price that keeps your $5 profit: {$(st.check.usLowest.low)}{st.check.usLowest.high !== st.check.usLowest.low ? "–" + $(st.check.usLowest.high) : ""} ({st.check.options} options).<br />
+                    Your prices stay the same where they still make $5; only lower ones would go up.</p>}
+                  <button type="button" disabled={!!st.busy} onClick={() => void switchStep(p.blueprintId, st.check ? "switchConfirm" : "switchCheck")}
+                    style={{ background: plum, color: "#fff", border: 0, borderRadius: 16, padding: "6px 12px", fontWeight: 700, cursor: "pointer" }}>
+                    {st.busy ?? (st.check ? "Yes, switch to the U.S. shop" : "Check cost to switch")}</button>
+                  {st.err && <p style={{ color: "#8a1f3d", fontWeight: 700, margin: "4px 0 0" }}>{st.err}</p>}</div>; })()}</div> : "No U.S. shop"}</td></tr>)}</tbody>
       </table></>}
       <p style={{ fontSize: 13, color: "#7A6A70", marginTop: 14 }}>This covers the products in your main shop list. A few special products (like some keepsakes) are set up separately and may not appear here.</p>
     </>}

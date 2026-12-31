@@ -2,7 +2,8 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getPrintifyConfig } from "../../../../lib/printify";
-import { expansionPrintShops } from "../../../../lib/novea-expansion-sale";
+import { expansionPrintShops, expansionCurrentReview, clearExpansionPriceCache } from "../../../../lib/novea-expansion-sale";
+import { checkProduct, confirmProviderSwitch } from "../../../../lib/owner-added-products";
 import { hiddenProductIds } from "../../../../lib/auto-hidden";
 import { isHiddenTitle } from "../../../../lib/hidden-products";
 
@@ -74,6 +75,28 @@ export async function POST(request: Request) {
   let body: { action?: unknown; ids?: unknown } = {};
   try { body = await request.json(); } catch { /* list */ }
   if (body.action === "usOptions") return usOptions(body.ids);
+  // Owner 12/31: move one product to a U.S. print shop. Step 1 checks costs (nothing changes for shoppers);
+  // step 2, after she confirms, switches it. Customer prices are kept wherever they still make $5.
+  if (body.action === "switchCheck" || body.action === "switchConfirm") {
+    const id = Number((body as { id?: unknown }).id);
+    if (!Number.isSafeInteger(id) || id < 1) return NextResponse.json({ error: "Unknown product." }, { status: 400, headers: noStore });
+    const current = await expansionCurrentReview(id);
+    if (!current) return NextResponse.json({ error: "That product isn't in the shop list." }, { status: 404, headers: noStore });
+    try {
+      if (body.action === "switchCheck") {
+        const r = await checkProduct(id, true);
+        if (!r.ok) return NextResponse.json({ error: r.reason ?? "Couldn't check the U.S. print shop." }, { status: 409, headers: noStore });
+        return NextResponse.json({ title: current.title, from: current.providerName, printer: r.printer, options: r.options,
+          now: { low: Math.min(...current.samples.map(s => s.proposedRetailCents)), high: Math.max(...current.samples.map(s => s.proposedRetailCents)) },
+          usLowest: { low: r.fromCents, high: r.toCents } }, { headers: noStore });
+      }
+      const done = await confirmProviderSwitch(id, current);
+      clearExpansionPriceCache();
+      return NextResponse.json({ success: true, ...done }, { headers: noStore });
+    } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message.slice(0, 200) : "Something went wrong." }, { status: 500, headers: noStore });
+    }
+  }
   const [rows, hidden] = await Promise.all([expansionPrintShops(), hiddenProductIds().catch(() => new Set<number>())]);
   if (!rows.length) return NextResponse.json({ error: "The product list didn't load. Try again in a minute." }, { status: 503, headers: noStore });
   const { token } = getPrintifyConfig();

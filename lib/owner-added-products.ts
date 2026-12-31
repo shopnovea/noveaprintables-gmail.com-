@@ -20,6 +20,9 @@ const BUCKET = "novea-private-pricing";
 export const OWNER_ADDED_PATH = "internal/owner-pricing/owner-added.json";
 export const OWNER_ADDED_KIND = "NOVEA_OWNER_ADDED";
 const PENDING_PATH = "internal/owner-pricing/owner-added-pending.json";
+/** Owner 12/31: moving a shop product to a U.S. print shop (checked first, then confirmed). */
+const SWITCH_PENDING_PATH = "internal/owner-pricing/provider-switch-pending.json";
+export const PROVIDER_SWITCH_PATH = "internal/owner-pricing/provider-switches.json";
 const PREFIX = "NOVÉA INTERNAL 288 COST DO NOT PRINT — ";
 const PLACEHOLDER_RETAIL = 19999;
 const MARGIN = 500, CUSHION = 100;
@@ -163,14 +166,17 @@ function onSiteAlready(id: number, title: string): boolean {
 }
 
 /** One product: printer, hidden price check, proposed prices → saved as pending. */
-export async function checkProduct(id: number): Promise<CheckResult> {
+export async function checkProduct(id: number, switching = false): Promise<CheckResult> {
+  const PENDING = switching ? SWITCH_PENDING_PATH : PENDING_PATH;
   const info = await printify<{ id?: number; title?: string; brand?: string; images?: string[] }>("/v1/catalog/blueprints/" + id + ".json");
   const title = (info.title ?? "").trim().slice(0, 130);
   if (!title) return { blueprintId: id, title: "#" + id, ok: false, reason: "Printify has no product with that number." };
   const base = { blueprintId: id, title };
-  if (onSiteAlready(id, title)) return { ...base, ok: false, reason: "Already in your shop." };
-  const added = await readFile(OWNER_ADDED_PATH).catch(() => null);
-  if (added?.items.some(s => s.blueprintId === id)) return { ...base, ok: false, alreadyAdded: true, reason: "Already added." };
+  if (!switching) {
+    if (onSiteAlready(id, title)) return { ...base, ok: false, reason: "Already in your shop." };
+    const added = await readFile(OWNER_ADDED_PATH).catch(() => null);
+    if (added?.items.some(s => s.blueprintId === id)) return { ...base, ok: false, alreadyAdded: true, reason: "Already added." };
+  }
 
   const providers = (await printify<Array<{ id?: number; title?: string }>>("/v1/catalog/blueprints/" + id + "/print_providers.json"))
     .filter(p => n(p.id) && (p.id as number) > 0);
@@ -216,7 +222,7 @@ export async function checkProduct(id: number): Promise<CheckResult> {
   const prefix = PREFIX + id + "-" + best.providerId + " — ";
   // A record this tool made before (saved with the pending check) is reused
   // first, so a retry never makes a second copy.
-  const pendingBefore = await readFile(PENDING_PATH).catch(() => null);
+  const pendingBefore = await readFile(PENDING).catch(() => null);
   const savedId = pendingBefore?.priceReviews[String(id)]?.providerId === best.providerId ? pendingBefore.priceReviews[String(id)]?.hiddenCostRecordId : undefined;
   let record: ShopProduct | undefined;
   if (savedId) record = await printify<ShopProduct>("/v1/shops/" + shopId + "/products/" + savedId + ".json").catch(() => undefined);
@@ -249,11 +255,11 @@ export async function checkProduct(id: number): Promise<CheckResult> {
   }
   // Remember this record right away, so a retry reuses it (no second copy).
   if (record.id && record.id !== savedId) {
-    const p = (await readFile(PENDING_PATH).catch(() => null)) ?? { ...empty(), kind: "NOVEA_OWNER_ADDED_PENDING" };
+    const p = (await readFile(PENDING).catch(() => null)) ?? { ...empty(), kind: "NOVEA_OWNER_ADDED_PENDING" };
     if (!p.priceReviews[String(id)] || p.priceReviews[String(id)].hiddenCostRecordId !== record.id) {
       p.priceReviews[String(id)] = { blueprintId: id, title, providerId: best.providerId, providerName: best.name,
         status: "COST_PENDING", hiddenCostRecordId: record.id, samples: [] };
-      await writeFile(PENDING_PATH, p);
+      await writeFile(PENDING, p);
     }
   }
   if (!record.variants?.some(v => n(v.cost) && (v.cost as number) > 0) && record.id)
@@ -275,10 +281,10 @@ export async function checkProduct(id: number): Promise<CheckResult> {
   const style: Style = { blueprintId: id, title, category: guessCategory(title), brand: (info.brand ?? "").slice(0, 90), image };
   const review: Review = { blueprintId: id, title, providerId: best.providerId, providerName: best.name,
     status: "PRICE_PROPOSAL_READY", hiddenCostRecordId: record.id!, samples };
-  const pending = (await readFile(PENDING_PATH)) ?? { ...empty(), kind: "NOVEA_OWNER_ADDED_PENDING" };
+  const pending = (await readFile(PENDING)) ?? { ...empty(), kind: "NOVEA_OWNER_ADDED_PENDING" };
   pending.items = [...pending.items.filter(s => s.blueprintId !== id), style];
   pending.priceReviews[String(id)] = review;
-  await writeFile(PENDING_PATH, pending);
+  await writeFile(PENDING, pending);
   const prices = samples.map(s => s.proposedRetailCents);
   return { ...base, ok: true, image, category: style.category, printer: best.name, options: samples.length,
     fromCents: Math.min(...prices), toCents: Math.max(...prices) };
@@ -312,4 +318,38 @@ export async function addProducts(ids: number[]): Promise<{ added: string[]; ski
   }
   if (added.length) await writeFile(OWNER_ADDED_PATH, live);
   return { added, skipped };
+}
+
+
+/** Owner 12/31: confirm moving a shop product to the U.S. print shop checked above.
+ *  Customer prices stay the same for every option that still makes $5 profit; an option
+ *  that wouldn't is raised to the lowest .99 price that does (listed in "raised").
+ *  The old checkout registration keeps working (registeredBasePriceCents). */
+export async function confirmProviderSwitch(id: number, current: { title: string; samples: Array<{ option: string; proposedRetailCents: number }>; minBase: number | null }):
+  Promise<{ title: string; printer: string; kept: number; raised: Array<{ option: string; from: number; to: number }>; added: number }> {
+  const pending = await readFile(SWITCH_PENDING_PATH);
+  const review = pending?.priceReviews[String(id)];
+  if (!review || review.status !== "PRICE_PROPOSAL_READY" || !review.samples.length) throw Error("Check the U.S. print shop first.");
+  if (review.title !== current.title) throw Error("The product name doesn't match; ask Claude.");
+  const norm = (t: string) => t.toLowerCase().replace(/\s+/g, " ").trim();
+  const old = new Map(current.samples.map(s => [norm(s.option), s.proposedRetailCents]));
+  const raised: Array<{ option: string; from: number; to: number }> = [];
+  let kept = 0, added = 0;
+  const samples = review.samples.map(s => {
+    const was = old.get(norm(s.option));
+    if (was === undefined) { added++; return s; }
+    if (was >= s.proposedRetailCents) {
+      kept++;
+      const fee = Math.ceil(was * 0.029) + 30;
+      return { ...s, proposedRetailCents: was, modeledContributionCents: was - s.manufacturingCostCents - s.basicUSShippingCents - fee - CUSHION };
+    }
+    raised.push({ option: s.option, from: was, to: s.proposedRetailCents });
+    return s;
+  });
+  const live = (await readFile(PROVIDER_SWITCH_PATH).catch(() => null)) ?? { ...empty(), kind: "NOVEA_PROVIDER_SWITCHES" };
+  const final = { ...review, samples, ...(current.minBase ? { registeredBasePriceCents: current.minBase } : {}) } as Review & { registeredBasePriceCents?: number };
+  live.priceReviews[String(id)] = final;
+  live.items = live.items.filter(x => x.blueprintId !== id);
+  await writeFile(PROVIDER_SWITCH_PATH, live);
+  return { title: review.title, printer: review.providerName, kept, raised, added };
 }
