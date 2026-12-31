@@ -1,0 +1,63 @@
+import "server-only";
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { getPrintifyConfig } from "../../../../lib/printify";
+import { expansionPrintShops } from "../../../../lib/novea-expansion-sale";
+import { hiddenProductIds } from "../../../../lib/auto-hidden";
+import { isHiddenTitle } from "../../../../lib/hidden-products";
+
+/** Owner 12/31: "Where is each product printed?" Owner-only and read-only:
+ * lists every shop product with its Printify print shop and that shop's country.
+ * Changes nothing in Printify or the shop. */
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+const noStore = { "Cache-Control": "no-store" };
+
+async function ownerAuthorized(request: Request) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const owner = process.env.KEEPSAKE_OWNER_EMAIL?.trim().toLowerCase();
+  const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!url || !anon || !owner || !token) return false;
+  const auth = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: { user }, error } = await auth.auth.getUser(token);
+  return !error && !!user?.email_confirmed_at && user.email?.trim().toLowerCase() === owner;
+}
+
+const countryCache = new Map<number, { country: string; name: string; at: number }>();
+
+export async function POST(request: Request) {
+  if (!(await ownerAuthorized(request)))
+    return NextResponse.json({ error: "Sign in to NOVÉA Management first." }, { status: 401, headers: noStore });
+  const [rows, hidden] = await Promise.all([expansionPrintShops(), hiddenProductIds().catch(() => new Set<number>())]);
+  if (!rows.length) return NextResponse.json({ error: "The product list didn't load. Try again in a minute." }, { status: 503, headers: noStore });
+  const { token } = getPrintifyConfig();
+  const ids = [...new Set(rows.map(r => r.providerId))];
+  const started = Date.now();
+  let i = 0;
+  async function worker() {
+    while (i < ids.length && Date.now() - started < 45000) {
+      const id = ids[i++];
+      const c = countryCache.get(id);
+      if (c && Date.now() - c.at < 6 * 3600_000) continue;
+      try {
+        const r = await fetch("https://api.printify.com/v1/catalog/print_providers/" + id + ".json",
+          { headers: { Authorization: "Bearer " + token, Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(12000) });
+        if (!r.ok) continue;
+        const p = await r.json() as { title?: string; location?: { country?: string; region?: string; city?: string } };
+        countryCache.set(id, { country: String(p.location?.country ?? "").toUpperCase(), name: String(p.title ?? ""), at: Date.now() });
+      } catch { /* shown as unknown */ }
+    }
+  }
+  await Promise.all(Array.from({ length: 5 }, worker));
+  const isUS = (c: string) => c === "US" || c === "USA" || c === "UNITED STATES";
+  const products = rows.filter(r => !hidden.has(r.blueprintId) && !isHiddenTitle(r.title)).map(r => {
+    const c = countryCache.get(r.providerId);
+    return { blueprintId: r.blueprintId, title: r.title, category: r.category, printShop: c?.name || r.providerName || "Print shop " + r.providerId,
+      country: c?.country ?? "", us: c ? isUS(c.country) : null };
+  }).sort((a, b) => (a.us === b.us ? a.title.localeCompare(b.title) : a.us === false ? -1 : b.us === false ? 1 : a.us === null ? -1 : 1));
+  return NextResponse.json({ products,
+    counts: { total: products.length, us: products.filter(p => p.us === true).length, notUs: products.filter(p => p.us === false).length,
+      unknown: products.filter(p => p.us === null).length } }, { headers: noStore });
+}

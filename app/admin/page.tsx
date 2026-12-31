@@ -2605,7 +2605,7 @@ export default function AdminPage() {
             ["💲 Products & prices",[["Find & add Printify products","/admin/checks#add-products"],["Fix a product / change prices","/admin/fix-product"],["Shop check","/admin/shop-check"],["Low profits & new products","/admin/checks"],["Price & Activate Everything","#price-everything"],["Check all product prices","/admin/fixed-prices"],["Pricey products (hide)","/admin/pricey"],["Hidden products & photos","#hidden-items"]]],
             ["🎨 Designs & photos",[["Pull designs from Printify","/admin/printify-pull"],["Find Printify logo photos","/admin/logo-photos"],["Clean preview pictures","/admin/clean-previews"]]],
             ["🖌️ Artists",[["Artist submissions","/admin/artists"],["Artist earnings","/admin/artist-earnings"]]],
-            ["✅ Checks (safe, only look)",[["Site check (one button)","/admin/health"],["Store checks","/admin/checks"],["Products with no photos","/admin/no-photos"],["Pricey products","/admin/pricey"]]],
+            ["✅ Checks (safe, only look)",[["Site check (one button)","/admin/health"],["Store checks","/admin/checks"],["Products with no photos","/admin/no-photos"],["Where is each product printed?","/admin/print-locations"],["Pricey products","/admin/pricey"]]],
           ] as Array<[string,Array<[string,string]>]>).map(([group,links])=>
             <div key={group} style={{background:"#fff",border:"1px solid #E6D6DD",borderRadius:12,padding:"12px 14px"}}>
               <b style={{display:"block",color:"#652C46",marginBottom:6}}>{group}</b>

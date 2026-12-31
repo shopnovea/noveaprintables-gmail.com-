@@ -563,6 +563,13 @@ export async function pinterestExpansionRows(){
 
 /** Change prices tool: forget the 25-second copy so a saved price shows now. */
 export function clearExpansionPriceCache(){cached=null;}
+/** Owner 12/31: which Printify print shop each shop product uses (for "Where is each product printed?"). */
+export async function expansionPrintShops():Promise<Array<{blueprintId:number;title:string;category:string;providerId:number;providerName:string}>>{
+  const s=await snapshot(); if(!s)return [];
+  return s.items.map(i=>{const q=s.priceReviews[String(i.blueprintId)];
+    return {blueprintId:i.blueprintId,title:i.title,category:i.category,providerId:q?.providerId??0,providerName:q?.providerName??""};})
+    .filter(x=>Number.isSafeInteger(x.providerId)&&x.providerId>0);
+}
 /** Every shop product whose price the Change prices tool can read. */
 export async function ownerPricedTitles():Promise<string[]>{
   const snap=await snapshot();
