@@ -259,7 +259,9 @@ export async function POST(request: Request) {
       const f = await grab(src); return f ? await put("mockup-" + n, f) : "";
     }));
     const mockups = got.filter(Boolean);
-    const variantId = (p.variants ?? []).find(v => v.is_enabled && v.id)?.id;
+    // Owner 12/31: open in the color she made the mockup in (Ivory, not the first color, White).
+    const enabled = (p.variants ?? []).filter(v => v.is_enabled && v.id);
+    const variantId = (enabled.find(v => mainVariants.has(v.id as number)) ?? enabled[0])?.id;
     const entry: PulledDesign = { id: productId, title: p.title.slice(0, 120), design: designUrl, aspect,
       designHash: design ? createHash("sha1").update(design.bytes).digest("hex") : undefined,
       mockups, variantId, blueprintId: p.blueprint_id, showInShop: mockups.length > 0, added: new Date().toISOString() };
