@@ -1084,10 +1084,15 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   const [spotInfo,setSpotInfo]=useState<{defaultSpot:string;spots:Array<{position:string;width:number;height:number;label:string}>;duplex?:{width:number;height:number}}>({defaultSpot:"",spots:[]});
   const [chosenSpot,setChosenSpot]=useState<string|null>(null);
   useEffect(()=>{
-    let alive=true;setSpotInfo({defaultSpot:"",spots:[]});setChosenSpot(null);
+    // Owner 12/31: opens on Front, and changing size or color keeps the spot she picked.
+    let alive=true;setSpotInfo({defaultSpot:"",spots:[]});
     if(!/^[1-9][0-9]{1,8}$/.test(String(product.id)))return;
     fetch("/api/merch-print-spots?variantId="+product.id).then(r=>r.ok?r.json():null)
-      .then(j=>{if(alive&&j&&Array.isArray(j.spots)&&(j.spots.length>1||(j.duplex&&j.duplex.width>0)))setSpotInfo(j);}).catch(()=>{});
+      .then(j=>{if(alive&&j&&Array.isArray(j.spots)&&(j.spots.length>1||(j.duplex&&j.duplex.width>0))){
+        const spots=j.spots as Array<{position:string}>;
+        setSpotInfo(j);
+        setChosenSpot(c=>c&&spots.some(x=>x.position===c)?c:spots.some(x=>x.position==="front")?"front":null);
+      }}).catch(()=>{});
     return()=>{alive=false;};
   },[product.id]);
   const pickedSpot=chosenSpot&&chosenSpot!==spotInfo.defaultSpot?spotInfo.spots.find(s=>s.position===chosenSpot):undefined;
