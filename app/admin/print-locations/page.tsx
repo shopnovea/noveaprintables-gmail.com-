@@ -30,6 +30,22 @@ export default function PrintLocations() {
     } catch (e) { setSw(m => ({ ...m, [id]: { ...m[id], busy: undefined, err: e instanceof Error ? e.message : "Failed." } })); }
   }
   const $ = (c: number) => "$" + (c / 100).toFixed(2);
+  const [hideMsg, setHideMsg] = useState(""), [hiding, setHiding] = useState(false);
+  async function hideAll() {
+    const ids = (list ?? []).filter(p => p.us === false && !sw[p.blueprintId]?.done).map(p => p.blueprintId);
+    if (!ids.length || !window.confirm(`Hide ${ids.length} products printed outside the U.S. from your shop? You can show them again in Hidden products & photos.`)) return;
+    setHiding(true); setHideMsg("");
+    try {
+      const { data } = await supabase.auth.getSession();
+      const r = await fetch("/api/admin/print-locations", { method: "POST", cache: "no-store",
+        headers: { Authorization: "Bearer " + (data.session?.access_token ?? ""), "Content-Type": "application/json" }, body: JSON.stringify({ action: "hideNonUS", ids }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw Error(j.error ?? "HTTP " + r.status);
+      setHideMsg(`Done: ${j.hidden} products hidden from your shop. They'll disappear from the shop within a minute.`);
+      await load();
+    } catch (e) { setHideMsg(e instanceof Error ? e.message : "Failed."); }
+    finally { setHiding(false); }
+  }
   async function checkUS() {
     const ids = (list ?? []).filter(p => p.us !== true).map(p => p.blueprintId);
     const { data } = await supabase.auth.getSession();
@@ -73,6 +89,10 @@ export default function PrintLocations() {
         {" "}· Total: {counts.total ?? 0}</p>
       {shown.length === 0 ? <p style={{ background: "#EEF7EE", padding: 12, borderRadius: 8, fontWeight: 700 }}>🇺🇸 Every product in this list is printed in the U.S.</p> :
       <><p>These products are printed <b>outside the U.S.</b> (or the country couldn&apos;t be checked yet):</p>
+      <p><button type="button" disabled={hiding} onClick={() => void hideAll()}
+        style={{ background: "#8a1f3d", color: "#fff", border: 0, borderRadius: 20, padding: "10px 16px", fontWeight: 700, cursor: "pointer", marginRight: 10 }}>
+        {hiding ? "Hiding…" : `Hide all ${shown.filter(p => p.us === false && !sw[p.blueprintId]?.done).length} from my shop`}</button>
+        {hideMsg && <b style={{ color: hideMsg.startsWith("Done") ? "#2F6B3E" : "#8a1f3d" }}>{hideMsg}</b>}</p>
       <p><button type="button" disabled={!!checking} onClick={() => void checkUS()}
         style={{ background: plum, color: "#fff", border: 0, borderRadius: 20, padding: "10px 16px", fontWeight: 700, cursor: "pointer" }}>
         {checking || "Check which can move to a U.S. print shop"}</button></p>

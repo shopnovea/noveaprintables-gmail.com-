@@ -4,7 +4,8 @@ import { createClient } from "@supabase/supabase-js";
 import { getPrintifyConfig } from "../../../../lib/printify";
 import { expansionPrintShops, expansionCurrentReview, clearExpansionPriceCache } from "../../../../lib/novea-expansion-sale";
 import { checkProduct, confirmProviderSwitch } from "../../../../lib/owner-added-products";
-import { hiddenProductIds } from "../../../../lib/auto-hidden";
+import { hiddenProductIds, clearHiddenProductCache } from "../../../../lib/auto-hidden";
+import { setProductsHidden } from "../../../../lib/hidden-photos";
 import { isHiddenTitle } from "../../../../lib/hidden-products";
 
 /** Owner 12/31: "Where is each product printed?" Owner-only and read-only:
@@ -75,6 +76,28 @@ export async function POST(request: Request) {
   let body: { action?: unknown; ids?: unknown } = {};
   try { body = await request.json(); } catch { /* list */ }
   if (body.action === "usOptions") return usOptions(body.ids);
+  // Owner 12/31: "get rid of the non-U.S. printers": hide them from the shop (can be shown again
+  // in Hidden products & photos). Only products this page found printed outside the U.S.
+  if (body.action === "hideNonUS") {
+    const want = new Set((Array.isArray(body.ids) ? body.ids : []).filter((x): x is number => Number.isSafeInteger(x) && (x as number) > 0));
+    const rows = await expansionPrintShops();
+    const { token } = getPrintifyConfig();
+    for (const pid of new Set(rows.filter(r => want.has(r.blueprintId)).map(r => r.providerId))) {
+      if (countryCache.has(pid)) continue;
+      try {
+        const r = await fetch("https://api.printify.com/v1/catalog/print_providers/" + pid + ".json",
+          { headers: { Authorization: "Bearer " + token, Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(12000) });
+        if (r.ok) { const p = await r.json() as { title?: string; location?: { country?: string } };
+          countryCache.set(pid, { country: String(p.location?.country ?? "").toUpperCase(), name: String(p.title ?? ""), at: Date.now() }); }
+      } catch { /* left unhidden */ }
+    }
+    const list = rows.filter(r => want.has(r.blueprintId) && countryCache.has(r.providerId) && !isUSCountry(countryCache.get(r.providerId)!.country))
+      .map(r => ({ id: r.blueprintId, title: r.title }));
+    if (!list.length) return NextResponse.json({ error: "Nothing to hide. Reload the page and try again." }, { status: 400, headers: noStore });
+    await setProductsHidden(list, true);
+    clearHiddenProductCache();
+    return NextResponse.json({ success: true, hidden: list.length }, { headers: noStore });
+  }
   // Owner 12/31: move one product to a U.S. print shop. Step 1 checks costs (nothing changes for shoppers);
   // step 2, after she confirms, switches it. Customer prices are kept wherever they still make $5.
   if (body.action === "switchCheck" || body.action === "switchConfirm") {

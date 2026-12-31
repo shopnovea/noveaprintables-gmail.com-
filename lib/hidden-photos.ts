@@ -104,6 +104,16 @@ export async function setProductHidden(id: number, title: string, hidden: boolea
   }, v => !!v.products?.[String(id)] === hidden);
 }
 
+/** Owner 12/31: hide many products at once (e.g. everything printed outside the U.S.). */
+export async function setProductsHidden(list: { id: number; title: string }[], hidden: boolean) {
+  const at = new Date().toISOString();
+  return change(v => {
+    const m = { ...(v.products ?? {}) };
+    for (const p of list) { if (hidden) m[String(p.id)] = { title: p.title.slice(0, 160), at }; else delete m[String(p.id)]; }
+    v.products = m;
+  }, v => list.every(p => !!v.products?.[String(p.id)] === hidden));
+}
+
 /** The exact cards the shop showed the owner last time she opened it (owner 12/23). */
 const SHOP_LIST = "internal/owner-pricing/shop-list.json";
 export type ShopCard = { title: string; blueprintId: number | null; image: string };
