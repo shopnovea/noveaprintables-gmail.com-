@@ -44,7 +44,9 @@ export default function PulledShowcase({ query = "", onOpen }: { query?: string;
   </section>;
 }
 
-/** Owner 12/27: her Printify mockups also show on that same product, after its plain photos. */
+/** Owner 12/27: her Printify mockups also show on that same product.
+ *  12/31: newest designs first, ahead of the plain photos; the same design pulled twice shows once;
+ *  "Show photos on the product" off hides them. */
 let mockupCache: Record<number, string[]> | null = null;
 const designByMockup: Record<string, string> = {};
 const placeByDesign: Record<string, NonNullable<PulledDesign["place"]>> = {};
@@ -55,8 +57,13 @@ export function usePulledMockups(blueprintId?: number): string[] {
     if (mockupCache) return;
     mockupWait ??= loadPulledDesigns().then(list => {
       const m: Record<number, string[]> = {};
-      for (const d of list) {
-        if (d.blueprintId && d.mockups.length) (m[d.blueprintId] ??= []).push(...d.mockups);
+      const seen = new Set<string>();
+      const newest = [...list].sort((a, b) => (Date.parse(b.added) || 0) - (Date.parse(a.added) || 0));
+      for (const d of newest) {
+        const twin = d.blueprintId && d.designHash ? d.blueprintId + ":" + d.designHash : "";
+        const shown = d.showInShop !== false && !(twin && seen.has(twin));
+        if (twin) seen.add(twin);
+        if (shown && d.blueprintId && d.mockups.length) (m[d.blueprintId] ??= []).push(...d.mockups);
         if (d.readyId || d.design) for (const u of d.mockups) designByMockup[u] = d.readyId ? "ready:" + d.readyId : d.design;
         if (d.design && d.place) placeByDesign[d.design] = d.place;
       }

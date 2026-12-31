@@ -2681,8 +2681,8 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
   const hiddenPhotos=useContext(HiddenPhotosContext);
   const ownMockups=usePulledMockups(product.blueprintId);
   // Owner 12/27: Hide photo and Make first work on her own mockup photos too.
-  const gallery=visiblePhotos([...skipOwnerHiddenPhoto(product.title,uniquePhotos((details?.images?.length?details.images:product.images).filter(src=>typeof src==="string"&&
-    src.startsWith("https://images.printify.com/")))),...ownMockups],hiddenPhotos.keys,hiddenPhotos.first[product.title]);
+  const gallery=visiblePhotos([...ownMockups,...skipOwnerHiddenPhoto(product.title,uniquePhotos((details?.images?.length?details.images:product.images).filter(src=>typeof src==="string"&&
+    src.startsWith("https://images.printify.com/"))))],hiddenPhotos.keys,hiddenPhotos.first[product.title]);
   const chosen=Math.min(selectedImage,Math.max(0,gallery.length-1));
   const chosenReady=readyOptions.find(p=>p.variantId===selectedOptionId);
   return <div className="novea-browse-detail">
@@ -2816,7 +2816,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  // Once the real-photo list arrives it replaces the saved photo, which can
  // be one of Printify's flat drawings.
  const ownMockups=usePulledMockups(product.blueprintId);
- const fullGallery=visiblePhotos([...skipOwnerHiddenPhoto(product.title,uniquePhotos(details?.images?.length?details.images:product.images)),...ownMockups],hiddenPhotos.keys,hiddenPhotos.first[product.title]);
+ const fullGallery=visiblePhotos([...ownMockups,...skipOwnerHiddenPhoto(product.title,uniquePhotos(details?.images?.length?details.images:product.images))],hiddenPhotos.keys,hiddenPhotos.first[product.title]);
  // Owner 12/22 (Bib Apron): only one option is for sale and its photo was picked
  // from the catalog BY COLOR, so the other catalog photos show colors that
  // can't be bought. Show just the photo of the one that can.
