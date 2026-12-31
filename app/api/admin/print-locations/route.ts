@@ -12,7 +12,7 @@ import { isHiddenTitle } from "../../../../lib/hidden-products";
  * Changes nothing in Printify or the shop. */
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 120; // Owner 12/31: the U.S. cost check can take over a minute
 const noStore = { "Cache-Control": "no-store" };
 
 async function ownerAuthorized(request: Request) {
