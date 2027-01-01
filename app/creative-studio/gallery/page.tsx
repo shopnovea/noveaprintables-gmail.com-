@@ -4,7 +4,7 @@ import { artCredit, COLORING_DESIGNS } from "../../../lib/coloring-designs";
 
 export const metadata = {
   title: "Free Online Coloring Pages | NOVÉA Creative Studio",
-  description: `Color online for free with ${COLORING_DESIGNS.length} NOVÉA coloring pages: Valentine's, Christmas, Thanksgiving, flowers, ocean friends, cozy moments and more. Save your artwork or explore personalized gifts.`,
+  description: `Color online for free with ${COLORING_DESIGNS.length} NOVÉA coloring pages: Valentine's, St. Patrick's Day, Christmas, Thanksgiving, flowers, ocean friends, cozy moments and more. Save your artwork or explore personalized gifts.`,
   alternates: { canonical: "/creative-studio/gallery" },
   openGraph: {
     title: "Free Online Coloring Pages | NOVÉA ODELIS",
@@ -16,7 +16,7 @@ export const metadata = {
 
 const N = COLORING_DESIGNS.length;
 // Theme order (owner 12/22: grouped so 100+ pages stay easy to browse).
-const ORDER = ["Valentine's", "New Year's", "Christmas", "Winter", "Cozy Moments", "Thanksgiving", "Flowers", "Farm Animals", "Woodland", "Ocean Friends", "Animals", "Everyday"];
+const ORDER = ["Valentine's", "St. Patrick's Day", "New Year's", "Christmas", "Winter", "Cozy Moments", "Thanksgiving", "Flowers", "Farm Animals", "Woodland", "Ocean Friends", "Animals", "Everyday"];
 const cats = [...new Set(COLORING_DESIGNS.map(d => d.category))].sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
 const slug = (c: string) => c.toLowerCase().replace(/[^a-z]+/g, "-");
 
@@ -34,7 +34,7 @@ export default function GalleryPage() {
 
       <header className="gallery-heading">
         <h1>Color a Design</h1><p><strong>{N} pictures to choose from</strong></p>
-        <p>Explore {N} coloring pages: Valentine's, Christmas, Thanksgiving, flowers, ocean friends, cozy moments and more. Pick a picture to color online.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
+        <p>Explore {N} coloring pages: Valentine's, St. Patrick's Day, Christmas, Thanksgiving, flowers, ocean friends, cozy moments and more. Pick a picture to color online.</p><p>Tap <strong>Start Coloring</strong> to fill or draw online, then put your finished art on a personalized NOVÉA product.</p>
         <p>No printing or payment needed to color. Merchandise is optional and priced separately; purchase availability depends on the product.</p>
         <p><a href="/free-coloring-pages" style={{color:"#652C46",fontWeight:700,textDecoration:"underline"}}>🎨 Rather print? Get free coloring pages by email, as many as you like →</a></p>
       </header>

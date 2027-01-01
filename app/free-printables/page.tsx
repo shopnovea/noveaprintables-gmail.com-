@@ -47,17 +47,17 @@ const activities = [
 }));
 
 const valentinePages = [
-  { name: "Floral Heart Coloring Page", slug: "floral-heart-coloring-page" },
-  { name: "Teddy Bear Coloring Page", slug: "teddy-bear-coloring-page" },
+  { name: "Floral Heart Coloring Page", slug: "floral-heart-coloring-page", color: "floral-heart" },
+  { name: "Teddy Bear Coloring Page", slug: "teddy-bear-coloring-page", color: "valentine-teddy-bear" },
   { name: "Valentine Cursive Practice", slug: "valentine-cursive-practice" },
   { name: "Valentine Heart Maze", slug: "heart-maze" },
   { name: "Valentine Word Search", slug: "valentine-word-search" },
 ];
 
 const stPatricksPages = [
-  { name: "Lucky Shamrock", slug: "lucky-shamrock-coloring-page" },
-  { name: "Lucky Teddy Bear", slug: "lucky-teddy-bear-coloring-page" },
-  { name: "Pot of Gold", slug: "pot-of-gold-coloring-page" },
+  { name: "Lucky Shamrock", slug: "lucky-shamrock-coloring-page", color: "lucky-shamrock" },
+  { name: "Lucky Teddy Bear", slug: "lucky-teddy-bear-coloring-page", color: "lucky-teddy-bear" },
+  { name: "Pot of Gold", slug: "pot-of-gold-coloring-page", color: "pot-of-gold" },
   { name: "Shamrock Maze", slug: "shamrock-maze" },
   { name: "St. Patrick's Day Word Search", slug: "st-patricks-word-search" },
 ];
@@ -68,9 +68,10 @@ const sections = [
     emoji: "💌",
     color: "#F7EEF1",
     description: "Coloring pages, a maze, a word search and cursive practice.",
-    items: valentinePages.map(({ name, slug }) => ({
+    items: valentinePages.map(({ name, slug, color }) => ({
       name,
       slug,
+      color,
       preview: `/valentine-printables/${slug}_preview.jpg`,
       pdf: `/valentine-printables/${slug}.pdf`,
     })),
@@ -80,9 +81,10 @@ const sections = [
     emoji: "☘️",
     color: "#DDECE3",
     description: "Coloring pages, a shamrock maze and a word search.",
-    items: stPatricksPages.map(({ name, slug }) => ({
+    items: stPatricksPages.map(({ name, slug, color }) => ({
       name,
       slug,
+      color,
       preview: `/st-patricks-printables/${slug}_preview.jpg`,
       pdf: `/st-patricks-printables/${slug}.pdf`,
     })),
@@ -222,7 +224,7 @@ const showSlides = [
 ];
 const cursiveAgeGroups = ["Ages 6–8", "Ages 9–11", "Ages 12+", "Warm-Ups"];
 
-function FreePrintableCard({name,slug,preview,pdf}: {name:string;slug:string;preview:string;pdf:string}) {
+function FreePrintableCard({name,slug,preview,pdf,color}: {name:string;slug:string;preview:string;pdf:string;color?:string}) {
   return (
     <article className="free-product">
       <a href={preview} target="_blank" rel="noopener noreferrer" aria-label={`View ${name} preview`}>
@@ -234,6 +236,7 @@ function FreePrintableCard({name,slug,preview,pdf}: {name:string;slug:string;pre
       <a className="free-button" href={pdf} download={`${slug}.pdf`} aria-label={`Download ${name} free PDF`}>
         ↓ Download PDF
       </a>
+      {color && <a className="free-color" href={`/creative-studio/color?design=${color}`} aria-label={`Color ${name} online`}>🎨 Color online</a>}
     </article>
   );
 }
@@ -665,6 +668,16 @@ export default function FreePrintablesPage() {
 
         .free-product .free-button {
           margin-top: auto;
+        }
+
+        .free-page .free-color {
+          display: inline-block;
+          margin: 8px auto 0;
+          padding: 10px 16px;
+          color: #652C46;
+          font-size: .9rem;
+          font-weight: bold;
+          text-decoration: underline;
         }
 
         .free-page .free-back {

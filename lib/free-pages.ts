@@ -8,6 +8,7 @@ import { COLORING_DESIGNS } from "./coloring-designs";
 export const FREE_PAGES: { id: string; name: string }[] = [
   // Valentine's pages first (owner 12/22): printable as well as online.
   ...COLORING_DESIGNS.filter(d => d.category === "Valentine's").map(d => ({ id: d.id, name: d.name })),
+  ...COLORING_DESIGNS.filter(d => d.category === "St. Patrick's Day").map(d => ({ id: d.id, name: d.name })),
   { id: "butterfly-garden", name: "Butterfly Garden" },
   { id: "christmas-bells-and-blooms", name: "Christmas Bells and Blooms" },
   { id: "christmas-cottage-2026", name: "Christmas Cottage" },

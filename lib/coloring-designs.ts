@@ -38,6 +38,12 @@ export const COLORING_DESIGNS: ColoringDesign[] = [
   { id: "lovebirds-rose-heart-wreath", name: "Lovebirds in a Rose Wreath", category: "Valentine's", image: "/creative-studio/designs/v2/lovebirds-rose-heart-wreath.png" },
   { id: "valentine-picnic-of-hearts", name: "Picnic of Hearts", category: "Valentine's", image: "/creative-studio/designs/v2/valentine-picnic-of-hearts.png" },
   { id: "puppy-love-heart-balloons", name: "Puppy Love Balloons", category: "Valentine's", image: "/creative-studio/designs/v2/puppy-love-heart-balloons.png" },
+  { id: "floral-heart", name: "Floral Heart", category: "Valentine's", image: "/creative-studio/designs/v2/floral-heart.png" },
+  { id: "valentine-teddy-bear", name: "Valentine Teddy Bear", category: "Valentine's", image: "/creative-studio/designs/v2/valentine-teddy-bear.png" },
+  // St. Patrick's Day pages (owner 1/1)
+  { id: "lucky-shamrock", name: "Lucky Shamrock", category: "St. Patrick's Day", image: "/creative-studio/designs/v2/lucky-shamrock.png" },
+  { id: "lucky-teddy-bear", name: "Lucky Teddy Bear", category: "St. Patrick's Day", image: "/creative-studio/designs/v2/lucky-teddy-bear.png" },
+  { id: "pot-of-gold", name: "Pot of Gold", category: "St. Patrick's Day", image: "/creative-studio/designs/v2/pot-of-gold.png" },
   // Print-only pages made colorable online (owner sent clean originals, 12/22).
   { id: "ocean-turtle", name: "Sea Turtle", category: "Ocean Friends", image: "/creative-studio/designs/v2/ocean-turtle.png", printable: "turtle" },
   { id: "ocean-cute-octopus", name: "Cute Octopus", category: "Ocean Friends", image: "/creative-studio/designs/v2/ocean-cute-octopus.png", printable: "cute-octopus" },
