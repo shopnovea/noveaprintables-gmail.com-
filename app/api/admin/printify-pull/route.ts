@@ -143,7 +143,7 @@ export async function POST(request: Request) {
   const o = await owner(request);
   if ("error" in o) return o.error;
   const { db, url } = o;
-  const body = await request.json().catch(() => ({})) as { action?: unknown; productId?: unknown; showInShop?: unknown; readyId?: unknown; designName?: unknown; hidden?: unknown };
+  const body = await request.json().catch(() => ({})) as { action?: unknown; productId?: unknown; showInShop?: unknown; readyId?: unknown; designName?: unknown; hidden?: unknown; inReady?: unknown };
   let shopId = "";
   try { shopId = getPrintifyConfig().shopId; } catch { return reply({ error: "Printify is not set up." }, 503); }
 
@@ -200,6 +200,16 @@ export async function POST(request: Request) {
     const productId = typeof body.productId === "string" && /^(lib-)?[a-f0-9]{24}$/i.test(body.productId) ? body.productId : "";
     if (!productId) return reply({ error: "Pick a product." }, 400);
 
+    // Owner 1/1: take a design out of Ready designs (or put it back) without hiding it from her.
+    if (body.action === "inready") {
+      const on = body.inReady === true;
+      const index = await readIndex(db);
+      const hash = index.find(d => d.id === productId)?.designHash;
+      const next = index.filter(d => on || d.id !== productId || !d.id.startsWith("lib-"))
+        .map(d => d.id === productId || (!on && hash && d.designHash === hash) ? { ...d, inReady: on ? undefined : false } : d);
+      await writeIndex(db, next);
+      return reply({ success: true, message: on ? "Back in Ready designs." : "Removed from Ready designs." });
+    }
     if (body.action === "remove") {
       const index = await readIndex(db);
       await writeIndex(db, index.filter(d => d.id !== productId));
@@ -314,6 +324,7 @@ export async function POST(request: Request) {
       if (old.readyId) entry.readyId = old.readyId;
       if (old.designName) entry.designName = old.designName;
       if (old.showInShop === false) entry.showInShop = false;
+      if (old.inReady === false) entry.inReady = false;
       if (old.added) entry.added = old.added;
     }
     await writeIndex(db, [entry, ...index.filter(d => d.id !== productId)].slice(0, 200));

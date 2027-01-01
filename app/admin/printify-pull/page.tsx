@@ -6,7 +6,7 @@ import { supabase } from "../../../lib/supabase";
 /** Owner tool (12/27): bring designs she made and saved in Printify onto the site.
  * Printify is only read; nothing is published, ordered or changed there. */
 type Row = { id: string; title: string; created: string; photo: string; onSite: boolean };
-type OnSite = { id: string; title: string; design: string; mockups: string[]; showInShop: boolean; readyId?: string; designName?: string };
+type OnSite = { id: string; title: string; design: string; mockups: string[]; showInShop: boolean; inReady?: boolean; designHash?: string; readyId?: string; designName?: string };
 const plum = "#652C46";
 
 async function ownerPost(json: unknown) {
@@ -65,6 +65,14 @@ export default function PrintifyPull() {
     try { const r = await ownerPost({ action, productId, ...extra }); const t = String(r.message ?? "Done.");
       setMsg(t); setCardNote(n => ({ ...n, [productId]: { ok: true, text: t } }));
       if (action === "libuse") setLib(l => l ? l.map(x => x.id === productId ? { ...x, added: true } : x) : l);
+      // Owner 1/1: out of Ready designs; the library picture stays here with its Add button.
+      else if (action === "inready") {
+        const on = extra.inReady === true;
+        if (productId.startsWith("lib-")) { setLib(l => l ? l.map(x => "lib-" + x.id === productId ? { ...x, added: on } : x) : l); setCardNote(n => ({ ...n, [productId.slice(4)]: { ok: true, text: t } })); }
+        setOnSite(list => { const hash = list.find(x => x.id === productId)?.designHash;
+          return list.filter(x => on || x.id !== productId || !x.id.startsWith("lib-"))
+            .map(x => x.id === productId || (!on && hash && x.designHash === hash) ? { ...x, inReady: on ? undefined : false } : x); });
+      }
       // Owner 12/29: small changes save in place; the page doesn't reload and jump around.
       else if (action === "ready" || action === "name" || action === "shop")
         setOnSite(list => list.map(x => x.id !== productId ? x : action === "ready" ? { ...x, readyId: (extra.readyId as string) || undefined }
@@ -98,6 +106,9 @@ export default function PrintifyPull() {
         <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
           <input type="checkbox" checked={d.showInShop} disabled={!d.mockups.length || busy.startsWith(d.id)}
             onChange={e => void act("shop", d.id, { showInShop: e.target.checked })} />Show photos on the product</label>
+        {d.design && !d.readyId && <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <input type="checkbox" checked={d.inReady !== false} disabled={busy.startsWith(d.id)}
+            onChange={e => void act("inready", d.id, { inReady: e.target.checked })} />In Ready designs</label>}
         <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 14 }}>Opens as
           <select value={d.readyId ?? ""} disabled={busy.startsWith(d.id)} onChange={e => void act("ready", d.id, { readyId: e.target.value })}
             style={{ padding: "6px 8px", borderRadius: 8, border: "1px solid #ccc", maxWidth: 260 }}>
@@ -118,6 +129,9 @@ export default function PrintifyPull() {
             <b style={{ fontSize: 13 }}>{u.name || "Design"}</b>
             <button type="button" style={btn(u.added)} disabled={!!busy} onClick={() => void act("libuse", u.id)}>
               {busy === u.id + "libuse" ? "Adding…" : u.added ? "Added ✓ (add again)" : "Add to Ready designs"}</button>
+            {u.added && <button type="button" disabled={!!busy} onClick={() => void act("inready", "lib-" + u.id, { inReady: false })}
+              style={{ background: "none", border: "none", color: "#8a1f3d", fontWeight: 700, textDecoration: "underline", cursor: "pointer", fontSize: 13, padding: 2 }}>
+              {busy === "lib-" + u.id + "inready" ? "Removing…" : "Remove from Ready designs"}</button>}
             {cardNote[u.id] && <p role="status" style={{ margin: 0, fontSize: 12, fontWeight: 700, color: cardNote[u.id].ok ? "#2F6B3E" : "#8a1f3d" }}>{cardNote[u.id].text}</p>}
             {hideBtn("lib-" + u.id)}
           </div>)}

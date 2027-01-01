@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, Fragment } from "react";
 import { loadPulledDesigns, type PulledDesign } from "../../../../lib/pulled-designs";
+import { betterNamed, designGroup, designLabel, DESIGN_GROUPS, samePicture } from "../../../../lib/pulled-labels";
 import { CLIP_ART } from "../../../../lib/clip-art";
 import type { PointerEvent } from "react";
 import Link from "next/link";
@@ -2197,22 +2198,30 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
   useEffect(() => { void loadPulledDesigns().then(async list => {
     // Owner 12/27: the same design pulled from several products shows once. Older entries have no
     // saved fingerprint, so compare a tiny copy of each picture here.
-    const tiny = async (src: string) => { try { const im = await loadImage(src); const c = document.createElement("canvas"); c.width = 12; c.height = 12;
-      const g = c.getContext("2d"); if (!g) return ""; g.drawImage(im, 0, 0, 12, 12);
-      const d = g.getImageData(0, 0, 12, 12).data; let out = ""; for (let i = 0; i < d.length; i += 4) out += (d[i] + d[i + 1] + d[i + 2] + d[i + 3] > 640 ? "1" : "0"); return out; } catch { return ""; } };
+    // Owner 1/1: now for every entry: the same picture saved twice at different sizes has two fingerprints.
+    const tiny = (im: HTMLImageElement): ArrayLike<number> => { try {
+      let c = document.createElement("canvas"); c.width = 384; c.height = 384;
+      c.getContext("2d")!.drawImage(im, 0, 0, 384, 384);
+      for (let n = 192; n >= 24; n /= 2) { const k = document.createElement("canvas"); k.width = n; k.height = n; k.getContext("2d")!.drawImage(c, 0, 0, n, n); c = k; }
+      return c.getContext("2d")!.getImageData(0, 0, 24, 24).data; } catch { return []; } };
     // Owner 12/29: a design that opens as a name-box design is listed there instead.
     // The real picture shape decides its size, so it always fits inside the dashed line.
-    const shape = async (src: string) => { try { const im = await loadImage(src); return im.naturalWidth && im.naturalHeight ? im.naturalWidth / im.naturalHeight : 0; } catch { return 0; } };
-    const marked = await Promise.all(list.filter(d => d.design && !d.readyId).map(async d => {
-      const a = await shape(d.design);
-      return { ...d, aspect: a || d.aspect, designHash: d.designHash || (await tiny(d.design)) || undefined };
+    const marked = await Promise.all(list.filter(d => d.design && !d.readyId && d.inReady !== false).map(async d => {
+      try { const im = await loadImage(d.design); return { d: { ...d, aspect: im.naturalWidth && im.naturalHeight ? im.naturalWidth / im.naturalHeight : d.aspect }, look: tiny(im) }; }
+      catch { return { d, look: [] as ArrayLike<number> }; }
     }));
-    setPulled(marked);
+    const once: typeof marked = [];
+    for (const m of marked) {
+      const k = once.findIndex(o => !(o.d.designName && m.d.designName && o.d.designName !== m.d.designName) && ((!!m.d.designHash && o.d.designHash === m.d.designHash) ||
+        (Math.abs(o.d.aspect / m.d.aspect - 1) < .03 && samePicture(o.look, m.look))));
+      if (k < 0) once.push(m); else once[k] = { ...once[k], d: betterNamed(once[k].d, m.d) };
+    }
+    setPulled(once.map(m => m.d).sort((x, y) => DESIGN_GROUPS.indexOf(designGroup(x)) - DESIGN_GROUPS.indexOf(designGroup(y))));
   }); }, []);
-  const allReady: ReadyDef[] = [...READY_DESIGNS, ...pulled.filter((d, i) => !d.designHash || pulled.findIndex(x => x.designHash === d.designHash) === i).map(d => ({ id: "p-" + d.id,
+  const allReady: ReadyDef[] = [...READY_DESIGNS, ...pulled.map(d => ({ id: "p-" + d.id,
     // Name the design, not the product it was made on.
-    label: d.designName?.trim() || d.title.replace(/,?\s*(cotton canvas|t-?shirt|tee|sweatshirt|hoodie|coffee mug|accent mug|mug|candle|tote bag|tote|sticker|tumbler|pillow|ornament)\b.*$/i, "").trim() || d.title, icon: "", name: "",
-    group: "More designs", thumb: d.design, pieces: [{ kind: "art" as const, src: d.design, aspect: d.aspect, slots: [] }] }))];
+    label: designLabel(d), icon: "", name: "",
+    group: designGroup(d), thumb: d.design, pieces: [{ kind: "art" as const, src: d.design, aspect: d.aspect, slots: [] }] }))];
   // Owner 12/29: cards with a matching back fill both sides.
   const READY_PAIR: Record<string, string> = { "engaged-front": "engaged-back", "wedding-lantern": "wedding-lantern-back",
     "wedding-hydrangea": "wedding-hydrangea-back", "engaged-back": "engaged-front", "wedding-lantern-back": "wedding-lantern",

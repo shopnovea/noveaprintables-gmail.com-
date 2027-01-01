@@ -14,6 +14,8 @@ export type PulledDesign = {
   variantId?: number;    // first option of that product, for the shop link
   blueprintId?: number;
   showInShop: boolean;
+  /** Owner 1/1: false = kept on her site and pages, but not offered in the Ready designs picker. */
+  inReady?: boolean;
   added: string;
   /** Owner 12/30: where she placed the design in Printify (center 0-1, scale = share of the
    *  print area's width, angle in degrees), so it opens in the same spot (her mug's heart by the handle). */

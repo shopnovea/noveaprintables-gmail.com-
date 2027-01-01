@@ -11,7 +11,7 @@ export default function ReadyGrid() {
   const [error, setError] = useState("");
   // Owner 12/27: designs pulled in from her saved Printify products show here too.
   const [pulled, setPulled] = useState<PulledDesign[]>([]);
-  useEffect(() => { void loadPulledDesigns().then(l => setPulled(l.filter(d => d.design))); }, []);
+  useEffect(() => { void loadPulledDesigns().then(l => setPulled(l.filter(d => d.design && d.inReady !== false))); }, []);
   async function use(id: string, remote?: string) {
     setBusy(id); setError("");
     try {
