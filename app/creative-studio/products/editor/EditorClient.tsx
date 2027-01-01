@@ -2218,10 +2218,14 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
     }
     setPulled(once.map(m => m.d).sort((x, y) => DESIGN_GROUPS.indexOf(designGroup(x)) - DESIGN_GROUPS.indexOf(designGroup(y))));
   }); }, []);
-  const allReady: ReadyDef[] = [...READY_DESIGNS, ...pulled.map(d => ({ id: "p-" + d.id,
+  const pulledReady: ReadyDef[] = pulled.map(d => ({ id: "p-" + d.id,
     // Name the design, not the product it was made on.
     label: designLabel(d), icon: "", name: "",
-    group: designGroup(d), thumb: d.design, pieces: [{ kind: "art" as const, src: d.design, aspect: d.aspect, slots: [] }] }))];
+    group: designGroup(d), thumb: d.design, pieces: [{ kind: "art" as const, src: d.design, aspect: d.aspect, slots: [] }] }));
+  // Owner 1/1: her own wedding designs and cards sit right after the built-in wedding ones in Occasions.
+  const lastWedding = READY_DESIGNS.reduce((n, r, i) => r.id.startsWith("wedding") ? i : n, -1) + 1;
+  const allReady: ReadyDef[] = [...READY_DESIGNS.slice(0, lastWedding), ...pulledReady.filter(r => r.group === "Occasions"),
+    ...READY_DESIGNS.slice(lastWedding), ...pulledReady.filter(r => r.group !== "Occasions")];
   // Owner 12/29: cards with a matching back fill both sides.
   const READY_PAIR: Record<string, string> = { "engaged-front": "engaged-back", "wedding-lantern": "wedding-lantern-back",
     "wedding-hydrangea": "wedding-hydrangea-back", "engaged-back": "engaged-front", "wedding-lantern-back": "wedding-lantern",

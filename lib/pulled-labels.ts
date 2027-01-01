@@ -17,7 +17,7 @@ export function betterNamed<T extends Named>(a: T, b: T): T {
 }
 const GROUPS: Array<[string, RegExp]> = [
   ["Valentine's & love", /valentin|heart|romance|\blove\b|roses?\b/i],
-  ["Weddings & cards", /wedding|engage|postcard|greeting card|invitation/i],
+  ["Occasions", /wedding|engage|postcard|greeting card|invitation/i],
   ["Family & baby", /\b(?:big (?:brother|sister)|brother|sister|baby|onesie|mom|dad|grand\w+)\b/i],
   ["Pets & animals", /\b(?:pets?|cats?|dogs?|paws?|leopard)\b/i],
 ];
