@@ -2833,7 +2833,9 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  // Hidden photos never show, color photos included (display only).
  const shownOptionPhotos=hiddenPhotos.noColor.has(product.title)?{}:visibleOptionPhotos(optionPhotos,hiddenPhotos.keys);
  // Owner's "Make first" photo is always arrow stop 1 (gallery or color photo).
- const firstKey=firstFor(hiddenPhotos,product.title,product.blueprintId);
+ // Owner 12/31: with no newer "Make first" pick, her newest Printify design opens first (before the color photo).
+ const ownFirstUrl=ownMockups.find(u=>fullGallery.includes(u));
+ const firstKey=firstFor(hiddenPhotos,product.title,product.blueprintId)??(ownFirstUrl?photoKey(ownFirstUrl):undefined);
  const firstUrl=firstKey?[...gallery,...Object.values(shownOptionPhotos)].find(u=>photoKey(u)===firstKey):undefined;
  const [copyCodes,setCopyCodes]=useState<Record<string,string>>({});
  const galleryList=gallery.join("|");
@@ -2907,7 +2909,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  // Only real photos: Printify's own option previews can be flat drawings.
  const exactPhoto=optionPhoto||(matched?.kind==="exact"?matched.url:null);
  // Owner picked a first photo: open on it until the shopper picks an option.
- const ownerFirst=!!firstFor(hiddenPhotos,product.title,product.blueprintId)&&!userPicked;
+ const ownerFirst=!!firstKey&&!userPicked;
  // When options have their own photos, each thumbnail IS an option: tapping
  // it selects that size/shape/color, so the price and label change too.
  // One arrow stop per COLOR/STYLE: different sizes look identical, so
