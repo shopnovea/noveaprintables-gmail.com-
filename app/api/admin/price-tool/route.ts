@@ -2,7 +2,9 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getPrintifyConfig } from "../../../../lib/printify";
-import { ownerPriceView, clearExpansionPriceCache, ownerPricedTitles, expansionEditorOptions } from "../../../../lib/novea-expansion-sale";
+import { ownerPriceView, clearExpansionPriceCache, ownerPricedTitles, expansionEditorOptions, expansionPrintShops } from "../../../../lib/novea-expansion-sale";
+import { hiddenProductIds } from "../../../../lib/auto-hidden";
+import { isHiddenProduct, isHiddenTitle } from "../../../../lib/hidden-products";
 import { readPriceOverrides, savePriceOverrides } from "../../../../lib/price-overrides";
 
 /** Owner "Change prices" tool. load: one product's options with Printify's
@@ -60,12 +62,17 @@ function mainSpot(p: CostRecord | null, saved: Array<string | null>): string | n
   const spot = [...want][0];
   return groups.every(g => (g.placeholders ?? []).some(x => x.position === spot && (x.images ?? []).length > 0)) ? spot : null;
 }
+const printerNames = new Map<number, string>(); // the full price list asks for the same few companies many times
 async function printerName(id: number): Promise<string> {
+  const known = printerNames.get(id);
+  if (known) return known;
   try {
     const { token } = getPrintifyConfig();
     const r = await fetch("https://api.printify.com/v1/catalog/print_providers/" + id + ".json",
       { headers: { Authorization: "Bearer " + token, Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(8000) });
-    return r.ok ? String((await r.json() as { title?: string }).title ?? "") : "";
+    const name = r.ok ? String((await r.json() as { title?: string }).title ?? "") : "";
+    if (name) printerNames.set(id, name);
+    return name;
   } catch { return ""; }
 }
 
@@ -96,8 +103,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Sign in to NOVÉA Management first." }, { status: 401, headers: noStore });
   let body: { action?: unknown; title?: unknown; prices?: unknown } = {};
   try { body = await request.json(); } catch { /* checked below */ }
-  if (body.action === "list")
-    return NextResponse.json({ titles: await ownerPricedTitles() }, { headers: noStore });
+  if (body.action === "list") {
+    const [titles, shops, off] = await Promise.all([ownerPricedTitles(), expansionPrintShops(), hiddenProductIds().catch(() => new Set<number>())]);
+    return NextResponse.json({ titles, hidden: shops.filter(x => off.has(x.blueprintId) || isHiddenProduct(x.blueprintId) || isHiddenTitle(x.title)).map(x => x.title) }, { headers: noStore });
+  }
   const title = typeof body.title === "string" ? body.title.slice(0, 200) : "";
   if (!title) return NextResponse.json({ error: "Choose a product." }, { status: 400, headers: noStore });
 

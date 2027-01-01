@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
 import {supabase} from "../../../lib/supabase";
+import ProfitList from "./ProfitList";
 import {isHiddenProduct,isHiddenTitle} from "../../../lib/hidden-products";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {NOV_LEGACY_STYLES} from "../../../lib/nov-legacy-styles";
@@ -20,9 +21,6 @@ async function ownerPost(path:string,json:unknown){
   return body;
 }
 const money=(c:number)=>(c<0?"-$":"$")+(Math.abs(c)/100).toFixed(2);
-const BENCHMARK=500;
-type Option={variantId:number;option:string;priceCents:number;costCents:number;costIsLive:boolean;shippingCents:number;profitCents:number};
-type Low={title:string;options:Option[]};
 type CatalogItem={blueprintId:number;title:string;brand:string;model:string};
 const norm=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 const box={border:"1px solid #e3d6dc",borderRadius:12,padding:"16px 18px",background:"white",marginTop:22} as const;
@@ -30,32 +28,6 @@ const btn={background:"#652C46",color:"white",border:"none",borderRadius:8,paddi
 const cell={padding:"6px 8px",borderBottom:"1px solid #eee",fontSize:14,textAlign:"left"} as const;
 
 export default function Checks(){
-  // ---- Low profit ----
-  const [lowBusy,setLowBusy]=useState(false);
-  const [lowNote,setLowNote]=useState("");
-  const [low,setLow]=useState<Low[]>([]);
-  const [failed,setFailed]=useState<string[]>([]);
-  async function findLow(){
-    setLowBusy(true);setLow([]);setFailed([]);setLowNote("Getting your product list…");
-    try{
-      const {titles}=await ownerPost("/api/admin/price-tool",{action:"list"}) as {titles?:string[]};
-      const list=titles??[];const found:Low[]=[];const bad:string[]=[];let done=0;
-      const worker=async()=>{
-        for(;;){const t=list.shift();if(!t)return;
-          try{const v=await ownerPost("/api/admin/price-tool",{action:"load",title:t}) as {options?:Option[]};
-            const under=(v.options??[]).filter(o=>o.profitCents<BENCHMARK);
-            if(under.length){found.push({title:t,options:under});setLow([...found].sort((a,b)=>a.title.localeCompare(b.title)));}
-          }catch{bad.push(t);setFailed([...bad]);}
-          done++;setLowNote("Checked "+done+" of "+(titles??[]).length+" products…");
-        }};
-      await Promise.all([worker(),worker(),worker()]);
-      const n=found.reduce((s,x)=>s+x.options.length,0);
-      setLowNote(n?"Done. "+n+" option(s) in "+found.length+" product(s) make under $5. Nothing was changed.":
-        "Done. All "+done+" products make $5 or more on every option. Nothing was changed.");
-    }catch(e){setLowNote(e instanceof Error?e.message:"Check stopped.");}
-    setLowBusy(false);
-  }
-
   // ---- Free page sign-ups ----
   type Sub={email:string;newsletter:boolean;joinedAt:string;sends?:number;unsubscribedAt?:string};
   const [subs,setSubs]=useState<Sub[]|null>(null);
@@ -207,29 +179,7 @@ export default function Checks(){
       </>}
     </section>
 
-    <section style={box}>
-      <h2 style={{marginTop:0}}>Find prices under $5 profit</h2>
-      <p>Checks every option against Printify&apos;s <b>current</b> cost, U.S. shipping and the card fee. Takes a few minutes; keep this page open.</p>
-      <button type="button" style={{...btn,opacity:lowBusy?.6:1}} disabled={lowBusy} onClick={()=>void findLow()}>
-        {lowBusy?"Checking…":"Find low profits"}</button>
-      {lowNote&&<p style={{fontWeight:700}}>{lowNote}</p>}
-      {low.map(p=><div key={p.title} style={{marginTop:14}}>
-        <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}>
-          <b>{p.title}</b>
-          <a href={"/admin/fix-product?price="+encodeURIComponent(p.title)} style={{color:"#652C46",fontWeight:700}}>Change price →</a>
-        </div>
-        <div style={{overflowX:"auto"}}><table style={{borderCollapse:"collapse",width:"100%"}}>
-          <thead><tr style={{background:"#f7f3f5"}}><th style={cell}>Option</th><th style={cell}>Printify</th><th style={cell}>Shipping</th><th style={cell}>Your price</th><th style={cell}>Profit</th></tr></thead>
-          <tbody>{p.options.map(o=><tr key={o.variantId}>
-            <td style={cell}>{o.option}</td><td style={cell}>{money(o.costCents)}{o.costIsLive?"":" *"}</td>
-            <td style={cell}>{money(o.shippingCents)}</td><td style={cell}>{money(o.priceCents)}</td>
-            <td style={{...cell,color:o.profitCents<0?"#b3261e":"#b26a00",fontWeight:700}}>{money(o.profitCents)}</td></tr>)}</tbody>
-        </table></div>
-      </div>)}
-      {low.some(p=>p.options.some(o=>!o.costIsLive))&&<p style={{fontSize:13}}>* Printify&apos;s current cost couldn&apos;t be read; the saved cost is shown.</p>}
-      {failed.length>0&&<p style={{fontSize:13}}>Couldn&apos;t check: {failed.join(", ")}. Run again later.</p>}
-      <p style={{fontSize:13,color:"#6b5a62"}}>Covers products on the newer price system (most of the shop). Older products keep their prices, and an order is never sent to Printify at a loss.</p>
-    </section>
+    <ProfitList post={ownerPost}/>
 
     <section style={box}>
       <h2 style={{marginTop:0}}>Find products printing on a back or sleeve</h2>
