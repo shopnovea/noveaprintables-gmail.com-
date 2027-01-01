@@ -46,7 +46,47 @@ const activities = [
   slug: `activity_free_activities_${String(index + 1).padStart(2, "0")}`,
 }));
 
+const valentinePages = [
+  { name: "Floral Heart Coloring Page", slug: "floral-heart-coloring-page" },
+  { name: "Teddy Bear Coloring Page", slug: "teddy-bear-coloring-page" },
+  { name: "Valentine Cursive Practice", slug: "valentine-cursive-practice" },
+  { name: "Valentine Heart Maze", slug: "heart-maze" },
+  { name: "Valentine Word Search", slug: "valentine-word-search" },
+];
+
+const stPatricksPages = [
+  { name: "Lucky Shamrock", slug: "lucky-shamrock-coloring-page" },
+  { name: "Lucky Teddy Bear", slug: "lucky-teddy-bear-coloring-page" },
+  { name: "Pot of Gold", slug: "pot-of-gold-coloring-page" },
+  { name: "Shamrock Maze", slug: "shamrock-maze" },
+  { name: "St. Patrick's Day Word Search", slug: "st-patricks-word-search" },
+];
+
 const sections = [
+  {
+    title: "Free Valentine Printables",
+    emoji: "💌",
+    color: "#F7EEF1",
+    description: "Coloring pages, a maze, a word search and cursive practice.",
+    items: valentinePages.map(({ name, slug }) => ({
+      name,
+      slug,
+      preview: `/valentine-printables/${slug}_preview.jpg`,
+      pdf: `/valentine-printables/${slug}.pdf`,
+    })),
+  },
+  {
+    title: "Free St. Patrick's Day Printables",
+    emoji: "☘️",
+    color: "#DDECE3",
+    description: "Coloring pages, a shamrock maze and a word search.",
+    items: stPatricksPages.map(({ name, slug }) => ({
+      name,
+      slug,
+      preview: `/st-patricks-printables/${slug}_preview.jpg`,
+      pdf: `/st-patricks-printables/${slug}.pdf`,
+    })),
+  },
   {
     title: "Free Activities",
     emoji: "🧩",
@@ -151,10 +191,13 @@ const sections = [
   },
 ];
 
-const anchor = (t: string) => `#${t.toLowerCase().replaceAll(" ", "-")}`;
+const sectionId = (t: string) => t.toLowerCase().replace(/[.']/g, "").replaceAll(" ", "-");
+const anchor = (t: string) => `#${sectionId(t)}`;
 const emailOf = (section: string) => FREE_PRINTABLES.filter(p => p.section === section);
 const joy = FREE_PRINTABLES.filter(p => p.group === "cursive_handwritten");
 const EMAIL: Record<string, { text: string; images?: string[] }> = {
+  "Free Valentine Printables": { text: `${valentinePages.length} free Valentine pages to color, solve and trace` },
+  "Free St. Patrick's Day Printables": { text: `${stPatricksPages.length} free St. Patrick's Day pages to color and solve` },
   "Free Activities": { text: `${emailOf("activities").length} free activities and puzzles` },
   "Free Calendar": { text: `${emailOf("calendars").length} full 2027 calendars to print`, images: ["2027_01_January_botanical_preview.jpg", "color-your-own_2027_01_January_preview.jpg", "2027_01_January_family_preview.jpg", "minimalist_2027_01_January_preview.jpg"].map(f => "/calendars/box/" + f) },
   "Free Christmas Printables": { text: "Festive pages to color and print" },
@@ -162,7 +205,7 @@ const EMAIL: Record<string, { text: string; images?: string[] }> = {
   "Free Cursive Practice": { text: `${emailOf("cursive").length} free cursive worksheets` },
 };
 const BROWSE: Record<string, string> = { "Free Activities": "/activity-center", "Free Calendar": "/calendars", "Free Christmas Printables": "/coloring-pages", "Free Coloring Pages": "/coloring-pages", "Free Cursive Practice": "/cursive-writing-practice" };
-const COVER: Record<string, string> = { "Activities": "activities", "Calendar": "calendar", "Christmas Printables": "christmas", "Coloring Pages": "coloring", "Cursive Practice": "cursive" };
+const COVER: Record<string, string> = { "Valentine Printables": "valentine", "St. Patrick's Day Printables": "st-patricks", "Activities": "activities", "Calendar": "calendar", "Christmas Printables": "christmas", "Coloring Pages": "coloring", "Cursive Practice": "cursive" };
 const boxes = [
   { title: "Joy's Cursive", isNew: true, href: "/cursive-writing-practice?collection=cursive_handwritten",
     emailHref: "/cursive-writing-practice?collection=cursive_handwritten", here: 0, email: `${joy.length} free sheets in Joy's own handwriting`,
@@ -233,7 +276,7 @@ export default function FreePrintablesPage() {
         {sections.map((section) => (
           <section
             key={section.title}
-            id={section.title.toLowerCase().replaceAll(" ", "-")}
+            id={sectionId(section.title)}
             className="free-collection"
           >
             <h2>
