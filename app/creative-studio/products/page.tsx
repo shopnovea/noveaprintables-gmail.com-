@@ -2878,6 +2878,8 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  // overrides their choice (a ref is read live inside the async loop).
  const touched=useRef(false);
  if(userPicked)touched.current=true;
+ // Owner 12/31: the look (color/style) shown when the card opened; a size-only change keeps that photo.
+ const startLook=useRef<string|null>(null);
  useEffect(()=>{
    if(defaultPicked||userPicked||options.length<2)return;
    let active=true;
@@ -2902,14 +2904,33 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[options,userPicked,defaultPicked]);
  const cents=chosen?.priceCents??quote?.cents;
- const matched=chosen?photoForSelectedProduct(product.title,chosen.option,gallery):null;
+ // Owner 12/31 (all products): sizes and finishes look the same, so changing only
+ // those never swaps the photo. Only a different color/style gets a new photo.
+ const lookSplit=splitOptionColumns(options.map(v=>({id:String(v.variantId),label:v.option})));
+ const lookCols=lookSplit?lookColumns(lookSplit):[];
+ const sizeOnlyOptions=!lookSplit&&(singleColumnKind(options.map(v=>v.option))==="Size"||options.every(v=>FINISH_VALUE.test(v.option.trim())));
+ const lookOf=(v:typeof options[number]):string=>{
+   if(sizeOnlyOptions)return "";
+   if(!lookSplit)return v.option;
+   const i=options.indexOf(v);
+   return i<0?v.option:lookSplit.parts[i].filter((_,c)=>lookCols[c]).join(" / ");
+ };
+ if(chosen&&!userPicked)startLook.current=lookOf(chosen);
+ const sameLook=!!chosen&&startLook.current!==null&&lookOf(chosen)===startLook.current;
+ const matched=chosen&&!sizeOnlyOptions?photoForSelectedProduct(product.title,chosen.option,gallery):null;
  // Option photos are real product photos (drawings are filtered out), so
- // the picture always matches the selected style/color when one exists.
- const optionPhoto=chosen?shownOptionPhotos[String(chosen.variantId)]:undefined;
+ // the picture matches the selected color/style; every size of it shares one photo.
+ const optionPhoto=(()=>{
+   if(!chosen||sizeOnlyOptions)return undefined;
+   const k=lookOf(chosen);
+   const twin=shownOptionPhotos[String(chosen.variantId)]?chosen:options.find(o=>lookOf(o)===k&&shownOptionPhotos[String(o.variantId)]);
+   const first=options.find(o=>lookOf(o)===k&&shownOptionPhotos[String(o.variantId)]);
+   return first?shownOptionPhotos[String(first.variantId)]:twin?shownOptionPhotos[String(twin.variantId)]:undefined;
+ })();
  // Only real photos: Printify's own option previews can be flat drawings.
  const exactPhoto=optionPhoto||(matched?.kind==="exact"?matched.url:null);
- // Owner picked a first photo: open on it until the shopper picks an option.
- const ownerFirst=!!firstKey&&!userPicked;
+ // Owner's first photo (or newest design) stays until the shopper picks a different color/style.
+ const ownerFirst=!!firstKey&&(!userPicked||sameLook);
  // When options have their own photos, each thumbnail IS an option: tapping
  // it selects that size/shape/color, so the price and label change too.
  // One arrow stop per COLOR/STYLE: different sizes look identical, so
