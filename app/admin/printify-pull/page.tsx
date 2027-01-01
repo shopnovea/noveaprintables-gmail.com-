@@ -65,6 +65,11 @@ export default function PrintifyPull() {
     try { const r = await ownerPost({ action, productId, ...extra }); const t = String(r.message ?? "Done.");
       setMsg(t); setCardNote(n => ({ ...n, [productId]: { ok: true, text: t } }));
       if (action === "libuse") setLib(l => l ? l.map(x => x.id === productId ? { ...x, added: true } : x) : l);
+      else if (action === "remove") {
+        setOnSite(list => list.filter(x => x.id !== productId));
+        setRows(list => list ? list.map(x => x.id === productId ? { ...x, onSite: false } : x) : list);
+        setLib(l => l ? l.map(x => "lib-" + x.id === productId ? { ...x, added: false } : x) : l);
+      }
       // Owner 1/1: out of Ready designs; the library picture stays here with its Add button.
       else if (action === "inready") {
         const on = extra.inReady === true;
@@ -150,6 +155,10 @@ export default function PrintifyPull() {
           <b style={{ fontSize: 14 }}>{r.title}</b>
           <button type="button" style={btn(r.onSite)} disabled={!!busy} onClick={() => void act("use", r.id)}>
             {busy === r.id + "use" ? "Copying… (up to a minute)" : r.onSite ? "Update on my site" : "Use on my site"}</button>
+          {/* Owner 1/1: take it off the site from here too; it stays in this list to use again. */}
+          {r.onSite && <button type="button" disabled={!!busy} onClick={() => void act("remove", r.id)}
+            style={{ background: "none", border: "none", color: "#8a1f3d", fontWeight: 700, textDecoration: "underline", cursor: "pointer", fontSize: 13, padding: 2 }}>
+            {busy === r.id + "remove" ? "Removing…" : "Remove from site"}</button>}
           {cardNote[r.id] && <p role="status" style={{ margin: 0, fontSize: 13, fontWeight: 700, color: cardNote[r.id].ok ? "#2F6B3E" : "#8a1f3d" }}>{cardNote[r.id].text}</p>}
           {hideBtn(r.id)}
         </div>)}
