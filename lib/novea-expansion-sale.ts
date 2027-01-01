@@ -606,6 +606,7 @@ export async function ownerPriceView(title:string){
     hiddenCostRecordId:q.hiddenCostRecordId??null,
     samples:q.samples.map(s=>({variantId:s.variantId,option:s.option,retailCents:s.proposedRetailCents,
       savedCostCents:s.manufacturingCostCents,shippingCents:s.basicUSShippingCents,
+      printPosition:s.printPosition??null,
       shopperPaysShipping:s.shopperPaysShipping===true}))};
 }
 

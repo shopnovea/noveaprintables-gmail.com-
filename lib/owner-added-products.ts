@@ -36,7 +36,8 @@ export type Review = { blueprintId: number; title: string; providerId: number; p
 export type Style = { blueprintId: number; title: string; category: string; brand: string; image: string };
 type FileShape = { kind: string; checkoutApproved: false; items: Style[]; priceReviews: Record<string, Review> };
 export type CheckResult = { blueprintId: number; title: string; ok: boolean; reason?: string; image?: string;
-  category?: string; printer?: string; options?: number; fromCents?: number; toCents?: number; alreadyAdded?: boolean };
+  category?: string; printer?: string; options?: number; fromCents?: number; toCents?: number; alreadyAdded?: boolean;
+  costs?: { low: number; high: number; ship: number } };
 
 const n = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
 
@@ -166,7 +167,9 @@ function onSiteAlready(id: number, title: string): boolean {
 }
 
 /** One product: printer, hidden price check, proposed prices → saved as pending. */
-export async function checkProduct(id: number, switching = false): Promise<CheckResult> {
+/** notProvider (owner 1/1, onesie): looking for a cheaper print shop, so skip the one in use now
+ *  and Printify Choice (99), where the actual printer isn't known. */
+export async function checkProduct(id: number, switching = false, notProvider = 0): Promise<CheckResult> {
   const PENDING = switching ? SWITCH_PENDING_PATH : PENDING_PATH;
   const info = await printify<{ id?: number; title?: string; brand?: string; images?: string[] }>("/v1/catalog/blueprints/" + id + ".json");
   const title = (info.title ?? "").trim().slice(0, 130);
@@ -179,7 +182,7 @@ export async function checkProduct(id: number, switching = false): Promise<Check
   }
 
   const providers = (await printify<Array<{ id?: number; title?: string }>>("/v1/catalog/blueprints/" + id + "/print_providers.json"))
-    .filter(p => n(p.id) && (p.id as number) > 0);
+    .filter(p => n(p.id) && (p.id as number) > 0 && (!notProvider || (p.id !== notProvider && p.id !== 99)));
   let best: { providerId: number; name: string; selected: Array<{ id: number; title: string; area: { position: string; width: number; height: number; decoration_method?: string }; ship: { method: "economy" | "standard"; cost: number } }> } | null = null;
   for (const p of providers) {
     const detail = await printify<{ id?: number; title?: string; location?: { country?: string } }>("/v1/catalog/print_providers/" + p.id + ".json").catch(() => null);
@@ -216,7 +219,7 @@ export async function checkProduct(id: number, switching = false): Promise<Check
     if (selected.length && (!best || selected.length > best.selected.length)) best = { providerId: p.id as number, name: detail.title ?? "U.S. printer", selected };
     if (best && best.selected.length >= 10) break; // good enough: stop at the first well-stocked U.S. printer
   }
-  if (!best) return { ...base, ok: false, reason: "No U.S. printer with U.S. shipping for this one." };
+  if (!best) return { ...base, ok: false, reason: notProvider ? "No other U.S. print company makes this one." : "No U.S. printer with U.S. shipping for this one." };
 
   const { shopId, token } = getPrintifyConfig();
   const prefix = PREFIX + id + "-" + best.providerId + " — ";
@@ -287,7 +290,9 @@ export async function checkProduct(id: number, switching = false): Promise<Check
   await writeFile(PENDING, pending);
   const prices = samples.map(s => s.proposedRetailCents);
   return { ...base, ok: true, image, category: style.category, printer: best.name, options: samples.length,
-    fromCents: Math.min(...prices), toCents: Math.max(...prices) };
+    fromCents: Math.min(...prices), toCents: Math.max(...prices),
+    costs: { low: Math.min(...samples.map(s => s.manufacturingCostCents)), high: Math.max(...samples.map(s => s.manufacturingCostCents)),
+      ship: Math.max(...samples.map(s => s.basicUSShippingCents)) } };
 }
 
 /** Owner-ticked pending products → shop + checkout registration. */

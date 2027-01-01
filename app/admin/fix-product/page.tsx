@@ -297,10 +297,36 @@ function ChangePrices({titles}:{titles:string[]}){
   const [edits,setEdits]=useState<Record<number,string>>({});
   const [msg,setMsg]=useState("");
   const [busy,setBusy]=useState(false);
+  // Owner 1/1 (onesie): who prints it, which spots the cost is for, and a cheaper U.S. company.
+  type Info={blueprintId?:number;printer?:string;spots?:string[];canPriceOneSpot?:boolean};
+  type Cheaper={printer:string;options:number;optionsNow:number;costs?:{low:number;high:number;ship:number}};
+  const [info,setInfo]=useState<Info>({});
+  const [other,setOther]=useState<Cheaper|null>(null);
+  const spotName=(s:string)=>s.replace(/_/g," ");
+  const nowTotal=rows.length?Math.max(...rows.map(r=>r.costCents+r.shippingCents)):0;
+  const otherTotal=other?.costs?other.costs.high+other.costs.ship:0;
+  async function oneSpot(){
+    if(!title)return;setBusy(true);setMsg("Asking Printify for the one-spot cost…");
+    try{const r=await ownerPost("/api/admin/price-tool",{action:"oneSpot",title}) as Info&{spot:string;beforeCents:number|null;afterCents:number|null;options?:PriceRow[]};
+      setRows(r.options??rows);setInfo(r);
+      setMsg(r.beforeCents===null||r.afterCents===null?"Done, but Printify hasn't sent the new cost yet. Open this product again in a minute.":
+        "Done. Printify's cost for printing the "+spotName(r.spot)+" only: "+money(r.afterCents)+" (it was showing "+money(r.beforeCents)+").");}
+    catch(e){setMsg(e instanceof Error?e.message:"Could not check.");}
+    setBusy(false);
+  }
+  async function cheaper(step:"switchCheck"|"switchConfirm"){
+    if(!title||!info.blueprintId)return;
+    setBusy(true);setMsg(step==="switchCheck"?"Checking other U.S. print companies… (up to a minute)":"Switching…");
+    try{const r=await ownerPost("/api/admin/print-locations",{action:step,id:info.blueprintId,cheaper:true}) as Cheaper;
+      if(step==="switchCheck"){setOther(r);setMsg("");}
+      else{const t=title;await load(t);setMsg("Switched to "+r.printer+". Your prices and the new costs are shown above.");}}
+    catch(e){setMsg(e instanceof Error?e.message:"Could not check.");}
+    setBusy(false);
+  }
   const found=useMemo(()=>{const s=q.trim().toLowerCase();return s.length<2?[]:titles.filter(t=>t.toLowerCase().includes(s)).slice(0,10);},[q,titles]);
   async function load(t:string){
-    setBusy(true);setMsg("Loading Printify's current costs…");setTitle(t);setRows([]);setEdits({});
-    try{const r=await ownerPost("/api/admin/price-tool",{action:"load",title:t}) as {options?:PriceRow[]};setRows(r.options??[]);setMsg("");}
+    setBusy(true);setMsg("Loading Printify's current costs…");setTitle(t);setRows([]);setEdits({});setInfo({});setOther(null);
+    try{const r=await ownerPost("/api/admin/price-tool",{action:"load",title:t}) as Info&{options?:PriceRow[]};setRows(r.options??[]);setInfo(r);setMsg("");}
     catch(e){setMsg(e instanceof Error?e.message:"Could not load.");}
     setBusy(false);
   }
@@ -339,6 +365,18 @@ function ChangePrices({titles}:{titles:string[]}){
           style={{border:"1px solid #b9a2af",background:"white",borderRadius:8,padding:"6px 12px",cursor:"pointer"}}>Choose another product</button>
       </div>
       {rows.length>0&&<>
+        <div style={{background:"#f7f3f5",borderRadius:10,padding:12,margin:"12px 0",lineHeight:1.6}}>
+          {info.printer&&<>Printed by <b>{info.printer}</b><br/></>}
+          {!!info.spots?.length&&<>This cost is for printing on: <b>{info.spots.map(spotName).join(" + ")}</b></>}
+          {info.canPriceOneSpot&&<p style={{margin:"8px 0"}}>That&apos;s more than one spot, so the cost looks higher than an ordinary order.{" "}
+            <button type="button" disabled={busy} onClick={()=>void oneSpot()}
+              style={{background:"#652C46",color:"white",border:"none",borderRadius:8,padding:"8px 14px",fontWeight:700,cursor:"pointer"}}>Show the one-spot cost</button></p>}
+          {!other?<p style={{margin:"8px 0 0"}}><button type="button" disabled={busy||!info.blueprintId} onClick={()=>void cheaper("switchCheck")}
+            style={{background:"white",color:"#652C46",border:"1px solid #652C46",borderRadius:8,padding:"8px 14px",fontWeight:700,cursor:"pointer"}}>Look for a cheaper U.S. print company</button></p>:
+          other.costs&&<p style={{margin:"8px 0 0"}}><b>{other.printer}</b>: {money(other.costs.high)} + {money(other.costs.ship)} shipping, {other.options} options (you have {other.optionsNow} now).{" "}
+            {otherTotal<nowTotal?<button type="button" disabled={busy} onClick={()=>{if(window.confirm("Switch "+title+" to "+other.printer+"? New orders would be printed there."))void cheaper("switchConfirm");}}
+              style={{background:"#4F8A5E",color:"white",border:"none",borderRadius:8,padding:"8px 14px",fontWeight:700,cursor:"pointer"}}>Switch and save {money(nowTotal-otherTotal)} each</button>:<b>Not cheaper, so stay where you are.</b>}</p>}
+        </div>
         <p style={{margin:"10px 0"}}>Set all to: <input placeholder="23.99" style={{width:90,padding:6}} onKeyDown={e=>{if(e.key==="Enter"){const v=(e.target as HTMLInputElement).value;setEdits(Object.fromEntries(rows.map(r=>[r.variantId,v])));}}}/> <small>(press Enter)</small></p>
         <div style={{overflowX:"auto"}}><table style={{borderCollapse:"collapse",width:"100%"}}>
           <thead><tr style={{textAlign:"left",background:"#f7f3f5"}}>

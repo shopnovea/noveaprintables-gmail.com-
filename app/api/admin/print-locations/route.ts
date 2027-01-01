@@ -107,9 +107,10 @@ export async function POST(request: Request) {
     if (!current) return NextResponse.json({ error: "That product isn't in the shop list." }, { status: 404, headers: noStore });
     try {
       if (body.action === "switchCheck") {
-        const r = await checkProduct(id, true);
+        const cheaper = (body as { cheaper?: unknown }).cheaper === true;
+        const r = await checkProduct(id, true, cheaper ? current.providerId : 0);
         if (!r.ok) return NextResponse.json({ error: r.reason ?? "Couldn't check the U.S. print shop." }, { status: 409, headers: noStore });
-        return NextResponse.json({ title: current.title, from: current.providerName, printer: r.printer, options: r.options,
+        return NextResponse.json({ title: current.title, from: current.providerName, printer: r.printer, options: r.options, optionsNow: current.samples.length, costs: r.costs,
           now: { low: Math.min(...current.samples.map(s => s.proposedRetailCents)), high: Math.max(...current.samples.map(s => s.proposedRetailCents)) },
           usLowest: { low: r.fromCents, high: r.toCents } }, { headers: noStore });
       }
