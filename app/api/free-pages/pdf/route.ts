@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { PDFDocument } from "pdf-lib";
 import sharp from "sharp";
-import { readToken, FREE_PAGES, freePageFile } from "../../../../lib/free-pages";
+import { readToken, FREE_PAGES } from "../../../../lib/free-pages";
 
 /** Printable PDF of one free page (id=…) or all of them (id=all), for a valid emailed link. */
 export const runtime = "nodejs";
@@ -24,7 +24,8 @@ export async function GET(request: Request) {
     const footer = await pdf.embedPng(await readFile(path.join(process.cwd(), "public", "assets", "novea-pdf-footer.png")));
     const fw = 300, fh = footer.height * fw / footer.width;
     for (const p of pages) {
-      const src = await readFile(path.join(process.cwd(), "public", freePageFile(p.id)));
+      // Keep the folder spelled out: otherwise Vercel packs all of /public into this function.
+      const src = await readFile(path.join(process.cwd(), "public", "creative-studio", "designs", "v2", `${p.id}.png`));
       // Print on white paper: flatten the transparent page onto white.
       const png = await sharp(src).flatten({ background: "#ffffff" }).greyscale().png({ compressionLevel: 9, palette: true, colours: 16 }).toBuffer();
       const page = pdf.addPage([612, 792]);

@@ -28,7 +28,6 @@ export const FREE_PAGES: { id: string; name: string }[] = [
   { id: "winter-woodland-fox", name: "Winter Woodland Fox" },
   { id: "woodland-fox", name: "Woodland Fox" },
 ];
-export const freePageFile = (id: string) => `creative-studio/designs/v2/${id}.png`;
 export const LINK_DAYS = 7;
 export { WANT_OPTIONS, cleanWant, type Want } from "./free-pages-options";
 import { WANT_OPTIONS, type Want } from "./free-pages-options";

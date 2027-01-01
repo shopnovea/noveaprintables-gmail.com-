@@ -8,15 +8,17 @@ export const runtime = "nodejs";
 
 // Only already-owned NOVÉA coloring artwork is exposed here. The original
 // Creative Studio images remain untouched, and no payment is required.
+// Full paths, one by one: a computed path makes Vercel pack all of /public
+// (200+ MB) into this function, close to its 250 MB limit.
 const designs: Record<string, string> = {
-  "daisy-meadow": "creative-studio/designs/daisy-meadow-approved.png",
-  "owl-in-the-pines": "creative-studio/designs/owl-in-the-pines-approved.png",
-  "seaside-escape": "creative-studio/designs/seaside-escape-approved.png",
-  "cozy-reading-cat": "creative-studio/designs/cozy-cat-reading-nook-novea.png",
-  "christmas-cottage": "creative-studio/designs/christmas-cottage-2026.webp",
-  "christmas-woodland-friends": "creative-studio/designs/christmas-woodland-friends-2026.webp",
-  "christmas-bakery": "creative-studio/designs/snowy-holiday-bakery-novea.png",
-  "christmas-deer-family": "creative-studio/designs/cozy-deer-family-dec2026.png",
+  "daisy-meadow": path.join(process.cwd(), "public/creative-studio/designs/daisy-meadow-approved.png"),
+  "owl-in-the-pines": path.join(process.cwd(), "public/creative-studio/designs/owl-in-the-pines-approved.png"),
+  "seaside-escape": path.join(process.cwd(), "public/creative-studio/designs/seaside-escape-approved.png"),
+  "cozy-reading-cat": path.join(process.cwd(), "public/creative-studio/designs/cozy-cat-reading-nook-novea.png"),
+  "christmas-cottage": path.join(process.cwd(), "public/creative-studio/designs/christmas-cottage-2026.webp"),
+  "christmas-woodland-friends": path.join(process.cwd(), "public/creative-studio/designs/christmas-woodland-friends-2026.webp"),
+  "christmas-bakery": path.join(process.cwd(), "public/creative-studio/designs/snowy-holiday-bakery-novea.png"),
+  "christmas-deer-family": path.join(process.cwd(), "public/creative-studio/designs/cozy-deer-family-dec2026.png"),
 };
 
 export async function GET(req: NextRequest) {
@@ -25,7 +27,7 @@ export async function GET(req: NextRequest) {
   if (!design) return NextResponse.json({error:"Printable not found"},{status:404});
 
   try {
-    const source = await readFile(path.join(process.cwd(), "public", design));
+    const source = await readFile(design);
     // Convert originals to lossless PNG, including the existing WebP designs.
     // Work with the originals, not lower-resolution watermarked previews.
     const imageBytes = await sharp(source).rotate().flatten({background:"#ffffff"}).png().toBuffer();

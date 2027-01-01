@@ -33,7 +33,9 @@ export async function GET(request: Request) {
   }
   if (p.kind === "public") {
     try {
-      const body = await readFile(path.join(process.cwd(), "public", p.file!));
+      // "public" printables all live in /cursive-hand. Keep the folder spelled out:
+      // otherwise Vercel packs all of /public into this function.
+      const body = await readFile(path.join(process.cwd(), "public", "cursive-hand", path.basename(p.file!)));
       return new NextResponse(new Uint8Array(body), { headers: { "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
     } catch (e) {
