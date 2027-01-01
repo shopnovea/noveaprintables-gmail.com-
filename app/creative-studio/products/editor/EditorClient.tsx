@@ -265,18 +265,18 @@ const READY_DESIGNS: ReadyDef[] = [
   { id: "wedding-lantern", label: "Wedding · lantern", icon: "💒", name: "", pieces: [
     { kind: "art", src: "/ready/wedding-lantern.webp", aspect: 1087 / 1446,
       slots: [{ key: "names", label: "Your names", def: "Emily & James", x: .5, y: .5, w: .62, h: .085, color: "#7a1229", font: "Great Vibes" },
-        { key: "date", label: "Date", def: "Saturday, May 23, 2027", x: .5, y: .625, w: .5, h: .035, color: "#5b1a24", font: "Georgia" },
+        { key: "date", label: "Date", def: "Saturday, May 22, 2027", x: .5, y: .625, w: .5, h: .035, color: "#5b1a24", font: "Georgia" },
         { key: "place", label: "Place", def: "The Willow Creek Barn · Riverdale, NY", x: .5, y: .672, w: .58, h: .033, color: "#5b1a24", font: "Georgia" }] } ] },
   { id: "wedding-hydrangea", label: "Wedding · hydrangea", icon: "💒", name: "", pieces: [
     { kind: "art", src: "/ready/wedding-hydrangea.webp", aspect: 1122 / 1402,
       slots: [{ key: "names", label: "Your names", def: "Emily & James", x: .5, y: .45, w: .6, h: .085, color: "#1f3d22", font: "Great Vibes" },
-        { key: "date", label: "Date", def: "Saturday, May 23, 2027", x: .5, y: .64, w: .5, h: .035, color: "#2f3a2a", font: "Georgia" },
+        { key: "date", label: "Date", def: "Saturday, May 22, 2027", x: .5, y: .64, w: .5, h: .035, color: "#2f3a2a", font: "Georgia" },
         { key: "place", label: "Place", def: "The Willow Creek Barn · Riverdale, NY", x: .5, y: .69, w: .56, h: .033, color: "#2f3a2a", font: "Georgia" }] } ] },
   // Owner 12/29: the backs of both wedding invitations (Wedding Details).
   { id: "wedding-lantern-back", label: "Wedding details · lantern", icon: "💒", name: "", pieces: [
     { kind: "art", src: "/ready/wedding-lantern-back.webp", aspect: 1088 / 1446,
       slots: [{ key: "title", label: "Heading", def: "Wedding Details", x: .5, y: .2, w: .5, h: 0.109, color: "#7a1229", font: "Great Vibes" },
-        { key: "date", label: "Date & time", def: "Saturday, May 23, 2027 · 4:00 PM", x: .5, y: .32, w: .62, h: 0.042, color: "#5b1a24", font: "Georgia" },
+        { key: "date", label: "Date & time", def: "Saturday, May 22, 2027 · 4:00 PM", x: .5, y: .32, w: .62, h: 0.042, color: "#5b1a24", font: "Georgia" },
         { key: "venue", label: "Venue", def: "The Willow Creek Barn", x: .5, y: .38, w: .5, h: 0.047, color: "#5b1a24", font: "Georgia" },
         { key: "address", label: "Address", def: "123 Country Lane, Riverdale, NY", x: .5, y: .425, w: .55, h: 0.036, color: "#5b1a24", font: "Georgia" },
         { key: "reception", label: "Reception line", def: "Reception to follow", x: .5, y: .49, w: .42, h: 0.07, color: "#7a1229", font: "Great Vibes" },
@@ -284,7 +284,7 @@ const READY_DESIGNS: ReadyDef[] = [
   { id: "wedding-hydrangea-back", label: "Wedding details · hydrangea", icon: "💒", name: "", pieces: [
     { kind: "art", src: "/ready/wedding-hydrangea-back.webp", aspect: 1122 / 1402,
       slots: [{ key: "title", label: "Heading", def: "Wedding Details", x: .5, y: .24, w: .48, h: 0.102, color: "#1f3d22", font: "Great Vibes" },
-        { key: "date", label: "Date & time", def: "Saturday, May 23, 2027 · 4:00 PM", x: .5, y: .36, w: .56, h: 0.039, color: "#2f3a2a", font: "Georgia" },
+        { key: "date", label: "Date & time", def: "Saturday, May 22, 2027 · 4:00 PM", x: .5, y: .36, w: .56, h: 0.039, color: "#2f3a2a", font: "Georgia" },
         { key: "venue", label: "Venue", def: "The Willow Creek Barn", x: .5, y: .42, w: .46, h: 0.044, color: "#2f3a2a", font: "Georgia" },
         { key: "address", label: "Address", def: "123 Country Lane, Riverdale, NY", x: .5, y: .465, w: .5, h: 0.035, color: "#2f3a2a", font: "Georgia" },
         { key: "reception", label: "Reception line", def: "Reception to follow", x: .5, y: .53, w: .4, h: 0.067, color: "#1f3d22", font: "Great Vibes" },
