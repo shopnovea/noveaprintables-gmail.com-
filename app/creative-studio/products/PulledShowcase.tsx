@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { loadPulledDesigns, type PulledDesign } from "../../../lib/pulled-designs";
 
 /** Owner 12/27: "New designs" row on the shop page, from designs she pulled in
@@ -49,6 +49,27 @@ export default function PulledShowcase({ query = "", onOpen }: { query?: string;
  *  "Show photos on the product" off hides them. */
 let mockupCache: Record<number, string[]> | null = null;
 const designByMockup: Record<string, string> = {};
+const namesByMockup: Record<string, string> = {};
+/** Owner 1/1: what the shopper searched, so a card opens on her design that matches it
+ *  ("valentine" shows the Valentine mug, not a newer mug design). */
+export const PulledSearchContext = createContext("");
+const plain = (t: string) => t.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+export const pulledNames = (d: PulledDesign) => plain(d.title + " " + (d.designName ?? ""));
+/** "valentine's day gifts" means the same as "valentine". */
+export function simplerSearch(query: string): string {
+  const q = plain(query);
+  return /\bvalentines?\b/.test(q) ? q.replace(/\bvalentines?\b/g, "valentine").replace(/\b(?:s|day|gifts?)\b/g, " ").replace(/\s+/g, " ").trim() : q;
+}
+/** Every word typed must start a word in the design's name ("pet" is not in "carpet"). */
+export function pulledMatch(names: string, query: string): boolean {
+  const words = simplerSearch(query).split(" ").filter(w => w.length > 2).map(w => w.replace(/s$/, ""));
+  const have = names.split(" ");
+  return words.length > 0 && words.every(w => have.some(h => h.startsWith(w)));
+}
+/** The first of her photos whose design matches the search, if any. */
+export function pulledSearchPhoto(urls: string[], query: string): string | undefined {
+  return query.trim() ? urls.find(u => pulledMatch(namesByMockup[u] ?? "", query)) : undefined;
+}
 const placeByDesign: Record<string, NonNullable<PulledDesign["place"]>> = {};
 const textsByDesign: Record<string, NonNullable<PulledDesign["texts"]>> = {};
 let mockupWait: Promise<Record<number, string[]>> | null = null;
@@ -70,6 +91,7 @@ export function usePulledMockups(blueprintId?: number): string[] {
         const shown = d.showInShop !== false && !(twin && seen.has(twin));
         if (twin) seen.add(twin);
         if (shown && d.blueprintId && d.mockups.length) { (m[d.blueprintId] ??= []).push(...d.mockups); newestByBlueprint[d.blueprintId] = Math.max(newestByBlueprint[d.blueprintId] ?? 0, Date.parse(d.added) || 0); }
+        for (const u of d.mockups) namesByMockup[u] = pulledNames(d);
         if (d.readyId || d.design) for (const u of d.mockups) designByMockup[u] = d.readyId ? "ready:" + d.readyId : d.design;
         if (d.design && d.place) placeByDesign[d.design] = d.place;
         if (d.design && d.texts?.length) textsByDesign[d.design] = d.texts;
@@ -78,7 +100,13 @@ export function usePulledMockups(blueprintId?: number): string[] {
     });
     void mockupWait.then(setMap);
   }, []);
-  return blueprintId ? map[blueprintId] ?? [] : [];
+  const query = useContext(PulledSearchContext);
+  return useMemo(() => {
+    const own = blueprintId ? map[blueprintId] ?? [] : [];
+    if (!query.trim()) return own;
+    const hit = (u: string) => pulledMatch(namesByMockup[u] ?? "", query);
+    return [...own.filter(hit), ...own.filter(u => !hit(u))];
+  }, [map, blueprintId, query]);
 }
 
 /** Owner 12/27: the design behind one of her mockup photos (so shoppers can customize it). */
@@ -114,13 +142,10 @@ export async function startWithDesign(design: string, place?: PulledDesign["plac
   sessionStorage.removeItem("novea-studio-ready-handoff-v1");
 }
 
-/** Owner 12/28: names of her pulled designs per product, so searching "valentine" finds those products. */
-export function usePulledTitles(): Record<number, string> {
-  const [titles, setTitles] = useState<Record<number, string>>({});
-  useEffect(() => { void loadPulledDesigns().then(list => {
-    const m: Record<number, string> = {};
-    for (const d of list) if (d.blueprintId) m[d.blueprintId] = ((m[d.blueprintId] ?? "") + " " + d.title).trim();
-    setTitles(m);
-  }); }, []);
-  return titles;
+/** Owner 12/28: her pulled designs, so searching "valentine" finds those products.
+ *  1/1: her "Design name" counts too, not just the Printify title. */
+export function usePulledDesigns(): PulledDesign[] {
+  const [list, setList] = useState<PulledDesign[]>([]);
+  useEffect(() => { void loadPulledDesigns().then(setList); }, []);
+  return list;
 }

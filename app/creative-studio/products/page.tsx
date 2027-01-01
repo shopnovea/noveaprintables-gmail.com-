@@ -5,7 +5,8 @@ import { createContext, useContext, useEffect, useMemo, useState ,useRef} from "
 import { photoKey } from "../../../lib/photo-key";
 import { supabase } from "../../../lib/supabase";
 import Link from "next/link";
-import { usePulledMockups, pulledNewestAt, usePulledTitles, designForMockup, startWithDesign } from "./PulledShowcase";
+import { usePulledMockups, pulledNewestAt, usePulledDesigns, designForMockup, startWithDesign, PulledSearchContext, pulledMatch, pulledNames, pulledSearchPhoto, simplerSearch } from "./PulledShowcase";
+import OwnDesignTiles from "./OwnDesignTiles";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {isHiddenProduct,isHiddenTitle} from "../../../lib/hidden-products";
 import {NOV_FIVE_DOLLAR_PRICE_QUOTES} from "../../../lib/nov-archived-288-prices";
@@ -2835,7 +2836,9 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  // Owner's "Make first" photo is always arrow stop 1 (gallery or color photo).
  // Owner 12/31: with no newer "Make first" pick, her newest Printify design opens first (before the color photo).
  const ownFirstUrl=ownMockups.find(u=>fullGallery.includes(u));
- const firstKey=firstFor(hiddenPhotos,product.title,product.blueprintId)??(ownFirstUrl?photoKey(ownFirstUrl):undefined);
+ // Owner 1/1: a design that matches the search beats both.
+ const searchPhoto=pulledSearchPhoto(ownMockups.filter(u=>fullGallery.includes(u)),useContext(PulledSearchContext));
+ const firstKey=(searchPhoto?photoKey(searchPhoto):undefined)??firstFor(hiddenPhotos,product.title,product.blueprintId)??(ownFirstUrl?photoKey(ownFirstUrl):undefined);
  const firstUrl=firstKey?[...gallery,...Object.values(shownOptionPhotos)].find(u=>photoKey(u)===firstKey):undefined;
  const [copyCodes,setCopyCodes]=useState<Record<string,string>>({});
  const galleryList=gallery.join("|");
@@ -3168,7 +3171,7 @@ function normalizeCatalogSearch(value:string){
  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 }
 function matchesCatalogSearch(p:Product,query:string){
- const normalized=normalizeCatalogSearch(query);
+ const normalized=simplerSearch(query);
  if(normalized==="art")return storefrontCategory(p)==="Art";
  const aliases=[[/\b(?:tee|shirt|t shirt|tshirt)\b/,"tee tees shirt shirts tshirt tshirts clothing"],[/\b(?:mug|cup|tumbler)\b/,"coffee cup cups mug mugs drinkware"],[/\b(?:tote|bag)\b/,"tote totes bag bags"],[/\b(?:phone|iphone|samsung|galaxy)\b/,"phone mobile cellphone"],[/\b(?:puzzle|jigsaw)\b/,"puzzle puzzles jigsaw games"],[/\b(?:hoodie|sweatshirt)\b/,"hoodie hoodies sweatshirt sweatshirts"],[/\b(?:ornament|bauble)\b/,"ornament ornaments christmas bauble"],
    // Everyday words shoppers type → the products they mean.
@@ -3203,10 +3206,12 @@ function matchesCatalogSearch(p:Product,query:string){
    [/\b(?:shirts?|tees?|tops?|blouses?)\b/,"top tops"] ] as const;
  let hay=normalizeCatalogSearch([customerProductName(p.title),customerProductName(p.title)===p.title.replace(/\bWindow\s+(?=Tie[- ]?Dye)/i,"")?"":p.title,storefrontCategory(p),p.category,p.brand??"",...p.options].join(" "));
  for(const [pattern,words] of aliases)if(pattern.test(hay))hay+=" "+words;
+ // Owner 1/1: jewelry shows for Valentine searches.
+ if(storefrontCategory(p)==="Jewelry")hay+=" valentine";
  // Owner 12/28: "pet" found "comPETitor". Words must START with what was typed.
  const words=hay.split(/\s+/).filter(Boolean);
  const has=(t:string)=>words.some(w=>w.startsWith(t));
- return normalizeCatalogSearch(query).split(/\s+/).filter(Boolean).every(term=>has(term)|| (term.length>3&&term.endsWith("s")&&has(term.slice(0,-1))));
+ return normalized.split(/\s+/).filter(Boolean).every(term=>has(term)|| (term.length>3&&term.endsWith("s")&&has(term.slice(0,-1))));
 }
 export default function KeepsakeProducts() {
  const [category,setCategory]=useState("All");
@@ -3216,10 +3221,10 @@ export default function KeepsakeProducts() {
  useEffect(()=>{setIsOwnerView(ownerBrowser());},[]);
  useEffect(()=>{setNarrow(window.matchMedia("(max-width:700px)").matches);},[]);
  // Owner 12/28: products with her own designs also match the design's name (e.g. "valentine").
- const pulledTitles=usePulledTitles();
- const designMatch=(p:Product)=>{const t=(p.blueprintId&&pulledTitles[p.blueprintId]||"").toLowerCase();
-   const words=normalizeCatalogSearch(searchQuery).split(/\s+/).filter(w=>w.length>2).map(w=>w.replace(/s$/,""));
-   return !!t&&words.length>0&&words.every(w=>t.includes(w));};
+ const pulledDesigns=usePulledDesigns();
+ const searchedDesigns=searchQuery.trim()?pulledDesigns.filter(d=>pulledMatch(pulledNames(d),searchQuery)):[];
+ const searchedBlueprints=new Set(searchedDesigns.map(d=>d.blueprintId));
+ const designMatch=(p:Product)=>!!p.blueprintId&&searchedBlueprints.has(p.blueprintId);
  const [sortOrder,setSortOrder]=useState<CatalogSort>(DEFAULT_SORT);
  const [sortPicked,setSortPicked]=useState(false);
  const [priceFilter,setPriceFilter]=useState<PriceFilter>("all");
@@ -3454,6 +3459,12 @@ for(const p of publishedProducts){
  // giftable items first, mixed (a mug, an ornament, a blanket…), then
  // everything else in the usual order.
  const filteredProducts=(()=>{
+   // Owner 1/1: in a search, her own matching designs come first; for Valentine's, heart jewelry next.
+   if(!sortPicked&&searchQuery.trim()){
+     const hearts=/\bvalentine\b/.test(simplerSearch(searchQuery));
+     const rank=(p:Product)=>designMatch(p)?0:hearts&&/\bheart/i.test(p.title)?1:2;
+     return [...sortedProducts].sort((a,b)=>rank(a)-rank(b));
+   }
    if(sortPicked||category!=="All"||searchQuery.trim()||priceFilter!=="all")return sortedProducts;
    const buckets:Array<typeof sortedProducts>=GIFT_FIRST.map(()=>[]);
    const rest:typeof sortedProducts=[];
@@ -3462,6 +3473,10 @@ for(const p of publishedProducts){
    for(let i=0;buckets.some(b=>i<b.length);i++)for(const b of buckets)if(i<b.length)mixed.push(b[i]);
    return [...mixed,...rest];
  })();
+ // Owner 1/1: her matching designs with no full card above still show, as their own tile.
+ const carded=new Set(shownCatalog.filter(p=>p.browseOnly).map(p=>p.blueprintId));
+ const ownTiles=category==="All"&&priceFilter==="all"&&!fromStudio?searchedDesigns.filter(d=>d.showInShop!==false&&d.mockups[0]&&
+   d.variantId&&d.blueprintId&&!carded.has(d.blueprintId)&&!serverHidden.includes(d.blueprintId)):[];
  const priceResultsReady=true; // Listings remain visible while prices load.
  const effectivePageSize=perPage==="all"?Math.max(1,filteredProducts.length):perPage;
  const totalPages=Math.max(1,Math.ceil(filteredProducts.length/effectivePageSize));
@@ -3611,7 +3626,7 @@ for(const p of publishedProducts){
     if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(String((j as {error?:string}).error??"Could not save."));}
     setNoColorTitles(prev=>{const n=new Set(prev);if(on)n.delete(title);else n.add(title);return n;});
   }};
- return <HiddenPhotosContext.Provider value={hiddenPhotosApi}><main className="novea-shop">
+ return <PulledSearchContext.Provider value={searchQuery}><HiddenPhotosContext.Provider value={hiddenPhotosApi}><main className="novea-shop">
    <nav className="novea-breadcrumb" aria-label="Breadcrumb">
      <Link href="/">Home</Link><span aria-hidden="true">/</span>
      <Link href="/creative-studio">Creative Studio</Link><span aria-hidden="true">/</span>
@@ -3698,7 +3713,7 @@ for(const p of publishedProducts){
            style={{marginLeft:10,padding:9,borderRadius:8}}>Try again</button>
        </div>}
 
-     {priceResultsReady&&filteredProducts.length===0&&<p role="status" className="novea-empty-results">
+     {priceResultsReady&&filteredProducts.length===0&&ownTiles.length===0&&<p role="status" className="novea-empty-results">
        {category!=="All"&&priceFilter==="all"&&!searchQuery.trim()
          ?"No products are listed in this category."
          :"No matching products. Try a shorter search or clear filters."}
@@ -3707,6 +3722,7 @@ for(const p of publishedProducts){
          Show all products</button>
      </p>}
      <div className="novea-product-grid">
+       {currentPage===1&&<OwnDesignTiles designs={ownTiles}/>}
        {pageProducts.map(p=>p.browseOnly
          ?<div key={"browse-"+(p.blueprintId??"audited-"+p.title)} className="novea-product-grid-item"
            data-checkout-status="disabled">
@@ -3981,5 +3997,5 @@ for(const p of publishedProducts){
       @media(max-width:950px){.novea-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
       @media(max-width:580px){.novea-product-grid{grid-template-columns:minmax(0,1fr)}.novea-hero{padding:25px 14px}.novea-instructions{display:grid;grid-template-columns:minmax(0,1fr);justify-items:stretch;gap:5px;max-width:480px;margin-left:auto;margin-right:auto;text-align:center}.novea-instructions>span{width:100%;padding:9px 7px;font-size:14px;line-height:1.45;min-width:0}.novea-instructions b{justify-self:center}.novea-budget{padding:17px}}
    `}</style>
- </main></HiddenPhotosContext.Provider>;
+ </main></HiddenPhotosContext.Provider></PulledSearchContext.Provider>;
 }
