@@ -27,8 +27,9 @@ export async function GET() {
   // were saved under a shared id; this keeps only that one picture hidden).
   const keys = [...new Set(Object.values(v.photos).map(p => photoKey(p.url)))];
   const first = Object.fromEntries(Object.entries(v.first ?? {}).map(([t, f]) => [t, photoKey(f.url)]));
+  const firstAt = Object.fromEntries(Object.entries(v.first ?? {}).map(([t, f]) => [t, f.at]));
   const noColor = Object.keys(v.noColorPhotos ?? {});
-  return NextResponse.json({ keys, first, noColor },
+  return NextResponse.json({ keys, first, firstAt, noColor },
     { headers: { "Cache-Control": "no-store" } });
 }
 

@@ -52,6 +52,11 @@ const designByMockup: Record<string, string> = {};
 const placeByDesign: Record<string, NonNullable<PulledDesign["place"]>> = {};
 const textsByDesign: Record<string, NonNullable<PulledDesign["texts"]>> = {};
 let mockupWait: Promise<Record<number, string[]>> | null = null;
+const newestByBlueprint: Record<number, number> = {};
+/** Owner 12/31: when her newest design for a product was added (ms), so it can beat an older "Make first" pick. */
+export function pulledNewestAt(blueprintId?: number): number {
+  return blueprintId ? newestByBlueprint[blueprintId] ?? 0 : 0;
+}
 export function usePulledMockups(blueprintId?: number): string[] {
   const [map, setMap] = useState<Record<number, string[]>>(mockupCache ?? {});
   useEffect(() => {
@@ -64,7 +69,7 @@ export function usePulledMockups(blueprintId?: number): string[] {
         const twin = d.blueprintId && d.designHash ? d.blueprintId + ":" + d.designHash : "";
         const shown = d.showInShop !== false && !(twin && seen.has(twin));
         if (twin) seen.add(twin);
-        if (shown && d.blueprintId && d.mockups.length) (m[d.blueprintId] ??= []).push(...d.mockups);
+        if (shown && d.blueprintId && d.mockups.length) { (m[d.blueprintId] ??= []).push(...d.mockups); newestByBlueprint[d.blueprintId] = Math.max(newestByBlueprint[d.blueprintId] ?? 0, Date.parse(d.added) || 0); }
         if (d.readyId || d.design) for (const u of d.mockups) designByMockup[u] = d.readyId ? "ready:" + d.readyId : d.design;
         if (d.design && d.place) placeByDesign[d.design] = d.place;
         if (d.design && d.texts?.length) textsByDesign[d.design] = d.texts;

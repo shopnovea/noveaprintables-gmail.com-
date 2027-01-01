@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useMemo, useState ,useRef} from "
 import { photoKey } from "../../../lib/photo-key";
 import { supabase } from "../../../lib/supabase";
 import Link from "next/link";
-import { usePulledMockups, usePulledTitles, designForMockup, startWithDesign } from "./PulledShowcase";
+import { usePulledMockups, pulledNewestAt, usePulledTitles, designForMockup, startWithDesign } from "./PulledShowcase";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {isHiddenProduct,isHiddenTitle} from "../../../lib/hidden-products";
 import {NOV_FIVE_DOLLAR_PRICE_QUOTES} from "../../../lib/nov-archived-288-prices";
@@ -1575,11 +1575,18 @@ function SharedCatalogCard({children,cardRef}:{children:React.ReactNode;cardRef?
 /** Photos the owner hid from the shop (display only; the product, price,
  * options and checkout are never touched). */
 type HiddenPhotosApi={keys:Set<string>;hide:(url:string,title:string)=>Promise<void>;
-  first:Record<string,string>;makeFirst:(url:string,title:string)=>Promise<void>;
+  first:Record<string,string>;firstAt:Record<string,string>;makeFirst:(url:string,title:string)=>Promise<void>;
   noColor:Set<string>;setColorPhotos:(title:string,on:boolean)=>Promise<void>};
-const HiddenPhotosContext=createContext<HiddenPhotosApi>({keys:new Set(),hide:async()=>{},first:{},makeFirst:async()=>{},noColor:new Set(),setColorPhotos:async()=>{}});
+const HiddenPhotosContext=createContext<HiddenPhotosApi>({keys:new Set(),hide:async()=>{},first:{},firstAt:{},makeFirst:async()=>{},noColor:new Set(),setColorPhotos:async()=>{}});
 /** Drop hidden photos (always keep at least one) and put the owner's chosen
  * first photo first. Display only. */
+/** Owner 12/31: a newer design pulled from Printify goes first, beating an older "Make first" pick. */
+function firstFor(h:HiddenPhotosApi,title:string,blueprintId?:number|null):string|undefined{
+  const k=h.first[title]; if(!k)return undefined;
+  const newest=pulledNewestAt(blueprintId??undefined);
+  const at=Date.parse(h.firstAt[title]??"")||0;
+  return newest&&newest>at?undefined:k;
+}
 function visiblePhotos(all:string[],keys:Set<string>,firstKey?:string):string[]{
   // Owner 12/28: the same picture listed twice showed twice; keep one.
   const seen=new Set<string>();
@@ -2683,7 +2690,7 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
   const ownMockups=usePulledMockups(product.blueprintId);
   // Owner 12/27: Hide photo and Make first work on her own mockup photos too.
   const gallery=visiblePhotos([...ownMockups,...skipOwnerHiddenPhoto(product.title,uniquePhotos((details?.images?.length?details.images:product.images).filter(src=>typeof src==="string"&&
-    src.startsWith("https://images.printify.com/"))))],hiddenPhotos.keys,hiddenPhotos.first[product.title]);
+    src.startsWith("https://images.printify.com/"))))],hiddenPhotos.keys,firstFor(hiddenPhotos,product.title,product.blueprintId));
   const chosen=Math.min(selectedImage,Math.max(0,gallery.length-1));
   const chosenReady=readyOptions.find(p=>p.variantId===selectedOptionId);
   return <div className="novea-browse-detail">
@@ -2817,7 +2824,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  // Once the real-photo list arrives it replaces the saved photo, which can
  // be one of Printify's flat drawings.
  const ownMockups=usePulledMockups(product.blueprintId);
- const fullGallery=visiblePhotos([...ownMockups,...skipOwnerHiddenPhoto(product.title,uniquePhotos(details?.images?.length?details.images:product.images))],hiddenPhotos.keys,hiddenPhotos.first[product.title]);
+ const fullGallery=visiblePhotos([...ownMockups,...skipOwnerHiddenPhoto(product.title,uniquePhotos(details?.images?.length?details.images:product.images))],hiddenPhotos.keys,firstFor(hiddenPhotos,product.title,product.blueprintId));
  // Owner 12/22 (Bib Apron): only one option is for sale and its photo was picked
  // from the catalog BY COLOR, so the other catalog photos show colors that
  // can't be bought. Show just the photo of the one that can.
@@ -2826,7 +2833,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  // Hidden photos never show, color photos included (display only).
  const shownOptionPhotos=hiddenPhotos.noColor.has(product.title)?{}:visibleOptionPhotos(optionPhotos,hiddenPhotos.keys);
  // Owner's "Make first" photo is always arrow stop 1 (gallery or color photo).
- const firstKey=hiddenPhotos.first[product.title];
+ const firstKey=firstFor(hiddenPhotos,product.title,product.blueprintId);
  const firstUrl=firstKey?[...gallery,...Object.values(shownOptionPhotos)].find(u=>photoKey(u)===firstKey):undefined;
  const [copyCodes,setCopyCodes]=useState<Record<string,string>>({});
  const galleryList=gallery.join("|");
@@ -2900,7 +2907,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  // Only real photos: Printify's own option previews can be flat drawings.
  const exactPhoto=optionPhoto||(matched?.kind==="exact"?matched.url:null);
  // Owner picked a first photo: open on it until the shopper picks an option.
- const ownerFirst=!!hiddenPhotos.first[product.title]&&!userPicked;
+ const ownerFirst=!!firstFor(hiddenPhotos,product.title,product.blueprintId)&&!userPicked;
  // When options have their own photos, each thumbnail IS an option: tapping
  // it selects that size/shape/color, so the price and label change too.
  // One arrow stop per COLOR/STYLE: different sizes look identical, so
@@ -3543,11 +3550,13 @@ for(const p of publishedProducts){
   // Photos the owner hid from the shop (display only), plus her Hide button.
   const [hiddenPhotoKeys,setHiddenPhotoKeys]=useState<Set<string>>(new Set());
   const [firstPhotos,setFirstPhotos]=useState<Record<string,string>>({});
+  const [firstAt,setFirstAt]=useState<Record<string,string>>({});
   const [noColorTitles,setNoColorTitles]=useState<Set<string>>(new Set());
   useEffect(()=>{
     fetch("/api/hidden-photos",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{
       if(Array.isArray(d?.noColor))setNoColorTitles(new Set(d.noColor.filter((x:unknown)=>typeof x==="string")));
       if(d?.first&&typeof d.first==="object")setFirstPhotos(Object.fromEntries(Object.entries(d.first as Record<string,unknown>).filter(([,k])=>typeof k==="string")) as Record<string,string>);
+      if(d?.firstAt&&typeof d.firstAt==="object")setFirstAt(Object.fromEntries(Object.entries(d.firstAt as Record<string,unknown>).filter(([,k])=>typeof k==="string")) as Record<string,string>);
       if(Array.isArray(d?.keys))setHiddenPhotoKeys(new Set(d.keys.filter((k:unknown)=>typeof k==="string")));
     }).catch(()=>{/* nothing hidden */});
   },[]);
@@ -3560,7 +3569,7 @@ for(const p of publishedProducts){
       body:JSON.stringify({action:"hide",url,title})});
     if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(String((j as {error?:string}).error??"Could not hide the photo."));}
     setHiddenPhotoKeys(prev=>new Set([...prev,photoKey(url)]));
-  },first:firstPhotos,makeFirst:async(url,title)=>{
+  },first:firstPhotos,firstAt,makeFirst:async(url,title)=>{
     const {data}=await supabase.auth.getSession();
     const token=data.session?.access_token;
     if(!token)throw new Error("Sign in to NOVÉA Management first, then come back to the shop.");
@@ -3568,7 +3577,7 @@ for(const p of publishedProducts){
       headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
       body:JSON.stringify({action:"first",url,title})});
     if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(String((j as {error?:string}).error??"Could not save."));}
-    setFirstPhotos(prev=>({...prev,[title]:photoKey(url)}));
+    setFirstPhotos(prev=>({...prev,[title]:photoKey(url)}));setFirstAt(prev=>({...prev,[title]:new Date().toISOString()}));
   },noColor:noColorTitles,setColorPhotos:async(title,on)=>{
     const {data}=await supabase.auth.getSession();
     const token=data.session?.access_token;
