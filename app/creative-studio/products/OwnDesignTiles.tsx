@@ -2,7 +2,7 @@
 import { useState } from "react";
 import type { PulledDesign } from "../../../lib/pulled-designs";
 import { shortName } from "../../originals/OriginalsGrid";
-import { startWithDesign } from "./PulledShowcase";
+import { openPulledDesign } from "./PulledShowcase";
 
 /** Owner 1/1: her own designs that match a search but whose product has no full card in the
  * results (her floral sticker). Opens that product with the design on it, like NOVÉA Originals. */
@@ -11,9 +11,7 @@ export default function OwnDesignTiles({ designs }: { designs: PulledDesign[] })
   const [busy, setBusy] = useState("");
   async function open(d: PulledDesign) {
     setBusy(d.id);
-    try { sessionStorage.setItem("novea-skip-draft-v1", "1"); } catch { /* ignore */ }
-    try { if (d.readyId) await startWithDesign("ready:" + d.readyId); else if (d.design) await startWithDesign(d.design, d.place, d.texts); } catch { /* open plain */ }
-    window.location.assign(`/creative-studio/products/editor?variant=${d.variantId}&blueprintId=${d.blueprintId}`);
+    await openPulledDesign(d);
   }
   return <>{designs.map(d => <div key={"own-" + d.id} className="novea-product-grid-item"><button type="button" onClick={() => void open(d)} disabled={!!busy}
     style={{ display: "flex", flexDirection: "column", gap: 8, width: "100%", height: "100%", padding: 0, border: "1px solid #EADDE3", borderRadius: 14, background: "#fff",

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { loadPulledDesigns, type PulledDesign } from "../../lib/pulled-designs";
-import { startWithDesign } from "../creative-studio/products/PulledShowcase";
+import { openPulledDesign } from "../creative-studio/products/PulledShowcase";
 
 /** Owner 12/28: her own Valentine products (made in Printify), with her photos.
  * Tapping one opens that product with the design ready to personalize. */
@@ -13,10 +13,7 @@ export default function MyValentineProducts() {
   if (!list.length) return null;
   async function open(d: PulledDesign) {
     setBusy(d.id);
-    try { if (d.design) await startWithDesign(d.design); } catch { /* open plain */ }
-    window.location.assign(d.variantId && d.blueprintId
-      ? `/creative-studio/products/editor?variant=${d.variantId}&blueprintId=${d.blueprintId}`
-      : "/creative-studio/products?q=valentine");
+    await openPulledDesign(d);
   }
   return <section style={{ marginTop: 30 }}>
     <h2 style={{ fontFamily: "Georgia, serif", color: plum, margin: "0 0 6px" }}>Ready to gift</h2>

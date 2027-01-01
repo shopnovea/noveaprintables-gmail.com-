@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useMemo, useState ,useRef} from "
 import { photoKey } from "../../../lib/photo-key";
 import { supabase } from "../../../lib/supabase";
 import Link from "next/link";
-import { usePulledMockups, pulledNewestAt, usePulledDesigns, designForMockup, startWithDesign, PulledSearchContext, pulledMatch, pulledNames, pulledSearchPhoto, simplerSearch } from "./PulledShowcase";
+import { usePulledMockups, pulledNewestAt, usePulledDesigns, designForMockup, startWithDesign, PulledSearchContext, PulledOffContext, pulledMatch, pulledNames, pulledSearchPhoto, simplerSearch } from "./PulledShowcase";
 import OwnDesignTiles from "./OwnDesignTiles";
 import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {isHiddenProduct,isHiddenTitle} from "../../../lib/hidden-products";
@@ -3238,6 +3238,7 @@ export default function KeepsakeProducts() {
  const [priceRetry,setPriceRetry]=useState(0);
  const [viewingProduct,setViewingProduct]=useState<Product|null>(null);
  const [fromStudio,setFromStudio]=useState(false);
+ const [designMoved,setDesignMoved]=useState(false);
  // Only publicly sanitized style and retail proposal data; no private costs.
  const [ownerCatalog,setOwnerCatalog]=useState<Array<{
    blueprintId:number;title:string;category:string;brand:string;image:string;
@@ -3481,7 +3482,7 @@ for(const p of publishedProducts){
  // Owner 1/1: her matching designs with no full card above still show, as their own tile.
  const carded=new Set(shownCatalog.filter(p=>p.browseOnly).map(p=>p.blueprintId));
  const ownTiles=category==="All"&&priceFilter==="all"&&!fromStudio?searchedDesigns.filter(d=>d.showInShop!==false&&d.mockups[0]&&
-   d.variantId&&d.blueprintId&&!carded.has(d.blueprintId)&&!serverHidden.includes(d.blueprintId)):[];
+   !(d.blueprintId&&carded.has(d.blueprintId))):[];
  const priceResultsReady=true; // Listings remain visible while prices load.
  const effectivePageSize=perPage==="all"?Math.max(1,filteredProducts.length):perPage;
  const totalPages=Math.max(1,Math.ceil(filteredProducts.length/effectivePageSize));
@@ -3498,7 +3499,7 @@ for(const p of publishedProducts){
  useEffect(()=>{
    function syncFromUrl(){
      const params=new URLSearchParams(window.location.search);
-     setFromStudio(params.get("fromStudio")==="1");
+     setFromStudio(params.get("fromStudio")==="1");setDesignMoved(params.get("unavailable")==="1");
      // Owner 12/29 (option A): "Add to cart" from the gift picker opens the
      // first matching product straight away, at the add-to-cart step.
      if(params.get("fromStudio")==="1"&&params.get("quick")==="1"){
@@ -3631,7 +3632,7 @@ for(const p of publishedProducts){
     if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(String((j as {error?:string}).error??"Could not save."));}
     setNoColorTitles(prev=>{const n=new Set(prev);if(on)n.delete(title);else n.add(title);return n;});
   }};
- return <PulledSearchContext.Provider value={searchQuery}><HiddenPhotosContext.Provider value={hiddenPhotosApi}><main className="novea-shop">
+ return <PulledOffContext.Provider value={fromStudio}><PulledSearchContext.Provider value={searchQuery}><HiddenPhotosContext.Provider value={hiddenPhotosApi}><main className="novea-shop">
    <nav className="novea-breadcrumb" aria-label="Breadcrumb">
      <Link href="/">Home</Link><span aria-hidden="true">/</span>
      <Link href="/creative-studio">Creative Studio</Link><span aria-hidden="true">/</span>
@@ -3640,7 +3641,7 @@ for(const p of publishedProducts){
    <header className="novea-shop-head">
      <h1>Shop personalized gifts</h1>
      <p>Free customization · Most items ship free · Pay only when you order</p>
-     {fromStudio&&<p role="status" className="novea-studio-message">Your Creative Studio artwork is ready. Pick the product you'd like to personalize.</p>}
+     {fromStudio&&<p role="status" className="novea-studio-message">{designMoved?"That exact product isn't available right now, but the design is ready. Pick a product to put it on.":"Your Creative Studio artwork is ready. Pick the product you'd like to personalize."}</p>}
    </header>
    {/* Owner 12/27: New designs row removed; her mockups still show on each product. */}
    <nav className="novea-chips" aria-label="Shop by category">
@@ -4002,5 +4003,5 @@ for(const p of publishedProducts){
       @media(max-width:950px){.novea-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
       @media(max-width:580px){.novea-product-grid{grid-template-columns:minmax(0,1fr)}.novea-hero{padding:25px 14px}.novea-instructions{display:grid;grid-template-columns:minmax(0,1fr);justify-items:stretch;gap:5px;max-width:480px;margin-left:auto;margin-right:auto;text-align:center}.novea-instructions>span{width:100%;padding:9px 7px;font-size:14px;line-height:1.45;min-width:0}.novea-instructions b{justify-self:center}.novea-budget{padding:17px}}
    `}</style>
- </main></HiddenPhotosContext.Provider></PulledSearchContext.Provider>;
+ </main></HiddenPhotosContext.Provider></PulledSearchContext.Provider></PulledOffContext.Provider>;
 }

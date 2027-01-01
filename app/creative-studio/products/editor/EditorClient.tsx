@@ -942,7 +942,12 @@ export default function UniversalPage() {
               {cache:"no-store"});
             const data=response.ok?await response.json():null;
             const rows=Array.isArray(data?.options)?data.options:[];
-            const matches=rows.filter((p:{variantId:number})=>String(p.variantId)===id);
+            // Owner 1/1: one of her own designs may be saved in a size/color the shop doesn't sell.
+            // Open the same product in one it does (white if there is one), not an empty page.
+            let openId=id;
+            if(params.has("own")&&rows.length&&!rows.some((p:{variantId:number})=>String(p.variantId)===id))
+              openId=String((rows.find((p:{option?:string})=>/\bwhite\b/i.test(p.option??""))??rows[0]).variantId);
+            const matches=rows.filter((p:{variantId:number})=>String(p.variantId)===openId);
             if(matches.length===1&&active){
               const selections=rows.filter((p:{
                 variantId:number;width:number;height:number;position:string
@@ -957,13 +962,19 @@ export default function UniversalPage() {
                 width:p.width,height:p.height,position:p.position,
                 referenceImage:p.image??""})));
               setExpansionBlueprintId(blueprintId);
-              setVariant(id);setReady(true);return;
+              setVariant(openId);setReady(true);return;
             }
           }catch{/* Keep legacy edit choices, no invented supplier SKU. */}
         }
         if(!active)return;
-        setVariant(id && catalog.some(p=>p.id===id &&
-          (offeredInEditor(p)||safeLinkedEditorVariant(p)))?id:null);
+        const known=!!id&&catalog.some(p=>p.id===id&&(offeredInEditor(p)||safeLinkedEditorVariant(p)));
+        // Owner 1/1: that product isn't sold here: keep the design and pick another product.
+        const own=params.get("own");
+        if(!known&&own){
+          window.location.replace("/creative-studio/products?fromStudio=1&unavailable=1"+(/^[a-z]{3,12}$/.test(own)?"&q="+own:""));
+          return;
+        }
+        setVariant(known?id:null);
         setReady(true);
       }
     };
@@ -1520,7 +1531,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
       }
       const fromStudio = sessionStorage.getItem("novea-studio-product-handoff-v1");
       if (fromStudio && !new URLSearchParams(window.location.search).has("saved")) {
-        const transfer = JSON.parse(fromStudio) as {src?:string;width?:number;height?:number;layers?:DesignObject[];background?:string;place?:{x?:number;y?:number;scale?:number;angle?:number};texts?:Array<{text?:unknown;x?:unknown;y?:unknown;scale?:unknown;angle?:unknown;font?:unknown;color?:unknown}>};
+        const transfer = JSON.parse(fromStudio) as {wordsOnly?:boolean;src?:string;width?:number;height?:number;layers?:DesignObject[];background?:string;place?:{x?:number;y?:number;scale?:number;angle?:number};texts?:Array<{text?:unknown;x?:unknown;y?:unknown;scale?:unknown;angle?:unknown;font?:unknown;color?:unknown}>};
         // Pieces carried from another product (owner 12/25): restore them editable.
         if (Array.isArray(transfer.layers) && transfer.layers.length > 0 && transfer.layers.length <= 60 &&
             typeof transfer.width === "number" && typeof transfer.height === "number" && transfer.width > 0 && transfer.height > 0 &&
@@ -1547,14 +1558,15 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
         // Owner 12/30: big designs from her Printify products come by link (our own storage).
         const linkedDesign = typeof transfer.src === "string" &&
           /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/novea-option-photos\//.test(transfer.src);
-        if (typeof transfer.src !== "string" || !(linkedDesign || /^data:image\/png;base64,/.test(transfer.src)) ||
+        const wordsOnly = transfer.wordsOnly === true && Array.isArray(transfer.texts) && transfer.texts.length > 0;
+        if (!wordsOnly && (typeof transfer.src !== "string" || !(linkedDesign || /^data:image\/png;base64,/.test(transfer.src)) ||
             transfer.src.length > 4_500_000 || typeof transfer.width !== "number" || typeof transfer.height !== "number" ||
             !Number.isFinite(transfer.width) || !Number.isFinite(transfer.height) ||
-            transfer.width < 1 || transfer.height < 1 || transfer.width > (linkedDesign ? 20000 : 5000) || transfer.height > (linkedDesign ? 20000 : 5000))
+            transfer.width < 1 || transfer.height < 1 || transfer.width > (linkedDesign ? 20000 : 5000) || transfer.height > (linkedDesign ? 20000 : 5000)))
           throw new Error("Transferred artwork is invalid.");
-        const aspect = transfer.width / transfer.height;
+        const aspect = (transfer.width || 1) / (transfer.height || 1);
         const scale = Math.max(10,Math.min(92,92 * aspect * PRINT_HEIGHT / PRINT_WIDTH));
-        const photo:DesignObject = {id:1,type:"photo",src:transfer.src,x:50,y:50,scale,rotation:0,
+        const photo:DesignObject = {id:1,type:"photo",src:transfer.src ?? "",x:50,y:50,scale,rotation:0,
           font:"Arial",color:"#222222",bold:false,italic:false,fit:"contain",aspect};
         // Owner 12/30: open her Printify designs in the same spot she put them (mug heart by the handle).
         const pl = transfer.place;
@@ -1587,7 +1599,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             font:typeof t.font==="string"&&t.font?t.font:"Arial",color:typeof t.color==="string"&&/^#[0-9a-f]{3,8}$/i.test(t.color)?t.color:"#222222",
             bold:false,italic:false,fit:"contain"});
         }
-        setObjects([photo,...words]);
+        setObjects(wordsOnly ? words : [photo,...words]);
         nextId.current = 2 + words.length;
         setBackground("transparent");
         sessionStorage.removeItem("novea-studio-product-handoff-v1");

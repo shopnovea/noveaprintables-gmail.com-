@@ -101,12 +101,14 @@ export function usePulledMockups(blueprintId?: number): string[] {
     void mockupWait.then(setMap);
   }, []);
   const query = useContext(PulledSearchContext);
+  const off = useContext(PulledOffContext);
   return useMemo(() => {
+    if (off) return [];
     const own = blueprintId ? map[blueprintId] ?? [] : [];
     if (!query.trim()) return own;
     const hit = (u: string) => pulledMatch(namesByMockup[u] ?? "", query);
     return [...own.filter(hit), ...own.filter(u => !hit(u))];
-  }, [map, blueprintId, query]);
+  }, [map, blueprintId, query, off]);
 }
 
 /** Owner 12/27: the design behind one of her mockup photos (so shoppers can customize it). */
@@ -141,6 +143,36 @@ export async function startWithDesign(design: string, place?: PulledDesign["plac
   sessionStorage.removeItem("novea-studio-coloring-handoff-v1");
   sessionStorage.removeItem("novea-studio-ready-handoff-v1");
 }
+
+/** What to look for when her design's own product can't be opened. */
+function kindWord(title: string): string {
+  const kinds: Array<[RegExp, string]> = [[/sticker|decal/i, "sticker"], [/hoodie/i, "hoodie"], [/sweatshirt|crewneck/i, "sweatshirt"], [/tank/i, "tank"],
+    [/\btees?\b|shirt/i, "shirt"], [/tote/i, "tote"], [/mug/i, "mug"], [/tumbler/i, "tumbler"], [/necklace|bracelet|pendant/i, "necklace"], [/pillow/i, "pillow"],
+    [/puzzle/i, "puzzle"], [/candle/i, "candle"], [/blanket/i, "blanket"], [/pouch/i, "pouch"], [/macbook|laptop/i, "laptop"], [/ornament/i, "ornament"]];
+  return kinds.find(([re]) => re.test(title))?.[1] ?? "";
+}
+/** Owner 1/1: the one way to open one of her designs. Anything left from a design tapped earlier is
+ *  cleared first (her cake mug opened with the snowman). If its product isn't sold here, the editor
+ *  sends the shopper on to pick another product, with the design kept. */
+export async function openPulledDesign(d: PulledDesign): Promise<void> {
+  try {
+    for (const k of ["novea-studio-product-handoff-v1", "novea-studio-coloring-handoff-v1", "novea-studio-ready-handoff-v1", "novea-open-ready-v1"]) sessionStorage.removeItem(k);
+    sessionStorage.setItem("novea-skip-draft-v1", "1");
+  } catch { /* ignore */ }
+  try {
+    if (d.readyId) await startWithDesign("ready:" + d.readyId);
+    else if (d.design) await startWithDesign(d.design, d.place, d.texts);
+    // Words typed in Printify have no picture: bring just the words.
+    else if (d.texts?.length) sessionStorage.setItem("novea-studio-product-handoff-v1", JSON.stringify({ wordsOnly: true, created: Date.now(), texts: d.texts }));
+  } catch { /* open plain */ }
+  const q = kindWord(d.title);
+  window.location.assign(d.variantId && d.blueprintId
+    ? `/creative-studio/products/editor?variant=${d.variantId}&blueprintId=${d.blueprintId}&own=${q || "1"}`
+    : "/creative-studio/products?fromStudio=1&unavailable=1" + (q ? "&q=" + q : ""));
+}
+/** On while a shopper is picking a product for a design they already have: her photos (and their
+ *  "Customize this design" button) would swap that design for another one. */
+export const PulledOffContext = createContext(false);
 
 /** Owner 12/28: her pulled designs, so searching "valentine" finds those products.
  *  1/1: her "Design name" counts too, not just the Printify title. */
