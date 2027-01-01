@@ -8,7 +8,7 @@ export const metadata = {
 
 const SHOP = "/creative-studio/products";
 // Same 12 categories, same names and order as the homepage and shop.
-const CATEGORIES = ["Clothing","Home","Kids","Ornaments","Accessories","Bags","Tech","Art","Pets","Candles","Stationery","Games"];
+const CATEGORIES = ["Clothing","Home","Kids","Ornaments","Hats","Accessories","Bags","Tech","Art","Pets","Candles","Stationery","Games"];
 
 const WAYS = [
   {icon:"🎨",title:"Color a design",text:"Pick a NOVÉA coloring page and add your own colors.",cta:"Start coloring",href:"/creative-studio/gallery"},

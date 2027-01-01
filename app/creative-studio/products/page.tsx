@@ -17,6 +17,7 @@ import SupplierPhotoDisplay from "./SupplierPhotoDisplay";
 import { photoForSelectedProduct } from "./photoForSelectedProduct";
 import SplitOptionPicker,{splitOptionColumns,singleColumnKind} from "./SplitOptionPicker";
 import {categoryName} from "../../../lib/category-names";
+import {typeRank} from "../../../lib/product-types";
 import {LEGACY_BLUEPRINT_BY_TITLE} from "../../../lib/legacy-blueprints";
 import PhotoArrows from "./PhotoArrows";
 import PrintifyShirtPreview from "./PrintifyShirtPreview";
@@ -2343,6 +2344,7 @@ const categorySequence:string[] = [
   "Candles",
   "Clothing",
   "Games",
+  "Hats", // Owner 1/1: hats and caps in their own group.
   "Home",
   "Jewelry",
   "Kids",
@@ -2357,10 +2359,10 @@ const categorySequence:string[] = [
 const giftStyleCategoryByBlueprintId:Record<number,string>={
   785:"Stationery",  // Greeting cards
   2048:"Clothing",   // Unisex sweatshort
-  5616:"Accessories",// Cap
+  5616:"Hats",// Cap
   5121:"Bags",       // Collapsible cooler
   5117:"Bags",       // Cube cooler
-  5603:"Accessories",// Trucker hat
+  5603:"Hats",// Trucker hat
   12677:"Home",      // Flask / drinkware
   5118:"Bags",       // 12-can cooler
   4805:"Bags",       // 18-can cooler
@@ -2373,8 +2375,8 @@ const giftStyleCategoryByBlueprintId:Record<number,string>={
   1303:"Home",       // Tabletop sign
   5360:"Home",       // Dome acrylic sign
   5361:"Home",       // Rectangular table sign
-  5617:"Accessories",// Trucker hat
-  5285:"Accessories",// Visor
+  5617:"Hats",// Trucker hat
+  5285:"Hats",// Visor
   5063:"Bags",       // Sling bag
   2957:"Accessories" // Bracelet
 };
@@ -2432,6 +2434,7 @@ const storefrontCategory = (product:Product):string => {
   // Anything made for babies or kids (blankets, loveys, bodysuits...)
   // belongs in Kids before the general Home/Bags rules can claim it.
   if (/\b(?:baby|babies|infants?|toddlers?|kids?|youth|child|children|lovey|newborns?)\b/i.test(name)) return "Kids";
+  if (/\bbean bag\b/i.test(name)) return "Home"; // a chair cover, not a bag
   // Keychains, magnets and stickers are always Accessories, whichever
   // supplier record (older or newer) the card comes from.
   if (/\b(?:key ?chains?|key ?rings?|magnets?|stickers?)\b/i.test(name)) return "Accessories";
@@ -2442,7 +2445,7 @@ const storefrontCategory = (product:Product):string => {
   if (/\b(?:journals?|notebooks?|greeting cards?|wrapping paper|gift wrap|calendars?)\b/i.test(name)) return "Stationery";
   if (/\b(?:totes?|backpacks?|rucksacks?|duffel bags?|lunch bags?|cooler bags?)\b/i.test(name)) return "Bags";
   if (/\b(?:mugs?|tumblers?|drinkware|coasters?|pillows?|pillowcases?|pillow cases?|blankets?|curtains?|aprons?|bath mats?|water bottles?)\b/i.test(name)) return "Home";
-  if (/\b(?:caps?|hats?|beanies?|visors?|snapbacks?|truckers?|gramps|flatbill)\b/i.test(name) && !/\b(?:bottle|pen|lens|wheel|hub)\b/i.test(name)) return "Accessories";
+  if (/\b(?:caps?|hats?|beanies?|visors?|snapbacks?|truckers?|gramps|flatbill)\b/i.test(name) && !/\b(?:bottle|pen|lens|wheel|hub)\b/i.test(name)) return "Hats";
   if (/\b(?:tee|t-shirt|shirts?|hoodies?|sweatshirts?|bodysuits?|onesies?|leggings?|raglan|pullover|poncho|polo|jersey|jackets?|vests?|sweatshorts?|shorts|crew|crewneck|henley|sweaters?|pants|joggers?|tank tops?|socks?|tech[- ]shell|soft[- ]shell|windbreakers?|parkas?|coats?|fleece)\b/i.test(name) && !/\b(?:bags?|cases?|ornaments?|keychains?|stickers?)\b/i.test(name)) {
     return /\b(?:baby|infant|toddler|kids?|youth|children|child)\b/i.test(name)||product.category==="Baby & Kids"||product.category==="Kids"?"Kids":"Clothing";
   }
@@ -3449,6 +3452,9 @@ for(const p of publishedProducts){
      // Preserve all products and category groupings; price-quoted styles
      // appear before unpriced discovery styles within each category.
      if(sortOrder==="featured"&&cat===0){
+       // Owner 1/1: similar items stay together (all hats, then all keychains…).
+       const c=storefrontCategory(a),type=typeRank(c,a.title)-typeRank(c,b.title);
+       if(type)return type;
        const aQuoted=catalogRetailPrice(a,retailPrices)!==null;
        const bQuoted=catalogRetailPrice(b,retailPrices)!==null;
        if(aQuoted!==bQuoted)return aQuoted?-1:1;
@@ -3456,7 +3462,7 @@ for(const p of publishedProducts){
      return cat||byName;
    });
  // Owner 12/24: the shop opens (All, no search, sort not picked) on the most
- // giftable items first, mixed (a mug, an ornament, a blanket…), then
+ // giftable items first (a mug, an ornament, a blanket…), then
  // everything else in the usual order.
  const filteredProducts=(()=>{
    // Owner 1/1: in a search, her own matching designs come first; for Valentine's, heart jewelry next.
@@ -3469,9 +3475,8 @@ for(const p of publishedProducts){
    const buckets:Array<typeof sortedProducts>=GIFT_FIRST.map(()=>[]);
    const rest:typeof sortedProducts=[];
    for(const p of sortedProducts){const r=giftRank(p.title);(r<GIFT_FIRST.length?buckets[r]:rest).push(p);}
-   const mixed:typeof sortedProducts=[];
-   for(let i=0;buckets.some(b=>i<b.length);i++)for(const b of buckets)if(i<b.length)mixed.push(b[i]);
-   return [...mixed,...rest];
+   // Owner 1/1: one of each up front, then every kind stays together (was mixed all the way through).
+   return [...buckets.flatMap(b=>b.slice(0,1)),...buckets.flatMap(b=>b.slice(1)),...rest];
  })();
  // Owner 1/1: her matching designs with no full card above still show, as their own tile.
  const carded=new Set(shownCatalog.filter(p=>p.browseOnly).map(p=>p.blueprintId));

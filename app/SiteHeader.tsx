@@ -17,6 +17,7 @@ const CATEGORIES:Array<{label:string;href:string}>=[
   {label:"Wall Art",href:"/creative-studio/products?category=Art"},
   {label:"Pets",href:"/creative-studio/products?category=Pets"},
   {label:"Ornaments",href:"/creative-studio/products?category=Ornaments"},
+  {label:"Hats & Caps",href:"/creative-studio/products?category=Hats"},
   {label:"Accessories",href:"/creative-studio/products?category=Accessories"},
   {label:"Jewelry",href:"/creative-studio/products?category=Jewelry"},
   {label:"Games & Puzzles",href:"/creative-studio/products?category=Games"},
