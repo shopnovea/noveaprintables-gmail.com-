@@ -7,11 +7,13 @@ export const metadata = {
   description: "Get every NOVÉA printable free by email: as many coloring pages as you like, activities and puzzles, cursive worksheets and 2027 calendars. Color online for free or print at home.",
   alternates: { canonical: "/free-coloring-pages" },
 };
+// Seasonal picks (owner 1/1): Valentine's first, then St. Patrick's Day.
 const PAGES = [
-  ["butterfly-garden","Butterfly Garden"],["christmas-magic","Christmas Magic"],["cozy-winter-cottage","Cozy Winter Cottage"],
-  ["woodland-fox","Woodland Fox"],["cozy-deer-family","Cozy Deer Family"],["cozy-winter-bunny","Cozy Winter Bunny"],
-  ["christmas-bells-and-blooms","Christmas Bells and Blooms"],["new-years-celebration-2026","New Year's Celebration"],
-  ["christmas-tree-companions","Christmas Tree Companions"],["winter-woodland-fox","Winter Woodland Fox"],
+  ["puppy-love-heart-balloons","Puppy Love Balloons"],["cuddling-cats-valentine-window","Cuddling Cats by the Window"],
+  ["teddy-bear-with-chocolates","Teddy Bear with Chocolates"],["valentine-bunny-bouquet","Bunny Bouquet"],
+  ["lovebirds-rose-heart-wreath","Lovebirds in a Rose Wreath"],["valentine-bakery-window","Valentine Bakery Window"],
+  ["floral-heart","Floral Heart"],
+  ["lucky-shamrock","Lucky Shamrock"],["pot-of-gold","Pot of Gold"],["lucky-teddy-bear","Lucky Teddy Bear"],
 ] as const;
 const plum = "#652C46";
 
