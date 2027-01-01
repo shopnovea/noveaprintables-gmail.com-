@@ -5,7 +5,7 @@ import {NOV_PUBLIC_288_STYLES} from "../../../lib/nov-public-288-styles";
 import {NOV_OWNER_AUDIT_STYLE_QUOTES} from "../../../lib/nov-owner-audit-price-summaries";
 import {hiddenProductIds} from "../../../lib/auto-hidden";
 import {isHiddenTitle} from "../../../lib/hidden-products";
-import {isNoFreeShippingTitle,expansionShopPriceFrom} from "../../../lib/novea-expansion-sale";
+import {expansionShopPriceFrom} from "../../../lib/novea-expansion-sale";
 /** Owner-hidden + automatically hidden products, refreshed on every request. */
 let HIDDEN=new Set<number>();
 
@@ -116,7 +116,6 @@ async function recoveredResponse(){
   for(const row of (await recoveredRows("internal/owner-pricing/owner-added.json","NOVEA_OWNER_ADDED"))??[])
     if(!all.has(row.blueprintId)&&![...all.values()].some(x=>x.title.toLowerCase()===row.title.toLowerCase()))all.set(row.blueprintId,row);
   for(const [id,row] of all){
-    if(!isNoFreeShippingTitle(row.title))continue;
     const p=await expansionShopPriceFrom(id).catch(()=>null);
     if(p)all.set(id,{...row,priceFromCents:p.from,priceVaries:p.varies});
   }
@@ -196,9 +195,9 @@ export async function GET(){
         items.push(row);existing.set(row.blueprintId,items.length-1);existingTitles.add(row.title.toLowerCase());
       }
     }
-    // Rugs show the price before shipping (owner 12/23); use checkout's own prices.
+    // Every starting price comes from checkout's own prices, so prices the owner set in
+    // Change prices (1/1, Pet Bed) and rugs without shipping (12/23) match the product card.
     for(let i=0;i<items.length;i++){
-      if(!isNoFreeShippingTitle(items[i].title))continue;
       const p=await expansionShopPriceFrom(items[i].blueprintId).catch(()=>null);
       if(p)items[i]={...items[i],priceFromCents:p.from,priceVaries:p.varies};
     }

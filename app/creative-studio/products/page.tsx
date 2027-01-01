@@ -2771,6 +2771,18 @@ function BrowseOnlyProductDetails({product}:{product:Product}){
     </div>
   </div>;
 }
+/** Owner 1/1: cards open on the lowest price. Only sizes/finishes of the FIRST color or style are
+ *  compared, so the picture that shows first never changes. Clothing keeps White / Small first. */
+function cheapestFirst<T extends {variantId:number;option:string;priceCents:number}>(rows:T[]):T[]{
+ if(rows.length<2)return rows;
+ const split=splitOptionColumns(rows.map(v=>({id:String(v.variantId),label:v.option})));
+ const cols=split?lookColumns(split):[];
+ const sameLook=!split&&(singleColumnKind(rows.map(v=>v.option))==="Size"||rows.every(v=>FINISH_VALUE.test(v.option.trim())));
+ const look=(i:number)=>split?split.parts[i].filter((_,c)=>cols[c]).join(" / "):sameLook?"":rows[i].option;
+ const first=look(0);
+ return rows.map((v,i)=>({v,i,own:look(i)===first?0:1}))
+   .sort((a,b)=>a.own-b.own||(a.own===0?a.v.priceCents-b.v.priceCents:0)||a.i-b.i).map(x=>x.v);
+}
 function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void}){
   const cardDetails=useContext(CardDetailsContext);
  const quote=browsingPrice(product);
@@ -2805,9 +2817,10 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
      setPhotosPending(p?.pending===true);
      if(d?.blueprintId===id)setDetails(d);
      const rows=Array.isArray(o?.options)?o.options.filter((v:{variantId:number;option:string;priceCents:number})=>Number.isSafeInteger(v.variantId)&&typeof v.option==="string"&&Number.isSafeInteger(v.priceCents)&&v.priceCents>0):[];
-     setOptions(rows);setSelected(previous=>rows.some(v=>v.variantId===previous)?previous:rows[0]?.variantId??null);
+     setOptions(rows);setSelected(previous=>rows.some(v=>v.variantId===previous)?previous:(garment?rows:cheapestFirst(rows))[0]?.variantId??null);
    }).finally(()=>{if(!c.signal.aborted)setLoading(false)});
    return()=>c.abort();
+ // eslint-disable-next-line react-hooks/exhaustive-deps
  },[optionsRequested,product.blueprintId]);
  // While NOVÉA makes this product's option photos, check back briefly so
  // the picture starts following the selection without a page reload.
@@ -2877,7 +2890,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
  },[chosen?.variantId]);
  const stockState=chosen&&stock?.id===chosen.variantId?stock.state:"checking";
  // Open on an option that can actually be ordered: clothing prefers White in
- // Small, then White, then Small; everything else keeps its natural order.
+ // Small, then White, then Small; everything else opens on its lowest price.
  const [defaultPicked,setDefaultPicked]=useState(false);
  const [nothingOrderable,setNothingOrderable]=useState(false);
  // Set the moment the shopper touches anything, so the automatic pick never
@@ -2893,7 +2906,7 @@ function BrowseOnlyProductCard({product,onView}:{product:Product;onView:()=>void
    const isWhite=(o:string)=>parts(o).some(x=>x==="white");
    const isSmall=(o:string)=>parts(o).some(x=>x==="s"||x==="small");
    const rank=(o:string)=>garment?(isWhite(o)&&isSmall(o)?0:isWhite(o)?1:isSmall(o)?2:3):0;
-   const order=[...options].map((v,i)=>({v,i})).sort((a,b)=>rank(a.v.option)-rank(b.v.option)||a.i-b.i)
+   const order=(garment?[...options]:cheapestFirst(options)).map((v,i)=>({v,i})).sort((a,b)=>rank(a.v.option)-rank(b.v.option)||a.i-b.i)
      .map(x=>x.v).slice(0,8);
    void (async()=>{
      let found=false;
