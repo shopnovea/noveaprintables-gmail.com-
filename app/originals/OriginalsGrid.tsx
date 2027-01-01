@@ -41,7 +41,9 @@ export const groupOf = (d: { title: string; designName?: string }) =>
 export default function OriginalsGrid() {
   const [pick, setPick] = useState("All");
   useEffect(() => {
-    const c = new URLSearchParams(window.location.search).get("c");
+    let c = new URLSearchParams(window.location.search).get("c");
+    // Owner 1/1: Instagram can encode a shared link twice ("Mugs %26 Drinkware"); undo it.
+    try { for (let i = 0; c && i < 3 && /%[0-9a-f]{2}/i.test(c); i++) c = decodeURIComponent(c).replace(/\+/g, " "); } catch { /* keep as is */ }
     if (c) setPick(c);
   }, []);
   function choose(g: string) {
