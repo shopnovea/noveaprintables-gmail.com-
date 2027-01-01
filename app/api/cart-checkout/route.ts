@@ -59,7 +59,7 @@ export async function POST(request: Request) {
     if (typed) {
       const a = createHash("sha256").update(typed).digest(), b = createHash("sha256").update(secret).digest();
       family = secret.length >= 6 && timingSafeEqual(a, b);
-      if (!family) return json({ error: "That family code isn't right. Check it, or remove it to check out." }, 400);
+      if (!family) return json({ error: "That code isn't right. Check it, or remove it to check out." }, 400);
     }
 
     const items = Array.isArray(body?.items) ? body!.items as Item[] : [];
@@ -121,11 +121,11 @@ export async function POST(request: Request) {
     const stripe = new Stripe(stripeKey);
     let coupon: string | undefined;
     if (discount > 0) {
-      const id = (family ? "NOVEA_FAMILY_" : "NOVEA_CART10_") + discount;
+      const id = (family ? "NOVEA_CODE_" : "NOVEA_CART10_") + discount;
       try { await stripe.coupons.retrieve(id); coupon = id; }
       catch {
         try { await stripe.coupons.create({ id, amount_off: discount, currency: "usd", duration: "once",
-          name: family ? "Family price" : "Welcome! 10% off your first order" }); coupon = id; }
+          name: family ? "Special price" : "Welcome! 10% off your first order" }); coupon = id; }
         catch { try { await stripe.coupons.retrieve(id); coupon = id; } catch { coupon = undefined; } }
       }
       if (!coupon) for (const l of lines) l.d = 0;
@@ -138,7 +138,7 @@ export async function POST(request: Request) {
       test_order: String(testMode), order_mode: testMode ? "test" : "live", fulfillment: "disabled",
       design_approved: "true", design_approved_at: approvedAt, approval_version: "1",
       shipping_policy: "included-basic-99-v1", currency: "usd",
-      price_plan: family && coupon ? "family" : "standard",
+      price_plan: family && coupon ? "code" : "standard",
       gross_cents: String(totals.gross), discount_cents: String(totals.discount), pretax_cents: String(totals.pretax),
     };
     lines.forEach((l, k) => { metadata["l" + k] = JSON.stringify(l); });

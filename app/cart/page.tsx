@@ -104,11 +104,11 @@ export default function CartPage() {
         <p style={{ fontSize: 14, margin: "8px 0 0", lineHeight: 1.5 }}>Basic U.S. shipping is included in each price. First order? 10% off eligible items is taken off on the
           payment page before you pay. Sales tax, if any, is shown there too. <a href="/shipping-policy" style={{ color: plum }}>Shipping details</a></p>
         <p style={{ fontSize: 13, margin: "6px 0 0", color: "#6B5862" }}>Each item is made and shipped on its own, so they may arrive separately. Rugs are bought on their own.</p>
-        {showCode || familyCode ? <label style={{ display: "block", marginTop: 10, fontSize: 14 }}>Family code{" "}
+        {showCode || familyCode ? <label style={{ display: "block", marginTop: 10, fontSize: 14 }}>Code{" "}
           <input value={familyCode} onChange={e => setFamilyCode(e.target.value)} autoComplete="off" maxLength={40}
             style={{ fontSize: 16, padding: "6px 10px", border: "1px solid #C9B8C1", borderRadius: 8, width: 180 }} />
-          <span style={{ display: "block", fontSize: 13, color: "#6B5862", marginTop: 4 }}>The family price shows on the payment page before you pay.</span></label>
-          : <button type="button" onClick={() => setShowCode(true)} style={{ marginTop: 8, background: "none", border: 0, padding: 0, color: plum, textDecoration: "underline", cursor: "pointer", fontSize: 14 }}>Have a family code?</button>}
+          <span style={{ display: "block", fontSize: 13, color: "#6B5862", marginTop: 4 }}>Your price shows on the payment page before you pay.</span></label>
+          : <button type="button" onClick={() => setShowCode(true)} style={{ marginTop: 8, background: "none", border: 0, padding: 0, color: plum, textDecoration: "underline", cursor: "pointer", fontSize: 14 }}>Have a code?</button>}
         {error && <p role="alert" style={{ color: "#B3261E", fontWeight: 700 }}>{error}</p>}
         {signedIn === false && <p style={{ fontSize: 14 }}><a href="/my-designs" style={{ color: plum, fontWeight: 700 }}>Log in</a> to check out. Your cart stays here.</p>}
         <button type="button" onClick={() => void checkout()} disabled={busy}
