@@ -25,7 +25,7 @@ import { budgetGarmentSku, budgetGarmentSkus } from "./budget-garment-sale";
 import { resolveKeepsakeProduct } from "./baby-kids-product";
 import { resolveExpansionSku } from "./novea-expansion-sale";
 import type { ApprovedMerchSku } from "./keepsake-approved-merch";
-import { cartLinesFromMetadata, cartTotals, cartUnitSuffix, cardFee, welcomeCutForUnit, type CartLine } from "./cart-lines";
+import { cartLinesFromMetadata, cartTotals, cartUnitSuffix, cardFee, welcomeCutForUnit, familyCutForUnit, type CartLine } from "./cart-lines";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const reply = (data: object, status = 200) => NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -123,7 +123,9 @@ export async function recordPaidCart(event: Stripe.Event, stripe: Stripe, testMo
         line.c !== shown || line.r !== shown - sku.itemPriceCents - sku.estimatedShippingCents ||
         line.m !== sku.productionCostCents || line.b !== sku.blueprintId || line.o !== sku.providerId || line.w !== sku.shippingMethod)
       return reply({ error: "Cart item " + (k + 1) + " price does not match its approved record." }, 409);
-    if (line.d !== 0 && line.d !== welcomeCutForUnit(line))
+    if (meta.price_plan !== undefined && meta.price_plan !== "family" && meta.price_plan !== "standard")
+      return reply({ error: "Cart price plan requires review." }, 409);
+    if (line.d !== 0 && line.d !== (meta.price_plan === "family" ? familyCutForUnit(line) : welcomeCutForUnit(line)))
       return reply({ error: "Cart item " + (k + 1) + " discount does not match." }, 409);
     if (line.s + line.r - line.d - line.m - cardFee(line.c - line.d) < (line.d > 0 ? 0 : 500))
       return reply({ error: "Cart item " + (k + 1) + " would not meet the profit rule." }, 409);
@@ -190,7 +192,7 @@ export async function recordPaidCart(event: Stripe.Event, stripe: Stripe, testMo
       const unitPaid = r.line.c - r.line.d;
       const order = {
         buyer_id: buyer, seller_id: mouse.seller_id, product_id: r.line.p,
-        product_name: r.name + " · Basic US shipping included", product_type: r.line.t, quantity: 1,
+        product_name: r.name + " · Basic US shipping included" + (meta.price_plan === "family" ? " · Family price" : ""), product_type: r.line.t, quantity: 1,
         item_price: r.line.s / 100, shipping_amount: (r.line.i + r.line.r - r.line.d) / 100,
         stripe_session_id: sessionKey, stripe_payment_intent_id: paymentKey,
         artwork_path: unitPath, design_approved_at: meta.design_approved_at,

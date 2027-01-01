@@ -1,4 +1,5 @@
 import { MERCH_TYPE } from "./merch-product-type";
+import { stripeFeesCents } from "./stripe-tax";
 
 /** Shared rules for cart checkouts (owner 12/25). One payment can hold several
  * items; each item is checked exactly like a single-item checkout, then
@@ -65,6 +66,18 @@ export function welcomeCutForUnit(line: Pick<CartLine, "c" | "s" | "i" | "r" | "
   const cut = Math.round(line.c * 0.10);
   if (cut <= 0 || cut > line.i + line.r) return 0;
   return line.s + line.r - cut - line.m - cardFee(line.c - cut) >= 0 ? cut : 0;
+}
+
+/** Owner 12/31: family price for one unit: what the item costs NOVÉA (supplier
+ * cost + basic shipping), plus card and tax fees figured on a high 10% sales tax,
+ * plus a 50¢ cushion for small supplier price changes. Never a loss. 0 if the
+ * unit can't go lower than its shown price. */
+export const FAMILY_CUSHION_CENTS = 50;
+export function familyCutForUnit(line: Pick<CartLine, "c" | "i" | "m">): number {
+  const cost = line.m + line.i;
+  let pay = cost;
+  while (pay < line.c && pay - cost - stripeFeesCents(pay, Math.ceil(pay * 0.10)) - FAMILY_CUSHION_CENTS < 0) pay++;
+  return pay < line.c ? line.c - pay : 0;
 }
 
 /** The pre-tax amount each unit pays and the cart total. */

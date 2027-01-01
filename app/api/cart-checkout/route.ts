@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { stripeTaxCode } from "../../../lib/stripe-tax";
 import { getKeepsakeMode, getKeepsakeStripeKey, fulfillmentEnabled } from "../../../lib/keepsake-config";
 import { customerProductName } from "../../../lib/customer-product-name";
 import { checkMerchLine } from "../../../lib/merch-line-check";
-import { CART_MAX_LINES, CART_MAX_QTY, type CartLine, welcomeCutForUnit, cartTotals } from "../../../lib/cart-lines";
+import { CART_MAX_LINES, CART_MAX_QTY, type CartLine, welcomeCutForUnit, familyCutForUnit, cartTotals } from "../../../lib/cart-lines";
 
 /** Cart checkout (owner 12/25): several personalized items in one payment.
  * Every item runs the exact same checks as single-item checkout. Basic U.S.
@@ -25,7 +25,7 @@ type Item = { productType?: unknown; variantId?: unknown; artworkId?: unknown; a
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json().catch(() => null) as { items?: unknown; testCheckout?: unknown } | null;
+    const body = await request.json().catch(() => null) as { items?: unknown; testCheckout?: unknown; familyCode?: unknown } | null;
     const testMode = body?.testCheckout === true;
     if (!testMode && (process.env.MERCH_CHECKOUT_ENABLED !== "true" ||
         getKeepsakeMode() !== "live" || !fulfillmentEnabled()))
@@ -51,6 +51,16 @@ export async function POST(request: Request) {
     if (testMode && (!process.env.KEEPSAKE_OWNER_EMAIL ||
         user.email.trim().toLowerCase() !== process.env.KEEPSAKE_OWNER_EMAIL.trim().toLowerCase()))
       return json({ error: "Only the verified owner can run simulated payments." }, 403);
+
+    // Owner 12/31: family code (set in Vercel as FAMILY_PRICE_CODE) = family price, at cost.
+    const typed = typeof body?.familyCode === "string" ? body.familyCode.trim().toUpperCase() : "";
+    const secret = (process.env.FAMILY_PRICE_CODE ?? "").trim().toUpperCase();
+    let family = false;
+    if (typed) {
+      const a = createHash("sha256").update(typed).digest(), b = createHash("sha256").update(secret).digest();
+      family = secret.length >= 6 && timingSafeEqual(a, b);
+      if (!family) return json({ error: "That family code isn't right. Check it, or remove it to check out." }, 400);
+    }
 
     const items = Array.isArray(body?.items) ? body!.items as Item[] : [];
     if (items.length < 1) return json({ error: "Your cart is empty." }, 400);
@@ -99,10 +109,11 @@ export async function POST(request: Request) {
         .eq("buyer_id", user.id).eq("is_test", false).limit(1);
       first = !pastError && (past ?? []).length === 0;
     }
-    if (first) for (const l of lines) l.d = welcomeCutForUnit(l);
+    if (family) for (const l of lines) l.d = familyCutForUnit(l);
+    else if (first) for (const l of lines) l.d = welcomeCutForUnit(l);
     const { gross, discount, pretax } = cartTotals(lines);
     for (const l of lines) {
-      // Every unit must still meet the $5 rule unless it carries the first-order cut.
+      // Every unit must still meet the $5 rule unless it carries the first-order or family cut.
       if (l.d === 0 && l.s + l.r - l.m - (Math.ceil(l.c * 0.029) + 30) < 500)
         return json({ error: "Supplier pricing requires review for one item.", productType: l.t }, 409);
     }
@@ -110,11 +121,11 @@ export async function POST(request: Request) {
     const stripe = new Stripe(stripeKey);
     let coupon: string | undefined;
     if (discount > 0) {
-      const id = "NOVEA_CART10_" + discount;
+      const id = (family ? "NOVEA_FAMILY_" : "NOVEA_CART10_") + discount;
       try { await stripe.coupons.retrieve(id); coupon = id; }
       catch {
         try { await stripe.coupons.create({ id, amount_off: discount, currency: "usd", duration: "once",
-          name: "Welcome! 10% off your first order" }); coupon = id; }
+          name: family ? "Family price" : "Welcome! 10% off your first order" }); coupon = id; }
         catch { try { await stripe.coupons.retrieve(id); coupon = id; } catch { coupon = undefined; } }
       }
       if (!coupon) for (const l of lines) l.d = 0;
@@ -127,6 +138,7 @@ export async function POST(request: Request) {
       test_order: String(testMode), order_mode: testMode ? "test" : "live", fulfillment: "disabled",
       design_approved: "true", design_approved_at: approvedAt, approval_version: "1",
       shipping_policy: "included-basic-99-v1", currency: "usd",
+      price_plan: family && coupon ? "family" : "standard",
       gross_cents: String(totals.gross), discount_cents: String(totals.discount), pretax_cents: String(totals.pretax),
     };
     lines.forEach((l, k) => { metadata["l" + k] = JSON.stringify(l); });
