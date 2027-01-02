@@ -1,5 +1,6 @@
 "use client";
 
+import { noFirstOrderDiscount } from "../../../../lib/business-info";
 import { useEffect, useLayoutEffect, useRef, useState, Fragment } from "react";
 import { loadPulledDesigns, type PulledDesign } from "../../../../lib/pulled-designs";
 import { betterNamed, designGroup, designLabel, DESIGN_GROUPS, samePicture } from "../../../../lib/pulled-labels";
@@ -4252,7 +4253,7 @@ function ProductEditor({product,availableProducts,ownerVariantIds,onSelectProduc
             <p className="note">You're only charged if you complete payment.</p>
             <p className="note" style={{fontWeight:700,color:"#652c46"}}>Need 10 or more? Save 5% on 10 or more.{" "}
               <a href={"/bulk-orders?product="+encodeURIComponent(customerProductName(product.name))+"&option="+encodeURIComponent(product.option)+"&variant="+product.id+(displayPrice!==undefined?"&price="+displayPrice:"")} style={{color:"#652c46"}}>Get a bulk quote</a></p>
-            {WELCOME_SHOWN&&!mousePadCheckout&&<p className="note" style={{margin:"6px 0",color:"#2F5E3B",fontWeight:700}}>🎁 First order? 10% off eligible items, taken off automatically. You&apos;ll see it on the checkout page before you pay. <a href="/shipping-policy#first-order" style={{color:"#2F5E3B",fontWeight:400}}>Details</a></p>}
+            {WELCOME_SHOWN&&!mousePadCheckout&&!noFirstOrderDiscount(product.name)&&<p className="note" style={{margin:"6px 0",color:"#2F5E3B",fontWeight:700}}>🎁 First order? 10% off eligible items, taken off automatically. You&apos;ll see it on the checkout page before you pay. <a href="/shipping-policy#first-order" style={{color:"#2F5E3B",fontWeight:400}}>Details</a></p>}
             {buyHelp&&<p className="note" role="alert" style={{fontWeight:700,color:"#8a1f3d"}}>{buyHelp}{!accountEmail&&accountReady&&<>{" "}<a href="/my-designs?from=design" target="_blank" rel="noopener noreferrer">Sign in / Create account</a></>}</p>}
             {cartAllowed&&<label style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,margin:"6px 0 10px",fontWeight:700,color:"#652c46"}}>
               Quantity

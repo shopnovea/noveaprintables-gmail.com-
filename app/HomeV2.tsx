@@ -190,7 +190,7 @@ export default function HomeV2(){
               <a className="nh-btn nh-btn-white" href={SHOP}>Shop gifts</a>
               <a className="nh-btn nh-btn-ghost" href={SHOP}>Upload a photo</a>
             </div>
-            <small>Your first order · most items · not on rugs</small>
+            <small>Your first order · most items · not on rugs or pet beds</small>
           </div>
           <div className="nh-show"
             onPointerEnter={e=>{if(e.pointerType==="mouse")setPaused(true);}}

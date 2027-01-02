@@ -1,3 +1,4 @@
+import { noFirstOrderDiscount } from "../../../lib/business-info";
 import { stripeTaxCode } from "../../../lib/stripe-tax";
 import { sendOwnerAlert } from "../../../lib/owner-alerts";
 import { parseMerchType } from "../../../lib/merch-product-type";
@@ -108,7 +109,7 @@ export async function POST(request: Request) {
         first=!pastError&&(past??[]).length===0;
       }
       const feeAfter=Math.ceil((total-cut)*0.029)+30;
-      if(first&&cut>0&&cut<=includedShipping+roundingCents&&
+      if(first&&!noFirstOrderDiscount(sku.title)&&cut>0&&cut<=includedShipping+roundingCents&&
          subtotal+roundingCents-cut-sku.productionCostCents-feeAfter>=0)
         welcomeCents=cut;
     }

@@ -1,3 +1,4 @@
+import { noFirstOrderDiscount } from "../../../lib/business-info";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { createHash, timingSafeEqual } from "node:crypto";
@@ -110,7 +111,7 @@ export async function POST(request: Request) {
       first = !pastError && (past ?? []).length === 0;
     }
     if (family) for (const l of lines) l.d = familyCutForUnit(l);
-    else if (first) for (const l of lines) l.d = welcomeCutForUnit(l);
+    else if (first) lines.forEach((l, k) => { l.d = noFirstOrderDiscount(titles[k]) ? 0 : welcomeCutForUnit(l); });
     const { gross, discount, pretax } = cartTotals(lines);
     for (const l of lines) {
       // Every unit must still meet the $5 rule unless it carries the first-order or family cut.
