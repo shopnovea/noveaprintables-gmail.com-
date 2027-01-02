@@ -2,9 +2,9 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getPrintifyConfig } from "../../../../lib/printify";
-import { ownerPriceView, clearExpansionPriceCache, ownerPricedTitles, expansionEditorOptions, expansionPrintShops } from "../../../../lib/novea-expansion-sale";
-import { hiddenProductIds } from "../../../../lib/auto-hidden";
-import { isHiddenProduct, isHiddenTitle } from "../../../../lib/hidden-products";
+import { ownerPriceView, clearExpansionPriceCache, ownerPricedTitles, expansionEditorOptions, ownerHiddenPricedTitles } from "../../../../lib/novea-expansion-sale";
+import { readAutoHidden } from "../../../../lib/auto-hidden";
+import { readHiddenPhotos } from "../../../../lib/hidden-photos";
 import { readPriceOverrides, savePriceOverrides } from "../../../../lib/price-overrides";
 
 /** Owner "Change prices" tool. load: one product's options with Printify's
@@ -104,8 +104,9 @@ export async function POST(request: Request) {
   let body: { action?: unknown; title?: unknown; prices?: unknown } = {};
   try { body = await request.json(); } catch { /* checked below */ }
   if (body.action === "list") {
-    const [titles, shops, off] = await Promise.all([ownerPricedTitles(), expansionPrintShops(), hiddenProductIds().catch(() => new Set<number>())]);
-    return NextResponse.json({ titles, hidden: shops.filter(x => off.has(x.blueprintId) || isHiddenProduct(x.blueprintId) || isHiddenTitle(x.title)).map(x => x.title) }, { headers: noStore });
+    const [titles, mine, auto] = await Promise.all([ownerPricedTitles(), readHiddenPhotos().catch(() => null), readAutoHidden()]);
+    const hidden = await ownerHiddenPricedTitles(new Set(Object.keys(mine?.products ?? {}).map(Number)), new Set(Object.keys(auto.ids).map(Number)));
+    return NextResponse.json({ titles, hidden }, { headers: noStore });
   }
   const title = typeof body.title === "string" ? body.title.slice(0, 200) : "";
   if (!title) return NextResponse.json({ error: "Choose a product." }, { status: 400, headers: noStore });

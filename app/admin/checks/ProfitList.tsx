@@ -5,7 +5,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
  *  Checking only looks. "Show the one-spot cost" re-prices the hidden cost check, never the shop. */
 type Option = { variantId: number; option: string; priceCents: number; costCents: number; costIsLive: boolean; shippingCents: number; profitCents: number };
 type View = { printer?: string; spots?: string[]; canPriceOneSpot?: boolean; options?: Option[] };
-type Row = { title: string; hidden: boolean; printer: string; spots: string[]; canFix: boolean; options: Option[] };
+type Row = { title: string; id?: number; hidden: boolean; printer: string; spots: string[]; canFix: boolean; options: Option[] };
 type Key = "title" | "printer" | "cost" | "ship" | "price" | "profit";
 type Show = "all" | "low" | "loss" | "spots";
 const SAVED = "novea-profit-list-v1";
@@ -24,7 +24,7 @@ export default function ProfitList({ post }: { post: (path: string, json: unknow
   const [busy, setBusy] = useState(false), [note, setNote] = useState(""), [rowBusy, setRowBusy] = useState("");
   const [when, setWhen] = useState(0);
   const [sort, setSort] = useState<{ key: Key; up: boolean }>({ key: "profit", up: true });
-  const [show, setShow] = useState<Show>("all"), [withHidden, setWithHidden] = useState(false), [q, setQ] = useState("");
+  const [show, setShow] = useState<Show>("all"), [withHidden, setWithHidden] = useState(false) /* false = in the shop, true = the ones she hid */, [q, setQ] = useState("");
   const [open, setOpen] = useState("");
   useEffect(() => { // the last list stays after opening Change price and coming back
     try { const s = JSON.parse(localStorage.getItem(SAVED) ?? "null") as { when: number; rows: Row[] } | null;
@@ -34,17 +34,19 @@ export default function ProfitList({ post }: { post: (path: string, json: unknow
   const toRow = (title: string, hidden: boolean, v: View): Row =>
     ({ title, hidden, printer: v.printer ?? "", spots: v.spots ?? [], canFix: v.canPriceOneSpot === true, options: v.options ?? [] });
 
-  async function run() {
-    setBusy(true); setRows([]); setFailed([]); setWhen(0); setNote("Getting your product list…");
+  async function run(hiddenOnes = false) {
+    const keep = rows.filter(r => r.hidden !== hiddenOnes);
+    setBusy(true); setWithHidden(hiddenOnes); setShow("all"); setRows(keep); setFailed([]); setNote("Getting your product list…");
     try {
-      const r = await post("/api/admin/price-tool", { action: "list" }) as { titles?: string[]; hidden?: string[] };
-      const hidden = new Set(r.hidden ?? []), total = (r.titles ?? []).length, found: Row[] = [];
-      let todo = [...(r.titles ?? [])], bad: string[] = [], done = 0;
+      const r = await post("/api/admin/price-tool", { action: "list" }) as { titles?: string[]; hidden?: { id: number; title: string }[] };
+      const ids = new Map((r.hidden ?? []).map(h => [h.title, h.id]));
+      const names = hiddenOnes ? [...ids.keys()] : r.titles ?? [], total = names.length, found: Row[] = [];
+      let todo = [...names], bad: string[] = [], done = 0;
       const pass = async (again: boolean) => {
         const list = todo; bad = [];
         const worker = async () => { for (;;) { const t = list.shift(); if (t === undefined) return;
-          try { const row = toRow(t, hidden.has(t), await post("/api/admin/price-tool", { action: "load", title: t }) as View);
-            if (row.options.length) { found.push(row); setRows([...found]); } }
+          try { const row = { id: ids.get(t), ...toRow(t, hiddenOnes, await post("/api/admin/price-tool", { action: "load", title: t }) as View) };
+            if (row.options.length) { found.push(row); setRows([...keep, ...found]); } }
           catch { bad.push(t); }
           done++; setNote(again ? "Trying a few again…" : "Checked " + done + " of " + total + " products…"); } };
         await Promise.all([worker(), worker(), worker()]);
@@ -52,22 +54,33 @@ export default function ProfitList({ post }: { post: (path: string, json: unknow
       await pass(false);
       if (bad.length) { todo = bad; await pass(true); }
       setFailed(bad);
-      const at = Date.now(); setWhen(at); save(found, at);
-      setNote("Done. " + found.length + " products checked. Nothing was changed.");
+      const at = Date.now(); setWhen(at); save([...keep, ...found], at);
+      setNote("Done. " + found.length + " " + (hiddenOnes ? "hidden " : "") + "products checked. Nothing was changed.");
     } catch (e) { setNote(e instanceof Error ? e.message : "Check stopped."); }
     setBusy(false);
   }
   async function one(row: Row, action: "load" | "oneSpot") {
     setRowBusy(row.title); setNote("");
     try {
-      const fresh = toRow(row.title, row.hidden, await post("/api/admin/price-tool", { action, title: row.title }) as View);
+      const fresh: Row = { id: row.id, ...toRow(row.title, row.hidden, await post("/api/admin/price-tool", { action, title: row.title }) as View) };
       if (fresh.options.length) { const list = rows.map(r => r.title === row.title ? fresh : r); setRows(list); save(list, when); }
       setNote(row.title + ": " + (action === "oneSpot" ? "now shows the one-spot cost." : "updated."));
     } catch (e) { setNote(row.title + ": " + (e instanceof Error ? e.message : "couldn't check.")); }
     setRowBusy("");
   }
 
-  const pool = useMemo(() => rows.filter(r => withHidden || !r.hidden), [rows, withHidden]);
+  async function showAgain(row: Row) {
+    if (!row.id || !window.confirm("Show " + row.title + " in your shop again?")) return;
+    setRowBusy(row.title); setNote("");
+    try {
+      await post("/api/hidden-photos", { action: "showProduct", id: row.id, title: row.title });
+      const list = rows.map(r => r.title === row.title ? { ...r, hidden: false } : r); setRows(list); save(list, when);
+      setNote(row.title + " is back in your shop. Shoppers see it in a minute or two.");
+    } catch (e) { setNote(row.title + ": " + (e instanceof Error ? e.message : "couldn't show it.")); }
+    setRowBusy("");
+  }
+
+  const pool = useMemo(() => rows.filter(r => r.hidden === withHidden), [rows, withHidden]);
   const low = (r: Row) => range(r, PICK.profit)[0];
   const is: Record<Show, (r: Row) => boolean> = { all: () => true, low: r => low(r) < 500, loss: r => low(r) < 0, spots: r => r.canFix };
   const shown = pool.filter(is[show]).filter(r => r.title.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => {
@@ -86,7 +99,9 @@ export default function ProfitList({ post }: { post: (path: string, json: unknow
     <p>Every product with its price and profit, using Printify&apos;s <b>current</b> cost, U.S. shipping and the card fee. Takes a few minutes; keep this page open.
       Tap a column name to sort. Tap it again to flip the order.</p>
     <button type="button" style={{ ...btn, opacity: busy ? .6 : 1 }} disabled={busy || !!rowBusy} onClick={() => void run()}>
-      {busy ? "Checking…" : rows.length ? "Check all prices again" : "Show all prices and profit"}</button>
+      {busy ? "Checking…" : rows.length ? "Check all prices again" : "Show all prices and profit"}</button>{" "}
+    <button type="button" style={{ ...btn, background: "white", color: plum, border: "1px solid " + plum, opacity: busy ? .6 : 1 }} disabled={busy || !!rowBusy} onClick={() => void run(true)}>
+      Check my hidden products</button>
     {when > 0 && !busy && <small style={{ marginLeft: 10, color: "#6b5a62" }}>Last checked {new Date(when).toLocaleString()}</small>}
     {note && <p role="status" style={{ fontWeight: 700 }}>{note}</p>}
     {rows.length > 0 && <>
@@ -95,7 +110,9 @@ export default function ProfitList({ post }: { post: (path: string, json: unknow
           <button key={k} type="button" aria-pressed={show === k} onClick={() => setShow(k)}
             style={{ ...small, ...(show === k ? { background: plum, color: "white" } : {}) }}>{label} ({pool.filter(is[k]).length})</button>)}
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Find a product" aria-label="Find a product" style={{ padding: 7, border: "1px solid #b9a2af", borderRadius: 8 }} />
-        {rows.some(r => r.hidden) && <label style={{ fontSize: 14 }}><input type="checkbox" checked={withHidden} onChange={e => setWithHidden(e.target.checked)} /> Include hidden products</label>}
+        {(rows.some(r => r.hidden) || withHidden) && <span style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 14 }}>Looking at:
+          {([[false, "In my shop"], [true, "Hidden"]] as const).map(([h, label]) => <button key={label} type="button" aria-pressed={withHidden === h} onClick={() => setWithHidden(h)}
+            style={{ ...small, ...(withHidden === h ? { background: plum, color: "white" } : {}) }}>{label}</button>)}</span>}
       </div>
       <div style={{ overflow: "auto", maxHeight: "75vh" }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 720 }}>
         <thead style={{ position: "sticky", top: 0, background: "#f7f3f5", zIndex: 1 }}><tr>
@@ -115,7 +132,8 @@ export default function ProfitList({ post }: { post: (path: string, json: unknow
             <td style={cell}><a href={"/admin/fix-product?price=" + encodeURIComponent(r.title)} style={{ color: plum, fontWeight: 700, whiteSpace: "nowrap" }}>Change price →</a>
               <div style={{ marginTop: 6 }}>{r.canFix ?
                 <button type="button" style={small} disabled={busy || !!rowBusy} onClick={() => void one(r, "oneSpot")}>{rowBusy === r.title ? "Checking…" : "Show the one-spot cost"}</button> :
-                <button type="button" style={small} disabled={busy || !!rowBusy} onClick={() => void one(r, "load")}>{rowBusy === r.title ? "Checking…" : "Update"}</button>}</div></td>
+                <button type="button" style={small} disabled={busy || !!rowBusy} onClick={() => void one(r, "load")}>{rowBusy === r.title ? "Checking…" : "Update"}</button>}</div>
+              {r.hidden && r.id && <div style={{ marginTop: 6 }}><button type="button" style={{ ...small, color: "#2F6B3E", borderColor: "#2F6B3E" }} disabled={busy || !!rowBusy} onClick={() => void showAgain(r)}>Show in shop again</button></div>}</td>
           </tr>
           {open === r.title && <tr><td colSpan={7} style={{ ...cell, background: "#fcfafb" }}>
             <table style={{ borderCollapse: "collapse", width: "100%" }}><tbody>{[...r.options].sort((a, b) => a.profitCents - b.profitCents).map(o => <tr key={o.variantId}>

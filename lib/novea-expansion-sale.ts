@@ -24,7 +24,7 @@ type Review={blueprintId:number;title:string;providerId:number;providerName:stri
  registeredBasePriceCents?:number};
 type Style={blueprintId:number;title:string;category:string;brand:string;image:string};
 type Snapshot={kind:string;checkoutApproved:false;
- items:Style[];priceReviews:Record<string,Review>};
+ items:Style[];priceReviews:Record<string,Review>;hiddenItems?:Style[]};
 const PRICE_PATH="internal/owner-pricing/expansion-288.json";
 const COST_PREFIX="NOVÉA INTERNAL 288 COST DO NOT PRINT — ";
 let cached:{until:number;result:Snapshot|null}|null=null;
@@ -206,7 +206,9 @@ async function snapshot():Promise<Snapshot|null>{
   // Products Printify stopped offering are hidden automatically.
   if(result){
     const hidden=await hiddenProductIds().catch(()=>new Set<number>());
-    result={...result,items:result.items.filter(i=>!hidden.has(i.blueprintId)&&!isHiddenTitle(i.title))};
+    // hiddenItems: only for the owner's price tools; the shop and checkout read items.
+    const off=(i:{blueprintId:number;title:string})=>hidden.has(i.blueprintId)||isHiddenTitle(i.title);
+    result={...result,items:result.items.filter(i=>!off(i)),hiddenItems:result.items.filter(off)};
   }
   cached={until:Date.now()+(result?25000:12000),result};
   return result;
@@ -594,11 +596,21 @@ export async function ownerPricedTitles():Promise<string[]>{
   return snap.items.filter(x=>snap.priceReviews[String(x.blueprintId)]?.status==="PRICE_PROPOSAL_READY")
     .map(x=>x.title).sort((a,b)=>a.localeCompare(b));
 }
+/** Owner 1/2: products SHE hid (by number) that have prices, so she can fix a price before showing
+ * one again. Products hidden by NOVÉA's own rules or by Printify are left out. */
+export async function ownerHiddenPricedTitles(ownerHidden:ReadonlySet<number>,auto:ReadonlySet<number>):Promise<Array<{id:number;title:string}>>{
+  const snap=await snapshot();
+  const shown=new Set((snap?.items??[]).map(x=>x.title));
+  return (snap?.hiddenItems??[]).filter(x=>ownerHidden.has(x.blueprintId)&&!auto.has(x.blueprintId)&&!isHiddenProduct(x.blueprintId)&&
+    !isHiddenTitle(x.title)&&!shown.has(x.title)&&snap!.priceReviews[String(x.blueprintId)]?.status==="PRICE_PROPOSAL_READY")
+    .map(x=>({id:x.blueprintId,title:x.title})).sort((a,b)=>a.title.localeCompare(b.title));
+}
 /** Change prices tool: one product's options with saved cost, shipping and
  * current price (owner overrides applied), plus its cost record. */
 export async function ownerPriceView(title:string){
   const snap=await snapshot();
-  const items=snap?.items.filter(x=>x.title===title)??[];
+  let items=snap?.items.filter(x=>x.title===title)??[];
+  if(!items.length)items=snap?.hiddenItems?.filter(x=>x.title===title)??[];
   if(!snap||items.length!==1)return null;
   const q=snap.priceReviews[String(items[0].blueprintId)];
   if(!q||q.status!=="PRICE_PROPOSAL_READY"||!Array.isArray(q.samples))return null;
