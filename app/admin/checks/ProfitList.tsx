@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
 /** Owner 1/2: every product with its price, cost and profit, sortable (was: only options under $5).
  *  Checking only looks. "Show the one-spot cost" re-prices the hidden cost check, never the shop. */
@@ -8,7 +8,7 @@ type View = { printer?: string; spots?: string[]; canPriceOneSpot?: boolean; opt
 type Row = { title: string; id?: number; hidden: boolean; printer: string; spots: string[]; canFix: boolean; options: Option[] };
 type Key = "title" | "printer" | "cost" | "ship" | "price" | "profit";
 type Show = "all" | "low" | "loss" | "spots";
-const SAVED = "novea-profit-list-v1";
+const SAVED = "novea-profit-list-v1", CHANGING = "novea-profit-list-changing";
 const plum = "#652C46";
 const money = (c: number) => (c < 0 ? "-$" : "$") + (Math.abs(c) / 100).toFixed(2);
 const cell = { padding: "8px", borderBottom: "1px solid #eee", fontSize: 14, textAlign: "left", verticalAlign: "top" } as const;
@@ -21,14 +21,27 @@ const PICK: Record<Exclude<Key, "title" | "printer">, (o: Option) => number> = {
 
 export default function ProfitList({ post }: { post: (path: string, json: unknown) => Promise<Record<string, unknown>> }) {
   const [rows, setRows] = useState<Row[]>([]), [failed, setFailed] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false), [note, setNote] = useState(""), [rowBusy, setRowBusy] = useState("");
+  const [busy, setBusy] = useState(false), [note, setNote] = useState(""), [rowBusy, setRowBusy] = useState(""), [rowNote, setRowNote] = useState<{ title: string; text: string } | null>(null);
   const [when, setWhen] = useState(0);
   const [sort, setSort] = useState<{ key: Key; up: boolean }>({ key: "profit", up: true });
   const [show, setShow] = useState<Show>("all"), [withHidden, setWithHidden] = useState(false) /* false = in the shop, true = the ones she hid */, [q, setQ] = useState("");
   const [open, setOpen] = useState("");
-  useEffect(() => { // the last list stays after opening Change price and coming back
-    try { const s = JSON.parse(localStorage.getItem(SAVED) ?? "null") as { when: number; rows: Row[] } | null;
-      if (s && Array.isArray(s.rows) && s.rows.length) { setRows(s.rows); setWhen(s.when); } } catch { /* none saved */ }
+  const latest = useRef<Row[]>([]); latest.current = rows;
+  const readSaved = () => { try { return JSON.parse(localStorage.getItem(SAVED) ?? "null") as { when: number; rows: Row[] } | null; } catch { return null; } };
+  // The last list stays after opening Change price and coming back, and that product updates itself.
+  useEffect(() => {
+    const s = readSaved();
+    if (s && Array.isArray(s.rows) && s.rows.length) { setRows(s.rows); setWhen(s.when); latest.current = s.rows; }
+    const back = () => {
+      let t = ""; try { t = localStorage.getItem(CHANGING) ?? ""; localStorage.removeItem(CHANGING); } catch { /* no storage */ }
+      const row = t ? latest.current.find(r => r.title === t) : undefined;
+      if (row) { setWithHidden(row.hidden); void one(row, "load"); }
+    };
+    back();
+    const shown = () => { if (document.visibilityState === "visible") back(); };
+    window.addEventListener("pageshow", back); document.addEventListener("visibilitychange", shown);
+    return () => { window.removeEventListener("pageshow", back); document.removeEventListener("visibilitychange", shown); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const save = (list: Row[], at: number) => { try { localStorage.setItem(SAVED, JSON.stringify({ when: at, rows: list })); } catch { /* full */ } };
   const toRow = (title: string, hidden: boolean, v: View): Row =>
@@ -60,12 +73,12 @@ export default function ProfitList({ post }: { post: (path: string, json: unknow
     setBusy(false);
   }
   async function one(row: Row, action: "load" | "oneSpot") {
-    setRowBusy(row.title); setNote("");
+    setRowBusy(row.title); setNote(""); setRowNote(null);
     try {
-      const fresh: Row = { id: row.id, ...toRow(row.title, row.hidden, await post("/api/admin/price-tool", { action, title: row.title }) as View) };
-      if (fresh.options.length) { const list = rows.map(r => r.title === row.title ? fresh : r); setRows(list); save(list, when); }
-      setNote(row.title + ": " + (action === "oneSpot" ? "now shows the one-spot cost." : "updated."));
-    } catch (e) { setNote(row.title + ": " + (e instanceof Error ? e.message : "couldn't check.")); }
+      const fresh: Row = { id: row.id, ...toRow(row.title, row.hidden, await post("/api/admin/price-tool", { action, title: row.title, fresh: true }) as View) };
+      if (fresh.options.length) { const list = latest.current.map(r => r.title === row.title ? fresh : r); setRows(list); save(list, when || Number(readSaved()?.when) || Date.now()); }
+      setRowNote({ title: row.title, text: action === "oneSpot" ? "Now shows the one-spot cost ✓" : "Updated ✓" });
+    } catch (e) { setRowNote({ title: row.title, text: e instanceof Error ? e.message : "Couldn't check." }); }
     setRowBusy("");
   }
 
@@ -129,10 +142,12 @@ export default function ProfitList({ post }: { post: (path: string, json: unknow
             <td style={cell}>{show2(range(r, PICK.price))}</td>
             <td style={{ ...cell, fontWeight: 700, color: p[0] < 0 ? "#b3261e" : p[0] < 500 ? "#b26a00" : "#2F6B3E" }}>{show2(p)}
               {r.canFix && <><br /><small style={{ color: "#6b5a62", fontWeight: 400 }}>priced for {r.spots.join(" + ").replaceAll("_", " ")}</small></>}</td>
-            <td style={cell}><a href={"/admin/fix-product?price=" + encodeURIComponent(r.title)} style={{ color: plum, fontWeight: 700, whiteSpace: "nowrap" }}>Change price →</a>
+            <td style={cell}><a href={"/admin/fix-product?price=" + encodeURIComponent(r.title)}
+              onClick={() => { try { localStorage.setItem(CHANGING, r.title); } catch { /* Update still works */ } }} style={{ color: plum, fontWeight: 700, whiteSpace: "nowrap" }}>Change price →</a>
               <div style={{ marginTop: 6 }}>{r.canFix ?
                 <button type="button" style={small} disabled={busy || !!rowBusy} onClick={() => void one(r, "oneSpot")}>{rowBusy === r.title ? "Checking…" : "Show the one-spot cost"}</button> :
                 <button type="button" style={small} disabled={busy || !!rowBusy} onClick={() => void one(r, "load")}>{rowBusy === r.title ? "Checking…" : "Update"}</button>}</div>
+              {rowNote?.title === r.title && <small role="status" style={{ color: "#2F6B3E", fontWeight: 700 }}>{rowNote.text}</small>}
               {r.hidden && r.id && <div style={{ marginTop: 6 }}><button type="button" style={{ ...small, color: "#2F6B3E", borderColor: "#2F6B3E" }} disabled={busy || !!rowBusy} onClick={() => void showAgain(r)}>Show in shop again</button></div>}</td>
           </tr>
           {open === r.title && <tr><td colSpan={7} style={{ ...cell, background: "#fcfafb" }}>

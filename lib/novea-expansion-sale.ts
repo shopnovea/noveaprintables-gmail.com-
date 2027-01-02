@@ -28,6 +28,7 @@ type Snapshot={kind:string;checkoutApproved:false;
 const PRICE_PATH="internal/owner-pricing/expansion-288.json";
 const COST_PREFIX="NOVÉA INTERNAL 288 COST DO NOT PRINT — ";
 let cached:{until:number;result:Snapshot|null}|null=null;
+let lastComplete:Snapshot|null=null;
 const RECOVERED_PATH="internal/owner-pricing/auto-recovered-288.json";
 function readyReview(q:Review|undefined):q is Review{
   return !!q&&q.status==="PRICE_PROPOSAL_READY"&&
@@ -51,7 +52,9 @@ async function snapshot():Promise<Snapshot|null>{
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
   const service=process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!url||!service)return null;
-  async function read(path:string):Promise<Snapshot|null>{
+  // Owner 1/2: a failed read isn't the same as "no such file". Try again, and remember it failed.
+  let failed=false;
+  async function read(path:string,attempt=0):Promise<Snapshot|null>{
     // Private cost files are overwritten as held products become eligible.
     // Supabase Storage download() may return its previous CDN object
     // despite a new verified upload. A unique authenticated URL bypasses
@@ -65,9 +68,11 @@ async function snapshot():Promise<Snapshot|null>{
         apikey:service,Authorization:"Bearer "+service,
         "Cache-Control":"no-cache",Pragma:"no-cache"
       },cache:"no-store",signal:AbortSignal.timeout(14000)});
-      if(!response.ok)return null;
-      return await response.json() as Snapshot;
-    }catch{return null;}
+      if(response.ok)return await response.json() as Snapshot;
+      if(response.status===404||(response.status===400&&/not.?found/i.test(await response.text())))return null;
+    }catch{/* try again below */}
+    if(attempt<2){await new Promise(r=>setTimeout(r,300*(attempt+1)));return read(path,attempt+1);}
+    failed=true;return null;
   }
   const [rawOwner,rawRecovered,extra,ownerAdded,switches]=await Promise.all([read(PRICE_PATH),read(RECOVERED_PATH),read("internal/owner-pricing/expansion-106.json"),read("internal/owner-pricing/owner-added.json"),read("internal/owner-pricing/provider-switches.json")]);
   const owner=validOwner(rawOwner)?rawOwner:null;
@@ -171,7 +176,7 @@ async function snapshot():Promise<Snapshot|null>{
   // earlier minimum base stays valid as its registration marker, so the
   // existing product record keeps matching (no database change).
   if(result){
-    const overrides=await readPriceOverrides().catch(()=>({variants:{}}));
+    const overrides=await readPriceOverrides().catch(()=>{failed=true;return {variants:{}};});
     if(Object.keys(overrides.variants).length){
       const priceReviews:Record<string,Review>={};
       for(const [id,q] of Object.entries(result.priceReviews)){
@@ -188,7 +193,7 @@ async function snapshot():Promise<Snapshot|null>{
   // Rugs: take the built-in shipping out of the shown price (owner 12/23).
   // A price the owner set in Change prices is already the shown price: keep it.
   if(result){
-    const owned=await readPriceOverrides().catch(()=>({variants:{}}));
+    const owned=await readPriceOverrides().catch(()=>{failed=true;return {variants:{}};});
     const priceReviews:Record<string,Review>={};
     for(const [id,q] of Object.entries(result.priceReviews)){
       if(!q||!Array.isArray(q.samples)||!isNoFreeShippingTitle(q.title??"")){priceReviews[id]=q;continue;}
@@ -210,7 +215,10 @@ async function snapshot():Promise<Snapshot|null>{
     const off=(i:{blueprintId:number;title:string})=>hidden.has(i.blueprintId)||isHiddenTitle(i.title);
     result={...result,items:result.items.filter(i=>!off(i)),hiddenItems:result.items.filter(off)};
   }
-  cached={until:Date.now()+(result?25000:12000),result};
+  // Something couldn't be read: keep the last complete prices instead of falling back to older ones.
+  if(failed&&lastComplete){cached={until:Date.now()+5000,result:lastComplete};return lastComplete;}
+  if(result&&!failed)lastComplete=result;
+  cached={until:Date.now()+(failed?3000:result?25000:12000),result};
   return result;
 }
 function cents(v:unknown,min=0):v is number{

@@ -99,6 +99,10 @@ async function view(title: string) {
 }
 
 export async function POST(request: Request) {
+  try { return await handle(request); }
+  catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message.slice(0, 200) : "Something went wrong." }, { status: 503, headers: noStore }); }
+}
+async function handle(request: Request) {
   if (!(await ownerAuthorized(request)))
     return NextResponse.json({ error: "Sign in to NOVÉA Management first." }, { status: 401, headers: noStore });
   let body: { action?: unknown; title?: unknown; prices?: unknown } = {};
@@ -119,6 +123,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ positions: [...new Set(opts.map(o => o.position))] }, { headers: noStore });
   }
   if (body.action === "load") {
+    // "Update" on the price list (owner 1/2): a price saved seconds ago must show, even when
+    // another copy of the server saved it and this one still remembers the old one.
+    if ((body as { fresh?: unknown }).fresh === true) { await readPriceOverrides(true); clearExpansionPriceCache(); }
     const v = await view(title);
     if (!v) return NextResponse.json({ error: "This product's prices can't be changed here yet (it isn't on the newer price system)." }, { status: 404, headers: noStore });
     return NextResponse.json(v, { headers: noStore });
